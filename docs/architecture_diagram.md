@@ -1,38 +1,276 @@
-# Architecture Diagram
+# Architecture Diagram — DATA-08
 
-## System Overview
+> **Draft — target architecture, chưa implement.** Chờ nhóm chốt (xem [mục 9](#9-câu-hỏi-mở--đề-xuất-chờ-nhóm-chốt)).
+> Code hiện tại trong `src/` vẫn là template ReAct; khi mâu thuẫn, code là source of truth.
+> Cập nhật: 2026-11-15.
+
+**Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
+
+**Hướng tiếp cận:** agent điều phối truy vấn liên domain (BĐS, Ô tô, Gọi xe), mỗi domain là một
+data product có owner riêng. Lấy cảm hứng từ Uber QueryGPT: **không** "prompt → SQL" một bước,
+mà là pipeline nhiều agent nhỏ (plan → retrieve context → sinh SQL theo domain → kiểm tra bằng code
+→ chạy → hợp nhất → viết câu trả lời có nguồn), có HITL duyệt plan và mọi bước kiểm tra
+cú pháp / quyền / chi phí / con số đều **xác định bằng code**, không giao cho LLM.
+
+---
+
+## 1. System Overview
 
 ```mermaid
 graph TB
-    User([User]) --> UI[Frontend<br/>React/Next.js]
-    UI -->|REST API| API[FastAPI Backend]
-    API --> Agent[LangGraph Agent]
-    Agent --> LLM[LLM Service<br/>GPT-4o / Gemini]
-    Agent --> Tools[Agent Tools]
-    Tools --> DB[(Database)]
-    Agent --> VS[Vector Store<br/>ChromaDB]
+    U([User]) --> FE
+    DO([Domain Owner]) --> FE
+
+    FE["Frontend<br/>Next.js"] -->|"REST + SSE"| API
+
+    subgraph Backend["Backend — FastAPI"]
+        API["API + Auth<br/>RBAC theo role/domain"]
+        Agent["LangGraph Agent<br/>planner → router → SQL agents → aggregator"]
+        Cache["Cache<br/>câu hỏi + kết quả query"]
+        Audit[("Audit log")]
+        API --> Agent
+        Agent <--> Cache
+        API --> Audit
+        Agent --> Audit
+    end
+
+    Agent --> LLM["LLM Service"]
+    Agent --> Catalog["Catalog data product<br/>LlamaIndex + Chroma"]
+    Semantic["Semantic layer<br/>YAML theo domain"] -->|index| Catalog
+
+    subgraph Conn["Connector layer — read-only"]
+        PG1[("BĐS<br/>Postgres")]
+        MY[("Ô tô<br/>MySQL")]
+        PG2[("Gọi xe<br/>Postgres")]
+    end
+    Agent --> Conn
+
+    subgraph Adv["Nâng cao"]
+        Trino["Trino<br/>federated query"]
+        BQ[("BigQuery")]
+    end
+    Agent -.-> Trino
+    Trino -.-> Conn
+    Trino -.-> BQ
 ```
 
-## Agent Flow
+- **User**: đặt câu hỏi, xem & duyệt query plan, nhận câu trả lời có trích nguồn.
+- **Domain Owner**: quản lý catalog + access policy của domain mình, xem audit log (chi tiết [mục 3](#3-data--governance-layer)).
+
+---
+
+## 2. Agent Flow (LangGraph)
+
+```mermaid
+flowchart TD
+    Q([Câu hỏi của User]) --> C{"Cache hit?"}
+    C -->|hit| Ans
+    C -->|miss| Cat["Catalog search<br/>tìm data product, metric, SQL mẫu"]
+    Cat --> P["Planner (LLM)<br/>phân rã thành câu con theo domain"]
+    P --> B{"Query budget<br/>≤ N câu con?"}
+    B -->|vượt| P
+    B -->|ok| H{"HITL<br/>User duyệt plan"}
+    H -->|sửa| P
+    H -->|reject| Stop([Dừng, không chạy query])
+    H -->|approve| R["Router<br/>fan-out song song"]
+
+    subgraph SQLAgents["Per-domain SQL agents"]
+        S1["BĐS agent<br/>Postgres dialect"]
+        S2["Ô tô agent<br/>MySQL dialect"]
+        S3["Gọi xe agent<br/>Postgres dialect"]
+    end
+    R --> S1 & S2 & S3
+
+    S1 & S2 & S3 --> V{"Validator (code)<br/>sqlglot syntax · RBAC/RLS · EXPLAIN cost"}
+    V -->|"fail, retry ≤ k"| SQLAgents
+    V -->|"fail quá k lần"| Err
+    V -->|pass| X["Executor<br/>read-only + result cache"]
+    X --> A["Aggregator<br/>DuckDB join/merge, xử lý xung đột"]
+    A --> DQ["Data quality check<br/>drift, lệch giữa nguồn → cảnh báo"]
+    DQ --> W["Writer (LLM)<br/>trả lời + trích nguồn"]
+    W --> N{"Number check (code)<br/>số khớp 100% kết quả?"}
+    N -->|pass| Ans([Trả lời + nguồn + SQL])
+    N -->|"fail lần 1 → viết lại"| W
+    N -->|"fail lần 2"| Err([Báo lỗi + trả bảng kết quả thô])
+```
+
+| Node | Làm gì | Tương ứng Uber QueryGPT |
+|------|--------|-------------------------|
+| Cache | Trả lời ngay nếu câu hỏi/plan đã chạy gần đây (có TTL) | Caching để giảm chi phí LLM + query |
+| Catalog search | Lấy data product, schema, định nghĩa metric, SQL mẫu tương tự | Schema & Table Agent + vector DB |
+| Planner | Phân rã câu hỏi liên domain thành câu con, mỗi câu 1 domain | Intent Agent |
+| Query budget | Giới hạn số câu con / câu hỏi; vượt → Planner rút gọn plan | Kiểm soát "rủi ro truy vấn nặng" |
+| HITL | `interrupt` LangGraph: approve / sửa (→ Planner) / reject | Human-in-the-loop cho truy vấn quan trọng |
+| SQL agent | Column pruning + sinh SQL đúng dialect của nguồn | Column Pruning Agent + SQL generation |
+| Validator | Parse AST (sqlglot), kiểm tra quyền, ước lượng cost — **thuần code** | Kiểm tra cú pháp, logic, rủi ro trước khi chạy |
+| Executor | Chạy SQL qua connector bằng user read-only | — |
+| Aggregator | Load kết quả vào DuckDB in-memory, join theo khóa chung, phát hiện xung đột | — (phần Data Mesh riêng của đề) |
+| Writer + Number check | Viết câu trả lời; code đối chiếu mọi con số với kết quả, sai → viết lại 1 lần, vẫn sai → báo lỗi | — (ràng buộc "khớp 100%" của đề) |
+
+---
+
+## 3. Data & Governance Layer
+
+```mermaid
+graph TB
+    subgraph Domain["Mỗi domain = 1 data product"]
+        YAML["Semantic layer YAML<br/>bảng, cột, metric, owner, policy"]
+        DB[("Source DB")]
+    end
+
+    DO([Domain Owner]) -->|"sửa YAML / policy"| YAML
+    DO -->|xem| Audit[("Audit log")]
+    YAML -->|"index pipeline<br/>khi YAML đổi"| Chroma["Chroma<br/>LlamaIndex"]
+    DB -->|"schema introspection<br/>phát hiện schema drift"| Chroma
+
+    Agent["Agent"] -->|retrieve| Chroma
+    Agent -->|"SQL đã qua Validator"| Policy{"RBAC/RLS<br/>role được phép domain?"}
+    Policy -->|có| DB
+    Policy -->|không| Deny([Từ chối + ghi audit])
+    Agent --> Audit
+```
+
+- **YAML là nguồn chuẩn** cho định nghĩa metric (semantic layer); Chroma chỉ là index để tìm kiếm.
+  Đổi định nghĩa = sửa YAML qua PR → diff rõ, owner review được.
+- **Governance**: role chỉ thấy/truy vấn domain được cấp; agent không vượt rào sang domain khác.
+  Mọi query (kể cả bị từ chối) ghi audit log: ai hỏi, plan, SQL, domain, cost, thời gian.
+- **Schema drift**: index pipeline so schema thật với YAML, lệch → cảnh báo Domain Owner
+  (hạn chế "metadata cũ" mà Uber nêu).
+
+---
+
+## 4. Data Quality: Drift & Giải thích biến động (Nâng cao)
+
+```mermaid
+flowchart LR
+    T["Trigger<br/>định kỳ hoặc khi User hỏi 'vì sao X thay đổi'"] --> M["Tính metric theo kỳ<br/>từ semantic layer"]
+    M --> S{"Kiểm định thống kê (code)<br/>z-score row count/null rate<br/>KS test / PSI phân phối<br/>schema diff"}
+    S -->|"không lệch"| OK([Ghi nhận, không cảnh báo])
+    S -->|lệch| L["Lineage<br/>sqlglot AST → column-level lineage"]
+    L --> D["Phân rã đóng góp<br/>theo dimension / bảng upstream"]
+    D --> E["LLM giải thích<br/>chỉ dùng số đã tính"]
+    E --> Out(["Báo cáo nguyên nhân<br/>+ cảnh báo Domain Owner"])
+```
+
+- **Phát hiện** bằng kiểm định thống kê xác định (không hỏi LLM "có drift không").
+- **Truy nguyên** bằng lineage: parse SQL/biến đổi thành AST để biết metric phụ thuộc cột/bảng nào,
+  từ đó khoanh vùng nguyên nhân (nguồn upstream đổi, định nghĩa metric khác nhau giữa domain, dữ liệu bẩn).
+- **Giải thích**: LLM chỉ diễn giải từ số liệu đã tính sẵn → vẫn qua Number check như mục 2.
+
+---
+
+## 5. Ví dụ: một câu hỏi liên domain
+
+> "Top 3 quận có nhiều chuyến gọi xe nhất Q3/2026, và số ô tô bán ra ở các quận đó?"
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant FE as Next.js
+    participant AG as Agent
+    participant CT as Catalog
+    participant RH as Gọi xe (Postgres)
+    participant CA as Ô tô (MySQL)
+
+    U->>FE: Đặt câu hỏi
+    FE->>AG: POST /chat
+    AG->>CT: Tìm data product + metric "số chuyến", "xe bán ra"
+    AG->>AG: Planner → 2 câu con, join key = quận
+    AG-->>FE: Query plan (interrupt)
+    U->>FE: Approve
+    FE->>AG: POST /resume
+    par Song song
+        AG->>RH: SQL top 3 quận theo số chuyến (đã validate)
+    and
+        AG->>CA: SQL số xe bán theo quận (đã validate)
+    end
+    RH-->>AG: Kết quả
+    CA-->>AG: Kết quả
+    AG->>AG: DuckDB join theo quận → Writer → Number check
+    AG-->>FE: Trả lời + nguồn (domain, bảng, SQL)
+```
+
+---
+
+## 6. Deployment
 
 ```mermaid
 graph LR
-    START((Start)) --> Input[Parse Input]
-    Input --> Analyze[Analyze Query]
-    Analyze --> Decide{Need Tool?}
-    Decide -->|Yes| CallTool[Call Tool]
-    CallTool --> Analyze
-    Decide -->|No| Generate[Generate Response]
-    Generate --> END((End))
+    subgraph Dev["Dev — docker-compose"]
+        dFE["frontend"]
+        dBE["backend<br/>+ Chroma index"]
+        dPG[("postgres<br/>BĐS + Gọi xe")]
+        dMY[("mysql<br/>Ô tô")]
+        dFE --> dBE --> dPG
+        dBE --> dMY
+    end
+
+    subgraph GCP["Prod — Google Cloud"]
+        rFE["Cloud Run<br/>frontend image"]
+        rBE["Cloud Run<br/>backend image<br/>Chroma build sẵn trong image"]
+        sPG[("Cloud SQL<br/>Postgres")]
+        sMY[("Cloud SQL<br/>MySQL")]
+        SM["Secret Manager<br/>API key, DB password"]
+        rFE --> rBE
+        rBE --> sPG
+        rBE --> sMY
+        rBE --> SM
+    end
+
+    rBE --> LLM["LLM API"]
 ```
 
-## Component Details
+- Cloud Run là **stateless**: container có thể bị tắt/tạo lại bất cứ lúc nào, file ghi vào đĩa sẽ mất.
+  Vì vậy Chroma được build sẵn vào image (đọc-only lúc chạy); YAML đổi → build lại image.
+- Cloud SQL tính tiền theo giờ chạy instance → cần chốt (xem mục 9, D).
 
-| Component | Technology | Purpose |
-|-----------|-----------|---------|
-| Frontend | React/Next.js | User interface |
-| Backend | FastAPI | API server |
-| Agent | LangGraph | AI agent orchestration |
-| LLM | OpenAI/Gemini | Language model |
-| Database | PostgreSQL/SQLite | Data persistence |
-| Vector Store | ChromaDB | RAG / embeddings |
+---
+
+## 7. Component Details
+
+| Component | Technology | Vai trò | Mức |
+|-----------|-----------|---------|-----|
+| Frontend | Next.js | Chat, hiển thị & duyệt plan, trang Domain Owner | Cơ bản |
+| Backend | FastAPI | API, auth, RBAC, SSE stream | Cơ bản |
+| Agent orchestration | LangGraph | Planner → HITL → router → SQL agents → aggregator → writer | Cơ bản |
+| Planner / Writer | LLM | Phân rã câu hỏi; viết câu trả lời có nguồn | Cơ bản |
+| Catalog | LlamaIndex + Chroma | Tìm data product, schema, metric, SQL mẫu | Cơ bản |
+| Semantic layer | YAML theo domain | Nguồn chuẩn định nghĩa metric + policy | Cơ bản |
+| Connectors | Postgres (BĐS, Gọi xe), MySQL (Ô tô) | Chạy SQL read-only từng nguồn | Cơ bản |
+| Validator | sqlglot + RBAC/RLS + `EXPLAIN` | Kiểm tra cú pháp, quyền, cost trước khi chạy | Cơ bản |
+| Aggregator | DuckDB in-memory | Join/merge kết quả nhiều nguồn | Cơ bản |
+| Number check | Python (code) | Đối chiếu mọi con số với kết quả query | Cơ bản |
+| Audit log | Bảng trong Postgres | Ghi lại mọi plan/query/từ chối | Cơ bản |
+| Cache + query budget | In-memory (MVP) | Giảm số query & chi phí LLM | Nâng cao |
+| Data quality / drift | Kiểm định thống kê + sqlglot lineage | Phát hiện drift, giải thích biến động | Nâng cao |
+| Federated query | Trino, BigQuery | Truy vấn liên nguồn tập trung | Nâng cao |
+| Eval | BIRD-SQL, Spider 2.0 (+ golden set liên domain) | Đo độ chính xác SQL + câu trả lời liên nguồn | Nâng cao |
+| Deploy | Docker, Cloud Run, Cloud SQL | Môi trường prod | Cơ bản |
+
+---
+
+## 8. Mapping ràng buộc của đề → thiết kế
+
+| Ràng buộc (đề DATA-08) | Xử lý ở đâu |
+|------------------------|-------------|
+| HITL xem kế hoạch truy vấn trước khi chạy | Node HITL (mục 2) |
+| Governance, không vượt rào domain | RBAC/RLS trong Validator + Policy (mục 3) |
+| Kiểm tra cú pháp, phân quyền, ước lượng cost bằng code | Validator (mục 2) |
+| Con số diễn giải khớp 100% kết quả | Number check sau Writer (mục 2) |
+| Hiệu năng / chi phí nhiều nguồn được kiểm soát | Cache + query budget + EXPLAIN cost |
+| Độ chính xác kết quả hợp nhất | Aggregator DuckDB + Eval (mục 7) |
+| Semantic layer nhất quán | YAML nguồn chuẩn → Chroma (mục 3) |
+| AST/lineage + kiểm định thống kê, giải thích biến động | Data quality (mục 4) |
+
+---
+
+## 9. Câu hỏi mở / đề xuất, chờ nhóm chốt
+
+| # | Vấn đề | Đề xuất (chờ nhóm chốt) |
+|---|--------|-------------------------|
+| A | Quyền Domain Owner | Quản lý catalog + access policy domain mình, xem audit log. Chưa thêm HITL thứ 2 (owner duyệt query). |
+| B | Semantic layer | YAML theo domain là nguồn chuẩn, index vào Chroma. |
+| C | Aggregator | DuckDB in-memory để join chính xác theo khóa chung. |
+| D | Deploy | Cloud SQL (prod) + docker-compose (dev); Chroma build vào image. **Cần chốt vì chi phí Cloud SQL.** |
+| — | Giá trị N (số câu con tối đa), k (số lần retry Validator), TTL cache | Chưa có số, chốt khi implement. |
+| — | Khóa join chung giữa domain (quận, thời gian…) | Phụ thuộc dataset nhóm chọn. |
