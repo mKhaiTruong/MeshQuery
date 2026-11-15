@@ -15,6 +15,32 @@ cú pháp / quyền / chi phí / con số đều **xác định bằng code**, k
 
 ---
 
+## Phạm vi demo 21/11
+
+Các mục 1–9 bên dưới mô tả **kiến trúc target**. Demo 21/11 theo PRD chỉ dùng một phần, cụ thể:
+
+| Thành phần | Target | Demo 21/11 |
+|------------|--------|------------|
+| Planner | LLM phân rã câu hỏi thành câu con theo domain | Nhận diện 3 mẫu câu hỏi Q1–Q3; câu khác → báo "chưa hỗ trợ" hoặc hỏi lại |
+| Catalog | LlamaIndex + Chroma | YAML tĩnh |
+| SQL agent | LLM sinh SQL theo dialect | SQL template điền tham số (tháng, `region_code`) |
+| Validator | sqlglot syntax · RBAC/RLS · EXPLAIN cost | **Giữ đủ:** AST đúng 1 `SELECT`, allowlist, RBAC/RLS, `EXPLAIN` + ngưỡng. SQL template cũng phải qua Validator |
+| Retry SQL agent | Validator / Grain check fail → SQL agent viết lại (≤ k) | Không áp dụng: Validator / Grain check fail → báo lỗi |
+| HITL, Executor read-only, Grain check, DuckDB aggregator, Number check | Như mục 2 | Giữ |
+| Writer | LLM viết câu trả lời có nguồn | LLM hoặc template — nhóm chốt (mục 9, H) |
+| Cache, Data quality / drift, Trino / BigQuery | Nâng cao (mục 4, 7) | Để sau demo |
+| UI | Chat, duyệt plan, trang Domain Owner | Tối thiểu: User duyệt plan + xem kết quả; Domain Owner chỉ xem metric / bảng / nguồn |
+
+**3 mẫu câu hỏi demo hỗ trợ** (trích từ PRD — file ngoài repo):
+
+- **Q1:** Tháng 10/2026, theo từng `region_code`: số xe bán hợp lệ và số chuyến gọi xe hoàn tất?
+- **Q2:** Tháng 10/2026, theo từng `region_code`: doanh thu ô tô và doanh thu gọi xe (hiển thị riêng)?
+- **Q3:** Tháng 9 và 10/2026, mỗi `region_code`: doanh thu hai mảng thay đổi thế nào (chênh lệch tính bằng code)?
+
+Khác đơn vị tiền / thuế thì **không** cộng tổng hoặc tính tỷ trọng liên domain.
+
+---
+
 ## 1. System Overview
 
 ```mermaid
@@ -285,5 +311,6 @@ graph LR
 | E | Số domain | ✅ **Đã chốt:** 2 domain — Ô tô (MySQL) + Gọi xe (Postgres); tạm bỏ BĐS. Lý do: đề chỉ yêu cầu ≥ 2 nguồn; 4 người, deadline 21/11 → 3 domain không kịp. |
 | F | Khóa join liên domain | ✅ **Đã chốt:** tháng × `region_code`. Lý do: 2 domain không chung khách hàng/giao dịch → chỉ ghép được ở mức đã aggregate; hai bên dùng chung 1 bảng mã khu vực. |
 | — | Bảng mã khu vực đặt ở đâu, ai là owner; cách map dữ liệu gốc → `region_code` ở mỗi domain | Chưa chốt. |
-| G | Retry của Grain check | Grain check fail = query **đã chạy** trên DB, retry = chạy lại → **mỗi lần retry Grain check tính vào query budget**. Seed data nhỏ nên chưa đáng lo, nhưng cần chặn khi lên data thật. |
+| G | Retry của Grain check | Grain check fail = query **đã chạy** trên DB, retry = chạy lại → **mỗi lần retry Grain check tính vào query budget**. Seed data nhỏ nên chưa đáng lo, nhưng cần chặn khi lên data thật. (Chỉ áp dụng target; demo không retry.) |
+| H | Writer trong demo 21/11 | LLM hay template? Chưa chốt. LLM thì tự nhiên hơn nhưng phụ thuộc Number check; template thì chắc chắn khớp số. |
 | — | Giá trị N (số câu con tối đa), k (số lần retry Validator / Grain check), TTL cache | Chưa có số, chốt khi implement. |
