@@ -6,8 +6,9 @@
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
-**Hướng tiếp cận:** agent điều phối truy vấn liên domain (BĐS, Ô tô, Gọi xe), mỗi domain là một
-data product có owner riêng. Lấy cảm hứng từ Uber QueryGPT: **không** "prompt → SQL" một bước,
+**Hướng tiếp cận:** agent điều phối truy vấn liên domain (**Ô tô — MySQL**, **Gọi xe — Postgres**),
+mỗi domain là một data product có owner riêng. Hai domain ghép với nhau ở mức đã aggregate theo
+khóa **tháng × `region_code`** (xem [mục 9](#9-câu-hỏi-mở--đề-xuất-chờ-nhóm-chốt), E–F). Lấy cảm hứng từ Uber QueryGPT: **không** "prompt → SQL" một bước,
 mà là pipeline nhiều agent nhỏ (plan → retrieve context → sinh SQL theo domain → kiểm tra bằng code
 → chạy → hợp nhất → viết câu trả lời có nguồn), có HITL duyệt plan và mọi bước kiểm tra
 cú pháp / quyền / chi phí / con số đều **xác định bằng code**, không giao cho LLM.
@@ -39,11 +40,12 @@ graph TB
     Semantic["Semantic layer<br/>YAML theo domain"] -->|index| Catalog
 
     subgraph Conn["Connector layer — read-only"]
-        PG1[("BĐS<br/>Postgres")]
         MY[("Ô tô<br/>MySQL")]
-        PG2[("Gọi xe<br/>Postgres")]
+        PG[("Gọi xe<br/>Postgres")]
     end
     Agent --> Conn
+    Region["Bảng mã khu vực chung<br/>region_code (conformed dimension)"]
+    Semantic -.->|"tham chiếu"| Region
 
     subgraph Adv["Nâng cao"]
         Trino["Trino<br/>federated query"]
@@ -75,17 +77,19 @@ flowchart TD
     H -->|approve| R["Router<br/>fan-out song song"]
 
     subgraph SQLAgents["Per-domain SQL agents"]
-        S1["BĐS agent<br/>Postgres dialect"]
-        S2["Ô tô agent<br/>MySQL dialect"]
-        S3["Gọi xe agent<br/>Postgres dialect"]
+        S1["Ô tô agent<br/>MySQL dialect"]
+        S2["Gọi xe agent<br/>Postgres dialect"]
     end
-    R --> S1 & S2 & S3
+    R --> S1 & S2
 
-    S1 & S2 & S3 --> V{"Validator (code)<br/>sqlglot syntax · RBAC/RLS · EXPLAIN cost"}
+    S1 & S2 --> V{"Validator (code, trước khi chạy)<br/>sqlglot syntax · RBAC/RLS · EXPLAIN cost"}
     V -->|"fail, retry ≤ k"| SQLAgents
     V -->|"fail quá k lần"| Err
     V -->|pass| X["Executor<br/>read-only + result cache"]
-    X --> A["Aggregator<br/>DuckDB join/merge, xử lý xung đột"]
+    X --> G{"Grain check (code, trên kết quả)<br/>1 dòng = 1 tháng × 1 region_code?"}
+    G -->|"fail, retry ≤ k<br/>kèm lỗi cụ thể"| SQLAgents
+    G -->|"fail quá k lần"| Err
+    G -->|pass| A["Aggregator<br/>DuckDB join theo tháng × region_code,<br/>xử lý xung đột"]
     A --> DQ["Data quality check<br/>drift, lệch giữa nguồn → cảnh báo"]
     DQ --> W["Writer (LLM)<br/>trả lời + trích nguồn"]
     W --> N{"Number check (code)<br/>số khớp 100% kết quả?"}
@@ -101,10 +105,11 @@ flowchart TD
 | Planner | Phân rã câu hỏi liên domain thành câu con, mỗi câu 1 domain | Intent Agent |
 | Query budget | Giới hạn số câu con / câu hỏi; vượt → Planner rút gọn plan | Kiểm soát "rủi ro truy vấn nặng" |
 | HITL | `interrupt` LangGraph: approve / sửa (→ Planner) / reject | Human-in-the-loop cho truy vấn quan trọng |
-| SQL agent | Column pruning + sinh SQL đúng dialect của nguồn | Column Pruning Agent + SQL generation |
-| Validator | Parse AST (sqlglot), kiểm tra quyền, ước lượng cost — **thuần code** | Kiểm tra cú pháp, logic, rủi ro trước khi chạy |
+| SQL agent | Column pruning + sinh SQL đúng dialect của nguồn; câu con liên domain luôn aggregate về tháng × `region_code` | Column Pruning Agent + SQL generation |
+| Validator | **Trước khi chạy:** parse AST (sqlglot), kiểm tra quyền, ước lượng cost — **thuần code** | Kiểm tra cú pháp, logic, rủi ro trước khi chạy |
 | Executor | Chạy SQL qua connector bằng user read-only | — |
-| Aggregator | Load kết quả vào DuckDB in-memory, join theo khóa chung, phát hiện xung đột | — (phần Data Mesh riêng của đề) |
+| Grain check | **Trên kết quả:** có cột `month` + `region_code`; không trùng khóa (`COUNT(*) = COUNT(DISTINCT (month, region_code))`); `month` đã cắt về đầu tháng; `region_code` có trong bảng mã khu vực. Fail → SQL agent viết lại (chung giới hạn k) kèm lỗi cụ thể — **thuần code** | — (đảm bảo join liên domain đúng grain) |
+| Aggregator | Load kết quả vào DuckDB in-memory, join theo tháng × `region_code`, phát hiện xung đột (vd khu vực chỉ có ở 1 domain) | — (phần Data Mesh riêng của đề) |
 | Writer + Number check | Viết câu trả lời; code đối chiếu mọi con số với kết quả, sai → viết lại 1 lần, vẫn sai → báo lỗi | — (ràng buộc "khớp 100%" của đề) |
 
 ---
@@ -136,6 +141,9 @@ graph TB
   Mọi query (kể cả bị từ chối) ghi audit log: ai hỏi, plan, SQL, domain, cost, thời gian.
 - **Schema drift**: index pipeline so schema thật với YAML, lệch → cảnh báo Domain Owner
   (hạn chế "metadata cũ" mà Uber nêu).
+- **Bảng mã khu vực chung** (`region_code`): conformed dimension dùng chung cho cả 2 domain.
+  Mỗi domain tự map dữ liệu gốc (địa chỉ đại lý, điểm đón...) sang `region_code` trong data product
+  của mình; YAML khai báo cột nào là `region_code` và cột thời gian nào dùng để cắt tháng.
 
 ---
 
@@ -161,7 +169,7 @@ flowchart LR
 
 ## 5. Ví dụ: một câu hỏi liên domain
 
-> "Top 3 quận có nhiều chuyến gọi xe nhất Q3/2026, và số ô tô bán ra ở các quận đó?"
+> "Top 3 khu vực có nhiều chuyến gọi xe nhất Q3/2026, và số ô tô bán ra theo từng tháng ở các khu vực đó?"
 
 ```mermaid
 sequenceDiagram
@@ -175,18 +183,18 @@ sequenceDiagram
     U->>FE: Đặt câu hỏi
     FE->>AG: POST /chat
     AG->>CT: Tìm data product + metric "số chuyến", "xe bán ra"
-    AG->>AG: Planner → 2 câu con, join key = quận
+    AG->>AG: Planner → 2 câu con, join key = tháng × region_code
     AG-->>FE: Query plan (interrupt)
     U->>FE: Approve
     FE->>AG: POST /resume
     par Song song
-        AG->>RH: SQL top 3 quận theo số chuyến (đã validate)
+        AG->>RH: SQL số chuyến GROUP BY tháng, region_code (đã validate)
     and
-        AG->>CA: SQL số xe bán theo quận (đã validate)
+        AG->>CA: SQL số xe bán GROUP BY tháng, region_code (đã validate)
     end
-    RH-->>AG: Kết quả
-    CA-->>AG: Kết quả
-    AG->>AG: DuckDB join theo quận → Writer → Number check
+    RH-->>AG: Kết quả (đã aggregate)
+    CA-->>AG: Kết quả (đã aggregate)
+    AG->>AG: Grain check 2 kết quả → DuckDB join tháng × region_code → lấy top 3 → Writer → Number check
     AG-->>FE: Trả lời + nguồn (domain, bảng, SQL)
 ```
 
@@ -199,7 +207,7 @@ graph LR
     subgraph Dev["Dev — docker-compose"]
         dFE["frontend"]
         dBE["backend<br/>+ Chroma index"]
-        dPG[("postgres<br/>BĐS + Gọi xe")]
+        dPG[("postgres<br/>Gọi xe")]
         dMY[("mysql<br/>Ô tô")]
         dFE --> dBE --> dPG
         dBE --> dMY
@@ -236,9 +244,11 @@ graph LR
 | Planner / Writer | LLM | Phân rã câu hỏi; viết câu trả lời có nguồn | Cơ bản |
 | Catalog | LlamaIndex + Chroma | Tìm data product, schema, metric, SQL mẫu | Cơ bản |
 | Semantic layer | YAML theo domain | Nguồn chuẩn định nghĩa metric + policy | Cơ bản |
-| Connectors | Postgres (BĐS, Gọi xe), MySQL (Ô tô) | Chạy SQL read-only từng nguồn | Cơ bản |
+| Connectors | MySQL (Ô tô), Postgres (Gọi xe) | Chạy SQL read-only từng nguồn | Cơ bản |
+| Bảng mã khu vực | Bảng dimension `region_code` dùng chung | Khóa join liên domain (cùng với tháng) | Cơ bản |
 | Validator | sqlglot + RBAC/RLS + `EXPLAIN` | Kiểm tra cú pháp, quyền, cost trước khi chạy | Cơ bản |
 | Aggregator | DuckDB in-memory | Join/merge kết quả nhiều nguồn | Cơ bản |
+| Grain check | Python + DuckDB (code) | Kiểm tra kết quả từng domain đúng grain tháng × `region_code` trước khi join | Cơ bản |
 | Number check | Python (code) | Đối chiếu mọi con số với kết quả query | Cơ bản |
 | Audit log | Bảng trong Postgres | Ghi lại mọi plan/query/từ chối | Cơ bản |
 | Cache + query budget | In-memory (MVP) | Giảm số query & chi phí LLM | Nâng cao |
@@ -258,7 +268,7 @@ graph LR
 | Kiểm tra cú pháp, phân quyền, ước lượng cost bằng code | Validator (mục 2) |
 | Con số diễn giải khớp 100% kết quả | Number check sau Writer (mục 2) |
 | Hiệu năng / chi phí nhiều nguồn được kiểm soát | Cache + query budget + EXPLAIN cost |
-| Độ chính xác kết quả hợp nhất | Aggregator DuckDB + Eval (mục 7) |
+| Độ chính xác kết quả hợp nhất | Grain check + Aggregator DuckDB (mục 2) + Eval (mục 7) |
 | Semantic layer nhất quán | YAML nguồn chuẩn → Chroma (mục 3) |
 | AST/lineage + kiểm định thống kê, giải thích biến động | Data quality (mục 4) |
 
@@ -272,5 +282,8 @@ graph LR
 | B | Semantic layer | YAML theo domain là nguồn chuẩn, index vào Chroma. |
 | C | Aggregator | DuckDB in-memory để join chính xác theo khóa chung. |
 | D | Deploy | Cloud SQL (prod) + docker-compose (dev); Chroma build vào image. **Cần chốt vì chi phí Cloud SQL.** |
-| — | Giá trị N (số câu con tối đa), k (số lần retry Validator), TTL cache | Chưa có số, chốt khi implement. |
-| — | Khóa join chung giữa domain (quận, thời gian…) | Phụ thuộc dataset nhóm chọn. |
+| E | Số domain | ✅ **Đã chốt:** 2 domain — Ô tô (MySQL) + Gọi xe (Postgres); tạm bỏ BĐS. Lý do: đề chỉ yêu cầu ≥ 2 nguồn; 4 người, deadline 21/11 → 3 domain không kịp. |
+| F | Khóa join liên domain | ✅ **Đã chốt:** tháng × `region_code`. Lý do: 2 domain không chung khách hàng/giao dịch → chỉ ghép được ở mức đã aggregate; hai bên dùng chung 1 bảng mã khu vực. |
+| — | Bảng mã khu vực đặt ở đâu, ai là owner; cách map dữ liệu gốc → `region_code` ở mỗi domain | Chưa chốt. |
+| G | Retry của Grain check | Grain check fail = query **đã chạy** trên DB, retry = chạy lại → **mỗi lần retry Grain check tính vào query budget**. Seed data nhỏ nên chưa đáng lo, nhưng cần chặn khi lên data thật. |
+| — | Giá trị N (số câu con tối đa), k (số lần retry Validator / Grain check), TTL cache | Chưa có số, chốt khi implement. |
