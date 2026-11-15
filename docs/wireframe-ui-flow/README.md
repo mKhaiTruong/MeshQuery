@@ -20,3 +20,4 @@ Tài liệu thiết kế giao diện cho **MeshQuery AI**, một AI Agent hỏi 
 |---|---|
 | **Business Manager** (primary), ví dụ user mẫu *Minh Hoàng* | Hỏi bằng tiếng Việt, xem nhanh số liệu và biểu đồ, biết dữ liệu lấy từ đâu |
 | **Business/Data Analyst** (secondary) | Xem SQL đã sinh, xem schema và định nghĩa chỉ số trong Data Catalog, kiểm tra lại số liệu |
+| **Domain Owner** (secondary) | Quản lý data product của domain mình: xem catalog & định nghĩa chỉ số, access policy, audit log (ai truy vấn gì, truy vấn nào bị từ chối). Thay đổi làm qua PR sửa YAML — màn hình 07 chỉ xem |
