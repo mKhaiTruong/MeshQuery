@@ -18,7 +18,7 @@
 | 4 | Không có field tổng / tỷ trọng liên domain | Khác thuế / định nghĩa doanh thu (`net_amount` vs `fare_amount`), có thể khác đơn vị tiền → tiền có `currency` riêng từng domain |
 | 5 | 2 user mock cho role `user`, chọn bằng header `X-User` (bảng dưới) | Bắt buộc khi `X-Role: user`; thiếu hoặc sai → `401`. Cũng là **MOCK** |
 | 6 | `domain_owner` gọi `POST /query` / `/decision` → `403` | Demo: Owner chỉ xem catalog. **Sau demo** (có login thật, 1 người nhiều role / quyền domain) mới tính cho Owner hỏi |
-| 7 | Thêm `Thêm Result.raw_by_domain?: {<domain>: {columns, rows}}` | Bảng thô **riêng từng domain** (không join), dùng cho `grain_error` và `raw_only` |
+| 7 | Thêm `Result.raw_by_domain?: {<domain>: {columns, rows}}` | Bảng thô **riêng từng domain** (không join), dùng cho `grain_error` và `raw_only` |
 | 8 | Thêm status `too_broad` (màn 04 "Câu hỏi quá rộng") | Số câu con vượt query budget hoặc `EXPLAIN` vượt ngưỡng; có `error.suggestions`. Demo Q1–Q3 hiếm khi xảy ra, có để contract khớp UI |
 
 ### User mock (RBAC demo)
