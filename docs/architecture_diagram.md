@@ -207,13 +207,13 @@ sequenceDiagram
     participant CA as Ô tô (MySQL)
 
     U->>FE: Đặt câu hỏi
-    FE->>AG: POST /chat
+    FE->>AG: POST /api/v1/query (header X-Role: user, X-User)
     AG->>CT: Tìm data product + metric "số chuyến", "xe bán ra"
     AG->>AG: Planner → 2 câu con, join key = tháng × region_code
     AG->>AG: Router → SQL từng domain → Validator (syntax → RBAC → EXPLAIN)
-    AG-->>FE: Query plan + SQL + est_cost (interrupt)
+    AG-->>FE: status = awaiting_approval: plan + SQL + est_cost (interrupt)
     U->>FE: Approve
-    FE->>AG: POST /resume
+    FE->>AG: POST /api/v1/query/{session_id}/decision {action: approve}
     par Song song
         AG->>RH: SQL số chuyến GROUP BY tháng, region_code (đã validate + duyệt)
     and
