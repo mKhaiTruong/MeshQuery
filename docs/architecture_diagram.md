@@ -27,7 +27,7 @@ Các mục 1–9 bên dưới mô tả **kiến trúc target**. Demo 21/11 theo 
 | SQL agent | LLM sinh SQL theo dialect | SQL template điền tham số (tháng, `region_code`) |
 | Validator | sqlglot syntax · RBAC/RLS · EXPLAIN cost | **Giữ đủ:** AST đúng 1 `SELECT`, allowlist, RBAC/RLS, `EXPLAIN` + ngưỡng. SQL template cũng phải qua Validator |
 | Retry SQL agent | Validator / Grain check fail → SQL agent viết lại (≤ k) | Không áp dụng: Validator / Grain check fail → báo lỗi |
-| HITL, Executor read-only, Grain check, DuckDB aggregator, Number check | Như mục 2 (HITL trước Router) | Giữ. User duyệt plan bằng lời (không hiện SQL, không có `est_cost`); sau Approve, Validator fail → báo lỗi, không chạy query |
+| HITL, Executor read-only, Grain check, DuckDB aggregator, Number check | Như mục 2 (HITL trước Router) | Giữ. Planner check RBAC mức domain trước HITL (`forbidden` sớm); User duyệt plan bằng lời (không hiện SQL, không có `est_cost`); sau Approve, Validator fail → báo lỗi, không chạy query |
 | Writer | LLM viết câu trả lời có nguồn | LLM hoặc template — nhóm chốt (mục 9, H) |
 | Cache, Data quality / drift, Trino / BigQuery | Nâng cao (mục 4, 7) | Để sau demo |
 | UI | Chat, duyệt plan, trang Domain Owner | Tối thiểu: User duyệt plan + xem kết quả; Domain Owner chỉ xem metric / bảng / nguồn |
@@ -98,7 +98,9 @@ flowchart TD
     Cat --> P["Planner (LLM)<br/>phân rã thành câu con theo domain"]
     P --> B{"Query budget<br/>≤ N câu con?"}
     B -->|vượt| P
-    B -->|ok| H{"HITL<br/>User duyệt plan bằng lời<br/>(không hiện SQL)"}
+    B -->|ok| RB{"RBAC mức domain (code)<br/>role được cấp mọi domain trong plan?"}
+    RB -->|không| Deny([forbidden + ghi audit, chưa sinh SQL])
+    RB -->|có| H{"HITL<br/>User duyệt plan bằng lời<br/>(không hiện SQL)"}
     H -->|sửa| P
     H -->|reject| Stop([Dừng, không chạy query])
     H -->|approve| R["Router<br/>fan-out song song"]
@@ -131,9 +133,10 @@ flowchart TD
 | Catalog search | Lấy data product, schema, định nghĩa metric, SQL mẫu tương tự | Schema & Table Agent + vector DB |
 | Planner | Phân rã câu hỏi liên domain thành câu con, mỗi câu 1 domain | Intent Agent |
 | Query budget | Giới hạn số câu con / câu hỏi; vượt → Planner rút gọn plan | Kiểm soát "rủi ro truy vấn nặng" |
+| RBAC mức domain | **Trước HITL:** role không được cấp ≥ 1 domain trong plan → `forbidden` ngay, ghi audit, không hỏi User duyệt plan không chạy được — **thuần code** | — (governance Data Mesh) |
 | HITL | **Trước Router:** `interrupt` LangGraph, User xem plan **bằng lời** (câu con theo domain, chỉ số, khoảng thời gian, khóa ghép tháng × `region_code`) — **không hiện SQL**: approve (→ Router) / sửa (→ Planner) / reject | Human-in-the-loop cho truy vấn quan trọng |
 | SQL agent | Column pruning + sinh SQL đúng dialect của nguồn; câu con liên domain luôn aggregate về tháng × `region_code` | Column Pruning Agent + SQL generation |
-| Validator | **Sau Approve, trước khi chạy:** parse AST (sqlglot) → kiểm tra quyền → ước lượng cost (`EXPLAIN`), fail ở bước nào báo lỗi của bước đó — **thuần code**, chặn cứng kể cả khi User đã Approve | Kiểm tra cú pháp, logic, rủi ro trước khi chạy |
+| Validator | **Sau Approve, trước khi chạy:** parse AST (sqlglot) → kiểm tra quyền (RBAC/RLS lớp 2, mức bảng / dòng) → ước lượng cost (`EXPLAIN`), fail ở bước nào báo lỗi của bước đó — **thuần code**, chặn cứng kể cả khi User đã Approve | Kiểm tra cú pháp, logic, rủi ro trước khi chạy |
 | Executor | Chạy SQL qua connector bằng user read-only | — |
 | Grain check | **Trên kết quả:** có cột `month` + `region_code`; không trùng khóa (`COUNT(*) = COUNT(DISTINCT (month, region_code))`); `month` đã cắt về đầu tháng; `region_code` có trong bảng mã khu vực. Fail → SQL agent viết lại (chung giới hạn k) kèm lỗi cụ thể — **thuần code** | — (đảm bảo join liên domain đúng grain) |
 | Aggregator | Load kết quả vào DuckDB in-memory, join theo tháng × `region_code`, phát hiện xung đột (vd khu vực chỉ có ở 1 domain) | — (phần Data Mesh riêng của đề) |
@@ -210,7 +213,7 @@ sequenceDiagram
     U->>FE: Đặt câu hỏi
     FE->>AG: POST /api/v1/query (header X-Role: user, X-User)
     AG->>CT: Tìm data product + metric "số chuyến", "xe bán ra"
-    AG->>AG: Planner → 2 câu con, join key = tháng × region_code
+    AG->>AG: Planner → 2 câu con, join key = tháng × region_code → check RBAC mức domain
     AG-->>FE: status = awaiting_approval: plan bằng lời, không SQL (interrupt)
     U->>FE: Approve
     FE->>AG: POST /api/v1/query/{session_id}/decision {action: approve}
@@ -292,7 +295,7 @@ graph LR
 | Ràng buộc (đề DATA-08) | Xử lý ở đâu |
 |------------------------|-------------|
 | HITL xem kế hoạch truy vấn trước khi chạy | Node HITL trước Router (mục 2): User duyệt plan bằng lời trước khi sinh SQL; Validator + `EXPLAIN` chặn tiếp bằng code trước khi Executor chạy |
-| Governance, không vượt rào domain | RBAC/RLS trong Validator + Policy (mục 3) |
+| Governance, không vượt rào domain | RBAC mức domain trước HITL (mục 2) + RBAC/RLS trong Validator + Policy (mục 3) |
 | Kiểm tra cú pháp, phân quyền, ước lượng cost bằng code | Validator (mục 2) |
 | Con số diễn giải khớp 100% kết quả | Number check sau Writer (mục 2) |
 | Hiệu năng / chi phí nhiều nguồn được kiểm soát | Cache + query budget + EXPLAIN cost |
@@ -315,5 +318,5 @@ graph LR
 | — | Bảng mã khu vực đặt ở đâu, ai là owner; cách map dữ liệu gốc → `region_code` ở mỗi domain | Chưa chốt. |
 | G | Retry của Grain check | Grain check fail = query **đã chạy** trên DB, retry = chạy lại → **mỗi lần retry Grain check tính vào query budget**. Seed data nhỏ nên chưa đáng lo, nhưng cần chặn khi lên data thật. (Chỉ áp dụng target; demo không retry.) |
 | H | Writer trong demo 21/11 | LLM hay template? Chưa chốt. LLM thì tự nhiên hơn nhưng phụ thuộc Number check; template thì chắc chắn khớp số. |
-| I | Vị trí HITL | ✅ **Đã chốt lại 17/11 (thay bản "HITL sau Validator"):** HITL **trước** Router (Planner → budget → HITL → Router → SQL → Validator → Executor). User duyệt plan **bằng lời**, không hiện SQL; Validator + `EXPLAIN` chạy sau Approve. Lý do: (1) user cuối không đọc SQL → hiện SQL + `est_cost` ở màn duyệt không giúp họ quyết định, chỉ gây rối; (2) duyệt sớm → sai hướng thì sửa ngay ở plan, không tốn công sinh SQL / `EXPLAIN` (đáng kể khi chuyển sang LLM sinh SQL); (3) an toàn không phụ thuộc người duyệt: Validator vẫn chặn cứng bằng code sau Approve. **Đánh đổi:** `forbidden` / `too_broad` chỉ báo **sau** Approve; màn 02b không còn `est_cost`. **Kéo theo:** cập nhật `api_contract.md` (payload `awaiting_approval`, `est_cost`, mục 8 #1) + `wireframe-ui-flow/ui-flow.md` (02b bỏ "SQL thu gọn"). Có thể thêm check RBAC mức domain ngay ở Planner để báo `forbidden` sớm — chưa chốt. |
+| I | Vị trí HITL | ✅ **Đã chốt lại 17/11 (thay bản "HITL sau Validator"):** HITL **trước** Router (Planner → budget → RBAC mức domain → HITL → Router → SQL → Validator → Executor). User duyệt plan **bằng lời**, không hiện SQL; Validator + `EXPLAIN` chạy sau Approve. Lý do: (1) user cuối không đọc SQL → hiện SQL + `est_cost` ở màn duyệt không giúp họ quyết định, chỉ gây rối; (2) duyệt sớm → sai hướng thì sửa ngay ở plan, không tốn công sinh SQL / `EXPLAIN` (đáng kể khi chuyển sang LLM sinh SQL); (3) an toàn không phụ thuộc người duyệt: Validator vẫn chặn cứng bằng code sau Approve. **Đánh đổi:** `too_broad` (`EXPLAIN` vượt ngưỡng) chỉ báo **sau** Approve; màn 02b không còn `est_cost`. ✅ **Chốt thêm:** Planner check RBAC mức domain trước HITL → `forbidden` báo sớm ở `POST /query`, User không phải duyệt plan không chạy được; Validator vẫn check RBAC/RLS lại sau Approve (defence-in-depth). Đã cập nhật theo: `api_contract.md` + `wireframe-ui-flow/ui-flow.md` (02b hiện plan bằng lời, bỏ "SQL thu gọn"). |
 | — | Giá trị N (số câu con tối đa), k (số lần retry Validator / Grain check), TTL cache | Chưa có số, chốt khi implement. |
