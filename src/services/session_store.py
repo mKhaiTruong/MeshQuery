@@ -85,7 +85,7 @@ class SessionStore:
     async def create(self, session_id: str, user: str, plan: Plan) -> SessionRecord:
         """Lưu plan mới chờ duyệt cho session (gọi ở `POST /query`).
 
-        Session đã có nhưng đã `decided` thì ghi đè (hỏi tiếp trong cùng hội thoại).
+        Session đã có, cùng user và đã `decided` thì ghi đè (hỏi tiếp trong cùng hội thoại).
 
         Args:
             session_id: ID session, sau này = LangGraph `thread_id`.
@@ -96,11 +96,13 @@ class SessionStore:
             Record mới với `status = "awaiting_approval"`.
 
         Raises:
-            SessionConflictError: Session đang `awaiting_approval` (phải approve / reject
-                plan cũ trước).
+            SessionConflictError: Session thuộc user khác (chặn chiếm hội thoại bằng cách đoán
+                `session_id`), hoặc đang `awaiting_approval` (phải approve / reject plan cũ trước).
         """
         async with self._lock:
             current = self._get_live(session_id)
+            if current is not None and current.user != user:
+                raise SessionConflictError(f"session {session_id} thuộc user khác")
             if current is not None and current.status == "awaiting_approval":
                 raise SessionConflictError(f"session {session_id} đang chờ duyệt plan cũ")
             record = SessionRecord(
@@ -126,18 +128,23 @@ class SessionStore:
                 raise SessionNotFoundError(session_id)
             return record
 
-    async def decide(self, session_id: str, action: DecisionAction) -> SessionRecord:
+    async def decide(self, session_id: str, action: DecisionAction, user: str) -> SessionRecord:
         """Chuyển session từ `awaiting_approval` sang `decided`, đúng 1 lần.
+
+        Check chủ session nằm cùng lock với bước chuyển trạng thái → không có khe hở giữa
+        "kiểm tra user" và "quyết định".
 
         Args:
             session_id: ID session cần duyệt.
             action: `"approve"` hoặc `"reject"` (`edit` bị chặn 501 ở route, không vào đây).
+            user: User đang gửi quyết định, phải là chủ session.
 
         Returns:
             Record đã `decided`, kèm `decision` và plan để route chạy tiếp.
 
         Raises:
-            SessionNotFoundError: Không có session hoặc đã hết hạn.
+            SessionNotFoundError: Không có session, đã hết hạn, hoặc session của user khác
+                (cùng lỗi để không lộ session tồn tại).
             SessionConflictError: Session đã `decided` (vd bấm Approve lần 2).
             ValueError: `action` không phải approve / reject.
         """
@@ -145,7 +152,7 @@ class SessionStore:
             raise ValueError(f"action không hợp lệ: {action!r}")
         async with self._lock:
             record = self._get_live(session_id)
-            if record is None:
+            if record is None or record.user != user:
                 raise SessionNotFoundError(session_id)
             if record.status != "awaiting_approval":
                 raise SessionConflictError(f"session {session_id} đã được quyết định ({record.decision})")

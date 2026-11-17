@@ -271,7 +271,8 @@ async def query(
         `awaiting_approval` kèm plan, hoặc `forbidden` kèm plan + `denied_domains`.
 
     Raises:
-        HTTPException: 409 nếu session đang `awaiting_approval` (phải approve / reject plan cũ trước).
+        HTTPException: 409 nếu session đang `awaiting_approval` (phải approve / reject plan cũ trước)
+            hoặc `session_id` thuộc user khác.
     """
     session_id = request.session_id or str(uuid4())
     plan = _mock_q1_plan()
@@ -281,7 +282,10 @@ async def query(
     try:
         await store.create(session_id, user, plan)
     except SessionConflictError as exc:
-        raise HTTPException(status_code=409, detail="Phiên này đang chờ duyệt kế hoạch cũ") from exc
+        raise HTTPException(
+            status_code=409,
+            detail="Không dùng được session_id này: phiên đang chờ duyệt kế hoạch cũ hoặc thuộc người dùng khác",
+        ) from exc
     return QueryResponse(session_id=session_id, status="awaiting_approval", plan=plan)
 
 
@@ -312,13 +316,10 @@ async def decision(
     """
     if request.action == "edit":
         raise HTTPException(status_code=501, detail="Demo chưa hỗ trợ sửa plan (edit)")
-    not_found = HTTPException(status_code=404, detail="Không tìm thấy phiên chờ duyệt")
     try:
-        if (await store.get(session_id)).user != user:
-            raise not_found
-        record = await store.decide(session_id, request.action)
+        record = await store.decide(session_id, request.action, user)
     except SessionNotFoundError as exc:
-        raise not_found from exc
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiên chờ duyệt") from exc
     except SessionConflictError as exc:
         raise HTTPException(status_code=409, detail="Kế hoạch này đã được duyệt / hủy trước đó") from exc
     plan = record.plan

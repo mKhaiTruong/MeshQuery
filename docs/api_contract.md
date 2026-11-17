@@ -53,7 +53,7 @@
 | `401` | Thiếu `X-Role` hoặc giá trị không thuộc `user \| domain_owner`; hoặc `X-Role: user` mà thiếu / sai `X-User` |
 | `403` | Sai role cho endpoint: `user` gọi `/catalog`, `domain_owner` gọi `/query` hoặc `/decision` |
 | `404` | `session_id` không tồn tại (endpoint `/decision`) |
-| `409` | Gọi `/decision` khi session **không** ở `awaiting_approval`; hoặc `POST /query` kèm `session_id` **đang** ở `awaiting_approval` (phải approve / reject plan cũ trước) |
+| `409` | Gọi `/decision` khi session **không** ở `awaiting_approval`; hoặc `POST /query` kèm `session_id` **đang** ở `awaiting_approval` (phải approve / reject plan cũ trước), hoặc `session_id` thuộc user khác |
 | `422` | Body sai schema (Pydantic validation) |
 | `501` | `action = edit` (demo chưa hỗ trợ) |
 | `500` | Lỗi không lường trước trong API / graph; SQL template không parse được (bug) |
