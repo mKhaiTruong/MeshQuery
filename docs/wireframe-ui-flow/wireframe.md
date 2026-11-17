@@ -18,18 +18,26 @@
 - **Lời chào** theo thời điểm trong ngày và câu hỏi mở "Bạn muốn tìm hiểu điều gì?".
 - **Mô tả ngắn** về khả năng kết nối và tổng hợp dữ liệu từ nhiều lĩnh vực.
 - **Ô nhập câu hỏi** bằng ngôn ngữ tự nhiên, có câu hỏi mẫu làm placeholder.
-- **Bộ chọn nguồn dữ liệu**: Tất cả / Bán ô tô / Dịch vụ gọi xe.
+- **Bộ chọn nguồn dữ liệu**: Tất cả / Bán ô tô / Dịch vụ gọi xe. "Tất cả" = tất cả domain **được cấp quyền**;
+  domain chưa được cấp hiện 🔒 và không chọn được ([ADR-002](../frontend/adr/002-rbac-precheck-before-plan-review.md)).
 - **Nút gửi** câu hỏi.
 
 ## Các màn hình đề xuất (chưa có thiết kế)
 
-- **02. Đang xử lý**: hiển thị tiến trình 6 bước của Agent, từ phân tích câu hỏi đến tổng hợp kết quả.
-  - **02b. Duyệt kế hoạch** (trạng thái trong 02, sau bước ④, trước khi chạy SQL): danh sách câu con theo domain
-    (domain, chỉ số, bộ lọc, SQL thu gọn có nhãn READ-ONLY) và khóa join giữa các domain (tháng × `region_code`).
-    3 nút: **Approve** (chạy truy vấn), **Sửa** (ô góp ý → Agent lập lại kế hoạch), **Reject** (dừng, không chạy truy vấn).
+> Wireframe thô (ASCII) cho 02 / 02b / 03 / 04 và phạm vi MVP: [docs/frontend/mvp-wireframes.md](../frontend/mvp-wireframes.md).
+
+- **02. Đang xử lý**: hiển thị tiến trình **7 bước, 2 giai đoạn** của Agent (bước 1–4 trước khi duyệt, 5–7 sau khi duyệt),
+  xem [state-machine.md](../frontend/state-machine.md#2-stepper-7-bước-2-giai-đoạn).
+  - **02b. Duyệt kế hoạch** (trạng thái trong 02, sau bước 4 "Kiểm tra quyền & ngân sách", trước khi chạy SQL; [ADR-001](../frontend/adr/001-hitl-plan-review.md)):
+    danh sách câu con theo domain (domain, chỉ số, bộ lọc, SQL thu gọn có nhãn READ-ONLY nếu backend sinh trước) và
+    khóa join giữa các domain (tháng × `region_code`).
+    3 nút: **Approve** (chạy truy vấn), **Sửa** (ô góp ý bắt buộc → Agent lập lại kế hoạch, tối đa 3 lần), **Reject** (dừng, không chạy truy vấn).
+    Câu con thuộc domain người dùng **chưa được cấp** hiện nhãn ⛔ (lý do, Domain Owner, mã audit; ẩn SQL và bảng), khi đó nút
+    Approve đổi thành **"Chỉ chạy phần được phép (1/2)"** ([ADR-002](../frontend/adr/002-rbac-precheck-before-plan-review.md)).
 - **03. Kết quả**: câu trả lời, biểu đồ/bảng số liệu, nguồn dữ liệu, định nghĩa chỉ số và SQL (thu gọn).
+  Nếu đã bỏ qua câu con ⛔: banner "Đã bỏ qua domain … do chưa được cấp quyền", kết quả chỉ có domain được phép (không ghép).
 - **04. Lỗi / Từ chối**: hỏi lại khi câu hỏi mơ hồ, báo khi câu hỏi ngoài phạm vi, từ chối yêu cầu ghi/xóa dữ liệu, cùng 4 trường hợp sau:
-  - **Không có quyền truy cập domain** (RBAC): từ chối, ghi chú đã ghi audit log, gợi ý liên hệ Domain Owner.
+  - **Không có quyền truy cập domain** (RBAC, kiểm tra **trước** khi hiện 02b, khi **không domain nào** trong kế hoạch được phép): từ chối, ghi chú đã ghi audit log, gợi ý liên hệ Domain Owner.
   - **Câu hỏi quá rộng** (vượt query budget): đề nghị thu hẹp câu hỏi, kèm chip gợi ý (thời gian, khu vực, chỉ số).
   - **Không ghép được dữ liệu** (Grain check fail): cảnh báo, hiện bảng kết quả thô riêng từng domain (không join) kèm SQL và nguồn.
   - **Chưa diễn giải được** (Number check fail): cảnh báo, hiện bảng kết quả thô kèm SQL và nguồn, không có câu trả lời bằng lời.

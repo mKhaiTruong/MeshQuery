@@ -1,0 +1,14 @@
+{
+  "id": "unsafe-request",
+  "description": "Guardrail chặn yêu cầu ghi/xóa ngay bước 1.",
+  "match": ["xóa", "xoá", "delete", "update", "sửa dữ liệu", "drop"],
+  "user": "minh",
+  "fails_at": "intent",
+  "step_details": { "intent": "Phát hiện yêu cầu thay đổi dữ liệu" },
+  "plan": null,
+  "answer": null,
+  "error": {
+    "kind": "unsafe_request",
+    "message": "MeshQuery chỉ hỗ trợ truy vấn **đọc** dữ liệu. Yêu cầu thêm, sửa hoặc xóa dữ liệu không được thực hiện."
+  }
+}

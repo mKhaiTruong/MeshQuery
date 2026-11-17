@@ -1,0 +1,124 @@
+{
+  "id": "partial-precheck",
+  "description": "ADR-002 (2b): TEMPLATE. Mock engine tự dùng khi plan của kịch bản được chọn có MỘT PHẦN domain user chưa được cấp (vd Lan hỏi câu liên domain). Hiện 02b với câu con ⛔; Approve chỉ chạy phần được phép, trả answer 1 domain theo partial_answers[domain còn lại].",
+  "match": [],
+  "user": "lan",
+  "fails_at": null,
+  "plan_ref": "happy-cross-domain",
+  "step_details": {
+    "precheck": "Đủ quyền 1/2 domain · 1 câu con bị chặn · 1/4 câu con trong ngân sách",
+    "execute": "1 truy vấn · 9 dòng",
+    "merge": "Grain check đạt · không ghép (chỉ còn 1 domain)",
+    "write": "Number check đạt: 4/4 con số khớp kết quả"
+  },
+  "block_template": {
+    "_note": "Engine gán vào sub_query.blocked của câu con bị chặn, thay {domain_label} và owner theo domain thực tế. Đồng thời xóa sql, đặt tables = [], filters = [].",
+    "reason": "forbidden",
+    "message": "Bạn chưa được cấp quyền domain **{domain_label}**. Câu con này sẽ không được chạy.",
+    "audit_id": "aud_20261117_0007"
+  },
+  "owners": {
+    "car_sales": { "domain": "car_sales", "name": "Hùng Trần" },
+    "ride_hailing": { "domain": "ride_hailing", "name": "Chưa có owner (demo)" }
+  },
+  "partial_answers": {
+    "ride_hailing": {
+      "text": "Trong **quý II/2026**, doanh thu gọi xe cao nhất ở **TP.HCM** với **84,3 tỷ đồng**, tiếp theo là Hà Nội (61,8 tỷ) và Đà Nẵng (12,7 tỷ). Tổng 3 khu vực: **158,8 tỷ đồng**.",
+      "highlights": [
+        { "label": "Doanh thu gọi xe", "value": "158,8 tỷ", "domain": "ride_hailing" },
+        { "label": "Khu vực dẫn đầu", "value": "TP.HCM" }
+      ],
+      "chart": {
+        "type": "bar",
+        "x": "region_name",
+        "series": [{ "key": "ride_revenue", "label": "Gọi xe", "domain": "ride_hailing" }],
+        "y_unit": "tỷ VND"
+      },
+      "table": {
+        "columns": [
+          { "key": "region_code", "label": "Mã KV", "type": "string" },
+          { "key": "region_name", "label": "Khu vực", "type": "string" },
+          { "key": "ride_revenue", "label": "Doanh thu gọi xe", "type": "number", "unit": "tỷ VND", "domain": "ride_hailing" }
+        ],
+        "rows": [
+          { "region_code": "HCM", "region_name": "TP.HCM", "ride_revenue": 84.3 },
+          { "region_code": "HN", "region_name": "Hà Nội", "ride_revenue": 61.8 },
+          { "region_code": "DN", "region_name": "Đà Nẵng", "ride_revenue": 12.7 }
+        ]
+      },
+      "sources": [{ "domain": "ride_hailing", "table": "ride_hailing.trips", "label": "Chuyến xe" }],
+      "metric_definitions": [
+        {
+          "id": "ride_hailing.revenue",
+          "label": "Doanh thu gọi xe",
+          "definition": "Tổng fare_amount (VND) của chuyến có status = 'completed', quy về tỷ VND."
+        }
+      ],
+      "queries": [
+        {
+          "sub_query_id": "sq2",
+          "domain": "ride_hailing",
+          "sql": "SELECT date_trunc('month', t.completed_at)::date AS month,\n       t.pickup_region_code AS region_code,\n       SUM(t.fare_amount) / 1e9 AS revenue_bn_vnd\nFROM ride_hailing.trips t\nWHERE t.status = 'completed'\n  AND t.completed_at >= '2026-04-01' AND t.completed_at < '2026-07-01'\nGROUP BY 1, 2",
+          "row_count": 9,
+          "duration_ms": 241
+        }
+      ],
+      "data_as_of": "2026-11-17T10:15:00+07:00",
+      "from_cache": false,
+      "warnings": ["Đã bỏ qua domain Bán ô tô do chưa được cấp quyền."],
+      "skipped_domains": ["car_sales"]
+    },
+    "car_sales": {
+      "text": "Trong **quý II/2026**, doanh thu bán ô tô cao nhất ở **TP.HCM** với **538,2 tỷ đồng**, tiếp theo là Hà Nội (412,5 tỷ) và Đà Nẵng (96,4 tỷ). Tổng 3 khu vực: **1.047,1 tỷ đồng**.",
+      "highlights": [
+        { "label": "Doanh thu bán ô tô", "value": "1.047,1 tỷ", "domain": "car_sales" },
+        { "label": "Khu vực dẫn đầu", "value": "TP.HCM" }
+      ],
+      "chart": {
+        "type": "bar",
+        "x": "region_name",
+        "series": [{ "key": "car_revenue", "label": "Bán ô tô", "domain": "car_sales" }],
+        "y_unit": "tỷ VND"
+      },
+      "table": {
+        "columns": [
+          { "key": "region_code", "label": "Mã KV", "type": "string" },
+          { "key": "region_name", "label": "Khu vực", "type": "string" },
+          { "key": "car_revenue", "label": "Doanh thu bán ô tô", "type": "number", "unit": "tỷ VND", "domain": "car_sales" }
+        ],
+        "rows": [
+          { "region_code": "HCM", "region_name": "TP.HCM", "car_revenue": 538.2 },
+          { "region_code": "HN", "region_name": "Hà Nội", "car_revenue": 412.5 },
+          { "region_code": "DN", "region_name": "Đà Nẵng", "car_revenue": 96.4 }
+        ]
+      },
+      "sources": [
+        { "domain": "car_sales", "table": "car_sales.orders", "label": "Đơn hàng ô tô" },
+        { "domain": "car_sales", "table": "car_sales.dealers", "label": "Đại lý" }
+      ],
+      "metric_definitions": [
+        {
+          "id": "car_sales.revenue",
+          "label": "Doanh thu bán ô tô",
+          "definition": "Tổng final_price (giá bán sau chiết khấu, VND) của đơn hàng có status = 'delivered', quy về tỷ VND."
+        }
+      ],
+      "queries": [
+        {
+          "sub_query_id": "sq1",
+          "domain": "car_sales",
+          "sql": "SELECT DATE_FORMAT(o.order_date, '%Y-%m-01') AS month,\n       d.region_code,\n       SUM(o.final_price) / 1e9 AS revenue_bn_vnd\nFROM car_sales.orders o\nJOIN car_sales.dealers d ON d.dealer_id = o.dealer_id\nWHERE o.status = 'delivered'\n  AND o.order_date >= '2026-04-01' AND o.order_date < '2026-07-01'\nGROUP BY 1, 2",
+          "row_count": 9,
+          "duration_ms": 182
+        }
+      ],
+      "data_as_of": "2026-11-17T10:15:00+07:00",
+      "from_cache": false,
+      "warnings": ["Đã bỏ qua domain Dịch vụ gọi xe do chưa được cấp quyền."],
+      "skipped_domains": ["ride_hailing"]
+    }
+  },
+  "plan": null,
+  "answer": null,
+  "error": null
+}

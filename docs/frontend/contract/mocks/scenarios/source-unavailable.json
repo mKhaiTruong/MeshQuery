@@ -1,0 +1,39 @@
+{
+  "id": "source-unavailable",
+  "description": "Sau Approve: DB Bán ô tô không phản hồi → banner lỗi + bảng thô domain Gọi xe.",
+  "match": ["[demo] lỗi nguồn"],
+  "user": "minh",
+  "fails_at": "execute",
+  "plan_ref": "happy-cross-domain",
+  "step_details": {
+    "intent": "So sánh doanh thu 2 lĩnh vực theo khu vực, quý II/2026",
+    "catalog": "Tìm thấy 2 data product: car_sales.orders, ride_hailing.trips",
+    "plan": "2 câu con, ghép theo tháng × region_code",
+    "precheck": "Đủ quyền 2/2 domain · 2/4 câu con trong ngân sách",
+    "execute": "car_sales: hết thời gian chờ (timeout 30s)"
+  },
+  "answer": null,
+  "error": {
+    "kind": "source_unavailable",
+    "message": "Nguồn dữ liệu **Bán ô tô** tạm thời không phản hồi. Dưới đây là kết quả của domain còn lại; chưa thể so sánh giữa 2 lĩnh vực.",
+    "unavailable_domains": ["car_sales"],
+    "partial_results": [
+      {
+        "domain": "ride_hailing",
+        "sql": "SELECT date_trunc('month', t.completed_at)::date AS month,\n       t.pickup_region_code AS region_code,\n       SUM(t.fare_amount) / 1e9 AS revenue_bn_vnd\nFROM ride_hailing.trips t\nWHERE t.status = 'completed'\n  AND t.completed_at >= '2026-04-01' AND t.completed_at < '2026-07-01'\nGROUP BY 1, 2",
+        "source": { "domain": "ride_hailing", "table": "ride_hailing.trips", "label": "Chuyến xe" },
+        "table": {
+          "columns": [
+            { "key": "region_code", "label": "Mã KV", "type": "string" },
+            { "key": "revenue_bn_vnd", "label": "Doanh thu gọi xe", "type": "number", "unit": "tỷ VND", "domain": "ride_hailing" }
+          ],
+          "rows": [
+            { "region_code": "HCM", "revenue_bn_vnd": 84.3 },
+            { "region_code": "HN", "revenue_bn_vnd": 61.8 },
+            { "region_code": "DN", "revenue_bn_vnd": 12.7 }
+          ]
+        }
+      }
+    ]
+  }
+}

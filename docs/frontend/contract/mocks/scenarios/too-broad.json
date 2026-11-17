@@ -1,0 +1,25 @@
+{
+  "id": "too-broad",
+  "description": "Kế hoạch vượt query budget, Planner đã thử rút gọn nhưng vẫn vượt → đề nghị thu hẹp.",
+  "match": ["từng ngày", "từ 2020", "mọi chỉ số", "tất cả chỉ số"],
+  "user": "minh",
+  "fails_at": "precheck",
+  "step_details": {
+    "intent": "Xem mọi chỉ số theo ngày, mọi khu vực, 2020 – nay",
+    "catalog": "Tìm thấy 2 data product, 7 chỉ số",
+    "plan": "Cần 14 câu con (đã thử rút gọn còn 9)",
+    "precheck": "Vượt ngân sách: 9/4 câu con"
+  },
+  "plan": null,
+  "answer": null,
+  "error": {
+    "kind": "too_broad",
+    "message": "Câu hỏi này cần quá nhiều truy vấn (9 câu con, giới hạn 4). Bạn hãy thu hẹp phạm vi:",
+    "budget": { "used": 9, "limit": 4 },
+    "suggestions": [
+      { "label": "Chỉ quý III/2026", "prompt": "Doanh thu bán ô tô và gọi xe theo khu vực trong quý III/2026" },
+      { "label": "Chỉ TP.HCM", "prompt": "Doanh thu bán ô tô và gọi xe theo tháng tại TP.HCM năm 2026" },
+      { "label": "Chỉ doanh thu", "prompt": "Doanh thu bán ô tô và gọi xe theo tháng năm 2026" }
+    ]
+  }
+}

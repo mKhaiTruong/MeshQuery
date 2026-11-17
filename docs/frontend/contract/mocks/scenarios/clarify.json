@@ -1,0 +1,19 @@
+{
+  "id": "clarify",
+  "description": "Câu hỏi mơ hồ (không rõ lĩnh vực) → hỏi lại kèm chip.",
+  "match": ["tháng trước thế nào", "doanh thu tháng trước", "tình hình"],
+  "user": "minh",
+  "fails_at": "intent",
+  "step_details": { "intent": "Chưa xác định được lĩnh vực cần xem" },
+  "plan": null,
+  "answer": null,
+  "error": {
+    "kind": "clarify",
+    "message": "Bạn muốn xem doanh thu tháng 10/2026 của lĩnh vực nào?",
+    "options": [
+      { "label": "Bán ô tô", "prompt": "Doanh thu bán ô tô tháng 10/2026 theo khu vực" },
+      { "label": "Dịch vụ gọi xe", "prompt": "Doanh thu gọi xe tháng 10/2026 theo khu vực" },
+      { "label": "So sánh cả hai", "prompt": "So sánh doanh thu bán ô tô và gọi xe tháng 10/2026 theo khu vực" }
+    ]
+  }
+}

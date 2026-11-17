@@ -1,0 +1,29 @@
+[
+  {
+    "id": "minh",
+    "name": "Minh Hoàng",
+    "initials": "MH",
+    "role": "business_manager",
+    "role_label": "Business Manager",
+    "allowed_domains": ["car_sales", "ride_hailing"],
+    "owned_domains": []
+  },
+  {
+    "id": "lan",
+    "name": "Lan Phạm",
+    "initials": "LP",
+    "role": "analyst",
+    "role_label": "Data Analyst",
+    "allowed_domains": ["ride_hailing"],
+    "owned_domains": []
+  },
+  {
+    "id": "hung",
+    "name": "Hùng Trần",
+    "initials": "HT",
+    "role": "domain_owner",
+    "role_label": "Domain Owner · Bán ô tô",
+    "allowed_domains": ["car_sales"],
+    "owned_domains": ["car_sales"]
+  }
+]

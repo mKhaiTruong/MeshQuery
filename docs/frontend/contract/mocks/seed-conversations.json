@@ -1,0 +1,23 @@
+[
+  {
+    "session_id": "s_seed_01",
+    "title": "So sánh doanh thu theo khu vực quý II",
+    "scenario": "happy-cross-domain",
+    "final_status": "done",
+    "updated_at": "2026-11-16T14:06:00+07:00"
+  },
+  {
+    "session_id": "s_seed_02",
+    "title": "Hiệu quả kinh doanh quý II",
+    "scenario": "happy-cross-domain",
+    "final_status": "awaiting_approval",
+    "updated_at": "2026-11-16T13:40:00+07:00"
+  },
+  {
+    "session_id": "s_seed_03",
+    "title": "Doanh thu từng ngày từ 2020",
+    "scenario": "too-broad",
+    "final_status": "error",
+    "updated_at": "2026-11-15T16:20:00+07:00"
+  }
+]

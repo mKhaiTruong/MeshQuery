@@ -1,0 +1,56 @@
+{
+  "id": "number-check-failed",
+  "description": "Sau Approve: Writer viết sai số 2 lần → chỉ trả bảng thô, không có câu trả lời bằng lời.",
+  "match": ["[demo] number"],
+  "user": "minh",
+  "fails_at": "write",
+  "plan_ref": "happy-cross-domain",
+  "step_details": {
+    "intent": "So sánh doanh thu 2 lĩnh vực theo khu vực, quý II/2026",
+    "catalog": "Tìm thấy 2 data product: car_sales.orders, ride_hailing.trips",
+    "plan": "2 câu con, ghép theo tháng × region_code",
+    "precheck": "Đủ quyền 2/2 domain · 2/4 câu con trong ngân sách",
+    "execute": "2 truy vấn chạy song song · 18 dòng",
+    "merge": "Grain check đạt · ghép 9 cặp tháng × khu vực",
+    "write": "Number check thất bại 2 lần: 2 con số không khớp kết quả"
+  },
+  "answer": null,
+  "error": {
+    "kind": "number_check_failed",
+    "message": "Chưa diễn giải được kết quả một cách chính xác. Dưới đây là số liệu thô đã truy vấn được.",
+    "raw_results": [
+      {
+        "domain": "car_sales",
+        "sql": "SELECT DATE_FORMAT(o.order_date, '%Y-%m-01') AS month,\n       d.region_code,\n       SUM(o.final_price) / 1e9 AS revenue_bn_vnd\nFROM car_sales.orders o\nJOIN car_sales.dealers d ON d.dealer_id = o.dealer_id\nWHERE o.status = 'delivered'\n  AND o.order_date >= '2026-04-01' AND o.order_date < '2026-07-01'\nGROUP BY 1, 2",
+        "source": { "domain": "car_sales", "table": "car_sales.orders", "label": "Đơn hàng ô tô" },
+        "table": {
+          "columns": [
+            { "key": "region_code", "label": "Mã KV", "type": "string" },
+            { "key": "revenue_bn_vnd", "label": "Doanh thu bán ô tô", "type": "number", "unit": "tỷ VND", "domain": "car_sales" }
+          ],
+          "rows": [
+            { "region_code": "HCM", "revenue_bn_vnd": 538.2 },
+            { "region_code": "HN", "revenue_bn_vnd": 412.5 },
+            { "region_code": "DN", "revenue_bn_vnd": 96.4 }
+          ]
+        }
+      },
+      {
+        "domain": "ride_hailing",
+        "sql": "SELECT date_trunc('month', t.completed_at)::date AS month,\n       t.pickup_region_code AS region_code,\n       SUM(t.fare_amount) / 1e9 AS revenue_bn_vnd\nFROM ride_hailing.trips t\nWHERE t.status = 'completed'\n  AND t.completed_at >= '2026-04-01' AND t.completed_at < '2026-07-01'\nGROUP BY 1, 2",
+        "source": { "domain": "ride_hailing", "table": "ride_hailing.trips", "label": "Chuyến xe" },
+        "table": {
+          "columns": [
+            { "key": "region_code", "label": "Mã KV", "type": "string" },
+            { "key": "revenue_bn_vnd", "label": "Doanh thu gọi xe", "type": "number", "unit": "tỷ VND", "domain": "ride_hailing" }
+          ],
+          "rows": [
+            { "region_code": "HCM", "revenue_bn_vnd": 84.3 },
+            { "region_code": "HN", "revenue_bn_vnd": 61.8 },
+            { "region_code": "DN", "revenue_bn_vnd": 12.7 }
+          ]
+        }
+      }
+    ]
+  }
+}
