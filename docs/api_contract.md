@@ -1,7 +1,7 @@
 # API Contract — MeshQuery AI (demo 21/11)
 
-> **Draft — contract-first, chờ B (LangGraph) và D (Next.js) góp ý.** Quá hạn góp ý (mục 8) thì chốt.
-> Owner: A (FastAPI). Cập nhật: 2026-11-16.
+> **Draft — contract-first.** Mục 8: #1, #2 đã chốt 17/11, còn #3 (tên metric).
+> Owner: A (FastAPI). Cập nhật: 2026-11-17.
 > Nguồn bám: [architecture_diagram.md › Phạm vi demo 21/11](architecture_diagram.md#phạm-vi-demo-2111)
 > · [ui-flow.md](wireframe-ui-flow/ui-flow.md) (màn 02b + bảng trạng thái màn 04).
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
@@ -19,14 +19,15 @@
 | 5 | 2 user mock cho role `user`, chọn bằng header `X-User` (bảng dưới) | Bắt buộc khi `X-Role: user`; thiếu hoặc sai → `401`. Cũng là **MOCK** |
 | 6 | `domain_owner` gọi `POST /query` / `/decision` → `403` | Demo: Owner chỉ xem catalog. **Sau demo** (có login thật, 1 người nhiều role / quyền domain) mới tính cho Owner hỏi |
 | 7 | Thêm `Result.raw_by_domain?: {<domain>: {columns, rows}}` | Bảng thô **riêng từng domain** (không join), dùng cho `grain_error` và `raw_only` |
-| 8 | Thêm status `too_broad` (màn 04 "Câu hỏi quá rộng") | Số câu con vượt query budget hoặc `EXPLAIN` vượt ngưỡng; có `error.suggestions`. Demo Q1–Q3 hiếm khi xảy ra, có để contract khớp UI |
+| 8 | Thêm status `too_broad` (màn 04 "Câu hỏi quá rộng") | Số câu con vượt query budget hoặc `EXPLAIN` vượt ngưỡng; có `error.suggestions`. Trả ở **`POST /query`** (có `plan`, chưa chạy query nào), không chờ Approve. Demo Q1–Q3 hiếm khi xảy ra, có để contract khớp UI |
+| 9 | Validator (syntax → RBAC → `EXPLAIN`) chạy **trước HITL** | Chốt 17/11 (xem [architecture_diagram.md › mục 9, I](architecture_diagram.md#9-câu-hỏi-mở--đề-xuất-chờ-nhóm-chốt)). `forbidden` / `too_broad` trả ngay ở `POST /query`; 02b có SQL thật + `est_cost` |
 
 ### User mock (RBAC demo)
 
 | `X-Role` | `X-User` | Domain được cấp | Dùng để demo |
 |----------|----------|-----------------|--------------|
 | `user` | `demo_all` | `car_sales`, `ride_hailing` | Q1–Q3 chạy đủ → `done` |
-| `user` | `demo_car` | chỉ `car_sales` | Hỏi Q1–Q3 → plan có `ride_hailing` → sau Approve → `forbidden` |
+| `user` | `demo_car` | chỉ `car_sales` | Hỏi Q1–Q3 → plan có `ride_hailing` → `POST /query` trả `forbidden` luôn (có `plan`, không cần Approve, không chạy query nào) |
 | `domain_owner` | (không cần) | — (chỉ xem catalog) | `GET /catalog` |
 
 ---
@@ -55,24 +56,31 @@
 | `409` | Gọi `/decision` khi session **không** ở `awaiting_approval`; hoặc `POST /query` kèm `session_id` **đang** ở `awaiting_approval` (phải approve / reject plan cũ trước) |
 | `422` | Body sai schema (Pydantic validation) |
 | `501` | `action = edit` (demo chưa hỗ trợ) |
-| `500` | Lỗi không lường trước trong API / graph |
+| `500` | Lỗi không lường trước trong API / graph; SQL template không parse được (bug) |
 
 ---
 
 ## 3. `QueryResponse.status` → màn hình UI
 
-| `status` | Màn | Khi nào xảy ra | `plan` | `result` | `error` |
-|----------|-----|----------------|:------:|:--------:|:-------:|
-| `awaiting_approval` | 02b | Plan sẵn sàng, graph dừng ở HITL interrupt, **chưa chạy SQL** | ✅ | — | — |
-| `done` | 03 | Approve → chạy query, Grain check + Number check pass | ✅ | ✅ | — |
-| `rejected` | (ở lại hội thoại, "Đã hủy") | User bấm Reject → không chạy query nào | ✅ | — | — |
-| `clarify` | 04 · Hỏi lại | Ý định chưa rõ (gần giống Q1–Q3 nhưng thiếu tháng / chỉ số) | — | — | ✅ (+ `suggestions`) |
-| `unsupported` | 04 · Ngoài phạm vi | Câu hỏi không thuộc Q1–Q3, hoặc guardrail chặn yêu cầu ghi/xóa | — | — | ✅ |
-| `forbidden` | 04 · Không có quyền | Validator RBAC: role không được cấp domain trong plan (sau Approve). Ghi audit log | ✅ | — | ✅ |
-| `source_error` | 04 · Lỗi nguồn | DB của 1 domain không sẵn sàng; trả một phần nếu được | ✅ | có thể (1 phần) | ✅ |
-| `too_broad` | 04 · Câu hỏi quá rộng | Số câu con vượt query budget hoặc `EXPLAIN` vượt ngưỡng. Demo Q1–Q3 hiếm khi xảy ra. Trả ở `/query` hay `/decision`: xem mục 8 #1 | có thể | — | ✅ (+ `suggestions`) |
-| `grain_error` | 04 · Không ghép được | Kết quả 1 domain không đúng grain 1 dòng = 1 `month` × 1 `region_code` (demo: không retry, báo lỗi luôn) | ✅ | ✅ (`raw_by_domain`, `rows = []`, `answer_text = null`) | ✅ |
-| `raw_only` | 04 · Chưa diễn giải được | Number check fail → chỉ bảng số liệu thô | ✅ | ✅ (`rows` + `raw_by_domain`, `answer_text = null`) | ✅ |
+| `status` | Trả ở endpoint | Màn | Khi nào xảy ra | `plan` | `result` | `error` |
+|----------|----------------|-----|----------------|:------:|:--------:|:-------:|
+| `awaiting_approval` | `POST /query` | 02b | Validator pass, graph dừng ở HITL interrupt, **chưa chạy SQL**. Plan có SQL đã validate + `est_cost` | ✅ | — | — |
+| `clarify` | `POST /query` | 04 · Hỏi lại | Ý định chưa rõ (gần giống Q1–Q3 nhưng thiếu tháng / chỉ số) | — | — | ✅ (+ `suggestions`) |
+| `unsupported` | `POST /query` | 04 · Ngoài phạm vi | Câu hỏi không thuộc Q1–Q3, hoặc guardrail chặn yêu cầu ghi/xóa | — | — | ✅ |
+| `forbidden` | `POST /query` | 04 · Không có quyền | Validator RBAC (trước HITL): role không được cấp ≥ 1 domain trong plan → **dừng cả plan**, không chạy query nào, không cần Approve. Ghi audit log | ✅ | — | ✅ |
+| `too_broad` | `POST /query` | 04 · Câu hỏi quá rộng | Số câu con vượt query budget, hoặc `EXPLAIN` của ≥ 1 domain vượt ngưỡng → **dừng cả plan**, không chạy query nào. Demo Q1–Q3 hiếm khi xảy ra | ✅ | — | ✅ (+ `suggestions`) |
+| `done` | `POST /decision` | 03 | Approve → chạy query, Grain check + Number check pass | ✅ | ✅ | — |
+| `rejected` | `POST /decision` | (ở lại hội thoại, "Đã hủy") | User bấm Reject → không chạy query nào | ✅ | — | — |
+| `source_error` | `POST /decision` | 04 · Lỗi nguồn | DB của 1 domain không sẵn sàng; trả một phần nếu được | ✅ | có thể (1 phần) | ✅ |
+| `grain_error` | `POST /decision` | 04 · Không ghép được | Kết quả 1 domain không đúng grain 1 dòng = 1 `month` × 1 `region_code` (demo: không retry, báo lỗi luôn) | ✅ | ✅ (`raw_by_domain`, `rows = []`, `answer_text = null`) | ✅ |
+| `raw_only` | `POST /decision` | 04 · Chưa diễn giải được | Number check fail → chỉ bảng số liệu thô | ✅ | ✅ (`rows` + `raw_by_domain`, `answer_text = null`) | ✅ |
+
+> **Thứ tự check trong Validator (trước HITL):** syntax/AST → RBAC → `EXPLAIN`. Fail ở bước nào trả status của bước đó và dừng, không check bước sau:
+> - syntax lỗi (sqlglot không parse được) → HTTP **`500`**: demo dùng SQL template nên lỗi cú pháp là bug của nhóm, không phải lỗi của user.
+>   Target (LLM sinh SQL): SQL agent retry ≤ k theo diagram rồi mới báo lỗi.
+> - AST không phải đúng 1 `SELECT` read-only → `unsupported` + `error.code = write_not_allowed` (guardrail)
+> - RBAC → `forbidden`
+> - `EXPLAIN` vượt ngưỡng → `too_broad`
 
 ---
 
@@ -123,8 +131,8 @@
 | `domain` | `"car_sales" \| "ride_hailing"` | ✅ | B | Thêm domain = mở rộng enum |
 | `source` | `"mysql" \| "postgres"` | ✅ | B | car_sales = mysql, ride_hailing = postgres |
 | `metric` | `string` | ✅ | B | Tên metric trong catalog YAML (danh sách chính thức: mục 8) |
-| `sql` | `string` | ✅ | B (SQL template) | Đã qua Validator; READ-ONLY, đúng 1 `SELECT` |
-| `est_cost` | `number \| null` | optional | B (validator `EXPLAIN`?) | Optional vì có thể chỉ có sau `EXPLAIN` → **hỏi B** (mục 8) |
+| `sql` | `string` | ✅ | B (SQL template) | Đã qua Validator (trước HITL); READ-ONLY, đúng 1 `SELECT` |
+| `est_cost` | `number \| null` | optional | B (Validator `EXPLAIN`) | Có giá trị ở 02b vì `EXPLAIN` chạy trước HITL (mục 8 #1). `null` chỉ khi `EXPLAIN` không ước lượng được |
 
 ### `Result`
 
@@ -229,7 +237,8 @@ Content-Type: application/json
         "domain": "ride_hailing",
         "source": "postgres",
         "metric": "completed_trips",
-        "sql": "SELECT to_char(completed_at, 'YYYY-MM') AS month, region_code, COUNT(trip_id) AS completed_trips FROM trips WHERE trip_status = 'completed' AND completed_at >= '2026-10-01' AND completed_at < '2026-11-01' GROUP BY 1, 2"
+        "sql": "SELECT to_char(completed_at, 'YYYY-MM') AS month, region_code, COUNT(trip_id) AS completed_trips FROM trips WHERE trip_status = 'completed' AND completed_at >= '2026-10-01' AND completed_at < '2026-11-01' GROUP BY 1, 2",
+        "est_cost": 340
       }
     ]
   },
@@ -312,7 +321,8 @@ X-User: demo_all
 
 ## 7. Ví dụ JSON — `forbidden` và `rejected`
 
-**`forbidden`** — `X-User: demo_car` hỏi Q1, Approve → Validator RBAC chặn domain `ride_hailing`:
+**`forbidden`** — `X-User: demo_car` hỏi Q1 → Validator RBAC chặn domain `ride_hailing` ngay ở **response của `POST /query`**
+(trước HITL, không cần Approve; dừng cả plan, kể cả `car_sales`, không chạy query nào):
 
 ```json
 {
@@ -349,7 +359,7 @@ X-User: demo_all
 
 | # | Câu hỏi | Hỏi ai | Đề xuất của A |
 |---|---------|--------|---------------|
-| 1 | `EXPLAIN` chạy ở bước nào — trước HITL hay sau Approve? Quyết định cả `est_cost` lẫn `too_broad`: **trước HITL** → `est_cost` có ngay trong plan ở 02b, `too_broad` (vượt ngưỡng) trả ở `POST /query`, có `plan`; **sau Approve** → `est_cost = null` ở 02b, `too_broad` trả ở `POST /decision` | B | Chưa chốt — chờ B |
-| 2 | D cần **polling** hay đợi response đồng bộ? (Approve → chạy 2 DB + aggregate có thể mất vài giây) | D | Đợi đồng bộ + spinner màn 02; SSE sau demo |
+| 1 | `EXPLAIN` chạy ở bước nào — trước HITL hay sau Approve? Quyết định cả `est_cost` lẫn `too_broad` | B | ✅ **Chốt 17/11: `EXPLAIN` chạy TRƯỚC HITL** (cả Validator trước HITL) → `est_cost` có ngay trong plan ở 02b; `forbidden` / `too_broad` trả ở `POST /query`, có `plan` |
+| 2 | D cần **polling** hay đợi response đồng bộ? (Approve → chạy 2 DB + aggregate có thể mất vài giây) | D | ✅ **Chốt mặc định 17/11:** đợi đồng bộ + spinner màn 02; SSE sau demo |
 | 3 | Danh sách **metric chính thức** (tên field `metric`, đơn vị, `currency`) cho Q1–Q3 | B (+ C) | Tên trong file này (`valid_units_sold`, `completed_trips`, `revenue`) là tạm |
-| 4 | **Hạn góp ý** | — | `17/11 22:00 — quá hạn coi như đồng ý, A chốt bản này` |
+| 4 | **Hạn góp ý** | — | `17/11 22:00`. #1, #2 đã chốt; còn #3 |
