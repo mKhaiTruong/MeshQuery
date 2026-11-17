@@ -1,9 +1,13 @@
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from src.api.routes import _mock_q1_plan, get_session_store
 from src.main import app
 from src.models.schemas import CatalogResponse, QueryResponse
+from src.services.session_store import SessionStore
 
 Q1_BODY = {"message": "Tháng 10/2026, theo từng region_code: số xe bán hợp lệ và số chuyến gọi xe hoàn tất?"}
 USER_ALL = {"X-Role": "user", "X-User": "demo_all"}
@@ -12,9 +16,17 @@ OWNER = {"X-Role": "domain_owner"}
 
 
 @pytest.fixture
-def api():
-    """Tạo TestClient đồng bộ cho các endpoint contract MeshQuery."""
-    return TestClient(app)
+def store():
+    """Tạo SessionStore rỗng riêng cho từng test (không dính session của test khác)."""
+    return SessionStore()
+
+
+@pytest.fixture
+def api(store):
+    """Tạo TestClient đồng bộ, app dùng `store` của test thay cho store dùng chung."""
+    app.dependency_overrides[get_session_store] = lambda: store
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_session_store, None)
 
 
 @pytest.mark.asyncio
@@ -89,6 +101,13 @@ def _decide(api, session_id, action, headers=USER_ALL, **extra):
     return api.post(f"/api/v1/query/{session_id}/decision", json={"action": action, **extra}, headers=headers)
 
 
+def _new_session(api, headers=USER_ALL):
+    """Tạo session chờ duyệt qua /query, trả session_id."""
+    resp = api.post("/api/v1/query", json=Q1_BODY, headers=headers)
+    assert resp.json()["status"] == "awaiting_approval"
+    return resp.json()["session_id"]
+
+
 def test_q1_happy_path_query_then_approve(api):
     """Kiểm tra luồng Q1: plan bằng lời chờ duyệt → approve → done, SQL chỉ nằm ở sources."""
     resp = api.post("/api/v1/query", json=Q1_BODY, headers=USER_ALL)
@@ -121,7 +140,7 @@ def test_query_keeps_client_session_id(api):
 
 def test_reject_returns_rejected_without_result(api):
     """Kiểm tra reject → rejected, có plan nhưng không có result / error."""
-    resp = _decide(api, "s-1", "reject", feedback="Sai tháng")
+    resp = _decide(api, _new_session(api), "reject", feedback="Sai tháng")
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "rejected"
@@ -146,9 +165,14 @@ def test_demo_car_query_q1_is_forbidden_early(api):
     assert body["error"]["denied_domains"] == ["ride_hailing"]
 
 
-def test_demo_car_approve_is_forbidden_layer_two(api):
-    """Kiểm tra demo_car gọi thẳng /decision approve vẫn bị chặn (RBAC lớp 2)."""
-    body = _decide(api, "s-1", "approve", headers=USER_CAR).json()
+def test_demo_car_approve_is_forbidden_layer_two(api, store):
+    """Kiểm tra RBAC lớp 2: session của demo_car lỡ có plan Q1 → approve vẫn bị chặn.
+
+    Qua API thì demo_car không tạo được session Q1 (bị chặn ở /query), nên ghi thẳng vào store
+    để giả lập trường hợp lớp 1 bị lọt.
+    """
+    asyncio.run(store.create("s-car", "demo_car", _mock_q1_plan()))
+    body = _decide(api, "s-car", "approve", headers=USER_CAR).json()
     assert body["status"] == "forbidden"
     assert body["result"] is None
 

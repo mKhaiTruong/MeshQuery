@@ -33,6 +33,7 @@ from src.models.schemas import (
     Source,
     SubQuery,
 )
+from src.services.session_store import SessionConflictError, SessionNotFoundError, SessionStore
 
 logger = logging.getLogger("ai20k.api")
 
@@ -93,9 +94,16 @@ async def agent_status():
 
 # ---------------------------------------------------------------------------
 # API contract MeshQuery (docs/api_contract.md) — MOCK Q1, chưa nối graph.
-# Chưa lưu session → chưa có 404 (session không tồn tại) / 409 (sai trạng thái):
-# để checkpoint approval state.
+# Session HITL lưu ở SessionStore in-memory (404 / 409 theo contract mục 2).
 # ---------------------------------------------------------------------------
+
+_session_store = SessionStore()
+
+
+def get_session_store() -> SessionStore:
+    """Trả SessionStore dùng chung của app (override được trong test qua dependency_overrides)."""
+    return _session_store
+
 
 # MOCK auth (contract mục 1 #2, #5): X-User → domain được cấp.
 MOCK_USERS: dict[str, set[str]] = {
@@ -244,23 +252,36 @@ def _forbidden_or_none(session_id: str, plan: Plan, user: str) -> QueryResponse 
 
 
 @router.post("/query", response_model=QueryResponse)
-async def query(request: QueryRequest, user: Annotated[str, Depends(require_user)]) -> QueryResponse:
+async def query(
+    request: QueryRequest,
+    user: Annotated[str, Depends(require_user)],
+    store: Annotated[SessionStore, Depends(get_session_store)],
+) -> QueryResponse:
     """Nhận câu hỏi và trả plan bằng lời chờ duyệt (MOCK: luôn là Q1).
 
-    Planner check RBAC mức domain trước HITL: thiếu quyền → `forbidden` ngay, không cần Approve.
+    Planner check RBAC mức domain trước HITL: thiếu quyền → `forbidden` ngay, không cần Approve,
+    và **không lưu session** (gọi `/decision` sau đó sẽ ra 404).
 
     Args:
         request: Câu hỏi + session_id (tùy chọn) + domain_filter (mock chưa dùng).
         user: User mock lấy từ X-User.
+        store: Session store HITL.
 
     Returns:
         `awaiting_approval` kèm plan, hoặc `forbidden` kèm plan + `denied_domains`.
+
+    Raises:
+        HTTPException: 409 nếu session đang `awaiting_approval` (phải approve / reject plan cũ trước).
     """
     session_id = request.session_id or str(uuid4())
     plan = _mock_q1_plan()
     forbidden = _forbidden_or_none(session_id, plan, user)
     if forbidden is not None:
         return forbidden
+    try:
+        await store.create(session_id, user, plan)
+    except SessionConflictError as exc:
+        raise HTTPException(status_code=409, detail="Phiên này đang chờ duyệt kế hoạch cũ") from exc
     return QueryResponse(session_id=session_id, status="awaiting_approval", plan=plan)
 
 
@@ -269,25 +290,38 @@ async def decision(
     session_id: str,
     request: DecisionRequest,
     user: Annotated[str, Depends(require_user)],
+    store: Annotated[SessionStore, Depends(get_session_store)],
 ) -> QueryResponse:
-    """Xử lý Approve / Reject plan ở màn 02b (MOCK: plan và kết quả Q1 cố định).
+    """Xử lý Approve / Reject plan ở màn 02b (MOCK: kết quả Q1 cố định).
 
-    Approve chạy lại RBAC (Validator lớp 2) trước khi trả kết quả.
+    Thứ tự: `edit` → 501; session không có / của user khác → 404 (không dùng 403 để không lộ
+    session tồn tại); đã quyết định → 409. Approve chạy lại RBAC (Validator lớp 2) trước khi trả kết quả.
 
     Args:
-        session_id: Session của câu hỏi đang chờ duyệt (mock chưa kiểm tra tồn tại).
+        session_id: Session của câu hỏi đang chờ duyệt.
         request: Hành động của user.
         user: User mock lấy từ X-User.
+        store: Session store HITL.
 
     Returns:
         `done` kèm result, `rejected`, hoặc `forbidden` (lớp 2).
 
     Raises:
-        HTTPException: 501 khi `action = edit` (demo chưa hỗ trợ).
+        HTTPException: 501 khi `action = edit`; 404 khi không tìm thấy session của user;
+            409 khi session đã được quyết định.
     """
     if request.action == "edit":
         raise HTTPException(status_code=501, detail="Demo chưa hỗ trợ sửa plan (edit)")
-    plan = _mock_q1_plan()
+    not_found = HTTPException(status_code=404, detail="Không tìm thấy phiên chờ duyệt")
+    try:
+        if (await store.get(session_id)).user != user:
+            raise not_found
+        record = await store.decide(session_id, request.action)
+    except SessionNotFoundError as exc:
+        raise not_found from exc
+    except SessionConflictError as exc:
+        raise HTTPException(status_code=409, detail="Kế hoạch này đã được duyệt / hủy trước đó") from exc
+    plan = record.plan
     if request.action == "reject":
         return QueryResponse(session_id=session_id, status="rejected", plan=plan)
     forbidden = _forbidden_or_none(session_id, plan, user)
