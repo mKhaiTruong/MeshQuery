@@ -1,0 +1,83 @@
+version: 1
+source_label: synthetic_demo_data
+review_status: proposed_for_team_b_review
+
+shared_dimensions:
+  timezone: Asia/Ho_Chi_Minh
+  currency: VND
+  grain: [month, region_code]
+  regions:
+    HN: Ha Noi
+    HCM: Ho Chi Minh City
+
+data_products:
+  car_sales:
+    display_name: Kinh doanh o to
+    implementation_owner: person_c
+    domain_owner: pending_team_assignment
+    database_engine: mysql
+    database_name: cars
+    connection_host_in_compose: mysql
+    connection_port_in_compose: 3306
+    table: car_sales
+    time_column: sale_date
+    region_column: region_code
+    allowed_columns: [sale_id, sale_date, region_code, sale_status, net_amount]
+    columns:
+      sale_id: {type: string, meaning: Unique sale identifier}
+      sale_date: {type: datetime, meaning: Local business time of sale}
+      region_code: {type: string, meaning: Shared region code}
+      sale_status: {type: string, meaning: Sale lifecycle status}
+      net_amount: {type: decimal, meaning: Amount counted as revenue for a completed sale}
+    valid_status: {column: sale_status, value: COMPLETED}
+    tax_policy: not_modeled_in_demo_seed
+    refund_policy: cancelled_rows_excluded; no_refunded_completed_rows_in_seed
+    metrics:
+      valid_car_sales:
+        meaning: Number of completed car sales
+        aggregation: count
+        unit: cars
+      car_revenue:
+        meaning: Sum of net_amount for completed sales
+        aggregation: sum
+        column: net_amount
+        unit: VND
+
+  ride_hailing:
+    display_name: Dich vu goi xe
+    implementation_owner: person_c
+    domain_owner: pending_team_assignment
+    database_engine: postgresql
+    database_name: rides
+    connection_host_in_compose: postgres
+    connection_port_in_compose: 5432
+    table: ride_trips
+    time_column: completed_at
+    region_column: region_code
+    allowed_columns: [trip_id, completed_at, region_code, trip_status, fare_amount]
+    columns:
+      trip_id: {type: string, meaning: Unique ride identifier}
+      completed_at: {type: datetime, meaning: Local business time used for monthly reporting}
+      region_code: {type: string, meaning: Shared region code}
+      trip_status: {type: string, meaning: Ride lifecycle status}
+      fare_amount: {type: decimal, meaning: Amount counted as revenue for a completed ride}
+    valid_status: {column: trip_status, value: COMPLETED}
+    tax_policy: not_modeled_in_demo_seed
+    refund_policy: cancelled_rows_excluded; no_refunded_completed_rows_in_seed
+    metrics:
+      completed_trips:
+        meaning: Number of completed rides
+        aggregation: count
+        unit: trips
+      ride_revenue:
+        meaning: Sum of fare_amount for completed rides
+        aggregation: sum
+        column: fare_amount
+        unit: VND
+
+cross_domain_join:
+  keys: [month, region_code]
+  aggregate_each_source_first: true
+  missing_pair_policy: report_missing
+  zero_fill_policy: only_when_explicitly_defined
+  do_not_join_transaction_ids: true

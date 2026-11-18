@@ -16,6 +16,7 @@ env/
 .env
 .env.local
 .env.production
+.env.db
 
 # IDE
 .vscode/
