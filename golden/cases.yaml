@@ -1,0 +1,62 @@
+version: 1
+catalog: catalog/data_products.yaml
+cases:
+  - id: Q1
+    question: Trong thang 10/2026, theo tung region_code, co bao nhieu xe ban hop le va bao nhieu chuyen goi xe hoan tat?
+    params: {start_date: "2026-10-01", end_date: "2026-11-01"}
+    queries:
+      car_sales: golden/sql/q1_mysql.sql
+      ride_hailing: golden/sql/q1_postgres.sql
+    expected_by_domain:
+      car_sales:
+        - {month: "2026-10", region_code: HCM, valid_car_sales: 2}
+        - {month: "2026-10", region_code: HN, valid_car_sales: 1}
+      ride_hailing:
+        - {month: "2026-10", region_code: HCM, completed_trips: 1}
+        - {month: "2026-10", region_code: HN, completed_trips: 2}
+    expected_joined:
+      - {month: "2026-10", region_code: HCM, valid_car_sales: 2, completed_trips: 1}
+      - {month: "2026-10", region_code: HN, valid_car_sales: 1, completed_trips: 2}
+
+  - id: Q2
+    question: Trong thang 10/2026, theo tung region_code, doanh thu o to va doanh thu goi xe la bao nhieu?
+    params: {start_date: "2026-10-01", end_date: "2026-11-01"}
+    queries:
+      car_sales: golden/sql/q2_mysql.sql
+      ride_hailing: golden/sql/q2_postgres.sql
+    expected_by_domain:
+      car_sales:
+        - {month: "2026-10", region_code: HCM, car_revenue: 1400000000}
+        - {month: "2026-10", region_code: HN, car_revenue: 550000000}
+      ride_hailing:
+        - {month: "2026-10", region_code: HCM, ride_revenue: 140000}
+        - {month: "2026-10", region_code: HN, ride_revenue: 300000}
+    expected_joined:
+      - {month: "2026-10", region_code: HCM, car_revenue: 1400000000, ride_revenue: 140000}
+      - {month: "2026-10", region_code: HN, car_revenue: 550000000, ride_revenue: 300000}
+
+  - id: Q3
+    question: Trong hai thang 9 va 10/2026, tai moi region_code, hai mang thay doi doanh thu nhu the nao?
+    params: {start_date: "2026-09-01", end_date: "2026-11-01"}
+    queries:
+      car_sales: golden/sql/q3_mysql.sql
+      ride_hailing: golden/sql/q3_postgres.sql
+    expected_by_domain:
+      car_sales:
+        - {month: "2026-09", region_code: HCM, car_revenue: 700000000}
+        - {month: "2026-09", region_code: HN, car_revenue: 1100000000}
+        - {month: "2026-10", region_code: HCM, car_revenue: 1400000000}
+        - {month: "2026-10", region_code: HN, car_revenue: 550000000}
+      ride_hailing:
+        - {month: "2026-09", region_code: HCM, ride_revenue: 120000}
+        - {month: "2026-09", region_code: HN, ride_revenue: 250000}
+        - {month: "2026-10", region_code: HCM, ride_revenue: 140000}
+        - {month: "2026-10", region_code: HN, ride_revenue: 300000}
+    expected_joined:
+      - {month: "2026-09", region_code: HCM, car_revenue: 700000000, ride_revenue: 120000}
+      - {month: "2026-09", region_code: HN, car_revenue: 1100000000, ride_revenue: 250000}
+      - {month: "2026-10", region_code: HCM, car_revenue: 1400000000, ride_revenue: 140000}
+      - {month: "2026-10", region_code: HN, car_revenue: 550000000, ride_revenue: 300000}
+    expected_changes:
+      - {region_code: HCM, car_revenue_change: 700000000, ride_revenue_change: 20000}
+      - {region_code: HN, car_revenue_change: -550000000, ride_revenue_change: 50000}

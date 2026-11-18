@@ -74,5 +74,25 @@ Only `COMPLETED` rows count. The expected monthly totals are:
 These are separate per-domain aggregates. The later aggregator should join
 them on `(month, region_code)` and report missing pairs explicitly.
 
-The application will later need separate read-only credentials and connector
-code. The loader accounts used here are for local initialization and inspection.
+The loader accounts are only for initialization and manual inspection. The
+application connector uses the separate read-only accounts described below.
+
+## Read-only connector accounts
+
+The init scripts create `cars_reader` and `rides_reader` from credentials in
+the ignored `.env.db`. These accounts have `SELECT` access only. For an existing
+Docker volume, recreate the containers and apply the scripts once; do not remove
+the volumes unless you intend to reseed all data.
+
+Connector settings are read from `.env` and `.env.db`. Local Python uses ports
+3307/5433; the Compose backend overrides the hosts and ports to `mysql:3306` and
+`postgres:5432`.
+
+Run all three golden cases (six source queries) from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_golden_sql.py
+```
+
+The command must report Q1, Q2 and Q3 as `PASS`. Add `--json` to print the full
+per-source results, joined results, Q3 changes and query timings.

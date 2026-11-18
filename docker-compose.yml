@@ -7,6 +7,12 @@ services:
       - "8000:8000"
     env_file:
       - .env
+      - .env.db
+    environment:
+      CAR_DB_HOST: mysql
+      CAR_DB_PORT: 3306
+      RIDE_DB_HOST: postgres
+      RIDE_DB_PORT: 5432
     volumes:
       - ./data:/app/data
     restart: unless-stopped
@@ -15,6 +21,11 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
 
   mysql:
     image: mysql:8.4
