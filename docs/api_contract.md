@@ -54,9 +54,9 @@ Manager ──POST /tickets──▶ Ticket
 | 13 | Ticket mơ hồ (`needs_clarification`) → **hỏi lại Manager**, kèm danh sách lựa chọn (`error.suggestions`) | Chốt 19/11. Chỉ người hỏi biết ý định; chọn chip cho nhanh, đỡ phải chờ Analyst. Manager trả lời qua `POST /tickets/{id}/clarification` |
 | 14 | Grain là **tham số** `week \| month`, mặc định **`month`** | Chốt 19/11. Câu demo hỏi theo tháng. `period`: `month` → `YYYY-MM`, `week` → ISO week `YYYY-Www` (vd `2026-W43`). SQL mẫu trong ngân hàng nhận `grain` làm param, không tách 2 mẫu |
 | 15 | **RBAC kiểm theo `X-User`** của Analyst ở `GET /plan`, `POST /plan/decision` **và `POST /report/decision`** | Không được cấp ≥ 1 domain trong `QueryPlan.domains` → HTTP **`403`** + `Error{code: forbidden, denied_domains}`, ghi audit log. **Ticket không đổi trạng thái** (vẫn `awaiting_plan_approval` / `awaiting_report_review`), ở lại hàng đợi cho Analyst khác. Gate 2 cũng check vì `DraftReport` chứa số liệu mọi domain trong plan |
-| 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `revenue = 0`, `reconciled_roas = 0` (`COALESCE(revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` |
-| 17 | `revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | **Tên cột chờ C chốt** (ví dụ mục 6 tạm dùng `gross_amount`, `discount_amount`, `refunds.refunded_at`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date` |
-| 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = revenue / ad_spend` (`revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
+| 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `reconciled_revenue = 0`, `reconciled_roas = 0` (`COALESCE(reconciled_revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` |
+| 17 | `reconciled_revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | **Tên cột chờ C chốt** (ví dụ mục 6 tạm dùng `gross_amount`, `discount_amount`, `refunds.refunded_at`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date`. Seed cố định `as_of_date = 2026-12-05` → tháng 10 đủ cửa sổ 30 ngày; kỳ chưa đủ vẫn trả số + cảnh báo "số tạm" (MVP3, mục 9 #4) |
+| 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend` (`reconciled_revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
 
 ### User mock
 
@@ -213,14 +213,14 @@ Manager ──POST /tickets──▶ Ticket
 | `status` | enum (mục 3) | ✅ | B (planner + validator) | |
 | `revision` | `int` ≥ 1 | ✅ | B | Tăng mỗi lần `revise` |
 | `domains` | `("marketing" \| "sales")[]` | ✅ | B | `reconciled_roas` cần cả 2 |
-| `metrics` | `string[]` | ✅ | B | vd `["ad_spend", "attributed_revenue", "revenue", "reported_roas", "reconciled_roas"]`; metric dẫn xuất ghi rõ trong `operations` |
+| `metrics` | `string[]` | ✅ | B | vd `["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"]`; metric dẫn xuất ghi rõ trong `operations` |
 | `operations` | `Operation[]` | ✅ | B | Các bước xử lý sau khi query, theo thứ tự, vd `aggregate` → `join` → `ratio` |
 | `params` | `PlanParams` | ✅ | B | Tham số chung bind vào mọi `PreparedQuery` |
 | `summary` | `string` | ✅ | B (template) | Tóm tắt plan bằng lời, hiện đầu màn Gate 1 |
 | `queries` | `PreparedQuery[]` | ✅ | B | 1 phần tử / domain × kỳ (thường 1 kỳ; có `compare_period` → 2 kỳ) |
 
 **`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period", "args": {…} }`
-- vd `{"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}}` (left từ Marketing, mục 1 #16) · `{"op": "ratio", "args": {"name": "reconciled_roas", "num": "revenue", "den": "ad_spend"}}`
+- vd `{"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}}` (left từ Marketing, mục 1 #16) · `{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}`
 - `{"op": "flag_roas_gap", "args": {}}` → **code** đánh cờ theo quy tắc cố định ở mục 1 #18, chỉ đọc `params.low_ratio`; sinh `reported_high`, `reconciled_low`, `flagged` trên từng `EvidenceRow` + `EvidenceBundle.thresholds`
 - `{"op": "compare_period", "args": {"base": "2026-09", "target": "2026-10", "metrics": ["reconciled_roas"]}}` → **code xử lý**: Planner bind mẫu cho từng kỳ (mỗi kỳ 1 `PreparedQuery`, `kind = template`), executor chạy riêng, aggregator so sánh → `EvidenceBundle.comparisons`. **Không** tạo biến thể
 
@@ -272,12 +272,12 @@ Manager ──POST /tickets──▶ Ticket
 | `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
 | `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | B | `number` = số trong lời diễn giải khớp `rows` |
 
-**`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
+**`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
 - 1 dòng = 1 `period` × 1 `campaign_id` (key join); `campaign_name`, `channel` từ `marketing.campaigns`
 - `period` theo `params.grain`: `"2026-10"` (month) hoặc `"2026-W43"` (week)
-- `attributed_revenue`: Marketing, doanh thu nền tảng ads tự báo · `revenue`: Sales, Net Sales × `credit_weight` (mục 1 #17)
-- `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = revenue / ad_spend`, làm tròn 2 chữ số
-- Campaign có spend nhưng **không có đơn** (left join không khớp) → `revenue = 0` (`COALESCE`), `reconciled_roas = 0`
+- `attributed_revenue`: Marketing, doanh thu nền tảng ads tự báo · `reconciled_revenue`: Sales, Net Sales × `credit_weight` (mục 1 #17)
+- `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend`, làm tròn 2 chữ số
+- Campaign có spend nhưng **không có đơn** (left join không khớp) → `reconciled_revenue = 0` (`COALESCE`), `reconciled_roas = 0`
 - **Chỉ** `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` (không chia cho 0); dòng này **không** vào trung vị và **không** bị đánh cờ (`reported_high = reconciled_low = flagged = false`)
 - `reported_high`, `reconciled_low`, `flagged` chỉ có khi plan có `flag_roas_gap` (quy tắc mục 1 #18), so với `thresholds[period]`
 
@@ -354,12 +354,12 @@ X-User: mgr_01
   "status": "awaiting_approval",
   "revision": 1,
   "domains": ["marketing", "sales"],
-  "metrics": ["ad_spend", "attributed_revenue", "revenue", "reported_roas", "reconciled_roas"],
+  "metrics": ["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"],
   "operations": [
     { "op": "aggregate",     "args": { "by": ["period", "campaign_id"] } },
     { "op": "join",          "args": { "on": ["period", "campaign_id"], "how": "left" } },
     { "op": "ratio",         "args": { "name": "reported_roas",   "num": "attributed_revenue", "den": "ad_spend" } },
-    { "op": "ratio",         "args": { "name": "reconciled_roas", "num": "revenue",            "den": "ad_spend" } },
+    { "op": "ratio",         "args": { "name": "reconciled_roas", "num": "reconciled_revenue",            "den": "ad_spend" } },
     { "op": "flag_roas_gap", "args": {} }
   ],
   "params": { "grain": "month", "period_start": "2026-10-01", "period_end": "2026-11-01",
@@ -376,7 +376,7 @@ X-User: mgr_01
     {
       "query_id": "q_sales_1", "domain": "sales", "period": "2026-10", "source": "postgres",
       "template_id": "sales_net_sales_by_campaign_linear", "template_version": 3, "kind": "template",
-      "sql": "SELECT to_char(o.order_date, 'YYYY-MM') AS period, a.campaign_id, SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS revenue FROM orders o JOIN order_attribution a ON a.order_id = o.order_id LEFT JOIN (SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d FROM refunds rf JOIN orders o2 ON o2.order_id = rf.order_id WHERE rf.refunded_at < o2.order_date + INTERVAL '30 days' GROUP BY rf.order_id) r ON r.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01' GROUP BY 1, 2",
+      "sql": "SELECT to_char(o.order_date, 'YYYY-MM') AS period, a.campaign_id, SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue FROM orders o JOIN order_attribution a ON a.order_id = o.order_id LEFT JOIN (SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d FROM refunds rf JOIN orders o2 ON o2.order_id = rf.order_id WHERE rf.refunded_at < o2.order_date + INTERVAL '30 days' GROUP BY rf.order_id) r ON r.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01' GROUP BY 1, 2",
       "diff_from_template": null, "variant_reason": null,
       "est_cost": { "rows_scanned": 58210 }
     }
@@ -406,10 +406,10 @@ X-User: ana_all
     "plan_revision": 1,
     "domain_results": [ { "query_id": "q_mkt_1", "...": "bảng thô" }, { "query_id": "q_sales_1", "...": "bảng thô" } ],
     "rows": [
-      { "period": "2026-10", "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget",      "channel": "facebook", "ad_spend": 300000000, "attributed_revenue": 1800000000, "revenue": 1350000000, "reported_roas": 6.0, "reconciled_roas": 4.5, "reported_high": true,  "reconciled_low": false, "flagged": false, "currency": "VND" },
-      { "period": "2026-10", "campaign_id": "gg_2031", "campaign_name": "Google Search Brand", "channel": "google",   "ad_spend": 400000000, "attributed_revenue": 1400000000, "revenue": 1240000000, "reported_roas": 3.5, "reconciled_roas": 3.1, "reported_high": false, "reconciled_low": false, "flagged": false, "currency": "VND" },
-      { "period": "2026-10", "campaign_id": "fb_1031", "campaign_name": "FB Prospecting",      "channel": "facebook", "ad_spend": 200000000, "attributed_revenue": 1000000000, "revenue": 0,          "reported_roas": 5.0, "reconciled_roas": 0,   "reported_high": false, "reconciled_low": true,  "flagged": false, "currency": "VND" },
-      { "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness",    "channel": "tiktok",   "ad_spend": 100000000, "attributed_revenue": 650000000,  "revenue": 260000000,  "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true,  "reconciled_low": true,  "flagged": true,  "currency": "VND" }
+      { "period": "2026-10", "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget",      "channel": "facebook", "ad_spend": 300000000, "attributed_revenue": 1800000000, "reconciled_revenue": 1350000000, "reported_roas": 6.0, "reconciled_roas": 4.5, "reported_high": true,  "reconciled_low": false, "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "gg_2031", "campaign_name": "Google Search Brand", "channel": "google",   "ad_spend": 400000000, "attributed_revenue": 1400000000, "reconciled_revenue": 1240000000, "reported_roas": 3.5, "reconciled_roas": 3.1, "reported_high": false, "reconciled_low": false, "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "fb_1031", "campaign_name": "FB Prospecting",      "channel": "facebook", "ad_spend": 200000000, "attributed_revenue": 1000000000, "reconciled_revenue": 0,          "reported_roas": 5.0, "reconciled_roas": 0,   "reported_high": false, "reconciled_low": true,  "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness",    "channel": "tiktok",   "ad_spend": 100000000, "attributed_revenue": 650000000,  "reconciled_revenue": 260000000,  "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true,  "reconciled_low": true,  "flagged": true,  "currency": "VND" }
     ],
     "thresholds": { "2026-10": { "reported_roas_median": 5.5, "low_ratio": 0.7, "campaigns_with_spend": 4 } },
     "checks": { "grain": "pass", "number": "pass" }
@@ -531,5 +531,5 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 |---|---------|--------|------------|
 | TODO-1 | Ticket mơ hồ hỏi lại ai? | Cả nhóm | ✅ **Chốt 19/11:** hỏi lại **Manager** kèm lựa chọn → `POST /tickets/{id}/clarification` (mục 1 #13) |
 | TODO-2 | Grain tuần hay tháng? | B + C | ✅ **Chốt 19/11:** tham số `week \| month`, mặc định `month` (mục 1 #14) |
-| 3 | Danh sách metric chính thức (`ad_spend`, `attributed_revenue`, `revenue`, `reported_roas`, `reconciled_roas`), bảng, cột, ngưỡng `EXPLAIN` | B + C | Tên trong file này là tạm. **Cột Net Sales chờ C chốt**: gross, discount, thời điểm refund (ví dụ đang dùng `gross_amount`, `discount_amount`, `refunded_at`); cột ngưỡng cho ví dụ biến thể 6.2 |
-| 4 | Kỳ chưa đủ 30 ngày sau đơn cuối (vd hỏi tháng 10 ngày 21/11) thì `revenue` còn thiếu refund muộn → báo "số tạm" hay chặn? | B | Chưa chốt (hệ quả của định nghĩa Net Sales #17) |
+| 3 | Danh sách metric chính thức (`ad_spend`, `attributed_revenue`, `reconciled_revenue`, `reported_roas`, `reconciled_roas`), bảng, cột, ngưỡng `EXPLAIN` | B + C | Tên trong file này là tạm. **Cột Net Sales chờ C chốt**: gross, discount, thời điểm refund (ví dụ đang dùng `gross_amount`, `discount_amount`, `refunded_at`); cột ngưỡng cho ví dụ biến thể 6.2 |
+| 4 | Kỳ chưa đủ 30 ngày sau đơn cuối thì `reconciled_revenue` còn thiếu refund muộn → báo "số tạm" hay chặn? | B | ✅ **Chốt theo plan v2.2:** seed cố định `as_of_date = 2026-12-05` → tháng 10 đã đủ 30 ngày. Kỳ chưa đủ → **vẫn trả số**, kèm cảnh báo "số tạm" (cờ cohort maturity), **không chặn**. Cờ này thuộc **MVP3** (task C10 của C); tên field thêm vào contract khi làm C10 |

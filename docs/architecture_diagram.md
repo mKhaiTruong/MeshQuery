@@ -2,12 +2,11 @@
 
 > **Draft — target architecture, chưa implement.** Bám [api_contract.md](api_contract.md) bản 19/11 (contract là nguồn chuẩn; lệch thì sửa file này).
 > Code hiện tại trong `src/` vẫn là template ReAct; khi mâu thuẫn, code là source of truth.
-> `wireframe-ui-flow/ui-flow.md` **chưa** cập nhật theo bản 19/11.
-> Cập nhật: 2026-11-19.
+> Cập nhật: 2026-11-19, theo **plan v2.2 của B** (mốc MVP1 / MVP2 / MVP3, câu demo chính UC03).
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
-**Hướng tiếp cận (đổi hướng 19/11):** Manager gửi **ticket** hỏi về hiệu quả quảng cáo (**ROAS**) trên 2 domain
+**Hướng tiếp cận (đổi hướng 19/11):** Manager gửi **ticket** hỏi về hiệu quả quảng cáo (**Reported ROAS** do nền tảng ads tự báo vs **Reconciled ROAS** đối soát với doanh thu Sales) trên 2 domain
 **Marketing** (chi phí quảng cáo) và **Sales** (doanh thu), cả 2 đều **Postgres**, mỗi domain là một data product có owner riêng.
 Hai domain ghép ở mức đã aggregate theo khóa **`period × campaign_id`**.
 Planner **không sinh SQL tự do**: nó tìm (retrieval) trong **ngân hàng SQL mẫu đã duyệt**, chỉ điền tham số hoặc, khi buộc phải, để LLM chỉnh mẫu thành **biến thể**.
@@ -16,32 +15,31 @@ Mọi bước kiểm tra cú pháp / chi phí / quyền / grain / con số đề
 
 ---
 
-## Phạm vi demo 21/11
+## Scope theo mốc (plan v2.2)
 
-Các mục 1–9 mô tả **kiến trúc target**. Demo 21/11 dùng một phần:
+Các mục 1–9 mô tả **kiến trúc target**. Mỗi mốc cộng dồn lên mốc trước:
 
-| Thành phần | Target | Demo 21/11 |
-|------------|--------|------------|
-| Đầu vào | Ticket từ Manager (`POST /tickets`) | Giữ |
-| Planner | Retrieval trên ngân hàng SQL → 4 nhánh (mục 2) | Giữ; ngân hàng chỉ có vài mẫu ROAS |
-| Ngân hàng SQL | Vector DB (Chroma): embed câu hỏi mẫu, payload trỏ `template_id` → SQL mẫu | **NumPy cosine brute force** trên vài chục vector câu hỏi mẫu (khớp ghi chú của B: "MVP1 chưa cần vector DB"); index build sẵn |
-| Ticket store | Postgres (bền, nhiều instance dùng chung) | **`SessionStore` in-memory** + Cloud Run `--min-instances=1 --max-instances=1` (mục 6) |
-| Biến thể (LLM chỉnh mẫu) | Có, bắt buộc Analyst xác nhận từng query | Giữ (vd thêm ngưỡng `net_amount >= 500000`) |
-| Validator | sqlglot syntax/AST → `EXPLAIN` + ngưỡng, trước Gate 1 | Giữ đủ |
-| RBAC | Theo `X-User` ở Gate 1 (`GET /plan`, `/plan/decision`) và Gate 2 (`/report/decision`) | Giữ, auth là **MOCK** header `X-Role` / `X-User` |
-| Executor, Grain check, Aggregator (DuckDB), Number check | Như mục 2 | Giữ. Grain check fail → `failed` (`grain_error`), không retry |
-| Writer | LLM viết `summary_text` từ `EvidenceBundle` | Giữ. Number check fail → `summary_text = null`, Analyst tự viết ở Gate 2 |
-| Cache, Data quality / drift, Trino / BigQuery, SSE | Nâng cao (mục 4, 7) | Để sau demo; demo REST đồng bộ |
-| UI | Manager (gửi ticket, đọc report) · Analyst (hàng đợi, Gate 1, Gate 2) · Domain Owner | Manager + Analyst; **không** có màn Domain Owner |
+| Mốc | Ngày | Có gì (thêm so với mốc trước) | Chưa có |
+|-----|------|-------------------------------|---------|
+| **MVP1** | 21/11 | **Dev-only.** Ticket → Planner → **Selector** (NumPy cosine brute force trên vài chục vector câu hỏi mẫu, khớp ghi chú của B "MVP1 chưa cần vector DB") → **2 SQL mẫu** (Marketing + Sales, `kind = template`) → Executor → **2 `DomainResult` thật** từ 2 Postgres | Gate 1 / Gate 2, reconcile (join + 2 loại ROAS + cờ), SQL Guard, biến thể, UI |
+| **MVP2** | 28/11 | **SQL Guard** (syntax/AST đúng 1 `SELECT` read-only → `EXPLAIN` + ngưỡng) · **reconciliation** (Grain check → DuckDB left join `period × campaign_id` → `reported_roas` / `reconciled_roas` → `flag_roas_gap`) · **Gate 1** (RBAC theo `X-User`, Approve / Revise / Reject) | Gate 2, biến thể |
+| **MVP3** | 05/12 | **Gate 2** (`DraftReport` → `PublishedReport`, RBAC ở `/report/decision`) · **biến thể** (`awaiting_variant_approval`, tick từng query) · **dashboard UC03** · cờ "số tạm" cohort maturity (task C10 của C) | — |
+
+- **Chưa gắn mốc trong v2.2, cần B xác nhận** (mục 9 P): Writer + Number check (đề xuất đi cùng Gate 2 ở MVP3 vì Gate 2 cần `DraftReport`),
+  nhánh mơ hồ / ngoài nhóm của Planner, deploy Cloud Run (`SessionStore` in-memory + `--min-instances=1 --max-instances=1`, mục 6).
+- **Ngoài 3 mốc (target):** Chroma, ticket store Postgres, cache, data quality / drift, Trino / BigQuery, SSE, UI Domain Owner. Demo dùng REST đồng bộ, auth **MOCK** header `X-Role` / `X-User`.
+- **Seed cố định `as_of_date = 2026-12-05`** → tháng 10 đủ cửa sổ refund 30 ngày của Net Sales (contract #17).
 
 **Ticket demo** (số liệu placeholder, xem contract mục 6–7):
 
-- **Vừa khít:** "ROAS tháng 10/2026 theo campaign" → 2 query `kind = template`.
-- **Biến thể:** "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" → mẫu Sales không có tham số ngưỡng → LLM thêm `AND o.net_amount >= 500000` (`kind = variant`); Marketing vẫn `template`.
+- **Chính — UC03:** *"Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"* → 2 query `kind = template`;
+  code tính `reported_roas = attributed_revenue / ad_spend`, `reconciled_roas = reconciled_revenue / ad_spend`, rồi đánh cờ:
+  "cao" = `reported_roas ≥` trung vị các campaign có spend, "thấp" = `reconciled_roas < low_ratio × reported_roas` (`low_ratio` mặc định 0.7).
+- **Biến thể (MVP3):** "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" → mẫu Sales không có tham số ngưỡng → LLM thêm `AND (o.gross_amount - o.discount_amount) >= 500000` (`kind = variant`); Marketing vẫn `template`.
 - **So sánh kỳ (không phải biến thể):** "ROAS tháng 10 so với tháng 9 theo campaign" → chạy cùng mẫu cho 2 kỳ (4 query `template`), op `compare_period` do code xử lý.
 - **Mơ hồ:** "ROAS dạo này thế nào?" → `needs_clarification`, hỏi lại Manager kèm lựa chọn ("Tháng 10/2026", "Quý 3/2026").
 
-ROAS là **chỉ số liên domain duy nhất** được phép, tính bằng code; 2 domain phải cùng `currency` và cùng grain.
+`reconciled_roas` là **chỉ số liên domain duy nhất** được phép, tính bằng code; 2 domain phải cùng `currency` và cùng grain. `reported_roas` chỉ dùng số của Marketing.
 
 ---
 
@@ -123,7 +121,7 @@ flowchart TD
     X -->|"DB lỗi"| F1(["failed: source_error"])
     X --> GC{"Grain check (code)<br/>1 dòng = 1 period × 1 campaign_id?"}
     GC -->|fail| F2(["failed: grain_error"])
-    GC -->|pass| AG["Aggregator (DuckDB, code)<br/>left join period × campaign_id từ Marketing<br/>COALESCE revenue → ratio ROAS → compare_period"]
+    GC -->|pass| AG["Aggregator (DuckDB, code)<br/>left join period × campaign_id từ Marketing<br/>COALESCE reconciled_revenue → reported_roas / reconciled_roas<br/>→ flag_roas_gap → compare_period"]
     AG --> W["Writer (LLM)<br/>summary_text từ EvidenceBundle"]
     W --> N{"Number check (code)<br/>số trong summary khớp rows / comparisons?"}
     N -->|"fail → summary_text = null"| G2
@@ -152,12 +150,13 @@ flowchart TD
 | Gate 1 | Analyst xem Plan + SQL + `est_cost`; biến thể phải nằm đủ trong `confirmed_variants`; gửi kèm `revision` (lệch → `409`) | Human-in-the-loop cho truy vấn quan trọng |
 | Executor | Chạy SQL qua connector bằng user read-only, song song theo domain × kỳ → `DomainResult` | — |
 | Grain check | Trên kết quả: có `period` + `campaign_id`, không trùng khóa (`COUNT(*) = COUNT(DISTINCT (period, campaign_id))`), `period` đúng format của `grain` — **thuần code** | — (đảm bảo join đúng grain) |
-| Aggregator | DuckDB in-memory: **left join từ Marketing** theo `period × campaign_id`; `revenue` không khớp → `COALESCE` = 0 → `roas = 0`; chỉ `ad_spend = 0` mới `roas = null`; `compare_period` → `comparisons` → `EvidenceBundle` | — (phần Data Mesh riêng của đề) |
+| Aggregator | DuckDB in-memory: **left join từ Marketing** theo `period × campaign_id`; `reconciled_revenue` không khớp → `COALESCE` = 0 → `reconciled_roas = 0`; chỉ `ad_spend = 0` mới ra 2 ROAS = `null`; `reported_roas` / `reconciled_roas` → `flag_roas_gap` (trung vị + `low_ratio`, trả kèm `thresholds`) → `compare_period` → `comparisons` → `EvidenceBundle` | — (phần Data Mesh riêng của đề) |
 | Writer + Number check | LLM viết `summary_text` chỉ từ số đã tính; code đối chiếu mọi con số, sai → `summary_text = null`, Analyst tự viết ở Gate 2 | — (ràng buộc "khớp 100%" của đề) |
 | Gate 2 | RBAC theo `X-User` rồi Analyst duyệt `DraftReport`: approve → `PublishedReport` (đóng băng số), revise → plan mới qua Gate 1, reject → `ticket.feedback` | — |
 
-> **Linear attribution nằm ở SQL mẫu Sales**, không ở aggregator: `revenue = SUM((net_amount − refunds) × order_attribution.credit_weight)`;
-> refund cộng dồn theo `order_id` trước khi join (tránh nhân dòng). Aggregator chỉ join + tính tỷ lệ.
+> **Linear attribution nằm ở SQL mẫu Sales**, không ở aggregator: `reconciled_revenue = SUM(net_sales × order_attribution.credit_weight)`,
+> Net Sales theo v2.2 = đơn `completed`, gross − discount − refund trong 30 ngày (tên cột chờ C chốt);
+> refund cộng dồn theo `order_id` trước khi join (tránh nhân dòng). `attributed_revenue` lấy thẳng từ Marketing. Aggregator chỉ join + tính tỷ lệ + đánh cờ.
 
 ---
 
@@ -218,9 +217,10 @@ flowchart LR
 
 ---
 
-## 5. Ví dụ: ticket có biến thể
+## 5. Ví dụ: ticket UC03 (đủ 2 Gate, MVP3)
 
-> "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" (JSON đầy đủ: contract mục 6)
+> "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" (JSON đầy đủ: contract mục 6.1).
+> Biến thể (MVP3) chỉ khác ở bước Planner + Gate 1: plan `awaiting_variant_approval`, Analyst gửi thêm `confirmed_variants` (contract mục 6.2).
 
 ```mermaid
 sequenceDiagram
@@ -235,25 +235,25 @@ sequenceDiagram
     M->>API: POST /api/v1/tickets (X-Role: manager)
     API->>AG: Planner
     AG->>BK: Embed câu hỏi → top-k câu hỏi mẫu
-    BK-->>AG: mkt_spend_by_campaign + sales_revenue_by_campaign_linear
-    AG->>AG: Marketing: điền params (template) · Sales: LLM thêm net_amount >= 500000 (variant)
-    AG->>AG: Validator: syntax/AST → EXPLAIN (est_cost)
+    BK-->>AG: mkt_spend_by_campaign + sales_net_sales_by_campaign_linear
+    AG->>AG: Cả 2 mẫu chỉ điền params (template, low_ratio = 0.7)
+    AG->>AG: SQL Guard: syntax/AST → EXPLAIN (est_cost)
     API-->>M: ticket awaiting_plan_approval (không thấy plan)
     A->>API: GET /tickets/{id}/plan (X-User: ana_all)
     API->>API: RBAC: ana_all có marketing + sales → pass
-    API-->>A: QueryPlan awaiting_variant_approval + SQL + diff
-    A->>API: POST /plan/decision {approve, revision: 1, confirmed_variants: [q_sales_1]}
+    API-->>A: QueryPlan awaiting_approval + SQL
+    A->>API: POST /plan/decision {approve, revision: 1}
     API->>API: RBAC lại → pass
     par Song song
-        AG->>MK: SQL ad_spend theo period × campaign_id
+        AG->>MK: SQL ad_spend + attributed_revenue theo period × campaign_id
     and
-        AG->>SL: SQL revenue (Linear, trừ refund, đơn ≥ 500k) theo period × campaign_id
+        AG->>SL: SQL reconciled_revenue (Net Sales × credit_weight Linear) theo period × campaign_id
     end
     MK-->>AG: DomainResult
     SL-->>AG: DomainResult
-    AG->>AG: Grain check → DuckDB left join → ROAS → Writer → Number check
-    API-->>A: ticket awaiting_report_review + DraftReport
-    A->>API: POST /report/decision {approve, revision: 1}
+    AG->>AG: Grain check → DuckDB left join → reported_roas / reconciled_roas → flag_roas_gap → Writer → Number check
+    API-->>A: ticket awaiting_report_review + DraftReport (rows có cờ + thresholds)
+    A->>API: POST /report/decision {approve, revision: 1} (RBAC → pass)
     API-->>M: ticket published → PublishedReport (không có SQL)
 ```
 
@@ -312,7 +312,7 @@ graph LR
 | Validator | sqlglot + `EXPLAIN` | Kiểm tra cú pháp + cost trước Gate 1 | Cơ bản |
 | RBAC | Python (code) | Check theo `X-User` ở `GET /plan`, `/plan/decision`, `/report/decision` | Cơ bản |
 | Grain check | Python + DuckDB (code) | Kết quả từng domain đúng grain `period × campaign_id` | Cơ bản |
-| Aggregator | DuckDB in-memory | Left join, `COALESCE`, ROAS, `compare_period` | Cơ bản |
+| Aggregator | DuckDB in-memory | Left join, `COALESCE`, `reported_roas` / `reconciled_roas`, `flag_roas_gap`, `compare_period` | Cơ bản |
 | Writer + Number check | LLM + Python (code) | Viết `summary_text`, đối chiếu mọi con số | Cơ bản |
 | Ticket store + Audit log | `SessionStore` in-memory (demo) · bảng Postgres (target) | Ticket, plan revisions, report, quyết định 2 gate, lần bị `403` | Cơ bản |
 | Cache | In-memory (MVP) | Giảm số query & chi phí LLM | Nâng cao |
@@ -344,10 +344,10 @@ graph LR
 |---|--------|------------|
 | A | Vai trò Domain Owner | Chưa chốt. Demo **không** có (contract bỏ `GET /catalog`). Đề xuất target: review PR semantic YAML + SQL mẫu của domain mình, xem audit log. |
 | B | Semantic layer | YAML theo domain là nguồn chuẩn, index cùng SQL mẫu vào ngân hàng SQL. |
-| C | Aggregator | ✅ **Đã chốt:** DuckDB in-memory, ROAS tính bằng code (contract #9). |
+| C | Aggregator | ✅ **Đã chốt:** DuckDB in-memory; `reported_roas`, `reconciled_roas` và cờ UC03 tính bằng code (contract #9, #18). |
 | D | Deploy | ✅ **Demo đã chốt:** Cloud Run `--min-instances=1 --max-instances=1` + `SessionStore` in-memory (không scale to zero → không mất ticket khi rảnh; đánh đổi: tốn chi phí giữ 1 container chạy liên tục); ngân hàng SQL = NumPy cosine brute force, build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
 | E | Domain | ✅ **Đã chốt 19/11:** Marketing (`ad_spend`, `campaigns`) + Sales (`orders`, `refunds`, `order_attribution`), cả 2 Postgres. Thay Ô tô / Gọi xe bản 17/11. |
-| F | Khóa join | ✅ **Đã chốt 19/11 (với B):** `period × campaign_id`, left join từ Marketing; `channel` lấy từ `campaigns`; `revenue` = net sau refund × `credit_weight` (Linear). |
+| F | Khóa join | ✅ **Đã chốt 19/11 (với B):** `period × campaign_id`, left join từ Marketing; `channel` lấy từ `campaigns`; `reconciled_revenue` = Net Sales (v2.2: đơn `completed`, gross − discount − refund trong 30 ngày) × `credit_weight` (Linear). |
 | G | Retry khi Grain check fail | Demo: không retry → `failed` (`grain_error`), Analyst revise. Target: retry = chạy lại query trên DB → cần giới hạn. |
 | H | Writer | ✅ **Đã chốt:** LLM viết `summary_text`; Number check fail → `null`, Analyst tự viết qua `edited_summary` ở Gate 2. |
 | I | Vị trí HITL | ✅ **Đã chốt 19/11, thay bản 17/11 "HITL trước Router, duyệt plan bằng lời":** 2 cổng do Analyst — Gate 1 (Plan + **SQL**) và Gate 2 (kết quả). Lý do: Analyst là người dùng tool chính (bottleneck) và đọc được SQL; SQL lấy từ mẫu đã duyệt nên có sẵn trước khi duyệt → validate (syntax + `EXPLAIN`) trước Gate 1, Analyst thấy luôn `est_cost` / `too_broad`. |
@@ -357,4 +357,5 @@ graph LR
 | M | Ngưỡng retrieval cho 4 nhánh | Chưa chốt: top-k, ngưỡng similarity "vừa khít" vs "ngoài nhóm", khoảng cách giữa 2 mẫu đầu để coi là "mơ hồ". Cần golden set ticket để chỉnh. |
 | N | Quy trình đưa mẫu vào ngân hàng SQL | Chưa chốt: ai duyệt mẫu mới (Analyst hay Domain Owner), biến thể được duyệt nhiều lần có thành mẫu mới không. |
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
+| P | Mốc cho phần v2.2 chưa nêu | Chưa chốt: Writer + Number check (đề xuất MVP3, cùng Gate 2), nhánh mơ hồ / ngoài nhóm của Planner, deploy Cloud Run. "SQL Guard" trong v2.2 = Validator ở mục 2. |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |

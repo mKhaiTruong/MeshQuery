@@ -3,6 +3,7 @@
 > **Nguồn chuẩn:** [api_contract.md](../api_contract.md) + [architecture_diagram.md](../architecture_diagram.md) bản 19/11. Lệch thì sửa file này theo 2 file đó.
 > **[wireframe.md](wireframe.md) chưa cập nhật** (D làm sau): số màn 01–07 trong đó là bản 17/11 (luồng chat 1 người dùng), **không** khớp số màn ở đây.
 > Số màn khớp 4 màn của task D01: **M1 · A1 · A2 · M2**. Màn có tiền tố **T** là target, ngoài demo 21/11.
+> Theo mốc plan v2.2 ([architecture › Scope theo mốc](../architecture_diagram.md#scope-theo-mốc-plan-v22)): Gate 1 (A1) từ **MVP2**; Gate 2 (A2), **biến thể** và dashboard UC03 từ **MVP3**.
 
 ## 1. Vai trò và màn hình
 
@@ -53,18 +54,19 @@ flowchart LR
     classDef target stroke-dasharray: 5 5,color:#888
 ```
 
-## 3. Luồng chính: một ticket có biến thể
+## 3. Luồng chính: ticket UC03
 
-**Ví dụ** (contract mục 6): Manager hỏi *"ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên"*.
-Mẫu Sales không có tham số ngưỡng → LLM thêm `AND o.net_amount >= 500000` → `q_sales_1` là **biến thể**; Marketing là mẫu nguyên bản.
+**Ví dụ** (contract mục 6.1): Manager hỏi *"Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"*.
+Cả 2 query là **mẫu** (`template`), không có biến thể; code tính `reported_roas`, `reconciled_roas` rồi đánh cờ (`flag_roas_gap`).
+Ticket có biến thể (MVP3) chỉ khác ở bước 3–4, xem mục 6.4.
 
 | Bước | Ai | Hành động | Hệ thống / Giao diện | Màn |
 |---|---|---|---|---|
 | 1 | Manager | Gõ câu hỏi; tùy chọn `grain` (mặc định Tháng), kỳ, ưu tiên → **Gửi** | `POST /tickets`; Planner chạy đồng bộ (spinner) → ticket hiện đầu danh sách, badge **Chờ duyệt kế hoạch** | M1 |
 | 2 | Analyst | Bấm ticket trong hàng đợi | `GET /plan` (RBAC theo `X-User` pass) → mở A1 | A1 |
-| 3 | Analyst | Đọc plan | Tóm tắt plan · `params` · `operations` · từng query: domain, kỳ, badge **Mẫu** / **Biến thể**, SQL, `est_cost`. Biến thể có thêm `diff_from_template` + `variant_reason` + ô tick **Đã kiểm tra** | A1 |
-| 4 | Analyst | Tick `q_sales_1` → **Approve** | Nút Approve chỉ bật khi đã tick **đủ** biến thể. Gửi `{approve, revision, confirmed_variants}` → chạy query (spinner) → ticket sang **Chờ duyệt kết quả**, mở A2 | A1 → A2 |
-| 5 | Analyst | Đọc `DraftReport` | Lời diễn giải (sửa được) · bảng `rows` + `comparisons` (**khóa, không sửa**) · badge Grain check / Number check · bảng thô từng domain (mở rộng) | A2 |
+| 3 | Analyst | Đọc plan | Tóm tắt plan · `params` (có `low_ratio = 0.7`) · `operations` (… → 2 `ratio` → `flag_roas_gap`) · 2 thẻ query badge **Mẫu**: domain, kỳ, SQL, `est_cost` | A1 |
+| 4 | Analyst | **Approve** | Plan `awaiting_approval` → Approve bật ngay. Gửi `{approve, revision}` → chạy query (spinner) → ticket sang **Chờ duyệt kết quả**, mở A2 | A1 → A2 |
+| 5 | Analyst | Đọc `DraftReport` | Lời diễn giải (sửa được) · bảng 2 loại ROAS + cờ **flagged** + ngưỡng `thresholds` (**khóa, không sửa**) · badge Grain check / Number check · bảng thô từng domain (mở rộng) | A2 |
 | 6 | Analyst | (Tùy chọn) sửa lời → **Approve** | Gửi `{approve, revision, edited_summary?}` → ticket **Đã có kết quả** | A2 |
 | 7 | Manager | Bấm ticket **Đã có kết quả** | `PublishedReport`: lời diễn giải, bảng số, nguồn (domain, bảng, định nghĩa metric, `template_id`), người duyệt, thời điểm | M1 → M2 |
 
@@ -81,11 +83,11 @@ sequenceDiagram
     UI-->>M: M1 · badge "Chờ duyệt kế hoạch"
     A->>UI: Bấm ticket trong hàng đợi
     UI->>API: GET /tickets/{id}/plan (X-User)
-    API-->>UI: QueryPlan awaiting_variant_approval + SQL + diff
+    API-->>UI: QueryPlan awaiting_approval + SQL (2 mẫu)
     UI-->>A: A1 · Gate 1
-    A->>UI: Tick biến thể → Approve
-    UI->>API: POST /plan/decision {approve, revision, confirmed_variants}
-    API-->>UI: awaiting_report_review + DraftReport
+    A->>UI: Approve
+    UI->>API: POST /plan/decision {approve, revision}
+    API-->>UI: awaiting_report_review + DraftReport (rows có cờ + thresholds)
     UI-->>A: A2 · Gate 2
     A->>UI: (sửa lời) → Approve
     UI->>API: POST /report/decision {approve, revision, edited_summary?}
@@ -117,9 +119,9 @@ sequenceDiagram
 ### A1 Plan approval — Gate 1 (Analyst)
 - **Panel trái:** hàng đợi ticket (lọc theo status, sắp theo ưu tiên + thời gian).
 - **Đầu màn:** câu hỏi gốc · `summary` · `revision` · `status` của plan.
-- **Tham số:** `grain`, kỳ (+ kỳ so sánh nếu có), `channels`, `attribution`, `currency`. **Các bước xử lý:** `operations` (aggregate → join → ratio → compare_period).
-- **Từng query** (1 thẻ / domain × kỳ): domain · kỳ · badge **Mẫu** (`template`) / **Biến thể** (`variant`) · `template_id` + version · SQL · `est_cost.rows_scanned`.
-  Biến thể: hiện `diff_from_template` (dòng thêm / bớt tô màu) + `variant_reason` + ô tick **Đã kiểm tra**.
+- **Tham số:** `grain`, kỳ (+ kỳ so sánh nếu có), `channels`, `attribution`, `low_ratio` (khi có `flag_roas_gap`), `currency`. **Các bước xử lý:** `operations` (aggregate → join → ratio `reported_roas` / `reconciled_roas` → flag_roas_gap → compare_period).
+- **Từng query** (1 thẻ / domain × kỳ): domain · kỳ · badge **Mẫu** (`template`) / **Biến thể** (`variant`, **MVP3**) · `template_id` + version · SQL · `est_cost.rows_scanned`.
+  Biến thể (MVP3): hiện `diff_from_template` (dòng thêm / bớt tô màu) + `variant_reason` + ô tick **Đã kiểm tra**.
 - **Nút:**
   - **Approve**: chỉ bật khi plan `awaiting_approval`, hoặc `awaiting_variant_approval` và đã tick đủ mọi biến thể. Plan `too_broad` → tắt.
   - **Revise**: bắt buộc nhập góp ý → Planner tạo revision mới, A1 tải lại.
@@ -127,13 +129,17 @@ sequenceDiagram
 
 ### A2 Report approval — Gate 2 (Analyst)
 - **Lời diễn giải** (`summary_text`): ô sửa được → gửi `edited_summary`.
-- **Bảng số liệu** (`rows`: period · campaign · channel · ad_spend · revenue · ROAS) + **so sánh kỳ** (`comparisons`, nếu có): **chỉ đọc**, không sửa được số.
+- **Bảng số liệu** (`rows`, **chỉ đọc**, không sửa được số):
+  period · campaign · channel · `ad_spend` · `attributed_revenue` · `reconciled_revenue` · **`reported_roas`** · **`reconciled_roas`** · cờ **flagged** (dòng bị đánh cờ tô nổi; tooltip hiện `reported_high` / `reconciled_low`).
+  Mặc định sắp campaign `flagged` lên đầu.
+- **Ngưỡng** (`thresholds[period]`): trung vị `reported_roas` · `low_ratio` · số campaign có spend, ghi thành câu, vd *"Cao = Reported ROAS ≥ 5,5 (trung vị 4 campaign); Thấp = Reconciled ROAS < 0,7 × Reported ROAS"*.
+- **So sánh kỳ** (`comparisons`, nếu có): chỉ đọc.
 - **Kiểm tra:** badge Grain check / Number check (pass / fail).
 - **Bảng thô từng domain** (`domain_results`, mở rộng khi cần đối chiếu).
 - **Nút:** **Approve** · **Revise** (góp ý → plan revision mới → quay lại A1) · **Reject** (lý do cho Manager).
 
 ### M2 Final (Manager)
-- Lời diễn giải bản cuối · bảng `rows` (+ `comparisons`) · thẻ nguồn: domain, các bảng, định nghĩa metric, `template_id` · người duyệt · thời điểm publish.
+- Lời diễn giải bản cuối · bảng `rows` giống A2 (2 loại ROAS + cờ **flagged**, campaign bị đánh cờ lên đầu) · câu giải thích ngưỡng từ `thresholds` · `comparisons` (nếu có) · thẻ nguồn: domain, các bảng, định nghĩa metric, `template_id` · người duyệt · thời điểm publish.
 - **Không có SQL, không có bảng thô** từng domain.
 
 ## 5. Luồng ngoại lệ
@@ -192,6 +198,12 @@ Demo không khóa ticket (`assigned_analyst = null`). Người bấm quyết đ�
 *"ROAS tháng 10 so với tháng 9 theo campaign"*: A1 hiện 4 thẻ query, đều **Mẫu** (mỗi domain × 2 kỳ), không có ô tick → Approve được ngay.
 A2 / M2 hiện thêm bảng `comparisons` (giá trị kỳ trước, kỳ này, chênh lệch tính bằng code).
 
+### 6.4 Ticket có biến thể (MVP3)
+*"ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên"* (contract mục 6.2): mẫu Sales không có tham số ngưỡng → LLM thêm
+`AND (o.gross_amount - o.discount_amount) >= 500000` → `q_sales_1` là **biến thể**, plan `awaiting_variant_approval`. Khác luồng chính ở:
+- **Bước 3 (A1):** thẻ `q_sales_1` badge **Biến thể**, hiện `diff_from_template` + `variant_reason` + ô tick **Đã kiểm tra**.
+- **Bước 4 (A1):** Approve chỉ bật khi đã tick **đủ** biến thể; gửi `{approve, revision, confirmed_variants: ["q_sales_1"]}`.
+
 ## 7. Màn target (ngoài demo 21/11)
 
 - **T1 Data Catalog:** Analyst xem bảng / cột / định nghĩa metric / SQL mẫu trong ngân hàng; mở từ thẻ query ở A1.
@@ -203,7 +215,7 @@ A2 / M2 hiện thêm bảng `comparisons` (giá trị kỳ trước, kỳ này, 
 | Mục tiêu sản phẩm | Thể hiện trên UI |
 |---|---|
 | Hỏi bằng tiếng Việt, không cần SQL | M1: Manager gửi ticket bằng lời, không bao giờ thấy SQL |
-| Tổng hợp từ ≥ 2 domain | A2 / M2: bảng ROAS ghép Marketing + Sales theo `period × campaign_id` |
+| Tổng hợp từ ≥ 2 domain | A2 / M2: bảng `reported_roas` (Marketing) cạnh `reconciled_roas` (Marketing + Sales, ghép theo `period × campaign_id`) + cờ UC03 |
 | Metadata, định nghĩa metric, truy xuất nguồn | M2: thẻ nguồn (bảng, định nghĩa metric, `template_id`); A2: bảng thô từng domain |
 | HITL xem kế hoạch truy vấn trước khi chạy | A1 Gate 1: plan + SQL + `est_cost`, biến thể có diff và phải tick từng query |
 | Governance, không vượt rào domain | A1 / A2: `403` khi thiếu quyền, ticket ở lại hàng đợi; Manager không thấy SQL / bảng thô |
