@@ -25,7 +25,7 @@ Các mục 1–9 mô tả **kiến trúc target**. Demo 21/11 dùng một phần
 | Đầu vào | Ticket từ Manager (`POST /tickets`) | Giữ |
 | Planner | Retrieval trên ngân hàng SQL → 4 nhánh (mục 2) | Giữ; ngân hàng chỉ có vài mẫu ROAS |
 | Ngân hàng SQL | Vector DB (Chroma): embed câu hỏi mẫu, payload trỏ `template_id` → SQL mẫu | **NumPy cosine brute force** trên vài chục vector câu hỏi mẫu (khớp ghi chú của B: "MVP1 chưa cần vector DB"); index build sẵn |
-| Ticket store | Postgres (bền, nhiều instance dùng chung) | **`SessionStore` in-memory** + Cloud Run `--max-instances=1` (mục 6) |
+| Ticket store | Postgres (bền, nhiều instance dùng chung) | **`SessionStore` in-memory** + Cloud Run `--min-instances=1 --max-instances=1` (mục 6) |
 | Biến thể (LLM chỉnh mẫu) | Có, bắt buộc Analyst xác nhận từng query | Giữ (vd thêm ngưỡng `net_amount >= 500000`) |
 | Validator | sqlglot syntax/AST → `EXPLAIN` + ngưỡng, trước Gate 1 | Giữ đủ |
 | RBAC | Theo `X-User` ở Gate 1 (`GET /plan`, `/plan/decision`) và Gate 2 (`/report/decision`) | Giữ, auth là **MOCK** header `X-Role` / `X-User` |
@@ -274,7 +274,7 @@ graph LR
 
     subgraph GCP["Prod — Google Cloud"]
         rFE["Cloud Run<br/>frontend image"]
-        rBE["Cloud Run<br/>backend image, --max-instances=1<br/>index ngân hàng SQL build sẵn<br/>SessionStore in-memory"]
+        rBE["Cloud Run<br/>backend image<br/>--min-instances=1 --max-instances=1<br/>index ngân hàng SQL build sẵn<br/>SessionStore in-memory"]
         sPG[("Cloud SQL Postgres<br/>DB marketing + DB sales")]
         SM["Secret Manager<br/>API key, DB password"]
         rFE --> rBE
@@ -287,9 +287,13 @@ graph LR
 
 - Cloud Run là **stateless**: container có thể bị tắt/tạo lại bất cứ lúc nào, file ghi vào đĩa sẽ mất.
   Vì vậy index ngân hàng SQL (demo: mảng NumPy; target: Chroma) được build sẵn vào image (đọc-only lúc chạy); SQL mẫu / YAML đổi → build lại image.
-- **Ticket store demo = `SessionStore` in-memory** → phải chạy `--max-instances=1`: Cloud Run mặc định tự scale ra nhiều container,
-  mỗi container có RAM riêng → request Gate 1 có thể rơi vào container không có ticket. Giới hạn 1 instance thì mọi request dùng chung 1 bộ nhớ.
-  Đánh đổi (chấp nhận cho demo): container restart / deploy lại là **mất ticket**, không scale được. Target: ticket store + audit log trong Postgres.
+- **Ticket store demo = `SessionStore` in-memory** → phải chạy `--min-instances=1 --max-instances=1`:
+  - `--max-instances=1`: Cloud Run mặc định tự scale ra nhiều container, mỗi container có RAM riêng → request Gate 1 có thể rơi vào
+    container không có ticket. Giới hạn 1 instance thì mọi request dùng chung 1 bộ nhớ.
+  - `--min-instances=1`: Cloud Run mặc định **scale to zero** khi rảnh (không có request) → container bị tắt, `SessionStore` mất hết ticket
+    (vd Manager gửi ticket, Analyst 20 phút sau mới mở thì ticket đã mất). Giữ tối thiểu 1 instance thì container không bị tắt vì rảnh.
+  - Đánh đổi (chấp nhận cho demo): **tốn chi phí** giữ 1 container chạy liên tục kể cả khi không ai dùng; vẫn **mất ticket** khi container
+    restart / deploy lại; không scale được. Target: ticket store + audit log trong Postgres → bỏ được cả 2 flag.
 - Cả 2 domain đều Postgres → prod có thể dùng **1 instance Cloud SQL, 2 database**, mỗi domain 1 user read-only riêng (đỡ chi phí so với 2 instance). Chờ chốt (mục 9 D).
 
 ---
@@ -341,7 +345,7 @@ graph LR
 | A | Vai trò Domain Owner | Chưa chốt. Demo **không** có (contract bỏ `GET /catalog`). Đề xuất target: review PR semantic YAML + SQL mẫu của domain mình, xem audit log. |
 | B | Semantic layer | YAML theo domain là nguồn chuẩn, index cùng SQL mẫu vào ngân hàng SQL. |
 | C | Aggregator | ✅ **Đã chốt:** DuckDB in-memory, ROAS tính bằng code (contract #9). |
-| D | Deploy | ✅ **Demo đã chốt:** Cloud Run `--max-instances=1` + `SessionStore` in-memory; ngân hàng SQL = NumPy cosine brute force, build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
+| D | Deploy | ✅ **Demo đã chốt:** Cloud Run `--min-instances=1 --max-instances=1` + `SessionStore` in-memory (không scale to zero → không mất ticket khi rảnh; đánh đổi: tốn chi phí giữ 1 container chạy liên tục); ngân hàng SQL = NumPy cosine brute force, build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
 | E | Domain | ✅ **Đã chốt 19/11:** Marketing (`ad_spend`, `campaigns`) + Sales (`orders`, `refunds`, `order_attribution`), cả 2 Postgres. Thay Ô tô / Gọi xe bản 17/11. |
 | F | Khóa join | ✅ **Đã chốt 19/11 (với B):** `period × campaign_id`, left join từ Marketing; `channel` lấy từ `campaigns`; `revenue` = net sau refund × `credit_weight` (Linear). |
 | G | Retry khi Grain check fail | Demo: không retry → `failed` (`grain_error`), Analyst revise. Target: retry = chạy lại query trên DB → cần giới hạn. |
