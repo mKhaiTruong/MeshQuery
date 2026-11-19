@@ -51,7 +51,7 @@ Manager ──POST /tickets──▶ Ticket
 | 12 | Prefix: `/api/v1` cho mọi endpoint, **trừ** `GET /health` (ở root) | Khớp `src/main.py`: `include_router(..., prefix="/api/v1")` và `@app.get("/health")` |
 | 13 | Ticket mơ hồ (`needs_clarification`) → **hỏi lại Manager**, kèm danh sách lựa chọn (`error.suggestions`) | Chốt 19/11. Chỉ người hỏi biết ý định; chọn chip cho nhanh, đỡ phải chờ Analyst. Manager trả lời qua `POST /tickets/{id}/clarification` |
 | 14 | Grain là **tham số** `week \| month`, mặc định **`month`** | Chốt 19/11. Câu demo hỏi theo tháng. `period`: `month` → `YYYY-MM`, `week` → ISO week `YYYY-Www` (vd `2026-W43`). SQL mẫu trong ngân hàng nhận `grain` làm param, không tách 2 mẫu |
-| 15 | **RBAC kiểm theo `X-User`** của Analyst ở `GET /plan` và `POST /plan/decision` | Không được cấp ≥ 1 domain trong `QueryPlan.domains` → HTTP **`403`** + `Error{code: forbidden, denied_domains}`, ghi audit log. **Ticket không đổi trạng thái**, vẫn `awaiting_plan_approval` trong hàng đợi cho Analyst khác |
+| 15 | **RBAC kiểm theo `X-User`** của Analyst ở `GET /plan`, `POST /plan/decision` **và `POST /report/decision`** | Không được cấp ≥ 1 domain trong `QueryPlan.domains` → HTTP **`403`** + `Error{code: forbidden, denied_domains}`, ghi audit log. **Ticket không đổi trạng thái** (vẫn `awaiting_plan_approval` / `awaiting_report_review`), ở lại hàng đợi cho Analyst khác. Gate 2 cũng check vì `DraftReport` chứa số liệu mọi domain trong plan |
 | 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `revenue = 0`, `roas = 0` (`COALESCE(revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `roas = null` |
 | 17 | `revenue` (Sales) = `SUM((net_amount − refunds) × order_attribution.credit_weight)`, attribution **Linear** | `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date` |
 
@@ -76,7 +76,7 @@ Manager ──POST /tickets──▶ Ticket
 | `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ) |
 | `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
 | `POST` | `/api/v1/tickets/{ticket_id}/plan/decision` | `analyst` | `PlanDecision` | `TicketView` | **Gate 1.** **Check RBAC** lại (mục 1 #15). `approve` → chạy query → trả `DraftReport` (đồng bộ) |
-| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** `approve` → `PublishedReport` |
+| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport` |
 
 > **Đã bỏ** so với bản 17/11: `POST /query`, `POST /query/{session_id}/decision`, `GET /catalog`.
 > `POST /chat`, `/chat/resume` (template) vẫn **deprecated**, xóa khi B thay graph.
@@ -90,7 +90,7 @@ Manager ──POST /tickets──▶ Ticket
 |------|---------|
 | `200` | Request hợp lệ (cả `POST /tickets`) |
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
-| `403` | Sai role cho endpoint (vd `manager` gọi `/plan`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
+| `403` | Sai role cho endpoint (vd `manager` gọi `/plan`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
 | `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`); hoặc `revision` trong body ≠ revision hiện tại |
 | `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions` |
@@ -107,7 +107,7 @@ Manager ──POST /tickets──▶ Ticket
 | `needs_clarification` | `POST /tickets` · `/clarification` (vẫn mơ hồ) | Câu hỏi mơ hồ (thiếu kỳ, thiếu kênh…). `error.suggestions` = danh sách lựa chọn cho Manager | Manager → `/clarification` |
 | `unsupported` | `POST /tickets` | Không khớp mẫu nào trong ngân hàng SQL, hoặc guardrail chặn ghi/xóa | Kết thúc |
 | `awaiting_plan_approval` | `POST /tickets` · `/clarification` | Có `QueryPlan` chờ Gate 1 (xem `QueryPlan.status`). Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/plan/decision` |
-| `awaiting_report_review` | `/plan/decision` (approve) | Đã chạy, có `DraftReport` chờ Gate 2 | Analyst → `/report/decision` |
+| `awaiting_report_review` | `/plan/decision` (approve) | Đã chạy, có `DraftReport` chờ Gate 2. Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/report/decision` |
 | `published` | `/report/decision` (approve) | Có `PublishedReport` | Manager đọc |
 | `rejected` | `/plan/decision` hoặc `/report/decision` (reject) | Analyst từ chối; lý do nằm ở **`ticket.feedback`** cho Manager | Kết thúc |
 | `failed` | `/plan/decision` (approve) | Chạy lỗi: `source_error` / `grain_error` (xem `error.code`). `too_broad` là `QueryPlan.status` trước Gate 1, `forbidden` là HTTP `403` → không thuộc `failed` | Analyst `revise` plan hoặc `reject` |
@@ -130,7 +130,7 @@ Manager ──POST /tickets──▶ Ticket
 > - AST không phải đúng 1 `SELECT` read-only → ticket `unsupported`, `error.code = write_not_allowed`
 > - `EXPLAIN` vượt ngưỡng → plan `too_broad`
 >
-> **RBAC** chạy riêng, theo `X-User`, ở `GET /plan` và `POST /plan/decision` (2 lần: plan có thể đã đổi revision giữa lúc mở và lúc bấm).
+> **RBAC** chạy riêng, theo `X-User`, ở `GET /plan` và `POST /plan/decision` (2 lần: plan có thể đã đổi revision giữa lúc mở và lúc bấm), và ở `POST /report/decision` (Gate 2).
 
 ---
 
@@ -482,7 +482,7 @@ X-User: ana_all
 | `Result` | `DraftReport` (trước Gate 2) / `PublishedReport` (sau Gate 2) |
 | `Result.raw_by_domain` | `EvidenceBundle.domain_results` |
 | Validator sau Approve; `too_broad` ở `/decision` | syntax + `EXPLAIN` trước Gate 1; `too_broad` là `QueryPlan.status` |
-| RBAC ở Planner (`POST /query`) → status `forbidden` | RBAC theo `X-User` ở `GET /plan`, `/plan/decision` → HTTP `403`, ticket ở lại hàng đợi |
+| RBAC ở Planner (`POST /query`) → status `forbidden` | RBAC theo `X-User` ở `GET /plan`, `/plan/decision`, `/report/decision` → HTTP `403`, ticket ở lại hàng đợi |
 | Join `month × region_code` | Join `period × campaign_id` |
 | `X-Role: user \| domain_owner` | `X-Role: manager \| analyst` |
 
