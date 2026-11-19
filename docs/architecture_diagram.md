@@ -21,12 +21,12 @@ Các mục 1–9 mô tả **kiến trúc target**. Mỗi mốc cộng dồn lên
 
 | Mốc | Ngày | Có gì (thêm so với mốc trước) | Chưa có |
 |-----|------|-------------------------------|---------|
-| **MVP1** | 21/11 | **Dev-only.** Ticket → Planner → **Selector** (NumPy cosine brute force trên vài chục vector câu hỏi mẫu, khớp ghi chú của B "MVP1 chưa cần vector DB") → **2 SQL mẫu** (Marketing + Sales, `kind = template`) → Executor → **2 `DomainResult` thật** từ 2 Postgres | Gate 1 / Gate 2, reconcile (join + 2 loại ROAS + cờ), SQL Guard, biến thể, UI |
-| **MVP2** | 28/11 | **SQL Guard** (syntax/AST đúng 1 `SELECT` read-only → `EXPLAIN` + ngưỡng) · **reconciliation** (Grain check → DuckDB left join `period × campaign_id` → `reported_roas` / `reconciled_roas` → `flag_roas_gap`) · **Gate 1** (RBAC theo `X-User`, Approve / Revise / Reject) | Gate 2, biến thể |
-| **MVP3** | 05/12 | **Gate 2** (`DraftReport` → `PublishedReport`, RBAC ở `/report/decision`) · **biến thể** (`awaiting_variant_approval`, tick từng query) · **dashboard UC03** · cờ "số tạm" cohort maturity (task C10 của C) | — |
+| **MVP1** | 21/11 | **Dev-only.** Ticket → Planner (trả được `needs_clarification` / `unsupported`, B01) → **Selector** chọn template từ **manifest** (B03; cách chọn — rule / LLM / NumPy cosine — do B quyết, embedding là **tùy chọn** theo v2.2, "MVP1 chưa cần vector DB") → **2 SQL mẫu** (Marketing + Sales, `kind = template`) → Executor → **2 `DomainResult` thật** từ 2 Postgres | Gate 1 / Gate 2, reconcile (join + 2 loại ROAS + cờ), SQL Guard, biến thể, UI |
+| **MVP2** | 28/11 | **SQL Guard** (syntax/AST đúng 1 `SELECT` read-only → `EXPLAIN` + ngưỡng) · **reconciliation** (Grain check → DuckDB left join `period × campaign_id` → `reported_roas` / `reconciled_roas` → `flag_roas_gap`) · **Gate 1** (RBAC theo `X-User`, Approve / Revise / Reject) · luồng **Manager trả lời clarification** đầy đủ (`POST /clarification` + chip ở M1; A05, D07) | Gate 2, biến thể |
+| **MVP3** | 05/12 | **Writer + Number check** (B10, B11) · **Gate 2** (`DraftReport` → `PublishedReport`, RBAC ở `/report/decision`) · **biến thể** (`awaiting_variant_approval`, tick từng query) · **dashboard UC03** · cờ "số tạm" cohort maturity (task C10 của C) | Deploy cloud |
+| **Final** | — | **Deploy Cloud Run** (A15): `SessionStore` in-memory + `--min-instances=1 --max-instances=1` (mục 6) | — |
 
-- **Chưa gắn mốc trong v2.2, cần B xác nhận** (mục 9 P): Writer + Number check (đề xuất đi cùng Gate 2 ở MVP3 vì Gate 2 cần `DraftReport`),
-  nhánh mơ hồ / ngoài nhóm của Planner, deploy Cloud Run (`SessionStore` in-memory + `--min-instances=1 --max-instances=1`, mục 6).
+- **Chạy demo:** Docker Compose **local** (D04) cho các mốc MVP1–MVP3; Cloud Run chỉ ở Final (mục 6, mục 9 D).
 - **Ngoài 3 mốc (target):** Chroma, ticket store Postgres, cache, data quality / drift, Trino / BigQuery, SSE, UI Domain Owner. Demo dùng REST đồng bộ, auth **MOCK** header `X-Role` / `X-User`.
 - **Seed cố định `as_of_date = 2026-12-05`** → tháng 10 đủ cửa sổ refund 30 ngày của Net Sales (contract #17).
 
@@ -66,7 +66,7 @@ graph TB
     end
 
     Agent --> LLM["LLM Service"]
-    Agent --> Bank["Ngân hàng SQL<br/>demo: NumPy cosine · target: Chroma<br/>embed câu hỏi mẫu, payload: template_id → SQL mẫu"]
+    Agent --> Bank["Ngân hàng SQL<br/>demo: manifest + Selector (cách chọn B quyết)<br/>target: Chroma, embed câu hỏi mẫu<br/>payload: template_id → SQL mẫu"]
     Repo["SQL mẫu + câu hỏi mẫu + semantic YAML<br/>(file trong repo, duyệt qua PR)"] -->|index| Bank
 
     subgraph Conn["Connector layer — read-only"]
@@ -142,7 +142,7 @@ flowchart TD
 
 | Node | Làm gì | Tương ứng Uber QueryGPT |
 |------|--------|-------------------------|
-| Retrieval ngân hàng SQL | Embed câu hỏi ticket, tìm top-k **câu hỏi mẫu** (demo: cosine brute force bằng NumPy trên vài chục vector; target: Chroma); payload trỏ `template_id` (+ `template_version`) → SQL mẫu đã duyệt. 1 câu hỏi mẫu có thể trỏ nhiều mẫu (ROAS = 1 mẫu Marketing + 1 mẫu Sales) | Vector DB các SQL mẫu ("SQL samples") |
+| Retrieval ngân hàng SQL | **Demo (MVP1, B03):** Selector chọn template từ **manifest**; cách chọn (rule / LLM / NumPy cosine) do B quyết, embedding tùy chọn. **Target:** embed câu hỏi ticket, tìm top-k **câu hỏi mẫu** trong Chroma; payload trỏ `template_id` (+ `template_version`) → SQL mẫu đã duyệt. 1 câu hỏi mẫu có thể trỏ nhiều mẫu (ROAS = 1 mẫu Marketing + 1 mẫu Sales) | Vector DB các SQL mẫu ("SQL samples") |
 | Planner | Phân 4 nhánh; dựng `QueryPlan(status, domains, metrics, operations, params, revision)`, mỗi `PreparedQuery` là 1 domain × 1 kỳ | Intent Agent |
 | Biến thể (LLM) | Chỉ chỉnh **từ mẫu**, không viết SQL mới; code sinh `diff_from_template` để Analyst xem | SQL generation (giới hạn trong mẫu) |
 | Validator | **Trước Gate 1:** parse AST (đúng 1 `SELECT` read-only) → `EXPLAIN` + ngưỡng → `est_cost`. **Không** check RBAC vì chưa biết Analyst nào sẽ mở — **thuần code** | Kiểm tra cú pháp, rủi ro trước khi chạy |
@@ -173,7 +173,7 @@ graph TB
     DO([Domain Owner]) -->|"PR sửa YAML / SQL mẫu"| YAML
     DO -->|PR| SQLT
     DO -->|xem| Audit[("Audit log")]
-    YAML & SQLT -->|"index pipeline<br/>khi file đổi"| Chroma["Index ngân hàng SQL<br/>demo: NumPy · target: Chroma"]
+    YAML & SQLT -->|"index pipeline<br/>khi file đổi"| Chroma["Ngân hàng SQL<br/>demo: manifest · target: Chroma"]
     DB -->|"schema introspection<br/>phát hiện schema drift"| Chroma
 
     Agent["Agent"] -->|retrieve| Chroma
@@ -183,7 +183,7 @@ graph TB
     Agent --> Audit
 ```
 
-- **File trong repo là nguồn chuẩn** cho định nghĩa metric (YAML) và SQL mẫu; index (NumPy ở demo, Chroma ở target) chỉ để retrieval, build lại được từ file.
+- **File trong repo là nguồn chuẩn** cho định nghĩa metric (YAML) và SQL mẫu; manifest (demo) / index Chroma (target) chỉ để chọn mẫu, build lại được từ file.
   Đổi định nghĩa / thêm mẫu = PR → diff rõ, owner review được; đổi SQL mẫu thì tăng `template_version`.
 - **Governance:** Manager không chạm DB / SQL. Analyst chỉ mở plan / duyệt report được khi được cấp **mọi** domain trong `QueryPlan.domains`.
   Ghi audit log: ai mở / duyệt plan nào (revision nào), SQL đã chạy, lần bị `403`, quyết định Gate 1 / Gate 2.
@@ -263,16 +263,16 @@ sequenceDiagram
 
 ```mermaid
 graph LR
-    subgraph Dev["Dev — docker-compose"]
+    subgraph Dev["Demo MVP1–MVP3 — Docker Compose local (D04)"]
         dFE["frontend"]
-        dBE["backend<br/>+ index ngân hàng SQL (NumPy)<br/>+ SessionStore in-memory"]
+        dBE["backend<br/>+ manifest ngân hàng SQL<br/>+ SessionStore in-memory"]
         dMK[("postgres<br/>Marketing")]
         dSL[("postgres<br/>Sales")]
         dFE --> dBE --> dMK
         dBE --> dSL
     end
 
-    subgraph GCP["Prod — Google Cloud"]
+    subgraph GCP["Final — Cloud Run (A15)"]
         rFE["Cloud Run<br/>frontend image"]
         rBE["Cloud Run<br/>backend image<br/>--min-instances=1 --max-instances=1<br/>index ngân hàng SQL build sẵn<br/>SessionStore in-memory"]
         sPG[("Cloud SQL Postgres<br/>DB marketing + DB sales")]
@@ -285,9 +285,10 @@ graph LR
     rBE --> LLM["LLM API"]
 ```
 
+- **MVP1–MVP3 chạy Docker Compose local (D04)**: 1 máy, 1 process backend → `SessionStore` in-memory dùng chung được, không cần flag gì. Cloud Run chỉ ở **Final (A15)**.
 - Cloud Run là **stateless**: container có thể bị tắt/tạo lại bất cứ lúc nào, file ghi vào đĩa sẽ mất.
-  Vì vậy index ngân hàng SQL (demo: mảng NumPy; target: Chroma) được build sẵn vào image (đọc-only lúc chạy); SQL mẫu / YAML đổi → build lại image.
-- **Ticket store demo = `SessionStore` in-memory** → phải chạy `--min-instances=1 --max-instances=1`:
+  Vì vậy manifest / index ngân hàng SQL (target: Chroma) được build sẵn vào image (đọc-only lúc chạy); SQL mẫu / YAML đổi → build lại image.
+- **Ticket store ở Final vẫn là `SessionStore` in-memory** → phải chạy `--min-instances=1 --max-instances=1`:
   - `--max-instances=1`: Cloud Run mặc định tự scale ra nhiều container, mỗi container có RAM riêng → request Gate 1 có thể rơi vào
     container không có ticket. Giới hạn 1 instance thì mọi request dùng chung 1 bộ nhớ.
   - `--min-instances=1`: Cloud Run mặc định **scale to zero** khi rảnh (không có request) → container bị tắt, `SessionStore` mất hết ticket
@@ -305,7 +306,7 @@ graph LR
 | Frontend | Next.js | Manager: gửi ticket, trả lời clarification, đọc report · Analyst: hàng đợi, Gate 1, Gate 2 | Cơ bản |
 | Backend | FastAPI | API `/tickets*`, auth mock, RBAC ở Gate 1 | Cơ bản |
 | Agent orchestration | LangGraph | Retrieval → Planner → Validator → (Gate 1) → Executor → Aggregator → Writer → (Gate 2) | Cơ bản |
-| Ngân hàng SQL | Embedding model + NumPy cosine brute force (demo) · Chroma (target) | Embed câu hỏi mẫu, payload `template_id` → SQL mẫu đã duyệt | Cơ bản |
+| Ngân hàng SQL + Selector | Manifest + Selector (demo, B03: rule / LLM / NumPy cosine, B chọn; embedding tùy chọn) · Chroma (target) | Chọn SQL mẫu đã duyệt theo `template_id` | Cơ bản |
 | Planner | LLM + code | Phân 4 nhánh, điền tham số, tạo biến thể khi cần | Cơ bản |
 | Semantic layer | YAML theo domain | Nguồn chuẩn định nghĩa metric + policy | Cơ bản |
 | Connectors | Postgres (Marketing), Postgres (Sales) | Chạy SQL read-only từng nguồn | Cơ bản |
@@ -319,7 +320,7 @@ graph LR
 | Data quality / drift | Kiểm định thống kê + sqlglot lineage | Phát hiện drift, giải thích biến động ROAS | Nâng cao |
 | Federated query | Trino, BigQuery | Truy vấn liên nguồn tập trung | Nâng cao |
 | Eval | Golden set ticket ROAS | Đo độ chính xác retrieval / biến thể / câu trả lời | Nâng cao |
-| Deploy | Docker, Cloud Run, Cloud SQL | Môi trường prod | Cơ bản |
+| Deploy | Docker Compose local (MVP1–MVP3, D04) · Cloud Run (Final, A15) · Cloud SQL (target) | Môi trường chạy demo / prod | Cơ bản |
 
 ---
 
@@ -345,7 +346,7 @@ graph LR
 | A | Vai trò Domain Owner | Chưa chốt. Demo **không** có (contract bỏ `GET /catalog`). Đề xuất target: review PR semantic YAML + SQL mẫu của domain mình, xem audit log. |
 | B | Semantic layer | YAML theo domain là nguồn chuẩn, index cùng SQL mẫu vào ngân hàng SQL. |
 | C | Aggregator | ✅ **Đã chốt:** DuckDB in-memory; `reported_roas`, `reconciled_roas` và cờ UC03 tính bằng code (contract #9, #18). |
-| D | Deploy | ✅ **Demo đã chốt:** Cloud Run `--min-instances=1 --max-instances=1` + `SessionStore` in-memory (không scale to zero → không mất ticket khi rảnh; đánh đổi: tốn chi phí giữ 1 container chạy liên tục); ngân hàng SQL = NumPy cosine brute force, build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
+| D | Deploy | ✅ **Đã chốt theo plan v2.2:** MVP1–MVP3 chạy **Docker Compose local** (D04). **Final** (A15) deploy Cloud Run `--min-instances=1 --max-instances=1` + `SessionStore` in-memory (không scale to zero → không mất ticket khi rảnh; đánh đổi: tốn chi phí giữ 1 container chạy liên tục); manifest ngân hàng SQL build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
 | E | Domain | ✅ **Đã chốt 19/11:** Marketing (`ad_spend`, `campaigns`) + Sales (`orders`, `refunds`, `order_attribution`), cả 2 Postgres. Thay Ô tô / Gọi xe bản 17/11. |
 | F | Khóa join | ✅ **Đã chốt 19/11 (với B):** `period × campaign_id`, left join từ Marketing; `channel` lấy từ `campaigns`; `reconciled_revenue` = Net Sales (v2.2: đơn `completed`, gross − discount − refund trong 30 ngày) × `credit_weight` (Linear). |
 | G | Retry khi Grain check fail | Demo: không retry → `failed` (`grain_error`), Analyst revise. Target: retry = chạy lại query trên DB → cần giới hạn. |
@@ -354,8 +355,8 @@ graph LR
 | J | RBAC chạy ở đâu | ✅ **Đã chốt 19/11:** theo `X-User` ở `GET /plan` + `/plan/decision` + `/report/decision` (lúc tạo ticket chưa biết Analyst nào mở). Bị chặn → `403`, ticket ở lại hàng đợi. |
 | K | Ticket mơ hồ hỏi lại ai | ✅ **Đã chốt 19/11:** Manager, kèm danh sách lựa chọn (`POST /tickets/{id}/clarification`). |
 | L | Grain | ✅ **Đã chốt 19/11:** tham số `week \| month`, mặc định `month`. |
-| M | Ngưỡng retrieval cho 4 nhánh | Chưa chốt: top-k, ngưỡng similarity "vừa khít" vs "ngoài nhóm", khoảng cách giữa 2 mẫu đầu để coi là "mơ hồ". Cần golden set ticket để chỉnh. |
+| M | Ngưỡng retrieval cho 4 nhánh | Chưa chốt, phụ thuộc cách chọn của Selector (B03, B quyết). Nếu dùng NumPy cosine / Chroma: top-k, ngưỡng similarity "vừa khít" vs "ngoài nhóm", khoảng cách giữa 2 mẫu đầu để coi là "mơ hồ". Cần golden set ticket để chỉnh. |
 | N | Quy trình đưa mẫu vào ngân hàng SQL | Chưa chốt: ai duyệt mẫu mới (Analyst hay Domain Owner), biến thể được duyệt nhiều lần có thành mẫu mới không. |
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
-| P | Mốc cho phần v2.2 chưa nêu | Chưa chốt: Writer + Number check (đề xuất MVP3, cùng Gate 2), nhánh mơ hồ / ngoài nhóm của Planner, deploy Cloud Run. "SQL Guard" trong v2.2 = Validator ở mục 2. |
+| P | Mốc cho phần v2.2 chưa nêu | ✅ **Đã chốt theo plan v2.2:** Writer + Number check ở **MVP3** (B10, B11) · Planner trả `needs_clarification` / `unsupported` từ **MVP1** (B01), luồng Manager trả lời clarification đầy đủ ở **MVP2** (A05, D07) · demo chạy Docker Compose local (D04), deploy Cloud Run ở **Final** (A15). "SQL Guard" trong v2.2 = Validator ở mục 2. |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |
