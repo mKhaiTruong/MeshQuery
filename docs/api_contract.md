@@ -3,7 +3,6 @@
 > **Draft — contract-first.** Đổi hướng 19/11: domain **Marketing + Sales (ROAS)**, flow **Ticket → 2 cổng duyệt của Analyst**.
 > Owner: A (FastAPI). Cập nhật: 2026-11-19, theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
 > 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
-> `architecture_diagram.md`, `wireframe-ui-flow/ui-flow.md` vẫn dùng `roas` / định nghĩa doanh thu cũ → cần cập nhật theo file này.
 > Chưa đồng bộ code: `src/models/schemas.py`, `src/api/routes.py` vẫn theo bản 17/11 (`/query`, `/decision`).
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
 
