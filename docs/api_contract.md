@@ -92,7 +92,7 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`); hoặc `revision` trong body ≠ revision hiện tại |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed`); hoặc `revision` trong body ≠ revision hiện tại |
 | `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions` |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
 
@@ -110,7 +110,7 @@ Manager ──POST /tickets──▶ Ticket
 | `awaiting_report_review` | `/plan/decision` (approve) | Đã chạy, có `DraftReport` chờ Gate 2. Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/report/decision` |
 | `published` | `/report/decision` (approve) | Có `PublishedReport` | Manager đọc |
 | `rejected` | `/plan/decision` hoặc `/report/decision` (reject) | Analyst từ chối; lý do nằm ở **`ticket.feedback`** cho Manager | Kết thúc |
-| `failed` | `/plan/decision` (approve) | Chạy lỗi: `source_error` / `grain_error` (xem `error.code`). `too_broad` là `QueryPlan.status` trước Gate 1, `forbidden` là HTTP `403` → không thuộc `failed` | Analyst `revise` plan hoặc `reject` |
+| `failed` | `/plan/decision` (approve) | Chạy lỗi: `source_error` / `grain_error` (xem `error.code`). `too_broad` là `QueryPlan.status` trước Gate 1, `forbidden` là HTTP `403` → không thuộc `failed` | Analyst gọi `/plan/decision` **chỉ với** `revise` (revision mới, quay lại Gate 1) hoặc `reject` (`ticket.feedback`); `approve` → `409` |
 
 ### `QueryPlan.status`
 
@@ -157,7 +157,7 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner tạo revision mới (cũ thành `superseded`), quay lại Gate 1 |
+| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner tạo revision mới (cũ thành `superseded`), quay lại Gate 1. Ticket `failed`: chỉ nhận `revise` / `reject` (lý do vào `ticket.feedback`); `approve` → `409` (plan đã chạy lỗi, phải sửa plan trước) |
 | `revision` | `int` | ✅ | Phải = `QueryPlan.revision` hiện tại, sai → `409` |
 | `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải chứa **đủ** mọi `query_id` có `kind = variant`, thiếu → `422` |
 | `feedback` | `string` | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
