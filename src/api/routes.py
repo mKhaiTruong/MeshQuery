@@ -3,10 +3,16 @@
 Vì sao đổi: graph v2 compile với MemorySaver — invoke bắt buộc có
 `config={"configurable": {"thread_id": ...}}`. Client giữ session_id,
 gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động rủi ro.
+
+Phần Ticket flow (docs/api_contract.md mục 1–2) đang MOCK: store dict trong RAM,
+Planner giả lập; PR #11 sẽ thay store bằng SessionStore.
 """
 
 import logging
-from typing import Annotated
+import unicodedata
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -15,23 +21,13 @@ from pydantic import BaseModel
 
 from src.agents.graph import agent
 from src.models.schemas import (
-    CatalogColumn,
-    CatalogDomain,
-    CatalogMetric,
-    CatalogResponse,
-    CatalogTable,
     ChatRequest,
     ChatResponse,
-    DecisionRequest,
-    DomainValue,
     Error,
-    Plan,
-    QueryRequest,
-    QueryResponse,
-    Result,
-    Row,
-    Source,
-    SubQuery,
+    Ticket,
+    TicketCreate,
+    TicketStatus,
+    TicketView,
 )
 
 logger = logging.getLogger("ai20k.api")
@@ -92,254 +88,162 @@ async def agent_status():
 
 
 # ---------------------------------------------------------------------------
-# API contract MeshQuery (docs/api_contract.md) — MOCK Q1, chưa nối graph.
-# Chưa lưu session → chưa có 404 (session không tồn tại) / 409 (sai trạng thái):
-# để checkpoint approval state.
+# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 1–2), MOCK MVP1.
 # ---------------------------------------------------------------------------
 
-# MOCK auth (contract mục 1 #2, #5): X-User → domain được cấp.
-MOCK_USERS: dict[str, set[str]] = {
-    "demo_all": {"car_sales", "ride_hailing"},
-    "demo_car": {"car_sales"},
-}
-ROLES = {"user", "domain_owner"}
-DOMAIN_LABELS = {"car_sales": "Bán ô tô", "ride_hailing": "Gọi xe"}
+Role = Literal["manager", "analyst"]
 
-_Q1_SQL = {
-    "car_sales": (
-        "SELECT DATE_FORMAT(sale_date, '%Y-%m') AS month, region_code, COUNT(sale_id) AS valid_units_sold "
-        "FROM orders WHERE sale_status = 'valid' AND sale_date >= '2026-10-01' AND sale_date < '2026-11-01' "
-        "GROUP BY 1, 2"
-    ),
-    "ride_hailing": (
-        "SELECT to_char(completed_at, 'YYYY-MM') AS month, region_code, COUNT(trip_id) AS completed_trips "
-        "FROM trips WHERE trip_status = 'completed' AND completed_at >= '2026-10-01' AND completed_at < '2026-11-01' "
-        "GROUP BY 1, 2"
-    ),
+
+@dataclass(frozen=True)
+class MockUser:
+    """Mô tả 1 user mock của bảng "User mock" (contract mục 1)."""
+
+    user_id: str
+    role: Role
+    domains: frozenset[str]
+
+
+MOCK_USERS: dict[str, MockUser] = {
+    "mgr_01": MockUser("mgr_01", "manager", frozenset()),
+    "ana_all": MockUser("ana_all", "analyst", frozenset({"marketing", "sales"})),
+    "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
 }
 
+# Store tạm trong RAM: ticket_id → TicketView. Restart server là mất; #11 thay bằng SessionStore.
+_TICKETS: dict[str, TicketView] = {}
 
-def _role(x_role: Annotated[str | None, Header()] = None) -> str:
-    """Đọc header X-Role; thiếu hoặc sai giá trị → 401."""
-    if x_role not in ROLES:
-        raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-Role (user | domain_owner)")
-    return x_role
+_CLARIFY_SUGGESTIONS = ["Tháng 10/2026", "Tháng 9/2026", "Tháng 9 và tháng 10/2026"]
 
 
-def require_user(
-    role: Annotated[str, Depends(_role)],
+def current_user(
+    x_role: Annotated[str | None, Header()] = None,
     x_user: Annotated[str | None, Header()] = None,
-) -> str:
-    """Chặn request không phải role `user` và trả về user mock.
+) -> MockUser:
+    """Xác thực mock bằng header X-Role + X-User (contract mục 1 #11).
 
     Args:
-        role: Giá trị X-Role đã qua kiểm tra 401.
-        x_user: Header X-User, phải là 1 user trong `MOCK_USERS`.
+        x_role: Header X-Role, `manager` hoặc `analyst`.
+        x_user: Header X-User, phải là 1 user trong `MOCK_USERS` có đúng role đó.
 
     Returns:
-        Tên user mock, vd `"demo_all"`.
+        User mock tương ứng.
 
     Raises:
-        HTTPException: 403 nếu role là `domain_owner`; 401 nếu thiếu / sai X-User.
+        HTTPException: 401 nếu thiếu header, user không tồn tại hoặc role không khớp user.
     """
-    if role != "user":
-        raise HTTPException(status_code=403, detail="Role domain_owner không được gọi endpoint này")
-    if x_user not in MOCK_USERS:
-        raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-User (demo_all | demo_car)")
-    return x_user
+    user = MOCK_USERS.get(x_user or "")
+    if user is None or user.role != x_role:
+        raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-Role / X-User")
+    return user
 
 
-def require_domain_owner(role: Annotated[str, Depends(_role)]) -> str:
-    """Chặn request không phải role `domain_owner`.
+def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+    """Chặn request không phải role `manager`.
 
     Raises:
-        HTTPException: 403 nếu role là `user`.
+        HTTPException: 403 nếu role là `analyst`.
     """
-    if role != "domain_owner":
-        raise HTTPException(status_code=403, detail="Chỉ Domain Owner được xem catalog")
-    return role
+    if user.role != "manager":
+        raise HTTPException(status_code=403, detail="Chỉ Manager được tạo ticket")
+    return user
 
 
-def _mock_q1_plan() -> Plan:
-    """Dựng plan Q1 cố định (mock planner)."""
-    return Plan(
-        question_id="Q1",
-        periods=["2026-10"],
-        summary="Lấy số liệu tháng 10/2026 từ 2 mảng Ô tô và Gọi xe, rồi ghép theo tháng × khu vực.",
-        sub_queries=[
-            SubQuery(
-                domain="car_sales",
-                source="mysql",
-                metric="valid_units_sold",
-                description="Đếm số xe bán hợp lệ theo tháng × khu vực, tháng 10/2026",
-            ),
-            SubQuery(
-                domain="ride_hailing",
-                source="postgres",
-                metric="completed_trips",
-                description="Đếm số chuyến gọi xe hoàn tất theo tháng × khu vực, tháng 10/2026",
-            ),
-        ],
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _mock_planner(request: TicketCreate) -> tuple[TicketStatus, Error | None]:
+    """Giả lập Planner: có kỳ (period_hint hoặc chữ "tháng") thì ra plan, không thì hỏi lại.
+
+    Returns:
+        Cặp `(status, error)`, vd `("needs_clarification", Error(...))`
+        hoặc `("awaiting_plan_approval", None)`.
+    """
+    # NFC: chuỗi tiếng Việt gõ kiểu tổ hợp (NFD) vẫn khớp "tháng".
+    question = unicodedata.normalize("NFC", request.question).lower()
+    if request.period_hint is not None or "tháng" in question:
+        return "awaiting_plan_approval", None
+    return "needs_clarification", Error(
+        code="needs_clarification",
+        message="Câu hỏi chưa rõ kỳ báo cáo. Bạn muốn xem số liệu kỳ nào?",
+        suggestions=_CLARIFY_SUGGESTIONS,
     )
 
 
-def _mock_q1_result() -> Result:
-    """Dựng kết quả Q1 cố định (mock executor + aggregator + writer)."""
-    return Result(
-        rows=[
-            Row(
-                month="2026-10",
-                region_code="R01",
-                values={
-                    "car_sales": DomainValue(metric="valid_units_sold", value=120),
-                    "ride_hailing": DomainValue(metric="completed_trips", value=45210),
-                },
-            ),
-            Row(
-                month="2026-10",
-                region_code="R02",
-                values={
-                    "car_sales": DomainValue(metric="valid_units_sold", value=87),
-                    "ride_hailing": DomainValue(metric="completed_trips", value=30122),
-                },
-            ),
-        ],
-        answer_text=(
-            "Tháng 10/2026: R01 bán 120 xe hợp lệ và có 45.210 chuyến hoàn tất; R02 bán 87 xe và có 30.122 chuyến."
-        ),
-        sources=[
-            Source(
-                domain="car_sales",
-                table="car_sales.orders",
-                metric_definition="Số sale_id có sale_status = 'valid'",
-                sql=_Q1_SQL["car_sales"],
-            ),
-            Source(
-                domain="ride_hailing",
-                table="ride_hailing.trips",
-                metric_definition="Số trip_id có trip_status = 'completed'",
-                sql=_Q1_SQL["ride_hailing"],
-            ),
-        ],
-    )
+def _can_view(user: MockUser, view: TicketView) -> bool:
+    """Kiểm tra quyền xem: Analyst xem mọi ticket, Manager chỉ ticket mình tạo."""
+    return user.role == "analyst" or view.ticket.created_by == user.user_id
 
 
-def _forbidden_or_none(session_id: str, plan: Plan, user: str) -> QueryResponse | None:
-    """Trả response `forbidden` nếu user thiếu quyền ≥ 1 domain trong plan, ngược lại None."""
-    denied = sorted({sq.domain for sq in plan.sub_queries} - MOCK_USERS[user])
-    if not denied:
-        return None
-    labels = ", ".join(DOMAIN_LABELS[d] for d in denied)
-    logger.info("AUDIT forbidden user=%s denied=%s session=%s", user, denied, session_id)
-    return QueryResponse(
-        session_id=session_id,
-        status="forbidden",
-        plan=plan,
-        error=Error(
-            code="forbidden",
-            message=f"Bạn chưa được cấp quyền domain {labels}. Yêu cầu đã được ghi vào audit log — liên hệ Domain Owner.",
-            denied_domains=denied,
-        ),
-    )
-
-
-@router.post("/query", response_model=QueryResponse)
-async def query(request: QueryRequest, user: Annotated[str, Depends(require_user)]) -> QueryResponse:
-    """Nhận câu hỏi và trả plan bằng lời chờ duyệt (MOCK: luôn là Q1).
-
-    Planner check RBAC mức domain trước HITL: thiếu quyền → `forbidden` ngay, không cần Approve.
+@router.post("/tickets", response_model=TicketView)
+async def create_ticket(
+    request: TicketCreate,
+    user: Annotated[MockUser, Depends(require_manager)],
+) -> TicketView:
+    """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ (MOCK).
 
     Args:
-        request: Câu hỏi + session_id (tùy chọn) + domain_filter (mock chưa dùng).
-        user: User mock lấy từ X-User.
+        request: Câu hỏi + grain / period_hint / priority.
+        user: Manager lấy từ header.
 
     Returns:
-        `awaiting_approval` kèm plan, hoặc `forbidden` kèm plan + `denied_domains`.
+        Ticket ở `awaiting_plan_approval`, hoặc `needs_clarification` kèm `error.suggestions`.
     """
-    session_id = request.session_id or str(uuid4())
-    plan = _mock_q1_plan()
-    forbidden = _forbidden_or_none(session_id, plan, user)
-    if forbidden is not None:
-        return forbidden
-    return QueryResponse(session_id=session_id, status="awaiting_approval", plan=plan)
+    status, error = _mock_planner(request)
+    now = _now()
+    ticket = Ticket(
+        ticket_id=str(uuid4()),
+        created_by=user.user_id,
+        question=request.question,
+        status=status,
+        created_at=now,
+        updated_at=now,
+    )
+    view = TicketView(ticket=ticket, error=error)
+    _TICKETS[ticket.ticket_id] = view
+    logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, user.user_id, status)
+    return view
 
 
-@router.post("/query/{session_id}/decision", response_model=QueryResponse)
-async def decision(
-    session_id: str,
-    request: DecisionRequest,
-    user: Annotated[str, Depends(require_user)],
-) -> QueryResponse:
-    """Xử lý Approve / Reject plan ở màn 02b (MOCK: plan và kết quả Q1 cố định).
-
-    Approve chạy lại RBAC (Validator lớp 2) trước khi trả kết quả.
+@router.get("/tickets", response_model=list[TicketView])
+async def list_tickets(
+    user: Annotated[MockUser, Depends(current_user)],
+    status: TicketStatus | None = None,
+) -> list[TicketView]:
+    """Liệt kê ticket: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
 
     Args:
-        session_id: Session của câu hỏi đang chờ duyệt (mock chưa kiểm tra tồn tại).
-        request: Hành động của user.
-        user: User mock lấy từ X-User.
+        user: User lấy từ header.
+        status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
 
     Returns:
-        `done` kèm result, `rejected`, hoặc `forbidden` (lớp 2).
+        Danh sách ticket, mới tạo trước.
+    """
+    # Sort theo thứ tự chèn (dict giữ insertion order), không theo created_at:
+    # trên Windows 2 ticket tạo sát nhau có thể trùng timestamp → thứ tự sai.
+    return [
+        view
+        for view in reversed(_TICKETS.values())
+        if _can_view(user, view) and (status is None or view.ticket.status == status)
+    ]
+
+
+@router.get("/tickets/{ticket_id}", response_model=TicketView)
+async def get_ticket(ticket_id: str, user: Annotated[MockUser, Depends(current_user)]) -> TicketView:
+    """Xem 1 ticket; Manager chỉ xem được ticket của mình.
+
+    Args:
+        ticket_id: Id ticket cần xem.
+        user: User lấy từ header.
+
+    Returns:
+        Ticket kèm error (nếu có).
 
     Raises:
-        HTTPException: 501 khi `action = edit` (demo chưa hỗ trợ).
+        HTTPException: 404 nếu ticket không tồn tại, hoặc Manager xem ticket người khác
+            (không lộ ticket tồn tại, contract mục 2 › HTTP status code).
     """
-    if request.action == "edit":
-        raise HTTPException(status_code=501, detail="Demo chưa hỗ trợ sửa plan (edit)")
-    plan = _mock_q1_plan()
-    if request.action == "reject":
-        return QueryResponse(session_id=session_id, status="rejected", plan=plan)
-    forbidden = _forbidden_or_none(session_id, plan, user)
-    if forbidden is not None:
-        return forbidden
-    return QueryResponse(session_id=session_id, status="done", plan=plan, result=_mock_q1_result())
-
-
-@router.get("/catalog", response_model=CatalogResponse)
-async def catalog(_: Annotated[str, Depends(require_domain_owner)]) -> CatalogResponse:
-    """Trả catalog metric / bảng / cột của các domain (MOCK, chưa đọc YAML)."""
-    return CatalogResponse(
-        domains=[
-            CatalogDomain(
-                domain="car_sales",
-                source="mysql",
-                metrics=[
-                    CatalogMetric(name="valid_units_sold", definition="Số sale_id có sale_status = 'valid'"),
-                    CatalogMetric(name="revenue", definition="SUM(net_amount)", currency="VND"),
-                ],
-                tables=[
-                    CatalogTable(
-                        name="car_sales.orders",
-                        columns=[
-                            CatalogColumn(name="sale_id", type="bigint"),
-                            CatalogColumn(name="sale_date", type="date"),
-                            CatalogColumn(name="region_code", type="varchar", description="Mã khu vực dùng chung"),
-                            CatalogColumn(name="sale_status", type="varchar"),
-                            CatalogColumn(name="net_amount", type="decimal"),
-                        ],
-                    )
-                ],
-            ),
-            CatalogDomain(
-                domain="ride_hailing",
-                source="postgres",
-                metrics=[
-                    CatalogMetric(name="completed_trips", definition="Số trip_id có trip_status = 'completed'"),
-                    CatalogMetric(name="revenue", definition="SUM(fare_amount)", currency="VND"),
-                ],
-                tables=[
-                    CatalogTable(
-                        name="ride_hailing.trips",
-                        columns=[
-                            CatalogColumn(name="trip_id", type="bigint"),
-                            CatalogColumn(name="completed_at", type="timestamp"),
-                            CatalogColumn(name="region_code", type="varchar", description="Mã khu vực dùng chung"),
-                            CatalogColumn(name="trip_status", type="varchar"),
-                            CatalogColumn(name="fare_amount", type="decimal"),
-                        ],
-                    )
-                ],
-            ),
-        ]
-    )
+    view = _TICKETS.get(ticket_id)
+    if view is None or not _can_view(user, view):
+        raise HTTPException(status_code=404, detail="Không tìm thấy ticket")
+    return view

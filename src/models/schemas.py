@@ -6,11 +6,12 @@ một Pydantic schema ở đây; sai schema → exception tường minh, không 
 silent fallback.
 """
 
-import math
-from typing import Annotated, Any, Literal
+import re
+from datetime import date
+from typing import Literal, NamedTuple
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -90,262 +91,159 @@ class AgentAnswer(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# API contract MeshQuery (docs/api_contract.md, demo 21/11)
+# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 3–5, MVP1)
 # ---------------------------------------------------------------------------
 
-Domain = Literal["car_sales", "ride_hailing"]
-DataSource = Literal["mysql", "postgres"]
-Month = Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", examples=["2026-10"])]
-QueryStatus = Literal[
-    "awaiting_approval",
-    "clarify",
+Domain = Literal["marketing", "sales"]
+Grain = Literal["week", "month"]
+TicketStatus = Literal[
+    "needs_clarification",
     "unsupported",
+    "awaiting_plan_approval",
+    "awaiting_report_review",
+    "published",
+    "rejected",
+    "failed",
+]
+ErrorCode = Literal[
+    "needs_clarification",
+    "unsupported",
+    "write_not_allowed",
     "forbidden",
     "too_broad",
-    "done",
-    "rejected",
     "source_error",
     "grain_error",
-    "raw_only",
 ]
 
-DOMAIN_SOURCE: dict[str, str] = {"car_sales": "mysql", "ride_hailing": "postgres"}
-
-# Bảng mục 3 của contract: status nào bắt buộc / cấm plan, result, error.
-_NEEDS_PLAN = {
-    "awaiting_approval",
-    "forbidden",
-    "too_broad",
-    "done",
-    "rejected",
-    "source_error",
-    "grain_error",
-    "raw_only",
+# Format `period` theo grain (mục 1 #14): month → YYYY-MM, week → ISO week YYYY-Www.
+PERIOD_PATTERN: dict[str, re.Pattern[str]] = {
+    "month": re.compile(r"^\d{4}-(0[1-9]|1[0-2])$"),
+    "week": re.compile(r"^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$"),
 }
-_NEEDS_RESULT = {"done", "grain_error", "raw_only"}
-_NO_RESULT = {"awaiting_approval", "clarify", "unsupported", "forbidden", "too_broad", "rejected"}
-_NO_ERROR = {"awaiting_approval", "done", "rejected"}
+
+PERIOD_FORMAT: dict[str, str] = {"month": "YYYY-MM", "week": "YYYY-Www"}
 
 
-class QueryRequest(BaseModel):
-    """Nhận body của `POST /api/v1/query`."""
+class _ErrorRule(NamedTuple):
+    """Quy tắc Error của 1 Ticket.status: có bắt buộc không, và error.code nào hợp lệ."""
 
-    message: str = Field(..., min_length=1, max_length=2000, description="Câu hỏi tiếng Việt")
-    session_id: str | None = Field(default=None, description="Có → hỏi tiếp cùng hội thoại; không có → server sinh mới")
-    domain_filter: Domain | None = Field(default=None, description="null = Tất cả domain")
-
-
-class DecisionRequest(BaseModel):
-    """Nhận body của `POST /api/v1/query/{session_id}/decision`."""
-
-    action: Literal["approve", "edit", "reject"]
-    feedback: str | None = Field(default=None, description="Góp ý khi edit / lý do khi reject")
+    required: bool
+    codes: frozenset[str]  # rỗng = status này không được kèm Error
 
 
-class SubQuery(BaseModel):
-    """Mô tả câu con của plan cho 1 domain, bằng lời để user duyệt ở màn 02b.
+# Bảng mục 3, đủ 7 Ticket.status. Không có `forbidden`: RBAC trả body Error
+# của HTTP 403, không qua TicketView (mục 1 #15).
+_STATUS_ERROR_RULES: dict[str, _ErrorRule] = {
+    "needs_clarification": _ErrorRule(True, frozenset({"needs_clarification"})),
+    "unsupported": _ErrorRule(True, frozenset({"unsupported", "write_not_allowed"})),
+    "failed": _ErrorRule(True, frozenset({"source_error", "grain_error"})),
+    "awaiting_plan_approval": _ErrorRule(False, frozenset({"too_broad"})),
+    "awaiting_report_review": _ErrorRule(False, frozenset()),
+    "published": _ErrorRule(False, frozenset()),
+    "rejected": _ErrorRule(False, frozenset()),
+}
 
-    `extra="forbid"` chặn `sql` / `est_cost` lọt vào plan: lúc duyệt plan chưa sinh SQL.
+
+class TicketCreate(BaseModel):
+    """Nhận body của `POST /api/v1/tickets` do Manager gửi.
+
+    `extra="forbid"` → field lạ (vd `sql`, `domain`) bị trả `422`, không lặng lẽ bỏ qua.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    domain: Domain
-    source: DataSource
-    metric: str = Field(..., min_length=1, description="Tên metric trong catalog YAML")
-    description: str = Field(..., min_length=1, description="Mô tả câu con bằng lời")
+    question: str = Field(..., min_length=1, max_length=2000, description="Câu hỏi tiếng Việt của Manager")
+    grain: Grain = Field(default="month", description="Mặc định month (mục 1 #14)")
+    period_hint: str | None = Field(
+        default=None,
+        description="Gợi ý kỳ, format theo grain: '2026-10' hoặc '2026-W43'",
+        examples=["2026-10"],
+    )
+    priority: Literal["normal", "high"] = Field(default="normal", description="Chỉ để sắp hàng đợi Analyst")
 
     @model_validator(mode="after")
-    def _check_domain_source(self) -> "SubQuery":
-        if DOMAIN_SOURCE[self.domain] != self.source:
-            raise ValueError(f"domain {self.domain} phải dùng source {DOMAIN_SOURCE[self.domain]}")
+    def _check_period_hint(self) -> "TicketCreate":
+        hint = self.period_hint
+        if hint is None:
+            return self
+        # fullmatch thay vì match: `$` của re vẫn khớp trước "\n" cuối chuỗi → "2026-10\n" lọt.
+        if not PERIOD_PATTERN[self.grain].fullmatch(hint):
+            raise ValueError(
+                f"period_hint={hint!r} phải có dạng {PERIOD_FORMAT[self.grain]} khi grain={self.grain}"
+            )
+        if self.grain == "week":
+            # Regex cho W53 mọi năm; chỉ năm có 53 tuần ISO mới hợp lệ (vd 2026-W53 có, 2025-W53 không).
+            year, week = map(int, hint.split("-W"))
+            try:
+                date.fromisocalendar(year, week, 1)
+            except ValueError as exc:
+                raise ValueError(f"period_hint={hint!r}: năm {year} không có tuần ISO {week}") from exc
         return self
 
 
-class Plan(BaseModel):
-    """Mô tả kế hoạch truy vấn bằng lời mà user duyệt ở HITL (màn 02b)."""
+class Ticket(BaseModel):
+    """Mô tả vòng đời 1 ticket; Manager thấy được toàn bộ field này."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    question_id: Literal["Q1", "Q2", "Q3"]
-    periods: list[Month] = Field(..., min_length=1)
-    join_key: list[str] = Field(default_factory=lambda: ["month", "region_code"])
-    summary: str = Field(..., min_length=1, description="Tóm tắt plan, hiện đầu màn 02b")
-    sub_queries: list[SubQuery] = Field(..., min_length=1)
-
-    @model_validator(mode="after")
-    def _check_unique_domain(self) -> "Plan":
-        domains = [sq.domain for sq in self.sub_queries]
-        if len(domains) != len(set(domains)):
-            raise ValueError("mỗi domain chỉ có 1 sub_query")
-        return self
-
-
-class DomainValue(BaseModel):
-    """Chứa giá trị 1 metric của 1 domain trong 1 dòng kết quả."""
-
-    metric: str
-    value: float
-    currency: str | None = Field(default=None, description="Chỉ có khi metric là tiền")
-
-
-class Row(BaseModel):
-    """Biểu diễn 1 dòng kết quả đã join, grain = 1 tháng × 1 region_code."""
-
-    month: Month
-    region_code: str = Field(..., min_length=1)
-    values: dict[Domain, DomainValue] = Field(..., description="Key = domain; domain lỗi / bị lọc thì không có key")
-
-
-class RawTable(BaseModel):
-    """Chứa bảng kết quả thô của 1 domain (chưa join), dùng cho grain_error / raw_only."""
-
-    columns: list[str]
-    rows: list[list[Any]]
+    ticket_id: str = Field(..., min_length=1, description="uuid, = LangGraph thread_id")
+    created_by: str = Field(..., min_length=1, description="Lấy từ header X-User")
+    question: str = Field(..., min_length=1)
+    status: TicketStatus
+    assigned_analyst: str | None = Field(default=None, description="null = ai trong hàng đợi cũng nhận được")
+    feedback: str | None = Field(default=None, description="Lý do Analyst reject, chỉ có khi status=rejected")
+    # AwareDatetime: bắt buộc có timezone → không lẫn giờ local với UTC khi so sánh / serialize.
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
 
     @model_validator(mode="after")
-    def _check_row_width(self) -> "RawTable":
-        width = len(self.columns)
-        if any(len(r) != width for r in self.rows):
-            raise ValueError(f"mọi dòng phải có đúng {width} giá trị như columns")
+    def _check_feedback_and_time(self) -> "Ticket":
+        if self.feedback is not None and self.status != "rejected":
+            raise ValueError("feedback chỉ có khi status=rejected")
+        if self.updated_at < self.created_at:
+            raise ValueError("updated_at không được trước created_at")
         return self
-
-
-class Source(BaseModel):
-    """Mô tả thẻ nguồn màn 03, nơi duy nhất SQL xuất hiện trong response."""
-
-    domain: Domain
-    table: str = Field(..., examples=["car_sales.orders"])
-    metric_definition: str | None = None
-    sql: str = Field(..., min_length=1, description="SQL đã qua Validator và chạy thật")
-
-
-class Delta(BaseModel):
-    """Lưu chênh lệch 1 metric giữa 2 tháng (Q3), tính bằng code."""
-
-    region_code: str
-    domain: Domain
-    metric: str
-    from_month: Month
-    to_month: Month
-    from_value: float
-    to_value: float
-    diff: float
-    currency: str | None = None
-
-    @model_validator(mode="after")
-    def _check_diff(self) -> "Delta":
-        expected = self.to_value - self.from_value
-        if not math.isclose(self.diff, expected, rel_tol=1e-9, abs_tol=1e-9):
-            raise ValueError("diff phải bằng to_value - from_value")
-        return self
-
-
-class Result(BaseModel):
-    """Gom kết quả sau khi chạy query: bảng đã join, câu trả lời và nguồn."""
-
-    rows: list[Row]
-    answer_text: str | None = Field(..., description="null khi raw_only / grain_error")
-    sources: list[Source]
-    raw_by_domain: dict[Domain, RawTable] | None = None
-    deltas: list[Delta] | None = Field(default=None, description="Chỉ có ở Q3")
 
 
 class Error(BaseModel):
-    """Mô tả lỗi nghiệp vụ trả kèm status (HTTP vẫn 200)."""
+    """Mô tả lỗi nghiệp vụ hiện thẳng lên UI (kèm HTTP 200, riêng forbidden là body của 403)."""
 
-    code: str = Field(..., description="Trùng status, hoặc write_not_allowed cho guardrail")
+    code: ErrorCode
     message: str = Field(..., min_length=1, description="Tiếng Việt, hiện thẳng lên UI")
-    suggestions: list[str] | None = None
+    suggestions: list[str] | None = Field(default=None, description="Chip lựa chọn (needs_clarification, too_broad)")
     denied_domains: list[Domain] | None = Field(default=None, description="Chỉ cho forbidden")
 
+    @model_validator(mode="after")
+    def _check_code_fields(self) -> "Error":
+        if self.denied_domains is not None and self.code != "forbidden":
+            raise ValueError("denied_domains chỉ dùng cho code=forbidden")
+        if self.code == "forbidden" and not self.denied_domains:
+            raise ValueError("code=forbidden phải có denied_domains")
+        if self.code == "needs_clarification" and not self.suggestions:
+            raise ValueError("code=needs_clarification phải có suggestions cho Manager chọn")
+        return self
 
-class QueryResponse(BaseModel):
-    """Đóng gói response chung của `POST /query` và `POST /decision`.
 
-    Validator ép đúng bảng mục 3 của contract: status nào phải có / không được có
-    `plan`, `result`, `error`, và hình dạng `result` / `error` riêng của từng status
-    (vd `grain_error` phải có `raw_by_domain`, `denied_domains` chỉ cho `forbidden`).
+class TicketView(BaseModel):
+    """Đóng gói response chung của `/tickets*` và 2 decision.
+
+    MVP1 tạm chỉ có `ticket` + `error`; `plan`, `draft_report`, `published_report`
+    thêm sau khi B có `QueryPlan`. Validator ép `error` khớp `ticket.status` (mục 3).
     """
 
-    session_id: str = Field(..., description="= LangGraph thread_id")
-    status: QueryStatus
-    plan: Plan | None = None
-    result: Result | None = None
+    ticket: Ticket
     error: Error | None = None
 
     @model_validator(mode="after")
-    def _check_status_payload(self) -> "QueryResponse":
-        s = self.status
-        if s in _NEEDS_PLAN and self.plan is None:
-            raise ValueError(f"status={s} phải có plan")
-        if s in _NEEDS_RESULT and self.result is None:
-            raise ValueError(f"status={s} phải có result")
-        if s in _NO_RESULT and self.result is not None:
-            raise ValueError(f"status={s} không được có result")
-        if s in _NO_ERROR and self.error is not None:
-            raise ValueError(f"status={s} không được có error")
-        if s not in _NO_ERROR and self.error is None:
-            raise ValueError(f"status={s} phải có error")
-        if self.error is not None:
-            self._check_error(self.error)
-        if self.result is not None:
-            self._check_result(self.result)
+    def _check_status_error(self) -> "TicketView":
+        status = self.ticket.status
+        rule = _STATUS_ERROR_RULES[status]
+
+        if self.error is None:
+            if rule.required:
+                raise ValueError(f"status={status} phải có error")
+            return self
+
+        if not rule.codes:
+            raise ValueError(f"status={status} không được có error")
+        if self.error.code not in rule.codes:
+            raise ValueError(f"error.code={self.error.code} không hợp lệ với status={status}")
         return self
-
-    def _check_error(self, error: "Error") -> None:
-        s = self.status
-        allowed_codes = {s, "write_not_allowed"} if s == "unsupported" else {s}
-        if error.code not in allowed_codes:
-            raise ValueError(f"error.code={error.code} không hợp lệ với status={s}")
-        if error.denied_domains is not None and s != "forbidden":
-            raise ValueError("denied_domains chỉ dùng cho status=forbidden")
-
-    def _check_result(self, result: "Result") -> None:
-        s = self.status
-        if s in ("grain_error", "raw_only") and result.answer_text is not None:
-            raise ValueError(f"status={s} phải có answer_text = null")
-        if s == "grain_error":
-            if result.rows:
-                raise ValueError("status=grain_error phải có rows = []")
-            if not result.raw_by_domain:
-                raise ValueError("status=grain_error phải có raw_by_domain")
-
-
-class CatalogMetric(BaseModel):
-    """Mô tả metric khai báo trong catalog YAML."""
-
-    name: str
-    definition: str
-    currency: str | None = None
-
-
-class CatalogColumn(BaseModel):
-    """Mô tả cột của 1 bảng trong catalog."""
-
-    name: str
-    type: str
-    description: str | None = None
-
-
-class CatalogTable(BaseModel):
-    """Mô tả bảng của 1 domain trong catalog."""
-
-    name: str
-    columns: list[CatalogColumn]
-
-
-class CatalogDomain(BaseModel):
-    """Mô tả data product của 1 domain: nguồn, owner, metric, bảng."""
-
-    domain: Domain
-    source: DataSource
-    owner: str | None = None
-    metrics: list[CatalogMetric]
-    tables: list[CatalogTable]
-
-
-class CatalogResponse(BaseModel):
-    """Đóng gói response của `GET /api/v1/catalog` (đọc từ YAML tĩnh)."""
-
-    domains: list[CatalogDomain]
