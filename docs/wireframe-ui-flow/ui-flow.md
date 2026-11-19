@@ -8,16 +8,17 @@
 
 | Màn | Vai | Tên | Làm gì | Endpoint chính |
 |---|---|---|---|---|
-| **M1** | Manager | Ticket | Gửi ticket · trả lời câu hỏi lại bằng chip (`needs_clarification`) · danh sách ticket của mình + trạng thái | `POST /tickets` · `POST /tickets/{id}/clarification` · `GET /tickets/{id}` |
+| **M1** | Manager | Ticket | Gửi ticket · trả lời câu hỏi lại bằng chip (`needs_clarification`) · danh sách ticket của mình + trạng thái | `POST /tickets` · `GET /tickets` (chỉ ticket của mình) · `POST /tickets/{id}/clarification` · `GET /tickets/{id}` |
 | **A1** | Analyst | Plan approval (Gate 1) | Xem plan + SQL + `est_cost` + `diff_from_template`, tick từng biến thể, Approve / Revise / Reject | `GET /tickets` · `GET /tickets/{id}/plan` · `POST /plan/decision` |
-| **A2** | Analyst | Report approval (Gate 2) | Duyệt `DraftReport`: sửa được lời diễn giải, **không** sửa được số | `POST /report/decision` |
+| **A2** | Analyst | Report approval (Gate 2) | Duyệt `DraftReport`: sửa được lời diễn giải, **không** sửa được số | `GET /tickets/{id}` (đọc `draft_report`) · `POST /report/decision` |
 | **M2** | Manager | Final | Đọc `PublishedReport` (số liệu + nguồn, **không** có SQL) | `GET /tickets/{id}` |
 | T1 | Analyst | Data Catalog | Xem bảng / cột / metric / SQL mẫu | target (contract đã bỏ `GET /catalog`) |
 | T2 | Manager · Analyst | Lịch sử | Tìm lại ticket cũ, chạy lại | target |
 | T3 | Domain Owner | Quản trị domain | Audit log, review PR semantic YAML + SQL mẫu | target |
 
 - **Hàng đợi Analyst không phải màn riêng**: là danh sách bên trái của A1/A2 (`GET /tickets?status=`).
-  Bấm 1 ticket thì mở Gate theo status: `awaiting_plan_approval` → **A1**, `awaiting_report_review` → **A2**, status khác → chỉ đọc.
+  Bấm 1 ticket thì mở Gate theo status: `awaiting_plan_approval` → **A1**, `failed` → **A1** với banner lỗi (`error.code`), chỉ Revise / Reject,
+  `awaiting_report_review` → **A2**, status khác → chỉ đọc.
 - **Manager không bao giờ thấy plan / SQL / bảng thô** (contract mục 5 › Quyền xem).
 
 ## 2. Sơ đồ điều hướng

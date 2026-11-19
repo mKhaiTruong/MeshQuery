@@ -71,7 +71,7 @@ Manager ──POST /tickets──▶ Ticket
 |--------|------|------|------|----------|---------|
 | `GET` | `/health` | — | — | `HealthResponse` | Không cần header, không prefix |
 | `POST` | `/api/v1/tickets` | `manager` | `TicketCreate` | `TicketView` | Tạo ticket; Planner chạy đồng bộ → trả ticket kèm trạng thái plan |
-| `GET` | `/api/v1/tickets` | `analyst` | query `?status=` | `TicketView[]` | Hàng đợi việc của Analyst (lọc theo `Ticket.status`) |
+| `GET` | `/api/v1/tickets` | `manager` · `analyst` | query `?status=` | `TicketView[]` | `manager`: chỉ ticket có `created_by = X-User` (danh sách ở M1) · `analyst`: hàng đợi việc (mọi ticket). Lọc theo `Ticket.status`; field theo mục 5 › Quyền xem |
 | `GET` | `/api/v1/tickets/{ticket_id}` | `manager` (ticket của mình) · `analyst` | — | `TicketView` | Manager chỉ thấy field theo mục 5 › Quyền xem |
 | `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ) |
 | `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
@@ -188,6 +188,7 @@ Manager ──POST /tickets──▶ Ticket
 | `error` | `Error \| null` | optional | |
 
 > **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
+> Ở `GET /tickets`, `manager` chỉ nhận ticket có `created_by = X-User` (lọc ở server, không phải UI); ticket người khác không có trong danh sách.
 > `analyst` không được cấp đủ domain của plan (mục 1 #15): `GET /tickets`, `GET /tickets/{id}` vẫn trả `ticket` (để thấy hàng đợi) nhưng `plan` = `draft_report` = `null` — không lộ SQL / số liệu qua đường này.
 
 ### `Ticket`
