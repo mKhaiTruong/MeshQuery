@@ -9,6 +9,7 @@ SELECT
     SUM(s.attributed_revenue) AS attributed_revenue
 FROM ad_spend AS s
 JOIN campaigns AS c ON c.campaign_id = s.campaign_id
-WHERE s.spend_date >= :start_date AND s.spend_date < :end_date
+WHERE s.spend_date >= :period_start AND s.spend_date < :period_end
+  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))
 GROUP BY 1, 2, 3, 4
 ORDER BY 1, 2

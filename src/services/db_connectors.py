@@ -17,10 +17,10 @@ from typing import Any
 from sqlalchemy import URL, Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.agents.query_registry import Domain
 from src.config import Settings, get_settings
 
-Domain = str
-SUPPORTED_DOMAINS = ("marketing", "sales")
+SUPPORTED_DOMAINS = tuple(Domain)
 
 
 class ConnectorError(RuntimeError):
@@ -41,7 +41,7 @@ class ResultLimitExceededError(ConnectorError):
 
 @dataclass(frozen=True)
 class QueryResult:
-    domain: str
+    domain: Domain
     columns: list[str]
     rows: list[dict[str, Any]]
     row_count: int
@@ -66,9 +66,7 @@ def _select_statement(sql: str) -> str:
 
 def _engine_for(domain: Domain, settings: Settings) -> Engine:
     timeout = settings.db_query_timeout_seconds
-    if domain not in SUPPORTED_DOMAINS:
-        raise UnsupportedDomainError(f"Unsupported domain: {domain}")
-    prefix = "marketing_db" if domain == "marketing" else "sales_db"
+    prefix = "marketing_db" if domain is Domain.MARKETING else "sales_db"
     url = URL.create(
         "postgresql+psycopg2",
         username=getattr(settings, f"{prefix}_reader_user"),
@@ -92,18 +90,20 @@ class ConnectorRegistry:
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
-        self._engines: dict[str, Engine] = {}
+        self._engines: dict[Domain, Engine] = {}
 
-    def engine(self, domain: Domain) -> Engine:
-        if domain not in SUPPORTED_DOMAINS:
-            raise UnsupportedDomainError(f"Unsupported domain: {domain}")
-        if domain not in self._engines:
-            self._engines[domain] = _engine_for(domain, self.settings)
-        return self._engines[domain]
+    def engine(self, domain: Domain | str) -> Engine:
+        try:
+            selected_domain = Domain(domain)
+        except ValueError as exc:
+            raise UnsupportedDomainError(f"Unsupported domain: {domain}") from exc
+        if selected_domain not in self._engines:
+            self._engines[selected_domain] = _engine_for(selected_domain, self.settings)
+        return self._engines[selected_domain]
 
     def run_query(
         self,
-        domain: Domain,
+        domain: Domain | str,
         sql: str,
         params: Mapping[str, Any] | None = None,
         max_rows: int | None = None,
@@ -125,7 +125,7 @@ class ConnectorRegistry:
         if len(rows) > row_limit:
             raise ResultLimitExceededError(f"{domain} returned more than {row_limit} rows")
         return QueryResult(
-            domain=domain,
+            domain=Domain(domain),
             columns=columns,
             rows=rows,
             row_count=len(rows),
@@ -145,7 +145,7 @@ class ConnectorRegistry:
 
 
 def run_query(
-    domain: Domain,
+    domain: Domain | str,
     sql: str,
     params: Mapping[str, Any] | None = None,
     max_rows: int | None = None,

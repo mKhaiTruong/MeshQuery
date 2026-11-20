@@ -10,6 +10,9 @@
 - Money is VND. `spend_date` is the reporting date. The query aggregates to
   exactly one row per `period × campaign_id` and returns `ad_spend = SUM(spend)`
   and `attributed_revenue = SUM(attributed_revenue)`.
+- Template parameters `period_start` and `period_end` select a half-open date
+  range. Optional `channels` filters `campaigns.channel`; null includes all
+  channels. Sales remains unfiltered and falls out through the Marketing-led join.
 - `reported_roas = attributed_revenue / ad_spend` is computed downstream in
   code. A zero denominator yields null, never an invented ratio.
 - Quality: primary keys and nonnegative values are constrained in SQL; the

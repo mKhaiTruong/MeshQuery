@@ -16,6 +16,6 @@ LEFT JOIN (
     GROUP BY rf.order_id
 ) AS r ON r.order_id = o.order_id
 WHERE o.order_status = 'completed'
-  AND o.order_date >= :start_date AND o.order_date < :end_date
+  AND o.order_date >= :period_start AND o.order_date < :period_end
 GROUP BY 1, 2
 ORDER BY 1, 2

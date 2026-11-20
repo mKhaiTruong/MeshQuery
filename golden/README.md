@@ -1,7 +1,7 @@
 # UC03 golden SQL
 
 `uc03_cases.yaml` records independent expected values for the October 2026
-seed. `sql/mkt_spend_by_campaign.sql` and
+seed, both with all channels and with only `facebook`. `sql/mkt_spend_by_campaign.sql` and
 `sql/sales_net_sales_by_campaign_linear.sql` are the versioned template files
 listed in `catalog/template_manifest.yaml`.
 Use `--json` to see two real contract-shaped `DomainResult` objects with

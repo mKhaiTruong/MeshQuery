@@ -1,5 +1,6 @@
 import pytest
 
+from src.agents.query_registry import Domain
 from src.services.db_connectors import (
     ConnectorRegistry,
     ReadOnlyQueryError,
@@ -38,7 +39,8 @@ def test_connector_routes_both_products_to_postgres():
 
     settings = Settings(_env_file=None, marketing_db_reader_password="unused", sales_db_reader_password="unused")
     with ConnectorRegistry(settings) as connectors:
-        assert connectors.engine("marketing").url.drivername == "postgresql+psycopg2"
-        assert connectors.engine("sales").url.drivername == "postgresql+psycopg2"
-        assert connectors.engine("marketing").url.database == "marketing"
-        assert connectors.engine("sales").url.database == "sales"
+        assert connectors.engine(Domain.MARKETING).url.drivername == "postgresql+psycopg2"
+        assert connectors.engine(Domain.SALES).url.drivername == "postgresql+psycopg2"
+        assert connectors.engine(Domain.MARKETING).url.database == "marketing"
+        assert connectors.engine(Domain.SALES).url.database == "sales"
+        assert connectors.engine("marketing") is connectors.engine(Domain.MARKETING)
