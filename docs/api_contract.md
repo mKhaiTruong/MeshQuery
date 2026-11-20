@@ -3,7 +3,7 @@
 > **Draft — contract-first.** Đổi hướng 19/11: domain **Marketing + Sales (ROAS)**, flow **Ticket → 2 cổng duyệt của Analyst**.
 > Owner: A (FastAPI). Cập nhật: 2026-11-19, theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
 > 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
-> Chưa đồng bộ code: `src/models/schemas.py`, `src/api/routes.py` vẫn theo bản 17/11 (`/query`, `/decision`).
+> Đồng bộ code (MVP1, branch `feat/api-schemas`): `src/models/schemas.py` có `TicketStatus`, `TicketCreate`, `Ticket`, `Error`, `TicketView` (tạm chỉ `ticket` + `error`); `src/api/routes.py` có `POST /tickets`, `GET /tickets`, `GET /tickets/{id}` + auth mock `X-Role` / `X-User`, store dict tạm và Planner mock. **Chưa có:** `/clarification`, `/plan`, 2 decision, `QueryPlan` → `PublishedReport`, RBAC theo domain. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
 
 ---
