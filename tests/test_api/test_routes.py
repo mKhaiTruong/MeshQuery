@@ -182,6 +182,8 @@ def test_get_unknown_ticket_returns_404(api):
     [
         {},
         {"question": ""},
+        {"question": "   "},  # toàn khoảng trắng → PlannerTicket sẽ từ chối, chặn sớm ở API
+        {"question": "\n\t"},
         {"question": "x" * 2001},
         {**CLEAR_BODY, "sql": "SELECT 1"},  # extra="forbid"
         {**CLEAR_BODY, "grain": "year"},

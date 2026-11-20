@@ -5,7 +5,7 @@ Vì sao đổi: graph v2 compile với MemorySaver — invoke bắt buộc có
 gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động rủi ro.
 
 Phần Ticket flow (docs/api_contract.md mục 1–2) đang MOCK: store dict trong RAM,
-Planner giả lập; PR #11 sẽ thay store bằng SessionStore.
+Planner giả lập. SessionStore (src/services/session_store.py) sẽ được nối lại ở Gate 1.
 """
 
 import logging
@@ -109,7 +109,7 @@ MOCK_USERS: dict[str, MockUser] = {
     "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
 }
 
-# Store tạm trong RAM: ticket_id → TicketView. Restart server là mất; #11 thay bằng SessionStore.
+# Store tạm trong RAM: ticket_id → TicketView. Restart server là mất; Gate 1 nối SessionStore.
 _TICKETS: dict[str, TicketView] = {}
 
 _CLARIFY_SUGGESTIONS = ["Tháng 10/2026", "Tháng 9/2026", "Tháng 9 và tháng 10/2026"]

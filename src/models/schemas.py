@@ -154,7 +154,10 @@ class TicketCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    question: str = Field(..., min_length=1, max_length=2000, description="Câu hỏi tiếng Việt của Manager")
+    # pattern=\S: chặn câu toàn khoảng trắng, khớp PlannerTicket.question (src/agents/planner.py).
+    question: str = Field(
+        ..., min_length=1, max_length=2000, pattern=r"\S", description="Câu hỏi tiếng Việt của Manager"
+    )
     grain: Grain = Field(default="month", description="Mặc định month (mục 1 #14)")
     period_hint: str | None = Field(
         default=None,
