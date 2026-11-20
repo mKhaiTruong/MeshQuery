@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from src.models.schemas import Plan
+from src.models.schemas import QueryPlan
 
 SessionStatus = Literal["awaiting_approval", "decided"]
 DecisionAction = Literal["approve", "reject"]
@@ -40,7 +40,7 @@ class SessionRecord:
 
     session_id: str
     user: str
-    plan: Plan
+    plan: QueryPlan
     status: SessionStatus
     decision: DecisionAction | None
     updated_at: float
@@ -82,7 +82,7 @@ class SessionStore:
             return None
         return record
 
-    async def create(self, session_id: str, user: str, plan: Plan) -> SessionRecord:
+    async def create(self, session_id: str, user: str, plan: QueryPlan) -> SessionRecord:
         """Lưu plan mới chờ duyệt cho session (gọi ở `POST /query`).
 
         Session đã có, cùng user và đã `decided` thì ghi đè (hỏi tiếp trong cùng hội thoại).
@@ -90,7 +90,7 @@ class SessionStore:
         Args:
             session_id: ID session, sau này = LangGraph `thread_id`.
             user: User mock (X-User) sở hữu session.
-            plan: Plan bằng lời chờ user duyệt.
+            plan: QueryPlan chờ duyệt.
 
         Returns:
             Record mới với `status = "awaiting_approval"`.

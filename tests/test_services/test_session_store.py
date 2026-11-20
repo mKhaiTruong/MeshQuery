@@ -5,7 +5,7 @@ import dataclasses
 
 import pytest
 
-from src.models.schemas import Plan, SubQuery
+from src.models.schemas import QueryPlan
 from src.services.session_store import (
     SessionConflictError,
     SessionNotFoundError,
@@ -29,22 +29,62 @@ class FakeClock:
         self.now += seconds
 
 
-def make_plan(summary: str = "Tóm tắt") -> Plan:
-    """Tạo plan tối thiểu hợp lệ (1 câu con car_sales).
+def make_plan(summary: str = "Tóm tắt") -> QueryPlan:
+    """Tạo QueryPlan UC03 tối thiểu hợp lệ (contract mục 6.1, SQL rút gọn).
 
     Args:
         summary: Câu tóm tắt, đổi để phân biệt 2 plan khác nhau.
 
     Returns:
-        Plan Q1 tháng 10/2026.
+        Plan `awaiting_approval` tháng 10/2026: 2 query template (marketing + sales).
     """
-    return Plan(
-        question_id="Q1",
-        periods=["2026-10"],
-        summary=summary,
-        sub_queries=[
-            SubQuery(domain="car_sales", source="mysql", metric="valid_units_sold", description="Đếm xe"),
-        ],
+    return QueryPlan.model_validate(
+        {
+            "status": "awaiting_approval",
+            "revision": 1,
+            "domains": ["marketing", "sales"],
+            "metrics": ["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"],
+            "operations": [
+                {"op": "aggregate", "args": {"by": ["period", "campaign_id"]}},
+                {"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}},
+                {"op": "ratio", "args": {"name": "reported_roas", "num": "attributed_revenue", "den": "ad_spend"}},
+                {"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}},
+                {"op": "flag_roas_gap", "args": {}},
+            ],
+            "params": {
+                "grain": "month",
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "attribution": "linear",
+                "low_ratio": 0.7,
+                "currency": "VND",
+            },
+            "summary": summary,
+            "queries": [
+                {
+                    "query_id": "q_mkt_1",
+                    "domain": "marketing",
+                    "period": "2026-10",
+                    "source": "postgres",
+                    "template_id": "mkt_spend_by_campaign",
+                    "template_version": 4,
+                    "kind": "template",
+                    "sql": "SELECT ... FROM ad_spend",
+                    "est_cost": {"rows_scanned": 12400},
+                },
+                {
+                    "query_id": "q_sales_1",
+                    "domain": "sales",
+                    "period": "2026-10",
+                    "source": "postgres",
+                    "template_id": "sales_net_sales_by_campaign_linear",
+                    "template_version": 3,
+                    "kind": "template",
+                    "sql": "SELECT ... FROM orders",
+                    "est_cost": {"rows_scanned": 58210},
+                },
+            ],
+        }
     )
 
 
