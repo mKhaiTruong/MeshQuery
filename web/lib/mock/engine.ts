@@ -1,488 +1,559 @@
 /**
- * Mock engine — mô phỏng backend theo luật trong docs/frontend/contract/mocks/README.md
- * và ADR-002 (2b). Chạy trong browser, lưu session trong Map ở module scope
- * (reload trang là mất, giống MemorySaver).
+ * Mock engine — luật trong docs/frontend/contract/mocks/README.md.
+ * Mô phỏng FastAPI /api/v1/tickets* (state ở "server" = Map trong module).
  */
-import {
-  DOMAINS,
-  MAX_PLAN_EDITS,
-  STEPS,
-  type AgentEvent,
-  type Answer,
-  type ChatRequest,
-  type Conversation,
-  type ConversationSummary,
-  type DomainId,
-  type Filter,
-  type QueryPlan,
-  type ResumeRequest,
-  type Step,
-  type StepId,
-  type Turn,
-  type TurnError,
-  type User,
+import type {
+  ApiError,
+  ClarificationAnswer,
+  DemoUser,
+  DomainId,
+  DraftReport,
+  EvidenceRow,
+  Operation,
+  PlanDecision,
+  PreparedQuery,
+  PublishedReport,
+  QueryPlan,
+  ReportDecision,
+  SourceRef,
+  Ticket,
+  TicketCreate,
+  TicketStatus,
+  TicketView,
 } from "../contract";
+import { DOMAINS, QUESTION_MAX } from "../contract";
 import { ApiRequestError } from "../api-error";
-import { getDemoUser } from "../demo-users";
 import { normalizeVi } from "../format";
-
-import happy from "./data/scenarios/happy-cross-domain.json";
-import unsafe from "./data/scenarios/unsafe-request.json";
+import seedJson from "./data/seed-tickets.json";
+import uc03 from "./data/scenarios/uc03-happy.json";
+import variant from "./data/scenarios/variant-min-order.json";
+import compare from "./data/scenarios/compare-period.json";
 import clarify from "./data/scenarios/clarify.json";
-import outOfScope from "./data/scenarios/out-of-scope.json";
+import unsupported from "./data/scenarios/unsupported.json";
+import writeNotAllowed from "./data/scenarios/write-not-allowed.json";
 import tooBroad from "./data/scenarios/too-broad.json";
-import forbidden from "./data/scenarios/forbidden-precheck.json";
-import partial from "./data/scenarios/partial-precheck.json";
-import sourceUnavailable from "./data/scenarios/source-unavailable.json";
-import grain from "./data/scenarios/grain-check-failed.json";
-import numberCheck from "./data/scenarios/number-check-failed.json";
-import seedsJson from "./data/seed-conversations.json";
+import sourceError from "./data/scenarios/source-error.json";
+import grainError from "./data/scenarios/grain-error.json";
+import numberFail from "./data/scenarios/number-check-failed.json";
 
-/* ───────────── Kiểu của file kịch bản (chỉ dùng cho mock) ───────────── */
+/* ───────────── Kịch bản ───────────── */
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
 interface Scenario {
   id: string;
-  description: string;
   match: string[];
-  fails_at: StepId | null;
-  plan_ref?: string;
-  plan?: QueryPlan | null;
-  plan_after_edit?: { add_filter_to_all: Filter };
-  step_details: Partial<Record<StepId, string>>;
-  answer?: Answer | null;
-  error?: TurnError | null;
+  planner: {
+    outcome: "plan" | "needs_clarification" | "unsupported";
+    plan?: Json;
+    plan_ref?: string;
+    plan_patch?: Json;
+    error?: ApiError;
+    next_by_choice?: Record<string, string>;
+  };
+  execution?: {
+    outcome: "ok" | "source_error" | "grain_error";
+    draft_report?: Json;
+    draft_ref?: string;
+    draft_patch?: Json;
+    error?: ApiError;
+  };
+  sources?: SourceRef[];
+  sources_ref?: string;
+  revise_to?: string;
 }
 
-interface PartialTemplate extends Scenario {
-  block_template: { reason: "forbidden"; message: string; audit_id: string };
-  owners: Record<DomainId, { domain: DomainId; name: string }>;
-  partial_answers: Record<DomainId, Answer>;
+/** Thứ tự = độ ưu tiên khi so khớp từ khóa. */
+const ORDERED: Scenario[] = [
+  writeNotAllowed,
+  sourceError,
+  grainError,
+  numberFail,
+  variant,
+  compare,
+  tooBroad,
+  clarify,
+  unsupported,
+  uc03,
+] as Scenario[];
+const SCENARIOS = new Map(ORDERED.map((s) => [s.id, s]));
+export const SCENARIO_IDS = ORDERED.map((s) => s.id);
+const DEFAULT_SCENARIO = "uc03-happy";
+
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+
+function sc(id: string): Scenario {
+  const s = SCENARIOS.get(id);
+  if (!s) throw new Error(`Kịch bản mock không tồn tại: ${id}`);
+  return s;
 }
 
-const S = (x: unknown) => x as Scenario;
-export const SCENARIOS: Record<string, Scenario> = Object.fromEntries(
-  [happy, unsafe, clarify, outOfScope, tooBroad, forbidden, partial, sourceUnavailable, grain, numberCheck].map((s) => [
-    (s as Scenario).id,
-    S(s),
-  ]),
-);
-const PARTIAL = partial as unknown as PartialTemplate;
-
-/** Thứ tự so khớp từ khóa: kịch bản cụ thể trước, happy-cross-domain là mặc định. */
-const MATCH_ORDER = [
-  "source-unavailable",
-  "grain-check-failed",
-  "number-check-failed",
-  "forbidden-precheck",
-  "unsafe-request",
-  "clarify",
-  "out-of-scope",
-  "too-broad",
-  "happy-cross-domain",
-];
-
-/** Kịch bản cho Dev panel ép chọn (template RBAC tự áp theo user nên không liệt kê partial). */
-export const FORCEABLE_SCENARIOS = MATCH_ORDER.map((id) => ({ id, description: SCENARIOS[id].description }));
-
-/* ───────────── Dev controls ───────────── */
-
-export const devState = {
-  forceScenario: null as string | null,
-  simulateStale: false,
-  stepMs: Number(process.env.NEXT_PUBLIC_MOCK_STEP_MS) || 600,
-};
-
-/* ───────────── Lưu trữ ───────────── */
-
-type Mode = "normal" | "partial" | "forbidden";
-interface TurnCtx {
-  scenarioId: string;
-  mode: Mode;
-  blocked: DomainId[];
-}
-
-const sessions = new Map<string, { owner: string; conv: Conversation }>();
-const ctxByTurn = new Map<string, TurnCtx>();
-let seeded = false;
-
-const clone = <T>(x: T): T => structuredClone(x);
-const nowIso = () => new Date().toISOString();
-const rid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const stepDelay = () => devState.stepMs * (0.7 + Math.random() * 0.6);
-
-const BEFORE: StepId[] = ["intent", "catalog", "plan", "precheck"];
-const AFTER: StepId[] = ["execute", "merge", "write"];
-
-function freshSteps(): Step[] {
-  return STEPS.map((s) => ({ id: s.id, status: "pending" }));
-}
-
-/* ───────────── Chọn kịch bản + RBAC ───────────── */
-
-function pickScenario(message: string): string {
-  if (devState.forceScenario) {
-    const id = devState.forceScenario;
-    devState.forceScenario = null;
-    return id;
+export function pickScenario(question: string): string {
+  const q = normalizeVi(question);
+  for (const s of ORDERED) {
+    if (s.match.some((m) => q.includes(normalizeVi(m)))) return s.id;
   }
-  const n = normalizeVi(message);
-  for (const id of MATCH_ORDER) {
-    if (SCENARIOS[id].match.some((k) => n.includes(normalizeVi(k)))) return id;
+  return DEFAULT_SCENARIO;
+}
+
+function buildPlan(id: string): QueryPlan {
+  const s = sc(id);
+  const base: QueryPlan = s.planner.plan ? clone(s.planner.plan) : buildPlan(s.planner.plan_ref!);
+  const p = s.planner.plan_patch;
+  if (!p) return base;
+  if (p.status) base.status = p.status;
+  if (p.summary) base.summary = p.summary;
+  if (p.params) {
+    for (const [k, v] of Object.entries(p.params)) {
+      if (v === null) delete (base.params as Json)[k];
+      else (base.params as Json)[k] = v;
+    }
   }
-  return "happy-cross-domain";
-}
-
-function basePlan(s: Scenario): QueryPlan | null {
-  return s.plan ?? (s.plan_ref ? (SCENARIOS[s.plan_ref].plan ?? null) : null);
-}
-
-/** ADR-002 (2b): so domain của từng câu con với allowed_domains. */
-function resolveCtx(scenarioId: string, user: User): TurnCtx {
-  const s = SCENARIOS[scenarioId];
-  const plan = basePlan(s);
-  if (scenarioId === "forbidden-precheck") return { scenarioId, mode: "forbidden", blocked: ["car_sales"] };
-  // Kịch bản dừng trước khi có plan (unsafe / clarify / out_of_scope / too_broad) không cần RBAC.
-  if (!plan) return { scenarioId, mode: "normal", blocked: [] };
-  const planDomains = [...new Set(plan.sub_queries.map((q) => q.domain))];
-  const blocked = planDomains.filter((d) => !user.allowed_domains.includes(d));
-  if (blocked.length === 0) return { scenarioId, mode: "normal", blocked };
-  if (blocked.length === planDomains.length) return { scenarioId, mode: "forbidden", blocked };
-  return { scenarioId, mode: "partial", blocked };
-}
-
-function detailsFor(ctx: TurnCtx): Partial<Record<StepId, string>> {
-  const s = SCENARIOS[ctx.scenarioId];
-  const ref = s.plan_ref ? SCENARIOS[s.plan_ref].step_details : {};
-  const base = { ...ref, ...s.step_details };
-  if (ctx.mode === "partial") return { ...base, ...PARTIAL.step_details };
-  if (ctx.mode === "forbidden") {
-    const f = SCENARIOS["forbidden-precheck"].step_details;
-    return { ...base, ...f, precheck: `Thiếu quyền domain ${labels(ctx.blocked)}` };
+  if (p.operations_remove) base.operations = base.operations.filter((o) => !p.operations_remove.includes(o.op));
+  if (p.operations_append) base.operations = [...base.operations, ...(p.operations_append as Operation[])];
+  if (p.queries_patch) {
+    base.queries = base.queries.map((q) => (p.queries_patch[q.query_id] ? { ...q, ...p.queries_patch[q.query_id] } : q));
+  }
+  if (p.queries_clone_for_period) {
+    const c = p.queries_clone_for_period;
+    const clones: PreparedQuery[] = base.queries.map((q) => ({
+      ...q,
+      query_id: q.query_id.replace(/_1$/, c.id_suffix),
+      period: c.period,
+      sql: q.sql.replaceAll(base.params.period_start, c.start).replaceAll(base.params.period_end, c.end),
+    }));
+    base.queries = [...base.queries, ...clones];
   }
   return base;
 }
 
-function failsAtFor(ctx: TurnCtx): StepId | null {
-  if (ctx.mode === "partial") return null;
-  if (ctx.mode === "forbidden") return "precheck";
-  return SCENARIOS[ctx.scenarioId].fails_at;
-}
-
-const labels = (ds: DomainId[]) => ds.map((d) => DOMAINS[d].label).join(", ");
-const auditId = () => `aud_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}_${Math.floor(Math.random() * 9000 + 1000)}`;
-
-function errorFor(ctx: TurnCtx): TurnError {
-  if (ctx.mode === "forbidden") {
-    const tpl = clone(SCENARIOS["forbidden-precheck"].error!) as Extract<TurnError, { kind: "forbidden" }>;
-    if (ctx.scenarioId === "forbidden-precheck") return { ...tpl, audit_id: auditId() };
-    return {
-      ...tpl,
-      forbidden_domains: ctx.blocked,
-      owners: ctx.blocked.map((d) => PARTIAL.owners[d]),
-      audit_id: auditId(),
-      message: `Bạn chưa được cấp quyền truy vấn domain **${labels(ctx.blocked)}**, nên câu hỏi này không được thực hiện. Không có truy vấn nào được chạy.`,
-    };
+function buildDraft(id: string): DraftReport {
+  const ex = sc(id).execution!;
+  const base: DraftReport = ex.draft_report ? clone(ex.draft_report) : buildDraft(ex.draft_ref!);
+  const p = ex.draft_patch;
+  if (!p) return base;
+  if (p.report_id) base.report_id = p.report_id;
+  if ("summary_text" in p) base.summary_text = p.summary_text;
+  if (p.checks) base.evidence.checks = p.checks;
+  if (p.comparisons) base.evidence.comparisons = p.comparisons;
+  if (p.rows_patch) {
+    base.evidence.rows = base.evidence.rows.map((r: EvidenceRow) =>
+      p.rows_patch[r.campaign_id] ? { ...r, ...p.rows_patch[r.campaign_id] } : r,
+    );
   }
-  return clone(SCENARIOS[ctx.scenarioId].error!);
-}
-
-function buildPlan(ctx: TurnCtx, turnId: string): QueryPlan {
-  const plan = clone(basePlan(SCENARIOS[ctx.scenarioId])!);
-  plan.plan_id = `p_${turnId}`;
-  plan.version = 1;
-  plan.created_at = nowIso();
-  if (ctx.mode === "partial") {
-    for (const q of plan.sub_queries) {
-      if (!ctx.blocked.includes(q.domain)) continue;
-      q.blocked = {
-        reason: "forbidden",
-        message: PARTIAL.block_template.message.replace("{domain_label}", DOMAINS[q.domain].label),
-        audit_id: auditId(),
-        owner: PARTIAL.owners[q.domain],
-      };
-      delete q.sql;
-      q.tables = [];
-      q.filters = [];
-    }
-    plan.budget = { ...plan.budget, used: plan.sub_queries.filter((q) => !q.blocked).length };
+  if (p.drop_flags) {
+    base.evidence.rows = base.evidence.rows.map(({ reported_high, reconciled_low, flagged, ...r }: EvidenceRow) => {
+      void reported_high;
+      void reconciled_low;
+      void flagged;
+      return r;
+    });
+    delete base.evidence.thresholds;
   }
-  return plan;
+  return base;
 }
 
-function answerFor(ctx: TurnCtx, plan: QueryPlan): Answer {
-  let a: Answer;
-  if (ctx.mode === "partial") {
-    const remaining = plan.sub_queries.find((q) => !q.blocked)!.domain;
-    a = clone(PARTIAL.partial_answers[remaining]);
+function buildSources(id: string): SourceRef[] {
+  const s = sc(id);
+  return s.sources ? clone(s.sources) : buildSources(s.sources_ref ?? DEFAULT_SCENARIO);
+}
+
+/* ───────────── Store ───────────── */
+
+interface MockTicket {
+  ticket: Ticket;
+  scenario: string;
+  plan: QueryPlan | null;
+  draft: DraftReport | null;
+  published: PublishedReport | null;
+  error: ApiError | null;
+}
+
+export interface AuditEntry {
+  at: string;
+  user: string;
+  ticket_id: string;
+  action: string;
+  detail?: string;
+}
+
+const store = new Map<string, MockTicket>();
+export const audit: AuditEntry[] = [];
+let now = () => new Date().toISOString();
+export function setClock(fn: () => string) {
+  now = fn;
+}
+
+const uuid = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `t-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+function err(status: number, code: string, message: string, extra?: Partial<ApiError>): never {
+  throw new ApiRequestError(status, { code, message, ...extra });
+}
+
+function setStatus(mt: MockTicket, status: TicketStatus) {
+  mt.ticket.status = status;
+  mt.ticket.updated_at = now();
+}
+
+/** Chạy Planner của kịch bản → gắn plan / error, đặt Ticket.status. */
+function runPlanner(mt: MockTicket, scenarioId: string, revision = 1) {
+  const s = sc(scenarioId);
+  mt.scenario = scenarioId;
+  mt.draft = null;
+  mt.error = s.planner.error ? clone(s.planner.error) : null;
+  if (s.planner.outcome === "plan") {
+    mt.plan = { ...buildPlan(scenarioId), revision };
+    setStatus(mt, "awaiting_plan_approval");
   } else {
-    const s = SCENARIOS[ctx.scenarioId];
-    a = clone((s.answer ?? (s.plan_ref ? SCENARIOS[s.plan_ref].answer : null))!);
+    mt.plan = null;
+    setStatus(mt, s.planner.outcome);
   }
-  a.data_as_of = nowIso();
-  return a;
 }
 
-/* ───────────── Chạy các bước ───────────── */
-
-type Emit = (e: AgentEvent) => void;
-
-async function runSteps(turn: Turn, ids: StepId[], failsAt: StepId | null, details: Partial<Record<StepId, string>>, emit: Emit) {
-  for (const id of ids) {
-    const step = turn.steps.find((s) => s.id === id)!;
-    step.status = "running";
-    step.started_at = nowIso();
-    delete step.detail;
-    emit({ type: "step", turn_id: turn.turn_id, step: clone(step) });
-    await sleep(stepDelay());
-    step.ended_at = nowIso();
-    step.detail = details[id];
-    if (id === failsAt) {
-      step.status = "failed";
-      emit({ type: "step", turn_id: turn.turn_id, step: clone(step) });
-      const idx = STEPS.findIndex((s) => s.id === id);
-      for (const later of turn.steps.slice(idx + 1)) {
-        later.status = "skipped";
-        emit({ type: "step", turn_id: turn.turn_id, step: clone(later) });
-      }
-      return false;
-    }
-    step.status = "done";
-    emit({ type: "step", turn_id: turn.turn_id, step: clone(step) });
+/** Gate 1 approve → chạy execution của kịch bản. */
+function runExecution(mt: MockTicket) {
+  const ex = sc(mt.scenario).execution;
+  mt.plan!.status = "approved";
+  if (!ex || ex.outcome === "ok") {
+    const draft = buildDraft(ex ? mt.scenario : DEFAULT_SCENARIO);
+    draft.evidence.plan_revision = mt.plan!.revision;
+    mt.draft = draft;
+    mt.error = null;
+    setStatus(mt, "awaiting_report_review");
+  } else {
+    mt.draft = null;
+    mt.error = clone(ex.error!);
+    setStatus(mt, "failed");
   }
-  return true;
+}
+
+function revise(mt: MockTicket, feedback: string) {
+  const old = mt.plan!;
+  const next = sc(mt.scenario).revise_to ?? mt.scenario;
+  runPlanner(mt, next, old.revision + 1);
+  if (mt.plan) mt.plan.summary = `${mt.plan.summary} (Đã áp dụng góp ý: "${feedback}")`;
+}
+
+function reject(mt: MockTicket, feedback: string) {
+  if (mt.plan) mt.plan.status = "rejected";
+  mt.ticket.feedback = feedback;
+  mt.error = null;
+  setStatus(mt, "rejected");
+}
+
+function publish(mt: MockTicket, user: DemoUser, summary: string) {
+  const d = mt.draft!;
+  mt.published = {
+    report_id: d.report_id,
+    summary_text: summary,
+    rows: clone(d.evidence.rows),
+    ...(d.evidence.comparisons ? { comparisons: clone(d.evidence.comparisons) } : {}),
+    ...(d.evidence.thresholds ? { thresholds: clone(d.evidence.thresholds) } : {}),
+    sources: buildSources(mt.scenario),
+    approved_by: user.id,
+    published_at: now(),
+  };
+  setStatus(mt, "published");
 }
 
 /* ───────────── Seed ───────────── */
 
-const SEED_QUESTIONS: Record<string, string> = {
-  s_seed_01: "So sánh doanh thu bán ô tô và gọi xe theo khu vực trong quý II",
-  s_seed_02: "Hiệu quả kinh doanh quý II của bán ô tô và gọi xe theo khu vực",
-  s_seed_03: "Doanh thu từng ngày từ 2020 của tất cả các mảng",
+interface Seed {
+  ticket_id: string;
+  created_by: string;
+  question: string;
+  scenario: string;
+  final_status: TicketStatus;
+  priority?: "normal" | "high";
+  created_at: string;
+  approved_by?: string;
+  feedback?: string;
+}
+
+/* Store dùng chung giữa các tab qua localStorage (demo Manager tab 1 + Analyst tab 2). */
+const LS_KEY = "meshquery_mock_store_v1";
+let lastRaw: string | null = null;
+
+function persist() {
+  if (typeof window === "undefined") return;
+  try {
+    lastRaw = JSON.stringify({ tickets: [...store.values()], audit });
+    localStorage.setItem(LS_KEY, lastRaw);
+  } catch {}
+}
+
+/** Đọc lại store nếu tab khác vừa ghi. Gọi đầu mỗi endpoint. */
+function sync() {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw || raw === lastRaw) return;
+    const data = JSON.parse(raw) as { tickets: MockTicket[]; audit: AuditEntry[] };
+    store.clear();
+    for (const mt of data.tickets) store.set(mt.ticket.ticket_id, mt);
+    audit.length = 0;
+    audit.push(...data.audit);
+    lastRaw = raw;
+  } catch {}
+}
+
+export function resetStore() {
+  seedStore();
+  persist();
+}
+
+function seedStore() {
+  store.clear();
+  audit.length = 0;
+  for (const s of seedJson as Seed[]) {
+    const mt: MockTicket = {
+      ticket: {
+        ticket_id: s.ticket_id,
+        created_by: s.created_by,
+        question: s.question,
+        status: "awaiting_plan_approval",
+        priority: s.priority ?? "normal",
+        assigned_analyst: null,
+        feedback: null,
+        created_at: s.created_at,
+        updated_at: s.created_at,
+      },
+      scenario: s.scenario,
+      plan: null,
+      draft: null,
+      published: null,
+      error: null,
+    };
+    runPlanner(mt, s.scenario);
+    if (s.final_status === "awaiting_report_review" || s.final_status === "failed" || s.final_status === "published") {
+      runExecution(mt);
+    }
+    if (s.final_status === "published") {
+      publish(mt, { id: s.approved_by ?? "ana_all", role: "analyst", label: "", domains: [] }, mt.draft!.summary_text ?? "");
+      mt.published!.published_at = s.created_at;
+    }
+    if (s.final_status === "rejected") reject(mt, s.feedback ?? "");
+    mt.ticket.updated_at = s.created_at;
+    store.set(s.ticket_id, mt);
+  }
+}
+
+// Khởi động: có store của tab khác thì dùng, không thì dựng seed.
+seedStore();
+if (typeof window !== "undefined") {
+  try {
+    if (localStorage.getItem(LS_KEY)) sync();
+    else persist();
+  } catch {}
+}
+
+/* ───────────── Quyền ───────────── */
+
+function requireUser(user: DemoUser | null): DemoUser {
+  if (!user) err(401, "unauthorized", "Thiếu hoặc sai X-Role / X-User. Hãy chọn user giả lập.");
+  return user;
+}
+
+function requireRole(user: DemoUser, role: DemoUser["role"]) {
+  if (user.role !== role) err(403, "wrong_role", "Bạn không có quyền thực hiện thao tác này.");
+}
+
+function getOwned(user: DemoUser, id: string): MockTicket {
+  const mt = store.get(id);
+  if (!mt) err(404, "not_found", "Không tìm thấy ticket.");
+  if (user.role === "manager" && mt.ticket.created_by !== user.id) err(404, "not_found", "Không tìm thấy ticket.");
+  return mt;
+}
+
+function deniedDomains(user: DemoUser, mt: MockTicket): DomainId[] {
+  const domains = mt.plan?.domains ?? [];
+  return domains.filter((d) => !user.domains.includes(d));
+}
+
+/** RBAC theo X-User (contract #15). Thiếu quyền → 403, ticket không đổi, ghi audit. */
+function checkRbac(user: DemoUser, mt: MockTicket, action: string) {
+  const denied = deniedDomains(user, mt);
+  if (denied.length) {
+    audit.push({ at: now(), user: user.id, ticket_id: mt.ticket.ticket_id, action: "403", detail: `${action}: thiếu ${denied.join(", ")}` });
+    const labels = denied.map((d) => DOMAINS[d].label).join(", ");
+    err(403, "forbidden", `Bạn chưa được cấp quyền domain ${labels}. Ticket vẫn trong hàng đợi cho Analyst khác.`, {
+      denied_domains: denied,
+    });
+  }
+}
+
+/** Chỗ DUY NHẤT lọc field theo quyền xem (contract mục 5). */
+function viewFor(user: DemoUser, mt: MockTicket): TicketView {
+  const ticket = clone(mt.ticket);
+  if (user.role === "manager") {
+    const showError = ticket.status === "needs_clarification" || ticket.status === "unsupported";
+    return {
+      ticket,
+      plan: null,
+      draft_report: null,
+      published_report: mt.published ? clone(mt.published) : null,
+      error: showError && mt.error ? clone(mt.error) : null,
+    };
+  }
+  const allowed = deniedDomains(user, mt).length === 0;
+  return {
+    ticket,
+    plan: allowed && mt.plan ? clone(mt.plan) : null,
+    draft_report: allowed && mt.draft && ticket.status === "awaiting_report_review" ? clone(mt.draft) : null,
+    published_report: mt.published ? clone(mt.published) : null,
+    error: mt.error ? clone(mt.error) : null,
+  };
+}
+
+/* ───────────── Endpoint ───────────── */
+
+const rawEngine = {
+  createTicket(u: DemoUser | null, body: TicketCreate, forceScenario?: string): TicketView {
+    const user = requireUser(u);
+    requireRole(user, "manager");
+    const q = (body.question ?? "").trim();
+    if (q.length < 1 || q.length > QUESTION_MAX) err(422, "validation", `Câu hỏi phải có 1–${QUESTION_MAX} ký tự.`);
+    const t = now();
+    const mt: MockTicket = {
+      ticket: {
+        ticket_id: uuid(),
+        created_by: user.id,
+        question: q,
+        status: "awaiting_plan_approval",
+        priority: body.priority ?? "normal",
+        assigned_analyst: null,
+        feedback: null,
+        created_at: t,
+        updated_at: t,
+      },
+      scenario: DEFAULT_SCENARIO,
+      plan: null,
+      draft: null,
+      published: null,
+      error: null,
+    };
+    runPlanner(mt, forceScenario ?? pickScenario(q));
+    store.set(mt.ticket.ticket_id, mt);
+    return viewFor(user, mt);
+  },
+
+  listTickets(u: DemoUser | null, status?: TicketStatus): TicketView[] {
+    const user = requireUser(u);
+    return [...store.values()]
+      .filter((mt) => user.role === "analyst" || mt.ticket.created_by === user.id)
+      .filter((mt) => !status || mt.ticket.status === status)
+      .map((mt) => viewFor(user, mt));
+  },
+
+  getTicket(u: DemoUser | null, id: string): TicketView {
+    const user = requireUser(u);
+    return viewFor(user, getOwned(user, id));
+  },
+
+  clarify(u: DemoUser | null, id: string, body: ClarificationAnswer): TicketView {
+    const user = requireUser(u);
+    requireRole(user, "manager");
+    const mt = getOwned(user, id);
+    if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
+    const choices = mt.error?.suggestions ?? [];
+    if (!choices.includes(body.choice)) err(422, "invalid_choice", "Lựa chọn không thuộc danh sách gợi ý.");
+    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? DEFAULT_SCENARIO;
+    runPlanner(mt, next);
+    return viewFor(user, mt);
+  },
+
+  getPlan(u: DemoUser | null, id: string): QueryPlan {
+    const user = requireUser(u);
+    requireRole(user, "analyst");
+    const mt = getOwned(user, id);
+    if (!mt.plan) err(404, "no_plan", "Ticket chưa có kế hoạch truy vấn.");
+    checkRbac(user, mt, "GET /plan");
+    return clone(mt.plan);
+  },
+
+  planDecision(u: DemoUser | null, id: string, body: PlanDecision): TicketView {
+    const user = requireUser(u);
+    requireRole(user, "analyst");
+    const mt = getOwned(user, id);
+    if (!mt.plan) err(409, "wrong_status", "Ticket chưa có kế hoạch truy vấn.");
+    checkRbac(user, mt, "POST /plan/decision");
+    const st = mt.ticket.status;
+    if (st !== "awaiting_plan_approval" && st !== "failed") err(409, "wrong_status", "Ticket không ở trạng thái chờ Gate 1.");
+    if (body.revision !== mt.plan.revision) err(409, "revision_mismatch", "Kế hoạch đã có bản mới.");
+    const fb = (body.feedback ?? "").trim();
+    if (body.action === "approve") {
+      if (st === "failed") err(409, "wrong_status", "Plan đã chạy lỗi — chỉ có thể Revise hoặc Reject.");
+      if (mt.plan.status === "too_broad") err(409, "too_broad", "Kế hoạch quá rộng, không thể Approve.");
+      if (mt.plan.status === "awaiting_variant_approval") {
+        const need = mt.plan.queries.filter((q) => q.kind === "variant").map((q) => q.query_id);
+        const got = new Set(body.confirmed_variants ?? []);
+        const missing = need.filter((x) => !got.has(x));
+        if (missing.length) err(422, "missing_variant_confirmation", `Chưa xác nhận biến thể: ${missing.join(", ")}.`);
+      }
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate1_approve", detail: `revision ${mt.plan.revision}` });
+      runExecution(mt);
+    } else {
+      if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate1_${body.action}`, detail: fb });
+      if (body.action === "revise") revise(mt, fb);
+      else reject(mt, fb);
+    }
+    return viewFor(user, mt);
+  },
+
+  reportDecision(u: DemoUser | null, id: string, body: ReportDecision): TicketView {
+    const user = requireUser(u);
+    requireRole(user, "analyst");
+    const mt = getOwned(user, id);
+    checkRbac(user, mt, "POST /report/decision");
+    if (mt.ticket.status !== "awaiting_report_review" || !mt.draft) err(409, "wrong_status", "Ticket không ở trạng thái chờ Gate 2.");
+    if (body.revision !== mt.draft.evidence.plan_revision) err(409, "revision_mismatch", "Kế hoạch đã có bản mới.");
+    const fb = (body.feedback ?? "").trim();
+    if (body.action === "approve") {
+      const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
+      if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve" });
+      publish(mt, user, summary);
+    } else {
+      if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate2_${body.action}`, detail: fb });
+      if (body.action === "revise") revise(mt, fb);
+      else reject(mt, fb);
+    }
+    return viewFor(user, mt);
+  },
+
+  /* ── Dev panel ── */
+
+  /** Giả lập Analyst khác vừa revise: tăng revision → lần bấm sau gặp 409. */
+  devBumpRevision(id: string): boolean {
+    const mt = store.get(id);
+    if (!mt?.plan) return false;
+    mt.plan.revision += 1;
+    if (mt.draft) mt.draft.evidence.plan_revision = mt.plan.revision;
+    mt.ticket.updated_at = now();
+    return true;
+  },
 };
 
-function ensureSeed() {
-  if (seeded) return;
-  seeded = true;
-  type Seed = { session_id: string; title: string; scenario: string; final_status: Turn["status"]; updated_at: string };
-  for (const seed of seedsJson as Seed[]) {
-    const ctx: TurnCtx = { scenarioId: seed.scenario, mode: "normal", blocked: [] };
-    const details = detailsFor(ctx);
-    const end = Date.parse(seed.updated_at);
-    const turnId = `t_${seed.session_id}`;
-    const turn: Turn = {
-      turn_id: turnId,
-      session_id: seed.session_id,
-      question: SEED_QUESTIONS[seed.session_id] ?? seed.title,
-      domains: ["car_sales", "ride_hailing"],
-      status: seed.final_status,
-      steps: freshSteps(),
-      edits_used: 0,
-      created_at: new Date(end - 8000).toISOString(),
-      updated_at: seed.updated_at,
-    };
-    const failsAt = failsAtFor(ctx);
-    const lastIdx =
-      seed.final_status === "awaiting_approval" ? 3 : failsAt ? STEPS.findIndex((s) => s.id === failsAt) : STEPS.length - 1;
-    turn.steps.forEach((st, i) => {
-      if (i > lastIdx) {
-        st.status = seed.final_status === "error" ? "skipped" : "pending";
-        return;
+/** Mọi endpoint: đọc store mới nhất (tab khác có thể vừa ghi) → chạy → ghi lại. */
+type Fn = (...a: never[]) => unknown;
+function wrap<T extends Record<string, Fn>>(o: T): T {
+  const out = {} as Record<string, Fn>;
+  for (const [k, fn] of Object.entries(o)) {
+    out[k] = ((...args: never[]) => {
+      sync();
+      try {
+        return fn(...args);
+      } finally {
+        persist();
       }
-      st.started_at = new Date(end - 7000 + i * 900).toISOString();
-      st.ended_at = new Date(end - 7000 + i * 900 + 700).toISOString();
-      st.detail = details[st.id];
-      st.status = seed.final_status === "error" && i === lastIdx ? "failed" : "done";
-    });
-    if (seed.final_status !== "error") {
-      turn.plan = buildPlan(ctx, turnId);
-      turn.plan.created_at = new Date(end - 4000).toISOString();
-    }
-    if (seed.final_status === "done") {
-      turn.decision = { action: "approve", at: new Date(end - 3500).toISOString() };
-      turn.answer = { ...answerFor(ctx, turn.plan!), data_as_of: seed.updated_at };
-    }
-    if (seed.final_status === "error") turn.error = errorFor(ctx);
-    ctxByTurn.set(turnId, ctx);
-    sessions.set(seed.session_id, {
-      owner: "minh",
-      conv: { session_id: seed.session_id, title: seed.title, turns: [turn], created_at: turn.created_at, updated_at: seed.updated_at },
-    });
+    }) as Fn;
   }
+  return out as T;
 }
 
-/* ───────────── API công khai của engine ───────────── */
-
-function currentUser(): User {
-  return getDemoUser();
-}
-
-function findSession(sessionId: string) {
-  ensureSeed();
-  const s = sessions.get(sessionId);
-  if (!s || s.owner !== currentUser().id) throw new ApiRequestError(404, "not_found", "Không tìm thấy hội thoại");
-  return s;
-}
-
-export function listConversations(): ConversationSummary[] {
-  ensureSeed();
-  const me = currentUser().id;
-  return [...sessions.values()]
-    .filter((s) => s.owner === me)
-    .map(({ conv }) => ({
-      session_id: conv.session_id,
-      title: conv.title,
-      last_status: conv.turns[conv.turns.length - 1]?.status ?? "done",
-      updated_at: conv.updated_at,
-    }))
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-}
-
-export function getConversation(sessionId: string): Conversation {
-  return clone(findSession(sessionId).conv);
-}
-
-function touch(conv: Conversation, turn: Turn) {
-  turn.updated_at = nowIso();
-  conv.updated_at = turn.updated_at;
-}
-
-export async function send(req: ChatRequest, onEvent: Emit): Promise<Turn> {
-  ensureSeed();
-  const user = currentUser();
-  const message = req.message.trim();
-  if (!message || message.length > 5000) throw new ApiRequestError(422, "validation", "Câu hỏi phải có 1–5000 ký tự");
-
-  let entry = req.session_id ? findSession(req.session_id) : undefined;
-  if (!entry) {
-    const sid = rid("s");
-    entry = {
-      owner: user.id,
-      conv: { session_id: sid, title: message.length > 60 ? message.slice(0, 57) + "…" : message, turns: [], created_at: nowIso(), updated_at: nowIso() },
-    };
-    sessions.set(sid, entry);
-  }
-  const { conv } = entry;
-  const last = conv.turns[conv.turns.length - 1];
-  if (last && ["processing", "awaiting_approval", "running"].includes(last.status)) {
-    throw new ApiRequestError(409, "turn_not_awaiting", "Lượt hỏi trước chưa kết thúc");
-  }
-
-  const ctx = resolveCtx(pickScenario(message), user);
-  const turn: Turn = {
-    turn_id: rid("t"),
-    session_id: conv.session_id,
-    question: message,
-    domains: req.domains.length ? req.domains : user.allowed_domains,
-    status: "processing",
-    steps: freshSteps(),
-    edits_used: 0,
-    created_at: nowIso(),
-    updated_at: nowIso(),
-  };
-  conv.turns.push(turn);
-  ctxByTurn.set(turn.turn_id, ctx);
-  touch(conv, turn);
-  onEvent({ type: "turn", turn: clone(turn) });
-
-  const ok = await runSteps(turn, BEFORE, failsAtFor(ctx), detailsFor(ctx), onEvent);
-  if (ok) {
-    turn.status = "awaiting_approval";
-    turn.plan = buildPlan(ctx, turn.turn_id);
-  } else {
-    turn.status = "error";
-    turn.error = errorFor(ctx);
-  }
-  touch(conv, turn);
-  const snapshot = clone(turn);
-  onEvent({ type: "turn", turn: snapshot });
-  return snapshot;
-}
-
-export async function resume(req: ResumeRequest, onEvent: Emit): Promise<Turn> {
-  await sleep(150);
-  const { conv } = findSession(req.session_id);
-  const turn = conv.turns.find((t) => t.turn_id === req.turn_id);
-  if (!turn) throw new ApiRequestError(404, "not_found", "Không tìm thấy lượt hỏi");
-  if (turn.status !== "awaiting_approval") throw new ApiRequestError(409, "turn_not_awaiting", "Lượt hỏi không còn chờ duyệt");
-  if (devState.simulateStale) {
-    devState.simulateStale = false;
-    // Giả lập checkpointer mất state: lượt hỏi không resume được nữa.
-    turn.status = "cancelled";
-    for (const st of turn.steps) if (st.status === "pending") st.status = "skipped";
-    touch(conv, turn);
-    throw new ApiRequestError(409, "plan_stale", "Kế hoạch không còn hiệu lực (giả lập mất state)");
-  }
-  if (!turn.plan || turn.plan.plan_id !== req.plan_id || turn.plan.version !== req.plan_version) {
-    throw new ApiRequestError(409, "plan_stale", "plan_id / plan_version không khớp");
-  }
-  const ctx = ctxByTurn.get(turn.turn_id)!;
-  const details = detailsFor(ctx);
-
-  if (req.action === "reject") {
-    turn.decision = { action: "reject", at: nowIso() };
-    turn.status = "cancelled";
-    for (const st of turn.steps) if (st.status === "pending") st.status = "skipped";
-    touch(conv, turn);
-    const snap = clone(turn);
-    onEvent({ type: "turn", turn: snap });
-    return snap;
-  }
-
-  if (req.action === "edit") {
-    const feedback = (req.feedback ?? "").trim();
-    if (!feedback || feedback.length > 500) throw new ApiRequestError(422, "validation", "Góp ý bắt buộc, tối đa 500 ký tự");
-    if (turn.edits_used >= MAX_PLAN_EDITS) throw new ApiRequestError(422, "edit_limit_reached", "Đã sửa tối đa 3 lần");
-    turn.edits_used += 1;
-    turn.decision = { action: "edit", feedback, at: nowIso() };
-    turn.status = "processing";
-    for (const st of turn.steps) {
-      st.status = "pending";
-      delete st.detail;
-      delete st.started_at;
-      delete st.ended_at;
-    }
-    touch(conv, turn);
-    onEvent({ type: "turn", turn: clone(turn) });
-
-    const prev = turn.plan;
-    const editDetails = { ...details, plan: `${details.plan ?? "Lập lại kế hoạch"} · đã áp dụng góp ý` };
-    await runSteps(turn, BEFORE, null, editDetails, onEvent);
-    const next = clone(prev);
-    next.version = prev.version + 1;
-    next.feedback_applied = feedback;
-    next.created_at = nowIso();
-    const extra = SCENARIOS["happy-cross-domain"].plan_after_edit?.add_filter_to_all;
-    if (extra) {
-      for (const q of next.sub_queries) {
-        if (q.blocked || q.filters.some((f) => f.field === extra.field)) continue;
-        q.filters.push(clone(extra));
-      }
-    }
-    turn.plan = next;
-    turn.status = "awaiting_approval";
-    touch(conv, turn);
-    const snap = clone(turn);
-    onEvent({ type: "turn", turn: snap });
-    return snap;
-  }
-
-  // approve
-  turn.decision = { action: "approve", at: nowIso() };
-  turn.status = "running";
-  touch(conv, turn);
-  onEvent({ type: "turn", turn: clone(turn) });
-  const failsAt = failsAtFor(ctx);
-  const ok = await runSteps(turn, AFTER, failsAt && AFTER.includes(failsAt) ? failsAt : null, details, onEvent);
-  if (ok) {
-    turn.status = "done";
-    turn.answer = answerFor(ctx, turn.plan);
-  } else {
-    turn.status = "error";
-    turn.error = errorFor(ctx);
-  }
-  touch(conv, turn);
-  const snap = clone(turn);
-  onEvent({ type: "turn", turn: snap });
-  return snap;
-}
+export const engine = wrap(rawEngine);

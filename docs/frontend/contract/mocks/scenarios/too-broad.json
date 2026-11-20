@@ -1,25 +1,24 @@
 {
   "id": "too-broad",
-  "description": "Kế hoạch vượt query budget, Planner đã thử rút gọn nhưng vẫn vượt → đề nghị thu hẹp.",
-  "match": ["từng ngày", "từ 2020", "mọi chỉ số", "tất cả chỉ số"],
-  "user": "minh",
-  "fails_at": "precheck",
-  "step_details": {
-    "intent": "Xem mọi chỉ số theo ngày, mọi khu vực, 2020 – nay",
-    "catalog": "Tìm thấy 2 data product, 7 chỉ số",
-    "plan": "Cần 14 câu con (đã thử rút gọn còn 9)",
-    "precheck": "Vượt ngân sách: 9/4 câu con"
+  "description": "EXPLAIN vượt ngưỡng trước Gate 1 → plan too_broad, Approve tắt, chỉ Revise / Reject. Revise → plan của uc03-happy (revision + 1).",
+  "match": ["tu dau nam", "ca nam", "tung ngay"],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "status": "too_broad",
+      "params": { "period_start": "2026-01-01", "period_end": "2026-11-01" },
+      "summary": "Lấy chi phí, doanh thu tự báo (Marketing) và Net Sales Linear (Sales) theo tháng × campaign từ 01/2026 đến 10/2026, tính 2 loại ROAS và đánh cờ.",
+      "queries_patch": {
+        "q_mkt_1": { "est_cost": { "rows_scanned": 1240000 } },
+        "q_sales_1": { "est_cost": { "rows_scanned": 4820000 } }
+      }
+    },
+    "error": {
+      "code": "too_broad",
+      "message": "Kế hoạch quá rộng — ước tính quét vượt ngưỡng cho phép.",
+      "suggestions": ["Chỉ tháng 10/2026", "Chỉ kênh Facebook"]
+    }
   },
-  "plan": null,
-  "answer": null,
-  "error": {
-    "kind": "too_broad",
-    "message": "Câu hỏi này cần quá nhiều truy vấn (9 câu con, giới hạn 4). Bạn hãy thu hẹp phạm vi:",
-    "budget": { "used": 9, "limit": 4 },
-    "suggestions": [
-      { "label": "Chỉ quý III/2026", "prompt": "Doanh thu bán ô tô và gọi xe theo khu vực trong quý III/2026" },
-      { "label": "Chỉ TP.HCM", "prompt": "Doanh thu bán ô tô và gọi xe theo tháng tại TP.HCM năm 2026" },
-      { "label": "Chỉ doanh thu", "prompt": "Doanh thu bán ô tô và gọi xe theo tháng năm 2026" }
-    ]
-  }
+  "revise_to": "uc03-happy"
 }

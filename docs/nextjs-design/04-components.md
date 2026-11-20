@@ -1,179 +1,166 @@
 # 04 · Component theo màn hình
 
-> Kiểu dữ liệu (`Turn`, `QueryPlan`, `SubQuery`, `Answer`, `TurnError`…) lấy từ `lib/contract.ts`.
-> Wireframe ASCII tương ứng: [mvp-wireframes.md](../frontend/mvp-wireframes.md).
+> Kiểu dữ liệu (`TicketView`, `QueryPlan`, `PreparedQuery`, `DraftReport`, `EvidenceRow`…) lấy từ `lib/contract.ts`.
+> Bố cục từng màn: [wireframe.md](../wireframe-ui-flow/wireframe.md) — số mục trong ngoặc `(W 2.2)` là mục của wireframe.
 
 ## 1. Cây component
 
 ```
+app/layout.tsx → Providers
 (app)/layout.tsx
-├─ Sidebar                                   shell/
-│  ├─ Logo
-│  ├─ NewChatButton                          → router.push("/")
-│  ├─ NavMenu                                Trò chuyện · Khám phá dữ liệu · Lịch sử truy vấn · [Quản trị domain]
-│  ├─ RecentList                             nhóm HÔM NAY / HÔM QUA / CŨ HƠN, badge Chờ duyệt / ⚠
-│  ├─ DataSourceStatus                       chấm xanh/vàng/đỏ từ /domains/status
-│  └─ UserSwitcher                           thẻ người dùng + menu chọn user demo
-├─ TopBar                                    Breadcrumb · SearchButton(⌘K, disabled) · HelpButton · Avatar
-└─ {page}
-   └─ ChatScreen(sessionId | null)           chat/
-      ├─ Greeting                            chỉ khi chưa có turn nào (màn 01)
-      ├─ TurnList
-      │  └─ TurnView(turn) × n
-      │     ├─ QuestionBubble
-      │     ├─ AgentStepper                  progress/
-      │     ├─ PlanReview | PlanSummary      plan/      (awaiting_approval | đã duyệt)
-      │     ├─ AnswerCard                    answer/    (done)
-      │     ├─ ErrorCard                     error/     (error)
-      │     └─ CancelledNote                            (cancelled)
-      └─ Composer
-         ├─ DomainSelect                     🔒 domain chưa được cấp (ADR-002)
-         └─ SendButton
+├─ TopBar                                        shell/
+│  ├─ Logo · ScreenTitle ("Ticket" | "Hàng đợi duyệt")
+│  └─ UserSwitcher                               3 user từ users.json (W 0.1)
+│
+├─ /tickets  → ManagerTicketsScreen              manager/        M1
+│  ├─ TicketForm                                 (W 1.1)
+│  └─ MyTicketList
+│     └─ MyTicketRow × n
+│        ├─ TicketStatusBadge
+│        └─ RowDetail (theo status)
+│           ├─ ClarificationChips                needs_clarification (W 1.2)
+│           ├─ RejectReason                      rejected
+│           └─ InfoLine                          unsupported · failed
+│
+├─ /tickets/[id] → PublishedReportScreen         manager/        M2 (W 4)
+│  ├─ ReportHeader
+│  ├─ SummaryText (readonly)
+│  ├─ Uc03StatTiles                              report/
+│  ├─ RoasPairChart                              report/
+│  ├─ PeriodTabs → RoasTable + ThresholdSentence report/
+│  ├─ ComparisonTable?                           report/
+│  └─ SourceCards
+│
+└─ /queue/* → queue/layout.tsx                   analyst/
+   ├─ QueuePanel                                 (W 2.1 panel trái)
+   │  ├─ QueueFilterChips
+   │  └─ QueueItem × n
+   └─ /queue/[id] → GateSwitch(ticketId)
+      ├─ PlanApprovalScreen        A1            (W 2.1–2.8)
+      │  ├─ GateHeader
+      │  ├─ ForbiddenPanel?                      403 (W 2.5) — thay toàn bộ phần dưới
+      │  ├─ StaleBanner?                         409 (W 2.7)
+      │  ├─ TooBroadBanner? · FailedBanner? · VariantNotice?
+      │  ├─ PlanSummary · PlanParams · DomainChips · OperationChain
+      │  ├─ QueryCard × n   (gom theo kỳ nếu có compare_period, W 2.3)
+      │  │  ├─ KindBadge · SqlBlock · DiffBlock? · VariantConfirm?
+      │  └─ GateActionBar → ReviseDialog · RejectDialog
+      ├─ ReportApprovalScreen      A2            (W 3.1–3.4)
+      │  ├─ GateHeader · CheckBadges
+      │  ├─ ForbiddenPanel? · StaleBanner?
+      │  ├─ SummaryEditor
+      │  ├─ PeriodTabs → RoasTable + ThresholdSentence
+      │  ├─ ComparisonTable?
+      │  ├─ RawResultPanel × n (Collapsible)
+      │  ├─ ExecutedPlanPanel (Collapsible, readonly)
+      │  └─ GateActionBar → ReviseDialog · RejectDialog
+      └─ ReadonlyTicket                          status khác
 ```
 
 ## 2. Shell
 
 | Component | Props | Hành vi |
 |---|---|---|
-| `Sidebar` | — | Lấy user từ `useCurrentUser`, list từ `useConversations()` |
-| `NavMenu` | `{ showAdmin: boolean }` | Mục active: viền trái `brand-400`, nền `sidebar-active`. `showAdmin = user.owned_domains.length > 0` |
-| `RecentList` | `{ items: ConversationSummary[]; activeId?: string }` | Nhóm theo ngày của `updated_at`. `last_status = awaiting_approval` → badge **Chờ duyệt**. `error` → icon ⚠. Truncate 1 dòng + tooltip |
-| `DataSourceStatus` | `{ statuses: DomainStatus[] }` | Đều `ok` → "Tất cả nguồn dữ liệu hoạt động". Có lỗi → liệt kê domain `degraded/down` |
-| `UserSwitcher` | — | Menu 3 user (`lib/demo-users.ts`), mỗi dòng: tên · role · số domain được cấp. Đổi user → cookie + `queryClient.clear()` + về `/` |
-| `TopBar` | `{ title?: string }` | Breadcrumb `Workspace / {title ?? "Phân tích kinh doanh"}`. Trang hội thoại truyền `conversation.title` |
+| `TopBar` | — | Tên màn theo vai. Nền `topbar` |
+| `UserSwitcher` | — | Nút hiện `user.id`; menu 3 dòng `id · label`. Chọn → ghi `sessionStorage` + cookie, `queryClient.clear()`, `router.push("/")`. Chưa có user → menu tự mở (không đóng được) |
+| `TicketStatusBadge` | `{ status: TicketStatus; role: Role; priority?: Priority; locked?: boolean }` | `ticketBadge(status, role)`; `priority = high` thêm "▲ Cao"; `locked` thêm 🔒 |
 
-## 3. Màn 01 và Composer
+## 3. M1 — Manager (`components/manager/`)
 
 | Component | Props | Hành vi |
 |---|---|---|
-| `Greeting` | `{ userName: string }` | "Chào buổi sáng / chiều / tối" theo giờ máy (5–11 / 11–18 / còn lại), tên = từ cuối của `user.name` |
-| `Composer` | `{ variant: "hero" \| "docked"; locked: boolean; lockHint?: string; defaultValue?: string; onSend(message: string, domains: DomainId[]): void }` | `Enter` gửi, `Shift+Enter` xuống dòng. 1–5000 ký tự. `locked` → disable + hiện `lockHint` ("Duyệt hoặc hủy kế hoạch trước") |
-| `DomainSelect` | `{ user: User; value: DomainId[]; onChange(v: DomainId[]): void }` | Mục "Tất cả nguồn được cấp" = `user.allowed_domains`. Domain không được cấp: disabled + 🔒 + tooltip "Bạn chưa được cấp quyền domain này". Lựa chọn nhớ trong `localStorage` (bọc try/catch) |
+| `ManagerTicketsScreen` | — | `useTickets()` (polling) + `useCreateTicket()` |
+| `TicketForm` | `{ onSubmit(body: TicketCreate): void; pending: boolean }` | Textarea `question` (1–`QUESTION_MAX`, bộ đếm) · select `grain` (Tháng / Tuần, mặc định Tháng) · input `period_hint` (placeholder + regex theo grain: `^\d{4}-\d{2}$` / `^\d{4}-W\d{2}$`, sai → lỗi tại ô) · radio `priority`. Nút "Gửi ticket" `loading = pending` → nhãn "Đang lập kế hoạch…", khóa form. Thành công → reset form, toast "Đã gửi ticket" |
+| `MyTicketList` | `{ items: TicketView[]; loading: boolean }` | Sắp `created_at` giảm dần; lọc theo status (select). Loading → 4 `Skeleton`. Rỗng → `EmptyState` + câu gợi ý UC03 (bấm để điền form) |
+| `MyTicketRow` | `{ view: TicketView }` | Câu hỏi (truncate 1 dòng + tooltip) · `formatDateTime(created_at)` · badge. `published` → cả dòng là link `/tickets/{id}` + `›` |
+| `ClarificationChips` | `{ ticketId: string; error: ApiError }` | `error.message` + `Chip` × `error.suggestions`, `role="group"`. Bấm → `useClarify(ticketId).mutate({choice})`; chip đó `loading`, chip khác disabled. `409` → toast "Ticket đã được cập nhật" + refetch |
+| `RejectReason` | `{ feedback: string }` | "Lý do: …" chữ `fg-subtle` |
+| `InfoLine` | `{ status: "unsupported" \| "failed"; error?: ApiError }` | `unsupported` → `error.message`; `failed` → câu cố định "Analyst đang xử lý lỗi, bạn chưa cần làm gì." (không hiện message kỹ thuật, state-machine D9) |
 
-## 4. Trang hội thoại: `TurnView`
+## 4. M2 — Manager (`components/manager/` + `components/report/`)
 
-```tsx
-function TurnView({ turn, actions }: { turn: Turn; actions: TurnActions }) {
-  return (
-    <article aria-labelledby={`q-${turn.turn_id}`}>
-      <QuestionBubble id={`q-${turn.turn_id}`} text={turn.question} domains={turn.domains} />
-      <AgentStepper steps={turn.steps} status={turn.status} />
-      {turn.plan && turn.status === "awaiting_approval" && <PlanReview turn={turn} actions={actions} />}
-      {turn.plan && turn.decision?.action === "approve" && <PlanSummary plan={turn.plan} decision={turn.decision} />}
-      {turn.status === "done" && turn.answer && <AnswerCard answer={turn.answer} turnId={turn.turn_id} />}
-      {turn.status === "error" && turn.error && <ErrorCard error={turn.error} onSuggestion={actions.ask} onRetry={actions.retry} />}
-      {turn.status === "cancelled" && <CancelledNote />}
-    </article>
-  );
-}
+| Component | Props | Hành vi |
+|---|---|---|
+| `PublishedReportScreen` | `{ ticketId: string }` | `useTicket(id)`; không phải `published` → `replace("/tickets")`. Đọc **chỉ** `ticket` + `published_report` |
+| `ReportHeader` | `{ ticket: Ticket; report: PublishedReport }` | Link "‹ Quay lại danh sách", câu hỏi, badge, "Duyệt bởi {approved_by} · {published_at}" |
+| `Uc03StatTiles` | `{ rows: EvidenceRow[]; threshold?: Threshold }` | 3 ô: số dòng `flagged` · `campaigns_with_spend` · `reported_roas_median`. Không có `thresholds` (plan không có `flag_roas_gap`) → ẩn |
+| `RoasPairChart` | `{ rows: EvidenceRow[]; median?: number }` | Recharts `BarChart layout="vertical"`, 2 series `reported_roas` / `reconciled_roas`, `ReferenceLine x={median}`. Thứ tự = `sortRows`. `null` → không vẽ thanh. MVP3 |
+| `SourceCards` | `{ sources: SourceRef[] }` | 1 thẻ / domain: `DomainChip`, `tables`, `metric_definition`, `template_id`. **Không SQL** |
 
-interface TurnActions {
-  approve(): void;
-  edit(feedback: string): void;
-  reject(): void;
-  ask(prompt: string): void;     // chip gợi ý → câu hỏi mới (D9)
-  retry(): void;                 // gửi lại turn.question (Thử lại / Hỏi lại khi plan_stale)
-}
+## 5. Hàng đợi Analyst (`components/analyst/`)
+
+| Component | Props | Hành vi |
+|---|---|---|
+| `QueuePanel` | — | `useTickets()` (polling). Lọc client theo chip; `sortQueue` (priority high trước, `created_at` cũ trước). Đếm số ticket. Rỗng → "Không còn ticket nào cần xử lý 🎉" |
+| `QueueFilterChips` | `{ value: QueueFilter; onChange }` | `gate1` · `gate2` · `failed` · `all`; mặc định "Cần xử lý" = 3 chip đầu. Lưu `localStorage` (try/catch) |
+| `QueueItem` | `{ view: TicketView; active: boolean; locked: boolean }` | `Link` tới `/queue/{id}`. Câu hỏi 2 dòng, badge, `created_by`, giờ. `locked` = id có trong `forbiddenSet` của user hiện tại (05 mục 4) |
+| `GateSwitch` | `{ ticketId: string }` | `useTicket(id)` → `screenFor("analyst", view)` → A1 / A2 / `ReadonlyTicket`. `404` → `EmptyState` "Không tìm thấy ticket" |
+| `ReadonlyTicket` | `{ view: TicketView }` | Câu hỏi + badge + `feedback` / `error.message` / link "Đã publish lúc…" |
+
+## 6. A1 — Gate 1 (`components/analyst/plan/`)
+
+| Component | Props | Hành vi |
+|---|---|---|
+| `PlanApprovalScreen` | `{ view: TicketView }` | `usePlan(id)` (bị `403` → `ForbiddenPanel`). State cục bộ: `ticked: Set<string>` (reset khi đổi `ticket_id` / `revision`, D6), `dialog: null \| "revise" \| "reject"`, `prefill?: string`, `stale: boolean` |
+| `GateHeader` | `{ gate: 1 \| 2; ticket: Ticket; revision?: number; planStatus?: PlanStatus }` | Tiêu đề gate, câu hỏi, người gửi, giờ, priority, "Revision n", badge plan status |
+| `ForbiddenPanel` | `{ error: ApiError }` | `Banner danger` icon `ShieldX`: `error.message` + `DomainChip × denied_domains` + "Lần truy cập này đã được ghi audit log". Không render gì khác của Gate |
+| `StaleBanner` | `{ onReload(): void }` | `Banner warning` "Kế hoạch đã có bản mới hoặc ticket đã được người khác xử lý." + nút Tải lại. Khi hiện → `GateActionBar` disabled |
+| `TooBroadBanner` | `{ error: ApiError; onPick(s: string): void }` | `error.message` + `Chip × suggestions`; bấm chip → mở `ReviseDialog` với `prefill = chip` |
+| `FailedBanner` | `{ error: ApiError; revision: number }` | Tiêu đề theo `FAILED_TITLE[error.code]` (`source_error`, `grain_error`) + `error.message` + "Plan revision n đã chạy — chỉ có thể Revise hoặc Reject" |
+| `VariantNotice` | `{ count: number }` | `Banner warning` "Kế hoạch có {count} truy vấn do AI chỉnh từ mẫu. Kiểm tra và tick từng truy vấn trước khi Approve." |
+| `PlanSummary` | `{ summary: string }` | Văn bản thuần |
+| `PlanParams` | `{ params: PlanParams; hasFlag: boolean; hasCompare: boolean }` | Lưới key–value: Grain · Kỳ (`period_start → period_end`) · Kỳ so sánh (nếu `hasCompare`) · Kênh (`null` → "Tất cả") · Attribution · Low ratio (nếu `hasFlag`) · Tiền tệ |
+| `OperationChain` | `{ operations: Operation[] }` | Chuỗi `op` nối `→`; `join` hiện `(period × campaign_id, left)`, `ratio` hiện `name`, `compare_period` hiện `(base → target)` |
+| `QueryCard` | `{ query: PreparedQuery; defaultOpen: boolean; overBudget?: boolean; ticked?: boolean; onTick?(v: boolean): void; highlight?: boolean }` | Header: `query_id · DomainChip · period` + `KindBadge`. Dòng phụ: `template_id v{template_version} · postgres · ~{formatInt(rows_scanned)} dòng quét` (`overBudget` → đỏ + icon). `variant`: viền cam, `variant_reason`, `DiffBlock` mở sẵn, `SqlBlock` thu gọn, `VariantConfirm`. `highlight` (sau `422`) → viền đỏ + `scrollIntoView` |
+| `KindBadge` | `{ kind: QueryKind }` | Mẫu / Biến thể |
+| `SqlBlock` | `{ sql: string; defaultOpen: boolean }` | Collapsible "SQL", `<pre>` mono đã format nhẹ, nút Sao chép (`aria-label`) |
+| `DiffBlock` | `{ diff: string }` | `parseDiff(diff)` → dòng `{type: "add" \| "del" \| "ctx", text}`; tô theo token diff |
+| `VariantConfirm` | `{ checked: boolean; onChange(v: boolean): void; queryId: string }` | Checkbox + label "Tôi đã kiểm tra truy vấn này" |
+| `GateActionBar` | `{ approveLabel: string; canApprove: boolean; showApprove: boolean; counter?: string; pending: "approve" \| "revise" \| "reject" \| null; disabled: boolean; onApprove; onRevise; onReject }` | Sticky đáy. `counter` = "Đã kiểm tra x/n biến thể". `pending` → nút đó `loading`, **mọi** nút disabled. `showApprove = false` khi ticket `failed` |
+| `ReviseDialog` | `{ open; prefill?: string; nextRevision: number; gate: 1 \| 2; pending: boolean; onSubmit(feedback: string); onClose }` | Textarea bắt buộc ≤ 1000 ký tự; ghi chú "Planner tạo revision {n}, bản cũ thành superseded. Bạn vẫn phải duyệt lại Gate 1." |
+| `RejectDialog` | `{ open; pending; onSubmit(feedback: string); onClose }` | Textarea bắt buộc; ghi chú "Manager sẽ thấy lý do này. Ticket kết thúc." |
+
+**Logic Approve ở A1:**
+
+```ts
+const variants = variantQueries(plan);                         // kind === "variant"
+const canApprove = canApprovePlan(view, ticked) && !stale;
+const body: PlanDecision = { action: "approve", revision: plan.revision,
+  ...(variants.length ? { confirmed_variants: [...ticked] } : {}) };
 ```
 
-### 4.1 `AgentStepper` (02)
+**Gom thẻ theo kỳ** (`compare_period`): `groupBy(plan.queries, q => q.period)`, kỳ chính (`params.period_start`) trước; mỗi nhóm có nhãn "Kỳ 2026-10".
 
-| Props | `{ steps: Step[]; status: TurnStatus; durationMs?: number }` |
-|---|---|
+## 7. A2 — Gate 2 (`components/analyst/report/`) và bảng dùng chung (`components/report/`)
 
-- 7 dòng theo `STEPS`, giữa bước 4 và 5 có vạch **⏸ Chờ bạn duyệt kế hoạch** (sáng màu `warning` khi `awaiting_approval`).
-- Mỗi dòng: icon trạng thái + nhãn + `step.detail` (chữ phụ).
-- Khi `status ∈ {done, cancelled, error}` → thu gọn 1 dòng "✓ 7 bước · 3,2 s ▸" (bấm để mở). `error` mặc định **mở**
-  để thấy bước `failed`.
-- `aria-live="polite"` trên bước đang `running`.
-
-### 4.2 `PlanReview` (02b) — quan trọng nhất
-
-| Props | `{ turn: Turn; actions: TurnActions }` |
-|---|---|
-
-| Khối | Nội dung |
-|---|---|
-| Header | "Kế hoạch truy vấn · v{plan.version}" · badge "Chưa truy vấn nào được chạy". v ≥ 2 → badge "đã áp dụng góp ý: {feedback_applied}" |
-| `SubQueryCard` × n | Xem bảng dưới |
-| `JoinKeyBadge` | `{ plan }`. `runnableSubQueries(plan)` có ≥ 2 domain → "⇄ Ghép theo: tháng × region_code". Ít hơn → "Không ghép: chỉ còn 1 domain được phép ({label})" |
-| `BudgetBar` | `{ budget }` → "Ngân sách: {used} / {limit} truy vấn", thanh tiến độ |
-| Nút | Approve · Sửa · Reject (bảng dưới) |
-| `EditFeedbackForm` | Mở trong card khi bấm Sửa. Textarea bắt buộc, ≤ 500 ký tự, đếm ký tự, [Gửi góp ý — lập lại kế hoạch] [Hủy] |
-
-`SubQueryCard` — `{ subQuery: SubQuery; index: number; highlightFilters?: string[] }`:
-
-| Trạng thái | Hiển thị |
-|---|---|
-| Bình thường | `DomainBadge` + engine · mô tả · Chỉ số (ⓘ tooltip = `definition`) · Lọc (chip, highlight nếu mới thêm sau Sửa) · Bảng · `SqlBlock` thu gọn nếu có `sql` (D10) |
-| `blocked` (ADR-002) | Nền `canvas`, viền `danger-soft`, nhãn **⛔ Không có quyền** · mô tả · `blocked.message` · "Liên hệ: {owner.name} (Domain Owner) · Đã ghi audit log #{audit_id}". **Không** hiện SQL/bảng/bộ lọc |
-
-Nút hành động:
-
-| Nút | Nhãn | Disabled khi |
+| Component | Props | Hành vi |
 |---|---|---|
-| Approve | "✓ Approve — chạy truy vấn", hoặc **"✓ Chỉ chạy phần được phép ({runnable}/{total})"** nếu có câu con blocked | Đang gửi request |
-| Sửa | "✎ Sửa (còn {3 − edits_used} lần)" | `edits_used ≥ MAX_PLAN_EDITS` (tooltip D4) hoặc đang gửi |
-| Reject | "✕ Reject" | Đang gửi |
+| `ReportApprovalScreen` | `{ view: TicketView }` | Đọc `view.draft_report` (từ `useTicket`). `draft_report = null` mà status đúng → analyst thiếu quyền (`GET /tickets/{id}` không trả 403, chỉ ẩn field): gọi `usePlan(id)` để lấy `403` có `denied_domains` rồi hiện `ForbiddenPanel`. State: `summary` (khởi tạo `summary_text ?? ""`), `dirty`, `dialog`, `stale` |
+| `CheckBadges` | `{ checks: EvidenceBundle["checks"] }` | 2 chip Grain check / Number check: pass / fail / skipped |
+| `SummaryEditor` | `{ original: string \| null; value: string; onChange; required: boolean }` | Textarea. `original = null` → `Banner warning` "Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." + viền đỏ khi rỗng. Nút "↺ Bản gốc" khi `value ≠ original`. Dòng nhắc "Chỉ sửa lời. Số liệu bên dưới bị khóa." |
+| `PeriodTabs` | `{ rows: EvidenceRow[]; thresholds?: Record<string, Threshold>; children(period, rows, threshold) }` | `groupByPeriod(rows)`; 1 kỳ → không hiện tab |
+| `RoasTable` | `{ rows: EvidenceRow[]; showFlags: boolean; onlyFlagged?: boolean }` | `<table>` chỉ đọc, tiêu đề có 🔒. Cột: Cờ · Campaign (tooltip `campaign_id`) · Kênh · Chi phí (tr) · DT báo (tr) · DT đối soát (tr) · ROAS báo · ROAS đối soát. Tiền `formatMoneyM` + tooltip `formatMoneyFull`. ROAS `formatRoas`, `null` → "—" + tooltip "Không có chi tiêu, không tính ROAS". `sortRows`: `flagged` trước, rồi `reported_roas` giảm dần. Dòng `flagged` nền `flag-row`; ▲ / ▼ theo `reported_high` / `reconciled_low`; tooltip cờ "Cao: 6,5 ≥ 5,5 · Thấp: 2,6 < 4,55" |
+| `ThresholdSentence` | `{ t: Threshold }` | `thresholdSentence(t)` → "Cao = Reported ROAS ≥ 5,5 (trung vị 4 campaign có chi tiêu); Thấp = Reconciled ROAS < 0,7 × Reported ROAS." + chú giải ▲ ▼ ⚑ |
+| `ComparisonTable` | `{ items: Comparison[]; nameById: Record<string, string> }` | Campaign · base · target · Chênh (`+0,5 ▲` / `−0,2 ▼`); `null` → "—". Tên campaign tra từ `rows` |
+| `RawResultPanel` | `{ result: DomainResult }` | Collapsible "Bảng thô {domain} ({query_id} · {rows.length} dòng · {elapsed_ms} ms)" → bảng `columns × rows` |
+| `ExecutedPlanPanel` | `{ ticketId: string; revision: number }` | Collapsible; mở thì `usePlan(id)` (lazy) và render `PlanParams` + `QueryCard` chỉ đọc |
 
-Bấm bất kỳ nút nào → **disable cả 3 ngay lập tức** (D6) cho tới khi có kết quả.
+**Logic Approve ở A2:**
 
-`PlanSummary` — sau khi Approve: "✓ Đã duyệt kế hoạch v{version} lúc {HH:mm} ▸", mở ra thì thấy lại các `SubQueryCard` (chỉ đọc).
+```ts
+const original = draft.summary_text;                       // string | null
+const canApprove = canApproveReport(view, summary) && !stale;
+const body: ReportDecision = { action: "approve", revision: draft.evidence.plan_revision,
+  ...(original === null || summary.trim() !== original.trim() ? { edited_summary: summary.trim() } : {}) };
+```
 
-`PlanStaleNotice` — thay `PlanReview` khi resume trả 409 `plan_stale`: "Kế hoạch không còn hiệu lực" + [Hỏi lại] (`actions.retry`).
+Sau approve thành công: toast "Đã gửi Manager", ticket thành `published` → `GateSwitch` chuyển `ReadonlyTicket`; `QueuePanel` refetch.
 
-### 4.3 `AnswerCard` (03)
-
-| Props | `{ answer: Answer; turnId: string }` |
-|---|---|
-
-Thứ tự khối, theo [mvp-wireframes mục 6](../frontend/mvp-wireframes.md#6-03-kết-quả):
-
-1. Dòng meta: "Số liệu lúc {data_as_of}" · badge **Từ cache** nếu `from_cache`.
-2. `SkippedDomainsBanner` nếu `skipped_domains?.length` (ADR-002): banner vàng "Đã bỏ qua domain {labels} do chưa được cấp quyền."
-   `WarningsBanner` cho `warnings` còn lại (bỏ dòng trùng ý với skipped).
-3. `Markdown` cho `answer.text`.
-4. `HighlightTiles` — `{ items: Highlight[] }`, 2–4 ô, viền trên theo màu domain.
-5. `ResultTabs` — Tabs [Biểu đồ | Bảng]. Không có `chart` → chỉ Bảng.
-   - `ResultChart` — `{ spec: ChartSpec; table: ResultTable }`. Recharts, màu series theo `series.domain`, trục Y có `y_unit`, số kiểu VN.
-   - `ResultTable` — xem design system.
-6. `SourceChips` — `{ sources: SourceRef[] }`, mỗi chip link `/catalog?table={table}`.
-7. `MetricDefinitions` — Collapsible "Định nghĩa chỉ số ({n})".
-8. `QueriesPanel` — Collapsible "Xem truy vấn SQL ({n}) [READ-ONLY]", mỗi query: domain, `row_count`, `duration_ms`, `SqlBlock`.
-9. Footer: `FeedbackBar` (👍/👎, MVP chỉ UI) · `ExportCsvButton` — `{ table: ResultTable; filename: string }`, xuất phía client, BOM UTF-8 để Excel đọc đúng dấu.
-
-### 4.4 `ErrorCard` (04)
-
-| Props | `{ error: TurnError; onSuggestion(prompt: string): void; onRetry(): void }` |
-|---|---|
-
-Khung chung: icon + tiêu đề + `Markdown(message)` + khối riêng + hành động. Màu và tiêu đề lấy từ map `ERROR_UI[kind]`
-trong `lib/copy.ts` (theo [mvp-wireframes mục 7](../frontend/mvp-wireframes.md#7-04-lỗi-một-khung-chung-nội-dung-đổi-theo-kind)).
-Khối riêng là 1 component nhỏ cho mỗi `kind`, `switch` có `never` check để TypeScript báo khi thêm kind mới:
-
-| `kind` | Component khối riêng | Hành động |
-|---|---|---|
-| `clarify` | — (style trung tính, `role="status"`) | `Chip` × `options` |
-| `unsafe_request` | — | — |
-| `out_of_scope` | `SupportedDomains` | `Chip` × `suggestions` |
-| `too_broad` | `BudgetBar` (vượt → màu `warning`, vd 9/4) | `Chip` × `suggestions` |
-| `forbidden` | `ForbiddenDetail`: domain bị chặn, "Đã ghi audit log #{audit_id}", owner | — |
-| `source_unavailable` | `RawResultTabs` (`partial_results`) | [Thử lại] |
-| `grain_check_failed` | `RawResultTabs` (tab theo domain, không join) + "Đã thử {attempts} lần" | [⬇ CSV] mỗi tab |
-| `number_check_failed` | `RawResultTabs` | [⬇ CSV] |
-| `internal` | `trace_id` (copy được) | [Thử lại] |
-
-`RawResultTabs` — `{ results: RawResult[] }`: mỗi tab 1 domain gồm `ResultTable` + `SqlBlock` + nguồn + nút CSV.
-
-## 5. Trang placeholder (05 / 06 / 07)
-
-`EmptyState` với icon, tiêu đề màn, câu "Sắp ra mắt sau MVP", và 1 dòng mô tả lấy từ [wireframe.md](../wireframe-ui-flow/wireframe.md).
-`/admin`: nếu user không có `owned_domains` thì `redirect("/")` phía client.
-
-## 6. Trạng thái tải và rỗng
+## 8. Trạng thái tải và rỗng
 
 | Chỗ | Đang tải | Lỗi tải |
 |---|---|---|
-| `RecentList` | 4 dòng `Skeleton` | "Không tải được lịch sử" + [Thử lại] |
-| `/chat/[id]` | Skeleton bubble + card | 404 → "Không tìm thấy hội thoại" + nút về Trang chủ |
-| `DataSourceStatus` | Chấm xám | Chấm xám + "Không rõ trạng thái nguồn" |
+| `MyTicketList`, `QueuePanel` | 4 `Skeleton` dòng | `Banner danger` "Không tải được danh sách" + Thử lại |
+| `GateSwitch` / `PublishedReportScreen` | Skeleton header + 2 card | `404` → `EmptyState` "Không tìm thấy ticket"; khác → Banner + Thử lại |
+| `usePlan` trong A1 | Skeleton thẻ query | `403` → `ForbiddenPanel`; khác → Banner + Thử lại |
+| Mutation đang chạy | Nút `loading`, mọi nút Gate disabled | Theo [05 mục 3](05-state-va-du-lieu.md#3-xử-lý-lỗi-trong-mutation) |

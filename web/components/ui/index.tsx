@@ -1,0 +1,283 @@
+"use client";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { ChevronRight, Loader2, AlertTriangle, Info, ShieldX } from "lucide-react";
+import { cn } from "@/lib/cn";
+import type { DomainId } from "@/lib/contract";
+import { DOMAIN_CLASS, TONE_CLASS, domainLabel, type Tone } from "@/lib/copy";
+
+type Variant = "primary" | "secondary" | "ghost" | "danger";
+const VARIANT: Record<Variant, string> = {
+  primary: "bg-primary text-primary-fg hover:bg-primary/90",
+  secondary: "bg-surface text-fg border border-border hover:bg-canvas",
+  ghost: "text-fg-subtle hover:bg-divider",
+  danger: "bg-surface text-danger border border-danger/30 hover:bg-danger-soft",
+};
+
+export function Button({
+  variant = "secondary",
+  size = "md",
+  loading,
+  className,
+  disabled,
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-busy={loading || undefined}
+      disabled={disabled || loading}
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] font-medium whitespace-nowrap transition-colors",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
+        VARIANT[variant],
+        className,
+      )}
+      {...props}
+    >
+      {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+export function Tooltip({ content, children, side = "top" }: { content: ReactNode; children: ReactNode; side?: "top" | "bottom" }) {
+  if (!content) return <>{children}</>;
+  return (
+    <span className="group/tt relative inline-flex">
+      {children}
+      <span
+        role="tooltip"
+        className={cn(
+          "pointer-events-none absolute left-1/2 z-50 w-max max-w-72 -translate-x-1/2 rounded-md bg-fg px-2.5 py-1.5 text-xs leading-snug font-normal whitespace-normal text-white opacity-0 shadow-lg transition-opacity",
+          "group-hover/tt:opacity-100 group-focus-within/tt:opacity-100",
+          side === "top" ? "bottom-full mb-2" : "top-full mt-2",
+        )}
+      >
+        {content}
+      </span>
+    </span>
+  );
+}
+
+export function Badge({ children, tone, className }: { children: ReactNode; tone?: Tone; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        tone && TONE_CLASS[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function Chip({
+  children,
+  onClick,
+  disabled,
+  loading,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || loading}
+      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-sm text-fg transition-colors hover:border-brand-400 hover:bg-brand-50 disabled:opacity-50"
+    >
+      {loading && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+export function DomainChip({ domain }: { domain: DomainId }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", DOMAIN_CLASS[domain]?.chip)}>
+      <span className={cn("size-1.5 rounded-full", DOMAIN_CLASS[domain]?.dot)} aria-hidden />
+      {domainLabel(domain)}
+    </span>
+  );
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("rounded-[var(--radius-lg)] border border-border bg-surface p-5 shadow-[var(--shadow-card)]", className)}>{children}</div>;
+}
+
+export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <h3 className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">{children}</h3>
+      {right}
+    </div>
+  );
+}
+
+const BANNER: Record<"danger" | "warning" | "info", { box: string; icon: typeof Info }> = {
+  danger: { box: "bg-danger-soft border-danger text-fg", icon: ShieldX },
+  warning: { box: "bg-warning-soft border-warning text-fg", icon: AlertTriangle },
+  info: { box: "bg-info-soft border-info text-fg", icon: Info },
+};
+
+export function Banner({
+  tone,
+  title,
+  children,
+  action,
+  icon,
+}: {
+  tone: "danger" | "warning" | "info";
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  icon?: ReactNode;
+}) {
+  const Icon = BANNER[tone].icon;
+  return (
+    <div role={tone === "info" ? "status" : "alert"} className={cn("flex gap-3 rounded-[var(--radius-md)] border-l-[3px] px-4 py-3", BANNER[tone].box)}>
+      <span className={cn("mt-0.5 shrink-0", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-info")}>
+        {icon ?? <Icon className="size-4" aria-hidden />}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5 text-sm">
+        {title && <div className="font-semibold">{title}</div>}
+        {children}
+      </div>
+      {action && <div className="shrink-0 self-center">{action}</div>}
+    </div>
+  );
+}
+
+export function Collapsible({
+  title,
+  defaultOpen = false,
+  children,
+  right,
+  onOpen,
+}: {
+  title: ReactNode;
+  defaultOpen?: boolean;
+  children: ReactNode;
+  right?: ReactNode;
+  onOpen?(): void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            if (!open) onOpen?.();
+            setOpen((v) => !v);
+          }}
+          className="inline-flex items-center gap-1 text-sm font-medium text-fg-subtle hover:text-fg"
+        >
+          <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} aria-hidden />
+          {title}
+        </button>
+        {right}
+      </div>
+      {open && <div className="mt-2 animate-fade-in">{children}</div>}
+    </div>
+  );
+}
+
+export function Textarea({
+  value,
+  onChange,
+  max,
+  rows = 4,
+  placeholder,
+  invalid,
+  autoFocus,
+  id,
+  disabled,
+}: {
+  value: string;
+  onChange(v: string): void;
+  max?: number;
+  rows?: number;
+  placeholder?: string;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  id?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="relative">
+      <textarea
+        id={id}
+        value={value}
+        rows={rows}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        maxLength={max}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          "w-full resize-y rounded-[var(--radius-md)] border bg-surface px-3 py-2.5 text-sm leading-6 text-fg outline-none placeholder:text-fg-muted focus:border-brand-600 disabled:opacity-60",
+          invalid ? "border-danger" : "border-border",
+          !!max && "pb-6",
+        )}
+      />
+      {max && (
+        <span className="pointer-events-none absolute right-3 bottom-2 text-[11px] text-fg-muted tabular-nums">
+          {value.length} / {max}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Dialog({
+  open,
+  title,
+  children,
+  onClose,
+}: {
+  open: boolean;
+  title: ReactNode;
+  children: ReactNode;
+  onClose(): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fg/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={ref} role="dialog" aria-modal="true" className="w-full max-w-lg animate-fade-in rounded-[var(--radius-lg)] bg-surface p-5 shadow-xl">
+        <h2 className="mb-3 text-base font-semibold text-fg">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse rounded-md bg-divider", className)} />;
+}
+
+export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+      {icon && <div className="text-fg-muted">{icon}</div>}
+      <div className="text-sm font-medium text-fg">{title}</div>
+      {children && <div className="max-w-md text-sm text-fg-muted">{children}</div>}
+    </div>
+  );
+}

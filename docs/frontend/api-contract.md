@@ -1,88 +1,78 @@
-# Hợp đồng API Frontend ↔ Backend (v0.1)
+# Frontend ↔ Backend: cách frontend dùng API (bản 19/11)
 
-> Kiểu dữ liệu chi tiết: [contract/types.ts](contract/types.ts). Mock: [contract/mocks/](contract/mocks/).
-> Trạng thái: frontend dùng mock (16/11), backend triển khai theo hợp đồng này (17/11).
+> **Không phải contract.** Contract chuẩn là [docs/api_contract.md](../api_contract.md) (owner A). File này chỉ ghi
+> những gì **riêng của frontend**: proxy qua BFF, gắn header, endpoint nào dùng ở màn nào, khoảng cách với backend hiện tại.
+> Kiểu dữ liệu TypeScript: [contract/types.ts](contract/types.ts). Thay bản v0.1 (17/11: `/chat`, `/chat/resume`, SSE).
 
-## 1. Cách truyền dữ liệu: snapshot trước, stream sau
+## 1. Cách truyền dữ liệu
 
-Hai endpoint chat trả về **cùng một shape `Turn`**, theo 2 chế độ:
+- **REST đồng bộ** (contract #1). Mỗi request trả **1 `TicketView`** (hoặc mảng). Không SSE, không stream.
+- `POST /tickets`, `POST /clarification`, `POST /plan/decision` (approve) có thể chạy lâu (Planner, query DB) → frontend đặt timeout **60 s**, hiện spinner.
+- Danh sách cập nhật bằng **polling 10 s** + refetch sau mỗi mutation ([state-machine](state-machine.md) D2).
 
-| Chế độ | Header request | Response | Khi nào dùng |
+## 2. BFF (Next.js route handler)
+
+```
+Browser ──fetch /api/v1/...──▶ Next.js /app/api/v1/[...path]/route.ts ──▶ FastAPI {BACKEND_URL}/api/v1/...
+         (cookie demo_user)        gắn X-Role + X-User từ cookie            (không cần CORS)
+```
+
+- 1 route catch-all proxy mọi path dưới `/api/v1/*`, giữ nguyên method, body, query string, **mã HTTP** và body lỗi.
+- Header: đọc cookie `demo_user` → tra `users.json` → gắn `X-Role`, `X-User`. Không có cookie → không gắn → backend trả `401`.
+- `GET /health` (root, không prefix) proxy riêng qua `/api/health`, dùng cho chấm trạng thái ở top bar (tùy chọn).
+- Backend không trả lời (network error / timeout) → BFF trả `502` với `ApiError{code: "bad_gateway", message: "Không kết nối được backend"}`.
+
+## 3. Endpoint theo màn
+
+| Endpoint (contract mục 2) | Role | Màn | Hook / mutation phía frontend |
 |---|---|---|---|
-| **Snapshot** | `Accept: application/json` | 1 object `Turn` khi graph dừng (ở `awaiting_approval` hoặc trạng thái kết thúc) | **Làm trước**: dễ cho backend, đủ để demo HITL |
-| **Stream (SSE)** | `Accept: text/event-stream` | Chuỗi `event: step` (cập nhật từng bước) rồi đúng 1 `event: turn` (snapshot cuối), sau đó đóng | Làm sau, để stepper chạy theo thời gian thực |
+| `POST /api/v1/tickets` | manager | M1 form | `useCreateTicket()` |
+| `GET /api/v1/tickets?status=` | manager · analyst | M1 danh sách · hàng đợi A1/A2 | `useTickets(filter)` (polling 10 s) |
+| `GET /api/v1/tickets/{id}` | manager (của mình) · analyst | M2 · A2 (đọc `draft_report`) | `useTicket(id)` |
+| `POST /api/v1/tickets/{id}/clarification` | manager | M1 chip | `useClarify(id)` |
+| `GET /api/v1/tickets/{id}/plan` | analyst | A1 | `usePlan(id)` (RBAC → có thể `403`) |
+| `POST /api/v1/tickets/{id}/plan/decision` | analyst | A1 nút | `usePlanDecision(id)` |
+| `POST /api/v1/tickets/{id}/report/decision` | analyst | A2 nút | `useReportDecision(id)` |
+| `GET /health` | — | top bar | `useHealth()` (tùy chọn) |
 
+Endpoint của bản 17/11 **đã bỏ**: `/chat`, `/chat/resume`, `/me`, `/conversations*`, `/domains/status`, `/catalog`. User giả lập lấy từ `users.json` phía frontend, không có `/me`.
+
+## 4. Xử lý mã lỗi
+
+Chi tiết UI theo mã ở [state-machine.md mục 4](state-machine.md#4-lỗi-http-và-cách-ui-xử-lý). Tóm tắt cho tầng `lib/http-api.ts`:
+
+```ts
+if (!res.ok) {
+  const body = (await res.json().catch(() => null)) as ApiError | null;
+  throw new ApiRequestError(res.status, body ?? { code: "internal", message: "Đã có lỗi hệ thống" });
+}
 ```
-event: step
-data: {"type":"step","turn_id":"t_01","step":{"id":"catalog","status":"running"}}
 
-event: turn
-data: {"type":"turn","turn":{ ...Turn... }}
-```
+`ApiRequestError` giữ nguyên `status` + `ApiError` (có `denied_domains` khi `403`). Hook mutation đọc `status` để quyết định banner / toast.
 
-Nhờ shape chung, frontend chỉ cần 1 reducer: `step` thì cập nhật `turn.steps[i]`, `turn` thì thay toàn bộ.
-Ở chế độ snapshot, UI chỉ hiện các bước đã xong khi response về, không animate giả.
+## 5. Khoảng cách với backend hiện tại
 
-## 2. Endpoint
+Backend `src/` còn theo bản 17/11 (contract đầu file ghi chú). Frontend chạy mock tới khi các mục dưới xong:
 
-### MVP (cần cho HITL, ưu tiên 17/11)
-
-| Method | Path | Body | Response | Ghi chú |
-|---|---|---|---|---|
-| `POST` | `/chat` | `ChatRequest` | `Turn` / SSE | Tạo Turn mới. Bỏ trống `session_id` thì tạo session |
-| `POST` | `/chat/resume` | `ResumeRequest` | `Turn` / SSE | `approve` → `running`… · `edit` → plan version+1 · `reject` → `cancelled` |
-| `GET` | `/me` | — | `User` | MVP: chọn user giả lập bằng header `X-Demo-User: minh \| lan \| hung` |
-| `GET` | `/conversations` | — | `ConversationSummary[]` | Sidebar "Gần đây", mới nhất trước |
-| `GET` | `/conversations/{session_id}` | — | `Conversation` | Mở lại hội thoại, kể cả đang chờ duyệt |
-| `GET` | `/domains/status` | — | `DomainStatus[]` | Chấm trạng thái ở sidebar |
-
-### Sau MVP (màn 03 nâng cao, 05, 06, 07)
-
-| Method | Path | Dùng ở |
+| Hạng mục | Hiện có ([src/api/routes.py](../../src/api/routes.py), [src/models/schemas.py](../../src/models/schemas.py)) | Cần có (contract 19/11) |
 |---|---|---|
-| `POST` | `/turns/{turn_id}/feedback` | 👍/👎 ở 03 |
-| `GET` | `/catalog`, `/catalog/tables/{table}` | 05 |
-| `GET` | `/admin/{domain}/audit?status=&user=&from=&to=` | 07 Audit log |
-| `GET` | `/admin/{domain}/policy`, `/admin/{domain}/catalog` | 07 |
-| `GET` | `/search?q=` | ⌘K |
+| Endpoint | `/chat`, `/chat/resume` (template), `/query`, `/decision` | 7 endpoint `/tickets*` (mục 3) |
+| Auth | — | Đọc `X-Role` / `X-User`, `401` khi thiếu |
+| Schema | `ChatRequest`, `ChatResponse` | `TicketCreate`, `ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `TicketView` và chuỗi model mục 5 |
+| Ticket store | Không có (chỉ MemorySaver) | `SessionStore` in-memory, `ticket_id = thread_id` |
+| RBAC | Không có | Check theo `X-User` ở 3 endpoint, `403` + `denied_domains`, ticket không đổi |
+| Quyền xem | — | Manager chỉ nhận `ticket`, `published_report`, `error`; analyst thiếu quyền nhận `plan = draft_report = null` |
+| `priority` trong `Ticket` | — | **Chưa có trong contract**, frontend cần để sắp hàng đợi ([state-machine](state-machine.md) mục 6) |
 
-Xuất CSV làm **phía client** từ `ResultTable`, không cần endpoint.
+## 6. Kiểm tra tích hợp nhanh (curl)
 
-### Lỗi HTTP
-
-Lỗi **nghiệp vụ** của agent (không quyền, quá rộng, grain check…) vẫn trả **HTTP 200** với `Turn.status = "error"` và `Turn.error`.
-Mã HTTP lỗi chỉ dành cho lỗi giao thức, body là `ApiError`:
-
-| HTTP | `code` | Khi nào | UI |
-|---|---|---|---|
-| 409 | `plan_stale` | `plan_id` / `plan_version` không khớp, hoặc checkpointer mất state | "Kế hoạch không còn hiệu lực" + **Hỏi lại** |
-| 409 | `turn_not_awaiting` | Resume khi turn không chờ duyệt (bấm 2 lần) | Tải lại conversation |
-| 422 | `edit_limit_reached` | Sửa lần thứ 4 | Disable nút Sửa |
-| 422 | `validation` | Body sai | Toast lỗi |
-| 500 | `internal` | Exception | Toast + nút Thử lại |
-
-## 3. Khoảng cách với backend hiện tại
-
-| Hạng mục | Hiện có ([src/api/routes.py](../../src/api/routes.py), [src/models/schemas.py](../../src/models/schemas.py)) | Cần đổi |
-|---|---|---|
-| `ChatRequest` | `message`, `session_id` | Thêm `domains` |
-| `ChatResponse` | `response: str`, `analysis: str`, `session_id` | Trả `Turn` có cấu trúc |
-| Interrupt | Trả chuỗi `"[CẦN PHÊ DUYỆT] ..."` | Trả `Turn` với `status="awaiting_approval"` + `plan` |
-| Resume | `resume: "approve" \| "reject"` | Thêm `edit` + `feedback`, `turn_id`, `plan_id`, `plan_version` |
-| `human_review_node` | Duyệt **tool rủi ro** (`pending_action`) | Duyệt **QueryPlan**. `interrupt()` payload = `QueryPlan`, resume value = `{action, feedback}` |
-| RBAC pre-check ([ADR-002](adr/002-rbac-precheck-before-plan-review.md), 2b) | Không có | Node `rbac_precheck` gắn `sub_query.blocked` (không gửi `sql`, `tables = []`, `filters = []`), ghi audit. Approve chỉ chạy câu con không bị chặn; còn 1 domain thì bỏ join, trả `answer.skipped_domains` |
-| Lưu hội thoại / turn | Không có (chỉ MemorySaver) | Lưu `Turn` (in-memory dict cho MVP) để phục vụ `/conversations` |
-| CORS / proxy | — | Frontend gọi qua Next.js route `/api/*` (BFF), backend không cần mở CORS |
-
-## 4. Gợi ý ánh xạ phía LangGraph (cho bạn làm backend)
-
-```python
-# planner → budget → rbac_precheck → plan_review (interrupt) → execute → merge → write
-decision = interrupt(plan.model_dump())          # plan: QueryPlan (Pydantic)
-# decision = {"action": "approve" | "edit" | "reject", "feedback": "..."}
-if decision["action"] == "edit":
-    return Command(goto="planner", update={"plan_feedback": decision["feedback"]})
+```bash
+# Manager tạo ticket
+curl -s -X POST localhost:8000/api/v1/tickets -H "X-Role: manager" -H "X-User: mgr_01" \
+  -H "content-type: application/json" -d '{"question":"Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"}'
+# Analyst thiếu quyền → 403
+curl -s -i localhost:8000/api/v1/tickets/<id>/plan -H "X-Role: analyst" -H "X-User: ana_mkt"
+# Analyst đủ quyền approve Gate 1
+curl -s -X POST localhost:8000/api/v1/tickets/<id>/plan/decision -H "X-Role: analyst" -H "X-User: ana_all" \
+  -H "content-type: application/json" -d '{"action":"approve","revision":1}'
 ```
-
-Route `/chat/resume` kiểm tra `plan_id` / `plan_version` khớp với `state["plan"]` **trước khi** gọi `Command(resume=...)`,
-lệch thì trả 409 `plan_stale`.

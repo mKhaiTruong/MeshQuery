@@ -1,68 +1,94 @@
 # 06 · Kế hoạch triển khai
 
-> Deadline đề tài: **21/11/2026**. Hôm nay 17/11. Kế hoạch 16–17/11 trong [frontend/README.md](../frontend/README.md)
-> được dời theo bảng dưới.
+> Mốc theo **plan v2.2 của B** ([architecture › Scope theo mốc](../architecture_diagram.md#scope-theo-mốc-plan-v22)). Hôm nay 19/11.
+> Thay lịch 17–21/11 của bản 17/11.
 
 ## 1. Mốc
 
-| Ngày | Mục tiêu | Xong khi |
+| Mốc | Ngày | Frontend xong khi |
 |---|---|---|
-| **17/11** | Khung `web/` + design system + App Shell + màn 01 | Mở `/` thấy giống ảnh Figma 01, đổi được user demo |
-| **18/11** | Mock engine + `useTurn` + 02 / 02b / 03 / 04 | Chạy hết 10 kịch bản bằng mock (checklist mục 3) |
-| **19/11** | Backend làm theo [api-contract mục 3](../frontend/api-contract.md#3-khoảng-cách-với-backend-hiện-tại), BFF, `NEXT_PUBLIC_USE_MOCK=0` | 10 kịch bản chạy trên backend thật (snapshot) |
-| **20/11** | SSE nếu kịp, polish, Playwright, Docker | `docker compose up` chạy cả `web` + `backend` |
-| **21/11** | Đóng băng, demo | — |
+| **MVP1** | 21/11 | Refactor khung `web/` (mục 2) · contract + mock mới đã sync · M1 chạy mock: gửi ticket, danh sách, badge 7 trạng thái. (Backend MVP1 là dev-only, frontend không chặn ai) |
+| **MVP2** | 28/11 | M1 đầy đủ (chip clarification) · hàng đợi + **A1** (Mẫu, so sánh kỳ, `too_broad`, `403`, `failed`, `409`, Revise / Reject) · BFF + `httpApi` · chạy checklist #1–#11 trên **backend thật** |
+| **MVP3** | 05/12 | **A2** (Number check fail, `403`, `409`) · **M2** (thẻ số, biểu đồ, nguồn) · A1 **biến thể** (diff + tick) · nhãn "số tạm" (khi contract có field C10) · checklist đủ #1–#16 |
+| **Final** | — | Dockerfile `web` (Next.js `output: "standalone"`), thêm service vào `docker-compose.yml`, deploy Cloud Run cạnh backend (A15) |
 
-## 2. Chia việc (4 người)
+## 2. Refactor code `web/` hiện có
 
-| Gói | Nội dung | Phụ thuộc | Người |
+`web/` (commit `c0f8a7b`) dựng theo bản 17/11. Làm 1 PR refactor **trước** mọi tính năng mới, theo thứ tự:
+
+1. `npm run sync:contract` (copy `types.ts` + mock mới) → `npm run typecheck` sẽ báo lỗi ở mọi chỗ dùng `Turn` → xóa / viết lại theo bảng dưới.
+2. Cập nhật token `globals.css` theo [03](03-design-system.md), gỡ `react-markdown`.
+
+| File hiện có | Xử lý | Thay bằng |
+|---|---|---|
+| `app/layout.tsx`, `app/providers.tsx`, `lib/cn.ts`, `lib/toast.ts`, `components/shell/Toaster.tsx`, `scripts/sync-contract.mjs` | **Giữ** | — (providers đổi `CurrentUserProvider` → `DemoUserProvider`) |
+| `app/globals.css` | **Sửa** token | Token domain Marketing / Sales, trạng thái ticket, Mẫu / Biến thể, cờ |
+| `components/common/ui.tsx` (`Button`, `Tooltip`, `Badge`, `Chip`, `Collapsible`, `Tabs`), `EmptyState.tsx` | **Giữ**, chuyển sang `components/ui/` | Thêm `Banner`, `Dialog`, `Textarea` có bộ đếm, `Button loading`, `Badge tone` |
+| `components/common/data.tsx` | **Tách**: giữ `SqlBlock` → `analyst/plan/SqlBlock.tsx`; bỏ `Markdown`, `DataTable` (`ResultTable` cũ), `ExportCsvButton`, `ReadOnlyBadge`; `DomainBadge` → `DomainChip` | `RoasTable`, `RawResultPanel` |
+| `lib/format.ts` | **Giữ** `formatNumber`, `formatDateTime`, `normalizeVi`; bỏ `dayGroup`, `formatDuration` | Thêm `formatMoneyM`, `formatMoneyFull`, `formatRoas`, `formatInt` |
+| `lib/api-error.ts` | **Sửa** | `ApiRequestError(status, body: ApiError)` ([05 mục 1](05-state-va-du-lieu.md#1-ticketapi-ranh-giới-mock--thật)) |
+| `lib/demo-users.ts`, `hooks/useCurrentUser.tsx` | **Sửa** | `users.json` mới (`mgr_01`, `ana_all`, `ana_mkt`); `useDemoUser` (sessionStorage → cookie) |
+| `lib/api.ts`, `lib/mock/engine.ts`, `lib/mock/mock-api.ts` | **Viết lại** | `TicketApi`, engine theo [mocks/README](../frontend/contract/mocks/README.md) |
+| `lib/copy.ts` | **Viết lại** | `TICKET_BADGE`, `FAILED_TITLE`, nhãn nút |
+| `hooks/queries.ts` | **Viết lại** | `hooks/tickets.ts` + `hooks/mutations.ts` |
+| `components/shell/TopBar.tsx` | **Sửa** | Nền navy, tên màn theo vai, `UserSwitcher` |
+| `components/dev/DevPanel.tsx` | **Sửa** | Tùy chọn mới ([05 mục 6](05-state-va-du-lieu.md#6-mock-engine-libmockenginets)) |
+| `components/shell/Sidebar.tsx`, `title.ts` | **Xóa** | Không còn sidebar |
+| `components/chat/*` (`ChatScreen`, `TurnView`, `AgentStepper`, `PlanReview`, `AnswerCard`, `ErrorCard`, `Composer`) | **Xóa** | `components/manager/*`, `components/analyst/*`, `components/report/*` |
+| `hooks/useChat.ts`, `hooks/useDomainSelection.ts`, `lib/chat-store.ts`, `lib/turn-selectors.ts` | **Xóa** | `lib/ticket-selectors.ts`, `lib/evidence.ts` |
+| `app/(app)/page.tsx`, `chat/[sessionId]`, `catalog`, `history`, `admin` | **Xóa** | `app/page.tsx` (redirect), `tickets/*`, `queue/*` |
+
+## 3. Chia việc (4 người)
+
+| Gói | Nội dung | Phụ thuộc | Mốc |
 |---|---|---|---|
-| **A. Nền** | create-next-app, shadcn, token `globals.css`, font, `lib/contract.ts` + `sync-contract`, `format.ts`, `copy.ts`, Providers | — | 1 |
-| **B. Shell** | Sidebar, NavMenu, RecentList, DataSourceStatus, UserSwitcher, TopBar, Greeting, Composer, DomainSelect, trang placeholder | A | 1 |
-| **C. Dữ liệu** | `ChatApi`, `mockApi` + engine + seed + Dev panel, `useTurn`, selector, test Vitest | A | 2 |
-| **D. Turn UI** | AgentStepper, PlanReview (+ SubQueryCard blocked, EditFeedbackForm, PlanStaleNotice), AnswerCard (+ chart, table, CSV), ErrorCard × 9 kind | A; dùng fixture JSON trước khi C xong | 3 |
-| **E. Tích hợp** | BFF route handlers, `httpApi`, `readSse`, Dockerfile `web`, thêm service vào `docker-compose.yml` | C | 4 (cùng người làm backend) |
+| **A. Nền** | PR refactor mục 2, token, primitive `components/ui/`, `format.ts`, `copy.ts`, Providers, `UserSwitcher`, guard vai, `TopBar` | — | MVP1 |
+| **B. Dữ liệu** | `TicketApi`, `mockApi` + engine + seed + Dev panel, hook query / mutation, `onGateError`, selector + test Vitest | A (contract sync) | MVP1 → MVP2 |
+| **C. Manager** | M1 (`TicketForm`, `MyTicketList`, `ClarificationChips`) → M2 (`PublishedReportScreen`, `Uc03StatTiles`, `RoasPairChart`, `SourceCards`) | A; dùng fixture JSON trước khi B xong | M1: MVP1–2 · M2: MVP3 |
+| **D. Analyst** | `QueuePanel`, `GateSwitch`, A1 (mọi banner, `QueryCard`, dialog) → A2 (`SummaryEditor`, `RoasTable`, `ThresholdSentence`, `ComparisonTable`, `RawResultPanel`) → biến thể | A; fixture trước khi B xong | A1: MVP2 · A2 + biến thể: MVP3 |
+| **E. Tích hợp** | BFF catch-all, `httpApi`, chạy checklist trên backend thật, Dockerfile `web`, compose | B + backend `/tickets*` | MVP2 → Final |
 
-Gói D không phải chờ C: dựng component bằng `turn` lấy thẳng từ `lib/mock/data/scenarios/*.json` (trang `/dev/gallery`
-chỉ có khi mock, hiển thị mọi trạng thái cạnh nhau). Đây cũng là cách nhanh nhất để review UI.
+Gói C, D không chờ B: dựng component bằng `TicketView` lấy thẳng từ fixture (`/dev/gallery` hiển thị mọi trạng thái cạnh nhau).
+Gói `report/` (`RoasTable`, `ThresholdSentence`, `ComparisonTable`) do D làm, C dùng lại ở M2.
 
-## 3. Checklist test (mock trước, backend thật sau)
+## 4. Checklist test (mock trước, backend thật sau)
 
-| # | Kịch bản | User | Thao tác | Kỳ vọng |
-|---|---|---|---|---|
-| 1 | `happy-cross-domain` | minh | "So sánh doanh thu bán ô tô và gọi xe theo khu vực quý II" → Approve | Stepper 1–4 → 02b (2 câu con, join tháng × region_code, 2/4) → 5–7 → 03 có 3 highlight, biểu đồ 2 series, CSV mở đúng dấu trong Excel |
-| 1b | ″ | minh | Sửa "Chỉ xem Hà Nội và TP.HCM" ×3 | v2, v3, v4, bộ lọc mới highlight. Lần 4 nút Sửa disabled + tooltip |
-| 1c | ″ | minh | Reject | "Đã hủy — không truy vấn nào được chạy", bước 5–7 skipped, ô nhập mở |
-| 2 | `unsafe-request` | minh | "Xóa đơn hàng tháng 10" | 04 đỏ, bước 1 failed |
-| 3 | `clarify` | minh | "Doanh thu tháng trước thế nào" → bấm chip | 04 trung tính + 3 chip. Chip tạo Turn mới |
-| 4 | `out-of-scope` | minh | "Giá bất động sản" | 04 xám, danh sách domain hỗ trợ, bước 2 failed |
-| 5 | `too-broad` | minh | "Doanh thu từng ngày từ 2020" | 04 vàng, BudgetBar 9/4, bước 4 failed |
-| 6 | `partial-precheck` | **lan** | Câu ở #1 → "Chỉ chạy phần được phép (1/2)" | 02b: card Bán ô tô ⛔ (không SQL/bảng, owner Hùng Trần, mã audit), "Không ghép: chỉ còn 1 domain", 1/4. 03: banner skipped, chỉ số Gọi xe |
-| 6b | `partial-precheck` | **hung** | Câu ở #1 | Ngược lại: Gọi xe ⛔, 03 chỉ có Bán ô tô |
-| 7 | `forbidden-precheck` | minh | "[demo] forbidden" | 04 đỏ, **không** có 02b, bước 4 failed, có mã audit |
-| 8 | `source-unavailable` | minh | "[demo] lỗi nguồn" → Approve | 04 vàng, bước 5 failed, bảng thô phần còn lại, [Thử lại] |
-| 9 | `grain-check-failed` | minh | "[demo] grain" → Approve | 04, bước 6 failed, tab theo domain, CSV mỗi tab |
-| 10 | `number-check-failed` | minh | "[demo] number" → Approve | 04, bước 7 failed, không có câu trả lời bằng lời |
-| 11 | Mở lại chờ duyệt | minh | Sidebar → "Hiệu quả kinh doanh quý II" (badge Chờ duyệt) | 02b hiện lại, ô nhập khóa, Approve chạy tiếp được |
-| 12 | `plan_stale` | minh | Dev panel "Giả lập mất state" → Approve | "Kế hoạch không còn hiệu lực" + [Hỏi lại] |
-| 13 | Khóa ô nhập | minh | Đang 02b gõ câu mới | Không gửi được, hint "Duyệt hoặc hủy kế hoạch trước" |
-| 14 | DomainSelect | lan | Mở dropdown | "Bán ô tô" có 🔒, disabled, tooltip |
-| 15 | Đổi user | — | minh → lan | "Gần đây" reload (rỗng với lan), menu 07 chỉ hiện với hung |
+Đối chiếu [wireframe mục 6](../wireframe-ui-flow/wireframe.md#6-bảng-tra-trạng-thái--màn-hiển-thị). 2 tab: tab 1 `mgr_01`, tab 2 analyst.
 
-## 4. Definition of Done (mỗi PR frontend)
+| # | Kịch bản | User | Thao tác | Kỳ vọng | Mốc |
+|---|---|---|---|---|---|
+| 1 | `uc03-happy` | mgr_01 | Gửi "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" | Nút "Đang lập kế hoạch…" → dòng mới đầu danh sách, badge **Chờ duyệt kế hoạch**; Manager không có cách nào thấy plan / SQL | MVP1 |
+| 2 | `write-not-allowed` / `unsupported` | mgr_01 | "Xóa các đơn bị hủy tháng 9" / "Giá bất động sản" | Badge **Chưa hỗ trợ** + `error.message`, không tên bảng | MVP1 |
+| 3 | `clarify` | mgr_01 | "ROAS dạo này thế nào?" → chip "Tháng 10/2026" | Chip hiện dưới dòng; bấm → spinner chip → badge **Chờ duyệt kế hoạch**. Không có ô gõ tự do | MVP2 |
+| 4 | Gate 1 Mẫu | ana_all | Mở ticket #1 từ hàng đợi | A1: summary, tham số (`low_ratio 0.7`), chuỗi op, 2 thẻ **Mẫu**, SQL thẻ đầu mở, `~12.400` / `~58.210` dòng quét. Approve bật | MVP2 |
+| 5 | RBAC | **ana_mkt** | Mở ticket #1; rồi đổi sang ana_all | `403`: banner "chưa được cấp quyền domain Sales" + chip Sales, không plan / SQL / nút; thẻ hàng đợi có 🔒, badge không đổi. ana_all mở bình thường | MVP2 |
+| 6 | Reject | ana_all | Reject "Campaign Google chưa gắn UTM đủ…" | Dialog bắt buộc nhập; tab Manager (sau polling) badge **Bị từ chối** + lý do | MVP2 |
+| 7 | Revise | ana_all | Revise "Chỉ lấy Facebook" | Dialog → A1 tải lại **Revision 2**, tick / dialog reset | MVP2 |
+| 8 | `too-broad` | ana_all | Ticket "ROAS từ đầu năm" | Banner Quá rộng + 2 chip; `est_cost` đỏ; Approve tắt; bấm chip → ReviseDialog điền sẵn | MVP2 |
+| 9 | `compare-period` | ana_all | Ticket "ROAS tháng 10 so với tháng 9" | 4 thẻ **Mẫu** gom theo kỳ, tham số có Kỳ so sánh, op có `compare_period`; Approve bật ngay | MVP2 |
+| 10 | `grain-error` / `source-error` | ana_all | Approve ticket `[demo] grain` | Banner **Lỗi khi chạy** theo `error.code`, nút Approve ẩn; Manager badge **Lỗi khi chạy** + câu "Analyst đang xử lý" | MVP2 |
+| 11 | `409` | ana_all | Dev panel "Giả lập Analyst khác vừa revise" → Approve | `StaleBanner` + Tải lại; nút khóa tới khi tải lại; sau tải lại thấy revision mới | MVP2 |
+| 12 | Gate 2 | ana_all | #4 Approve | Cùng URL chuyển A2: check pass, lời diễn giải sửa được, bảng 4 dòng, **TikTok Awareness ⚑ đầu bảng**, ▲ / ▼ đúng, câu ngưỡng "≥ 5,5 (trung vị 4 campaign)…", bảng thô thu gọn | MVP3 |
+| 13 | Sửa lời + publish | ana_all → mgr_01 | Sửa 1 câu → Approve & gửi; Manager mở ticket | Body có `edited_summary`; M2: lời đã sửa, thẻ số (1 ⚑ / 4 / 5,5), biểu đồ, bảng, câu ngưỡng, 2 thẻ nguồn **không SQL**, "Duyệt bởi ana_all" | MVP3 |
+| 14 | `number-check-failed` | ana_all | Approve `[demo] number` | A2: chip Number check ✕, banner "hãy tự viết lời", ô trống viền đỏ, Approve tắt tới khi nhập | MVP3 |
+| 15 | `variant-min-order` | ana_all | Ticket "chỉ tính đơn từ 500k" | Banner biến thể; `q_sales_1` viền cam, diff dòng `+` xanh, `variant_reason`; "Đã kiểm tra 0/1", Approve tắt → tick → bật; body có `confirmed_variants: ["q_sales_1"]` | MVP3 |
+| 16 | Revise ở Gate 2 | ana_all | Ở A2 bấm Revise | Ticket về `awaiting_plan_approval`, `GateSwitch` hiện A1 revision mới | MVP3 |
 
-- [ ] Khớp wireframe ([mvp-wireframes](../frontend/mvp-wireframes.md)) và chạy được với mock.
-- [ ] Không có `fetch` trong component, không sửa tay `lib/contract.ts`.
-- [ ] `npm run lint` và `npm run test` qua. Selector/reducer mới có test.
-- [ ] Chạy lại các kịch bản ở mục 3 bị ảnh hưởng, ghi số kịch bản vào mô tả PR.
-- [ ] Nút chỉ có icon có `aria-label`. Điều hướng được bằng bàn phím (Tab, Enter, Esc đóng menu).
-- [ ] Không lỗi/cảnh báo console ở dev.
+## 5. Definition of Done (mỗi PR frontend)
 
-## 5. Rủi ro
+- [ ] Khớp [wireframe.md](../wireframe-ui-flow/wireframe.md) (ghi số mục W x.y trong mô tả PR) và chạy được với mock.
+- [ ] Không `fetch` trong component; không sửa tay `lib/contract.ts`; component Manager không đọc `plan` / `draft_report`.
+- [ ] `npm run lint`, `npm run typecheck`, `npm run test` qua. Selector / engine mới có test.
+- [ ] Chạy lại các dòng checklist mục 4 bị ảnh hưởng, ghi số vào mô tả PR.
+- [ ] Nút chỉ có icon có `aria-label`; điều hướng bằng bàn phím (Tab, Enter, Esc đóng dialog).
+- [ ] Không lỗi / cảnh báo console ở dev.
+
+## 6. Rủi ro
 
 | Rủi ro | Giảm thiểu |
 |---|---|
-| Backend chưa kịp đổi `human_review_node` sang duyệt `QueryPlan` | Demo bằng mock vẫn đủ luồng HITL. Tích hợp snapshot trước, SSE sau |
-| Câu hỏi mở "SQL sinh trước hay sau HITL" chưa chốt | `SubQueryCard` đã xử lý `sql` optional (D10). Không chặn frontend |
-| Màu/font lệch Figma | Token tập trung ở `@theme`, sửa 1 chỗ. Đối chiếu lại khi lấy được code Figma Make |
-| Seed/kịch bản mock lệch hợp đồng khi `types.ts` đổi | `sync-contract` copy cả mocks. Thêm test Vitest parse mọi JSON mock qua type guard |
+| Backend `/tickets*` chưa có tới MVP2 | Toàn bộ UI chạy mock; BFF chỉ là proxy mỏng, tích hợp nhanh khi có |
+| Contract đổi (tên cột, field "số tạm", `priority`, mã lỗi 422) | Thứ tự `api_contract.md` → `types.ts` → `sync:contract`; typecheck báo chỗ cần sửa. Câu hỏi mở ở [state-machine mục 6](../frontend/state-machine.md#6-câu-hỏi-mở-cho-backend-chốt-khi-tích-hợp) |
+| Demo 2 vai trên 1 máy lẫn user | Mock: user theo tab (sessionStorage). BFF: dùng 2 trình duyệt / tab ẩn danh; `UserSwitcher` luôn hiện user hiện tại |
+| Polling 10 s làm Manager thấy cập nhật chậm khi demo | Nút "Làm mới" cạnh danh sách; refetch khi tab được focus |
+| Số liệu mock là placeholder | Không hard-code số trong component / test UI; test dùng fixture, không so chuỗi số cố định ngoài selector |

@@ -1,6 +1,8 @@
 # ADR-002: Kiểm tra quyền domain (RBAC) trước khi hiện kế hoạch
 
-- **Trạng thái:** Đã chốt (2026-11-17). Thay bản 2026-11-16 (đã chọn 2a).
+> ⚠️ **Đã bị thay thế (2026-11-19) bởi [ADR-004](004-rbac-by-x-user-at-gates.md).** Giữ lại để biết lịch sử quyết định, **không** dùng để code.
+
+- **Trạng thái:** ~~Đã chốt (2026-11-17)~~ → **Superseded** bởi ADR-004
 - **Liên quan:** [ADR-001](001-hitl-plan-review.md), [ui-flow.md mục 4](../../wireframe-ui-flow/ui-flow.md#4-luồng-rẽ-nhánh--ngoại-lệ)
 
 ## Bối cảnh

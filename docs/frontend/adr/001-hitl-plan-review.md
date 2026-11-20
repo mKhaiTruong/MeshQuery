@@ -1,6 +1,8 @@
 # ADR-001: HITL = người hỏi duyệt kế hoạch truy vấn trước khi chạy SQL
 
-- **Trạng thái:** Đã chốt (2026-11-16)
+> ⚠️ **Đã bị thay thế (2026-11-19) bởi [ADR-003](003-ticket-two-gates-analyst.md).** Giữ lại để biết lịch sử quyết định, **không** dùng để code.
+
+- **Trạng thái:** ~~Đã chốt (2026-11-16)~~ → **Superseded** bởi ADR-003
 - **Liên quan:** [ADR-002](002-rbac-precheck-before-plan-review.md), [ui-flow.md](../../wireframe-ui-flow/ui-flow.md), [architecture_diagram.md](../../architecture_diagram.md)
 
 ## Bối cảnh

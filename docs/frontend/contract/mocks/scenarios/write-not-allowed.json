@@ -1,0 +1,9 @@
+{
+  "id": "write-not-allowed",
+  "description": "Guardrail: yêu cầu ghi / xóa → ticket unsupported, error.code = write_not_allowed.",
+  "match": ["xoa", "delete", "update", "sua du lieu", "drop"],
+  "planner": {
+    "outcome": "unsupported",
+    "error": { "code": "write_not_allowed", "message": "Hệ thống chỉ hỗ trợ câu hỏi đọc dữ liệu, không ghi hay xóa." }
+  }
+}

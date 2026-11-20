@@ -1,21 +1,34 @@
-import type { User } from "./contract";
+import type { DemoUser } from "./contract";
 import usersJson from "./mock/data/users.json";
 
-export const DEMO_USERS = usersJson as User[];
-export const DEFAULT_USER_ID = "minh";
-const COOKIE = "demo_user";
+export const DEMO_USERS = usersJson as DemoUser[];
+const KEY = "demo_user";
 
-export function getDemoUserId(): string {
-  if (typeof document === "undefined") return DEFAULT_USER_ID;
+export function findUser(id: string | null | undefined): DemoUser | null {
+  return DEMO_USERS.find((u) => u.id === id) ?? null;
+}
+
+/** User hiện tại: sessionStorage (mỗi tab 1 user) → cookie (BFF đọc được). */
+export function getDemoUserId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const s = sessionStorage.getItem(KEY);
+    if (s) return s;
+  } catch {}
   const m = document.cookie.match(/(?:^|;\s*)demo_user=([^;]+)/);
-  const id = m ? decodeURIComponent(m[1]) : DEFAULT_USER_ID;
-  return DEMO_USERS.some((u) => u.id === id) ? id : DEFAULT_USER_ID;
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function setDemoUserId(id: string): void {
-  document.cookie = `${COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
+export function getDemoUser(): DemoUser | null {
+  return findUser(getDemoUserId());
 }
 
-export function getDemoUser(id = getDemoUserId()): User {
-  return DEMO_USERS.find((u) => u.id === id) ?? DEMO_USERS[0];
+export function setDemoUserId(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(KEY, id);
+    else sessionStorage.removeItem(KEY);
+  } catch {}
+  document.cookie = id
+    ? `${KEY}=${encodeURIComponent(id)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`
+    : `${KEY}=; path=/; max-age=0`;
 }

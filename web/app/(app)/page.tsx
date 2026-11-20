@@ -1,5 +1,4 @@
-import { ChatScreen } from "@/components/chat/ChatScreen";
-
-export default function HomePage() {
-  return <ChatScreen sessionId={null} />;
+/** "/" — RoleGuard redirect theo vai (manager → /tickets, analyst → /queue) hoặc hiện màn chọn user. */
+export default function Home() {
+  return null;
 }

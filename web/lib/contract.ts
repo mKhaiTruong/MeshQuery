@@ -1,291 +1,262 @@
 /**
- * MeshQuery AI — hợp đồng dữ liệu Frontend ↔ Backend (v0.1, 2026-11-16).
+ * MeshQuery AI — kiểu dữ liệu phía frontend (bản 19/11).
  *
- * - Nguồn chuẩn cho type phía frontend: copy file này vào `web/lib/contract.ts`.
- * - Backend (FastAPI/Pydantic) phải trả JSON đúng các shape dưới đây (snake_case).
- * - Mock trong ./mocks/*.json tuân theo đúng file này.
- * - Giải thích luồng: ../api-contract.md và ../state-machine.md.
+ * - Bản TypeScript của docs/api_contract.md (mục 3–5). Contract .md là NGUỒN CHUẨN:
+ *   lệch thì sửa file này theo contract, rồi `npm run sync:contract` để copy sang web/lib/contract.ts.
+ * - Backend (FastAPI/Pydantic) trả JSON snake_case đúng các shape dưới đây.
+ * - Mock trong ./mocks/*.json tuân theo file này.
+ * - Luồng và UI: ../state-machine.md, ../../wireframe-ui-flow/wireframe.md.
  */
 
-/* ───────────────────────── Domain & người dùng ───────────────────────── */
+/* ───────────────────────── Domain & người dùng (contract mục 1) ───────────────────────── */
 
-export type DomainId = "car_sales" | "ride_hailing";
+export type DomainId = "marketing" | "sales";
 
-export const DOMAINS: Record<DomainId, { label: string; engine: "mysql" | "postgres" }> = {
-  car_sales: { label: "Bán ô tô", engine: "mysql" },
-  ride_hailing: { label: "Dịch vụ gọi xe", engine: "postgres" },
+export const DOMAINS: Record<DomainId, { label: string; tables: string[] }> = {
+  marketing: { label: "Marketing", tables: ["marketing.ad_spend", "marketing.campaigns"] },
+  sales: { label: "Sales", tables: ["sales.orders", "sales.refunds", "sales.order_attribution"] },
 };
 
-export type Role = "business_manager" | "analyst" | "domain_owner";
+export type Role = "manager" | "analyst";
 
-export interface User {
-  id: string;
-  name: string;
-  initials: string;
-  role: Role;
-  role_label: string; // "Business Manager", "Data Analyst", "Domain Owner"
-  allowed_domains: DomainId[]; // được truy vấn (RBAC)
-  owned_domains: DomainId[]; // chỉ khác rỗng với domain_owner → hiện menu 07
+/** User giả lập (MOCK login). Chọn user = gửi header `X-Role` + `X-User`. Không có endpoint /me. */
+export interface DemoUser {
+  id: string; // = X-User: "mgr_01" | "ana_all" | "ana_mkt"
+  role: Role; // = X-Role
+  label: string; // "Manager", "Analyst · Marketing, Sales"
+  domains: DomainId[]; // domain được cấp (chỉ analyst; manager = [])
 }
 
-export interface DomainStatus {
-  domain: DomainId;
-  status: "ok" | "degraded" | "down";
-  checked_at: string; // ISO 8601
-  message?: string;
+/* ───────────────────────── Request (contract mục 4) ───────────────────────── */
+
+export type Grain = "week" | "month";
+export type Priority = "normal" | "high";
+
+export interface TicketCreate {
+  question: string; // 1–2000 ký tự
+  grain?: Grain; // mặc định "month"
+  period_hint?: string | null; // "2026-10" (month) | "2026-W43" (week)
+  priority?: Priority; // mặc định "normal"
 }
 
-/* ───────────────────────── Tiến trình (stepper) ───────────────────────── */
-
-export type StepId = "intent" | "catalog" | "plan" | "precheck" | "execute" | "merge" | "write";
-export type StepStatus = "pending" | "running" | "done" | "failed" | "skipped";
-
-export const STEPS: { id: StepId; label: string; phase: "before_approval" | "after_approval" }[] = [
-  { id: "intent", label: "Phân tích câu hỏi", phase: "before_approval" },
-  { id: "catalog", label: "Tra cứu danh mục dữ liệu", phase: "before_approval" },
-  { id: "plan", label: "Lập kế hoạch truy vấn", phase: "before_approval" },
-  { id: "precheck", label: "Kiểm tra quyền & ngân sách", phase: "before_approval" },
-  { id: "execute", label: "Chạy truy vấn", phase: "after_approval" },
-  { id: "merge", label: "Kiểm tra & ghép dữ liệu", phase: "after_approval" },
-  { id: "write", label: "Viết & đối chiếu câu trả lời", phase: "after_approval" },
-];
-
-/** ADR-002 (2b): số câu con được chạy. Dùng cho nhãn nút "Chỉ chạy phần được phép (1/2)". */
-export const runnableSubQueries = (plan: QueryPlan): SubQuery[] => plan.sub_queries.filter((q) => !q.blocked);
-
-export interface Step {
-  id: StepId;
-  status: StepStatus;
-  detail?: string; // vd "Tìm thấy 2 data product: car_sales.orders, ride_hailing.trips"
-  started_at?: string;
-  ended_at?: string;
+export interface ClarificationAnswer {
+  choice: string; // phải thuộc error.suggestions lần trước, sai → 422
 }
 
-/* ───────────────────────── Kế hoạch (02b) ───────────────────────── */
+export type DecisionAction = "approve" | "revise" | "reject";
 
-export interface Filter {
-  field: string; // "order_date"
-  op: "=" | "!=" | ">" | ">=" | "<" | "<=" | "in" | "between";
-  value: string | number | (string | number)[];
-  label: string; // hiển thị: "Quý II/2026 (01/04 – 30/06)"
+/** Gate 1 — POST /tickets/{id}/plan/decision */
+export interface PlanDecision {
+  action: DecisionAction;
+  revision: number; // = QueryPlan.revision hiện tại, sai → 409
+  confirmed_variants?: string[]; // bắt buộc khi plan awaiting_variant_approval + approve; đủ mọi query_id kind=variant, thiếu → 422
+  feedback?: string; // bắt buộc khi revise / reject
 }
 
-export interface MetricRef {
-  id: string; // "car_sales.revenue"
-  label: string; // "Doanh thu bán ô tô"
-  definition: string; // lấy từ semantic layer YAML
+/** Gate 2 — POST /tickets/{id}/report/decision */
+export interface ReportDecision {
+  action: DecisionAction;
+  revision: number; // revision của plan đã sinh DraftReport
+  feedback?: string; // bắt buộc khi revise / reject
+  edited_summary?: string; // sửa lời diễn giải; không sửa được số
 }
 
-export interface SubQuery {
-  id: string; // "sq1"
-  domain: DomainId;
-  description: string; // "Doanh thu bán ô tô theo tháng × khu vực"
-  metrics: MetricRef[];
-  filters: Filter[];
-  tables: string[]; // ["car_sales.orders", "car_sales.dealers"]
-  group_by: string[]; // ["month", "region_code"]
-  sql?: string; // OPTIONAL — chỉ có nếu backend sinh SQL trước HITL
-  read_only: true;
-  /**
-   * ADR-002 (2b): có nếu RBAC pre-check chặn câu con này. Câu con bị chặn KHÔNG được chạy khi Approve.
-   * Backend không gửi `sql`, và gửi `tables: []`, `filters: []` cho câu con bị chặn (không lộ chi tiết domain chưa được cấp).
-   */
-  blocked?: SubQueryBlock;
+/* ───────────────────────── Trạng thái (contract mục 3) ───────────────────────── */
+
+export type TicketStatus =
+  | "needs_clarification"
+  | "unsupported"
+  | "awaiting_plan_approval"
+  | "awaiting_report_review"
+  | "published"
+  | "rejected"
+  | "failed";
+
+export type PlanStatus =
+  | "awaiting_approval"
+  | "awaiting_variant_approval"
+  | "too_broad"
+  | "approved"
+  | "rejected"
+  | "superseded";
+
+/* ───────────────────────── Response (contract mục 5) ───────────────────────── */
+
+/** Response chung của /tickets* và 2 decision. Field theo quyền xem (contract mục 5). */
+export interface TicketView {
+  ticket: Ticket;
+  plan?: QueryPlan | null; // chỉ analyst (đủ quyền domain)
+  draft_report?: DraftReport | null; // chỉ analyst (đủ quyền), khi awaiting_report_review
+  published_report?: PublishedReport | null; // khi published
+  error?: ApiError | null;
 }
 
-export interface SubQueryBlock {
-  reason: "forbidden";
-  message: string; // "Bạn chưa được cấp quyền domain Bán ô tô"
-  audit_id: string; // bản ghi audit "bị từ chối" tạo lúc pre-check
-  owner: { domain: DomainId; name: string }; // Domain Owner để liên hệ
-}
-
-export interface Budget {
-  used: number; // số câu con SẼ CHẠY (không tính câu con bị chặn)
-  limit: number; // N
+export interface Ticket {
+  ticket_id: string; // uuid = LangGraph thread_id
+  created_by: string; // X-User của manager
+  question: string;
+  status: TicketStatus;
+  priority?: Priority; // ⚠ chưa có trong contract mục 5 › Ticket, cần A bổ sung để sắp hàng đợi (state-machine.md mục 5)
+  assigned_analyst?: string | null; // demo: null
+  feedback?: string | null; // chỉ khi status = rejected
+  created_at: string; // ISO-8601
+  updated_at: string;
 }
 
 export interface QueryPlan {
-  plan_id: string;
-  version: number; // 1 = bản đầu, mỗi lần Sửa +1 (tối đa 4)
-  sub_queries: SubQuery[];
-  // null nếu chỉ 1 domain. Nếu còn < 2 domain KHÔNG bị chặn thì join vẫn giữ theo plan gốc,
-  // nhưng UI hiện "Không ghép: chỉ còn 1 domain được phép" và backend không join.
-  join: { keys: ["month", "region_code"]; type: "full" | "inner" } | null;
-  budget: Budget;
-  feedback_applied?: string; // góp ý đã dùng để lập bản này
-  created_at: string;
+  status: PlanStatus;
+  revision: number; // ≥ 1, tăng mỗi lần revise
+  domains: DomainId[];
+  metrics: string[];
+  operations: Operation[];
+  params: PlanParams;
+  summary: string;
+  queries: PreparedQuery[]; // 1 phần tử / domain × kỳ
 }
 
-export const MAX_PLAN_EDITS = 3;
+export type Operation =
+  | { op: "aggregate"; args: { by: string[] } }
+  | { op: "join"; args: { on: string[]; how: "left" } }
+  | { op: "ratio"; args: { name: string; num: string; den: string } }
+  | { op: "flag_roas_gap"; args: Record<string, never> }
+  | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } };
 
-/* ───────────────────────── Kết quả (03) ───────────────────────── */
-
-export interface Column {
-  key: string;
-  label: string;
-  type: "string" | "number" | "date";
-  unit?: string; // "tỷ VND"
-  domain?: DomainId; // cột thuộc domain nào (để tô màu)
+export interface PlanParams {
+  grain: Grain;
+  period_start: string; // YYYY-MM-DD, nửa mở [start, end)
+  period_end: string;
+  compare_start?: string; // chỉ khi có compare_period
+  compare_end?: string;
+  channels?: string[] | null; // null = mọi kênh
+  attribution: "linear";
+  low_ratio?: number; // (0, 1], chỉ khi có flag_roas_gap; mặc định 0.7
+  currency: string; // "VND"
 }
 
-export type CellValue = string | number | null;
+export type QueryKind = "template" | "variant";
 
-export interface ResultTable {
-  columns: Column[];
-  rows: Record<string, CellValue>[];
+export interface PreparedQuery {
+  query_id: string; // "q_mkt_1"
+  domain: DomainId;
+  period: string; // "2026-10" | "2026-W43"
+  source: "postgres";
+  template_id: string;
+  template_version: number;
+  kind: QueryKind;
+  sql: string; // SQL cuối cùng sẽ chạy, Analyst xem được
+  diff_from_template: string | null; // unified diff, bắt buộc khi variant
+  variant_reason: string | null; // bắt buộc khi variant
+  est_cost: { rows_scanned: number };
 }
 
-export interface ChartSpec {
-  type: "bar" | "line";
-  x: string; // key cột trục X
-  series: { key: string; label: string; domain?: DomainId }[];
-  y_unit?: string;
+export interface DomainResult {
+  query_id: string;
+  domain: DomainId;
+  status: "ok" | "source_error";
+  columns: string[];
+  rows: unknown[][]; // rows[i][j] ứng với columns[j]
+  elapsed_ms: number;
+}
+
+export interface EvidenceRow {
+  period: string;
+  campaign_id: string;
+  campaign_name: string;
+  channel: string;
+  ad_spend: number;
+  attributed_revenue: number;
+  reconciled_revenue: number; // COALESCE 0 khi không có đơn
+  reported_roas: number | null; // null chỉ khi ad_spend = 0
+  reconciled_roas: number | null;
+  reported_high?: boolean; // chỉ khi plan có flag_roas_gap
+  reconciled_low?: boolean;
+  flagged?: boolean;
+  currency: string;
+}
+
+export interface Comparison {
+  campaign_id: string;
+  metric: string; // "reconciled_roas"
+  base_period: string;
+  target_period: string;
+  base_value: number | null;
+  target_value: number | null;
+  diff: number | null; // target − base, tính bằng code
+}
+
+export interface Threshold {
+  reported_roas_median: number;
+  low_ratio: number;
+  campaigns_with_spend: number;
+}
+
+export type CheckResult = "pass" | "fail";
+
+export interface EvidenceBundle {
+  plan_revision: number;
+  domain_results: DomainResult[];
+  rows: EvidenceRow[]; // [] khi grain_error
+  comparisons?: Comparison[];
+  thresholds?: Record<string, Threshold>; // key = period
+  checks: { grain: CheckResult; number: CheckResult | "skipped" };
+}
+
+export interface DraftReport {
+  report_id: string;
+  summary_text: string | null; // null khi checks.number = fail
+  evidence: EvidenceBundle;
 }
 
 export interface SourceRef {
   domain: DomainId;
-  table: string; // "car_sales.orders" → link /catalog?table=car_sales.orders
-  label: string;
+  tables: string[];
+  metric_definition: string;
+  template_id: string;
 }
 
-export interface ExecutedQuery {
-  sub_query_id: string;
-  domain: DomainId;
-  sql: string;
-  row_count: number;
-  duration_ms: number;
+export interface PublishedReport {
+  report_id: string;
+  summary_text: string;
+  rows: EvidenceRow[]; // đóng băng
+  comparisons?: Comparison[];
+  thresholds?: Record<string, Threshold>;
+  sources: SourceRef[]; // không có sql
+  approved_by: string;
+  published_at: string;
 }
 
-export interface Highlight {
-  label: string;
-  value: string; // đã format sẵn: "1.047,1 tỷ"
-  domain?: DomainId;
-}
+/* ───────────────────────── Lỗi (contract mục 5 › Error) ───────────────────────── */
 
-export interface Answer {
-  text: string; // markdown ngắn; mọi con số đã qua Number check
-  highlights: Highlight[];
-  chart?: ChartSpec;
-  table: ResultTable;
-  sources: SourceRef[];
-  metric_definitions: MetricRef[];
-  queries: ExecutedQuery[];
-  data_as_of: string; // thời điểm lấy dữ liệu
-  from_cache: boolean;
-  warnings?: string[]; // vd Data quality: "Khu vực DN chỉ có dữ liệu ở 1 domain"
-  skipped_domains?: DomainId[]; // ADR-002 (2b): domain bị pre-check chặn, đã bỏ qua khi chạy → banner ở 03
-}
+export type ErrorCode =
+  | "needs_clarification"
+  | "unsupported"
+  | "write_not_allowed"
+  | "forbidden"
+  | "too_broad"
+  | "source_error"
+  | "grain_error";
 
-/* ───────────────────────── Lỗi (04) ───────────────────────── */
-
-export interface Suggestion {
-  label: string; // text trên chip
-  prompt: string; // câu hỏi gửi đi khi bấm chip
-}
-
-export interface RawResult {
-  domain: DomainId;
-  table: ResultTable;
-  sql: string;
-  source: SourceRef;
-}
-
-export type TurnError =
-  | { kind: "unsafe_request"; message: string }
-  | { kind: "clarify"; message: string; options: Suggestion[] }
-  | { kind: "out_of_scope"; message: string; supported_domains: DomainId[]; suggestions: Suggestion[] }
-  | { kind: "too_broad"; message: string; budget: Budget; suggestions: Suggestion[] }
-  | {
-      kind: "forbidden";
-      message: string;
-      forbidden_domains: DomainId[];
-      audit_id: string;
-      owners: { domain: DomainId; name: string }[];
-    }
-  | { kind: "source_unavailable"; message: string; unavailable_domains: DomainId[]; partial_results: RawResult[] }
-  | { kind: "grain_check_failed"; message: string; attempts: number; raw_results: RawResult[] }
-  | { kind: "number_check_failed"; message: string; raw_results: RawResult[] }
-  | { kind: "internal"; message: string; trace_id?: string };
-
-export type ErrorKind = TurnError["kind"];
-
-/* ───────────────────────── Lượt hỏi & hội thoại ───────────────────────── */
-
-export type TurnStatus = "processing" | "awaiting_approval" | "running" | "done" | "cancelled" | "error";
-
-export interface Turn {
-  turn_id: string;
-  session_id: string;
-  question: string;
-  domains: DomainId[]; // domain user chọn ở dropdown (đã quy đổi "Tất cả")
-  status: TurnStatus;
-  steps: Step[]; // luôn đủ 7 phần tử, đúng thứ tự STEPS
-  plan?: QueryPlan; // có từ awaiting_approval trở đi (nếu đã lập được)
-  decision?: { action: PlanAction; feedback?: string; at: string }; // quyết định cuối cùng
-  edits_used: number; // 0..MAX_PLAN_EDITS
-  answer?: Answer; // status = done
-  error?: TurnError; // status = error
-  feedback?: { rating: "up" | "down"; comment?: string };
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Conversation {
-  session_id: string;
-  title: string;
-  turns: Turn[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ConversationSummary {
-  session_id: string;
-  title: string;
-  last_status: TurnStatus; // "awaiting_approval" → badge "Chờ duyệt" ở sidebar
-  updated_at: string;
-}
-
-/* ───────────────────────── Request / Response ───────────────────────── */
-
-export interface ChatRequest {
-  message: string; // 1..5000 ký tự
-  session_id?: string; // bỏ trống → backend tạo session mới
-  domains: DomainId[];
-}
-
-export type PlanAction = "approve" | "edit" | "reject";
-
-export interface ResumeRequest {
-  session_id: string;
-  turn_id: string;
-  plan_id: string;
-  plan_version: number; // chống duyệt nhầm bản cũ → 409 plan_stale
-  action: PlanAction;
-  feedback?: string; // bắt buộc khi action = "edit", ≤ 500 ký tự
-}
-
-export interface FeedbackRequest {
-  rating: "up" | "down";
-  comment?: string;
-}
-
-/** Response của POST /chat và POST /chat/resume (chế độ không stream) = snapshot Turn. */
-export type ChatResponse = Turn;
-
-/** Sự kiện SSE (chế độ stream). Luồng luôn kết thúc bằng 1 sự kiện "turn". */
-export type AgentEvent =
-  | { type: "step"; turn_id: string; step: Step }
-  | { type: "turn"; turn: Turn };
-
-export type ApiErrorCode =
-  | "plan_stale" // 409 — plan_id/version không khớp hoặc state đã mất
-  | "turn_not_awaiting" // 409 — resume khi turn không ở awaiting_approval
-  | "edit_limit_reached" // 422 — quá MAX_PLAN_EDITS
-  | "validation" // 422
-  | "unauthorized" // 401
-  | "internal"; // 500
-
+/** `Error` trong contract (đổi tên để không trùng `Error` của JS). Vừa nằm trong TicketView.error, vừa là body HTTP 403. */
 export interface ApiError {
-  error: { code: ApiErrorCode; message: string };
+  code: ErrorCode | string; // string: FastAPI có thể trả mã khác cho 401/404/409/422/500
+  message: string; // tiếng Việt, hiện thẳng lên UI
+  suggestions?: string[]; // needs_clarification, too_broad
+  denied_domains?: DomainId[]; // chỉ forbidden (HTTP 403)
 }
+
+export interface HealthResponse {
+  status: "ok";
+}
+
+/* ───────────────────────── Hằng số dùng chung ───────────────────────── */
+
+export const QUESTION_MAX = 2000;
+export const DEFAULT_GRAIN: Grain = "month";
+export const DEFAULT_LOW_RATIO = 0.7;
+
+/** Màn Analyst mở theo Ticket.status (ui-flow mục 1). */
+export const GATE_BY_STATUS: Partial<Record<TicketStatus, "A1" | "A2">> = {
+  awaiting_plan_approval: "A1",
+  failed: "A1",
+  awaiting_report_review: "A2",
+};
