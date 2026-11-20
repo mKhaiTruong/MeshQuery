@@ -36,16 +36,16 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "sqlite:///./data/app.db"
-    car_db_host: str = "127.0.0.1"
-    car_db_port: int = Field(default=3307, ge=1, le=65535)
-    car_db_name: str = "cars"
-    car_db_reader_user: str = "cars_reader"
-    car_db_reader_password: str = ""
-    ride_db_host: str = "127.0.0.1"
-    ride_db_port: int = Field(default=5433, ge=1, le=65535)
-    ride_db_name: str = "rides"
-    ride_db_reader_user: str = "rides_reader"
-    ride_db_reader_password: str = ""
+    marketing_db_host: str = "127.0.0.1"
+    marketing_db_port: int = Field(default=5433, ge=1, le=65535)
+    marketing_db_name: str = "marketing"
+    marketing_db_reader_user: str = "marketing_reader"
+    marketing_db_reader_password: str = ""
+    sales_db_host: str = "127.0.0.1"
+    sales_db_port: int = Field(default=5434, ge=1, le=65535)
+    sales_db_name: str = "sales"
+    sales_db_reader_user: str = "sales_reader"
+    sales_db_reader_password: str = ""
     db_query_timeout_seconds: int = Field(default=10, ge=1, le=300)
     db_max_rows: int = Field(default=1000, ge=1, le=10000)
 

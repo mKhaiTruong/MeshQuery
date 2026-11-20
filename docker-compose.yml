@@ -9,10 +9,14 @@ services:
       - .env
       - .env.db
     environment:
-      CAR_DB_HOST: mysql
-      CAR_DB_PORT: 3306
-      RIDE_DB_HOST: postgres
-      RIDE_DB_PORT: 5432
+      MARKETING_DB_HOST: marketing_db
+      MARKETING_DB_PORT: 5432
+      MARKETING_DB_READER_USER: ${MARKETING_DB_READER_USER:?Set MARKETING_DB_READER_USER in .env.db}
+      MARKETING_DB_READER_PASSWORD: ${MARKETING_DB_READER_PASSWORD:?Set MARKETING_DB_READER_PASSWORD in .env.db}
+      SALES_DB_HOST: sales_db
+      SALES_DB_PORT: 5432
+      SALES_DB_READER_USER: ${SALES_DB_READER_USER:?Set SALES_DB_READER_USER in .env.db}
+      SALES_DB_READER_PASSWORD: ${SALES_DB_READER_PASSWORD:?Set SALES_DB_READER_PASSWORD in .env.db}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
@@ -22,41 +26,49 @@ services:
       timeout: 10s
       retries: 3
     depends_on:
-      mysql:
+      marketing_db:
         condition: service_healthy
-      postgres:
+      sales_db:
         condition: service_healthy
 
-  mysql:
-    image: mysql:8.4
-    env_file:
-      - .env.db
+  marketing_db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: marketing
+      POSTGRES_USER: marketing_loader
+      POSTGRES_PASSWORD: ${MARKETING_DB_PASSWORD:?Set MARKETING_DB_PASSWORD in .env.db}
+      MARKETING_DB_READER_USER: ${MARKETING_DB_READER_USER:?Set MARKETING_DB_READER_USER in .env.db}
+      MARKETING_DB_READER_PASSWORD: ${MARKETING_DB_READER_PASSWORD:?Set MARKETING_DB_READER_PASSWORD in .env.db}
     ports:
-      - "127.0.0.1:3307:3306"
+      - "127.0.0.1:5433:5432"
     volumes:
-      - mysql_cars_data:/var/lib/mysql
-      - ./db/mysql/init:/docker-entrypoint-initdb.d:ro
+      - marketing_data_v2:/var/lib/postgresql/data
+      - ./db/marketing/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "pg_isready -U marketing_loader -d marketing"]
       interval: 5s
       timeout: 5s
       retries: 20
 
-  postgres:
+  sales_db:
     image: postgres:16
-    env_file:
-      - .env.db
+    environment:
+      POSTGRES_DB: sales
+      POSTGRES_USER: sales_loader
+      POSTGRES_PASSWORD: ${SALES_DB_PASSWORD:?Set SALES_DB_PASSWORD in .env.db}
+      SALES_DB_READER_USER: ${SALES_DB_READER_USER:?Set SALES_DB_READER_USER in .env.db}
+      SALES_DB_READER_PASSWORD: ${SALES_DB_READER_PASSWORD:?Set SALES_DB_READER_PASSWORD in .env.db}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
-      - postgres_rides_data:/var/lib/postgresql/data
-      - ./db/postgres/init:/docker-entrypoint-initdb.d:ro
+      - sales_data_v2:/var/lib/postgresql/data
+      - ./db/sales/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -U sales_loader -d sales"]
       interval: 5s
       timeout: 5s
       retries: 20
 
 volumes:
-  mysql_cars_data:
-  postgres_rides_data:
+  marketing_data_v2:
+  sales_data_v2:

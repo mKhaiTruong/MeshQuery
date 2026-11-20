@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.config import Settings, get_settings
 
 Domain = str
-SUPPORTED_DOMAINS = ("car_sales", "ride_hailing")
+SUPPORTED_DOMAINS = ("marketing", "sales")
 
 
 class ConnectorError(RuntimeError):
@@ -66,45 +66,25 @@ def _select_statement(sql: str) -> str:
 
 def _engine_for(domain: Domain, settings: Settings) -> Engine:
     timeout = settings.db_query_timeout_seconds
-    if domain == "car_sales":
-        url = URL.create(
-            "mysql+pymysql",
-            username=settings.car_db_reader_user,
-            password=settings.car_db_reader_password,
-            host=settings.car_db_host,
-            port=settings.car_db_port,
-            database=settings.car_db_name,
-        )
-        return create_engine(
-            url,
-            pool_pre_ping=True,
-            connect_args={
-                "connect_timeout": timeout,
-                "read_timeout": timeout,
-                "write_timeout": timeout,
-            },
-        )
-    if domain == "ride_hailing":
-        url = URL.create(
-            "postgresql+psycopg2",
-            username=settings.ride_db_reader_user,
-            password=settings.ride_db_reader_password,
-            host=settings.ride_db_host,
-            port=settings.ride_db_port,
-            database=settings.ride_db_name,
-        )
-        return create_engine(
-            url,
-            pool_pre_ping=True,
-            connect_args={
-                "connect_timeout": timeout,
-                "options": (
-                    f"-c statement_timeout={timeout * 1000} "
-                    "-c default_transaction_read_only=on"
-                ),
-            },
-        )
-    raise UnsupportedDomainError(f"Unsupported domain: {domain}")
+    if domain not in SUPPORTED_DOMAINS:
+        raise UnsupportedDomainError(f"Unsupported domain: {domain}")
+    prefix = "marketing_db" if domain == "marketing" else "sales_db"
+    url = URL.create(
+        "postgresql+psycopg2",
+        username=getattr(settings, f"{prefix}_reader_user"),
+        password=getattr(settings, f"{prefix}_reader_password"),
+        host=getattr(settings, f"{prefix}_host"),
+        port=getattr(settings, f"{prefix}_port"),
+        database=getattr(settings, f"{prefix}_name"),
+    )
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={
+            "connect_timeout": timeout,
+            "options": f"-c statement_timeout={timeout * 1000} -c default_transaction_read_only=on",
+        },
+    )
 
 
 class ConnectorRegistry:
@@ -136,10 +116,6 @@ class ConnectorRegistry:
         started = perf_counter()
         try:
             with self.engine(domain).connect() as connection:
-                if domain == "car_sales":
-                    connection.exec_driver_sql(
-                        f"SET SESSION MAX_EXECUTION_TIME={self.settings.db_query_timeout_seconds * 1000}"
-                    )
                 result = connection.execute(text(statement), dict(params or {}))
                 columns = list(result.keys())
                 rows = [dict(row) for row in result.mappings().fetchmany(row_limit + 1)]

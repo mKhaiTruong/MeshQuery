@@ -1,98 +1,46 @@
-# Two demo databases
+# DATA-08 UC03 databases (MVP1)
 
-The car sales product runs in MySQL (`cars.car_sales`), and the ride hailing
-product runs in PostgreSQL (`rides.ride_trips`). Both contain synthetic seed
-data for September and October 2026 in HN and HCM. The semantic definitions
-are in `catalog/data_products.yaml`.
+Marketing and Sales are separate PostgreSQL 16 databases. Their schema and
+deterministic seed are in `db/marketing/init` and `db/sales/init`. Both use VND.
+See [data decisions](data_decisions.md), the two
+[data product contracts](../catalog/data_products.yaml), and the
+[template manifest](../catalog/template_manifest.yaml).
 
-These are demo assumptions awaiting team B's review: both domains use VND,
-business timestamps are in Asia/Ho_Chi_Minh, and only `COMPLETED` rows count.
-Cancelled rows are excluded. Tax and refunds on completed records are not
-modeled in this small seed. The seed is illustrative, not real business data.
+## Start locally
 
-## Start
-
-Docker Desktop must be running. `.env.db` is a local, ignored file containing
-demo database credentials. On a new clone, copy `.env.db.example` to `.env.db`
-and replace the passwords before starting the services.
-
-From the repository root in PowerShell:
+Copy `.env.db.example` to the ignored `.env.db` and replace all four password
+placeholders. If `.env.db` already exists from the old Car/Ride demo, add the
+new `MARKETING_DB_*` and `SALES_DB_*` variables; do not commit credentials.
+The source `.env` can remain for the app. In PowerShell:
 
 ```powershell
-docker compose up -d mysql postgres
-docker compose ps
-```
-
-The SQL files under `db/mysql/init` and `db/postgres/init` run automatically
-only when their respective Docker volumes are empty. The database contents
-live in Docker named volumes, outside Git. Do not run `docker compose down -v`
-unless you intentionally want to remove those volumes and reseed.
-
-## Inspect the data
-
-```powershell
-docker compose exec mysql mysql -u cars_loader -p cars
-```
-
-At the password prompt, use `MYSQL_PASSWORD` from your local `.env.db`. Then:
-
-```sql
-SHOW TABLES;
-SELECT COUNT(*) AS rows_total FROM car_sales;
-SELECT * FROM car_sales ORDER BY sale_id LIMIT 5;
-```
-
-Use `exit` to leave MySQL.
-
-```powershell
-docker compose exec postgres psql -U rides_loader -d rides
-```
-
-Then:
-
-```sql
-\dt
-SELECT COUNT(*) AS rows_total FROM ride_trips;
-SELECT * FROM ride_trips ORDER BY trip_id LIMIT 5;
-```
-
-Use `\q` to leave PostgreSQL. Both tables should have 8 rows. The MySQL
-service is also available to desktop clients at `localhost:3307`, and
-PostgreSQL at `localhost:5433`.
-
-## Seed cross-check
-
-Only `COMPLETED` rows count. The expected monthly totals are:
-
-| Month | Region | Valid car sales | Car revenue (VND) | Completed rides | Ride revenue (VND) |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 2026-09 | HCM | 1 | 700,000,000 | 1 | 120,000 |
-| 2026-09 | HN | 2 | 1,100,000,000 | 2 | 250,000 |
-| 2026-10 | HCM | 2 | 1,400,000,000 | 1 | 140,000 |
-| 2026-10 | HN | 1 | 550,000,000 | 2 | 300,000 |
-
-These are separate per-domain aggregates. The later aggregator should join
-them on `(month, region_code)` and report missing pairs explicitly.
-
-The loader accounts are only for initialization and manual inspection. The
-application connector uses the separate read-only accounts described below.
-
-## Read-only connector accounts
-
-The init scripts create `cars_reader` and `rides_reader` from credentials in
-the ignored `.env.db`. These accounts have `SELECT` access only. For an existing
-Docker volume, recreate the containers and apply the scripts once; do not remove
-the volumes unless you intend to reseed all data.
-
-Connector settings are read from `.env` and `.env.db`. Local Python uses ports
-3307/5433; the Compose backend overrides the hosts and ports to `mysql:3306` and
-`postgres:5432`.
-
-Run all three golden cases (six source queries) from the repository root:
-
-```powershell
+docker compose --env-file .env.db up -d marketing_db sales_db
+docker compose --env-file .env.db ps
 .\.venv\Scripts\python.exe scripts\run_golden_sql.py
 ```
 
-The command must report Q1, Q2 and Q3 as `PASS`. Add `--json` to print the full
-per-source results, joined results, Q3 changes and query timings.
+Local connector ports are `localhost:5433` (Marketing) and `localhost:5434`
+(Sales); inside Compose they are `marketing_db:5432` and `sales_db:5432`.
+Each database gets its own read-only role. `docker compose up` without service
+names also starts the backend if its `.env` is configured.
+
+PostgreSQL init scripts run only on new volumes. The v2 Compose names are
+`marketing_data_v2` and `sales_data_v2`; the old Car/Ride volumes are not
+removed automatically. Never use `docker compose down -v` unless you intend
+to delete all attached database data.
+
+## Acceptance evidence
+
+- `docker compose ... ps`: both DB health checks pass.
+- `scripts/run_golden_sql.py`: UC03 domain totals and Marketing-left-join
+  expectations pass against real DBs. `--json` shows rows and query timings.
+- Both reader users can `SELECT` their own tables and cannot `INSERT` or
+  `UPDATE`. Use the connection settings from `.env.db` for a manual role check.
+- The seed has six campaign dimension rows, four October spend campaigns,
+  two multi-touch orders (`o2`, `o8`), one cancelled order, two qualifying
+  refunds on `o4`, a late refund to exclude, a Sales-only organic campaign,
+  and a Marketing campaign without completed orders.
+
+For Demo 1 (21/11), these are two real `DomainResult` sources. Planner,
+Selector, API routing, reconciliation, and Gate approvals are owned by other
+tasks/milestones; this data package does not claim those are integrated.

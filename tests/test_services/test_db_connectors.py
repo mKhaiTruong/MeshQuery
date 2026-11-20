@@ -11,10 +11,10 @@ from src.services.db_connectors import (
 @pytest.mark.parametrize(
     "sql",
     [
-        "INSERT INTO car_sales VALUES ('x', NOW(), 'HN', 'COMPLETED', 1)",
-        "UPDATE car_sales SET net_amount = 0",
-        "DELETE FROM car_sales",
-        "DROP TABLE car_sales",
+        "INSERT INTO orders VALUES ('x', NOW(), 'completed', 1, 0)",
+        "UPDATE orders SET gross_amount = 0",
+        "DELETE FROM orders",
+        "DROP TABLE orders",
         "SELECT 1; SELECT 2",
     ],
 )
@@ -31,3 +31,14 @@ def test_connector_rejects_unknown_domain_before_connecting():
     with ConnectorRegistry() as connectors:
         with pytest.raises(UnsupportedDomainError):
             connectors.engine("unknown")
+
+
+def test_connector_routes_both_products_to_postgres():
+    from src.config import Settings
+
+    settings = Settings(_env_file=None, marketing_db_reader_password="unused", sales_db_reader_password="unused")
+    with ConnectorRegistry(settings) as connectors:
+        assert connectors.engine("marketing").url.drivername == "postgresql+psycopg2"
+        assert connectors.engine("sales").url.drivername == "postgresql+psycopg2"
+        assert connectors.engine("marketing").url.database == "marketing"
+        assert connectors.engine("sales").url.database == "sales"
