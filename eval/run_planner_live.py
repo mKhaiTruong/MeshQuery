@@ -21,6 +21,7 @@ async def run_case(uc_id: str, ticket: PlannerTicket) -> dict:
         "domains": [],
         "metrics": [],
         "filters": None,
+        "suggestions": [],
         "status": None,
         "llm_attempts": 0,
         "validation": "not_run",
@@ -38,7 +39,7 @@ async def run_case(uc_id: str, ticket: PlannerTicket) -> dict:
             validation_errors=list(exc.validation_errors),
         )
     else:
-        record.update(run.analysis.model_dump(mode="json", exclude={"suggestions"}))
+        record.update(run.analysis.model_dump(mode="json"))
         record.update(
             llm_attempts=run.attempts,
             validation="passed",
