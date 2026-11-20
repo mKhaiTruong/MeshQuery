@@ -6,10 +6,15 @@ một Pydantic schema ở đây; sai schema → exception tường minh, không 
 silent fallback.
 """
 
-from typing import Literal
+import re
+from datetime import date
+from enum import StrEnum
+from typing import Any, Literal, Self
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from src.agents.query_registry import METRIC_REGISTRY, Domain
 
 
 class ChatRequest(BaseModel):
@@ -86,3 +91,171 @@ class AgentAnswer(BaseModel):
         if self.verdict == "supported" and self.confidence < 0.6:
             return False
         return True
+
+
+class QueryPlanStatus(StrEnum):
+    AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_VARIANT_APPROVAL = "awaiting_variant_approval"
+    TOO_BROAD = "too_broad"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SUPERSEDED = "superseded"
+
+
+class OperationType(StrEnum):
+    AGGREGATE = "aggregate"
+    JOIN = "join"
+    RATIO = "ratio"
+    FLAG_ROAS_GAP = "flag_roas_gap"
+    COMPARE_PERIOD = "compare_period"
+
+
+class Operation(BaseModel):
+    op: OperationType
+    args: dict[str, Any]
+
+
+class PlanParams(BaseModel):
+    grain: Literal["week", "month"] = "month"
+    period_start: date
+    period_end: date
+    compare_start: date | None = None
+    compare_end: date | None = None
+    channels: list[str] | None = None
+    attribution: Literal["linear"]
+    low_ratio: float | None = Field(default=None, gt=0, le=1)
+    currency: str
+
+    @field_validator("period_start", "period_end", "compare_start", "compare_end", mode="before")
+    @classmethod
+    def _check_date_format(cls, value: Any) -> Any:
+        if value is not None and type(value) is not date:
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                raise ValueError("Expected a date in YYYY-MM-DD format")
+        return value
+
+    @model_validator(mode="after")
+    def _check_ranges(self) -> Self:
+        if self.period_start >= self.period_end:
+            raise ValueError("period_start must precede period_end")
+        if (self.compare_start is None) != (self.compare_end is None):
+            raise ValueError("compare_start and compare_end must be provided together")
+        if self.compare_start is not None and self.compare_end is not None:
+            if self.compare_start >= self.compare_end:
+                raise ValueError("compare_start must precede compare_end")
+        return self
+
+
+class QueryKind(StrEnum):
+    TEMPLATE = "template"
+    VARIANT = "variant"
+
+
+class QueryCost(BaseModel):
+    rows_scanned: int = Field(strict=True, ge=0)
+
+
+class PreparedQuery(BaseModel):
+    query_id: str
+    domain: Domain
+    period: str = Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2]|W(0[1-9]|[1-4][0-9]|5[0-3]))$")
+    source: Literal["postgres"]
+    template_id: str
+    template_version: int = Field(strict=True)
+    kind: QueryKind
+    sql: str
+    diff_from_template: str | None = None
+    variant_reason: str | None = None
+    est_cost: QueryCost
+
+    @model_validator(mode="after")
+    def _check_variant_metadata(self) -> Self:
+        if self.kind == QueryKind.VARIANT:
+            if not (self.diff_from_template and self.variant_reason):
+                raise ValueError("Variants require diff_from_template and variant_reason")
+        elif self.diff_from_template is not None or self.variant_reason is not None:
+            raise ValueError("Template queries require null variant metadata")
+        return self
+
+
+class QueryPlan(BaseModel):
+    status: QueryPlanStatus
+    revision: int = Field(strict=True, ge=1)
+    domains: list[Domain] = Field(min_length=1)
+    metrics: list[str]
+    operations: list[Operation]
+    params: PlanParams
+    summary: str
+    queries: list[PreparedQuery]
+
+    @model_validator(mode="after")
+    def _check_metrics(self) -> Self:
+        for metric in self.metrics:
+            definition = METRIC_REGISTRY.get(metric)
+            if definition is None:
+                raise ValueError(f"Unknown metric: {metric}")
+            missing = definition.domains.difference(self.domains)
+            if missing:
+                raise ValueError(f"{metric} requires domain(s): {', '.join(sorted(missing))}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_queries_and_params(self) -> Self:
+        operations = {operation.op for operation in self.operations}
+        comparing = OperationType.COMPARE_PERIOD in operations
+        if comparing != (self.params.compare_start is not None):
+            raise ValueError("Comparison dates are required only for compare_period")
+
+        flagging = OperationType.FLAG_ROAS_GAP in operations
+        if not flagging and self.params.low_ratio is not None:
+            raise ValueError("low_ratio requires flag_roas_gap")
+        if flagging and self.params.low_ratio is None:
+            self.params = self.params.model_copy(update={"low_ratio": 0.7})
+
+        query_pairs = {(query.domain, query.period) for query in self.queries}
+        periods = {period for _, period in query_pairs}
+        expected_pairs = {(domain, period) for domain in self.domains for period in periods}
+        if (
+            len(periods) != (2 if comparing else 1)
+            or query_pairs != expected_pairs
+            or len(query_pairs) != len(self.queries)
+        ):
+            raise ValueError("Expected one query per domain and period")
+        if any(("-W" in period) != (self.params.grain == "week") for period in periods):
+            raise ValueError("Query periods must match the plan grain")
+
+        has_variant = any(query.kind == QueryKind.VARIANT for query in self.queries)
+        if self.status == QueryPlanStatus.AWAITING_APPROVAL and has_variant:
+            raise ValueError("awaiting_approval requires template queries")
+        if self.status == QueryPlanStatus.AWAITING_VARIANT_APPROVAL and not has_variant:
+            raise ValueError("awaiting_variant_approval requires a variant query")
+        return self
+
+
+class PlannerStatus(StrEnum):
+    READY = "ready"
+    NEEDS_CLARIFICATION = "needs_clarification"
+    UNSUPPORTED = "unsupported"
+
+
+class PlannerOutcome(BaseModel):
+    """Internal B01 result. The API exposes QueryPlan and Ticket separately."""
+
+    status: PlannerStatus
+    plan: QueryPlan | None = None
+    suggestions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_outcome(self) -> Self:
+        if self.status == PlannerStatus.READY:
+            if self.plan is None or self.plan.status not in {
+                QueryPlanStatus.AWAITING_APPROVAL,
+                QueryPlanStatus.AWAITING_VARIANT_APPROVAL,
+            }:
+                raise ValueError("ready requires a plan awaiting approval")
+        elif self.plan is not None:
+            raise ValueError("Only ready outcomes carry a query plan")
+
+        if bool(self.suggestions) != (self.status == PlannerStatus.NEEDS_CLARIFICATION):
+            raise ValueError("Suggestions are required only for needs_clarification")
+        return self
