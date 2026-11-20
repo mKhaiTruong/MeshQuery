@@ -1,10 +1,36 @@
 # API Contract — MeshQuery AI (demo 21/11)
 
-> **Draft — contract-first.** Mục 8: #1, #2 đã chốt 17/11, còn #3 (tên metric).
-> Owner: A (FastAPI). Cập nhật: 2026-11-17.
-> Nguồn bám: [architecture_diagram.md › Phạm vi demo 21/11](architecture_diagram.md#phạm-vi-demo-2111)
-> · [ui-flow.md](wireframe-ui-flow/ui-flow.md) (màn 02b + bảng trạng thái màn 04).
+> **Draft — contract-first.** Đổi hướng 19/11: domain **Marketing + Sales (ROAS)**, flow **Ticket → 2 cổng duyệt của Analyst**.
+> Owner: A (FastAPI). Cập nhật: 2026-11-19, theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
+> 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
+> Chưa đồng bộ code: `src/models/schemas.py`, `src/api/routes.py` vẫn theo bản 17/11 (`/query`, `/decision`).
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
+
+---
+
+## 0. Flow tổng quát
+
+```
+Manager ──POST /tickets──▶ Ticket
+                            │  Planner chọn SQL mẫu đã duyệt trong ngân hàng SQL (+ điền params)
+                            ▼
+                         QueryPlan ──(1 PreparedQuery / domain; syntax + EXPLAIN chạy trước Gate 1)
+                            │  vào hàng đợi Analyst
+              ┌─────────────┴─────────────┐
+              │ Gate 1 — Analyst duyệt    │  RBAC theo X-User khi mở plan / quyết định
+              │                           │  xem Plan + SQL; biến thể (LLM chỉnh SQL mẫu) bắt buộc duyệt
+              └─────────────┬─────────────┘
+                            ▼ approve → chạy
+                  DomainResult (1 / domain) ──▶ EvidenceBundle (join period × campaign_id + tính reported / reconciled ROAS
+                                                                + đánh cờ bằng code + check)
+                            ▼
+                       DraftReport
+              ┌─────────────┴─────────────┐
+              │ Gate 2 — Analyst duyệt    │  xem số liệu + lời diễn giải
+              └─────────────┬─────────────┘
+                            ▼ approve
+                     PublishedReport ──▶ Manager đọc
+```
 
 ---
 
@@ -12,23 +38,32 @@
 
 | # | Quyết định | Ghi chú |
 |---|------------|---------|
-| 1 | Demo dùng **REST đồng bộ** | Diagram ghi `REST + SSE` là target → SSE (stream tiến trình ①–⑥) để **sau demo** |
-| 2 | Auth demo = header `X-Role: user \| domain_owner` | **MOCK login**, không có token/user thật. Thiếu header hoặc giá trị khác → `401` |
-| 3 | Prefix mọi endpoint: `/api/v1` | Khớp `app.include_router(router, prefix="/api/v1")` trong `src/main.py` |
-| 4 | Không có field tổng / tỷ trọng liên domain | Khác thuế / định nghĩa doanh thu (`net_amount` vs `fare_amount`), có thể khác đơn vị tiền → tiền có `currency` riêng từng domain |
-| 5 | 2 user mock cho role `user`, chọn bằng header `X-User` (bảng dưới) | Bắt buộc khi `X-Role: user`; thiếu hoặc sai → `401`. Cũng là **MOCK** |
-| 6 | `domain_owner` gọi `POST /query` / `/decision` → `403` | Demo: Owner chỉ xem catalog. **Sau demo** (có login thật, 1 người nhiều role / quyền domain) mới tính cho Owner hỏi |
-| 7 | Thêm `Result.raw_by_domain?: {<domain>: {columns, rows}}` | Bảng thô **riêng từng domain** (không join), dùng cho `grain_error` và `raw_only` |
-| 8 | Thêm status `too_broad` (màn 04 "Câu hỏi quá rộng") | Số câu con vượt query budget hoặc `EXPLAIN` vượt ngưỡng; có `error.suggestions`. Trả ở **`POST /query`** (có `plan`, chưa chạy query nào), không chờ Approve. Demo Q1–Q3 hiếm khi xảy ra, có để contract khớp UI |
-| 9 | Validator (syntax → RBAC → `EXPLAIN`) chạy **trước HITL** | Chốt 17/11 (xem [architecture_diagram.md › mục 9, I](architecture_diagram.md#9-câu-hỏi-mở--đề-xuất-chờ-nhóm-chốt)). `forbidden` / `too_broad` trả ngay ở `POST /query`; 02b có SQL thật + `est_cost` |
+| 1 | Demo dùng **REST đồng bộ** | SSE để **sau demo** (giữ từ 17/11) |
+| 2 | Domain demo: **`marketing`** (chi phí quảng cáo) + **`sales`** (doanh thu), **cả 2 đều Postgres** | Thay `car_sales` / `ride_hailing`. Câu demo chính (**UC03**, plan v2.2): *"Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"* (#18) |
+| 3 | Đầu vào là **Ticket** do Manager gửi, không phải chat tự do | Thay `POST /query`. Manager không thấy plan / SQL, chỉ thấy trạng thái ticket + `PublishedReport` |
+| 4 | Planner **chọn SQL mẫu đã duyệt** trong ngân hàng SQL (`template_id` + version), chỉ điền `params` | Không sinh SQL tự do. LLM chỉ được chỉnh từ mẫu → thành **biến thể** (#6) |
+| 5 | **Analyst được xem SQL** ở Gate 1 | **Bỏ** quyết định 17/11 "duyệt plan bằng lời, không có `sql`". Lý do: Analyst là người dùng tool chính (bottleneck), cần thấy SQL để duyệt nhanh và chịu trách nhiệm |
+| 6 | `QueryPlan.status` có trạng thái riêng cho **biến thể**: `awaiting_variant_approval` | Biến thể = LLM đổi **cấu trúc** SQL mẫu vì mẫu không có tham số cho yêu cầu đó (vd thêm ngưỡng giá trị đơn `>= 500000`, mục 6.2). **Biến thể là scope MVP3** (plan v2.2): contract giữ sẵn `kind`, status, `confirmed_variants` để không đổi schema về sau. **Không** phải biến thể (`kind = template`): chỉ điền tham số của mẫu (`grain`, `period_*`, `channels`), hoặc việc code làm được (vd `compare_period`: chạy mẫu cho từng kỳ rồi code so sánh). **Bắt buộc** Analyst duyệt từng biến thể, UI hiện `diff_from_template`; không được duyệt hàng loạt |
+| 7 | **2 cổng duyệt**, đều do Analyst: Gate 1 (Plan + SQL, trước khi chạy) · Gate 2 (kết quả, trước khi publish) | Không qua Gate 2 thì Manager không thấy số liệu |
+| 8 | Validator **syntax/AST → `EXPLAIN`** chạy **trước Gate 1** (lúc tạo ticket) | Analyst chỉ thấy SQL đã hợp lệ + `est_cost`. **RBAC không chạy ở bước này**: lúc tạo ticket chưa biết Analyst nào sẽ mở (#15) |
+| 9 | **`reconciled_roas` là chỉ số liên domain duy nhất được phép**, tính bằng **code** (DuckDB aggregator), không phải LLM | Thay quyết định 17/11 "không có field tổng liên domain". `reported_roas` chỉ dùng số của Marketing nên không phải liên domain. Điều kiện: 2 domain cùng `currency`, cùng grain `period × campaign_id` (#16); lệch → `grain_error` |
+| 10 | `QueryPlan.revision` tăng mỗi lần Planner sửa plan; mọi decision phải gửi kèm `revision` | Lệch `revision` (Analyst duyệt bản cũ) → `409` |
+| 11 | Auth demo = header `X-Role: manager \| analyst` + `X-User` | **MOCK login**. Thiếu / sai → `401` |
+| 12 | Prefix: `/api/v1` cho mọi endpoint, **trừ** `GET /health` (ở root) | Khớp `src/main.py`: `include_router(..., prefix="/api/v1")` và `@app.get("/health")` |
+| 13 | Ticket mơ hồ (`needs_clarification`) → **hỏi lại Manager**, kèm danh sách lựa chọn (`error.suggestions`) | Chốt 19/11. Chỉ người hỏi biết ý định; chọn chip cho nhanh, đỡ phải chờ Analyst. Manager trả lời qua `POST /tickets/{id}/clarification` |
+| 14 | Grain là **tham số** `week \| month`, mặc định **`month`** | Chốt 19/11. Câu demo hỏi theo tháng. `period`: `month` → `YYYY-MM`, `week` → ISO week `YYYY-Www` (vd `2026-W43`). SQL mẫu trong ngân hàng nhận `grain` làm param, không tách 2 mẫu |
+| 15 | **RBAC kiểm theo `X-User`** của Analyst ở `GET /plan`, `POST /plan/decision` **và `POST /report/decision`** | Không được cấp ≥ 1 domain trong `QueryPlan.domains` → HTTP **`403`** + `Error{code: forbidden, denied_domains}`, ghi audit log. **Ticket không đổi trạng thái** (vẫn `awaiting_plan_approval` / `awaiting_report_review`), ở lại hàng đợi cho Analyst khác. Gate 2 cũng check vì `DraftReport` chứa số liệu mọi domain trong plan |
+| 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `reconciled_revenue = 0`, `reconciled_roas = 0` (`COALESCE(reconciled_revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` |
+| 17 | `reconciled_revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | **Tên cột chờ C chốt** (ví dụ mục 6 tạm dùng `gross_amount`, `discount_amount`, `refunds.refunded_at`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date`. Seed cố định `as_of_date = 2026-12-05` → tháng 10 đủ cửa sổ 30 ngày; kỳ chưa đủ vẫn trả số + cảnh báo "số tạm" (MVP3, mục 9 #4) |
+| 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend` (`reconciled_revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
 
-### User mock (RBAC demo)
+### User mock
 
 | `X-Role` | `X-User` | Domain được cấp | Dùng để demo |
 |----------|----------|-----------------|--------------|
-| `user` | `demo_all` | `car_sales`, `ride_hailing` | Q1–Q3 chạy đủ → `done` |
-| `user` | `demo_car` | chỉ `car_sales` | Hỏi Q1–Q3 → plan có `ride_hailing` → `POST /query` trả `forbidden` luôn (có `plan`, không cần Approve, không chạy query nào) |
-| `domain_owner` | (không cần) | — (chỉ xem catalog) | `GET /catalog` |
+| `manager` | `mgr_01` | — (không chạm DB) | Gửi ticket, đọc `PublishedReport` của ticket mình tạo |
+| `analyst` | `ana_all` | `marketing`, `sales` | Duyệt Gate 1 + Gate 2 → `published` |
+| `analyst` | `ana_mkt` | chỉ `marketing` | Mở plan ROAS → `403 forbidden` (thiếu `sales`); ticket vẫn trong hàng đợi, `ana_all` duyệt được |
 
 ---
 
@@ -36,330 +71,464 @@
 
 | Method | Path | Role | Body | Response | Ghi chú |
 |--------|------|------|------|----------|---------|
-| `POST` | `/api/v1/query` | `user` | `QueryRequest` | `QueryResponse` | Bắt đầu 1 câu hỏi; demo thường trả `awaiting_approval` |
-| `POST` | `/api/v1/query/{session_id}/decision` | `user` | `DecisionRequest` | `QueryResponse` | Duyệt plan (màn 02b). `edit` có trong contract nhưng **demo trả `501`** |
-| `GET` | `/api/v1/catalog` | `domain_owner` | — | `CatalogResponse` | Chỉ xem metric / bảng / cột / nguồn. `user` gọi → `403` |
-| `POST` | `/api/v1/chat` | — | `ChatRequest` (template) | `ChatResponse` | **Deprecated** — giữ đến khi B thay graph, rồi xóa |
-| `POST` | `/api/v1/chat/resume` | — | `ResumeRequest` (template) | `ChatResponse` | **Deprecated** — như trên |
+| `GET` | `/health` | — | — | `HealthResponse` | Không cần header, không prefix |
+| `POST` | `/api/v1/tickets` | `manager` | `TicketCreate` | `TicketView` | Tạo ticket; Planner chạy đồng bộ → trả ticket kèm trạng thái plan |
+| `GET` | `/api/v1/tickets` | `manager` · `analyst` | query `?status=` | `TicketView[]` | `manager`: chỉ ticket có `created_by = X-User` (danh sách ở M1) · `analyst`: hàng đợi việc (mọi ticket). Lọc theo `Ticket.status`; field theo mục 5 › Quyền xem |
+| `GET` | `/api/v1/tickets/{ticket_id}` | `manager` (ticket của mình) · `analyst` | — | `TicketView` | Manager chỉ thấy field theo mục 5 › Quyền xem |
+| `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ) |
+| `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
+| `POST` | `/api/v1/tickets/{ticket_id}/plan/decision` | `analyst` | `PlanDecision` | `TicketView` | **Gate 1.** **Check RBAC** lại (mục 1 #15). `approve` → chạy query → trả `DraftReport` (đồng bộ) |
+| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport` |
+
+> **Đã bỏ** so với bản 17/11: `POST /query`, `POST /query/{session_id}/decision`, `GET /catalog`.
+> `POST /chat`, `/chat/resume` (template) vẫn **deprecated**, xóa khi B thay graph.
 
 ### HTTP status code
 
-> Trạng thái nghiệp vụ (kể cả lỗi như `forbidden`, `grain_error`) trả **`200`** + `QueryResponse.status`.
-> HTTP 4xx/5xx chỉ dùng cho lỗi ở tầng API.
+> Trạng thái nghiệp vụ (kể cả `too_broad`, `grain_error`…) trả **`200`** + `status` trong body. HTTP 4xx/5xx chỉ cho lỗi tầng API.
+> Ngoại lệ: RBAC domain là quyền **của người xem**, không phải trạng thái ticket → trả **`403`** (mục 1 #15).
 
 | Code | Khi nào |
 |------|---------|
-| `200` | Request hợp lệ, xem `status` trong body |
-| `401` | Thiếu `X-Role` hoặc giá trị không thuộc `user \| domain_owner`; hoặc `X-Role: user` mà thiếu / sai `X-User` |
-| `403` | Sai role cho endpoint: `user` gọi `/catalog`, `domain_owner` gọi `/query` hoặc `/decision` |
-| `404` | `session_id` không tồn tại (endpoint `/decision`) |
-| `409` | Gọi `/decision` khi session **không** ở `awaiting_approval`; hoặc `POST /query` kèm `session_id` **đang** ở `awaiting_approval` (phải approve / reject plan cũ trước) |
-| `422` | Body sai schema (Pydantic validation) |
-| `501` | `action = edit` (demo chưa hỗ trợ) |
-| `500` | Lỗi không lường trước trong API / graph; SQL template không parse được (bug) |
+| `200` | Request hợp lệ (cả `POST /tickets`) |
+| `401` | Thiếu / sai `X-Role` hoặc `X-User` |
+| `403` | Sai role cho endpoint (vd `manager` gọi `/plan`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
+| `404` | `ticket_id` không tồn tại |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed`); hoặc `revision` trong body ≠ revision hiện tại |
+| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions` |
+| `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
 
 ---
 
-## 3. `QueryResponse.status` → màn hình UI
+## 3. Trạng thái
 
-| `status` | Trả ở endpoint | Màn | Khi nào xảy ra | `plan` | `result` | `error` |
-|----------|----------------|-----|----------------|:------:|:--------:|:-------:|
-| `awaiting_approval` | `POST /query` | 02b | Validator pass, graph dừng ở HITL interrupt, **chưa chạy SQL**. Plan có SQL đã validate + `est_cost` | ✅ | — | — |
-| `clarify` | `POST /query` | 04 · Hỏi lại | Ý định chưa rõ (gần giống Q1–Q3 nhưng thiếu tháng / chỉ số) | — | — | ✅ (+ `suggestions`) |
-| `unsupported` | `POST /query` | 04 · Ngoài phạm vi | Câu hỏi không thuộc Q1–Q3, hoặc guardrail chặn yêu cầu ghi/xóa | — | — | ✅ |
-| `forbidden` | `POST /query` | 04 · Không có quyền | Validator RBAC (trước HITL): role không được cấp ≥ 1 domain trong plan → **dừng cả plan**, không chạy query nào, không cần Approve. Ghi audit log | ✅ | — | ✅ |
-| `too_broad` | `POST /query` | 04 · Câu hỏi quá rộng | Số câu con vượt query budget, hoặc `EXPLAIN` của ≥ 1 domain vượt ngưỡng → **dừng cả plan**, không chạy query nào. Demo Q1–Q3 hiếm khi xảy ra | ✅ | — | ✅ (+ `suggestions`) |
-| `done` | `POST /decision` | 03 | Approve → chạy query, Grain check + Number check pass | ✅ | ✅ | — |
-| `rejected` | `POST /decision` | (ở lại hội thoại, "Đã hủy") | User bấm Reject → không chạy query nào | ✅ | — | — |
-| `source_error` | `POST /decision` | 04 · Lỗi nguồn | DB của 1 domain không sẵn sàng; trả một phần nếu được | ✅ | có thể (1 phần) | ✅ |
-| `grain_error` | `POST /decision` | 04 · Không ghép được | Kết quả 1 domain không đúng grain 1 dòng = 1 `month` × 1 `region_code` (demo: không retry, báo lỗi luôn) | ✅ | ✅ (`raw_by_domain`, `rows = []`, `answer_text = null`) | ✅ |
-| `raw_only` | `POST /decision` | 04 · Chưa diễn giải được | Number check fail → chỉ bảng số liệu thô | ✅ | ✅ (`rows` + `raw_by_domain`, `answer_text = null`) | ✅ |
+### `Ticket.status` (vòng đời ticket — Manager thấy field này)
 
-> **Thứ tự check trong Validator (trước HITL):** syntax/AST → RBAC → `EXPLAIN`. Fail ở bước nào trả status của bước đó và dừng, không check bước sau:
-> - syntax lỗi (sqlglot không parse được) → HTTP **`500`**: demo dùng SQL template nên lỗi cú pháp là bug của nhóm, không phải lỗi của user.
->   Target (LLM sinh SQL): SQL agent retry ≤ k theo diagram rồi mới báo lỗi.
-> - AST không phải đúng 1 `SELECT` read-only → `unsupported` + `error.code = write_not_allowed` (guardrail)
-> - RBAC → `forbidden`
-> - `EXPLAIN` vượt ngưỡng → `too_broad`
+| `status` | Sau endpoint | Ý nghĩa | Bước tiếp |
+|----------|--------------|---------|-----------|
+| `needs_clarification` | `POST /tickets` · `/clarification` (vẫn mơ hồ) | Câu hỏi mơ hồ (thiếu kỳ, thiếu kênh…). `error.suggestions` = danh sách lựa chọn cho Manager | Manager → `/clarification` |
+| `unsupported` | `POST /tickets` | Không khớp mẫu nào trong ngân hàng SQL, hoặc guardrail chặn ghi/xóa | Kết thúc |
+| `awaiting_plan_approval` | `POST /tickets` · `/clarification` | Có `QueryPlan` chờ Gate 1 (xem `QueryPlan.status`). Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/plan/decision` |
+| `awaiting_report_review` | `/plan/decision` (approve) | Đã chạy, có `DraftReport` chờ Gate 2. Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/report/decision` |
+| `published` | `/report/decision` (approve) | Có `PublishedReport` | Manager đọc |
+| `rejected` | `/plan/decision` hoặc `/report/decision` (reject) | Analyst từ chối; lý do nằm ở **`ticket.feedback`** cho Manager | Kết thúc |
+| `failed` | `/plan/decision` (approve) | Chạy lỗi: `source_error` / `grain_error` (xem `error.code`). `too_broad` là `QueryPlan.status` trước Gate 1, `forbidden` là HTTP `403` → không thuộc `failed` | Analyst gọi `/plan/decision` **chỉ với** `revise` (revision mới, quay lại Gate 1) hoặc `reject` (`ticket.feedback`); `approve` → `409` |
+
+### `QueryPlan.status`
+
+| `status` | Ý nghĩa | UI Gate 1 |
+|----------|---------|-----------|
+| `awaiting_approval` | Mọi `PreparedQuery` là **mẫu nguyên bản** (`kind = template`), chỉ khác `params` | Hiện SQL + params, nút Approve / Revise / Reject |
+| `awaiting_variant_approval` | Có **≥ 1** `PreparedQuery` là **biến thể** (`kind = variant`): LLM đã chỉnh SQL từ mẫu | **Bắt buộc** xem từng biến thể: hiện `diff_from_template`, Analyst tick xác nhận từng query rồi mới Approve được |
+| `too_broad` | `EXPLAIN` vượt ngưỡng | Revise (thu hẹp kỳ / kênh) hoặc Reject |
+| `approved` | Đã qua Gate 1 | — (đã chạy) |
+| `rejected` | Analyst reject | — |
+| `superseded` | Đã có revision mới hơn (sau `revise`) | Chỉ đọc |
+
+> `QueryPlan.status` **không có** `forbidden`: plan gắn với ticket, còn RBAC phụ thuộc người mở → trả HTTP `403` (mục 1 #15).
+
+> **Thứ tự Validator (trước Gate 1, lúc tạo ticket):** syntax/AST → `EXPLAIN`. Fail bước nào dừng ở bước đó:
+> - SQL **mẫu** không parse được → HTTP `500` (bug ngân hàng SQL). SQL **biến thể** không parse được → Planner retry ≤ k, hết thì rơi về mẫu gốc (`kind = template`)
+> - AST không phải đúng 1 `SELECT` read-only → ticket `unsupported`, `error.code = write_not_allowed`
+> - `EXPLAIN` vượt ngưỡng → plan `too_broad`
+>
+> **RBAC** chạy riêng, theo `X-User`, ở `GET /plan` và `POST /plan/decision` (2 lần: plan có thể đã đổi revision giữa lúc mở và lúc bấm), và ở `POST /report/decision` (Gate 2).
 
 ---
 
 ## 4. Request models
 
-### `QueryRequest`
+### `TicketCreate`
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
-| `message` | `string` (1–2000 ký tự) | ✅ | D (user nhập) | Câu hỏi tiếng Việt |
-| `session_id` | `string` (uuid) | optional | D | Có → hỏi tiếp trong cùng hội thoại; không có → A sinh mới. Session đang `awaiting_approval` → `409` |
-| `domain_filter` | `"car_sales" \| "ride_hailing" \| null` | optional | D (dropdown màn 01) | `null` = Tất cả. Thêm domain = mở rộng enum |
+| `question` | `string` (1–2000) | ✅ | D (Manager nhập) | Tiếng Việt, vd "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" |
+| `grain` | `"week" \| "month"` | optional | D (dropdown) | Mặc định `month` (mục 1 #14). Planner vẫn có thể suy ra từ câu hỏi ("tuần trước") |
+| `period_hint` | `string \| null` | optional | D | Gợi ý kỳ nếu form có chọn; format theo `grain`: `"2026-10"` hoặc `"2026-W43"` |
+| `priority` | `"normal" \| "high"` | optional | D | Mặc định `normal`; chỉ để sắp hàng đợi Analyst |
 
-### `DecisionRequest`
+### `ClarificationAnswer` (Manager trả lời câu hỏi lại)
 
-| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
-|-------|------|----------|--------|---------|
-| `action` | `"approve" \| "edit" \| "reject"` | ✅ | D (nút 02b) | `edit` → `501` trong demo |
-| `feedback` | `string` | optional | D | Dành cho `edit` (sau demo); `reject` có thể kèm lý do |
+| Field | Type | Bắt buộc | Ghi chú |
+|-------|------|----------|---------|
+| `choice` | `string` | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
+
+> Planner ghép `question` gốc + `choice` rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+
+### `PlanDecision` (Gate 1)
+
+| Field | Type | Bắt buộc | Ghi chú |
+|-------|------|----------|---------|
+| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner tạo revision mới (cũ thành `superseded`), quay lại Gate 1. Ticket `failed`: chỉ nhận `revise` / `reject` (lý do vào `ticket.feedback`); `approve` → `409` (plan đã chạy lỗi, phải sửa plan trước) |
+| `revision` | `int` | ✅ | Phải = `QueryPlan.revision` hiện tại, sai → `409` |
+| `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải chứa **đủ** mọi `query_id` có `kind = variant`, thiếu → `422` |
+| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
+
+### `ReportDecision` (Gate 2)
+
+| Field | Type | Bắt buộc | Ghi chú |
+|-------|------|----------|---------|
+| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → quay lại Planner (revision mới, qua Gate 1 lại) |
+| `revision` | `int` | ✅ | Revision của plan đã sinh ra `DraftReport` |
+| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
+| `edited_summary` | `string` | optional | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
 ---
 
-## 5. Response models
+## 5. Response models — chuỗi dữ liệu
 
-### `QueryResponse`
+`Ticket → QueryPlan → PreparedQuery → DomainResult → EvidenceBundle → DraftReport → PublishedReport`
+
+### `TicketView` (response chung của `/tickets*` và 2 decision)
+
+| Field | Type | Bắt buộc | Ghi chú |
+|-------|------|----------|---------|
+| `ticket` | `Ticket` | ✅ | |
+| `plan` | `QueryPlan \| null` | optional | **Chỉ analyst** |
+| `draft_report` | `DraftReport \| null` | optional | **Chỉ analyst**, khi `awaiting_report_review` |
+| `published_report` | `PublishedReport \| null` | optional | Khi `published` |
+| `error` | `Error \| null` | optional | |
+
+> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
+> Ở `GET /tickets`, `manager` chỉ nhận ticket có `created_by = X-User` (lọc ở server, không phải UI); ticket người khác không có trong danh sách.
+> `analyst` không được cấp đủ domain của plan (mục 1 #15): `GET /tickets`, `GET /tickets/{id}` vẫn trả `ticket` (để thấy hàng đợi) nhưng `plan` = `draft_report` = `null` — không lộ SQL / số liệu qua đường này.
+
+### `Ticket`
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
-| `session_id` | `string` (uuid) | ✅ | A | = LangGraph `thread_id` |
+| `ticket_id` | `string` (uuid) | ✅ | A | = LangGraph `thread_id` |
+| `created_by` | `string` | ✅ | A (từ `X-User`) | |
+| `question` | `string` | ✅ | D | |
 | `status` | enum (mục 3) | ✅ | A (map từ state của B) | |
-| `plan` | `Plan \| null` | optional | B | Có/không theo bảng mục 3 |
-| `result` | `Result \| null` | optional | B | |
-| `error` | `Error \| null` | optional | B (A cho lỗi tầng API) | |
+| `assigned_analyst` | `string \| null` | optional | A | Demo: `null` = ai trong hàng đợi cũng nhận được |
+| `feedback` | `string \| null` | optional | A (từ `PlanDecision` / `ReportDecision`) | Lý do Analyst reject; **chỉ có khi `status = rejected`**, Manager thấy được |
+| `created_at` / `updated_at` | `string` ISO-8601 | ✅ | A | |
 
-### `Plan`
-
-| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
-|-------|------|----------|--------|---------|
-| `question_id` | `"Q1" \| "Q2" \| "Q3"` | ✅ | B (planner) | Demo chỉ 3 mẫu |
-| `periods` | `string[]` dạng `YYYY-MM` | ✅ | B | vd `["2026-10"]`; Q3 = `["2026-09","2026-10"]` |
-| `join_key` | `string[]` | ✅ | B | Cố định `["month","region_code"]` |
-| `sub_queries` | `SubQuery[]` | ✅ | B | 1 phần tử / domain |
-
-### `SubQuery`
+### `QueryPlan`
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
-| `domain` | `"car_sales" \| "ride_hailing"` | ✅ | B | Thêm domain = mở rộng enum |
-| `source` | `"mysql" \| "postgres"` | ✅ | B | car_sales = mysql, ride_hailing = postgres |
-| `metric` | `string` | ✅ | B | Tên metric trong catalog YAML (danh sách chính thức: mục 8) |
-| `sql` | `string` | ✅ | B (SQL template) | Đã qua Validator (trước HITL); READ-ONLY, đúng 1 `SELECT` |
-| `est_cost` | `number \| null` | optional | B (Validator `EXPLAIN`) | Có giá trị ở 02b vì `EXPLAIN` chạy trước HITL (mục 8 #1). `null` chỉ khi `EXPLAIN` không ước lượng được |
+| `status` | enum (mục 3) | ✅ | B (planner + validator) | |
+| `revision` | `int` ≥ 1 | ✅ | B | Tăng mỗi lần `revise` |
+| `domains` | `("marketing" \| "sales")[]` | ✅ | B | `reconciled_roas` cần cả 2 |
+| `metrics` | `string[]` | ✅ | B | vd `["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"]`; metric dẫn xuất ghi rõ trong `operations` |
+| `operations` | `Operation[]` | ✅ | B | Các bước xử lý sau khi query, theo thứ tự, vd `aggregate` → `join` → `ratio` |
+| `params` | `PlanParams` | ✅ | B | Tham số chung bind vào mọi `PreparedQuery` |
+| `summary` | `string` | ✅ | B (template) | Tóm tắt plan bằng lời, hiện đầu màn Gate 1 |
+| `queries` | `PreparedQuery[]` | ✅ | B | 1 phần tử / domain × kỳ (thường 1 kỳ; có `compare_period` → 2 kỳ) |
 
-### `Result`
+**`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period", "args": {…} }`
+- vd `{"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}}` (left từ Marketing, mục 1 #16) · `{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}`
+- `{"op": "flag_roas_gap", "args": {}}` → **code** đánh cờ theo quy tắc cố định ở mục 1 #18, chỉ đọc `params.low_ratio`; sinh `reported_high`, `reconciled_low`, `flagged` trên từng `EvidenceRow` + `EvidenceBundle.thresholds`
+- `{"op": "compare_period", "args": {"base": "2026-09", "target": "2026-10", "metrics": ["reconciled_roas"]}}` → **code xử lý**: Planner bind mẫu cho từng kỳ (mỗi kỳ 1 `PreparedQuery`, `kind = template`), executor chạy riêng, aggregator so sánh → `EvidenceBundle.comparisons`. **Không** tạo biến thể
 
-| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
-|-------|------|----------|--------|---------|
-| `rows` | `Row[]` | ✅ | B (DuckDB aggregator) | Mỗi dòng = 1 `month` × 1 `region_code`; `[]` khi `grain_error` |
-| `answer_text` | `string \| null` | ✅ (nullable) | B (writer) | `null` khi `raw_only` / `grain_error` |
-| `sources` | `Source[]` | ✅ | B | Thẻ nguồn màn 03 |
-| `sql_by_domain` | `{<domain>: string}` | ✅ | B | SQL đã chạy thật ("Xem truy vấn SQL"). Key = tên domain, như `Row.values` |
-| `raw_by_domain` | `{<domain>: {columns: string[], rows: any[][]}}` | optional | B (executor) | Bảng thô riêng từng domain, không join. Có khi `grain_error` / `raw_only`. `rows[i][j]` ứng với `columns[j]` |
-| `deltas` | `Delta[]` | optional | B (**code**, không phải LLM) | Chỉ có ở Q3 |
+**`PlanParams`**
 
-### `Delta` (Q3)
+| Field | Type | Bắt buộc | Ghi chú |
+|-------|------|----------|---------|
+| `grain` | `"week" \| "month"` | ✅ | Mặc định `month`. Quyết định format `period` (`YYYY-MM` / `YYYY-Www`) và biểu thức `GROUP BY` trong SQL mẫu |
+| `period_start` / `period_end` | `string` `YYYY-MM-DD` | ✅ | Kỳ chính (target), nửa mở `[start, end)`. Tham số của mẫu |
+| `compare_start` / `compare_end` | `string` `YYYY-MM-DD` | chỉ khi có `compare_period` | Kỳ so sánh (base), nửa mở. Bind vào **cùng mẫu** như kỳ chính (thay `period_start/end`) → thêm 1 `PreparedQuery` / domain, vẫn `kind = template` |
+| `channels` | `string[] \| null` | optional | **Tham số của mẫu** (bind sẵn, đổi kênh không tạo biến thể). `null` = mọi kênh. Lọc qua `marketing.campaigns.channel` trong query Marketing; Sales tự rơi theo khi left join |
+| `attribution` | `"linear"` | ✅ | Demo chỉ Linear (mục 1 #17) |
+| `low_ratio` | `number` trong `(0, 1]` | chỉ khi có `flag_roas_gap` | Mặc định `0.7` (mục 1 #18). Param của **code** (aggregator), không bind vào SQL → đổi giá trị **không** tạo biến thể |
+| `currency` | `string` | ✅ | vd `"VND"`; 2 domain phải trùng (mục 1 #9) |
 
-| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
-|-------|------|----------|--------|---------|
-| `region_code` | `string` | ✅ | B | |
-| `domain` | `string` | ✅ | B | |
-| `metric` | `string` | ✅ | B | |
-| `from_month` | `string` `YYYY-MM` | ✅ | B | vd `"2026-09"` |
-| `to_month` | `string` `YYYY-MM` | ✅ | B | vd `"2026-10"` |
-| `from_value` | `number` | ✅ | B | |
-| `to_value` | `number` | ✅ | B | |
-| `diff` | `number` | ✅ | B (**code**) | `to_value − from_value` |
-| `currency` | `string` | optional | B | Chỉ khi metric là tiền |
-
-### `Row` / `DomainValue` / `Source` / `Error`
-
-| Model | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
-|-------|-------|------|----------|--------|---------|
-| `Row` | `month` | `string` `YYYY-MM` | ✅ | B (DuckDB aggregator) | |
-| | `region_code` | `string` | ✅ | B (DuckDB aggregator) | Mã khu vực dùng chung (conformed dimension) |
-| | `values` | `{<domain>: DomainValue}` | ✅ | B (DuckDB aggregator) | Key = tên domain (`car_sales`, `ride_hailing`, …). Domain lỗi / bị lọc → **không có key**. Thêm domain mới (vd BĐS) không đổi schema |
-| `DomainValue` | `metric` | `string` | ✅ | B | |
-| | `value` | `number` | ✅ | B (executor) | |
-| | `currency` | `string` (vd `"VND"`) | optional | B (từ catalog YAML) | **Chỉ có khi metric là tiền** (Q2, Q3); riêng từng domain |
-| `Source` | `domain` | `string` | ✅ | B | |
-| | `table` | `string` | ✅ | B (từ catalog YAML) | vd `car_sales.orders` |
-| | `metric_definition` | `string` | optional | B (từ catalog YAML) | Định nghĩa từ catalog YAML |
-| `Error` | `code` | `string` | ✅ | B (A cho lỗi tầng API) | Trùng giá trị `status`, hoặc `write_not_allowed` cho guardrail |
-| | `message` | `string` | ✅ | B (A cho lỗi tầng API) | Tiếng Việt, hiện thẳng lên UI |
-| | `suggestions` | `string[]` | optional | B | Chip lựa chọn (`clarify`, `unsupported`, `too_broad`) |
-| | `denied_domains` | `string[]` | optional | B (validator RBAC) | Chỉ cho `forbidden` |
-
-> Q3: `rows` có 2 tháng × mỗi `region_code`; chênh lệch nằm trong `deltas` (B tính bằng code).
-> `answer_text` chỉ diễn giải lại, số phải khớp `deltas` (Number check).
-
-### `CatalogResponse` (`GET /catalog`, đọc từ YAML tĩnh)
+### `PreparedQuery`
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
-| `domains[]` | `CatalogDomain[]` | ✅ | A (đọc YAML) | |
-| `domains[].domain` | `string` | ✅ | | `car_sales` / `ride_hailing` |
-| `domains[].source` | `"mysql" \| "postgres"` | ✅ | | |
-| `domains[].owner` | `string` | optional | | |
-| `domains[].metrics[]` | `{name, definition, currency?}` | ✅ | | |
-| `domains[].tables[]` | `{name, columns[]: {name, type, description?}}` | ✅ | | |
+| `query_id` | `string` | ✅ | B | vd `"q_mkt_1"` |
+| `domain` | `"marketing" \| "sales"` | ✅ | B | |
+| `period` | `string` (`YYYY-MM` / `YYYY-Www`) | ✅ | B | Kỳ query này lấy. Có `compare_period` → mỗi domain 2 query (kỳ chính + kỳ so sánh) |
+| `source` | `"postgres"` | ✅ | B (từ catalog) | Cả 2 domain đều Postgres (mục 1 #2); giữ field để sau thêm nguồn khác |
+| `template_id` / `template_version` | `string` / `int` | ✅ | B (ngân hàng SQL) | Mẫu gốc đã duyệt |
+| `kind` | `"template" \| "variant"` | ✅ | B | `variant` = LLM đã chỉnh SQL mẫu |
+| `sql` | `string` | ✅ | B | SQL cuối cùng sẽ chạy (đã bind `params`), **Analyst xem được** |
+| `diff_from_template` | `string \| null` | bắt buộc khi `variant` | B (code, unified diff) | `null` khi `template` |
+| `variant_reason` | `string \| null` | bắt buộc khi `variant` | B (LLM) | Vì sao phải chỉnh mẫu, vd "Ticket chỉ tính đơn từ 500k; mẫu không có tham số ngưỡng" |
+| `est_cost` | `{rows_scanned: int}` | ✅ | B (validator, `EXPLAIN`) | |
+
+### `DomainResult` (nội bộ + Analyst xem trong `EvidenceBundle`)
+
+| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
+|-------|------|----------|--------|---------|
+| `query_id` / `domain` | `string` | ✅ | B (executor) | |
+| `status` | `"ok" \| "source_error"` | ✅ | B | |
+| `columns` | `string[]` | ✅ | B | |
+| `rows` | `any[][]` | ✅ | B | `rows[i][j]` ứng với `columns[j]` |
+| `elapsed_ms` | `int` | ✅ | B | |
+
+### `EvidenceBundle`
+
+| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
+|-------|------|----------|--------|---------|
+| `plan_revision` | `int` | ✅ | B | Truy ngược plan đã chạy |
+| `domain_results` | `DomainResult[]` | ✅ | B | Bảng thô từng domain, không join |
+| `rows` | `EvidenceRow[]` | ✅ | B (DuckDB aggregator, **code**) | Sau `join` + `ratio`; `[]` khi `grain_error`. Có `compare_period` → gồm dòng của **cả 2 kỳ** |
+| `comparisons` | `Comparison[]` | optional | B (**code**, không phải LLM) | Chỉ khi plan có `compare_period` |
+| `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
+| `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | B | `number` = số trong lời diễn giải khớp `rows` |
+
+**`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
+- 1 dòng = 1 `period` × 1 `campaign_id` (key join); `campaign_name`, `channel` từ `marketing.campaigns`
+- `period` theo `params.grain`: `"2026-10"` (month) hoặc `"2026-W43"` (week)
+- `attributed_revenue`: Marketing, doanh thu nền tảng ads tự báo · `reconciled_revenue`: Sales, Net Sales × `credit_weight` (mục 1 #17)
+- `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend`, làm tròn 2 chữ số
+- Campaign có spend nhưng **không có đơn** (left join không khớp) → `reconciled_revenue = 0` (`COALESCE`), `reconciled_roas = 0`
+- **Chỉ** `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` (không chia cho 0); dòng này **không** vào trung vị và **không** bị đánh cờ (`reported_high = reconciled_low = flagged = false`)
+- `reported_high`, `reconciled_low`, `flagged` chỉ có khi plan có `flag_roas_gap` (quy tắc mục 1 #18), so với `thresholds[period]`
+
+**`Comparison`**: `{ "campaign_id": "fb_1024", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 4.0, "target_value": 4.5, "diff": 0.5 }`
+- `diff = target_value − base_value`, tính bằng **code**; `summary_text` chỉ diễn giải lại, số phải khớp (Number check)
+- Campaign không có dòng ở 1 kỳ (vd mới chạy tháng 10) → value kỳ đó = `null`, `diff = null`
+
+### `DraftReport` (chờ Gate 2)
+
+| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
+|-------|------|----------|--------|---------|
+| `report_id` | `string` | ✅ | B | |
+| `summary_text` | `string \| null` | ✅ (nullable) | B (writer LLM) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
+| `evidence` | `EvidenceBundle` | ✅ | B | |
+
+### `PublishedReport` (Manager đọc)
+
+| Field | Type | Bắt buộc | Ai tạo | Ghi chú |
+|-------|------|----------|--------|---------|
+| `report_id` | `string` | ✅ | B | = `DraftReport.report_id` |
+| `summary_text` | `string` | ✅ | B / Analyst | Bản cuối (đã áp `edited_summary` nếu có) |
+| `rows` | `EvidenceRow[]` | ✅ | B | Copy từ evidence, **đóng băng** |
+| `comparisons` | `Comparison[]` | optional | B | Copy từ evidence khi có `compare_period` |
+| `thresholds` | như `EvidenceBundle.thresholds` | optional | B | Copy từ evidence khi có `flag_roas_gap`, để Manager biết "cao" / "thấp" nghĩa là gì |
+| `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
+| `approved_by` / `published_at` | `string` | ✅ | A | Audit |
+
+### `Error` / `HealthResponse`
+
+| Model | Field | Type | Bắt buộc | Ghi chú |
+|-------|-------|------|----------|---------|
+| `Error` | `code` | `string` | ✅ | `needs_clarification`, `unsupported`, `write_not_allowed`, `forbidden`, `too_broad`, `source_error`, `grain_error` |
+| | `message` | `string` | ✅ | Tiếng Việt, hiện thẳng lên UI |
+| | `suggestions` | `string[]` | optional | Chip lựa chọn (`needs_clarification`, `too_broad`) |
+| | `denied_domains` | `string[]` | optional | Chỉ cho `forbidden` (body của HTTP `403`) |
+| `HealthResponse` | `status` | `"ok"` | ✅ | Giữ như `src/main.py` hiện tại |
 
 ---
 
-## 6. Ví dụ JSON — Q1 (3 bước)
+## 6. Ví dụ JSON
 
-> Giá trị `region_code`, số liệu, tên bảng/metric là **placeholder — chờ C chốt seed**.
-> Tên cột theo schema minh họa của PRD:
-> car_sales (MySQL) `sale_id, sale_date, region_code, sale_status, net_amount` ·
-> ride_hailing (Postgres) `trip_id, completed_at, region_code, trip_status, fare_amount`.
+> Số liệu là **placeholder — chờ C chốt seed + ngân hàng SQL**. Bảng minh họa (Postgres, **tên cột chờ C chốt**):
+> `marketing.ad_spend(spend_date, campaign_id, spend, attributed_revenue)` · `marketing.campaigns(campaign_id, campaign_name, channel)` ·
+> `sales.orders(order_id, order_date, order_status, gross_amount, discount_amount)` · `sales.refunds(order_id, refunded_at, refund_amount)` ·
+> `sales.order_attribution(order_id, campaign_id, credit_weight)`.
 
-**Bước 1 — request**
+### 6.1 Ví dụ chính — UC03: Reported ROAS cao nhưng Reconciled ROAS thấp
+
+**① Manager tạo ticket**
 
 ```http
-POST /api/v1/query
-X-Role: user
-X-User: demo_all
-Content-Type: application/json
+POST /api/v1/tickets
+X-Role: manager
+X-User: mgr_01
 ```
 ```json
+{ "question": "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" }
+```
+
+**② Response cho Manager** (không thấy plan):
+
+```json
 {
-  "message": "Tháng 10/2026, theo từng region_code: số xe bán hợp lệ và số chuyến gọi xe hoàn tất?",
-  "domain_filter": null
+  "ticket": { "ticket_id": "7a2b...0001", "created_by": "mgr_01", "status": "awaiting_plan_approval", "...": "..." },
+  "plan": null, "draft_report": null, "published_report": null, "error": null
 }
 ```
 
-**Bước 2 — response `awaiting_approval` (màn 02b)**
+**③ Analyst mở plan** — `GET /api/v1/tickets/7a2b...0001/plan` với `X-User: ana_all` (RBAC pass).
+**Vừa khít**: cả 2 mẫu chỉ cần điền tham số → `kind = template`, plan `awaiting_approval`. Đánh cờ là việc của code (`flag_roas_gap`), không đụng SQL:
 
 ```json
 {
-  "session_id": "6f1c2a9e-0000-4000-8000-000000000001",
   "status": "awaiting_approval",
-  "plan": {
-    "question_id": "Q1",
-    "periods": ["2026-10"],
-    "join_key": ["month", "region_code"],
-    "sub_queries": [
-      {
-        "domain": "car_sales",
-        "source": "mysql",
-        "metric": "valid_units_sold",
-        "sql": "SELECT DATE_FORMAT(sale_date, '%Y-%m') AS month, region_code, COUNT(sale_id) AS valid_units_sold FROM orders WHERE sale_status = 'valid' AND sale_date >= '2026-10-01' AND sale_date < '2026-11-01' GROUP BY 1, 2",
-        "est_cost": 120
-      },
-      {
-        "domain": "ride_hailing",
-        "source": "postgres",
-        "metric": "completed_trips",
-        "sql": "SELECT to_char(completed_at, 'YYYY-MM') AS month, region_code, COUNT(trip_id) AS completed_trips FROM trips WHERE trip_status = 'completed' AND completed_at >= '2026-10-01' AND completed_at < '2026-11-01' GROUP BY 1, 2",
-        "est_cost": 340
-      }
-    ]
-  },
-  "result": null,
-  "error": null
+  "revision": 1,
+  "domains": ["marketing", "sales"],
+  "metrics": ["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"],
+  "operations": [
+    { "op": "aggregate",     "args": { "by": ["period", "campaign_id"] } },
+    { "op": "join",          "args": { "on": ["period", "campaign_id"], "how": "left" } },
+    { "op": "ratio",         "args": { "name": "reported_roas",   "num": "attributed_revenue", "den": "ad_spend" } },
+    { "op": "ratio",         "args": { "name": "reconciled_roas", "num": "reconciled_revenue",            "den": "ad_spend" } },
+    { "op": "flag_roas_gap", "args": {} }
+  ],
+  "params": { "grain": "month", "period_start": "2026-10-01", "period_end": "2026-11-01",
+              "channels": null, "attribution": "linear", "low_ratio": 0.7, "currency": "VND" },
+  "summary": "Lấy chi phí và doanh thu nền tảng ads tự báo theo campaign (Marketing), Net Sales phân bổ Linear theo campaign (Sales), tháng 10/2026; ghép theo tháng × campaign, tính Reported ROAS và Reconciled ROAS, rồi đánh cờ campaign có Reported ROAS ≥ trung vị nhưng Reconciled ROAS < 0,7 × Reported ROAS.",
+  "queries": [
+    {
+      "query_id": "q_mkt_1", "domain": "marketing", "period": "2026-10", "source": "postgres",
+      "template_id": "mkt_spend_by_campaign", "template_version": 4, "kind": "template",
+      "sql": "SELECT to_char(s.spend_date, 'YYYY-MM') AS period, s.campaign_id, c.campaign_name, c.channel, SUM(s.spend) AS ad_spend, SUM(s.attributed_revenue) AS attributed_revenue FROM ad_spend s JOIN campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= '2026-10-01' AND s.spend_date < '2026-11-01' GROUP BY 1, 2, 3, 4",
+      "diff_from_template": null, "variant_reason": null,
+      "est_cost": { "rows_scanned": 12400 }
+    },
+    {
+      "query_id": "q_sales_1", "domain": "sales", "period": "2026-10", "source": "postgres",
+      "template_id": "sales_net_sales_by_campaign_linear", "template_version": 3, "kind": "template",
+      "sql": "SELECT to_char(o.order_date, 'YYYY-MM') AS period, a.campaign_id, SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue FROM orders o JOIN order_attribution a ON a.order_id = o.order_id LEFT JOIN (SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d FROM refunds rf JOIN orders o2 ON o2.order_id = rf.order_id WHERE rf.refunded_at < o2.order_date + INTERVAL '30 days' GROUP BY rf.order_id) r ON r.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01' GROUP BY 1, 2",
+      "diff_from_template": null, "variant_reason": null,
+      "est_cost": { "rows_scanned": 58210 }
+    }
+  ]
 }
 ```
 
-**Bước 3 — approve → `done` (màn 03)**
+**④ Gate 1 — Analyst approve** (không có biến thể nên không cần `confirmed_variants`):
 
 ```http
-POST /api/v1/query/6f1c2a9e-0000-4000-8000-000000000001/decision
-X-Role: user
-X-User: demo_all
+POST /api/v1/tickets/7a2b...0001/plan/decision
+X-Role: analyst
+X-User: ana_all
 ```
 ```json
-{ "action": "approve" }
+{ "action": "approve", "revision": 1 }
 ```
+
+→ `ticket.status = "awaiting_report_review"`, có `draft_report`.
+4 campaign có spend → trung vị `reported_roas` của `[3.5, 5.0, 6.0, 6.5]` = **5.5**; "thấp" khi `reconciled_roas < 0.7 × reported_roas`:
+
 ```json
 {
-  "session_id": "6f1c2a9e-0000-4000-8000-000000000001",
-  "status": "done",
-  "plan": { "...": "giống bước 2" },
-  "result": {
+  "report_id": "rp_0001",
+  "summary_text": "Tháng 10/2026 có 1 campaign Reported ROAS cao nhưng Reconciled ROAS thấp: TikTok Awareness — nền tảng báo ROAS 6,5 nhưng đối soát với Net Sales chỉ còn 2,6 (dưới 0,7 × 6,5 = 4,55). \"Cao\" là từ trung vị 5,5 của 4 campaign có chi tiêu trở lên. FB Prospecting có Reconciled ROAS 0 (chưa có đơn) nhưng Reported ROAS 5,0 dưới trung vị nên không bị đánh cờ.",
+  "evidence": {
+    "plan_revision": 1,
+    "domain_results": [ { "query_id": "q_mkt_1", "...": "bảng thô" }, { "query_id": "q_sales_1", "...": "bảng thô" } ],
     "rows": [
-      {
-        "month": "2026-10", "region_code": "R01",
-        "values": {
-          "car_sales":    { "metric": "valid_units_sold", "value": 120 },
-          "ride_hailing": { "metric": "completed_trips",  "value": 45210 }
-        }
-      },
-      {
-        "month": "2026-10", "region_code": "R02",
-        "values": {
-          "car_sales":    { "metric": "valid_units_sold", "value": 87 },
-          "ride_hailing": { "metric": "completed_trips",  "value": 30122 }
-        }
-      }
+      { "period": "2026-10", "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget",      "channel": "facebook", "ad_spend": 300000000, "attributed_revenue": 1800000000, "reconciled_revenue": 1350000000, "reported_roas": 6.0, "reconciled_roas": 4.5, "reported_high": true,  "reconciled_low": false, "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "gg_2031", "campaign_name": "Google Search Brand", "channel": "google",   "ad_spend": 400000000, "attributed_revenue": 1400000000, "reconciled_revenue": 1240000000, "reported_roas": 3.5, "reconciled_roas": 3.1, "reported_high": false, "reconciled_low": false, "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "fb_1031", "campaign_name": "FB Prospecting",      "channel": "facebook", "ad_spend": 200000000, "attributed_revenue": 1000000000, "reconciled_revenue": 0,          "reported_roas": 5.0, "reconciled_roas": 0,   "reported_high": false, "reconciled_low": true,  "flagged": false, "currency": "VND" },
+      { "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness",    "channel": "tiktok",   "ad_spend": 100000000, "attributed_revenue": 650000000,  "reconciled_revenue": 260000000,  "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true,  "reconciled_low": true,  "flagged": true,  "currency": "VND" }
     ],
-    "answer_text": "Tháng 10/2026: R01 bán 120 xe hợp lệ và có 45.210 chuyến hoàn tất; R02 bán 87 xe và có 30.122 chuyến.",
-    "sources": [
-      { "domain": "car_sales",    "table": "car_sales.orders",  "metric_definition": "Số sale_id có sale_status = 'valid'" },
-      { "domain": "ride_hailing", "table": "ride_hailing.trips", "metric_definition": "Số trip_id có trip_status = 'completed'" }
-    ],
-    "sql_by_domain": {
-      "car_sales": "SELECT DATE_FORMAT(sale_date, '%Y-%m') AS month, ...",
-      "ride_hailing": "SELECT to_char(completed_at, 'YYYY-MM') AS month, ..."
-    }
-  },
-  "error": null
-}
-```
-
-> Ví dụ tiền (Q2): `"values": { "car_sales": { "metric": "revenue", "value": 15400000000, "currency": "VND" }, "ride_hailing": { "metric": "revenue", "value": 2100000000, "currency": "VND" } }`
-> (car_sales = `SUM(net_amount)`, ride_hailing = `SUM(fare_amount)`) — không có field tổng 2 domain:
-> dù cùng `VND`, 2 số khác thuế / định nghĩa doanh thu (`net_amount` vs `fare_amount`) nên cộng lại vô nghĩa.
-
-**Ví dụ Q3 (rút gọn: 1 region, 1 domain)** — `result`:
-
-```json
-{
-  "rows": [
-    { "month": "2026-09", "region_code": "R01",
-      "values": { "car_sales": { "metric": "revenue", "value": 14200000000, "currency": "VND" } } },
-    { "month": "2026-10", "region_code": "R01",
-      "values": { "car_sales": { "metric": "revenue", "value": 15400000000, "currency": "VND" } } }
-  ],
-  "deltas": [
-    { "region_code": "R01", "domain": "car_sales", "metric": "revenue",
-      "from_month": "2026-09", "to_month": "2026-10",
-      "from_value": 14200000000, "to_value": 15400000000,
-      "diff": 1200000000, "currency": "VND" }
-  ],
-  "answer_text": "R01: doanh thu ô tô tăng 1,2 tỷ VND từ 09/2026 sang 10/2026.",
-  "sources": [ "..." ],
-  "sql_by_domain": { "car_sales": "SELECT DATE_FORMAT(sale_date, '%Y-%m') AS month, region_code, SUM(net_amount) AS revenue ..." }
-}
-```
-
-## 7. Ví dụ JSON — `forbidden` và `rejected`
-
-**`forbidden`** — `X-User: demo_car` hỏi Q1 → Validator RBAC chặn domain `ride_hailing` ngay ở **response của `POST /query`**
-(trước HITL, không cần Approve; dừng cả plan, kể cả `car_sales`, không chạy query nào):
-
-```json
-{
-  "session_id": "6f1c2a9e-0000-4000-8000-000000000002",
-  "status": "forbidden",
-  "plan": { "...": "plan Q1 như mục 6" },
-  "result": null,
-  "error": {
-    "code": "forbidden",
-    "message": "Bạn chưa được cấp quyền domain Gọi xe. Yêu cầu đã được ghi vào audit log — liên hệ Domain Owner.",
-    "denied_domains": ["ride_hailing"]
+    "thresholds": { "2026-10": { "reported_roas_median": 5.5, "low_ratio": 0.7, "campaigns_with_spend": 4 } },
+    "checks": { "grain": "pass", "number": "pass" }
   }
 }
 ```
 
-**`rejected`** — user bấm Reject ở 02b:
+> Đối chiếu từng dòng: FB Q4 Retarget cao (6,0 ≥ 5,5) nhưng 4,5 ≥ 0,7 × 6,0 = 4,2 → không thấp · Google Search Brand không cao (3,5) ·
+> FB Prospecting thấp (0 < 3,5) nhưng không cao (5,0) · TikTok Awareness cao (6,5) **và** thấp (2,6 < 4,55) → `flagged`.
+
+**⑤ Gate 2 — Analyst approve** → `POST /api/v1/tickets/7a2b...0001/report/decision`:
 
 ```json
-{ "action": "reject", "feedback": "Sai tháng" }
+{ "action": "approve", "revision": 1 }
 ```
+
+→ `ticket.status = "published"`, Manager `GET /tickets/7a2b...0001` thấy:
+
 ```json
 {
-  "session_id": "6f1c2a9e-0000-4000-8000-000000000003",
-  "status": "rejected",
-  "plan": { "...": "plan vừa bị reject" },
-  "result": null,
-  "error": null
+  "report_id": "rp_0001",
+  "summary_text": "Tháng 10/2026 có 1 campaign Reported ROAS cao nhưng Reconciled ROAS thấp: TikTok Awareness ...",
+  "rows": [ "...như evidence.rows..." ],
+  "thresholds": { "2026-10": { "reported_roas_median": 5.5, "low_ratio": 0.7, "campaigns_with_spend": 4 } },
+  "sources": [
+    { "domain": "marketing", "tables": ["marketing.ad_spend", "marketing.campaigns"],
+      "metric_definition": "spend và attributed_revenue (doanh thu nền tảng ads tự báo) theo ngày chi, theo campaign", "template_id": "mkt_spend_by_campaign" },
+    { "domain": "sales", "tables": ["sales.orders", "sales.refunds", "sales.order_attribution"],
+      "metric_definition": "Net Sales (đơn completed: gross − discount − refund trong 30 ngày) × credit_weight (Linear)", "template_id": "sales_net_sales_by_campaign_linear" }
+  ],
+  "approved_by": "ana_all",
+  "published_at": "2026-11-21T09:30:00+07:00"
 }
 ```
 
+### 6.2 Ví dụ phụ — biến thể (scope MVP3)
+
+> Ticket *"ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên"*. Mẫu Sales **không có tham số ngưỡng** giá trị đơn →
+> LLM thêm điều kiện → `q_sales_1` là **biến thể**, plan `awaiting_variant_approval`; `q_mkt_1` vẫn như 6.1 (`template`).
+> Ngưỡng tạm áp lên `gross_amount − discount_amount` (trước refund) vì Net Sales v2.2 tính từ gross − discount − refund; cột nào dùng cho ngưỡng chờ chốt cùng tên cột (mục 9 #3).
+
+```json
+{
+  "query_id": "q_sales_1", "domain": "sales", "period": "2026-10", "source": "postgres",
+  "template_id": "sales_net_sales_by_campaign_linear", "template_version": 3, "kind": "variant",
+  "sql": "... WHERE o.order_status = 'completed' AND (o.gross_amount - o.discount_amount) >= 500000 AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01' GROUP BY 1, 2",
+  "diff_from_template": "  WHERE o.order_status = 'completed'\n+   AND (o.gross_amount - o.discount_amount) >= 500000\n    AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01'",
+  "variant_reason": "Ticket chỉ tính đơn từ 500k trở lên; mẫu gốc không có tham số ngưỡng giá trị đơn.",
+  "est_cost": { "rows_scanned": 58210 }
+}
+```
+
+Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "confirmed_variants": ["q_sales_1"] }`.
+
+> Ngưỡng chỉ lọc **doanh thu**, `ad_spend` giữ nguyên toàn bộ → `reconciled_roas` thấp hơn bình thường. Đây là lý do biến thể phải qua Analyst duyệt.
+
+> **So sánh kỳ không phải biến thể** — vd "ROAS tháng 10 so với tháng 9 theo campaign": Planner bind **cùng 2 mẫu** cho từng kỳ →
+> `queries` có 4 phần tử, đều `kind = template` (`q_mkt_1` / `q_sales_1` có `period = "2026-10"`, `q_mkt_2` / `q_sales_2` có `"2026-09"`),
+> thêm op `compare_period`; code tính `EvidenceBundle.comparisons` (model `Comparison`, mục 5). Plan ở `awaiting_approval`.
+
 ---
 
-## 8. Câu hỏi mở cho B / D
+## 7. Ví dụ lỗi ngắn
 
-| # | Câu hỏi | Hỏi ai | Đề xuất của A |
-|---|---------|--------|---------------|
-| 1 | `EXPLAIN` chạy ở bước nào — trước HITL hay sau Approve? Quyết định cả `est_cost` lẫn `too_broad` | B | ✅ **Chốt 17/11: `EXPLAIN` chạy TRƯỚC HITL** (cả Validator trước HITL) → `est_cost` có ngay trong plan ở 02b; `forbidden` / `too_broad` trả ở `POST /query`, có `plan` |
-| 2 | D cần **polling** hay đợi response đồng bộ? (Approve → chạy 2 DB + aggregate có thể mất vài giây) | D | ✅ **Chốt mặc định 17/11:** đợi đồng bộ + spinner màn 02; SSE sau demo |
-| 3 | Danh sách **metric chính thức** (tên field `metric`, đơn vị, `currency`) cho Q1–Q3 | B (+ C) | Tên trong file này (`valid_units_sold`, `completed_trips`, `revenue`) là tạm |
-| 4 | **Hạn góp ý** | — | `17/11 22:00`. #1, #2 đã chốt; còn #3 |
+**RBAC chặn** — `ana_mkt` mở plan ROAS (`GET /tickets/{id}/plan`) → HTTP **`403`**:
+
+```json
+{ "code": "forbidden", "message": "Bạn chưa được cấp quyền domain Sales. Ticket vẫn trong hàng đợi cho Analyst khác.",
+  "denied_domains": ["sales"] }
+```
+
+→ Ticket vẫn `awaiting_plan_approval`; `ana_all` mở lại bình thường (mục 6.1 bước ③).
+
+**`rejected`** — Analyst reject ở Gate 1 với `{ "action": "reject", "revision": 1, "feedback": "Campaign Google chưa gắn UTM đủ, số chưa đáng tin." }`. Manager thấy:
+
+```json
+{ "ticket": { "status": "rejected", "feedback": "Campaign Google chưa gắn UTM đủ, số chưa đáng tin.", "...": "..." },
+  "plan": null, "draft_report": null, "published_report": null, "error": null }
+```
+
+**Ticket `needs_clarification`** — Manager hỏi "ROAS dạo này thế nào?":
+
+```json
+{ "ticket": { "status": "needs_clarification", "...": "..." },
+  "error": { "code": "needs_clarification", "message": "Bạn muốn xem kỳ nào?",
+             "suggestions": ["Tháng 10/2026", "Quý 3/2026"] } }
+```
+
+→ Manager chọn chip — `POST /api/v1/tickets/{id}/clarification` (`X-Role: manager`):
+
+```json
+{ "choice": "Tháng 10/2026" }
+```
+
+→ Planner chạy lại, response `ticket.status = "awaiting_plan_approval"` (như mục 6.1 bước ②).
+
+---
+
+## 8. Mapping từ bản 17/11
+
+| Bản 17/11 | Bản 19/11 |
+|-----------|-----------|
+| `POST /query` | `POST /tickets` |
+| `POST /query/{session_id}/decision` | `POST /tickets/{id}/plan/decision` (Gate 1) + `/report/decision` (Gate 2) |
+| `session_id` | `ticket_id` (vẫn = `thread_id`) |
+| `Plan` + `SubQuery` (bằng lời, không SQL) | `QueryPlan` + `PreparedQuery` (có `sql`, `kind`, `diff_from_template`) |
+| `Result` | `DraftReport` (trước Gate 2) / `PublishedReport` (sau Gate 2) |
+| `Result.raw_by_domain` | `EvidenceBundle.domain_results` |
+| Validator sau Approve; `too_broad` ở `/decision` | syntax + `EXPLAIN` trước Gate 1; `too_broad` là `QueryPlan.status` |
+| RBAC ở Planner (`POST /query`) → status `forbidden` | RBAC theo `X-User` ở `GET /plan`, `/plan/decision`, `/report/decision` → HTTP `403`, ticket ở lại hàng đợi |
+| Join `month × region_code` | Join `period × campaign_id` |
+| `X-Role: user \| domain_owner` | `X-Role: manager \| analyst` |
+
+---
+
+## 9. Câu hỏi mở / TODO
+
+| # | Câu hỏi | Hỏi ai | Trạng thái |
+|---|---------|--------|------------|
+| TODO-1 | Ticket mơ hồ hỏi lại ai? | Cả nhóm | ✅ **Chốt 19/11:** hỏi lại **Manager** kèm lựa chọn → `POST /tickets/{id}/clarification` (mục 1 #13) |
+| TODO-2 | Grain tuần hay tháng? | B + C | ✅ **Chốt 19/11:** tham số `week \| month`, mặc định `month` (mục 1 #14) |
+| 3 | Danh sách metric chính thức (`ad_spend`, `attributed_revenue`, `reconciled_revenue`, `reported_roas`, `reconciled_roas`), bảng, cột, ngưỡng `EXPLAIN` | B + C | Tên trong file này là tạm. **Cột Net Sales chờ C chốt**: gross, discount, thời điểm refund (ví dụ đang dùng `gross_amount`, `discount_amount`, `refunded_at`); cột ngưỡng cho ví dụ biến thể 6.2 |
+| 4 | Kỳ chưa đủ 30 ngày sau đơn cuối thì `reconciled_revenue` còn thiếu refund muộn → báo "số tạm" hay chặn? | B | ✅ **Chốt theo plan v2.2:** seed cố định `as_of_date = 2026-12-05` → tháng 10 đã đủ 30 ngày. Kỳ chưa đủ → **vẫn trả số**, kèm cảnh báo "số tạm" (cờ cohort maturity), **không chặn**. Cờ này thuộc **MVP3** (task C10 của C); tên field thêm vào contract khi làm C10 |
