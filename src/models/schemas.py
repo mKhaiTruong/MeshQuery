@@ -644,29 +644,10 @@ TicketView.model_rebuild()
 
 
 # ---------------------------------------------------------------------------
-# Dev-only (A03, MVP1): chạy thật Planner → plan → Executor cho 1 ticket.
-# Không thuộc contract, route trả 404 khi production.
+# Kết quả `run_dev_pipeline` (src/services/executor.py, A03 MVP1). Không thuộc contract.
 # ---------------------------------------------------------------------------
 
 DevRunStatus = Literal["ready", "needs_clarification", "unsupported", "too_broad"]
-
-
-class DevRunRequest(BaseModel):
-    """Nhận body tùy chọn của `POST /dev/tickets/{id}/run`.
-
-    Ticket MVP1 chưa lưu `grain` / `period_hint` (để MVP2) nên route dev nhận lại ở đây
-    rồi truyền vào `PlannerTicket`; thiếu thì câu kiểu "Tháng 10" không resolve được kỳ.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    grain: Grain | None = Field(default=None, description="Bỏ trống = Planner tự suy ra, mặc định month")
-    period_hint: str | None = Field(default=None, examples=["2026-10"])
-
-    @model_validator(mode="after")
-    def _check_period_hint(self) -> Self:
-        _validate_period_hint(self.period_hint, self.grain or "month")
-        return self
 
 
 class DevRunResponse(BaseModel):
