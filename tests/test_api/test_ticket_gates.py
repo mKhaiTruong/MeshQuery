@@ -146,8 +146,21 @@ def test_wrong_role_gets_403_and_ticket_unchanged(api, connector, method, path, 
     resp = getattr(api, method)(_url(ticket_id, path), headers=headers, **({"json": body} if body else {}))
 
     assert resp.status_code == 403
+    expected_role = "Manager" if headers is ANALYST else "Analyst"
+    assert resp.json() == {"code": "wrong_role", "message": f"Chỉ {expected_role} được thực hiện thao tác này"}
     assert api.get(_url(ticket_id), headers=ANALYST).json() == before
     assert connector.calls == []
+
+
+def test_wrong_role_body_on_create_and_dev_routes(api, connector):
+    """Kiểm tra POST /tickets (Analyst) và route dev (Manager) cũng trả {code: wrong_role, message}, không có detail."""
+    create = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=ANALYST)
+    dev = api.post(_url("any", "/run").replace("/tickets/", "/dev/tickets/"), headers=MANAGER)
+
+    for resp in (create, dev):
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "wrong_role" and "detail" not in resp.json()
+    assert routes._TICKETS == {}
 
 
 @pytest.mark.parametrize(

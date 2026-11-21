@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from langchain_core.runnables import Runnable
 from langgraph.types import Command
@@ -164,14 +164,30 @@ def current_user(
     return user
 
 
+class WrongRoleError(Exception):
+    """Role trong X-Role không được gọi endpoint này (→ 403 `{code: wrong_role, message}`)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+async def wrong_role_handler(_request: Request, exc: WrongRoleError) -> JSONResponse:
+    """Trả 403 cùng dạng body `{code, message}` với lỗi service, thay cho `{detail}` mặc định của FastAPI.
+
+    Đăng ký ở `src/main.py` (APIRouter không gắn exception handler được).
+    """
+    return JSONResponse(status_code=403, content={"code": "wrong_role", "message": exc.message})
+
+
 def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
     """Chặn request không phải role `manager` (service không tự check role).
 
     Raises:
-        HTTPException: 403 nếu role là `analyst`.
+        WrongRoleError: Role là `analyst` (403).
     """
     if user.role != "manager":
-        raise HTTPException(status_code=403, detail="Chỉ Manager được thực hiện thao tác này")
+        raise WrongRoleError("Chỉ Manager được thực hiện thao tác này")
     return user
 
 
@@ -179,10 +195,10 @@ def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUse
     """Chặn request không phải role `analyst` (service không tự check role).
 
     Raises:
-        HTTPException: 403 nếu role là `manager`.
+        WrongRoleError: Role là `manager` (403).
     """
     if user.role != "analyst":
-        raise HTTPException(status_code=403, detail="Chỉ Analyst được thực hiện thao tác này")
+        raise WrongRoleError("Chỉ Analyst được thực hiện thao tác này")
     return user
 
 
