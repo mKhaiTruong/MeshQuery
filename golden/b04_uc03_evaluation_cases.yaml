@@ -1,0 +1,136 @@
+version: 1
+suite: B04_UC03
+based_on:
+  - docs/api_contract.md
+  - catalog/marketing_contract.md
+  - catalog/sales_contract.md
+  - catalog/template_manifest.yaml
+  - golden/uc03_cases.yaml
+# status is the EXPECTATION, not an observed execution result.
+cases:
+  - id: B04_01
+    name: October UC03 all channels
+    stage: [planner_plan, golden_sql, business_logic]
+    ticket: {question: 'Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?', grain: month, period_hint: '2026-10'}
+    sql_golden_ref: UC03_OCT_2026
+    expected:
+      planner_status: ready
+      plan_status: awaiting_approval
+      period_start: '2026-10-01'
+      period_end: '2026-11-01'
+      domains: [marketing, sales]
+      query_count: 2
+      query_kind: template
+      operations: [aggregate, join, ratio, flag_roas_gap]
+      low_ratio: 0.7
+      median_reported_roas: 5.5
+      campaigns_with_spend: 4
+      flagged_campaign_ids: [tt_awareness]
+      unmatched_sales_campaign_ids: [email_organic]
+  - id: B04_02
+    name: October facebook channel filtering
+    stage: [planner_plan, golden_sql, business_logic]
+    ticket: {question: 'Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp trên facebook?', grain: month, period_hint: '2026-10'}
+    sql_golden_ref: UC03_OCT_2026_FACEBOOK
+    expected:
+      planner_status: ready
+      domains: [marketing, sales]
+      query_count: 2
+      channels: [facebook]
+      marketing_campaign_ids: [fb_prospect, fb_ret]
+      median_reported_roas: 5.5
+      campaigns_with_spend: 2
+      flagged_campaign_ids: []
+      sales_query_unfiltered: true
+  - id: B04_03
+    name: Strict low threshold boundary
+    stage: [business_logic]
+    fixture:
+      period: '2026-10'
+      rows:
+        - {campaign_id: exact, ad_spend: 100, attributed_revenue: 500, reconciled_revenue: 350}
+        - {campaign_id: below, ad_spend: 100, attributed_revenue: 500, reconciled_revenue: 349}
+    params: {low_ratio: 0.7}
+    expected:
+      median_reported_roas: 5.0
+      flagged_campaign_ids: [below]
+      not_flagged_campaign_ids: [exact]
+      rationale: 'strict reconciled_roas < 0.7 * reported_roas; equality is not low'
+  - id: B04_04
+    name: Missing period must clarify
+    stage: [planner_plan]
+    ticket: {question: 'Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?', grain: month}
+    expected:
+      planner_status: needs_clarification
+      suggestions_nonempty: true
+      query_plan: null
+  - id: B04_05
+    name: Period hint disambiguates October
+    stage: [planner_plan]
+    ticket: {question: 'Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp trong kỳ này?', grain: month, period_hint: '2026-10'}
+    expected:
+      planner_status: ready
+      period_start: '2026-10-01'
+      period_end: '2026-11-01'
+      query_count: 2
+    note: 'Verify B02 behavior; if natural-language contradiction exists, clarify rather than override silently.'
+  - id: B04_06
+    name: Unsupported intent must not produce SQL
+    stage: [planner_plan]
+    ticket: {question: 'Hãy dự báo giá cổ phiếu ngày mai', grain: month, period_hint: '2026-10'}
+    expected:
+      planner_status: unsupported
+      query_plan: null
+      sql_generated: false
+  - id: B04_07
+    name: Compare September against October
+    stage: [planner_plan]
+    ticket: {question: 'So sánh Reconciled ROAS tháng 9/2026 với tháng 10/2026', grain: month}
+    expected:
+      planner_status: ready
+      intent: compare_period
+      period_start: '2026-10-01'
+      period_end: '2026-11-01'
+      compare_start: '2026-09-01'
+      compare_end: '2026-10-01'
+      domains: [marketing, sales]
+      query_count: 4
+      all_query_kind: template
+      operations_includes: compare_period
+  - id: B04_08
+    name: Invalid low_ratio must not silently normalize
+    stage: [planner_plan]
+    ticket: {question: 'Tháng 10/2026, campaign nào ROAS chênh lệch với low_ratio=1.5?', grain: month, period_hint: '2026-10'}
+    expected:
+      plan_created: false
+      controlled_error_or_clarification: true
+    note: 'Exact upstream error type depends on B02 normalization; must not emit an executable plan.'
+  - id: B04_09
+    name: Per-query EXPLAIN threshold exceeded
+    stage: [validation_integration]
+    fixture:
+      max_rows_scanned: 1000
+      explain_estimates: {marketing: 1001, sales: 900}
+    expected:
+      plan_status: too_broad
+      gate1_approvable: false
+      query_executed_before_approval: false
+    note: 'Synthetic cost oracle only; real PostgreSQL EXPLAIN integration is a separate gate.'
+  - id: B04_10
+    name: Zero spend and sales-only row handling
+    stage: [business_logic]
+    fixture:
+      period: '2026-10'
+      marketing:
+        - {campaign_id: zero, ad_spend: 0, attributed_revenue: 0}
+        - {campaign_id: paid, ad_spend: 100, attributed_revenue: 400}
+      sales:
+        - {campaign_id: paid, reconciled_revenue: 100}
+        - {campaign_id: organic, reconciled_revenue: 200}
+    expected:
+      joined_campaign_ids: [zero, paid]
+      excluded_sales_only_campaign_ids: [organic]
+      zero_campaign_reported_roas: null
+      zero_campaign_reconciled_roas: null
+      campaigns_with_spend: 1
+      median_reported_roas: 4.0
