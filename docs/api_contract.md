@@ -1,9 +1,9 @@
 # API Contract — MeshQuery AI (demo 21/11)
 
 > **Draft — contract-first.** Đổi hướng 19/11: domain **Marketing + Sales (ROAS)**, flow **Ticket → 2 cổng duyệt của Analyst**.
-> Owner: A (FastAPI). Cập nhật: 2026-11-19, theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
+> Owner: A (FastAPI). Cập nhật: 2026-11-21 (đồng bộ code 2MVP), theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
 > 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
-> Đồng bộ code (MVP1, branch `feat/api-schemas`): `src/models/schemas.py` có `TicketStatus`, `TicketCreate`, `Ticket`, `Error`, `TicketView` (tạm chỉ `ticket` + `error`); `src/api/routes.py` có `POST /tickets`, `GET /tickets`, `GET /tickets/{id}` + auth mock `X-Role` / `X-User`, store dict tạm và Planner mock. **Chưa có:** `/clarification`, `/plan`, 2 decision, `QueryPlan` → `PublishedReport`, RBAC theo domain. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
+> Đồng bộ code (2MVP, branch `feat/ticket-gates`, 21/11): `src/models/schemas.py` có đủ model mục 4–5 (`ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `QueryPlan` → `DomainResult` → `EvidenceBundle` → `DraftReport` → `PublishedReport`); `src/api/routes.py` có đủ 8 endpoint mục 2 + auth mock `X-Role` / `X-User` + chặn role từng endpoint; chuyển trạng thái nằm ở `src/services/ticket_service.py`; `POST /tickets` chạy Planner thật; Gate 1 approve chạy query thật qua `src/services/executor.py`; RBAC theo domain ở `/plan` + 2 decision. Phần còn tạm (revise, `rows: []`, store RAM…): **mục 10 › Giới hạn hiện tại**. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
 
 ---
@@ -54,7 +54,7 @@ Manager ──POST /tickets──▶ Ticket
 | 14 | Grain là **tham số** `week \| month`, mặc định **`month`** | Chốt 19/11. Câu demo hỏi theo tháng. `period`: `month` → `YYYY-MM`, `week` → ISO week `YYYY-Www` (vd `2026-W43`). SQL mẫu trong ngân hàng nhận `grain` làm param, không tách 2 mẫu |
 | 15 | **RBAC kiểm theo `X-User`** của Analyst ở `GET /plan`, `POST /plan/decision` **và `POST /report/decision`** | Không được cấp ≥ 1 domain trong `QueryPlan.domains` → HTTP **`403`** + `Error{code: forbidden, denied_domains}`, ghi audit log. **Ticket không đổi trạng thái** (vẫn `awaiting_plan_approval` / `awaiting_report_review`), ở lại hàng đợi cho Analyst khác. Gate 2 cũng check vì `DraftReport` chứa số liệu mọi domain trong plan |
 | 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `reconciled_revenue = 0`, `reconciled_roas = 0` (`COALESCE(reconciled_revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` |
-| 17 | `reconciled_revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | **Tên cột chờ C chốt** (ví dụ mục 6 tạm dùng `gross_amount`, `discount_amount`, `refunds.refunded_at`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date`. Seed cố định `as_of_date = 2026-12-05` → tháng 10 đủ cửa sổ 30 ngày; kỳ chưa đủ vẫn trả số + cảnh báo "số tạm" (MVP3, mục 9 #4) |
+| 17 | `reconciled_revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | Tên cột đã chốt theo `catalog/sales_contract.md`: `orders.gross_amount`, `orders.discount_amount`, `refunds.refunded_at`, `refunds.refund_amount`. Refund tính trong `[order_date, order_date + 30 ngày)` và ghi nhận không muộn hơn `as_of_date` (tham số bind của mẫu Sales, mục 5 › `PlanParams`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date`. Seed cố định `as_of_date = 2026-12-05` → tháng 10 đủ cửa sổ 30 ngày; kỳ chưa đủ vẫn trả số + cảnh báo "số tạm" (MVP3, mục 9 #4) |
 | 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend` (`reconciled_revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
 
 ### User mock
@@ -92,11 +92,34 @@ Manager ──POST /tickets──▶ Ticket
 |------|---------|
 | `200` | Request hợp lệ (cả `POST /tickets`) |
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
-| `403` | Sai role cho endpoint (vd `manager` gọi `/plan`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
+| `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed`); hoặc `revision` trong body ≠ revision hiện tại |
-| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions` |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại |
+| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null` |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
+| `501` | `action = revise` ở Gate 1 / Gate 2 (chưa làm, mục 10) |
+| `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification` (ticket không được lưu / không đổi) |
+
+### Body lỗi tầng API
+
+> Các `code` dưới đây **không** thuộc enum `Error.code` (mục 5): chúng là mã lỗi tầng API, giữ nguyên tên trong code (`src/api/routes.py`).
+> Trừ `forbidden` (dùng `Error`) và 2 dòng `{detail}` mặc định của FastAPI, body có dạng `{"code": "...", "message": "..."}`, `message` tiếng Việt hiện thẳng lên UI.
+
+| HTTP | `code` | Khi nào |
+|------|--------|---------|
+| `401` | — (body `{detail}`) | Thiếu / sai `X-Role`, `X-User` |
+| `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
+| `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
+| `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |
+| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` |
+| `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (3 trường hợp cuối dòng `422` ở bảng trên) |
+| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ |
+| `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
+| `501` | `not_implemented` | `revise` |
+| `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
+
+> **Thứ tự kiểm** ở `/plan` + 2 decision: `404` → `409` (chưa có plan) → `403` RBAC → `409` (sai trạng thái / `revision`) → `422`.
+> RBAC đứng trước check `revision` để Analyst thiếu quyền không dò được gì về plan. Sai role (`403 wrong_role`) và `401` chặn trước tất cả.
 
 ---
 
@@ -161,7 +184,7 @@ Manager ──POST /tickets──▶ Ticket
 |-------|------|----------|---------|
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner tạo revision mới (cũ thành `superseded`), quay lại Gate 1. Ticket `failed`: chỉ nhận `revise` / `reject` (lý do vào `ticket.feedback`); `approve` → `409` (plan đã chạy lỗi, phải sửa plan trước) |
 | `revision` | `int` | ✅ | Phải = `QueryPlan.revision` hiện tại, sai → `409` |
-| `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải chứa **đủ** mọi `query_id` có `kind = variant`, thiếu → `422` |
+| `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải **đúng bằng** tập `query_id` có `kind = variant`: thiếu, thừa, hoặc gửi cho plan không có biến thể → `422` |
 | `feedback` | `string` | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
 
 ### `ReportDecision` (Gate 2)
@@ -171,7 +194,7 @@ Manager ──POST /tickets──▶ Ticket
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → quay lại Planner (revision mới, qua Gate 1 lại) |
 | `revision` | `int` | ✅ | Revision của plan đã sinh ra `DraftReport` |
 | `feedback` | `string` | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
-| `edited_summary` | `string` | optional | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
+| `edited_summary` | `string` | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
 ---
 
@@ -201,6 +224,9 @@ Manager ──POST /tickets──▶ Ticket
 | `created_by` | `string` | ✅ | A (từ `X-User`) | |
 | `question` | `string` | ✅ | D | |
 | `status` | enum (mục 3) | ✅ | A (map từ state của B) | |
+| `priority` | `"normal" \| "high"` | ✅ (mặc định `normal`) | A (copy từ `TicketCreate`) | Để sắp hàng đợi Analyst |
+| `grain` | `"week" \| "month"` | ✅ (mặc định `month`) | A (copy từ `TicketCreate`) | Giữ lại để Planner chạy lại ở `/clarification` mà client không phải gửi lại |
+| `period_hint` | `string \| null` | optional | A (copy từ `TicketCreate`) | Format theo `grain` như `TicketCreate` |
 | `assigned_analyst` | `string \| null` | optional | A | Demo: `null` = ai trong hàng đợi cũng nhận được |
 | `feedback` | `string \| null` | optional | A (từ `PlanDecision` / `ReportDecision`) | Lý do Analyst reject; **chỉ có khi `status = rejected`**, Manager thấy được |
 | `created_at` / `updated_at` | `string` ISO-8601 | ✅ | A | |
@@ -235,6 +261,10 @@ Manager ──POST /tickets──▶ Ticket
 | `low_ratio` | `number` trong `(0, 1]` | chỉ khi có `flag_roas_gap` | Mặc định `0.7` (mục 1 #18). Param của **code** (aggregator), không bind vào SQL → đổi giá trị **không** tạo biến thể |
 | `currency` | `string` | ✅ | vd `"VND"`; 2 domain phải trùng (mục 1 #9) |
 
+> **`as_of_date`** (mốc ghi nhận refund của Net Sales, mục 1 #17) **không** nằm trong `PlanParams` / API: là tham số bind của mẫu Sales,
+> lấy từ `catalog/template_manifest.yaml` (mặc định `2026-12-05`), nằm trong bindings server giữ theo `query_id` (xem `PreparedQuery.sql`).
+> Tham số SQL của từng mẫu: Marketing `grain, period_start, period_end, channels` · Sales `grain, period_start, period_end, as_of_date`.
+
 ### `PreparedQuery`
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
@@ -245,7 +275,7 @@ Manager ──POST /tickets──▶ Ticket
 | `source` | `"postgres"` | ✅ | B (từ catalog) | Cả 2 domain đều Postgres (mục 1 #2); giữ field để sau thêm nguồn khác |
 | `template_id` / `template_version` | `string` / `int` | ✅ | B (ngân hàng SQL) | Mẫu gốc đã duyệt |
 | `kind` | `"template" \| "variant"` | ✅ | B | `variant` = LLM đã chỉnh SQL mẫu |
-| `sql` | `string` | ✅ | B | SQL cuối cùng sẽ chạy (đã bind `params`), **Analyst xem được** |
+| `sql` | `string` | ✅ | B | SQL mẫu sẽ chạy, **giữ placeholder `:param`** (vd `:period_start`, `:as_of_date`), **Analyst xem được**. Giá trị bind server giữ riêng theo `query_id`, chỉ gắn lúc Executor chạy, không ra API |
 | `diff_from_template` | `string \| null` | bắt buộc khi `variant` | B (code, unified diff) | `null` khi `template` |
 | `variant_reason` | `string \| null` | bắt buộc khi `variant` | B (LLM) | Vì sao phải chỉnh mẫu, vd "Ticket chỉ tính đơn từ 500k; mẫu không có tham số ngưỡng" |
 | `est_cost` | `{rows_scanned: int}` | ✅ | B (validator, `EXPLAIN`) | |
@@ -318,7 +348,7 @@ Manager ──POST /tickets──▶ Ticket
 
 ## 6. Ví dụ JSON
 
-> Số liệu là **placeholder — chờ C chốt seed + ngân hàng SQL**. Bảng minh họa (Postgres, **tên cột chờ C chốt**):
+> Số liệu minh họa; số thật xem `golden/uc03_cases.yaml`. Bảng minh họa (Postgres, tên cột theo `catalog/marketing_contract.md`, `catalog/sales_contract.md`):
 > `marketing.ad_spend(spend_date, campaign_id, spend, attributed_revenue)` · `marketing.campaigns(campaign_id, campaign_name, channel)` ·
 > `sales.orders(order_id, order_date, order_status, gross_amount, discount_amount)` · `sales.refunds(order_id, refunded_at, refund_amount)` ·
 > `sales.order_attribution(order_id, campaign_id, credit_weight)`.
@@ -346,7 +376,8 @@ X-User: mgr_01
 ```
 
 **③ Analyst mở plan** — `GET /api/v1/tickets/7a2b...0001/plan` với `X-User: ana_all` (RBAC pass).
-**Vừa khít**: cả 2 mẫu chỉ cần điền tham số → `kind = template`, plan `awaiting_approval`. Đánh cờ là việc của code (`flag_roas_gap`), không đụng SQL:
+**Vừa khít**: cả 2 mẫu chỉ cần điền tham số → `kind = template`, plan `awaiting_approval`. Đánh cờ là việc của code (`flag_roas_gap`), không đụng SQL.
+> `sql` dưới đây viết sẵn giá trị cho dễ đọc; API thật trả SQL còn `:param` (mục 5 › `PreparedQuery`).
 
 ```json
 {
@@ -530,5 +561,22 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 |---|---------|--------|------------|
 | TODO-1 | Ticket mơ hồ hỏi lại ai? | Cả nhóm | ✅ **Chốt 19/11:** hỏi lại **Manager** kèm lựa chọn → `POST /tickets/{id}/clarification` (mục 1 #13) |
 | TODO-2 | Grain tuần hay tháng? | B + C | ✅ **Chốt 19/11:** tham số `week \| month`, mặc định `month` (mục 1 #14) |
-| 3 | Danh sách metric chính thức (`ad_spend`, `attributed_revenue`, `reconciled_revenue`, `reported_roas`, `reconciled_roas`), bảng, cột, ngưỡng `EXPLAIN` | B + C | Tên trong file này là tạm. **Cột Net Sales chờ C chốt**: gross, discount, thời điểm refund (ví dụ đang dùng `gross_amount`, `discount_amount`, `refunded_at`); cột ngưỡng cho ví dụ biến thể 6.2 |
+| 3 | Danh sách metric chính thức (`ad_spend`, `attributed_revenue`, `reconciled_revenue`, `reported_roas`, `reconciled_roas`), bảng, cột, ngưỡng `EXPLAIN` | B + C | Tên trong file này là tạm; cột ngưỡng cho ví dụ biến thể 6.2 |
 | 4 | Kỳ chưa đủ 30 ngày sau đơn cuối thì `reconciled_revenue` còn thiếu refund muộn → báo "số tạm" hay chặn? | B | ✅ **Chốt theo plan v2.2:** seed cố định `as_of_date = 2026-12-05` → tháng 10 đã đủ 30 ngày. Kỳ chưa đủ → **vẫn trả số**, kèm cảnh báo "số tạm" (cờ cohort maturity), **không chặn**. Cờ này thuộc **MVP3** (task C10 của C); tên field thêm vào contract khi làm C10 |
+
+---
+
+## 10. Giới hạn hiện tại (2MVP, 21/11)
+
+> Khác biệt giữa contract và code ở mốc 2MVP. Hết giới hạn nào thì xóa dòng đó.
+
+| # | Giới hạn | Hành vi hiện tại | Hướng xử lý |
+|---|----------|------------------|-------------|
+| 1 | **`revise` chưa làm** | `revise` ở Gate 1 và Gate 2 → HTTP **`501`** `not_implemented`, ticket không đổi | A: Planner chạy lại → `revision + 1`, plan cũ `superseded`, quay lại Gate 1. B: Planner nhận thêm `feedback` của Analyst (`PlannerTicket` chưa có field này) |
+| 2 | **Chưa có aggregator** | `DraftReport` do `RawReportBuilder` dựng: `evidence.domain_results` là bảng thô **thật**, `evidence.rows: []` (không có ROAS nào, kể cả số giả), không có `comparisons` / `thresholds`. `summary_text` sinh bằng **template code** (không gọi LLM), chỉ nêu số query / số dòng. `checks.grain` kiểm thật trên bảng thô (đủ cột `period`, `campaign_id`, đúng kỳ), `checks.number = "skipped"`. `PublishedReport.rows` vì vậy cũng `[]` | B cắm aggregator DuckDB qua `ReportBuilder` Protocol (`src/services/report_builder.py`), không phải sửa route / service |
+| 3 | **`PublishedReport.sources.tables = []`** | `domain`, `template_id`, `metric_definition` đã có; `tables` rỗng | C khai báo bảng của mẫu trong `catalog/template_manifest.yaml` |
+| 4 | **Gate 1 chưa hash nội dung plan** | Chỉ check `revision` (+ `confirmed_variants`) | Thêm hash plan vào `PlanDecision` sau 2MVP |
+| 5 | **`est_cost.rows_scanned = 0`** | Validator tạm `DevQueryValidator` (guard SELECT-only, chưa `EXPLAIN` thật) → `too_broad` chưa xảy ra trong thực tế | Đưa validator `EXPLAIN` (đang ở `eval/postgres_plan_validator.py`) vào `src/` (C06) |
+| 6 | **`PLANNER_LLM=stub`** (MOCK) | Bật bằng env `PLANNER_LLM=stub` để FE nối UI khi chưa có `OPENAI_API_KEY`. Chỉ thay bước LLM classify (luôn ra UC03); build plan, SQL mẫu, Executor, DB vẫn thật. Nhãn: `plan.summary` có tiền tố `[MOCK PLANNER — không gọi LLM]`, response thành công có header `X-Planner-Mode: stub`. **Cấm** khi `APP_ENV=production`. Câu hỏi phải có năm (vd "Tháng 10/2026") hoặc `period_hint`, không thì kẹt ở `needs_clarification` | Demo / eval / E2E nộp bài dùng `PLANNER_LLM=openai` (mặc định) |
+| 7 | **Store trong RAM** | Ticket lưu dict trong process: restart server là mất. Khóa chống approve trùng theo `ticket_id` chỉ đúng khi chạy **1 worker** | Nối `SessionStore` / DB sau 2MVP |
+| 8 | **Body `{detail}` mặc định của FastAPI** | `401` và `422` do Pydantic vẫn trả `{detail}` (mục 2 › Body lỗi tầng API) | Đổi sang `{code, message}` nếu FE cần |
