@@ -29,7 +29,9 @@ _PERIOD_TOKEN = re.compile(
     re.IGNORECASE,
 )
 _HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
-_BASE_PERIOD_PREFIX = re.compile(r"\bvới\s+(?:từ\s+)?$", re.IGNORECASE)
+_PERIOD_ROLE = r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|chính|mục\s+tiêu)|base|target)"
+_PERIOD_ROLE_PREFIX = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=)\s*)?(?:từ\s+)?$", re.IGNORECASE)
+_PERIOD_ROLE_SUFFIX = re.compile(rf"^\s+(?:làm|là)\s+{_PERIOD_ROLE}\b", re.IGNORECASE)
 _PERIOD_CLARIFICATION = re.compile(
     r"\b(?:kỳ(?:\s+chính)?|tháng(?:\s+và\s+năm)?|năm|khoảng\s+thời\s+gian)\b", re.IGNORECASE
 )
@@ -141,13 +143,25 @@ def _parse_date(token: str) -> date:
     return date.fromisoformat(token)
 
 
+def _explicit_period_roles(question: str, match: re.Match[str]) -> set[str]:
+    prefix = _PERIOD_ROLE_PREFIX.search(question[: match.start()])
+    suffix = _PERIOD_ROLE_SUFFIX.match(question[match.end() :])
+    target_labels = {"kỳ chính", "kỳ mục tiêu", "target"}
+    labels = (" ".join(label["role"].casefold().split()) for label in (prefix, suffix) if label)
+    return {"target" if label in target_labels else "base" for label in labels}
+
+
 def _ticket_periods(
     ticket: PlannerTicket, comparing: bool
-) -> tuple[list[Period], list[tuple[str, int]], Period | None, set[Period]]:
+) -> tuple[list[Period], list[tuple[str, int]], Period | None, dict[str, Period]]:
     periods: list[Period] = []
     date_ranges: list[Period] = []
     partial: list[tuple[str, int]] = []
-    explicit_bases: set[Period] = set()
+    roles: dict[str, Period] = {}
+    hint_match = _HINT_TOKEN.fullmatch(ticket.period_hint or "")
+    if ticket.period_hint and hint_match is None:
+        raise ValueError("invalid_period_hint")
+    hint = _iso_window(*hint_match.groups()) if hint_match else None
     for match in _PERIOD_TOKEN.finditer(ticket.question):
         if match["date_range"]:
             start, last_day = map(_parse_date, re.findall(_DATE_TOKEN, match["date_range"]))
@@ -164,38 +178,36 @@ def _ticket_periods(
             periods.append(window)
         else:
             kind, number = match["kind"].casefold(), int(match["number"])
-            if not match["year"]:
+            year = match["year"]
+            if year:
+                window = _calendar_window(int(year), kind, number)
+            elif (
+                hint_match is not None
+                and hint is not None
+                and kind == ("tuần" if hint_match[2].upper().startswith("W") else "tháng")
+                and number == int(hint_match[2].upper().removeprefix("W"))
+            ):
+                window = hint
+            else:
                 partial.append((kind, number))
                 continue
-            window = _calendar_window(int(match["year"]), kind, number)
             periods.append(window)
-        if comparing and _BASE_PERIOD_PREFIX.search(ticket.question[: match.start()]):
-            explicit_bases.add(window)
-
-    hint_match = _HINT_TOKEN.fullmatch(ticket.period_hint or "")
-    if ticket.period_hint and hint_match is None:
-        raise ValueError("invalid_period_hint")
-    hint = _iso_window(*hint_match.groups()) if hint_match else None
-    if hint_match and partial:
-        year, token = hint_match.groups()
-        for kind, number in partial[:]:
-            if kind != ("tuần" if token.upper().startswith("W") else "tháng"):
-                continue
-            if _calendar_window(int(year), kind, number) == hint:
-                partial.remove((kind, number))
+        if comparing:
+            for role in _explicit_period_roles(ticket.question, match):
+                if role in roles and roles[role] != window:
+                    raise ValueError("conflicting_comparison_roles")
+                roles[role] = window
     if not comparing and date_ranges:
         periods = [
             period
             for period in periods
             if not any(period[0] <= start and end <= period[1] for start, end in date_ranges)
         ]
-    return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, explicit_bases
+    return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
 
 
-def _resolve_periods(
-    ticket: PlannerTicket, filters: AnalysisFilters, comparing: bool
-) -> tuple[Period | None, Period | None]:
-    windows, partial, hint, explicit_bases = _ticket_periods(ticket, comparing)
+def _resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:
+    windows, partial, hint, roles = _ticket_periods(ticket, comparing)
     if not comparing:
         if partial:
             if hint is not None:
@@ -211,31 +223,32 @@ def _resolve_periods(
             raise ValueError("conflicting_period_hint")
         return target, None
 
-    if len(windows) > 2:
+    if len(windows) > 2 or partial:
         raise ValueError("ambiguous_comparison_periods")
 
-    target = next((window for window in windows if window[0] == filters.period_start), None)
-    base = next((window for window in windows if window[0] == filters.compare_start), None)
+    target = roles.get("target")
+    base = roles.get("base")
+    if target is not None and target == base:
+        raise ValueError("conflicting_comparison_roles")
     if len(windows) == 2:
-        if len(explicit_bases) == 1:
-            base = next(iter(explicit_bases))
+        if target is None and base is None:
+            if windows[0][0] == windows[1][0]:
+                raise ValueError("ambiguous_comparison_periods")
+            base, target = sorted(windows)
+        elif target is None:
             target = next(window for window in windows if window != base)
-        if target is None or base is None or target == base or partial:
-            raise ValueError("ambiguous_comparison_periods")
+        elif base is None:
+            base = next(window for window in windows if window != target)
         if hint is not None and hint != target:
             raise ValueError("conflicting_period_hint")
         return target, base
 
-    if windows:
-        window = windows[0]
-        target, base = (None, window) if window in explicit_bases else (window, None)
+    if windows and base is None:
+        target = windows[0]
     if hint is not None:
-        if target is not None and target != hint:
+        if (target is not None and target != hint) or base == hint:
             raise ValueError("conflicting_period_hint")
-        if not partial:
-            target = hint
-    if target == base:
-        base = None
+        target = hint
     return target, base
 
 
@@ -327,7 +340,7 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
         except ValueError:
             suggestions.append("Xác nhận một ngưỡng ROAS lớn hơn 0 và không vượt quá 100%.")
     try:
-        target, base = _resolve_periods(ticket, filters, comparing)
+        target, base = _resolve_periods(ticket, comparing)
     except (ValueError, OverflowError) as exc:
         target = base = None
         if str(exc) == "conflicting_period_hint":

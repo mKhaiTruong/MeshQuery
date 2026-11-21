@@ -165,6 +165,57 @@ async def test_two_explicit_comparison_periods_preserve_roles(ready):
     assert run.analysis.filters.compare_end.isoformat() == "2026-10-01"
 
 
+@pytest.mark.parametrize(
+    ("question", "target", "base"),
+    [
+        ("So sánh tháng 9/2026 với tháng 10/2026", ("2026-10-01", "2026-11-01"), ("2026-09-01", "2026-10-01")),
+        ("So sánh tháng 10/2026 với tháng 9/2026", ("2026-10-01", "2026-11-01"), ("2026-09-01", "2026-10-01")),
+        (
+            "Lấy tháng 10/2026 làm kỳ gốc, so sánh với tháng 9/2026",
+            ("2026-09-01", "2026-10-01"),
+            ("2026-10-01", "2026-11-01"),
+        ),
+        (
+            "So sánh kỳ chính: tháng 9/2026 với kỳ gốc: tháng 10/2026",
+            ("2026-09-01", "2026-10-01"),
+            ("2026-10-01", "2026-11-01"),
+        ),
+    ],
+)
+async def test_comparison_roles_follow_explicit_labels_or_chronology(ready, question, target, base):
+    ready.update(intent="compare_period", metrics=["reconciled_roas"], filters={})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    filters = run.analysis.filters.model_dump(mode="json")
+    assert (filters["period_start"], filters["period_end"]) == target
+    assert (filters["compare_start"], filters["compare_end"]) == base
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "So sánh tháng 10/2026",
+        "So sánh tháng 9 với tháng 10",
+        "So sánh kỳ trước với kỳ này",
+        "So sánh tháng 9/2026 làm kỳ gốc với tháng 10/2026 làm kỳ gốc",
+    ],
+)
+async def test_comparison_with_missing_or_conflicting_periods_clarifies(ready, question):
+    ready.update(
+        intent="compare_period",
+        metrics=["reconciled_roas"],
+        filters={"period_start": "2026-10-01", "compare_start": "2026-09-01"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions
+    assert run.analysis.filters.compare_start is None
+
+
 @pytest.mark.parametrize(("hint", "status"), [("2026-10", "ready"), ("2026-11", "needs_clarification")])
 async def test_partial_month_requires_compatible_hint(ready, hint, status):
     ticket = PlannerTicket(question="UC03 tháng 10", period_hint=hint)

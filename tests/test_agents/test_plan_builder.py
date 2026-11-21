@@ -1,0 +1,183 @@
+from datetime import date
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
+from src.agents.planner import AnalysisFilters, PlannerAnalysis
+from src.agents.query_registry import Domain, PlannerIntent
+from src.agents.template_selector import DEFAULT_MANIFEST, ROOT, TemplateError, TemplateSelector
+from src.models.schemas import PlannerStatus, QueryPlan
+
+
+@pytest.fixture
+def validator():
+    guard = Mock(spec=QueryValidator)
+    guard.estimate_rows.return_value = 50
+    return guard
+
+
+def uc03(**filters):
+    values = {"period_start": date(2026, 10, 1), "period_end": date(2026, 11, 1)}
+    return PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.ROAS_GAP,
+        domains=[Domain.MARKETING, Domain.SALES],
+        metrics=["reported_roas", "reconciled_roas"],
+        filters=AnalysisFilters(**(values | filters)),
+    )
+
+
+def test_uc03_selects_two_templates_and_binds_exclusive_end(validator):
+    channel = "O'Reilly"
+    result = build_query_plan(uc03(channels=[channel]), validator=validator, max_rows_scanned=50)
+    assert result.status == "ready"
+    plan = result.plan
+    assert plan.status == "awaiting_approval"
+    assert QueryPlan.model_validate(plan.model_dump(mode="json")) == plan
+    assert plan.params.low_ratio == 0.7
+    assert [operation.op for operation in plan.operations] == ["aggregate", "join", "ratio", "ratio", "flag_roas_gap"]
+    assert len(plan.queries) == 2
+    marketing, sales = plan.queries
+    assert [query.domain for query in plan.queries] == ["marketing", "sales"]
+    for query, template_id in zip(
+        plan.queries, ["mkt_spend_by_campaign", "sales_net_sales_by_campaign_linear"], strict=True
+    ):
+        assert query.template_id == template_id
+        assert query.template_version == 1
+        assert query.kind == "template"
+        assert query.sql == (ROOT / f"golden/sql/{template_id}.sql").read_text(encoding="utf-8").strip()
+        assert query.period == "2026-10"
+        assert "< :period_end" in query.sql
+        assert channel not in query.sql
+        assert query.est_cost.rows_scanned == 50
+    window = {"grain": "month", "period_start": date(2026, 10, 1), "period_end": date(2026, 11, 1)}
+    assert result.bindings == {
+        "q_mkt_1": window | {"channels": [channel]},
+        "q_sales_1": window | {"as_of_date": date(2026, 12, 5)},
+    }
+    assert [call[0] for call in validator.mock_calls] == [
+        "validate_sql", "validate_sql", "estimate_rows", "estimate_rows"
+    ]
+    validator.estimate_rows.assert_any_call(marketing.domain, marketing.sql, result.bindings["q_mkt_1"])
+    validator.estimate_rows.assert_any_call(sales.domain, sales.sql, result.bindings["q_sales_1"])
+
+
+@pytest.mark.parametrize("status", [PlannerStatus.NEEDS_CLARIFICATION, PlannerStatus.UNSUPPORTED])
+def test_non_ready_never_builds_or_validates(status, validator):
+    suggestions = ["Tháng 10/2026"] if status == "needs_clarification" else []
+    result = build_query_plan(
+        PlannerAnalysis(status=status, suggestions=suggestions), validator=validator, max_rows_scanned=100
+    )
+    assert result.status == result.error.code == status
+    assert result.plan is None
+    assert result.bindings == {}
+    assert validator.mock_calls == []
+    if suggestions:
+        assert result.error.suggestions == suggestions
+
+
+@pytest.mark.parametrize(
+    ("metric", "domains", "query_ids"),
+    [
+        ("reconciled_roas", [Domain.MARKETING, Domain.SALES], {"q_mkt_1", "q_mkt_2", "q_sales_1", "q_sales_2"}),
+        ("reported_roas", [Domain.MARKETING], {"q_mkt_1", "q_mkt_2"}),
+        ("reconciled_revenue", [Domain.SALES], {"q_sales_1", "q_sales_2"}),
+    ],
+)
+def test_compare_period_reuses_template_per_domain_and_week(validator, metric, domains, query_ids):
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.COMPARE_PERIOD,
+        domains=domains,
+        metrics=[metric],
+        filters=AnalysisFilters(
+            grain="week",
+            period_start=date(2025, 12, 29),
+            period_end=date(2026, 1, 5),
+            compare_start=date(2025, 12, 22),
+            compare_end=date(2025, 12, 29),
+        ),
+    )
+    result = build_query_plan(analysis, validator=validator, max_rows_scanned=100, revision=2)
+    assert result.plan.revision == 2
+    assert set(result.bindings) == query_ids
+    assert len(result.plan.queries) == len(query_ids)
+    assert result.plan.params.low_ratio is None
+    operation = result.plan.operations[-1]
+    assert operation.op == "compare_period"
+    assert operation.args == {"base": "2025-W52", "target": "2026-W01", "metrics": [metric]}
+    for query in result.plan.queries:
+        assert query.kind == "template"
+        assert query.period == ("2026-W01" if query.query_id.endswith("_1") else "2025-W52")
+        assert result.bindings[query.query_id]["period_end"] == (
+            date(2026, 1, 5) if query.period == "2026-W01" else date(2025, 12, 29)
+        )
+
+
+def test_range_spanning_multiple_buckets_is_unsupported(validator):
+    result = build_query_plan(
+        uc03(period_end=date(2026, 12, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert result.plan is None
+    assert result.error.code == "unsupported"
+    assert validator.mock_calls == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("exclusive: true", "exclusive: false", "invalid_template_manifest"),
+        ("golden/sql/mkt_spend_by_campaign.sql", "../mkt_spend_by_campaign.sql", "invalid_template_path"),
+    ],
+)
+def test_malformed_manifest_fails_closed(validator, tmp_path, old, new, message):
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(DEFAULT_MANIFEST.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    with pytest.raises(TemplateError, match=message):
+        build_query_plan(uc03(), selector=TemplateSelector(manifest), validator=validator, max_rows_scanned=100)
+    assert validator.mock_calls == []
+
+
+def test_template_with_missing_bind_is_rejected(validator, tmp_path):
+    relative = Path("golden/sql/mkt_spend_by_campaign.sql")
+    sql_file = tmp_path / relative
+    sql_file.parent.mkdir(parents=True)
+    sql_file.write_text(
+        (ROOT / relative).read_text(encoding="utf-8").replace(":period_end", "CURRENT_DATE"), encoding="utf-8"
+    )
+    with pytest.raises(TemplateError, match="template_bind_parameters_mismatch"):
+        build_query_plan(
+            uc03(), selector=TemplateSelector(root=tmp_path), validator=validator, max_rows_scanned=100
+        )
+    assert validator.mock_calls == []
+
+
+def test_ast_rejection_never_explains_any_query(validator):
+    validator.validate_sql.side_effect = [None, WriteNotAllowedError()]
+    result = build_query_plan(uc03(), validator=validator, max_rows_scanned=100)
+    assert result.plan is None
+    assert result.error.code == "write_not_allowed"
+    validator.estimate_rows.assert_not_called()
+
+
+def test_sql_parse_error_never_explains_any_query(validator):
+    validator.validate_sql.side_effect = ValueError("parser error")
+    with pytest.raises(PlanBuildError, match="sql_validation_failed"):
+        build_query_plan(uc03(), validator=validator, max_rows_scanned=100)
+    validator.estimate_rows.assert_not_called()
+
+
+@pytest.mark.parametrize("cost", [-1, True, None, RuntimeError("source unavailable")])
+def test_invalid_estimate_never_produces_plan(validator, cost):
+    validator.estimate_rows.side_effect = [cost]
+    with pytest.raises(PlanBuildError, match="sql_cost_estimation_failed"):
+        build_query_plan(uc03(), validator=validator, max_rows_scanned=100)
+
+
+def test_over_cost_keeps_estimates_in_blocked_plan(validator):
+    validator.estimate_rows.side_effect = [50, 101]
+    result = build_query_plan(uc03(), validator=validator, max_rows_scanned=100)
+    assert result.status == result.plan.status == result.error.code == "too_broad"
+    assert [query.est_cost.rows_scanned for query in result.plan.queries] == [50, 101]
