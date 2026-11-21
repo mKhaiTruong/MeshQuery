@@ -4,19 +4,20 @@ Vì sao đổi: graph v2 compile với MemorySaver — invoke bắt buộc có
 `config={"configurable": {"thread_id": ...}}`. Client giữ session_id,
 gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động rủi ro.
 
-Phần Ticket flow (docs/api_contract.md mục 1–2) đang MOCK: store dict trong RAM,
-Planner giả lập. SessionStore (src/services/session_store.py) sẽ được nối lại ở Gate 1.
+Phần Ticket flow (docs/api_contract.md mục 2–5): route chỉ lo auth (X-Role / X-User + chặn
+role của từng endpoint) và map lỗi service → HTTP code; chuyển trạng thái nằm ở
+`src/services/ticket_service.py`. Store vẫn là dict trong RAM (restart server là mất).
 """
 
+import asyncio
 import logging
-import unicodedata
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Literal
-from uuid import uuid4
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
 from langchain_core.runnables import Runnable
 from langgraph.types import Command
@@ -30,16 +31,31 @@ from src.config import Settings, get_settings
 from src.models.schemas import (
     ChatRequest,
     ChatResponse,
+    ClarificationAnswer,
     DevRunRequest,
     DevRunResponse,
     Error,
-    Ticket,
+    PlanDecision,
+    QueryPlan,
+    ReportDecision,
     TicketCreate,
     TicketStatus,
     TicketView,
 )
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, ForbiddenDomainsError, run_dev_pipeline
+from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
+from src.services.report_builder import DOMAIN_LABELS
+from src.services.ticket_service import (
+    InvalidTicketRequestError,
+    LlmPlanner,
+    ReviseNotImplementedError,
+    TicketConflictError,
+    TicketNotFoundError,
+    TicketRecord,
+    TicketService,
+    TicketServiceError,
+)
 
 logger = logging.getLogger("ai20k.api")
 
@@ -99,7 +115,7 @@ async def agent_status():
 
 
 # ---------------------------------------------------------------------------
-# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 1–2), MOCK MVP1.
+# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 2–5).
 # ---------------------------------------------------------------------------
 
 Role = Literal["manager", "analyst"]
@@ -120,10 +136,10 @@ MOCK_USERS: dict[str, MockUser] = {
     "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
 }
 
-# Store tạm trong RAM: ticket_id → TicketView. Restart server là mất; Gate 1 nối SessionStore.
-_TICKETS: dict[str, TicketView] = {}
-
-_CLARIFY_SUGGESTIONS = ["Tháng 10/2026", "Tháng 9/2026", "Tháng 9 và tháng 10/2026"]
+# Store tạm trong RAM: ticket_id → TicketRecord. Restart server là mất.
+_TICKETS: dict[str, TicketRecord] = {}
+# Khóa theo ticket sống cùng store (service tạo mới mỗi request, xem TicketService.locks).
+_TICKET_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 def current_user(
@@ -149,13 +165,24 @@ def current_user(
 
 
 def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
-    """Chặn request không phải role `manager`.
+    """Chặn request không phải role `manager` (service không tự check role).
 
     Raises:
         HTTPException: 403 nếu role là `analyst`.
     """
     if user.role != "manager":
-        raise HTTPException(status_code=403, detail="Chỉ Manager được tạo ticket")
+        raise HTTPException(status_code=403, detail="Chỉ Manager được thực hiện thao tác này")
+    return user
+
+
+def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+    """Chặn request không phải role `analyst` (service không tự check role).
+
+    Raises:
+        HTTPException: 403 nếu role là `manager`.
+    """
+    if user.role != "analyst":
+        raise HTTPException(status_code=403, detail="Chỉ Analyst được thực hiện thao tác này")
     return user
 
 
@@ -163,101 +190,192 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _mock_planner(request: TicketCreate) -> tuple[TicketStatus, Error | None]:
-    """Giả lập Planner: có kỳ (period_hint hoặc chữ "tháng") thì ra plan, không thì hỏi lại.
+def get_connector() -> Iterator[Connector]:
+    """Cấp `ConnectorRegistry` read-only cho 1 request, đóng pool khi xong (test override được)."""
+    with ConnectorRegistry() as registry:
+        yield registry
+
+
+def get_planner_llm(settings: Annotated[Settings, Depends(get_settings)]) -> Runnable | None:
+    """Trả LLM cho Planner theo `PLANNER_LLM`.
 
     Returns:
-        Cặp `(status, error)`, vd `("needs_clarification", Error(...))`
-        hoặc `("awaiting_plan_approval", None)`.
+        `stub_planner_llm()` (MOCK, không gọi mạng) khi `planner_llm == "stub"`;
+        `None` = provider thật theo config. Test override bằng LLM giả.
     """
-    # NFC: chuỗi tiếng Việt gõ kiểu tổ hợp (NFD) vẫn khớp "tháng".
-    question = unicodedata.normalize("NFC", request.question).lower()
-    if request.period_hint is not None or "tháng" in question:
-        return "awaiting_plan_approval", None
-    return "needs_clarification", Error(
-        code="needs_clarification",
-        message="Câu hỏi chưa rõ kỳ báo cáo. Bạn muốn xem số liệu kỳ nào?",
-        suggestions=_CLARIFY_SUGGESTIONS,
+    return stub_planner_llm() if settings.planner_llm == "stub" else None
+
+
+def get_ticket_service(
+    llm: Annotated[Runnable | None, Depends(get_planner_llm)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    response: Response,
+) -> TicketService:
+    """Dựng `TicketService` cho 1 request trên store + lock dùng chung.
+
+    Khi `PLANNER_LLM=stub`: summary của plan có nhãn `[MOCK PLANNER — không gọi LLM]`
+    và response thành công có header `X-Planner-Mode: stub`.
+    """
+    stub = settings.planner_llm == "stub"
+    if stub:
+        response.headers["X-Planner-Mode"] = "stub"
+    return TicketService(
+        _TICKETS,
+        LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None),
+        now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
+        locks=_TICKET_LOCKS,
     )
 
 
-def _can_view(user: MockUser, view: TicketView) -> bool:
-    """Kiểm tra quyền xem: Analyst xem mọi ticket, Manager chỉ ticket mình tạo."""
-    return user.role == "analyst" or view.ticket.created_by == user.user_id
+Service = Annotated[TicketService, Depends(get_ticket_service)]
+Manager = Annotated[MockUser, Depends(require_manager)]
+Analyst = Annotated[MockUser, Depends(require_analyst)]
+AnyUser = Annotated[MockUser, Depends(current_user)]
+
+# Lỗi service → (HTTP status, code); body `{code, message}` để UI hiện thẳng message.
+_SERVICE_ERRORS: tuple[tuple[type[TicketServiceError], int, str], ...] = (
+    (TicketNotFoundError, 404, "not_found"),
+    (TicketConflictError, 409, "conflict"),
+    (InvalidTicketRequestError, 422, "invalid_request"),
+    (ReviseNotImplementedError, 501, "not_implemented"),
+)
+_HANDLED_ERRORS = (TicketServiceError, ForbiddenDomainsError, PlannerError, PlanBuildError, TemplateError)
+
+
+def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONResponse:
+    """Map exception của service / Planner sang HTTP response theo contract mục 2 › HTTP status code."""
+    if isinstance(exc, ForbiddenDomainsError):
+        error = Error(
+            code="forbidden",
+            message=(
+                f"Bạn chưa được cấp quyền domain {', '.join(DOMAIN_LABELS[d] for d in exc.denied_domains)}. "
+                "Ticket vẫn trong hàng đợi cho Analyst khác."
+            ),
+            denied_domains=exc.denied_domains,
+        )
+        return JSONResponse(status_code=403, content=error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, PlannerError):
+        # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
+        logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
+        return JSONResponse(
+            status_code=502, content={"code": "planner_error", "message": "Planner tạm thời lỗi, vui lòng thử lại."}
+        )
+    if isinstance(exc, (PlanBuildError, TemplateError)):
+        logger.error("plan build failed ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(
+            status_code=500, content={"code": "plan_build_error", "message": "Không dựng được kế hoạch truy vấn."}
+        )
+    for error_type, status_code, code in _SERVICE_ERRORS:
+        if isinstance(exc, error_type):
+            return JSONResponse(status_code=status_code, content={"code": code, "message": exc.message})
+    raise exc
 
 
 @router.post("/tickets", response_model=TicketView)
-async def create_ticket(
-    request: TicketCreate,
-    user: Annotated[MockUser, Depends(require_manager)],
-) -> TicketView:
-    """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ (MOCK).
-
-    Args:
-        request: Câu hỏi + grain / period_hint / priority.
-        user: Manager lấy từ header.
+async def create_ticket(request: TicketCreate, user: Manager, service: Service) -> TicketView | JSONResponse:
+    """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ.
 
     Returns:
-        Ticket ở `awaiting_plan_approval`, hoặc `needs_clarification` kèm `error.suggestions`.
+        Ticket ở `awaiting_plan_approval` (plan có thể `too_broad`), `needs_clarification`
+        (kèm `error.suggestions`) hoặc `unsupported`; `502` / `500` khi Planner lỗi kỹ thuật
+        (ticket không được lưu).
     """
-    status, error = _mock_planner(request)
-    now = _now()
-    ticket = Ticket(
-        ticket_id=str(uuid4()),
-        created_by=user.user_id,
-        question=request.question,
-        status=status,
-        created_at=now,
-        updated_at=now,
-    )
-    view = TicketView(ticket=ticket, error=error)
-    _TICKETS[ticket.ticket_id] = view
-    logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, user.user_id, status)
-    return view
+    try:
+        record = await service.create(request, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc)
+    return service.view(record, user)
 
 
 @router.get("/tickets", response_model=list[TicketView])
-async def list_tickets(
-    user: Annotated[MockUser, Depends(current_user)],
-    status: TicketStatus | None = None,
-) -> list[TicketView]:
-    """Liệt kê ticket: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
+async def list_tickets(user: AnyUser, service: Service, status: TicketStatus | None = None) -> list[TicketView]:
+    """Liệt kê ticket mới tạo trước: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
 
     Args:
         user: User lấy từ header.
+        service: Ticket service.
         status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
-
-    Returns:
-        Danh sách ticket, mới tạo trước.
     """
-    # Sort theo thứ tự chèn (dict giữ insertion order), không theo created_at:
-    # trên Windows 2 ticket tạo sát nhau có thể trùng timestamp → thứ tự sai.
-    return [
-        view
-        for view in reversed(_TICKETS.values())
-        if _can_view(user, view) and (status is None or view.ticket.status == status)
-    ]
+    return [service.view(record, user) for record in service.list_tickets(user, status)]
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketView)
-async def get_ticket(ticket_id: str, user: Annotated[MockUser, Depends(current_user)]) -> TicketView:
-    """Xem 1 ticket; Manager chỉ xem được ticket của mình.
-
-    Args:
-        ticket_id: Id ticket cần xem.
-        user: User lấy từ header.
+async def get_ticket(ticket_id: str, user: AnyUser, service: Service) -> TicketView | JSONResponse:
+    """Xem 1 ticket theo quyền xem (contract mục 5 › Quyền xem).
 
     Returns:
-        Ticket kèm error (nếu có).
-
-    Raises:
-        HTTPException: 404 nếu ticket không tồn tại, hoặc Manager xem ticket người khác
-            (không lộ ticket tồn tại, contract mục 2 › HTTP status code).
+        `TicketView`; `404` nếu không tồn tại hoặc Manager xem ticket người khác.
     """
-    view = _TICKETS.get(ticket_id)
-    if view is None or not _can_view(user, view):
-        raise HTTPException(status_code=404, detail="Không tìm thấy ticket")
-    return view
+    try:
+        return service.view(service.get(ticket_id, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/clarification", response_model=TicketView)
+async def clarify_ticket(
+    ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service
+) -> TicketView | JSONResponse:
+    """Manager chọn 1 gợi ý khi ticket `needs_clarification` → Planner chạy lại (đồng bộ).
+
+    Returns:
+        `TicketView` sau khi chạy lại Planner; `404` (không phải ticket của mình), `409` (ticket
+        không cần làm rõ), `422` (`choice` ngoài `error.suggestions`), `502` / `500` (Planner lỗi).
+    """
+    try:
+        return service.view(await service.clarify(ticket_id, answer, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.get("/tickets/{ticket_id}/plan", response_model=QueryPlan)
+async def get_ticket_plan(ticket_id: str, user: Analyst, service: Service) -> QueryPlan | JSONResponse:
+    """Analyst mở plan hiện tại (có SQL) — kiểm RBAC theo X-User (contract mục 1 #15).
+
+    Returns:
+        `QueryPlan`; `403` + `Error{forbidden, denied_domains}` khi thiếu domain (ticket giữ nguyên),
+        `404` không tồn tại, `409` ticket chưa có plan.
+    """
+    try:
+        return service.get_plan(ticket_id, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/plan/decision", response_model=TicketView)
+async def decide_plan(
+    ticket_id: str,
+    decision: PlanDecision,
+    user: Analyst,
+    service: Service,
+    connector: Annotated[Connector, Depends(get_connector)],
+) -> TicketView | JSONResponse:
+    """Gate 1: approve → chạy query thật → `DraftReport`; reject → `rejected`; revise → `501` (chưa làm).
+
+    Returns:
+        `TicketView` (`awaiting_report_review` / `failed` / `rejected`); `403` RBAC, `404`,
+        `409` sai trạng thái / revision, `422` `confirmed_variants` sai, `501` revise.
+    """
+    try:
+        return service.view(await service.decide_plan(ticket_id, decision, user, connector), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/report/decision", response_model=TicketView)
+async def decide_report(
+    ticket_id: str, decision: ReportDecision, user: Analyst, service: Service
+) -> TicketView | JSONResponse:
+    """Gate 2: approve → `PublishedReport` cho Manager; reject → `rejected`; revise → `501` (chưa làm).
+
+    Returns:
+        `TicketView` (`published` / `rejected`); `403` RBAC, `404`, `409` chưa có draft / lệch revision,
+        `422` thiếu `edited_summary` khi draft chưa có lời, `501` revise.
+    """
+    try:
+        return service.view(await service.decide_report(ticket_id, decision, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
 
 
 # ---------------------------------------------------------------------------
@@ -273,28 +391,6 @@ def dev_only(settings: Annotated[Settings, Depends(get_settings)]) -> None:
     """
     if settings.app_env == "production":
         raise HTTPException(status_code=404, detail="Not Found")
-
-
-def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
-    """Chặn request không phải role `analyst`.
-
-    Raises:
-        HTTPException: 403 nếu role là `manager`.
-    """
-    if user.role != "analyst":
-        raise HTTPException(status_code=403, detail="Chỉ Analyst được chạy plan")
-    return user
-
-
-def get_connector() -> Iterator[Connector]:
-    """Cấp `ConnectorRegistry` read-only cho 1 request, đóng pool khi xong (test override được)."""
-    with ConnectorRegistry() as registry:
-        yield registry
-
-
-def get_planner_llm() -> Runnable | None:
-    """Trả LLM cho Planner; `None` = provider thật theo config (test override bằng LLM giả)."""
-    return None
 
 
 def _dev_failure(status_code: int, code: str, message: str, reason: str) -> JSONResponse:

@@ -18,6 +18,8 @@ from src.api import routes
 from src.config import Settings, get_settings
 from src.main import app
 from src.services.db_connectors import QueryResult
+from src.services.llm import stub_planner_llm
+from src.services.ticket_service import LlmPlanner, TicketService
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
 ANALYST = {"X-Role": "analyst", "X-User": "ana_all"}
@@ -61,8 +63,15 @@ def api():
 
 @pytest.fixture(autouse=True)
 def _isolate():
-    """Xóa store ticket + dependency override trước/sau mỗi test."""
+    """Xóa store ticket + dependency override trước/sau mỗi test.
+
+    POST /tickets cũng chạy Planner → cho nó planner stub riêng, để không ăn mất output
+    của LLM giả (`llm` fixture) dành cho route dev.
+    """
     routes._TICKETS.clear()
+    app.dependency_overrides[routes.get_ticket_service] = lambda: TicketService(
+        routes._TICKETS, LlmPlanner(stub_planner_llm()), locks=routes._TICKET_LOCKS
+    )
     yield
     routes._TICKETS.clear()
     app.dependency_overrides.clear()
@@ -230,8 +239,9 @@ def test_broken_manifest_returns_500_plan_build_error(api, connector, llm, monke
         def __init__(self):
             super().__init__(tmp_path / "missing_manifest.yaml")
 
+    ticket_id = _ticket_id(api)  # tạo trước khi làm hỏng manifest: POST /tickets cũng build plan
     monkeypatch.setattr(plan_builder, "TemplateSelector", BrokenSelector)
-    response = _run(api, _ticket_id(api))
+    response = _run(api, ticket_id)
     assert response.status_code == 500
     assert response.json() == {
         "code": "plan_build_error",
