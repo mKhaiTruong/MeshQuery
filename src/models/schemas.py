@@ -168,22 +168,28 @@ class TicketCreate(BaseModel):
 
     @model_validator(mode="after")
     def _check_period_hint(self) -> "TicketCreate":
-        hint = self.period_hint
-        if hint is None:
-            return self
-        # fullmatch thay vì match: `$` của re vẫn khớp trước "\n" cuối chuỗi → "2026-10\n" lọt.
-        if not PERIOD_PATTERN[self.grain].fullmatch(hint):
-            raise ValueError(
-                f"period_hint={hint!r} phải có dạng {PERIOD_FORMAT[self.grain]} khi grain={self.grain}"
-            )
-        if self.grain == "week":
-            # Regex cho W53 mọi năm; chỉ năm có 53 tuần ISO mới hợp lệ (vd 2026-W53 có, 2025-W53 không).
-            year, week = map(int, hint.split("-W"))
-            try:
-                date.fromisocalendar(year, week, 1)
-            except ValueError as exc:
-                raise ValueError(f"period_hint={hint!r}: năm {year} không có tuần ISO {week}") from exc
+        _validate_period_hint(self.period_hint, self.grain)
         return self
+
+
+def _validate_period_hint(hint: str | None, grain: str) -> None:
+    """Kiểm tra `period_hint` đúng format của `grain` (mục 1 #14); `None` thì bỏ qua.
+
+    Raises:
+        ValueError: Sai format, hoặc năm không có tuần ISO đó.
+    """
+    if hint is None:
+        return
+    # fullmatch thay vì match: `$` của re vẫn khớp trước "\n" cuối chuỗi → "2026-10\n" lọt.
+    if not PERIOD_PATTERN[grain].fullmatch(hint):
+        raise ValueError(f"period_hint={hint!r} phải có dạng {PERIOD_FORMAT[grain]} khi grain={grain}")
+    if grain == "week":
+        # Regex cho W53 mọi năm; chỉ năm có 53 tuần ISO mới hợp lệ (vd 2026-W53 có, 2025-W53 không).
+        year, week = map(int, hint.split("-W"))
+        try:
+            date.fromisocalendar(year, week, 1)
+        except ValueError as exc:
+            raise ValueError(f"period_hint={hint!r}: năm {year} không có tuần ISO {week}") from exc
 
 
 class Ticket(BaseModel):
@@ -419,4 +425,72 @@ class PlannerOutcome(BaseModel):
 
         if bool(self.suggestions) != (self.status == PlannerStatus.NEEDS_CLARIFICATION):
             raise ValueError("Suggestions are required only for needs_clarification")
+        return self
+
+
+class DomainResult(BaseModel):
+    """Mô tả bảng thô 1 `PreparedQuery` trả về, chưa join (contract mục 5 › DomainResult)."""
+
+    query_id: str = Field(..., min_length=1)
+    domain: Domain
+    status: Literal["ok", "source_error"]
+    columns: list[str]
+    rows: list[list[Any]] = Field(description="rows[i][j] ứng với columns[j]")
+    elapsed_ms: int = Field(strict=True, ge=0)
+
+    @model_validator(mode="after")
+    def _check_shape(self) -> Self:
+        if self.status == "source_error" and self.rows:
+            raise ValueError("source_error không được có rows")
+        if any(len(row) != len(self.columns) for row in self.rows):
+            raise ValueError("Mỗi row phải có đúng len(columns) phần tử")
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Dev-only (A03, MVP1): chạy thật Planner → plan → Executor cho 1 ticket.
+# Không thuộc contract, route trả 404 khi production.
+# ---------------------------------------------------------------------------
+
+DevRunStatus = Literal["ready", "needs_clarification", "unsupported", "too_broad"]
+
+
+class DevRunRequest(BaseModel):
+    """Nhận body tùy chọn của `POST /dev/tickets/{id}/run`.
+
+    Ticket MVP1 chưa lưu `grain` / `period_hint` (để MVP2) nên route dev nhận lại ở đây
+    rồi truyền vào `PlannerTicket`; thiếu thì câu kiểu "Tháng 10" không resolve được kỳ.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    grain: Grain | None = Field(default=None, description="Bỏ trống = Planner tự suy ra, mặc định month")
+    period_hint: str | None = Field(default=None, examples=["2026-10"])
+
+    @model_validator(mode="after")
+    def _check_period_hint(self) -> Self:
+        _validate_period_hint(self.period_hint, self.grain or "month")
+        return self
+
+
+class DevRunResponse(BaseModel):
+    """Đóng gói kết quả chạy dev: plan đã build + bảng thô từng domain.
+
+    `status != ready` (needs_clarification / unsupported / too_broad) → không chạy query,
+    `domain_results = []`, bắt buộc có `error` giải thích.
+    """
+
+    status: DevRunStatus
+    plan: QueryPlan | None = None
+    domain_results: list[DomainResult] = Field(default_factory=list)
+    error: Error | None = None
+
+    @model_validator(mode="after")
+    def _check_status(self) -> Self:
+        if self.status == "ready":
+            if self.plan is None or self.error is not None:
+                raise ValueError("ready phải có plan và không có error")
+        else:
+            if self.error is None or self.domain_results:
+                raise ValueError(f"status={self.status} phải có error và không có domain_results")
         return self

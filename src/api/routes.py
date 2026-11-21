@@ -10,25 +10,36 @@ Planner giả lập. SessionStore (src/services/session_store.py) sẽ được 
 
 import logging
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException
+from fastapi.responses import JSONResponse
+from langchain_core.runnables import Runnable
 from langgraph.types import Command
 from pydantic import BaseModel
 
 from src.agents.graph import agent
+from src.agents.plan_builder import PlanBuildError
+from src.agents.planner import PlannerError, PlannerTicket
+from src.agents.template_selector import TemplateError
+from src.config import Settings, get_settings
 from src.models.schemas import (
     ChatRequest,
     ChatResponse,
+    DevRunRequest,
+    DevRunResponse,
     Error,
     Ticket,
     TicketCreate,
     TicketStatus,
     TicketView,
 )
+from src.services.db_connectors import ConnectorRegistry
+from src.services.executor import Connector, ForbiddenDomainsError, run_dev_pipeline
 
 logger = logging.getLogger("ai20k.api")
 
@@ -247,3 +258,97 @@ async def get_ticket(ticket_id: str, user: Annotated[MockUser, Depends(current_u
     if view is None or not _can_view(user, view):
         raise HTTPException(status_code=404, detail="Không tìm thấy ticket")
     return view
+
+
+# ---------------------------------------------------------------------------
+# Dev-only (A03, MVP1): chạy thật Planner → plan → Executor. Không thuộc contract.
+# ---------------------------------------------------------------------------
+
+
+def dev_only(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Ẩn route dev khi production (404 như route không tồn tại).
+
+    Raises:
+        HTTPException: 404 nếu `app_env == "production"`.
+    """
+    if settings.app_env == "production":
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+    """Chặn request không phải role `analyst`.
+
+    Raises:
+        HTTPException: 403 nếu role là `manager`.
+    """
+    if user.role != "analyst":
+        raise HTTPException(status_code=403, detail="Chỉ Analyst được chạy plan")
+    return user
+
+
+def get_connector() -> Iterator[Connector]:
+    """Cấp `ConnectorRegistry` read-only cho 1 request, đóng pool khi xong (test override được)."""
+    with ConnectorRegistry() as registry:
+        yield registry
+
+
+def get_planner_llm() -> Runnable | None:
+    """Trả LLM cho Planner; `None` = provider thật theo config (test override bằng LLM giả)."""
+    return None
+
+
+def _dev_failure(status_code: int, code: str, message: str, reason: str) -> JSONResponse:
+    # Lỗi kỹ thuật không dùng `Error` của contract vì ErrorCode không có mã cho loại này.
+    return JSONResponse(status_code=status_code, content={"code": code, "message": message, "reason": reason})
+
+
+@router.post("/dev/tickets/{ticket_id}/run", response_model=DevRunResponse, dependencies=[Depends(dev_only)])
+async def dev_run_ticket(
+    ticket_id: str,
+    user: Annotated[MockUser, Depends(require_analyst)],
+    connector: Annotated[Connector, Depends(get_connector)],
+    llm: Annotated[Runnable | None, Depends(get_planner_llm)],
+    request: Annotated[DevRunRequest | None, Body()] = None,
+) -> DevRunResponse | JSONResponse:
+    """Chạy Planner → build plan → RBAC → Executor cho 1 ticket, trả 2 `DomainResult` thật (DEV).
+
+    Không đổi trạng thái ticket. Ticket MVP1 chưa lưu `grain` / `period_hint`
+    nên nhận lại qua body tùy chọn.
+
+    Args:
+        ticket_id: Id ticket cần chạy.
+        user: Analyst lấy từ header.
+        connector: Connector read-only (inject để test thay bằng connector giả).
+        llm: LLM cho Planner; `None` = provider thật.
+        request: `{grain, period_hint}` tùy chọn, truyền vào `PlannerTicket`.
+
+    Returns:
+        `DevRunResponse` (200) với `status` ready / needs_clarification / unsupported / too_broad;
+        `403` + `Error{code: forbidden, denied_domains}` khi thiếu quyền domain (chưa query gì);
+        `502` khi Planner (LLM) lỗi; `500` khi build plan lỗi (ngân hàng SQL là bug của nhóm).
+
+    Raises:
+        HTTPException: 404 khi production hoặc ticket không tồn tại; 401 / 403 khi sai auth / role.
+    """
+    view = _TICKETS.get(ticket_id)
+    if view is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy ticket")
+
+    body = request or DevRunRequest()
+    ticket = PlannerTicket(question=view.ticket.question, grain=body.grain, period_hint=body.period_hint)
+    try:
+        return await run_dev_pipeline(ticket, allowed_domains=user.domains, connector=connector, llm=llm)
+    except ForbiddenDomainsError as exc:
+        logger.warning("dev run forbidden ticket=%s user=%s denied=%s", ticket_id, user.user_id, exc.denied_domains)
+        error = Error(
+            code="forbidden",
+            message="Bạn chưa được cấp quyền đủ domain của kế hoạch này.",
+            denied_domains=exc.denied_domains,
+        )
+        return JSONResponse(status_code=403, content=error.model_dump(mode="json", exclude_none=True))
+    except PlannerError as exc:
+        logger.error("dev run planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
+        return _dev_failure(502, "planner_error", "Planner (LLM) không trả được phân tích hợp lệ.", str(exc))
+    except (PlanBuildError, TemplateError) as exc:
+        logger.error("dev run plan build failed ticket=%s reason=%s", ticket_id, exc)
+        return _dev_failure(500, "plan_build_error", "Không dựng được kế hoạch truy vấn.", str(exc))
