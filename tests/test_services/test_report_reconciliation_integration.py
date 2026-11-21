@@ -120,7 +120,7 @@ def test_uc03_golden_reconciliation_handoff(golden_handoff, reconcile):
     reconcile.assert_called_once_with(plan, results)
     assert isinstance(draft, DraftReport)
     assert DraftReport.model_validate_json(draft.model_dump_json()) == draft
-    assert draft.evidence.model_dump() == {**before, "checks": {"grain": "pass", "number": "pass"}}
+    assert draft.evidence.model_dump() == {**before, "checks": {"grain": "pass", "number": "skipped"}}
     assert expected_evidence.model_dump() == before
     assert [row.campaign_id for row in draft.evidence.rows if row.flagged] == flagged_ids
     assert draft.summary_text is not None

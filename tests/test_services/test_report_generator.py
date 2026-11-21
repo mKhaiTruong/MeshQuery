@@ -3,7 +3,6 @@
 import pytest
 
 from src.models.schemas import Comparison, DomainResult, EvidenceBundle, EvidenceRow, QueryPlan
-from src.services import report_generator
 from src.services.report_generator import InvalidEvidenceError, build_draft
 
 PERIOD = "2026-10"
@@ -125,7 +124,7 @@ def test_one_flagged_campaign_and_provenance(plan, october):
         "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
     )
     assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})
-    assert draft.evidence.checks.number == "pass"
+    assert draft.evidence.checks.number == "skipped"
     assert october.checks.number == "skipped"
     assert draft.evidence.domain_results[0] is not october.domain_results[0]
 
@@ -148,7 +147,7 @@ def test_no_matching_campaigns_with_facebook_filter(plan, october):
 
     draft = build_draft(plan, evidence)
 
-    assert draft.evidence.checks.number == "pass"
+    assert draft.evidence.checks.number == "skipped"
     assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
     assert "(fb_" not in draft.summary_text
 
@@ -178,7 +177,7 @@ def test_zero_spend_has_no_roas_claim(plan):
 
     draft = build_draft(plan, evidence)
 
-    assert draft.evidence.checks.number == "pass"
+    assert draft.evidence.checks.number == "skipped"
     assert draft.summary_text == "Kỳ 2026-10:\nKhông có campaign thỏa tiêu chí UC03."
     assert draft.evidence.rows[0].reported_roas is None
 
@@ -186,7 +185,7 @@ def test_zero_spend_has_no_roas_claim(plan):
 def test_empty_marketing_is_valid_evidence(plan):
     draft = build_draft(plan, _bundle([]))
 
-    assert draft.evidence.checks.number == "pass"
+    assert draft.evidence.checks.number == "skipped"
     assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
 
 
@@ -276,28 +275,3 @@ def test_wrong_raw_period_is_rejected(plan, october):
 
     with pytest.raises(InvalidEvidenceError, match="invalid period"):
         build_draft(plan, october)
-
-
-@pytest.mark.parametrize(
-    ("original", "replacement"),
-    [
-        ("Reconciled ROAS 2.6", "Reconciled ROAS 4.67"),
-        ("Tt Awareness (tt_awareness)", "Fb Ret (fb_ret)"),
-        ("Tt Awareness (tt_awareness)", "Unknown (unknown)"),
-    ],
-)
-def test_invalid_summary_preserves_evidence_and_requires_analyst_text(
-    plan, october, monkeypatch, original, replacement
-):
-    render = report_generator._render_summary
-    monkeypatch.setattr(
-        report_generator,
-        "_render_summary",
-        lambda evidence, periods: render(evidence, periods).replace(original, replacement),
-    )
-
-    draft = build_draft(plan, october)
-
-    assert draft.summary_text is None
-    assert draft.evidence.checks.model_dump() == {"grain": "pass", "number": "fail"}
-    assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})

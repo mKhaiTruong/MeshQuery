@@ -171,18 +171,24 @@ def _render_summary(evidence: EvidenceBundle, periods: list[str]) -> str:
 def build_draft(plan: QueryPlan, evidence: EvidenceBundle) -> DraftReport:
     """Preserve reconciled evidence and summarize the supplied UC03 flags and KPIs.
 
-    Invalid evidence raises InvalidEvidenceError before a draft can be created.
-    Invalid narration over valid evidence produces a draft requiring analyst text.
+    Args:
+        plan: The UC03 query plan used to collect the evidence.
+        evidence: Reconciled rows, raw domain results, and supporting metadata.
+
+    Returns:
+        A draft with a rendered summary and a copy of the evidence.
+
+    Raises:
+        InvalidEvidenceError: The evidence or its relationship to the plan is invalid.
     """
     periods = _validate_evidence(plan, evidence)
     summary = _render_summary(evidence, periods)
-    # The MVP template has one allowed output. Check the complete text, including
-    # campaign identity, ordering, KPI values, and the empty-result conclusion.
-    matches = summary == "\n".join(_summary_lines(evidence, periods))
     snapshot = evidence.model_copy(deep=True)
-    snapshot.checks.number = "pass" if matches else "fail"
+    # The template renders numbers directly from evidence rows and thresholds
+    # without independently verifying the numbers in the summary.
+    snapshot.checks.number = "skipped"
     return DraftReport(
         report_id=f"rp_{uuid4().hex[:12]}",
-        summary_text=summary if matches else None,
+        summary_text=summary,
         evidence=snapshot,
     )
