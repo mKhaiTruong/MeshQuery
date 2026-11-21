@@ -1,0 +1,381 @@
+"""Planner unit tests using an injected provider."""
+
+import json
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
+
+
+@pytest.fixture
+def ticket():
+    return PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")
+
+
+@pytest.fixture
+def ready():
+    return {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": ["marketing", "sales"],
+        "metrics": ["reported_roas", "reconciled_roas"],
+        "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"},
+    }
+
+
+def provider(*outputs):
+    return Mock(
+        ainvoke=AsyncMock(
+            side_effect=[AIMessage(content=value if isinstance(value, str) else json.dumps(value)) for value in outputs]
+        )
+    )
+
+
+async def test_valid_json_hands_analysis_to_selector(ticket, ready, monkeypatch):
+    client = provider(ready)
+    factory = Mock(return_value=Mock(bind=Mock(return_value=client)))
+    monkeypatch.setattr("src.agents.planner.get_llm", factory)
+    run = await analyze_ticket(ticket)
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.grain == "month"
+    assert run.analysis.filters.channels is None
+    assert run.analysis.model_dump(mode="json")["filters"]["period_start"] == "2026-10-01"
+    assert set(run.analysis.model_dump()) == {"status", "intent", "domains", "metrics", "filters", "suggestions"}
+    assert run.attempts == client.ainvoke.await_count == 1
+    factory.assert_called_once_with("classify", max_retries=0)
+    factory.return_value.bind.assert_called_once_with(response_format={"type": "json_object"})
+
+
+async def test_malformed_json_is_retried_with_normalized_error(ticket, ready):
+    client = provider("malformed private response", ready)
+    run = await analyze_ticket(ticket, llm=client)
+    assert run.attempts == 2
+    assert run.validation_errors == ("json_invalid",)
+    retry_message = client.ainvoke.await_args.args[0][-1].content
+    assert "json_invalid" in retry_message
+    assert "malformed private response" not in retry_message
+
+
+@pytest.mark.parametrize(
+    ("fields", "error"),
+    [
+        ({"intent": "fake_intent"}, "enum"),
+        ({"metrics": ["fake_metric"]}, "unknown_metric"),
+        ({"domains": ["marketing"]}, "missing_metric_domains"),
+        ({"domains": ["finance"]}, "enum"),
+        ({"template_id": "fake_template"}, "extra_forbidden"),
+        ({"sql": "irrelevant"}, "extra_forbidden"),
+    ],
+)
+async def test_invalid_analysis_is_retried(ticket, ready, fields, error):
+    client = provider(ready | fields, ready)
+    result = await analyze_ticket(ticket, llm=client)
+    assert result.validation_errors == (error,)
+    assert result.attempts == 2
+
+
+@pytest.mark.parametrize("case", ["missing", "missing_year", "missing_comparison"])
+async def test_ready_with_missing_required_period_becomes_clarification(ticket, ready, case):
+    if case == "missing":
+        ticket = PlannerTicket(question="Campaign nào có chênh lệch ROAS?")
+        ready["filters"] = None
+    elif case == "missing_year":
+        ticket = PlannerTicket(question="Tháng 10, campaign nào có chênh lệch ROAS?")
+    else:
+        ready["intent"] = "compare_period"
+        ready["metrics"] = ["reconciled_roas"]
+    client = provider(ready)
+    run = await analyze_ticket(ticket, llm=client)
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions
+    assert run.attempts == client.ainvoke.await_count == 1
+    if case == "missing_comparison":
+        assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+        assert run.analysis.filters.period_end.isoformat() == "2026-11-01"
+        assert run.analysis.suggestions == ["Cung cấp kỳ đối chiếu, kèm năm."]
+
+
+async def test_explicit_period_hint_can_supply_year(ready):
+    ticket = PlannerTicket(question="Campaign nào có chênh lệch ROAS?", period_hint="2026-10")
+    ready["filters"]["period_end"] = "2026-10-31"
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.period_end.isoformat() == "2026-11-01"
+
+
+async def test_named_month_normalizes_exclusive_end(ticket, ready):
+    ready["filters"]["period_end"] = "2026-10-31"
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.filters.period_end.isoformat() == "2026-11-01"
+
+
+async def test_iso_week_can_start_in_previous_calendar_year(ready):
+    ticket = PlannerTicket(question="Campaign nào có chênh lệch ROAS?", grain="week", period_hint="2026-W01")
+    ready["filters"] = {"period_start": "2025-12-29", "period_end": "2026-01-04"}
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.grain == "week"
+    assert run.analysis.filters.period_end.isoformat() == "2026-01-05"
+
+
+async def test_invented_comparison_is_not_ready(ready):
+    ticket = PlannerTicket(question="So sánh ad_spend tháng 10/2026")
+    ready.update(intent="compare_period", metrics=["ad_spend"], domains=["marketing"])
+    ready["filters"].update(compare_start="2026-08-01", compare_end="2026-09-01")
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+    assert run.analysis.filters.compare_start is None
+
+
+async def test_hint_cannot_turn_only_named_target_into_comparison_base(ready):
+    ticket = PlannerTicket(question="So sánh ad_spend tháng 10/2026", period_hint="2026-11")
+    ready.update(intent="compare_period", metrics=["ad_spend"], domains=["marketing"])
+    ready["filters"] = {
+        "period_start": "2026-11-01",
+        "period_end": "2026-12-01",
+        "compare_start": "2026-10-01",
+        "compare_end": "2026-11-01",
+    }
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+
+
+async def test_two_explicit_comparison_periods_preserve_roles(ready):
+    ticket = PlannerTicket(question="So sánh ad_spend tháng 10/2026 với quý 3/2026")
+    ready.update(intent="compare_period", metrics=["ad_spend"], domains=["marketing"])
+    ready["filters"] = {
+        "period_start": "2026-07-01",
+        "period_end": "2026-09-30",
+        "compare_start": "2026-10-01",
+        "compare_end": "2026-11-01",
+    }
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+    assert run.analysis.filters.compare_start.isoformat() == "2026-07-01"
+    assert run.analysis.filters.compare_end.isoformat() == "2026-10-01"
+
+
+@pytest.mark.parametrize(
+    ("question", "target", "base"),
+    [
+        ("So sánh tháng 9/2026 với tháng 10/2026", ("2026-10-01", "2026-11-01"), ("2026-09-01", "2026-10-01")),
+        ("So sánh tháng 10/2026 với tháng 9/2026", ("2026-10-01", "2026-11-01"), ("2026-09-01", "2026-10-01")),
+        (
+            "Lấy tháng 10/2026 làm kỳ gốc, so sánh với tháng 9/2026",
+            ("2026-09-01", "2026-10-01"),
+            ("2026-10-01", "2026-11-01"),
+        ),
+        (
+            "So sánh kỳ chính: tháng 9/2026 với kỳ gốc: tháng 10/2026",
+            ("2026-09-01", "2026-10-01"),
+            ("2026-10-01", "2026-11-01"),
+        ),
+    ],
+)
+async def test_comparison_roles_follow_explicit_labels_or_chronology(ready, question, target, base):
+    ready.update(intent="compare_period", metrics=["reconciled_roas"], filters={})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    filters = run.analysis.filters.model_dump(mode="json")
+    assert (filters["period_start"], filters["period_end"]) == target
+    assert (filters["compare_start"], filters["compare_end"]) == base
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "So sánh tháng 10/2026",
+        "So sánh tháng 9 với tháng 10",
+        "So sánh kỳ trước với kỳ này",
+        "So sánh tháng 9/2026 làm kỳ gốc với tháng 10/2026 làm kỳ gốc",
+    ],
+)
+async def test_comparison_with_missing_or_conflicting_periods_clarifies(ready, question):
+    ready.update(
+        intent="compare_period",
+        metrics=["reconciled_roas"],
+        filters={"period_start": "2026-10-01", "compare_start": "2026-09-01"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions
+    assert run.analysis.filters.compare_start is None
+
+
+@pytest.mark.parametrize(("hint", "status"), [("2026-10", "ready"), ("2026-11", "needs_clarification")])
+async def test_partial_month_requires_compatible_hint(ready, hint, status):
+    ticket = PlannerTicket(question="UC03 tháng 10", period_hint=hint)
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == status
+
+
+@pytest.mark.parametrize("month", ["", "tháng 10/2026 "])
+async def test_explicit_date_range_includes_last_day(ready, month):
+    ticket = PlannerTicket(question=f"UC03 {month}từ 10/10/2026 đến 20/10/2026")
+    ready["filters"].update(period_start="2026-10-10", period_end="2026-10-20")
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.period_start.isoformat() == "2026-10-10"
+    assert run.analysis.filters.period_end.isoformat() == "2026-10-21"
+
+
+async def test_relative_period_with_unrelated_year_requires_clarification(ready):
+    ticket = PlannerTicket(question="UC03 tháng gần nhất cho campaign mã 2026")
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.filters.period_start is None
+
+
+async def test_out_of_range_quarter_requires_clarification(ready):
+    ticket = PlannerTicket(question="UC03 quý 4/9999")
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.attempts == 1
+
+
+@pytest.mark.parametrize(("suffix", "expected"), [("", None), (", với ngưỡng 60%", 0.6)])
+async def test_uc03_ratio_comes_from_ticket(ticket, ready, suffix, expected):
+    ticket = ticket.model_copy(update={"question": ticket.question + suffix})
+    ready["filters"]["low_ratio"] = 0.5
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.low_ratio == expected
+
+
+async def test_invalid_uc03_ratio_keeps_resolved_period(ticket, ready):
+    ticket = ticket.model_copy(update={"question": ticket.question + " Dùng ngưỡng 120%."})
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+    assert run.analysis.filters.low_ratio is None
+
+
+async def test_clarification_keeps_suggestions():
+    ticket = PlannerTicket(question="ROAS dạo này thế nào?")
+    output = {"status": "needs_clarification", "suggestions": ["Bạn muốn xem kỳ nào?"]}
+    run = await analyze_ticket(ticket, llm=provider(output))
+    assert run.analysis.suggestions == output["suggestions"]
+
+
+@pytest.mark.parametrize(
+    ("suggestion", "expected"),
+    [
+        ("Bạn muốn xem kỳ nào?", "ready"),
+        ("Bạn muốn xem kênh nào trong kỳ này?", "needs_clarification"),
+    ],
+)
+async def test_uc03_only_recovers_clarification_about_resolved_period(ticket, ready, suggestion, expected):
+    output = ready | {"status": "needs_clarification", "filters": None, "suggestions": [suggestion]}
+
+    run = await analyze_ticket(ticket, llm=provider(output))
+
+    assert run.analysis.status == expected
+    assert run.attempts == 1
+    if expected == "ready":
+        assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+        assert run.analysis.filters.period_end.isoformat() == "2026-11-01"
+        assert run.analysis.suggestions == []
+    else:
+        assert run.analysis.suggestions == [suggestion]
+
+
+async def test_outside_scope():
+    ticket = PlannerTicket(question="Ai trực tổng đài hôm nay?")
+    run = await analyze_ticket(ticket, llm=provider({"status": "unsupported"}))
+    assert run.analysis.status == "unsupported"
+    assert run.analysis.filters is None
+    assert run.attempts == 1
+
+
+async def test_retry_stops_after_second_invalid_response(ticket, ready):
+    client = provider("{bad json", ready | {"metrics": ["fake_metric"]}, ready)
+    with pytest.raises(PlannerError, match="^invalid_planner_output$") as exc:
+        await analyze_ticket(ticket, llm=client)
+    assert exc.value.validation_errors == ("json_invalid", "unknown_metric")
+    assert exc.value.attempts == client.ainvoke.await_count == 2
+
+
+async def test_provider_error_is_sanitized_and_not_retried(ticket):
+    client = Mock(ainvoke=AsyncMock(side_effect=RuntimeError("private provider message")))
+    with pytest.raises(PlannerError, match="^provider_request_failed$") as exc:
+        await analyze_ticket(ticket, llm=client)
+    assert exc.value.attempts == client.ainvoke.await_count == 1
+    assert exc.value.__suppress_context__
+
+
+async def test_uc03_two_months_not_truncated(ready):
+    ticket = PlannerTicket(question="UC03 tháng 9/2026 đến tháng 10/2026")
+
+    ready["filters"] = {
+        "period_start": "2026-09-01",
+        "period_end": "2026-11-01",
+    }
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.period_start.isoformat() == "2026-09-01"
+    assert run.analysis.filters.period_end.isoformat() == "2026-11-01"
+
+
+async def test_quarter_conflicting_hint_returns_clarification(ready):
+    ticket = PlannerTicket(
+        question="ROAS gap quý 3/2026",
+        period_hint="2026-10",
+    )
+
+    ready["filters"] = {
+        "period_start": "2026-07-01",
+        "period_end": "2026-10-01",
+    }
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions
+    assert run.attempts == 1
+
+
+async def test_manager_grain_overrides_llm_grain(ready):
+    ticket = PlannerTicket(
+        question="Campaign nào có chênh lệch ROAS?",
+        grain="week",
+        period_hint="2026-W01",
+    )
+
+    ready["filters"] = {
+        "grain": "month",
+        "period_start": "2025-12-29",
+        "period_end": "2026-01-05",
+    }
+
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.grain == "week"

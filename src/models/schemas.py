@@ -6,10 +6,15 @@ một Pydantic schema ở đây; sai schema → exception tường minh, không 
 silent fallback.
 """
 
-from typing import Literal
+import re
+from datetime import date
+from enum import StrEnum
+from typing import Any, Literal, NamedTuple, Self
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from src.agents.query_registry import METRIC_REGISTRY, Domain
 
 
 class ChatRequest(BaseModel):
@@ -86,3 +91,332 @@ class AgentAnswer(BaseModel):
         if self.verdict == "supported" and self.confidence < 0.6:
             return False
         return True
+
+
+# ---------------------------------------------------------------------------
+# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 3–5, MVP1)
+# ---------------------------------------------------------------------------
+
+Grain = Literal["week", "month"]
+TicketStatus = Literal[
+    "needs_clarification",
+    "unsupported",
+    "awaiting_plan_approval",
+    "awaiting_report_review",
+    "published",
+    "rejected",
+    "failed",
+]
+ErrorCode = Literal[
+    "needs_clarification",
+    "unsupported",
+    "write_not_allowed",
+    "forbidden",
+    "too_broad",
+    "source_error",
+    "grain_error",
+]
+
+# Format `period` theo grain (mục 1 #14): month → YYYY-MM, week → ISO week YYYY-Www.
+PERIOD_PATTERN: dict[str, re.Pattern[str]] = {
+    "month": re.compile(r"^\d{4}-(0[1-9]|1[0-2])$"),
+    "week": re.compile(r"^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$"),
+}
+
+PERIOD_FORMAT: dict[str, str] = {"month": "YYYY-MM", "week": "YYYY-Www"}
+
+
+class _ErrorRule(NamedTuple):
+    """Quy tắc Error của 1 Ticket.status: có bắt buộc không, và error.code nào hợp lệ."""
+
+    required: bool
+    codes: frozenset[str]  # rỗng = status này không được kèm Error
+
+
+# Bảng mục 3, đủ 7 Ticket.status. Không có `forbidden`: RBAC trả body Error
+# của HTTP 403, không qua TicketView (mục 1 #15).
+_STATUS_ERROR_RULES: dict[str, _ErrorRule] = {
+    "needs_clarification": _ErrorRule(True, frozenset({"needs_clarification"})),
+    "unsupported": _ErrorRule(True, frozenset({"unsupported", "write_not_allowed"})),
+    "failed": _ErrorRule(True, frozenset({"source_error", "grain_error"})),
+    "awaiting_plan_approval": _ErrorRule(False, frozenset({"too_broad"})),
+    "awaiting_report_review": _ErrorRule(False, frozenset()),
+    "published": _ErrorRule(False, frozenset()),
+    "rejected": _ErrorRule(False, frozenset()),
+}
+
+
+class TicketCreate(BaseModel):
+    """Nhận body của `POST /api/v1/tickets` do Manager gửi.
+
+    `extra="forbid"` → field lạ (vd `sql`, `domain`) bị trả `422`, không lặng lẽ bỏ qua.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # pattern=\S: chặn câu toàn khoảng trắng, khớp PlannerTicket.question (src/agents/planner.py).
+    question: str = Field(
+        ..., min_length=1, max_length=2000, pattern=r"\S", description="Câu hỏi tiếng Việt của Manager"
+    )
+    grain: Grain = Field(default="month", description="Mặc định month (mục 1 #14)")
+    period_hint: str | None = Field(
+        default=None,
+        description="Gợi ý kỳ, format theo grain: '2026-10' hoặc '2026-W43'",
+        examples=["2026-10"],
+    )
+    priority: Literal["normal", "high"] = Field(default="normal", description="Chỉ để sắp hàng đợi Analyst")
+
+    @model_validator(mode="after")
+    def _check_period_hint(self) -> "TicketCreate":
+        hint = self.period_hint
+        if hint is None:
+            return self
+        # fullmatch thay vì match: `$` của re vẫn khớp trước "\n" cuối chuỗi → "2026-10\n" lọt.
+        if not PERIOD_PATTERN[self.grain].fullmatch(hint):
+            raise ValueError(
+                f"period_hint={hint!r} phải có dạng {PERIOD_FORMAT[self.grain]} khi grain={self.grain}"
+            )
+        if self.grain == "week":
+            # Regex cho W53 mọi năm; chỉ năm có 53 tuần ISO mới hợp lệ (vd 2026-W53 có, 2025-W53 không).
+            year, week = map(int, hint.split("-W"))
+            try:
+                date.fromisocalendar(year, week, 1)
+            except ValueError as exc:
+                raise ValueError(f"period_hint={hint!r}: năm {year} không có tuần ISO {week}") from exc
+        return self
+
+
+class Ticket(BaseModel):
+    """Mô tả vòng đời 1 ticket; Manager thấy được toàn bộ field này."""
+
+    ticket_id: str = Field(..., min_length=1, description="uuid, = LangGraph thread_id")
+    created_by: str = Field(..., min_length=1, description="Lấy từ header X-User")
+    question: str = Field(..., min_length=1)
+    status: TicketStatus
+    assigned_analyst: str | None = Field(default=None, description="null = ai trong hàng đợi cũng nhận được")
+    feedback: str | None = Field(default=None, description="Lý do Analyst reject, chỉ có khi status=rejected")
+    # AwareDatetime: bắt buộc có timezone → không lẫn giờ local với UTC khi so sánh / serialize.
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _check_feedback_and_time(self) -> "Ticket":
+        if self.feedback is not None and self.status != "rejected":
+            raise ValueError("feedback chỉ có khi status=rejected")
+        if self.updated_at < self.created_at:
+            raise ValueError("updated_at không được trước created_at")
+        return self
+
+
+class Error(BaseModel):
+    """Mô tả lỗi nghiệp vụ hiện thẳng lên UI (kèm HTTP 200, riêng forbidden là body của 403)."""
+
+    code: ErrorCode
+    message: str = Field(..., min_length=1, description="Tiếng Việt, hiện thẳng lên UI")
+    suggestions: list[str] | None = Field(default=None, description="Chip lựa chọn (needs_clarification, too_broad)")
+    denied_domains: list[Domain] | None = Field(default=None, description="Chỉ cho forbidden")
+
+    @model_validator(mode="after")
+    def _check_code_fields(self) -> "Error":
+        if self.denied_domains is not None and self.code != "forbidden":
+            raise ValueError("denied_domains chỉ dùng cho code=forbidden")
+        if self.code == "forbidden" and not self.denied_domains:
+            raise ValueError("code=forbidden phải có denied_domains")
+        if self.code == "needs_clarification" and not self.suggestions:
+            raise ValueError("code=needs_clarification phải có suggestions cho Manager chọn")
+        return self
+
+
+class TicketView(BaseModel):
+    """Đóng gói response chung của `/tickets*` và 2 decision.
+
+    MVP1 tạm chỉ có `ticket` + `error`; `plan`, `draft_report`, `published_report`
+    thêm sau khi B có `QueryPlan`. Validator ép `error` khớp `ticket.status` (mục 3).
+    """
+
+    ticket: Ticket
+    error: Error | None = None
+
+    @model_validator(mode="after")
+    def _check_status_error(self) -> "TicketView":
+        status = self.ticket.status
+        rule = _STATUS_ERROR_RULES[status]
+
+        if self.error is None:
+            if rule.required:
+                raise ValueError(f"status={status} phải có error")
+            return self
+
+        if not rule.codes:
+            raise ValueError(f"status={status} không được có error")
+        if self.error.code not in rule.codes:
+            raise ValueError(f"error.code={self.error.code} không hợp lệ với status={status}")
+        return self
+
+
+class QueryPlanStatus(StrEnum):
+    AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_VARIANT_APPROVAL = "awaiting_variant_approval"
+    TOO_BROAD = "too_broad"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SUPERSEDED = "superseded"
+
+
+class OperationType(StrEnum):
+    AGGREGATE = "aggregate"
+    JOIN = "join"
+    RATIO = "ratio"
+    FLAG_ROAS_GAP = "flag_roas_gap"
+    COMPARE_PERIOD = "compare_period"
+
+
+class Operation(BaseModel):
+    op: OperationType
+    args: dict[str, Any]
+
+
+class PlanParams(BaseModel):
+    grain: Literal["week", "month"] = "month"
+    period_start: date
+    period_end: date
+    compare_start: date | None = None
+    compare_end: date | None = None
+    channels: list[str] | None = None
+    attribution: Literal["linear"]
+    low_ratio: float | None = Field(default=None, gt=0, le=1)
+    currency: str
+
+    @field_validator("period_start", "period_end", "compare_start", "compare_end", mode="before")
+    @classmethod
+    def _check_date_format(cls, value: Any) -> Any:
+        if value is not None and type(value) is not date:
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                raise ValueError("Expected a date in YYYY-MM-DD format")
+        return value
+
+    @model_validator(mode="after")
+    def _check_ranges(self) -> Self:
+        if self.period_start >= self.period_end:
+            raise ValueError("period_start must precede period_end")
+        if (self.compare_start is None) != (self.compare_end is None):
+            raise ValueError("compare_start and compare_end must be provided together")
+        if self.compare_start is not None and self.compare_end is not None:
+            if self.compare_start >= self.compare_end:
+                raise ValueError("compare_start must precede compare_end")
+        return self
+
+
+class QueryKind(StrEnum):
+    TEMPLATE = "template"
+    VARIANT = "variant"
+
+
+class QueryCost(BaseModel):
+    rows_scanned: int = Field(strict=True, ge=0)
+
+
+class PreparedQuery(BaseModel):
+    query_id: str
+    domain: Domain
+    period: str = Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2]|W(0[1-9]|[1-4][0-9]|5[0-3]))$")
+    source: Literal["postgres"]
+    template_id: str
+    template_version: int = Field(strict=True)
+    kind: QueryKind
+    sql: str
+    diff_from_template: str | None = None
+    variant_reason: str | None = None
+    est_cost: QueryCost
+
+    @model_validator(mode="after")
+    def _check_variant_metadata(self) -> Self:
+        if self.kind == QueryKind.VARIANT:
+            if not (self.diff_from_template and self.variant_reason):
+                raise ValueError("Variants require diff_from_template and variant_reason")
+        elif self.diff_from_template is not None or self.variant_reason is not None:
+            raise ValueError("Template queries require null variant metadata")
+        return self
+
+
+class QueryPlan(BaseModel):
+    status: QueryPlanStatus
+    revision: int = Field(strict=True, ge=1)
+    domains: list[Domain] = Field(min_length=1)
+    metrics: list[str]
+    operations: list[Operation]
+    params: PlanParams
+    summary: str
+    queries: list[PreparedQuery]
+
+    @model_validator(mode="after")
+    def _check_metrics(self) -> Self:
+        for metric in self.metrics:
+            definition = METRIC_REGISTRY.get(metric)
+            if definition is None:
+                raise ValueError(f"Unknown metric: {metric}")
+            missing = definition.domains.difference(self.domains)
+            if missing:
+                raise ValueError(f"{metric} requires domain(s): {', '.join(sorted(missing))}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_queries_and_params(self) -> Self:
+        operations = {operation.op for operation in self.operations}
+        comparing = OperationType.COMPARE_PERIOD in operations
+        if comparing != (self.params.compare_start is not None):
+            raise ValueError("Comparison dates are required only for compare_period")
+
+        flagging = OperationType.FLAG_ROAS_GAP in operations
+        if not flagging and self.params.low_ratio is not None:
+            raise ValueError("low_ratio requires flag_roas_gap")
+        if flagging and self.params.low_ratio is None:
+            self.params = self.params.model_copy(update={"low_ratio": 0.7})
+
+        query_pairs = {(query.domain, query.period) for query in self.queries}
+        periods = {period for _, period in query_pairs}
+        expected_pairs = {(domain, period) for domain in self.domains for period in periods}
+        if (
+            len(periods) != (2 if comparing else 1)
+            or query_pairs != expected_pairs
+            or len(query_pairs) != len(self.queries)
+        ):
+            raise ValueError("Expected one query per domain and period")
+        if any(("-W" in period) != (self.params.grain == "week") for period in periods):
+            raise ValueError("Query periods must match the plan grain")
+
+        has_variant = any(query.kind == QueryKind.VARIANT for query in self.queries)
+        if self.status == QueryPlanStatus.AWAITING_APPROVAL and has_variant:
+            raise ValueError("awaiting_approval requires template queries")
+        if self.status == QueryPlanStatus.AWAITING_VARIANT_APPROVAL and not has_variant:
+            raise ValueError("awaiting_variant_approval requires a variant query")
+        return self
+
+
+class PlannerStatus(StrEnum):
+    READY = "ready"
+    NEEDS_CLARIFICATION = "needs_clarification"
+    UNSUPPORTED = "unsupported"
+
+
+class PlannerOutcome(BaseModel):
+    """Internal B01 result. The API exposes QueryPlan and Ticket separately."""
+
+    status: PlannerStatus
+    plan: QueryPlan | None = None
+    suggestions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_outcome(self) -> Self:
+        if self.status == PlannerStatus.READY:
+            if self.plan is None or self.plan.status not in {
+                QueryPlanStatus.AWAITING_APPROVAL,
+                QueryPlanStatus.AWAITING_VARIANT_APPROVAL,
+            }:
+                raise ValueError("ready requires a plan awaiting approval")
+        elif self.plan is not None:
+            raise ValueError("Only ready outcomes carry a query plan")
+
+        if bool(self.suggestions) != (self.status == PlannerStatus.NEEDS_CLARIFICATION):
+            raise ValueError("Suggestions are required only for needs_clarification")
+        return self
