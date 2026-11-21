@@ -1,0 +1,291 @@
+"""Integration test HTTP cho /clarification, /plan, /plan/decision (Gate 1), /report/decision (Gate 2).
+
+Chạy thật: route + auth + chặn role, Planner (analyze_ticket + build_query_plan + manifest SQL),
+TicketService, RawReportBuilder. Thay thế: LLM (stub_planner_llm), connector (FakeConnector, không Postgres),
+Settings (không đọc .env để PLANNER_LLM trên máy không ảnh hưởng test).
+Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_ticket_service.py.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.api import routes
+from src.config import Settings, get_settings
+from src.main import app
+from src.services.db_connectors import ConnectorError, QueryResult
+from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
+from src.services.report_builder import METRIC_DEFINITIONS
+
+MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
+ANALYST = {"X-Role": "analyst", "X-User": "ana_all"}
+ANALYST_MKT = {"X-Role": "analyst", "X-User": "ana_mkt"}
+
+QUESTION = "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"
+APPROVE = {"action": "approve", "revision": 1}
+
+
+class FakeConnector:
+    """Connector giả: trả 1 dòng đúng grain theo domain (Exception thì raise), ghi lại mọi lần gọi."""
+
+    def __init__(self):
+        self.fail_domain = None
+        self.calls = []
+
+    def run_query(self, domain, sql, params=None, max_rows=None):
+        self.calls.append((domain, dict(params or {})))
+        if domain == self.fail_domain:
+            raise ConnectorError("timeout")
+        metric = "ad_spend" if domain == "marketing" else "reconciled_revenue"
+        rows = [{"period": "2026-10", "campaign_id": "tt_3007", metric: 1_000_000}]
+        return QueryResult(domain, ["period", "campaign_id", metric], rows, 1, 3.0)
+
+
+@pytest.fixture
+def api():
+    return TestClient(app)
+
+
+@pytest.fixture
+def settings():
+    """Settings không đọc .env; test đổi field được (vd planner_llm)."""
+    value = Settings(_env_file=None)
+    app.dependency_overrides[get_settings] = lambda: value
+    return value
+
+
+@pytest.fixture(autouse=True)
+def _isolate(settings):
+    routes._TICKETS.clear()
+    routes._TICKET_LOCKS.clear()
+    app.dependency_overrides[routes.get_planner_llm] = stub_planner_llm
+    yield
+    routes._TICKETS.clear()
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def connector():
+    fake = FakeConnector()
+    app.dependency_overrides[routes.get_connector] = lambda: fake
+    return fake
+
+
+def _create(api, body=None):
+    resp = api.post("/api/v1/tickets", json=body or {"question": QUESTION}, headers=MANAGER)
+    assert resp.status_code == 200
+    return resp.json()["ticket"]["ticket_id"]
+
+
+def _url(ticket_id, path=""):
+    return f"/api/v1/tickets/{ticket_id}{path}"
+
+
+def _approve_gate1(api, ticket_id):
+    resp = api.post(_url(ticket_id, "/plan/decision"), json=APPROVE, headers=ANALYST)
+    assert resp.status_code == 200
+    return resp.json()
+
+
+# ----- luồng chính UC03 qua HTTP -----
+
+
+def test_uc03_flow_over_http(api, connector):
+    """Kiểm tra trọn UC03: Manager tạo → Analyst mở plan → Gate 1 chạy query → Gate 2 → Manager đọc report."""
+    ticket_id = _create(api)
+
+    plan = api.get(_url(ticket_id, "/plan"), headers=ANALYST)
+    assert plan.status_code == 200
+    assert {q["domain"] for q in plan.json()["queries"]} == {"marketing", "sales"}
+
+    gate1 = _approve_gate1(api, ticket_id)
+    assert gate1["ticket"]["status"] == "awaiting_report_review"
+    assert gate1["plan"]["status"] == "approved"
+    evidence = gate1["draft_report"]["evidence"]
+    assert [r["rows"] for r in evidence["domain_results"]] == [
+        [["2026-10", "tt_3007", 1_000_000]], [["2026-10", "tt_3007", 1_000_000]],
+    ]
+    assert evidence["rows"] == [] and evidence["checks"] == {"grain": "pass", "number": "skipped"}
+    assert {domain for domain, _ in connector.calls} == {"marketing", "sales"}
+
+    manager_mid = api.get(_url(ticket_id), headers=MANAGER).json()
+    assert (manager_mid["plan"], manager_mid["draft_report"]) == (None, None)
+
+    gate2 = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
+    assert gate2.status_code == 200
+    assert gate2.json()["ticket"]["status"] == "published"
+
+    manager = api.get(_url(ticket_id), headers=MANAGER).json()
+    report = manager["published_report"]
+    assert manager["ticket"]["status"] == "published"
+    assert report["summary_text"] == gate1["draft_report"]["summary_text"]
+    assert report["approved_by"] == "ana_all"
+    assert [s["metric_definition"] for s in report["sources"]] == [
+        METRIC_DEFINITIONS["marketing"], METRIC_DEFINITIONS["sales"],
+    ]
+    assert "sql" not in str(report).lower()  # Manager không thấy SQL
+    assert (manager["plan"], manager["draft_report"]) == (None, None)
+
+
+# ----- chặn role ở mọi endpoint mới (service không tự check role) -----
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "headers"),
+    [
+        ("post", "/clarification", {"choice": "Tháng 10/2026"}, ANALYST),  # chỉ Manager
+        ("get", "/plan", None, MANAGER),  # chỉ Analyst
+        ("post", "/plan/decision", APPROVE, MANAGER),
+        ("post", "/report/decision", APPROVE, MANAGER),
+    ],
+)
+def test_wrong_role_gets_403_and_ticket_unchanged(api, connector, method, path, body, headers):
+    """Kiểm tra sai role cho endpoint → 403, ticket không đổi, không query DB."""
+    ticket_id = _create(api)
+    before = api.get(_url(ticket_id), headers=ANALYST).json()
+
+    resp = getattr(api, method)(_url(ticket_id, path), headers=headers, **({"json": body} if body else {}))
+
+    assert resp.status_code == 403
+    expected_role = "Manager" if headers is ANALYST else "Analyst"
+    assert resp.json() == {"code": "wrong_role", "message": f"Chỉ {expected_role} được thực hiện thao tác này"}
+    assert api.get(_url(ticket_id), headers=ANALYST).json() == before
+    assert connector.calls == []
+
+
+def test_wrong_role_body_on_create_and_dev_routes(api, connector):
+    """Kiểm tra POST /tickets (Analyst) và route dev (Manager) cũng trả {code: wrong_role, message}, không có detail."""
+    create = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=ANALYST)
+    dev = api.post(_url("any", "/run").replace("/tickets/", "/dev/tickets/"), headers=MANAGER)
+
+    for resp in (create, dev):
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "wrong_role" and "detail" not in resp.json()
+    assert routes._TICKETS == {}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("post", "/clarification", {"choice": "x"}),
+        ("get", "/plan", None),
+        ("post", "/plan/decision", APPROVE),
+        ("post", "/report/decision", APPROVE),
+    ],
+)
+def test_missing_auth_headers_get_401(api, method, path, body):
+    """Kiểm tra thiếu X-Role / X-User → 401 ở mọi endpoint mới."""
+    resp = getattr(api, method)(_url("any", path), **({"json": body} if body else {}))
+    assert resp.status_code == 401
+
+
+# ----- RBAC theo domain (mục 1 #15) -----
+
+
+def test_rbac_forbidden_body_and_queue_visibility(api, connector):
+    """Kiểm tra ana_mkt: 403 Error{forbidden, denied_domains} ở /plan và Gate 1; vẫn thấy ticket nhưng plan = null."""
+    ticket_id = _create(api)
+
+    for resp in (
+        api.get(_url(ticket_id, "/plan"), headers=ANALYST_MKT),
+        api.post(_url(ticket_id, "/plan/decision"), json=APPROVE, headers=ANALYST_MKT),
+    ):
+        assert resp.status_code == 403
+        body = resp.json()
+        assert (body["code"], body["denied_domains"]) == ("forbidden", ["sales"])
+        assert "Sales" in body["message"]
+
+    queue = api.get("/api/v1/tickets", headers=ANALYST_MKT).json()
+    assert [(v["ticket"]["status"], v["plan"]) for v in queue] == [("awaiting_plan_approval", None)]
+    assert connector.calls == []
+
+
+# ----- HTTP code của lỗi service -----
+
+
+def test_error_codes_over_http(api, connector):
+    """Kiểm tra map lỗi: 404 id lạ, 409 lệch revision / sai thứ tự cổng, 422 body sai, 501 revise."""
+    ticket_id = _create(api)
+
+    assert api.get(_url("nope", "/plan"), headers=ANALYST).status_code == 404
+
+    stale = api.post(_url(ticket_id, "/plan/decision"), json={"action": "approve", "revision": 2}, headers=ANALYST)
+    assert (stale.status_code, stale.json()["code"]) == (409, "conflict")
+    early_gate2 = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
+    assert early_gate2.status_code == 409
+
+    no_feedback = api.post(_url(ticket_id, "/plan/decision"), json={"action": "reject", "revision": 1}, headers=ANALYST)
+    assert no_feedback.status_code == 422  # Pydantic: reject bắt buộc feedback
+
+    revise = api.post(
+        _url(ticket_id, "/plan/decision"), json={"action": "revise", "revision": 1, "feedback": "Thêm TikTok"},
+        headers=ANALYST,
+    )
+    assert (revise.status_code, revise.json()["code"]) == (501, "not_implemented")
+    assert connector.calls == []
+    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_plan_approval"
+
+
+def test_clarification_over_http(api):
+    """Kiểm tra /clarification: choice ngoài gợi ý → 422; chip hợp lệ → 200 chạy lại Planner; ticket đã rõ → 409."""
+    vague = _create(api, {"question": "Campaign nào ROAS lệch?"})
+    clear = _create(api)
+    suggestions = api.get(_url(vague), headers=MANAGER).json()["error"]["suggestions"]
+
+    bad = api.post(_url(vague, "/clarification"), json={"choice": "Năm 1999"}, headers=MANAGER)
+    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_request")
+
+    ok = api.post(_url(vague, "/clarification"), json={"choice": suggestions[0]}, headers=MANAGER)
+    assert ok.status_code == 200
+    assert ok.json()["plan"] is None  # response của Manager
+
+    assert api.post(_url(clear, "/clarification"), json={"choice": "x"}, headers=MANAGER).status_code == 409
+
+
+def test_source_error_fails_ticket_over_http(api, connector):
+    """Kiểm tra 1 nguồn lỗi ở Gate 1 → 200 + ticket failed, error source_error (lỗi nghiệp vụ, không phải 5xx)."""
+    connector.fail_domain = "sales"
+    ticket_id = _create(api)
+
+    body = _approve_gate1(api, ticket_id)
+
+    assert (body["ticket"]["status"], body["error"]["code"], body["draft_report"]) == ("failed", "source_error", None)
+
+
+def test_gate2_reject_feedback_visible_to_manager(api, connector):
+    """Kiểm tra reject ở Gate 2 → Manager thấy status rejected + feedback, không có report."""
+    ticket_id = _create(api)
+    _approve_gate1(api, ticket_id)
+
+    resp = api.post(
+        _url(ticket_id, "/report/decision"), json={"action": "reject", "revision": 1, "feedback": "Thiếu kênh"},
+        headers=ANALYST,
+    )
+
+    manager = api.get(_url(ticket_id), headers=MANAGER).json()
+    assert resp.status_code == 200
+    assert (manager["ticket"]["status"], manager["ticket"]["feedback"]) == ("rejected", "Thiếu kênh")
+    assert manager["published_report"] is None
+
+
+# ----- PLANNER_LLM=stub (bước 3b) -----
+
+
+def test_stub_mode_labels_plan_and_response(api, settings):
+    """Kiểm tra PLANNER_LLM=stub đi qua get_planner_llm thật: plan có nhãn MOCK, response có header X-Planner-Mode."""
+    app.dependency_overrides.pop(routes.get_planner_llm)  # dùng dependency thật, đọc settings
+    settings.planner_llm = "stub"
+
+    created = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=MANAGER)
+    plan = api.get(_url(created.json()["ticket"]["ticket_id"], "/plan"), headers=ANALYST)
+
+    assert created.headers["X-Planner-Mode"] == "stub"
+    assert plan.json()["summary"].startswith(STUB_PLANNER_LABEL)
+
+
+def test_openai_mode_has_no_mock_label(api):
+    """Kiểm tra chế độ mặc định (openai): không header stub, summary không có nhãn MOCK."""
+    created = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=MANAGER)
+    plan = api.get(_url(created.json()["ticket"]["ticket_id"], "/plan"), headers=ANALYST)
+
+    assert "X-Planner-Mode" not in created.headers
+    assert not plan.json()["summary"].startswith("[MOCK")

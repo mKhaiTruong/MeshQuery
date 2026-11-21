@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     model_generate: str = "gpt-4o"  # strong: sinh câu trả lời cuối
     model_judge: str = "gpt-4o-mini"  # judge: khác model_generate mặc định
     llm_temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    # Planner LLM: "openai" = gọi model_classify thật; "stub" = MOCK cố định (src/services/llm.py),
+    # chỉ để FE nối UI khi chưa có OPENAI_API_KEY. Plan sinh ra có nhãn [MOCK PLANNER]; cấm ở production.
+    planner_llm: Literal["openai", "stub"] = "openai"
 
     # Agent loop — escape hatch chống loop vô hạn (bài học team 011:
     # luôn phải có một đường tới END dù LLM cứ đòi gọi tool mãi)
@@ -51,6 +54,12 @@ class Settings(BaseSettings):
 
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"
+
+    @model_validator(mode="after")
+    def _forbid_stub_in_production(self) -> "Settings":
+        if self.app_env == "production" and self.planner_llm == "stub":
+            raise ValueError("PLANNER_LLM=stub là MOCK, không được bật khi APP_ENV=production")
+        return self
 
 
 @lru_cache

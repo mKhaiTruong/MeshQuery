@@ -46,3 +46,30 @@ def test_classify_and_judge_run_at_low_temperature():
     assert get_llm("classify").temperature == 0.0
     assert get_llm("judge").temperature == 0.0
     assert get_llm("generate").temperature == 0.9
+
+
+async def test_stub_planner_llm_drives_real_planner_without_network():
+    """Kiểm tra stub cho Planner thật (analyze_ticket) ra UC03 ready, kỳ lấy từ câu hỏi; không cần API key."""
+    from datetime import date
+
+    from src.agents.planner import PlannerTicket, analyze_ticket
+    from src.services.llm import stub_planner_llm
+
+    run = await analyze_ticket(
+        PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"),
+        llm=stub_planner_llm(),
+    )
+
+    assert (run.analysis.status, run.analysis.intent, run.attempts) == ("ready", "UC03", 1)
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))
+
+
+async def test_stub_planner_llm_still_asks_when_period_missing():
+    """Kiểm tra stub không bịa kỳ: câu thiếu kỳ vẫn ra needs_clarification như Planner thật."""
+    from src.agents.planner import PlannerTicket, analyze_ticket
+    from src.services.llm import stub_planner_llm
+
+    run = await analyze_ticket(PlannerTicket(question="Campaign nào ROAS lệch?"), llm=stub_planner_llm())
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions

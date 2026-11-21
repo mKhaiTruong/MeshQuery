@@ -4,18 +4,34 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
 from src.api import routes
 from src.main import app
-from src.models.schemas import Error, Ticket, TicketCreate, TicketView
+from src.models.schemas import (
+    ClarificationAnswer,
+    DomainResult,
+    DraftReport,
+    Error,
+    EvidenceBundle,
+    PlanDecision,
+    PublishedReport,
+    QueryPlan,
+    ReportDecision,
+    Ticket,
+    TicketCreate,
+    TicketView,
+)
+from src.services.llm import stub_planner_llm
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
 MANAGER_2 = {"X-Role": "manager", "X-User": "mgr_02"}
 ANALYST = {"X-Role": "analyst", "X-User": "ana_all"}
 ANALYST_MKT = {"X-Role": "analyst", "X-User": "ana_mkt"}
 
-CLEAR_BODY = {"question": "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"}
+# Planner thật cần năm để giải kỳ ("Tháng 10" thiếu năm → needs_clarification).
+CLEAR_BODY = {"question": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"}
 VAGUE_BODY = {"question": "Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"}
 
 
@@ -23,6 +39,14 @@ VAGUE_BODY = {"question": "Campaign nào Reported ROAS cao nhưng Reconciled ROA
 def api():
     """Tạo TestClient đồng bộ cho các endpoint contract MeshQuery."""
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _stub_planner_llm():
+    """Cho Planner thật (analyze_ticket + build_query_plan) chạy bằng stub LLM: không gọi mạng, kết quả cố định."""
+    app.dependency_overrides[routes.get_planner_llm] = stub_planner_llm
+    yield
+    app.dependency_overrides.pop(routes.get_planner_llm, None)
 
 
 @pytest.fixture(autouse=True)
@@ -101,7 +125,7 @@ async def test_resume_surfaces_second_interrupt(client, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Endpoint /tickets (docs/api_contract.md mục 1–2, MOCK MVP1)
+# Endpoint /tickets (docs/api_contract.md mục 1–2); Planner thật chạy bằng stub LLM
 # ---------------------------------------------------------------------------
 
 
@@ -138,14 +162,15 @@ def test_create_vague_ticket_needs_clarification(api):
 
 
 def test_create_then_get_returns_same_ticket(api):
-    """Kiểm tra ticket vừa tạo được lưu vào store và GET theo id trả lại đúng nó."""
+    """Kiểm tra ticket vừa tạo được lưu; Manager GET lại y hệt (không plan), Analyst thấy thêm plan."""
     created = _create(api).json()
     ticket_id = created["ticket"]["ticket_id"]
+    assert created["plan"] is None  # response của Manager không lộ plan / SQL
 
-    for headers in (MANAGER, ANALYST):
-        resp = api.get(f"/api/v1/tickets/{ticket_id}", headers=headers)
-        assert resp.status_code == 200
-        assert resp.json() == created
+    assert api.get(f"/api/v1/tickets/{ticket_id}", headers=MANAGER).json() == created
+    analyst_view = api.get(f"/api/v1/tickets/{ticket_id}", headers=ANALYST).json()
+    assert analyst_view["ticket"] == created["ticket"]
+    assert analyst_view["plan"]["revision"] == 1
 
 
 @pytest.mark.parametrize(
@@ -379,7 +404,183 @@ def test_ticket_view_rejects_invalid_status_error(status, error):
 
 
 # ---------------------------------------------------------------------------
-# Integration: POST /tickets → mock Planner → _TICKETS → GET /tickets, GET /tickets/{id}
+# Validator của field mới trên Ticket + model Gate 1 / Gate 2 (contract mục 4–5)
+# ---------------------------------------------------------------------------
+
+
+def _plan(revision=1):
+    return QueryPlan.model_validate({
+        "status": "awaiting_approval",
+        "revision": revision,
+        "domains": ["marketing", "sales"],
+        "metrics": ["reconciled_roas"],
+        "operations": [{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}],
+        "params": {"period_start": "2026-10-01", "period_end": "2026-11-01", "attribution": "linear", "currency": "VND"},
+        "summary": "Reconciled ROAS theo campaign",
+        "queries": [
+            {
+                "query_id": f"q_{domain}_1", "domain": domain, "period": "2026-10", "source": "postgres",
+                "template_id": domain, "template_version": 1, "kind": "template", "sql": "SELECT 1",
+                "est_cost": {"rows_scanned": 0},
+            }
+            for domain in ("marketing", "sales")
+        ],
+    })
+
+
+def _domain_result():
+    return DomainResult(
+        query_id="q_marketing_1", domain="marketing", status="ok",
+        columns=["period", "campaign_id"], rows=[["2026-10", "tt_3007"]], elapsed_ms=3,
+    )
+
+
+def _evidence(revision=1, number="skipped", **extra):
+    return EvidenceBundle(
+        plan_revision=revision, domain_results=[_domain_result()], rows=[],
+        checks={"grain": "pass", "number": number}, **extra,
+    )
+
+
+def _draft(revision=1, summary_text=None, number="skipped"):
+    return DraftReport(report_id="rp_1", summary_text=summary_text, evidence=_evidence(revision, number))
+
+
+def _published(**extra):
+    fields = dict(
+        report_id="rp_1", summary_text="Tóm tắt", rows=[], approved_by="ana_all", published_at=_NOW,
+        sources=[{"domain": "marketing", "tables": [], "metric_definition": "Reported ROAS", "template_id": "mkt"}],
+    )
+    return PublishedReport(**{**fields, **extra})
+
+
+def test_ticket_keeps_create_fields_with_defaults():
+    """Kiểm tra Ticket có priority / grain / period_hint, mặc định giống TicketCreate."""
+    assert (_ticket("published").priority, _ticket("published").grain, _ticket("published").period_hint) == (
+        "normal", "month", None,
+    )
+    week = _ticket("published", priority="high", grain="week", period_hint="2026-W43")
+    assert (week.priority, week.grain, week.period_hint) == ("high", "week", "2026-W43")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"grain": "week", "period_hint": "2026-10"},  # hint kiểu tháng nhưng grain=week
+        {"period_hint": "2026-W43"},  # grain mặc định month
+        {"priority": "urgent"},
+    ],
+)
+def test_ticket_rejects_bad_create_fields(extra):
+    """Kiểm tra Ticket áp cùng luật period_hint theo grain như TicketCreate."""
+    with pytest.raises(ValidationError):
+        _ticket("published", **extra)
+
+
+@pytest.mark.parametrize("body", [{"choice": "   "}, {"choice": ""}, {}, {"choice": "Tháng 10/2026", "x": 1}])
+def test_clarification_answer_rejects_invalid_body(body):
+    """Kiểm tra choice rỗng / toàn khoảng trắng / thiếu / kèm field lạ → lỗi (422 ở route)."""
+    with pytest.raises(ValidationError):
+        ClarificationAnswer.model_validate(body)
+
+
+def test_plan_decision_approve_needs_no_feedback():
+    """Kiểm tra approve hợp lệ chỉ với action + revision (ví dụ mục 6.1 bước ④)."""
+    decision = PlanDecision.model_validate_json('{"action": "approve", "revision": 1}')
+    assert (decision.feedback, decision.confirmed_variants) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"action": "revise", "revision": 1}',  # revise thiếu feedback
+        '{"action": "reject", "revision": 1, "feedback": "  "}',  # feedback toàn khoảng trắng
+        '{"action": "approve", "revision": "1"}',  # strict: không ép string thành int
+        '{"action": "approve", "revision": true}',
+        '{"action": "approve", "revision": 0}',
+        '{"action": "publish", "revision": 1}',
+        '{"action": "approve", "revision": 1, "sql": "DROP TABLE x"}',
+    ],
+)
+def test_decisions_reject_invalid_body(body):
+    """Kiểm tra cả PlanDecision lẫn ReportDecision chặn body sai (422 ở route)."""
+    for model in (PlanDecision, ReportDecision):
+        with pytest.raises(ValidationError):
+            model.model_validate_json(body)
+
+
+def test_report_decision_rejects_blank_edited_summary():
+    """Kiểm tra edited_summary toàn khoảng trắng bị chặn (publish ra summary rỗng)."""
+    with pytest.raises(ValidationError):
+        ReportDecision(action="approve", revision=1, edited_summary="   ")
+
+
+def test_draft_report_without_aggregator_is_valid():
+    """Kiểm tra DraftReport kiểu RawReportBuilder: rows rỗng, summary null, number skipped."""
+    draft = _draft()
+    assert (draft.summary_text, draft.evidence.rows, draft.evidence.checks.number) == (None, [], "skipped")
+
+
+@pytest.mark.parametrize(
+    ("summary_text", "number"),
+    [("Tóm tắt", "fail"), (None, "pass")],  # fail phải null; pass phải có lời
+)
+def test_draft_report_summary_must_match_number_check(summary_text, number):
+    """Kiểm tra summary_text khớp checks.number (contract mục 5 › DraftReport)."""
+    with pytest.raises(ValidationError):
+        _draft(summary_text=summary_text, number=number)
+
+
+def test_evidence_rejects_rows_when_grain_fails():
+    """Kiểm tra grain=fail thì không được có dòng đã join."""
+    row = {
+        "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok", "channel": "tiktok",
+        "ad_spend": 1, "attributed_revenue": 1, "reconciled_revenue": 1, "reported_roas": 1, "reconciled_roas": 1,
+        "currency": "VND",
+    }
+    with pytest.raises(ValidationError):
+        EvidenceBundle(
+            plan_revision=1, domain_results=[_domain_result()], rows=[row], checks={"grain": "fail", "number": "skipped"},
+        )
+    with pytest.raises(ValidationError):  # phải có ít nhất 1 bảng thô
+        EvidenceBundle(plan_revision=1, domain_results=[], rows=[], checks={"grain": "pass", "number": "skipped"})
+
+
+@pytest.mark.parametrize("extra", [{"summary_text": "  "}, {"sources": []}, {"published_at": datetime(2026, 11, 21)}])
+def test_published_report_rejects_invalid_fields(extra):
+    """Kiểm tra PublishedReport bắt buộc summary có chữ, ≥ 1 source, published_at có timezone."""
+    with pytest.raises(ValidationError):
+        _published(**extra)
+
+
+def test_ticket_view_analyst_gate2_round_trips_json():
+    """Kiểm tra view Analyst ở Gate 2 (plan + draft) serialize JSON rồi parse lại vẫn bằng nhau."""
+    view = TicketView(ticket=_ticket("awaiting_report_review"), plan=_plan(), draft_report=_draft())
+    assert TicketView.model_validate_json(view.model_dump_json()) == view
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"ticket": _ticket("awaiting_plan_approval"), "draft_report": _draft()},  # draft chỉ ở Gate 2
+        {"ticket": _ticket("awaiting_report_review"), "published_report": _published()},
+        {"ticket": _ticket("awaiting_report_review"), "plan": _plan(revision=2), "draft_report": _draft(revision=1)},
+    ],
+)
+def test_ticket_view_rejects_report_in_wrong_status(kwargs):
+    """Kiểm tra draft / published report sai status, hoặc draft lệch revision với plan → lỗi."""
+    with pytest.raises(ValidationError):
+        TicketView(**kwargs)
+
+
+def test_ticket_view_allows_filtered_views():
+    """Kiểm tra view đã lọc (Manager / Analyst thiếu quyền) không bắt buộc có plan, draft."""
+    TicketView(ticket=_ticket("awaiting_report_review"))
+    TicketView(ticket=_ticket("published"), published_report=_published())
+
+
+# ---------------------------------------------------------------------------
+# Integration: POST /tickets → Planner (stub LLM) → _TICKETS → GET /tickets, GET /tickets/{id}
 # Chạy thật toàn bộ route + auth + validator + store; chỉ thay mgr_02, đồng hồ, Planner (khi ép lỗi).
 # ---------------------------------------------------------------------------
 
@@ -408,7 +609,7 @@ def test_flow_two_managers_and_analyst_queue(api, second_manager, fake_clock):
     # Lọc trạng thái: chỉ ticket mơ hồ, còn nguyên chip lựa chọn để Manager chọn.
     pending = api.get("/api/v1/tickets?status=needs_clarification", headers=ANALYST).json()
     assert pending == [vague]
-    assert pending[0]["error"]["suggestions"] == routes._CLARIFY_SUGGESTIONS
+    assert pending[0]["error"]["suggestions"]
 
     # Manager 1: chỉ 2 ticket của mình, không lộ câu hỏi của mgr_02.
     mine = api.get("/api/v1/tickets", headers=MANAGER).json()
@@ -456,13 +657,13 @@ def test_flow_empty_store_lists_nothing(api):
 @pytest.mark.parametrize(
     "question",
     [
-        unicodedata.normalize("NFD", "Tháng 10, campaign nào ROAS thấp?"),  # gõ kiểu tổ hợp dấu
-        "THÁNG 10 CAMPAIGN NÀO ROAS THẤP?",
+        unicodedata.normalize("NFD", "Campaign nào ROAS thấp?"),  # gõ kiểu tổ hợp dấu
+        "CAMPAIGN NÀO ROAS THẤP?",
     ],
 )
-def test_flow_planner_normalizes_vietnamese(api, question):
-    """Kiểm tra Planner nhận "tháng" dù viết hoa / NFD, và câu hỏi lưu nguyên văn như Manager gõ."""
-    created = _create(api, body={"question": question}).json()
+def test_flow_vietnamese_question_stored_verbatim(api, question):
+    """Kiểm tra câu hỏi NFD / viết hoa lưu nguyên văn như Manager gõ, có period_hint thì vẫn ra plan."""
+    created = _create(api, body={"question": question, "period_hint": "2026-10"}).json()
     fetched = api.get(f"/api/v1/tickets/{created['ticket']['ticket_id']}", headers=ANALYST).json()
 
     assert fetched["ticket"]["status"] == "awaiting_plan_approval"
@@ -496,13 +697,17 @@ def test_flow_rejected_requests_leave_no_ticket(api):
     assert api.get("/api/v1/tickets", headers=ANALYST).json() == []
 
 
-def test_flow_planner_output_invalid_returns_500_without_storing(monkeypatch):
-    """Kiểm tra Planner trả cặp (status, error) sai bảng mục 3 → 500, ticket không được lưu."""
-    monkeypatch.setattr(routes, "_mock_planner", lambda request: ("failed", None))  # failed bắt buộc có error
-    api = TestClient(app, raise_server_exceptions=False)
+def test_flow_planner_llm_failure_returns_502_without_storing(api):
+    """Kiểm tra LLM của Planner lỗi → 502 planner_error (không lộ lý do kỹ thuật), ticket không được lưu."""
+
+    def broken_llm(_messages):
+        raise RuntimeError("provider down")
+
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(broken_llm)
 
     resp = api.post("/api/v1/tickets", json=CLEAR_BODY, headers=MANAGER)
 
-    assert resp.status_code == 500
+    assert resp.status_code == 502
+    assert resp.json() == {"code": "planner_error", "message": "Planner tạm thời lỗi, vui lòng thử lại."}
     assert routes._TICKETS == {}
     assert api.get("/api/v1/tickets", headers=ANALYST).json() == []

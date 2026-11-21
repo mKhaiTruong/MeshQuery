@@ -98,6 +98,7 @@ class AgentAnswer(BaseModel):
 # ---------------------------------------------------------------------------
 
 Grain = Literal["week", "month"]
+Priority = Literal["normal", "high"]
 TicketStatus = Literal[
     "needs_clarification",
     "unsupported",
@@ -164,7 +165,7 @@ class TicketCreate(BaseModel):
         description="Gợi ý kỳ, format theo grain: '2026-10' hoặc '2026-W43'",
         examples=["2026-10"],
     )
-    priority: Literal["normal", "high"] = Field(default="normal", description="Chỉ để sắp hàng đợi Analyst")
+    priority: Priority = Field(default="normal", description="Chỉ để sắp hàng đợi Analyst")
 
     @model_validator(mode="after")
     def _check_period_hint(self) -> "TicketCreate":
@@ -193,12 +194,19 @@ def _validate_period_hint(hint: str | None, grain: str) -> None:
 
 
 class Ticket(BaseModel):
-    """Mô tả vòng đời 1 ticket; Manager thấy được toàn bộ field này."""
+    """Mô tả vòng đời 1 ticket; Manager thấy được toàn bộ field này.
+
+    `priority`, `grain`, `period_hint` copy từ `TicketCreate` để Planner chạy lại được
+    (`/clarification`, `revise`) mà không cần client gửi lại.
+    """
 
     ticket_id: str = Field(..., min_length=1, description="uuid, = LangGraph thread_id")
     created_by: str = Field(..., min_length=1, description="Lấy từ header X-User")
     question: str = Field(..., min_length=1)
     status: TicketStatus
+    priority: Priority = Field(default="normal", description="Chỉ để sắp hàng đợi Analyst")
+    grain: Grain = Field(default="month", description="Mặc định month (mục 1 #14)")
+    period_hint: str | None = Field(default=None, description="Format theo grain: '2026-10' hoặc '2026-W43'")
     assigned_analyst: str | None = Field(default=None, description="null = ai trong hàng đợi cũng nhận được")
     feedback: str | None = Field(default=None, description="Lý do Analyst reject, chỉ có khi status=rejected")
     # AwareDatetime: bắt buộc có timezone → không lẫn giờ local với UTC khi so sánh / serialize.
@@ -211,6 +219,7 @@ class Ticket(BaseModel):
             raise ValueError("feedback chỉ có khi status=rejected")
         if self.updated_at < self.created_at:
             raise ValueError("updated_at không được trước created_at")
+        _validate_period_hint(self.period_hint, self.grain)
         return self
 
 
@@ -234,14 +243,34 @@ class Error(BaseModel):
 
 
 class TicketView(BaseModel):
-    """Đóng gói response chung của `/tickets*` và 2 decision.
+    """Đóng gói response chung của `/tickets*` và 2 decision (contract mục 5 › TicketView).
 
-    MVP1 tạm chỉ có `ticket` + `error`; `plan`, `draft_report`, `published_report`
-    thêm sau khi B có `QueryPlan`. Validator ép `error` khớp `ticket.status` (mục 3).
+    Validator ép `error` khớp `ticket.status` (mục 3), `draft_report` / `published_report`
+    chỉ đi với đúng status của nó. Không ép phải CÓ `plan` / `draft_report`: route lọc
+    về `null` cho Manager và Analyst thiếu quyền domain (mục 5 › Quyền xem).
     """
 
     ticket: Ticket
+    # Forward ref: QueryPlan / DraftReport / PublishedReport khai báo phía dưới, rebuild ở cuối file.
+    plan: "QueryPlan | None" = Field(default=None, description="Chỉ analyst đủ quyền domain")
+    draft_report: "DraftReport | None" = Field(default=None, description="Chỉ analyst, khi awaiting_report_review")
+    published_report: "PublishedReport | None" = Field(default=None, description="Khi published")
     error: Error | None = None
+
+    @model_validator(mode="after")
+    def _check_reports(self) -> "TicketView":
+        status = self.ticket.status
+        if self.draft_report is not None and status != "awaiting_report_review":
+            raise ValueError(f"draft_report chỉ có khi awaiting_report_review, không phải {status}")
+        if self.published_report is not None and status != "published":
+            raise ValueError(f"published_report chỉ có khi published, không phải {status}")
+        if (
+            self.plan is not None
+            and self.draft_report is not None
+            and self.draft_report.evidence.plan_revision != self.plan.revision
+        ):
+            raise ValueError("draft_report.evidence.plan_revision phải = plan.revision")
+        return self
 
     @model_validator(mode="after")
     def _check_status_error(self) -> "TicketView":
@@ -445,6 +474,173 @@ class DomainResult(BaseModel):
         if any(len(row) != len(self.columns) for row in self.rows):
             raise ValueError("Mỗi row phải có đúng len(columns) phần tử")
         return self
+
+
+# ---------------------------------------------------------------------------
+# Gate 1 / Gate 2 (docs/api_contract.md mục 4–5): request decision + chuỗi report.
+# ---------------------------------------------------------------------------
+
+DecisionAction = Literal["approve", "revise", "reject"]
+CheckResult = Literal["pass", "fail"]
+
+
+class ClarificationAnswer(BaseModel):
+    """Nhận body của `POST /tickets/{id}/clarification` (Manager chọn 1 chip).
+
+    Việc `choice` có thuộc `error.suggestions` lần trước hay không cần state của ticket,
+    nên route/service check (sai → `422`), không check ở đây.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    choice: str = Field(..., min_length=1, pattern=r"\S", examples=["Tháng 10/2026"])
+
+
+class _Decision(BaseModel):
+    """Gom field chung của 2 decision: `action`, `revision`, `feedback`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: DecisionAction
+    # strict: JSON "1" (string) hay true không được ép thành revision 1.
+    revision: int = Field(..., strict=True, ge=1, description="Phải = QueryPlan.revision hiện tại, sai → 409")
+    feedback: str | None = Field(default=None, description="Bắt buộc khi revise / reject")
+
+    @model_validator(mode="after")
+    def _check_feedback(self) -> Self:
+        if self.action in ("revise", "reject") and not (self.feedback and self.feedback.strip()):
+            raise ValueError(f"action={self.action} bắt buộc có feedback")
+        return self
+
+
+class PlanDecision(_Decision):
+    """Nhận body Gate 1 `POST /tickets/{id}/plan/decision`.
+
+    `confirmed_variants` phải đủ mọi `query_id` có `kind = variant` của plan hiện tại;
+    cần plan để so nên service check (thiếu → `422`).
+    """
+
+    confirmed_variants: list[str] | None = Field(
+        default=None, description="Bắt buộc khi plan awaiting_variant_approval + approve"
+    )
+
+
+class ReportDecision(_Decision):
+    """Nhận body Gate 2 `POST /tickets/{id}/report/decision`.
+
+    `edited_summary` bắt buộc khi approve mà `DraftReport.summary_text = null`
+    (cần draft để biết nên service check, thiếu → `422`).
+    """
+
+    edited_summary: str | None = Field(
+        default=None, min_length=1, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
+    )
+
+
+class EvidenceRow(BaseModel):
+    """Mô tả 1 dòng `period × campaign_id` sau join + ratio (aggregator của B, bằng code)."""
+
+    period: str
+    campaign_id: str
+    campaign_name: str
+    channel: str
+    ad_spend: float
+    attributed_revenue: float
+    reconciled_revenue: float
+    reported_roas: float | None = Field(description="null khi ad_spend = 0")
+    reconciled_roas: float | None = Field(description="null khi ad_spend = 0")
+    # 3 cờ chỉ có khi plan có flag_roas_gap (mục 1 #18).
+    reported_high: bool | None = None
+    reconciled_low: bool | None = None
+    flagged: bool | None = None
+    currency: str
+
+
+class Comparison(BaseModel):
+    """Mô tả chênh 1 metric giữa 2 kỳ của 1 campaign (`compare_period`, tính bằng code)."""
+
+    campaign_id: str
+    metric: str
+    base_period: str
+    target_period: str
+    base_value: float | None
+    target_value: float | None
+    diff: float | None = Field(description="target_value − base_value; null khi thiếu 1 kỳ")
+
+
+class Threshold(BaseModel):
+    """Mô tả ngưỡng đánh cờ của 1 period để Analyst kiểm (mục 1 #18)."""
+
+    reported_roas_median: float
+    low_ratio: float = Field(gt=0, le=1)
+    campaigns_with_spend: int = Field(ge=0)
+
+
+class ReportChecks(BaseModel):
+    """Mô tả kết quả check của report: `grain` (join được không) và `number` (lời khớp số)."""
+
+    grain: CheckResult
+    number: Literal["pass", "fail", "skipped"]
+
+
+class EvidenceBundle(BaseModel):
+    """Đóng gói bằng chứng của 1 lần chạy plan: bảng thô từng domain + dòng đã join."""
+
+    plan_revision: int = Field(strict=True, ge=1)
+    domain_results: list[DomainResult] = Field(min_length=1)
+    rows: list[EvidenceRow] = Field(description="[] khi grain_error hoặc chưa có aggregator")
+    comparisons: list[Comparison] | None = None
+    thresholds: dict[str, Threshold] | None = None
+    checks: ReportChecks
+
+    @model_validator(mode="after")
+    def _check_grain(self) -> Self:
+        if self.checks.grain == "fail" and self.rows:
+            raise ValueError("checks.grain=fail thì rows phải rỗng")
+        return self
+
+
+class DraftReport(BaseModel):
+    """Mô tả report chờ Gate 2; `summary_text = null` thì Analyst tự viết qua `edited_summary`."""
+
+    report_id: str = Field(..., min_length=1)
+    summary_text: str | None = Field(description="Bắt buộc có key; null khi chưa có / không qua Number check")
+    evidence: EvidenceBundle
+
+    @model_validator(mode="after")
+    def _check_number(self) -> Self:
+        number = self.evidence.checks.number
+        if number == "fail" and self.summary_text is not None:
+            raise ValueError("checks.number=fail thì summary_text phải null")
+        if number == "pass" and self.summary_text is None:
+            raise ValueError("checks.number=pass phải có summary_text")
+        return self
+
+
+class SourceRef(BaseModel):
+    """Mô tả nguồn số liệu cho Manager: domain, bảng, định nghĩa metric (không có SQL)."""
+
+    domain: Domain
+    tables: list[str]
+    metric_definition: str = Field(..., min_length=1)
+    template_id: str = Field(..., min_length=1)
+
+
+class PublishedReport(BaseModel):
+    """Mô tả report đã qua Gate 2, Manager đọc; số liệu copy từ evidence và đóng băng."""
+
+    report_id: str = Field(..., min_length=1)
+    summary_text: str = Field(..., min_length=1, pattern=r"\S")
+    rows: list[EvidenceRow]
+    comparisons: list[Comparison] | None = None
+    thresholds: dict[str, Threshold] | None = None
+    sources: list[SourceRef] = Field(min_length=1)
+    approved_by: str = Field(..., min_length=1)
+    published_at: AwareDatetime
+
+
+# TicketView dùng forward ref tới 3 model trên → resolve sau khi đã khai báo đủ.
+TicketView.model_rebuild()
 
 
 # ---------------------------------------------------------------------------

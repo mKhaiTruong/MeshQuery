@@ -1,0 +1,537 @@
+"""Vòng đời ticket qua 2 cổng duyệt (docs/api_contract.md mục 2–5), tách khỏi HTTP.
+
+Route chỉ lo auth + map exception → HTTP code; mọi chuyển trạng thái nằm ở đây:
+
+    POST /tickets ──Planner──▶ needs_clarification | unsupported | awaiting_plan_approval
+    /clarification ──Planner──▶ (như trên)
+    Gate 1 approve ──execute_plan──▶ awaiting_report_review (có DraftReport) | failed
+    Gate 2 approve ──────────────▶ published (có PublishedReport)
+    reject (2 cổng) ─────────────▶ rejected (lý do ở ticket.feedback)
+
+Phụ thuộc inject qua constructor / tham số (Planner, ReportBuilder, Connector, đồng hồ)
+→ test chạy đủ luồng không cần LLM, DB hay HTTP.
+
+Thứ tự kiểm của mọi endpoint Analyst: 404 → 409 (chưa có plan) → 403 RBAC → 409 (sai
+trạng thái / revision) → 422 (body hợp schema nhưng sai so với state). RBAC trước 409
+revision để Analyst thiếu quyền không dò được gì về plan.
+"""
+
+import asyncio
+import logging
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
+from typing import Protocol
+from uuid import uuid4
+
+from langchain_core.runnables import Runnable
+
+from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
+from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.query_registry import Domain
+from src.agents.template_selector import BindValue, TemplateSelector
+from src.models.schemas import (
+    ClarificationAnswer,
+    DomainResult,
+    DraftReport,
+    Error,
+    PlanDecision,
+    PlannerStatus,
+    PublishedReport,
+    QueryKind,
+    QueryPlan,
+    QueryPlanStatus,
+    ReportDecision,
+    Ticket,
+    TicketCreate,
+    TicketStatus,
+    TicketView,
+)
+from src.services.executor import (
+    DEV_MAX_ROWS_SCANNED,
+    Connector,
+    DevQueryValidator,
+    ForbiddenDomainsError,
+    execute_plan,
+)
+from src.services.report_builder import DOMAIN_LABELS, RawReportBuilder, ReportBuilder
+
+logger = logging.getLogger("ai20k.tickets")
+
+PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
+
+
+# ---------------------------------------------------------------------------
+# Lỗi tầng service → route map sang HTTP code
+# ---------------------------------------------------------------------------
+
+
+class TicketServiceError(Exception):
+    """Gốc của lỗi service; `message` hiện thẳng lên UI (tiếng Việt)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+class TicketNotFoundError(TicketServiceError):
+    """Ticket không tồn tại, hoặc Manager xem ticket người khác (→ 404, không lộ ticket tồn tại)."""
+
+
+class TicketConflictError(TicketServiceError):
+    """Thao tác sai trạng thái ticket hoặc lệch `revision` (→ 409)."""
+
+
+class InvalidTicketRequestError(TicketServiceError):
+    """Body đúng schema nhưng sai so với state, vd `choice` ngoài `suggestions` (→ 422)."""
+
+
+class ReviseNotImplementedError(TicketServiceError):
+    """`action = revise` chưa làm trong mốc 2MVP (→ 501)."""
+
+
+# ---------------------------------------------------------------------------
+# Phụ thuộc inject
+# ---------------------------------------------------------------------------
+
+
+class Viewer(Protocol):
+    """Người gọi API: `routes.MockUser` khớp interface này mà service không phải import routes."""
+
+    @property
+    def user_id(self) -> str: ...
+
+    @property
+    def role(self) -> str: ...
+
+    @property
+    def domains(self) -> frozenset[str]: ...
+
+
+class Planner(Protocol):
+    """Chạy Planner + build plan cho 1 ticket (test thay bằng planner giả trả `PlanBuildResult`)."""
+
+    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+        """Phân tích câu hỏi rồi build `QueryPlan` (SQL mẫu đã bind) + `bindings`.
+
+        Raises:
+            PlannerError: LLM lỗi / trả JSON sai (route → 502).
+            PlanBuildError: Ngân hàng SQL / tham số sai (route → 500).
+        """
+        ...
+
+
+class LlmPlanner:
+    """Planner thật: `analyze_ticket` (B02, LLM classify) → `build_query_plan` (B03).
+
+    Args:
+        llm: LLM classify; `None` = provider thật theo config.
+        validator: Validator SQL; `None` = `DevQueryValidator` (guard SELECT-only, `est_cost = 0`).
+        selector: Ngân hàng SQL; `None` = manifest mặc định.
+        max_rows_scanned: Ngưỡng `too_broad` cho mỗi query.
+        summary_label: Chuỗi gắn trước `QueryPlan.summary`, vd nhãn MOCK khi dùng stub LLM.
+    """
+
+    def __init__(
+        self,
+        llm: Runnable | None = None,
+        *,
+        validator: QueryValidator | None = None,
+        selector: TemplateSelector | None = None,
+        max_rows_scanned: int = DEV_MAX_ROWS_SCANNED,
+        summary_label: str | None = None,
+    ):
+        self._llm = llm
+        self._validator = validator if validator is not None else DevQueryValidator()
+        self._selector = selector
+        self._max_rows_scanned = max_rows_scanned
+        self._summary_label = summary_label
+
+    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+        """Chạy LLM classify rồi build plan với `revision` cho trước."""
+        run = await analyze_ticket(ticket, llm=self._llm)
+        built = build_query_plan(
+            run.analysis,
+            validator=self._validator,
+            max_rows_scanned=self._max_rows_scanned,
+            revision=revision,
+            selector=self._selector,
+        )
+        if self._summary_label and built.plan is not None:
+            plan = built.plan.model_copy(update={"summary": self._summary_label + built.plan.summary})
+            built = replace(built, plan=plan)
+        return built
+
+
+# ---------------------------------------------------------------------------
+# State
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class TicketRecord:
+    """Toàn bộ state server của 1 ticket; `TicketView` chỉ là lát cắt theo quyền xem.
+
+    `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
+    `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
+    """
+
+    ticket: Ticket
+    error: Error | None = None
+    plan: QueryPlan | None = None
+    bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    domain_results: list[DomainResult] = field(default_factory=list)
+    draft_report: DraftReport | None = None
+    published_report: PublishedReport | None = None
+    clarifications: list[str] = field(default_factory=list)
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _with(ticket: Ticket, **update) -> Ticket:
+    # model_copy không chạy validator → dựng lại để vẫn ép luật feedback / updated_at.
+    return Ticket.model_validate({**ticket.model_dump(), **update})
+
+
+def _denied_domains(viewer: Viewer, plan: QueryPlan) -> list[Domain]:
+    return [domain for domain in plan.domains if domain not in viewer.domains]
+
+
+def _labels(domains: Iterable[Domain]) -> str:
+    return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
+
+
+# ---------------------------------------------------------------------------
+# Service
+# ---------------------------------------------------------------------------
+
+
+class TicketService:
+    """Điều phối Ticket → Planner → Gate 1 → Executor → ReportBuilder → Gate 2.
+
+    Pattern: service layer + dependency injection (Planner / ReportBuilder là Protocol).
+
+    Args:
+        store: Dict `ticket_id → TicketRecord` (RAM; giữ thứ tự chèn để list mới nhất trước).
+        planner: Planner thật hoặc giả.
+        report_builder: `None` = `RawReportBuilder` (bản tạm, chờ aggregator của B).
+        now: Đồng hồ; test truyền đồng hồ giả để `created_at` xác định.
+        locks: Khóa theo `ticket_id`; phải sống cùng `store` (route tạo service mỗi request
+            nên truyền dict cấp module vào, không thì mỗi request 1 khóa riêng = không khóa).
+    """
+
+    def __init__(
+        self,
+        store: dict[str, TicketRecord],
+        planner: Planner,
+        *,
+        report_builder: ReportBuilder | None = None,
+        now: Callable[[], datetime] = _utc_now,
+        locks: defaultdict[str, asyncio.Lock] | None = None,
+    ):
+        self.store = store
+        self._planner = planner
+        self._report_builder = report_builder if report_builder is not None else RawReportBuilder()
+        self._now = now
+        # Khóa theo ticket: 2 Analyst bấm cùng lúc thì lượt sau thấy state mới → 409, không chạy query 2 lần.
+        self._locks = locks if locks is not None else defaultdict(asyncio.Lock)
+
+    # ----- đọc -----
+
+    def view(self, record: TicketRecord, viewer: Viewer) -> TicketView:
+        """Cắt `TicketRecord` theo quyền xem (contract mục 5 › Quyền xem).
+
+        Returns:
+            Manager: chỉ `ticket`, `published_report`, `error`. Analyst thiếu ≥ 1 domain của plan:
+            như Manager (không lộ SQL / số). Analyst đủ quyền: thêm `plan`, và `draft_report`
+            khi `awaiting_report_review`.
+        """
+        published = record.published_report if record.ticket.status == "published" else None
+        full_access = viewer.role == "analyst" and (record.plan is None or not _denied_domains(viewer, record.plan))
+        if not full_access:
+            return TicketView(ticket=record.ticket, published_report=published, error=record.error)
+        draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
+        return TicketView(
+            ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
+        )
+
+    def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
+        """Lấy 1 ticket theo quyền xem.
+
+        Raises:
+            TicketNotFoundError: Không tồn tại, hoặc Manager xem ticket người khác.
+        """
+        record = self.store.get(ticket_id)
+        if record is None or (viewer.role != "analyst" and record.ticket.created_by != viewer.user_id):
+            raise TicketNotFoundError("Không tìm thấy ticket")
+        return record
+
+    def list_tickets(self, viewer: Viewer, status: TicketStatus | None = None) -> list[TicketRecord]:
+        """Liệt kê ticket mới tạo trước; Manager chỉ thấy ticket mình tạo.
+
+        Sort theo thứ tự chèn, không theo `created_at`: trên Windows 2 ticket tạo sát nhau
+        có thể trùng timestamp.
+        """
+        return [
+            record
+            for record in reversed(self.store.values())
+            if (viewer.role == "analyst" or record.ticket.created_by == viewer.user_id)
+            and (status is None or record.ticket.status == status)
+        ]
+
+    def get_plan(self, ticket_id: str, viewer: Viewer) -> QueryPlan:
+        """Trả plan hiện tại cho Analyst sau khi kiểm RBAC (contract mục 1 #15).
+
+        Raises:
+            TicketNotFoundError: Ticket không tồn tại.
+            TicketConflictError: Ticket chưa có plan (needs_clarification / unsupported).
+            ForbiddenDomainsError: Analyst thiếu ≥ 1 domain của plan (ticket giữ nguyên trạng thái).
+        """
+        record = self.get(ticket_id, viewer)
+        return self._authorized_plan(record, viewer)
+
+    # ----- Manager -----
+
+    async def create(self, request: TicketCreate, viewer: Viewer) -> TicketRecord:
+        """Tạo ticket và chạy Planner đồng bộ; Planner lỗi thì không lưu gì.
+
+        Returns:
+            Record ở `awaiting_plan_approval` (plan có thể `too_broad` + error), `needs_clarification`
+            (error có `suggestions`) hoặc `unsupported`.
+
+        Raises:
+            PlannerError | PlanBuildError: Lỗi kỹ thuật của Planner, ticket không được lưu.
+        """
+        built = await self._planner.plan(
+            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint)
+        )
+        now = self._now()
+        ticket = Ticket(
+            ticket_id=str(uuid4()),
+            created_by=viewer.user_id,
+            question=request.question,
+            status="awaiting_plan_approval",  # tạm, _apply_plan đặt status thật
+            priority=request.priority,
+            grain=request.grain,
+            period_hint=request.period_hint,
+            created_at=now,
+            updated_at=now,
+        )
+        record = TicketRecord(ticket=ticket)
+        self._apply_plan(record, built, now)
+        self.store[ticket.ticket_id] = record
+        logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, viewer.user_id, record.ticket.status)
+        return record
+
+    async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
+        """Ghép câu hỏi gốc + các lựa chọn của Manager rồi chạy lại Planner.
+
+        Raises:
+            TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
+            TicketConflictError: Ticket không ở `needs_clarification`.
+            InvalidTicketRequestError: `choice` không thuộc `error.suggestions` lần trước,
+                hoặc câu ghép vượt 2000 ký tự.
+        """
+        async with self._locks[ticket_id]:
+            record = self.get(ticket_id, viewer)
+            if record.ticket.status != "needs_clarification" or record.error is None:
+                raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, không cần làm rõ")
+            if answer.choice not in (record.error.suggestions or []):
+                raise InvalidTicketRequestError("Lựa chọn không nằm trong danh sách gợi ý")
+
+            question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
+            if len(question) > PLANNER_QUESTION_MAX:
+                raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
+            built = await self._planner.plan(
+                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+            )
+            record.clarifications.append(answer.choice)
+            self._apply_plan(record, built, self._now())
+            logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
+            return record
+
+    # ----- Gate 1 -----
+
+    async def decide_plan(
+        self, ticket_id: str, decision: PlanDecision, viewer: Viewer, connector: Connector
+    ) -> TicketRecord:
+        """Gate 1: approve → chạy query thật + dựng DraftReport; reject → `rejected`.
+
+        Args:
+            ticket_id: Ticket cần duyệt.
+            decision: `{action, revision, confirmed_variants?, feedback?}`.
+            viewer: Analyst đang bấm.
+            connector: Connector read-only để chạy query (chỉ dùng khi approve).
+
+        Returns:
+            Record ở `awaiting_report_review`, `failed` (`source_error` / `grain_error`) hoặc `rejected`.
+
+        Raises:
+            TicketNotFoundError: Ticket không tồn tại.
+            TicketConflictError: Chưa có plan; sai trạng thái (vd approve khi `failed` / plan `too_broad`);
+                lệch `revision`.
+            ForbiddenDomainsError: Thiếu quyền domain (kiểm lại vì plan có thể đổi sau lúc mở).
+            InvalidTicketRequestError: `confirmed_variants` không khớp đúng các query biến thể.
+            ReviseNotImplementedError: `action = revise` (chưa làm trong 2MVP).
+        """
+        async with self._locks[ticket_id]:
+            record = self.get(ticket_id, viewer)
+            plan = self._authorized_plan(record, viewer)
+            status = record.ticket.status
+            if status not in ("awaiting_plan_approval", "failed"):
+                raise TicketConflictError(f"Ticket đang ở {status}, không ở Gate 1")
+            self._check_revision(decision.revision, plan.revision)
+
+            if decision.action == "revise":
+                self._revise(record, decision.feedback)
+            if decision.action == "reject":
+                self._reject(record, plan, decision.feedback)
+                return record
+
+            if status == "failed":
+                raise TicketConflictError("Plan đã chạy lỗi; chỉ được revise hoặc reject")
+            if plan.status == QueryPlanStatus.TOO_BROAD:
+                raise TicketConflictError("Plan quét quá nhiều dữ liệu; chỉ được revise hoặc reject")
+            self._check_variants(plan, decision.confirmed_variants)
+
+            # execute_plan gọi DB đồng bộ → chạy ở thread riêng để không chặn event loop.
+            results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
+            self._apply_results(record, plan, results, viewer)
+            return record
+
+    # ----- Gate 2 -----
+
+    async def decide_report(self, ticket_id: str, decision: ReportDecision, viewer: Viewer) -> TicketRecord:
+        """Gate 2: approve → `PublishedReport` (số copy từ evidence, đóng băng); reject → `rejected`.
+
+        Raises:
+            TicketNotFoundError: Ticket không tồn tại.
+            TicketConflictError: Chưa có plan; ticket không ở `awaiting_report_review`; lệch `revision`.
+            ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
+            InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`.
+            ReviseNotImplementedError: `action = revise` (chưa làm trong 2MVP).
+        """
+        async with self._locks[ticket_id]:
+            record = self.get(ticket_id, viewer)
+            plan = self._authorized_plan(record, viewer)
+            draft = record.draft_report
+            if record.ticket.status != "awaiting_report_review" or draft is None:
+                raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, chưa có báo cáo chờ duyệt")
+            self._check_revision(decision.revision, draft.evidence.plan_revision)
+
+            if decision.action == "revise":
+                self._revise(record, decision.feedback)
+            if decision.action == "reject":
+                self._reject(record, plan, decision.feedback)
+                return record
+
+            summary = decision.edited_summary or draft.summary_text
+            if summary is None:
+                raise InvalidTicketRequestError("Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish")
+            now = self._now()
+            evidence = draft.evidence
+            record.published_report = PublishedReport(
+                report_id=draft.report_id,
+                summary_text=summary,
+                rows=evidence.rows,
+                comparisons=evidence.comparisons,
+                thresholds=evidence.thresholds,
+                sources=self._report_builder.sources(plan),
+                approved_by=viewer.user_id,
+                published_at=now,
+            )
+            record.ticket = _with(record.ticket, status="published", updated_at=now)
+            logger.info("ticket published id=%s report=%s by=%s", ticket_id, draft.report_id, viewer.user_id)
+            return record
+
+    # ----- nội bộ -----
+
+    def _authorized_plan(self, record: TicketRecord, viewer: Viewer) -> QueryPlan:
+        if record.plan is None:
+            raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, chưa có kế hoạch truy vấn")
+        denied = _denied_domains(viewer, record.plan)
+        if denied:
+            # Audit log (contract mục 1 #15); ticket KHÔNG đổi trạng thái, ở lại hàng đợi.
+            logger.warning(
+                "rbac forbidden ticket=%s user=%s denied=%s", record.ticket.ticket_id, viewer.user_id, denied
+            )
+            raise ForbiddenDomainsError(denied)
+        return record.plan
+
+    @staticmethod
+    def _check_revision(sent: int, current: int) -> None:
+        if sent != current:
+            raise TicketConflictError(f"Kế hoạch đã đổi sang revision {current}, hãy tải lại trước khi duyệt")
+
+    @staticmethod
+    def _check_variants(plan: QueryPlan, confirmed: Sequence[str] | None) -> None:
+        # Hash nội dung Gate 1 để sau; tạm chỉ khớp tập query_id biến thể.
+        variants = {query.query_id for query in plan.queries if query.kind == QueryKind.VARIANT}
+        if set(confirmed or []) != variants:
+            raise InvalidTicketRequestError(
+                f"Phải xác nhận đúng từng query biến thể: {sorted(variants)}" if variants
+                else "Kế hoạch không có query biến thể để xác nhận"
+            )
+
+    def _revise(self, record: TicketRecord, feedback: str | None) -> None:
+        # TODO(A, sau 2MVP): Planner chạy lại → revision + 1, plan cũ superseded, quay lại Gate 1.
+        # TODO(B): analyze_ticket nhận thêm `feedback` của Analyst (hiện PlannerTicket chưa có field này).
+        raise ReviseNotImplementedError("Chức năng sửa kế hoạch (revise) chưa có trong bản này")
+
+    def _reject(self, record: TicketRecord, plan: QueryPlan, feedback: str | None) -> None:
+        now = self._now()
+        record.plan = plan.model_copy(update={"status": QueryPlanStatus.REJECTED})
+        record.error = None
+        record.ticket = _with(record.ticket, status="rejected", feedback=feedback, updated_at=now)
+        logger.info("ticket rejected id=%s", record.ticket.ticket_id)
+
+    def _apply_plan(self, record: TicketRecord, built: PlanBuildResult, now: datetime) -> None:
+        """Map kết quả Planner → `Ticket.status` (contract mục 3)."""
+        if built.status == PlannerStatus.NEEDS_CLARIFICATION:
+            status: TicketStatus = "needs_clarification"
+        elif built.status == PlannerStatus.UNSUPPORTED:
+            status = "unsupported"
+        else:  # ready hoặc too_broad: đều có plan chờ Gate 1
+            if built.plan is None:
+                raise ValueError(f"Planner status={built.status} phải có plan")
+            status = "awaiting_plan_approval"
+        record.plan = built.plan
+        record.bindings = dict(built.bindings)
+        record.error = built.error
+        record.ticket = _with(record.ticket, status=status, updated_at=now)
+
+    def _apply_results(
+        self, record: TicketRecord, plan: QueryPlan, results: list[DomainResult], viewer: Viewer
+    ) -> None:
+        """Gate 1 đã chạy: lỗi nguồn / lệch grain → `failed`, ổn → `awaiting_report_review` + draft."""
+        now = self._now()
+        record.plan = plan.model_copy(update={"status": QueryPlanStatus.APPROVED})
+        record.domain_results = results
+        record.draft_report = None
+
+        failed_domains = [result.domain for result in results if result.status != "ok"]
+        if failed_domains:
+            record.error = Error(
+                code="source_error",
+                message=f"Không lấy được dữ liệu {_labels(failed_domains)}. Analyst có thể sửa hoặc từ chối kế hoạch.",
+            )
+        else:
+            draft = self._report_builder.build(plan, results)
+            if draft.evidence.checks.grain == "fail":
+                record.error = Error(
+                    code="grain_error",
+                    message="Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch.",
+                )
+            else:
+                record.error = None
+                record.draft_report = draft
+
+        status: TicketStatus = "awaiting_report_review" if record.draft_report is not None else "failed"
+        record.ticket = _with(record.ticket, status=status, updated_at=now)
+        logger.info(
+            "gate1 approved id=%s by=%s status=%s error=%s",
+            record.ticket.ticket_id, viewer.user_id, status, record.error and record.error.code,
+        )
