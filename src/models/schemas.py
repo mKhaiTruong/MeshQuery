@@ -641,33 +641,3 @@ class PublishedReport(BaseModel):
 
 # TicketView dùng forward ref tới 3 model trên → resolve sau khi đã khai báo đủ.
 TicketView.model_rebuild()
-
-
-# ---------------------------------------------------------------------------
-# Kết quả `run_dev_pipeline` (src/services/executor.py, A03 MVP1). Không thuộc contract.
-# ---------------------------------------------------------------------------
-
-DevRunStatus = Literal["ready", "needs_clarification", "unsupported", "too_broad"]
-
-
-class DevRunResponse(BaseModel):
-    """Đóng gói kết quả chạy dev: plan đã build + bảng thô từng domain.
-
-    `status != ready` (needs_clarification / unsupported / too_broad) → không chạy query,
-    `domain_results = []`, bắt buộc có `error` giải thích.
-    """
-
-    status: DevRunStatus
-    plan: QueryPlan | None = None
-    domain_results: list[DomainResult] = Field(default_factory=list)
-    error: Error | None = None
-
-    @model_validator(mode="after")
-    def _check_status(self) -> Self:
-        if self.status == "ready":
-            if self.plan is None or self.error is not None:
-                raise ValueError("ready phải có plan và không có error")
-        else:
-            if self.error is None or self.domain_results:
-                raise ValueError(f"status={self.status} phải có error và không có domain_results")
-        return self
