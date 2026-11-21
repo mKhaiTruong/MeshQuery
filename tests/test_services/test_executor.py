@@ -1,34 +1,22 @@
-"""Unit test A03 Executor (src/services/executor.py) — connector giả + LLM giả, không chạm DB / API thật."""
+"""Unit test Executor (src/services/executor.py) — connector giả, không chạm DB thật."""
 
-import json
 from datetime import date
-from unittest.mock import AsyncMock, Mock
 
 import pytest
-from langchain_core.messages import AIMessage
 
-from src.agents.plan_builder import QueryValidator, WriteNotAllowedError, build_query_plan
-from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
+from src.agents.plan_builder import WriteNotAllowedError, build_query_plan
+from src.agents.planner import AnalysisFilters, PlannerAnalysis
 from src.agents.query_registry import Domain, PlannerIntent
 from src.models.schemas import PlannerStatus
 from src.services.db_connectors import ConnectorError, QueryResult, ResultLimitExceededError
 from src.services.executor import (
     DEV_MAX_ROWS_SCANNED,
     DevQueryValidator,
-    ForbiddenDomainsError,
     execute_plan,
-    run_dev_pipeline,
 )
 
 MKT_COLUMNS = ["period", "campaign_id", "ad_spend"]
 SALES_COLUMNS = ["period", "campaign_id", "reconciled_revenue"]
-UC03_JSON = {
-    "status": "ready",
-    "intent": "UC03",
-    "domains": ["marketing", "sales"],
-    "metrics": ["reported_roas", "reconciled_roas"],
-    "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"},
-}
 
 
 class FakeConnector:
@@ -66,11 +54,6 @@ def sales_result(rows: list[dict] | None = None) -> QueryResult:
     return QueryResult(domain=Domain.SALES, columns=SALES_COLUMNS, rows=rows, row_count=len(rows), elapsed_ms=3.2)
 
 
-def provider(*outputs):
-    """Tạo LLM giả trả lần lượt các JSON cho sẵn (giống tests/test_agents/test_planner.py)."""
-    return Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=json.dumps(value)) for value in outputs]))
-
-
 @pytest.fixture
 def built():
     """Plan UC03 tháng 10/2026 build bằng DevQueryValidator + manifest thật."""
@@ -82,11 +65,6 @@ def built():
         filters=AnalysisFilters(period_start=date(2026, 10, 1), period_end=date(2026, 11, 1)),
     )
     return build_query_plan(analysis, validator=DevQueryValidator(), max_rows_scanned=DEV_MAX_ROWS_SCANNED)
-
-
-@pytest.fixture
-def ticket():
-    return PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")
 
 
 # ---------------------------------------------------------------- DevQueryValidator
@@ -167,67 +145,4 @@ def test_execute_plan_missing_bindings_raises_before_query(built):
     connector = FakeConnector({Domain.MARKETING: mkt_result(), Domain.SALES: sales_result()})
     with pytest.raises(KeyError, match="q_mkt_1"):
         execute_plan(built.plan, {"q_sales_1": built.bindings["q_sales_1"]}, connector)
-    assert connector.calls == []
-
-
-# ---------------------------------------------------------------- run_dev_pipeline
-
-
-async def test_pipeline_ready_returns_two_domain_results(ticket):
-    # LLM ready + đủ quyền → status ready, plan est_cost 0, 2 DomainResult ok.
-    connector = FakeConnector({Domain.MARKETING: mkt_result(), Domain.SALES: sales_result()})
-    response = await run_dev_pipeline(
-        ticket, allowed_domains=frozenset({"marketing", "sales"}), connector=connector, llm=provider(UC03_JSON)
-    )
-    assert response.status == "ready"
-    assert response.error is None
-    assert [q.est_cost.rows_scanned for q in response.plan.queries] == [0, 0]
-    assert [(r.domain, r.status) for r in response.domain_results] == [("marketing", "ok"), ("sales", "ok")]
-
-
-async def test_pipeline_rbac_blocks_before_any_query(ticket):
-    # Analyst chỉ có marketing → ForbiddenDomainsError(denied=[sales]), connector KHÔNG bị gọi.
-    connector = FakeConnector({Domain.MARKETING: mkt_result(), Domain.SALES: sales_result()})
-    with pytest.raises(ForbiddenDomainsError) as info:
-        await run_dev_pipeline(
-            ticket, allowed_domains=frozenset({"marketing"}), connector=connector, llm=provider(UC03_JSON)
-        )
-    assert info.value.denied_domains == [Domain.SALES]
-    assert connector.calls == []
-
-
-async def test_pipeline_clarification_skips_query():
-    # Thiếu kỳ → needs_clarification kèm suggestions, không có plan, không query.
-    connector = FakeConnector({})
-    clarify = {**UC03_JSON, "filters": {}}
-    response = await run_dev_pipeline(
-        PlannerTicket(question="Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"),
-        allowed_domains=frozenset({"marketing", "sales"}), connector=connector, llm=provider(clarify),
-    )
-    assert response.status == "needs_clarification"
-    assert response.error.code == "needs_clarification"
-    assert response.error.suggestions == ["Cung cấp kỳ chính, kèm năm."]
-    assert (response.plan, response.domain_results, connector.calls) == (None, [], [])
-
-
-async def test_pipeline_write_sql_becomes_unsupported(ticket):
-    # Validator chặn SQL ghi → unsupported + write_not_allowed (200 ở route), không query.
-    guard = Mock(spec=QueryValidator)
-    guard.validate_sql.side_effect = WriteNotAllowedError()
-    connector = FakeConnector({})
-    response = await run_dev_pipeline(
-        ticket, allowed_domains=frozenset({"marketing", "sales"}), connector=connector,
-        llm=provider(UC03_JSON), validator=guard,
-    )
-    assert response.status == "unsupported"
-    assert response.error.code == "write_not_allowed"
-    assert connector.calls == []
-
-
-async def test_pipeline_provider_failure_raises_planner_error(ticket):
-    # Provider LLM lỗi → PlannerError (route map thành 502), không query.
-    llm = Mock(ainvoke=AsyncMock(side_effect=RuntimeError("boom")))
-    connector = FakeConnector({})
-    with pytest.raises(PlannerError, match="provider_request_failed"):
-        await run_dev_pipeline(ticket, allowed_domains=frozenset({"marketing", "sales"}), connector=connector, llm=llm)
     assert connector.calls == []

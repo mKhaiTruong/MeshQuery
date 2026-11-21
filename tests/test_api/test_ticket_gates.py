@@ -152,15 +152,24 @@ def test_wrong_role_gets_403_and_ticket_unchanged(api, connector, method, path, 
     assert connector.calls == []
 
 
-def test_wrong_role_body_on_create_and_dev_routes(api, connector):
-    """Kiểm tra POST /tickets (Analyst) và route dev (Manager) cũng trả {code: wrong_role, message}, không có detail."""
-    create = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=ANALYST)
-    dev = api.post(_url("any", "/run").replace("/tickets/", "/dev/tickets/"), headers=MANAGER)
+def test_wrong_role_body_on_create(api):
+    """Kiểm tra POST /tickets (Analyst) cũng trả {code: wrong_role, message}, không có detail."""
+    resp = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=ANALYST)
 
-    for resp in (create, dev):
-        assert resp.status_code == 403
-        assert resp.json()["code"] == "wrong_role" and "detail" not in resp.json()
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "wrong_role" and "detail" not in resp.json()
     assert routes._TICKETS == {}
+
+
+def test_no_route_executes_before_gate1(api, connector):
+    """Kiểm tra route dev cũ đã gỡ: không còn đường chạy query khi ticket chưa qua Gate 1 (yêu cầu của B)."""
+    ticket_id = _create(api)
+
+    resp = api.post(f"/api/v1/dev/tickets/{ticket_id}/run", headers=ANALYST)
+
+    assert resp.status_code == 404
+    assert connector.calls == []
+    assert not any("/dev/" in path for path in app.openapi()["paths"])
 
 
 @pytest.mark.parametrize(
