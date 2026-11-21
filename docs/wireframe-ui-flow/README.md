@@ -8,7 +8,7 @@ Tài liệu thiết kế giao diện cho **MeshQuery AI**, một AI Agent hỏi 
 |---|---|
 | [ui-flow.md](ui-flow.md) | Vai trò, luồng giữa các màn, luồng chính UC03, luồng ngoại lệ |
 | [wireframe.md](wireframe.md) | Bố cục + thành phần từng màn (ASCII), field contract, trạng thái ngoại lệ |
-| [images/](images/) | Ảnh Figma bản 17/11 (màn chat cũ), chỉ còn tham khảo style |
+| [images/](images/) | Ảnh chụp 4 màn M1 · A1 · A2 · M2 từ app mock (`01-m1-…` → `04-m2-…`, xem [wireframe.md › Ảnh chụp](wireframe.md#ảnh-chụp-4-màn--navigation-map-d01)) · `01-home-chat.png` = ảnh Figma bản 17/11, chỉ còn tham khảo style |
 
 ## Màn hình
 

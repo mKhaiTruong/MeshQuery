@@ -2,7 +2,7 @@
 
 > **Nguồn chuẩn:** [api_contract.md](../api_contract.md) + [architecture_diagram.md](../architecture_diagram.md) + [ui-flow.md](ui-flow.md) bản 19/11. Lệch thì sửa file này theo 3 file đó.
 > Số màn khớp [ui-flow.md › Vai trò và màn hình](ui-flow.md#1-vai-trò-và-màn-hình): **M1 · A1 · A2 · M2** (task D01). Tiền tố **T** = target, ngoài demo.
-> **Thay toàn bộ bản 17/11** (màn 01–07, luồng chat 1 người dùng, 2 domain Ô tô / Gọi xe). Bảng đổi tên ở [mục 7](#7-đổi-từ-bản-1711).
+> Luồng **Ticket → 2 cổng duyệt của Analyst**, domain **Marketing + Sales** (UC03: Reported ROAS vs Reconciled ROAS).
 > Wireframe dạng ASCII (low-fi). Số liệu lấy từ ví dụ contract mục 6.1 (placeholder, chờ C chốt seed).
 
 **Theo mốc plan v2.2** ([architecture › Scope theo mốc](../architecture_diagram.md#scope-theo-mốc-plan-v22)):
@@ -13,13 +13,38 @@
 | **MVP2** (28/11) | M1 đầy đủ (chip trả lời clarification) · **A1** Gate 1 (template, `too_broad`, `403`, `failed`, `409`) |
 | **MVP3** (05/12) | **A2** Gate 2 · **M2** · A1 thẻ **Biến thể** (diff + tick) · dashboard UC03 (bảng 2 loại ROAS + cờ) · nhãn "số tạm" (C10) |
 
+### Ảnh chụp 4 màn + navigation map (D01)
+
+Chụp từ app Next.js [web/](../../web/) chạy **mock** (`NEXT_PUBLIC_USE_MOCK` mặc định bật), dữ liệu là ticket seed trong [web/lib/mock/data/seed-tickets.json](../../web/lib/mock/data/seed-tickets.json), không phải kết quả demo thật. Bố cục chi tiết + trạng thái ngoại lệ vẫn theo ASCII ở mục 1–4.
+
+**Navigation map:** [ui-flow.md › Sơ đồ điều hướng](ui-flow.md#2-sơ-đồ-điều-hướng) (sơ đồ M1 → A1 → A2 → M2). Route tương ứng trong app:
+
+| Màn | User demo | Route | Ticket seed | Ảnh |
+|---|---|---|---|---|
+| **M1** Ticket | `mgr_01` | `/tickets` | danh sách | [01-m1-ticket.png](images/01-m1-ticket.png) |
+| **A1** Plan approval (Gate 1) | `ana_all` | `/queue/{id}` khi `awaiting_plan_approval` | `seed-0003` (UC03, 2 thẻ Mẫu) | [02-a1-plan-approval.png](images/02-a1-plan-approval.png) |
+| **A2** Report approval (Gate 2) — evidence là bảng khóa trong màn | `ana_all` | `/queue/{id}` khi `awaiting_report_review` | `seed-0005` (so sánh kỳ) | [03-a2-report-approval.png](images/03-a2-report-approval.png) |
+| **M2** Final | `mgr_01` | `/tickets/{id}` khi `published` | `seed-0001` | [04-m2-final.png](images/04-m2-final.png) |
+
+**M1 Ticket**
+![M1 Ticket](images/01-m1-ticket.png)
+
+**A1 Plan approval — Gate 1**
+![A1 Gate 1](images/02-a1-plan-approval.png)
+
+**A2 Report approval — Gate 2**
+![A2 Gate 2](images/03-a2-report-approval.png)
+
+**M2 Final**
+![M2 Final](images/04-m2-final.png)
+
 ---
 
 ## 0. Quy ước chung
 
 ### 0.1 App shell
 
-Mọi màn dùng chung 1 top bar. **Không có sidebar điều hướng nhiều mục** như bản 17/11: Manager chỉ có M1 ↔ M2, Analyst chỉ có hàng đợi + Gate.
+Mọi màn dùng chung 1 top bar. **Không có sidebar điều hướng nhiều mục**: Manager chỉ có M1 ↔ M2, Analyst chỉ có hàng đợi + Gate.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -588,22 +613,5 @@ Checklist cho D khi code (mỗi dòng = 1 trạng thái cần mock):
 | 14 | `PublishedReport` | Manager | M2 | 4 | MVP3 |
 
 ---
-
-## 7. Đổi từ bản 17/11
-
-| Bản 17/11 | Bản 19/11 |
-|---|---|
-| 01 Trang chủ / Trò chuyện (ảnh [01-home-chat.png](images/01-home-chat.png), Figma) | **M1** Ticket — form gửi ticket thay ô chat; ảnh cũ chỉ còn tham khảo style (màu, font) |
-| Bộ chọn nguồn "Tất cả / Bán ô tô / Dịch vụ gọi xe" | Bỏ. Manager không chọn domain; Planner chọn mẫu SQL |
-| 02 Đang xử lý (stepper 7 bước) | Bỏ. REST đồng bộ → chỉ spinner ở nút Gửi / Approve (SSE là target) |
-| 02b Duyệt kế hoạch (người hỏi tự duyệt, bằng lời, không SQL) | **A1** Gate 1 — **Analyst** duyệt Plan + **SQL** + `est_cost`, thẻ Mẫu / Biến thể |
-| ⛔ câu con bị chặn + "Chỉ chạy phần được phép (1/2)" | Bỏ. RBAC theo `X-User` → HTTP `403` cả plan, ticket ở lại hàng đợi |
-| 03 Kết quả | Tách: **A2** Gate 2 (Analyst duyệt, sửa lời) → **M2** Final (Manager đọc, không SQL) |
-| 04 Lỗi / Từ chối (1 màn chung) | Rải theo màn: M1 (clarification, unsupported, rejected), A1 (too_broad, 403, failed, 409), A2 (Number check fail) |
-| Grain check fail → hiện bảng thô không ghép | Ticket `failed` (`grain_error`) → Analyst Revise / Reject |
-| Join tháng × `region_code` | Join `period × campaign_id` |
-| 05 Khám phá dữ liệu | **T1** Data Catalog (target) |
-| 06 Lịch sử truy vấn | **T2** Lịch sử (target) |
-| 07 Quản trị domain | **T3** Quản trị domain (target) |
 
 > Thiết kế kỹ thuật bám wireframe này: [docs/frontend/](../frontend/README.md) (ADR-003, ADR-004, state-machine, types.ts, mock) và [docs/nextjs-design/](../nextjs-design/README.md) (route, component, state).

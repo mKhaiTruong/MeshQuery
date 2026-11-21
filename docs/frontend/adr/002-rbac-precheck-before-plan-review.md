@@ -11,13 +11,13 @@ Bản ui-flow và architecture trước đó kiểm tra RBAC trong Validator, t�
 Hậu quả: người dùng đọc và duyệt một kế hoạch mà ngay từ đầu đã không thể chạy, rồi mới bị báo "không có quyền".
 
 Vì vậy cần kiểm tra quyền **trước** khi hiện 02b (pre-check). Câu hỏi còn lại là: kế hoạch có **một phần** domain
-chưa được cấp thì làm gì? Ví dụ Lan (chỉ được cấp Gọi xe) hỏi "So sánh doanh thu bán ô tô và gọi xe theo khu vực".
+chưa được cấp thì làm gì? Ví dụ Lan (chỉ được cấp Sales) hỏi "Tháng 10, so sánh chi phí quảng cáo (Marketing) với doanh thu (Sales) theo campaign".
 
 Các phương án:
 - **2a, chặn luôn:** kế hoạch chứa domain chưa được cấp → báo lỗi 04 "Không có quyền", không hiện 02b.
 - **2b, hiện nhưng đánh dấu:** hiện 02b, đánh dấu ⛔ câu con bị chặn, cho phép "Chỉ chạy phần được phép".
 
-Với 2a, Lan không nhận được gì, kể cả phần dữ liệu Gọi xe mà Lan có quyền xem, và phải tự đoán cách hỏi lại.
+Với 2a, Lan không nhận được gì, kể cả phần dữ liệu Sales mà Lan có quyền xem, và phải tự đoán cách hỏi lại.
 Với 2b, Lan thấy rõ phần nào bị chặn, vì sao, ai là owner, và vẫn lấy được phần được phép chỉ bằng một cú bấm.
 
 ## Quyết định

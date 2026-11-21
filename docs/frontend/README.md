@@ -10,7 +10,7 @@
 |---|---|---|
 | 0 | [ADR-003](adr/003-ticket-two-gates-analyst.md), [ADR-004](adr/004-rbac-by-x-user-at-gates.md) | Ai duyệt, duyệt ở đâu? Kiểm quyền ở đâu, thiếu quyền thì sao? |
 | 1 | [state-machine.md](state-machine.md) | Ticket / plan có những trạng thái nào, mỗi vai thấy gì, lỗi HTTP xử lý ra sao? |
-| 2 | [api-contract.md](api-contract.md) + [contract/types.ts](contract/types.ts) | Frontend gọi endpoint nào ở màn nào, qua BFF thế nào, type TypeScript ra sao? |
+| 2 | [api_contract.md](../api_contract.md) (**nguồn chuẩn duy nhất**) + [contract/types.ts](contract/types.ts) | Endpoint, field, mã lỗi theo contract chung; type TypeScript map 1-1 theo contract đó. Frontend gọi qua BFF `/api/v1/*` (gắn `X-Role` / `X-User` từ user demo) |
 | 3 | [contract/mocks/](contract/mocks/README.md) | Mock 10 kịch bản + 8 ticket seed + luật mock engine để dựng UI không cần backend |
 | 4 | [../nextjs-design/](../nextjs-design/README.md) | **Thiết kế app Next.js**: stack, route, design system, component, state, kế hoạch triển khai |
 
