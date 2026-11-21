@@ -13,6 +13,7 @@ templates:
     template_version: 1
     demo_query_id: q_mkt_1
     domain: marketing
+    tables: [campaigns, ad_spend]
     source: postgres
     kind: template
     sql_file: golden/sql/mkt_spend_by_campaign.sql
@@ -21,6 +22,7 @@ templates:
     template_version: 1
     demo_query_id: q_sales_1
     domain: sales
+    tables: [orders, refunds, order_attribution]
     source: postgres
     kind: template
     sql_file: golden/sql/sales_net_sales_by_campaign_linear.sql

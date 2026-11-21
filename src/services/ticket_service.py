@@ -55,7 +55,8 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
-from src.services.report_builder import DOMAIN_LABELS, RawReportBuilder, ReportBuilder
+from src.services.reconciled_report_builder import ReconciledReportBuilder
+from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -217,7 +218,7 @@ class TicketService:
     Args:
         store: Dict `ticket_id → TicketRecord` (RAM; giữ thứ tự chèn để list mới nhất trước).
         planner: Planner thật hoặc giả.
-        report_builder: `None` = `RawReportBuilder` (bản tạm, chờ aggregator của B).
+        report_builder: `None` = `ReconciledReportBuilder` (C); B có thể cung cấp writer qua Protocol.
         now: Đồng hồ; test truyền đồng hồ giả để `created_at` xác định.
         locks: Khóa theo `ticket_id`; phải sống cùng `store` (route tạo service mỗi request
             nên truyền dict cấp module vào, không thì mỗi request 1 khóa riêng = không khóa).
@@ -234,7 +235,7 @@ class TicketService:
     ):
         self.store = store
         self._planner = planner
-        self._report_builder = report_builder if report_builder is not None else RawReportBuilder()
+        self._report_builder = report_builder if report_builder is not None else ReconciledReportBuilder()
         self._now = now
         # Khóa theo ticket: 2 Analyst bấm cùng lúc thì lượt sau thấy state mới → 409, không chạy query 2 lần.
         self._locks = locks if locks is not None else defaultdict(asyncio.Lock)
