@@ -13,13 +13,29 @@ router 2 tầng). `get_llm(task_type)` là điểm duy nhất quyết định mo
 Đổi model = đổi 1 dòng .env, không sửa code.
 """
 
+import json
 from typing import Literal
 
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_openai import ChatOpenAI
 
 from src.config import get_settings
 
 TaskType = Literal["classify", "generate", "judge"]
+
+# Nhãn gắn trước QueryPlan.summary khi PLANNER_LLM=stub → Analyst thấy ngay ở Gate 1.
+STUB_PLANNER_LABEL = "[MOCK PLANNER — không gọi LLM] "
+
+# Output cố định của stub: luôn là UC03 (Reported vs Reconciled ROAS, 2 domain).
+# Không có `filters`: Planner thật (_validate_analysis) tự giải kỳ từ câu hỏi / period_hint,
+# thiếu kỳ thì vẫn ra needs_clarification như bình thường.
+_STUB_PLANNER_ANALYSIS = {
+    "status": "ready",
+    "intent": "UC03",
+    "domains": ["marketing", "sales"],
+    "metrics": ["reported_roas", "reconciled_roas"],
+}
 
 _TASK_TO_SETTING = {
     "classify": "model_classify",
@@ -58,3 +74,16 @@ def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None)
         temperature=temperature,
         max_retries=max_retries,
     )
+
+
+def stub_planner_llm() -> Runnable:
+    """Trả LLM MOCK cho Planner (PLANNER_LLM=stub): không gọi mạng, luôn phân loại câu hỏi là UC03.
+
+    Chỉ thay bước LLM classify; build plan, SQL mẫu, Executor, DB vẫn chạy thật.
+    Dùng cho FE nối UI khi chưa có OPENAI_API_KEY, KHÔNG dùng cho demo / eval.
+
+    Returns:
+        Runnable mà `ainvoke(messages)` trả `AIMessage` chứa JSON `PlannerAnalysis` cố định.
+    """
+    content = json.dumps(_STUB_PLANNER_ANALYSIS)
+    return RunnableLambda(lambda _messages: AIMessage(content=content), name="stub_planner_llm")
