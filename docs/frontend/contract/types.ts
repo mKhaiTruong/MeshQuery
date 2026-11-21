@@ -1,0 +1,262 @@
+/**
+ * MeshQuery AI — kiểu dữ liệu phía frontend (bản 19/11).
+ *
+ * - Bản TypeScript của docs/api_contract.md (mục 3–5). Contract .md là NGUỒN CHUẨN:
+ *   lệch thì sửa file này theo contract, rồi `npm run sync:contract` để copy sang web/lib/contract.ts.
+ * - Backend (FastAPI/Pydantic) trả JSON snake_case đúng các shape dưới đây.
+ * - Mock trong ./mocks/*.json tuân theo file này.
+ * - Luồng và UI: ../state-machine.md, ../../wireframe-ui-flow/wireframe.md.
+ */
+
+/* ───────────────────────── Domain & người dùng (contract mục 1) ───────────────────────── */
+
+export type DomainId = "marketing" | "sales";
+
+export const DOMAINS: Record<DomainId, { label: string; tables: string[] }> = {
+  marketing: { label: "Marketing", tables: ["marketing.ad_spend", "marketing.campaigns"] },
+  sales: { label: "Sales", tables: ["sales.orders", "sales.refunds", "sales.order_attribution"] },
+};
+
+export type Role = "manager" | "analyst";
+
+/** User giả lập (MOCK login). Chọn user = gửi header `X-Role` + `X-User`. Không có endpoint /me. */
+export interface DemoUser {
+  id: string; // = X-User: "mgr_01" | "ana_all" | "ana_mkt"
+  role: Role; // = X-Role
+  label: string; // "Manager", "Analyst · Marketing, Sales"
+  domains: DomainId[]; // domain được cấp (chỉ analyst; manager = [])
+}
+
+/* ───────────────────────── Request (contract mục 4) ───────────────────────── */
+
+export type Grain = "week" | "month";
+export type Priority = "normal" | "high";
+
+export interface TicketCreate {
+  question: string; // 1–2000 ký tự
+  grain?: Grain; // mặc định "month"
+  period_hint?: string | null; // "2026-10" (month) | "2026-W43" (week)
+  priority?: Priority; // mặc định "normal"
+}
+
+export interface ClarificationAnswer {
+  choice: string; // phải thuộc error.suggestions lần trước, sai → 422
+}
+
+export type DecisionAction = "approve" | "revise" | "reject";
+
+/** Gate 1 — POST /tickets/{id}/plan/decision */
+export interface PlanDecision {
+  action: DecisionAction;
+  revision: number; // = QueryPlan.revision hiện tại, sai → 409
+  confirmed_variants?: string[]; // bắt buộc khi plan awaiting_variant_approval + approve; đủ mọi query_id kind=variant, thiếu → 422
+  feedback?: string; // bắt buộc khi revise / reject
+}
+
+/** Gate 2 — POST /tickets/{id}/report/decision */
+export interface ReportDecision {
+  action: DecisionAction;
+  revision: number; // revision của plan đã sinh DraftReport
+  feedback?: string; // bắt buộc khi revise / reject
+  edited_summary?: string; // sửa lời diễn giải; không sửa được số
+}
+
+/* ───────────────────────── Trạng thái (contract mục 3) ───────────────────────── */
+
+export type TicketStatus =
+  | "needs_clarification"
+  | "unsupported"
+  | "awaiting_plan_approval"
+  | "awaiting_report_review"
+  | "published"
+  | "rejected"
+  | "failed";
+
+export type PlanStatus =
+  | "awaiting_approval"
+  | "awaiting_variant_approval"
+  | "too_broad"
+  | "approved"
+  | "rejected"
+  | "superseded";
+
+/* ───────────────────────── Response (contract mục 5) ───────────────────────── */
+
+/** Response chung của /tickets* và 2 decision. Field theo quyền xem (contract mục 5). */
+export interface TicketView {
+  ticket: Ticket;
+  plan?: QueryPlan | null; // chỉ analyst (đủ quyền domain)
+  draft_report?: DraftReport | null; // chỉ analyst (đủ quyền), khi awaiting_report_review
+  published_report?: PublishedReport | null; // khi published
+  error?: ApiError | null;
+}
+
+export interface Ticket {
+  ticket_id: string; // uuid = LangGraph thread_id
+  created_by: string; // X-User của manager
+  question: string;
+  status: TicketStatus;
+  priority?: Priority; // ⚠ chưa có trong contract mục 5 › Ticket, cần A bổ sung để sắp hàng đợi (state-machine.md mục 5)
+  assigned_analyst?: string | null; // demo: null
+  feedback?: string | null; // chỉ khi status = rejected
+  created_at: string; // ISO-8601
+  updated_at: string;
+}
+
+export interface QueryPlan {
+  status: PlanStatus;
+  revision: number; // ≥ 1, tăng mỗi lần revise
+  domains: DomainId[];
+  metrics: string[];
+  operations: Operation[];
+  params: PlanParams;
+  summary: string;
+  queries: PreparedQuery[]; // 1 phần tử / domain × kỳ
+}
+
+export type Operation =
+  | { op: "aggregate"; args: { by: string[] } }
+  | { op: "join"; args: { on: string[]; how: "left" } }
+  | { op: "ratio"; args: { name: string; num: string; den: string } }
+  | { op: "flag_roas_gap"; args: Record<string, never> }
+  | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } };
+
+export interface PlanParams {
+  grain: Grain;
+  period_start: string; // YYYY-MM-DD, nửa mở [start, end)
+  period_end: string;
+  compare_start?: string; // chỉ khi có compare_period
+  compare_end?: string;
+  channels?: string[] | null; // null = mọi kênh
+  attribution: "linear";
+  low_ratio?: number; // (0, 1], chỉ khi có flag_roas_gap; mặc định 0.7
+  currency: string; // "VND"
+}
+
+export type QueryKind = "template" | "variant";
+
+export interface PreparedQuery {
+  query_id: string; // "q_mkt_1"
+  domain: DomainId;
+  period: string; // "2026-10" | "2026-W43"
+  source: "postgres";
+  template_id: string;
+  template_version: number;
+  kind: QueryKind;
+  sql: string; // SQL cuối cùng sẽ chạy, Analyst xem được
+  diff_from_template: string | null; // unified diff, bắt buộc khi variant
+  variant_reason: string | null; // bắt buộc khi variant
+  est_cost: { rows_scanned: number };
+}
+
+export interface DomainResult {
+  query_id: string;
+  domain: DomainId;
+  status: "ok" | "source_error";
+  columns: string[];
+  rows: unknown[][]; // rows[i][j] ứng với columns[j]
+  elapsed_ms: number;
+}
+
+export interface EvidenceRow {
+  period: string;
+  campaign_id: string;
+  campaign_name: string;
+  channel: string;
+  ad_spend: number;
+  attributed_revenue: number;
+  reconciled_revenue: number; // COALESCE 0 khi không có đơn
+  reported_roas: number | null; // null chỉ khi ad_spend = 0
+  reconciled_roas: number | null;
+  reported_high?: boolean; // chỉ khi plan có flag_roas_gap
+  reconciled_low?: boolean;
+  flagged?: boolean;
+  currency: string;
+}
+
+export interface Comparison {
+  campaign_id: string;
+  metric: string; // "reconciled_roas"
+  base_period: string;
+  target_period: string;
+  base_value: number | null;
+  target_value: number | null;
+  diff: number | null; // target − base, tính bằng code
+}
+
+export interface Threshold {
+  reported_roas_median: number;
+  low_ratio: number;
+  campaigns_with_spend: number;
+}
+
+export type CheckResult = "pass" | "fail";
+
+export interface EvidenceBundle {
+  plan_revision: number;
+  domain_results: DomainResult[];
+  rows: EvidenceRow[]; // [] khi grain_error
+  comparisons?: Comparison[];
+  thresholds?: Record<string, Threshold>; // key = period
+  checks: { grain: CheckResult; number: CheckResult | "skipped" };
+}
+
+export interface DraftReport {
+  report_id: string;
+  summary_text: string | null; // null khi checks.number = fail
+  evidence: EvidenceBundle;
+}
+
+export interface SourceRef {
+  domain: DomainId;
+  tables: string[];
+  metric_definition: string;
+  template_id: string;
+}
+
+export interface PublishedReport {
+  report_id: string;
+  summary_text: string;
+  rows: EvidenceRow[]; // đóng băng
+  comparisons?: Comparison[];
+  thresholds?: Record<string, Threshold>;
+  sources: SourceRef[]; // không có sql
+  approved_by: string;
+  published_at: string;
+}
+
+/* ───────────────────────── Lỗi (contract mục 5 › Error) ───────────────────────── */
+
+export type ErrorCode =
+  | "needs_clarification"
+  | "unsupported"
+  | "write_not_allowed"
+  | "forbidden"
+  | "too_broad"
+  | "source_error"
+  | "grain_error";
+
+/** `Error` trong contract (đổi tên để không trùng `Error` của JS). Vừa nằm trong TicketView.error, vừa là body HTTP 403. */
+export interface ApiError {
+  code: ErrorCode | string; // string: FastAPI có thể trả mã khác cho 401/404/409/422/500
+  message: string; // tiếng Việt, hiện thẳng lên UI
+  suggestions?: string[]; // needs_clarification, too_broad
+  denied_domains?: DomainId[]; // chỉ forbidden (HTTP 403)
+}
+
+export interface HealthResponse {
+  status: "ok";
+}
+
+/* ───────────────────────── Hằng số dùng chung ───────────────────────── */
+
+export const QUESTION_MAX = 2000;
+export const DEFAULT_GRAIN: Grain = "month";
+export const DEFAULT_LOW_RATIO = 0.7;
+
+/** Màn Analyst mở theo Ticket.status (ui-flow mục 1). */
+export const GATE_BY_STATUS: Partial<Record<TicketStatus, "A1" | "A2">> = {
+  awaiting_plan_approval: "A1",
+  failed: "A1",
+  awaiting_report_review: "A2",
+};

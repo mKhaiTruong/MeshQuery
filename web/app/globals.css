@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+/* Token — xem docs/nextjs-design/03-design-system.md */
+@theme {
+  --color-topbar: #101a34;
+  --color-topbar-fg: #e6ebf2;
+  --color-topbar-muted: #8a94a8;
+  --color-canvas: #f8f9fb;
+  --color-surface: #ffffff;
+  --color-border: #e7eaee;
+  --color-divider: #f2f4f7;
+  --color-fg: #17213b;
+  --color-fg-muted: #788298;
+  --color-fg-subtle: #5b6478;
+
+  --color-brand-50: #e6fdf9;
+  --color-brand-400: #67ddcd;
+  --color-brand-600: #2a9d8f;
+  --color-primary: #172846;
+  --color-primary-fg: #ffffff;
+
+  --color-domain-marketing: #7c3aed;
+  --color-domain-marketing-soft: #f1ebfe;
+  --color-domain-sales: #0e9f6e;
+  --color-domain-sales-soft: #e3f6ef;
+
+  --color-st-clarify: #b7791f;
+  --color-st-clarify-soft: #fdf6e3;
+  --color-st-gate1: #2f6fb3;
+  --color-st-gate1-soft: #e9f2fb;
+  --color-st-gate2: #6d4bd1;
+  --color-st-gate2-soft: #efeafd;
+  --color-st-published: #1f9a6a;
+  --color-st-published-soft: #e7f7f0;
+  --color-st-closed: #6b7280;
+  --color-st-closed-soft: #f1f2f4;
+  --color-st-failed: #d14343;
+  --color-st-failed-soft: #fdecec;
+
+  --color-warning: #b7791f;
+  --color-warning-soft: #fdf6e3;
+  --color-danger: #d14343;
+  --color-danger-soft: #fdecec;
+  --color-info: #2f6fb3;
+  --color-info-soft: #e9f2fb;
+  --color-success: #1f9a6a;
+  --color-success-soft: #e7f7f0;
+
+  --color-kind-template: #5b6478;
+  --color-kind-template-soft: #f2f4f7;
+  --color-kind-variant: #c2410c;
+  --color-kind-variant-soft: #fff1e7;
+  --color-diff-add: #e6f7ec;
+  --color-diff-add-fg: #166534;
+  --color-diff-del: #fdecec;
+  --color-diff-del-fg: #991b1b;
+
+  --color-flag-row: #fff5f5;
+  --color-flag: #d14343;
+  --color-high: #2f6fb3;
+  --color-series-reported: #94a3b8;
+  --color-series-reconciled: #172846;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 2px rgb(16 26 52 / 0.04), 0 4px 16px rgb(16 26 52 / 0.06);
+
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nền hero nhạt có quầng teal góc phải (ảnh Figma 01-home-chat.png) */
+.hero-bg {
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgb(103 221 205 / 0.12), transparent 60%),
+    var(--color-canvas);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out both;
+}

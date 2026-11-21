@@ -1,23 +1,29 @@
 # MeshQuery AI: Wireframe & UI Flow
 
-Tài liệu thiết kế giao diện cho **MeshQuery AI**, một AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh, gồm 2 domain: **Bán ô tô** và **Dịch vụ gọi xe**.
+Tài liệu thiết kế giao diện cho **MeshQuery AI**, một AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh, gồm 2 domain: **Marketing** (chi phí quảng cáo) và **Sales** (doanh thu). Câu demo chính UC03: Reported ROAS vs Reconciled ROAS.
+
+> Bản 19/11, bám [api_contract.md](../api_contract.md) + [architecture_diagram.md](../architecture_diagram.md). Lệch thì sửa các file ở đây.
 
 | File | Nội dung |
 |---|---|
-| [wireframe.md](wireframe.md) | Bố cục và thành phần của từng màn hình |
-| [ui-flow.md](ui-flow.md) | Luồng di chuyển giữa các màn hình và luồng hỏi đáp chính |
-| [images/](images/) | Ảnh chụp wireframe từ Figma Make |
+| [ui-flow.md](ui-flow.md) | Vai trò, luồng giữa các màn, luồng chính UC03, luồng ngoại lệ |
+| [wireframe.md](wireframe.md) | Bố cục + thành phần từng màn (ASCII), field contract, trạng thái ngoại lệ |
+| [images/](images/) | Ảnh chụp 4 màn M1 · A1 · A2 · M2 từ app mock (`01-m1-…` → `04-m2-…`, xem [wireframe.md › Ảnh chụp](wireframe.md#ảnh-chụp-4-màn--navigation-map-d01)) · `01-home-chat.png` = ảnh Figma bản 17/11, chỉ còn tham khảo style |
 
-## Nguồn thiết kế
+## Màn hình
 
-- Prototype: Figma Make, project *Build Portfolio Sections* (React 19 + Vite + Tailwind CSS v4).
-- Màn hình **đã có thiết kế** trên Figma: `01 – Trang chủ / Trò chuyện (trạng thái trống)`.
-- Các màn hình còn lại là **đề xuất** dựa trên tài liệu đề bài (mục 3 – Giải pháp đề xuất) và các mục điều hướng đã có trong sidebar. Trong tài liệu, các màn hình này được gắn nhãn `[Đề xuất]` và cần được thiết kế tiếp trên Figma.
+| Màn | Vai | Tên | Mốc |
+|---|---|---|---|
+| **M1** | Manager | Ticket (gửi, trả lời clarification, danh sách) | MVP1–MVP2 |
+| **A1** | Analyst | Plan approval — Gate 1 | MVP2 (biến thể: MVP3) |
+| **A2** | Analyst | Report approval — Gate 2 | MVP3 |
+| **M2** | Manager | Final (`PublishedReport`) | MVP3 |
+| T1–T3 | Analyst · Manager · Domain Owner | Data Catalog · Lịch sử · Quản trị domain | target |
 
-## Persona chính
+## Persona
 
 | Persona | Nhu cầu chính trên giao diện |
 |---|---|
-| **Business Manager** (primary), ví dụ user mẫu *Minh Hoàng* | Hỏi bằng tiếng Việt, xem nhanh số liệu và biểu đồ, biết dữ liệu lấy từ đâu |
-| **Business/Data Analyst** (secondary) | Xem SQL đã sinh, xem schema và định nghĩa chỉ số trong Data Catalog, kiểm tra lại số liệu |
-| **Domain Owner** (secondary) | Quản lý data product của domain mình: xem catalog & định nghĩa chỉ số, access policy, audit log (ai truy vấn gì, truy vấn nào bị từ chối). Thay đổi làm qua PR sửa YAML — màn hình 07 chỉ xem |
+| **Manager** (`mgr_01`) | Gửi ticket bằng tiếng Việt, trả lời câu hỏi lại bằng chip, đọc báo cáo đã duyệt + nguồn. Không thấy plan / SQL / bảng thô |
+| **Analyst** (`ana_all`, `ana_mkt`) — người dùng tool chính | Hàng đợi ticket; Gate 1 duyệt Plan + SQL + `est_cost` (tick từng biến thể); Gate 2 duyệt số liệu, sửa lời diễn giải. Chỉ mở được plan khi được cấp mọi domain trong plan |
+| **Domain Owner** (target) | Xem audit log, SQL mẫu + semantic YAML của domain mình; thay đổi qua PR |

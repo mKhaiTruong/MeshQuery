@@ -1,0 +1,16 @@
+{
+  "id": "number-check-failed",
+  "description": "Chạy OK nhưng số trong lời diễn giải không khớp rows → summary_text = null, checks.number = fail. Analyst phải tự viết ở A2.",
+  "match": ["[demo] number"],
+  "planner": { "outcome": "plan", "plan_ref": "uc03-happy" },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_numfail",
+      "summary_text": null,
+      "checks": { "grain": "pass", "number": "fail" }
+    }
+  },
+  "sources_ref": "uc03-happy"
+}

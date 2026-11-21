@@ -1,0 +1,76 @@
+[
+  {
+    "ticket_id": "seed-0001",
+    "created_by": "mgr_01",
+    "question": "Tháng 9, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
+    "scenario": "uc03-happy",
+    "final_status": "published",
+    "priority": "normal",
+    "created_at": "2026-11-20T16:40:00+07:00",
+    "approved_by": "ana_all"
+  },
+  {
+    "ticket_id": "seed-0002",
+    "created_by": "mgr_01",
+    "question": "ROAS dạo này thế nào?",
+    "scenario": "clarify",
+    "final_status": "needs_clarification",
+    "priority": "normal",
+    "created_at": "2026-11-21T09:05:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0003",
+    "created_by": "mgr_01",
+    "question": "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
+    "scenario": "uc03-happy",
+    "final_status": "awaiting_plan_approval",
+    "priority": "normal",
+    "created_at": "2026-11-21T09:12:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0004",
+    "created_by": "mgr_01",
+    "question": "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên",
+    "scenario": "variant-min-order",
+    "final_status": "awaiting_plan_approval",
+    "priority": "high",
+    "created_at": "2026-11-21T09:10:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0005",
+    "created_by": "mgr_01",
+    "question": "ROAS tháng 10 so với tháng 9 theo campaign",
+    "scenario": "compare-period",
+    "final_status": "awaiting_report_review",
+    "priority": "normal",
+    "created_at": "2026-11-21T08:55:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0006",
+    "created_by": "mgr_01",
+    "question": "ROAS tháng 10 kênh Google [demo] grain",
+    "scenario": "grain-error",
+    "final_status": "failed",
+    "priority": "normal",
+    "created_at": "2026-11-21T08:40:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0007",
+    "created_by": "mgr_01",
+    "question": "ROAS tháng 8 kênh Google",
+    "scenario": "uc03-happy",
+    "final_status": "rejected",
+    "feedback": "Campaign Google chưa gắn UTM đủ, số chưa đáng tin.",
+    "priority": "normal",
+    "created_at": "2026-11-20T10:02:00+07:00"
+  },
+  {
+    "ticket_id": "seed-0008",
+    "created_by": "mgr_01",
+    "question": "Xóa các đơn bị hủy tháng 9",
+    "scenario": "write-not-allowed",
+    "final_status": "unsupported",
+    "priority": "normal",
+    "created_at": "2026-11-20T09:30:00+07:00"
+  }
+]

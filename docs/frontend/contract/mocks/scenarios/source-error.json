@@ -1,0 +1,11 @@
+{
+  "id": "source-error",
+  "description": "Gate 1 approve → DB Sales không sẵn sàng → ticket failed (source_error). Analyst chỉ Revise / Reject; approve lại → 409.",
+  "match": ["[demo] source"],
+  "planner": { "outcome": "plan", "plan_ref": "uc03-happy" },
+  "execution": {
+    "outcome": "source_error",
+    "error": { "code": "source_error", "message": "Không kết nối được nguồn dữ liệu Sales. Hãy Revise để chạy lại hoặc Reject." }
+  },
+  "revise_to": "uc03-happy"
+}

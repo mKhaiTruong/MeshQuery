@@ -1,0 +1,32 @@
+{
+  "id": "compare-period",
+  "description": "So sánh kỳ — KHÔNG phải biến thể: 4 query Mẫu (2 domain × 2 kỳ) + op compare_period, code tính comparisons.",
+  "match": ["so voi thang 9", "so sanh ky", "thang 10 so voi"],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "operations_append": [
+        { "op": "compare_period", "args": { "base": "2026-09", "target": "2026-10", "metrics": ["reconciled_roas"] } }
+      ],
+      "params": { "compare_start": "2026-09-01", "compare_end": "2026-10-01" },
+      "summary": "Như UC03 cho tháng 10/2026 và tháng 9/2026 (cùng 2 mẫu), rồi so sánh Reconciled ROAS theo campaign giữa 2 kỳ.",
+      "queries_clone_for_period": { "period": "2026-09", "id_suffix": "_2", "start": "2026-09-01", "end": "2026-10-01" }
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_compare",
+      "summary_text": "Reconciled ROAS tháng 10/2026 so với tháng 9/2026: FB Q4 Retarget tăng 0,5 (4,0 → 4,5); TikTok Awareness mới chạy tháng 10 nên không có số tháng 9.",
+      "comparisons": [
+        { "campaign_id": "fb_1024", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 4.0, "target_value": 4.5, "diff": 0.5 },
+        { "campaign_id": "gg_2031", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 3.3, "target_value": 3.1, "diff": -0.2 },
+        { "campaign_id": "fb_1031", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 1.2, "target_value": 0, "diff": -1.2 },
+        { "campaign_id": "tt_3007", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": null, "target_value": 2.6, "diff": null }
+      ]
+    }
+  },
+  "sources_ref": "uc03-happy"
+}

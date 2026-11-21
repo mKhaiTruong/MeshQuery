@@ -1,0 +1,104 @@
+"use client";
+import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Wrench, X } from "lucide-react";
+import { forceNextScenario, getForcedScenario } from "@/lib/api";
+import { toast } from "@/lib/toast";
+
+const SCENARIOS = [
+  "uc03-happy",
+  "variant-min-order",
+  "compare-period",
+  "clarify",
+  "unsupported",
+  "write-not-allowed",
+  "too-broad",
+  "source-error",
+  "grain-error",
+  "number-check-failed",
+];
+
+/** Chỉ khi NEXT_PUBLIC_USE_MOCK=1. Ép kịch bản, giả lập 409, reset seed. */
+export function DevPanel() {
+  const [open, setOpen] = useState(false);
+  const [forced, setForced] = useState<string | null>(getForcedScenario());
+  const qc = useQueryClient();
+  const path = usePathname();
+  const ticketId = path.match(/^\/(?:queue|tickets)\/([^/]+)/)?.[1];
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        aria-label="Mở Dev panel"
+        onClick={() => setOpen(true)}
+        className="fixed right-4 bottom-4 z-[80] inline-flex size-10 items-center justify-center rounded-full bg-topbar text-topbar-fg shadow-lg hover:bg-primary"
+      >
+        <Wrench className="size-4" aria-hidden />
+      </button>
+    );
+
+  return (
+    <div className="fixed right-4 bottom-4 z-[80] w-80 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm shadow-xl">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="font-semibold">Dev panel (mock)</div>
+        <button type="button" aria-label="Đóng" onClick={() => setOpen(false)} className="text-fg-muted hover:text-fg">
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <label className="block text-xs font-medium text-fg-subtle" htmlFor="dev-scn">
+        Ép kịch bản cho ticket kế tiếp
+      </label>
+      <select
+        id="dev-scn"
+        className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5"
+        value={forced ?? ""}
+        onChange={(e) => {
+          const v = e.target.value || null;
+          forceNextScenario(v);
+          setForced(v);
+        }}
+      >
+        <option value="">(tự chọn theo từ khóa)</option>
+        {SCENARIOS.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+
+      <div className="mt-3 space-y-2">
+        <button
+          type="button"
+          disabled={!ticketId}
+          onClick={async () => {
+            const { engine } = await import("@/lib/mock/engine");
+            if (ticketId && engine.devBumpRevision(ticketId)) toast("Đã giả lập Analyst khác revise — bấm quyết định sẽ gặp 409");
+            else toast("Ticket này chưa có plan", "danger");
+          }}
+          className="w-full rounded-md border border-border px-3 py-1.5 text-left hover:bg-canvas disabled:opacity-50"
+        >
+          Giả lập Analyst khác vừa revise (→ 409)
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            const { resetStore } = await import("@/lib/mock/engine");
+            resetStore();
+            await qc.invalidateQueries();
+            toast("Đã reset 8 ticket seed", "success");
+          }}
+          className="w-full rounded-md border border-border px-3 py-1.5 text-left hover:bg-canvas"
+        >
+          Reset seed
+        </button>
+      </div>
+      <p className="mt-3 text-xs text-fg-muted">
+        Từ khóa: <code>[demo] source</code>, <code>[demo] grain</code>, <code>[demo] number</code>, &quot;500k&quot;, &quot;so với tháng 9&quot;, &quot;dạo này&quot;, &quot;từ đầu năm&quot;, &quot;xóa&quot;.
+        Mock lưu trong bộ nhớ trình duyệt: mỗi tab có store riêng.
+      </p>
+    </div>
+  );
+}

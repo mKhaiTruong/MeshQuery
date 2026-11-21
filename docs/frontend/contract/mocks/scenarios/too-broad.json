@@ -1,0 +1,24 @@
+{
+  "id": "too-broad",
+  "description": "EXPLAIN vượt ngưỡng trước Gate 1 → plan too_broad, Approve tắt, chỉ Revise / Reject. Revise → plan của uc03-happy (revision + 1).",
+  "match": ["tu dau nam", "ca nam", "tung ngay"],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "status": "too_broad",
+      "params": { "period_start": "2026-01-01", "period_end": "2026-11-01" },
+      "summary": "Lấy chi phí, doanh thu tự báo (Marketing) và Net Sales Linear (Sales) theo tháng × campaign từ 01/2026 đến 10/2026, tính 2 loại ROAS và đánh cờ.",
+      "queries_patch": {
+        "q_mkt_1": { "est_cost": { "rows_scanned": 1240000 } },
+        "q_sales_1": { "est_cost": { "rows_scanned": 4820000 } }
+      }
+    },
+    "error": {
+      "code": "too_broad",
+      "message": "Kế hoạch quá rộng — ước tính quét vượt ngưỡng cho phép.",
+      "suggestions": ["Chỉ tháng 10/2026", "Chỉ kênh Facebook"]
+    }
+  },
+  "revise_to": "uc03-happy"
+}

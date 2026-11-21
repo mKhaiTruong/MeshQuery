@@ -1,0 +1,11 @@
+{
+  "id": "grain-error",
+  "description": "Gate 1 approve → kết quả Sales trùng khóa period × campaign_id → ticket failed (grain_error), không retry (architecture mục 9 G).",
+  "match": ["[demo] grain"],
+  "planner": { "outcome": "plan", "plan_ref": "uc03-happy" },
+  "execution": {
+    "outcome": "grain_error",
+    "error": { "code": "grain_error", "message": "Kết quả domain Sales có trùng khóa period × campaign_id, không ghép được." }
+  },
+  "revise_to": "uc03-happy"
+}
