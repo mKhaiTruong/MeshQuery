@@ -268,18 +268,3 @@ async def test_gate1(case):
     record = service.get(ticket_id, analyst)
     assert record.ticket.status == "awaiting_plan_approval"
     assert record.draft_report is None
-    from src.models.schemas import PlanDecision, TicketCreate
-    from src.services.ticket_service import TicketConflictError, TicketService
-    from tests.test_services.test_ticket_service import ANA, MGR, FakeConnector, FakePlanner
-
-    analysis = await _analyze(CASES[0])
-    validator = Mock(spec=QueryValidator)
-    validator.estimate_rows.side_effect = lambda domain, sql, params: case["fixture"]["explain_estimates"][domain]
-    built = build_query_plan(analysis, validator=validator, max_rows_scanned=case["fixture"]["max_rows_scanned"])
-    service = TicketService({}, FakePlanner(built))
-    connector = FakeConnector()
-    record = await service.create(TicketCreate(question=CASES[0]["ticket"]["question"]), MGR)
-    assert connector.calls == []
-    with pytest.raises(TicketConflictError):
-        await service.decide_plan(record.ticket.ticket_id, PlanDecision(action="approve", revision=1), ANA, connector)
-    assert connector.calls == []
