@@ -538,7 +538,7 @@ class ReportDecision(_Decision):
 
 
 class EvidenceRow(BaseModel):
-    """Mô tả 1 dòng `period × campaign_id` sau join + ratio (engine của C, bằng code)."""
+    """Mô tả 1 dòng `period × campaign_id` sau join + ratio (aggregator của B, bằng code)."""
 
     period: str
     campaign_id: str
