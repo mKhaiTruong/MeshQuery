@@ -1,23 +1,21 @@
-"""A03 (MVP1, dev-only): nối Planner (B02) → build_query_plan (B03) → connector (C) ra DomainResult thật.
+"""Executor: chạy `PreparedQuery` của plan đã qua Gate 1 qua connector (C) ra `DomainResult` thật.
 
-Không đổi logic của B/C, chỉ ghép:
+Chỉ `TicketService.decide_plan` (Gate 1 approve) gọi `execute_plan`; không còn đường chạy query
+nào trước khi Analyst duyệt (route dev + `run_dev_pipeline` của A03 đã gỡ).
+- RBAC kiểm ở service, TRƯỚC khi gọi `execute_plan`.
 - SQL giữ bind `:param` tới lúc chạy; giá trị lấy từ `PlanBuildResult.bindings[query_id]`
   (`as_of_date` đã được `TemplateSelector.bind` đọc từ manifest).
 - `est_cost = 0` chờ C06 (EXPLAIN thật); `validate_sql` dùng guard SELECT-only của connector.
-- RBAC kiểm sau khi có plan (mới biết domain) nhưng TRƯỚC khi chạm DB.
 """
 
 from collections.abc import Mapping
 from time import perf_counter
 from typing import Any, Protocol
 
-from langchain_core.runnables import Runnable
-
-from src.agents.plan_builder import QueryValidator, WriteNotAllowedError, build_query_plan
-from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.plan_builder import QueryValidator, WriteNotAllowedError
 from src.agents.query_registry import Domain
-from src.agents.template_selector import BindValue, TemplateSelector
-from src.models.schemas import DevRunResponse, DomainResult, PlannerStatus, QueryPlan, QueryPlanStatus
+from src.agents.template_selector import BindValue
+from src.models.schemas import DomainResult, QueryPlan
 from src.services.db_connectors import ConnectorError, QueryResult, ReadOnlyQueryError, _select_statement
 
 # est_cost luôn 0 (chờ C06) nên ngưỡng chỉ để thỏa điều kiện > 0 của build_query_plan.
@@ -109,55 +107,3 @@ def execute_plan(
             elapsed_ms=round(raw.elapsed_ms),
         ))
     return results
-
-
-async def run_dev_pipeline(
-    ticket: PlannerTicket,
-    *,
-    allowed_domains: frozenset[str],
-    connector: Connector,
-    llm: Runnable | None = None,
-    selector: TemplateSelector | None = None,
-    validator: QueryValidator | None = None,
-) -> DevRunResponse:
-    """Chạy Planner → build plan → RBAC → Executor cho 1 ticket.
-
-    Args:
-        ticket: Câu hỏi + grain / period_hint gửi cho Planner.
-        allowed_domains: Domain Analyst được cấp.
-        connector: Connector read-only để chạy query.
-        llm: LLM classify cho Planner; `None` = provider thật theo config.
-        selector: Ngân hàng SQL; `None` = manifest mặc định.
-        validator: Validator SQL; `None` = `DevQueryValidator`.
-
-    Returns:
-        `status="ready"` kèm plan + `domain_results`; hoặc `needs_clarification` /
-        `unsupported` / `too_broad` kèm `error`, không chạy query.
-
-    Raises:
-        PlannerError: Provider LLM lỗi hoặc trả JSON sai 2 lần.
-        PlanBuildError: Lỗi kỹ thuật khi build plan (ngân hàng SQL / tham số sai).
-        ForbiddenDomainsError: Thiếu quyền ≥ 1 domain của plan; chưa query gì.
-    """
-    run = await analyze_ticket(ticket, llm=llm)
-    built = build_query_plan(
-        run.analysis,
-        validator=validator if validator is not None else DevQueryValidator(),
-        max_rows_scanned=DEV_MAX_ROWS_SCANNED,
-        selector=selector,
-    )
-
-    if built.status == PlannerStatus.NEEDS_CLARIFICATION:
-        return DevRunResponse(status="needs_clarification", error=built.error)
-    if built.status == PlannerStatus.UNSUPPORTED:
-        return DevRunResponse(status="unsupported", error=built.error)
-    if built.status == QueryPlanStatus.TOO_BROAD:
-        return DevRunResponse(status="too_broad", plan=built.plan, error=built.error)
-
-    plan = built.plan
-    if plan is None or not plan.queries:
-        raise ValueError("ready plan must contain queries")
-    denied = [domain for domain in plan.domains if domain not in allowed_domains]
-    if denied:
-        raise ForbiddenDomainsError(denied)
-    return DevRunResponse(status="ready", plan=plan, domain_results=execute_plan(plan, built.bindings, connector))

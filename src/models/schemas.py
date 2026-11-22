@@ -538,7 +538,7 @@ class ReportDecision(_Decision):
 
 
 class EvidenceRow(BaseModel):
-    """Mô tả 1 dòng `period × campaign_id` sau join + ratio (aggregator của B, bằng code)."""
+    """Mô tả 1 dòng `period × campaign_id` sau join + ratio (engine của C, bằng code)."""
 
     period: str
     campaign_id: str
@@ -641,52 +641,3 @@ class PublishedReport(BaseModel):
 
 # TicketView dùng forward ref tới 3 model trên → resolve sau khi đã khai báo đủ.
 TicketView.model_rebuild()
-
-
-# ---------------------------------------------------------------------------
-# Dev-only (A03, MVP1): chạy thật Planner → plan → Executor cho 1 ticket.
-# Không thuộc contract, route trả 404 khi production.
-# ---------------------------------------------------------------------------
-
-DevRunStatus = Literal["ready", "needs_clarification", "unsupported", "too_broad"]
-
-
-class DevRunRequest(BaseModel):
-    """Nhận body tùy chọn của `POST /dev/tickets/{id}/run`.
-
-    Ticket MVP1 chưa lưu `grain` / `period_hint` (để MVP2) nên route dev nhận lại ở đây
-    rồi truyền vào `PlannerTicket`; thiếu thì câu kiểu "Tháng 10" không resolve được kỳ.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    grain: Grain | None = Field(default=None, description="Bỏ trống = Planner tự suy ra, mặc định month")
-    period_hint: str | None = Field(default=None, examples=["2026-10"])
-
-    @model_validator(mode="after")
-    def _check_period_hint(self) -> Self:
-        _validate_period_hint(self.period_hint, self.grain or "month")
-        return self
-
-
-class DevRunResponse(BaseModel):
-    """Đóng gói kết quả chạy dev: plan đã build + bảng thô từng domain.
-
-    `status != ready` (needs_clarification / unsupported / too_broad) → không chạy query,
-    `domain_results = []`, bắt buộc có `error` giải thích.
-    """
-
-    status: DevRunStatus
-    plan: QueryPlan | None = None
-    domain_results: list[DomainResult] = Field(default_factory=list)
-    error: Error | None = None
-
-    @model_validator(mode="after")
-    def _check_status(self) -> Self:
-        if self.status == "ready":
-            if self.plan is None or self.error is not None:
-                raise ValueError("ready phải có plan và không có error")
-        else:
-            if self.error is None or self.domain_results:
-                raise ValueError(f"status={self.status} phải có error và không có domain_results")
-        return self
