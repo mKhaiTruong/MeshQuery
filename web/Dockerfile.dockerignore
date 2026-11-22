@@ -1,0 +1,9 @@
+# Ignore riêng cho web/Dockerfile (BuildKit ưu tiên file này hơn .dockerignore gốc).
+# Chỉ gửi vào build context: mã web/ + contract nguồn ở docs/frontend/contract.
+**
+!web/**
+web/node_modules
+web/.next
+web/.env*
+web/*.tsbuildinfo
+!docs/frontend/contract/**

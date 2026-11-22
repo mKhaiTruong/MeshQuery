@@ -10,7 +10,7 @@ import type {
   TicketView,
 } from "./contract";
 import { ApiRequestError } from "./api-error";
-import { getDemoUser } from "./demo-users";
+import { getDemoUser, getDemoUserId } from "./demo-users";
 
 /** Ranh giới mock ↔ thật. Component chỉ biết TicketApi. */
 export interface TicketApi {
@@ -30,10 +30,13 @@ export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  // Gửi user của TAB này (sessionStorage) cho BFF. Cookie demo_user dùng chung mọi tab nên
+  // mở 2 tab Manager / Analyst song song sẽ gửi nhầm user nếu chỉ dựa vào cookie.
+  const userId = getDemoUserId();
   try {
     res = await fetch(path, {
       ...init,
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(userId ? { "x-demo-user": userId } : {}) },
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });

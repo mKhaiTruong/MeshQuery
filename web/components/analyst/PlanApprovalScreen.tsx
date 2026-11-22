@@ -5,7 +5,7 @@ import type { ApiError, PlanDecision, QueryPlan, TicketView } from "@/lib/contra
 import { usePlan } from "@/hooks/tickets";
 import { usePlanDecision, useReloadTicket } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { ApiRequestError } from "@/lib/api-error";
+import { ApiRequestError, notImplementedMessage } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
 import { toast } from "@/lib/toast";
 import { canApprovePlan, hasOp, variantQueries } from "@/lib/ticket-selectors";
@@ -87,6 +87,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
           return setForbidden(e.body);
         }
         if (e.status === 409) return setStale(true);
+        if (e.status === 501) return toast(notImplementedMessage(e), "info");
         if (e.status === 422 && body.action === "approve" && variants.length) {
           const miss = new Set(variants.filter((q) => !ticked.has(q.query_id)).map((q) => q.query_id));
           setHighlight(miss);

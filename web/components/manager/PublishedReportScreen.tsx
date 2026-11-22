@@ -89,7 +89,12 @@ export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
 
         <Card>
           <h2 className="mb-3 text-sm font-semibold">Bảng chi tiết</h2>
-          <ResultSection rows={r.rows} thresholds={r.thresholds} comparisons={r.comparisons} />
+          <ResultSection
+            rows={r.rows}
+            thresholds={r.thresholds}
+            comparisons={r.comparisons}
+            emptyHint="Báo cáo này chưa có bảng đối soát ROAS theo campaign. Nội dung đã duyệt nằm ở phần diễn giải phía trên."
+          />
         </Card>
 
         <section>
@@ -99,7 +104,8 @@ export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
               <Card key={s.domain + s.template_id} className="space-y-2 p-4">
                 <DomainChip domain={s.domain} />
                 <p className="text-xs text-fg-subtle">
-                  <span className="font-medium text-fg">Bảng:</span> {s.tables.join(", ")}
+                  <span className="font-medium text-fg">Bảng:</span>{" "}
+                  {s.tables.length ? s.tables.join(", ") : <span className="italic">chưa khai báo</span>}
                 </p>
                 <p className="text-sm">{s.metric_definition}</p>
                 <p className="text-xs text-fg-muted">
