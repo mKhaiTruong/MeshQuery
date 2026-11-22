@@ -1,16 +1,17 @@
 # Runbook + checklist demo MVP1 (D05)
 
-> Mục đích: dựng lại môi trường demo UC03 trên máy local và quay **video dự phòng** MVP1.
-> Phạm vi MVP1 theo plan v2.2: UC03 → Planner LLM → QueryPlan → Selector (manifest) → 2 template read-only
-> → **2 `DomainResult` thật từ 2 Postgres**. Chưa có reconciliation / ROAS cuối cùng.
-> Nguyên tắc D05: **không hiển thị giả Gate 1 hoặc ROAS reconciled** — mọi số trên màn hình phải đến từ DB thật.
+> Mục đích: dựng lại môi trường demo UC03 trên máy local và quay **video demo** (~3 phút) / video dự phòng MVP1.
+> Luồng chạy thật: UC03 → Planner LLM → QueryPlan → Selector (manifest) → 2 template read-only
+> → 2 `DomainResult` từ 2 Postgres → **đối soát Marketing ↔ Sales (Reported / Reconciled ROAS, đánh cờ)**
+> → lời tóm tắt tự động → Gate 2 → Manager nhận báo cáo.
+> Nguyên tắc D05: **không hiển thị số giả** — mọi số trên màn hình phải đến từ DB thật (không chạy mock UI).
 
 | Mục | Giá trị |
 |---|---|
-| Bản code | `develop` @ `155b03b` + thay đổi UI/compose của D (nhánh `Wireframe/UI-Flow`) |
+| Bản code | `develop` @ `75a2205` (PR #25: nối report generator vào UC03) + thay đổi UI/compose của D (nhánh `Wireframe/UI-Flow`) |
 | Mốc freeze A04 | ⚠ _Chờ A xác nhận tag / commit freeze — điền vào đây trước khi quay_ |
 | Người chạy | D |
-| Thời lượng video | ~4 phút |
+| Thời lượng video | ~3 phút |
 
 ---
 
@@ -49,6 +50,10 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 > Đổi `.env` sau khi đã chạy → phải tạo lại backend:
 > `docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.yml up -d --force-recreate backend`
 
+**Chia sẻ link tạm cho nhóm test (tùy chọn):** `cloudflared tunnel --no-autoupdate --url http://localhost:3000`
+→ link `https://<random>.trycloudflare.com`. Link đổi mỗi lần chạy lại, chỉ sống khi máy + Docker + tunnel còn bật.
+Ai có link đều dùng được mọi vai trò và tốn OpenAI key → chỉ gửi trong nhóm, tắt tunnel khi xong.
+
 ## 3. User demo (auth MOCK)
 
 | User | Vai trò | Quyền domain | Dùng để |
@@ -59,7 +64,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 
 Mỗi tab trình duyệt giữ 1 user riêng → nên mở **2 tab**: tab Manager và tab Analyst.
 
-## 4. Kịch bản quay (~4 phút)
+## 4. Kịch bản quay (~3 phút)
 
 Câu hỏi UC03 (copy nguyên văn, **có năm**):
 
@@ -69,47 +74,55 @@ Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấ
 
 | # | Thời gian | Tab / user | Thao tác | Phải thấy trên màn hình |
 |---|---|---|---|---|
-| 1 | 0:00–0:30 | — | Giới thiệu: MVP1 = ticket → Planner → 2 truy vấn thật trên 2 DB. Nói rõ **chưa có** đối soát ROAS | — |
-| 2 | 0:30–1:00 | `mgr_01` | Tạo ticket với câu UC03 | Ticket ở trạng thái **chờ duyệt kế hoạch** |
-| 3 | 1:00–1:45 | `ana_all` | Mở hàng đợi → ticket → A1 | Plan: domain Marketing + Sales, kỳ `2026-10`, 2 query `q_mkt_1` (`mkt_spend_by_campaign`), `q_sales_1` (`sales_net_sales_by_campaign_linear`), SQL mở xem được. **Không** có tiền tố `[MOCK PLANNER]` |
-| 4 | 1:45–2:00 | `ana_mkt` | Mở cùng ticket | Bị chặn: thiếu quyền **Sales**, ticket vẫn ở hàng đợi |
-| 5 | 2:00–2:45 | `ana_all` | A1 → **Approve** | Sang A2: Grain check **pass**, Number check **skipped**, khung "**Chưa có số đối soát ROAS**", 2 bảng thô (bảng số mong đợi bên dưới) |
-| 6 | 2:45–3:15 | `ana_all` | A2 → **Approve & gửi** | Thông báo đã gửi Manager |
-| 7 | 3:15–3:45 | `mgr_01` | Mở ticket đã publish (M2) | Lời diễn giải: "Đã chạy 2 truy vấn kỳ 2026-10 … Chưa ghép 2 domain và chưa tính Reported / Reconciled ROAS…", khung "chưa có bảng đối soát", nguồn Marketing + Sales |
-| 8 | 3:45–4:00 | — | Kết: phần đã chạy thật / phần MVP2 (reconciliation, SQL Guard, Gate 1 hash) | — |
+| 1 | 0:00–0:15 | — | Giới thiệu bài toán: ROAS do nền tảng ads tự báo (Reported) lệch với doanh thu thật sau hủy / hoàn (Reconciled) | — |
+| 2 | 0:15–0:40 | `mgr_01` | Tạo ticket với câu UC03 | Ticket ở trạng thái **chờ duyệt kế hoạch** |
+| 3 | 0:40–1:15 | `ana_all` | Mở hàng đợi → ticket → A1 (Gate 1) | Plan: domain Marketing + Sales, kỳ `2026-10`, 2 query `q_mkt_1` (`mkt_spend_by_campaign`), `q_sales_1` (`sales_net_sales_by_campaign_linear`), SQL mở xem được. **Không** có tiền tố `[MOCK PLANNER]` |
+| 4 | 1:15–1:30 | `ana_mkt` | Mở cùng ticket | Bị chặn: thiếu quyền **Sales**, ticket vẫn ở hàng đợi |
+| 5 | 1:30–2:15 | `ana_all` | A1 → **Approve** | Sang A2 (Gate 2): Grain check **pass**, Number check **skipped**, lời tóm tắt tự động (mục 4.1), bảng đối soát 4 campaign, `tt_awareness` có cờ; 2 bảng thô mở xem được |
+| 6 | 2:15–2:30 | `ana_all` | (tùy chọn) sửa 1 câu trong lời diễn giải → **Approve & gửi** | Thông báo đã gửi Manager |
+| 7 | 2:30–2:50 | `mgr_01` | Mở ticket đã publish (M2) | Lời tóm tắt, bảng đối soát ROAS, nguồn Marketing (`campaigns`, `ad_spend`) + Sales (`orders`, `refunds`, `order_attribution`) kèm định nghĩa metric; **không** thấy SQL / bảng thô |
+| 8 | 2:50–3:00 | — | Kết: 2 cổng duyệt có người, số liệu từ DB thật; phần MVP2 (Revise, SQL Guard, Gate 1 hash) | — |
 
-### Số mong đợi ở A2 (khớp `golden/uc03_cases.yaml`)
+### 4.1 Lời tóm tắt mong đợi (tự sinh ở Gate 2)
 
-**Marketing — `q_mkt_1` (4 dòng)**
+```
+Kỳ 2026-10:
+Đánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.
+- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.
+```
 
-| campaign_id | channel | ad_spend | attributed_revenue |
-|---|---|---:|---:|
-| fb_prospect | facebook | 100.000.000 | 500.000.000 |
-| fb_ret | facebook | 300.000.000 | 1.800.000.000 |
-| gg_brand | google | 400.000.000 | 1.400.000.000 |
-| tt_awareness | tiktok | 200.000.000 | 1.300.000.000 |
+### 4.2 Bảng đối soát mong đợi (khớp `golden/uc03_cases.yaml`)
 
-**Sales — `q_sales_1` (4 dòng)**
+Ngưỡng kỳ `2026-10`: trung vị Reported ROAS **5.5**, tỷ lệ thấp **0.7**, 4 campaign có spend.
 
-| campaign_id | reconciled_revenue |
-|---|---:|
-| email_organic | 150.000.000 |
-| fb_ret | 1.400.000.000 |
-| gg_brand | 1.190.000.000 |
-| tt_awareness | 520.000.000 |
+| campaign_id | channel | ad_spend | attributed_revenue | reconciled_revenue | Reported ROAS | Reconciled ROAS | Cờ |
+|---|---|---:|---:|---:|---:|---:|:---:|
+| fb_prospect | facebook | 100.000.000 | 500.000.000 | 0 | 5,0 | 0,0 | — |
+| fb_ret | facebook | 300.000.000 | 1.800.000.000 | 1.400.000.000 | 6,0 | 4,7 | — |
+| gg_brand | google | 400.000.000 | 1.400.000.000 | 1.190.000.000 | 3,5 | 3,0 | — |
+| tt_awareness | tiktok | 200.000.000 | 1.300.000.000 | 520.000.000 | 6,5 | 2,6 | **⚑** |
 
-`email_organic` chỉ có ở Sales, `fb_prospect` chỉ có ở Marketing — đúng seed, **không** phải lỗi.
-Số lệch golden → dừng quay, kiểm tra seed (mục 6).
+- `fb_prospect`: Reconciled thấp nhưng Reported 5,0 < trung vị 5,5 → **không** cờ (đúng quy tắc).
+- `fb_ret`: Reported cao nhưng Reconciled 4,7 ≥ 0,7 × 6,0 → **không** cờ.
+
+### 4.3 Bảng thô mong đợi (A2, phần mở rộng)
+
+- **Marketing `q_mkt_1` (4 dòng):** cùng `ad_spend` / `attributed_revenue` như bảng 4.2.
+- **Sales `q_sales_1` (4 dòng):** `email_organic` 150.000.000 · `fb_ret` 1.400.000.000 · `gg_brand` 1.190.000.000 · `tt_awareness` 520.000.000.
+
+`email_organic` chỉ có ở Sales (không có spend → không vào bảng đối soát), `fb_prospect` chỉ có ở Marketing —
+đúng seed, **không** phải lỗi. Số lệch golden → dừng quay, kiểm tra seed (mục 6).
 
 ## 5. KHÔNG được làm khi quay
 
 | Không làm | Lý do |
 |---|---|
-| Quay khi `NEXT_PUBLIC_USE_MOCK=1` (`npm run dev` với `web/.env.local` mặc định) | Mock hiện bảng ROAS bằng số placeholder + Dev panel → vi phạm "không hiển thị giả ROAS" |
+| Quay khi `NEXT_PUBLIC_USE_MOCK=1` (`npm run dev` với `web/.env.local` mặc định) | Mock dùng số placeholder + Dev panel → không phải dữ liệu thật |
 | Quay khi `PLANNER_LLM=stub` | Plan có nhãn `[MOCK PLANNER]`, không phải Planner LLM thật |
 | Bấm **Revise** ở Gate 1 / Gate 2 | Backend chưa làm (trả 501), chỉ hiện thông báo |
 | Demo câu hỏi mơ hồ → chọn chip hỏi lại | Gợi ý của Planner là câu hướng dẫn, chọn xong ticket vẫn kẹt ở "cần làm rõ" (lỗi phía Planner) |
-| Nói / hiển thị "ROAS reconciled", "campaign bị cờ" như kết quả thật | Reconciliation chưa có trong `develop` (PR #22 đã revert) |
+| Demo câu hỏi theo tuần / khoảng ngày / so sánh 2 kỳ | Planner gắn nhãn kỳ chưa đúng hoặc lỗi 500 (mục 8) |
+| Xóa trắng lời tóm tắt rồi gửi | Gate 2 bắt buộc có lời diễn giải (422) |
 | Rebuild / restart backend giữa chừng | Ticket lưu trong RAM → mất hết, phải làm lại từ bước 2 |
 
 ## 6. Sự cố thường gặp
@@ -120,6 +133,7 @@ Số lệch golden → dừng quay, kiểm tra seed (mục 6).
 | `backend` unhealthy, log `Permission denied … /root/.local/bin/uvicorn` | Lỗi `Dockerfile` gốc; phải chạy kèm `-f docker-compose.web.yml` (có workaround `user: "0:0"`) |
 | Tạo ticket báo "Planner tạm thời lỗi" (502) | Kiểm tra `OPENAI_API_KEY`, quota, mạng; `docker logs p-168-backend-1` |
 | A1 approve báo lỗi nguồn dữ liệu | DB chưa healthy hoặc sai mật khẩu reader giữa `.env` và `.env.db` |
+| A2 không có bảng đối soát (khung "Chưa có số đối soát ROAS") | Backend đang chạy bản cũ trước PR #25 → `up -d --build backend` |
 | Số khác golden | Reset DB: `docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.yml down -v` rồi `up -d --build` (**xóa dữ liệu DB**, seed lại từ `db/*/init`) |
 | Danh sách ticket trống sau khi restart | Bình thường (store RAM), tạo ticket lại |
 | Tab Analyst hiện dữ liệu của Manager | Tải lại tab; mỗi tab chỉ chọn 1 user |
@@ -139,7 +153,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 - [ ] `.env`: `PLANNER_LLM=openai`, có `OPENAI_API_KEY`
 - [ ] 4 service `healthy` (mục 2)
 - [ ] `get_settings().planner_llm` = `openai`
-- [ ] Chạy thử 1 lượt kịch bản mục 4 không lỗi, số khớp golden
+- [ ] Chạy thử 1 lượt kịch bản mục 4 không lỗi, số khớp mục 4.1–4.3
 - [ ] Restart backend để xóa ticket chạy thử (`up -d --force-recreate backend`), chờ `healthy`
 - [ ] Mở sẵn 2 tab: `mgr_01` và `ana_all`; tắt thông báo hệ thống, phóng to trình duyệt ≥ 110%
 
@@ -148,27 +162,28 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 - [ ] Câu hỏi UC03 có năm, ticket tạo bởi `mgr_01`
 - [ ] Plan có 2 template `mkt_spend_by_campaign` + `sales_net_sales_by_campaign_linear`, kỳ `2026-10`, không có `[MOCK PLANNER]`
 - [ ] `ana_mkt` bị chặn vì thiếu quyền Sales
-- [ ] 2 bảng thô Marketing 4 dòng + Sales 4 dòng, số khớp mục 4
-- [ ] Khung "Chưa có số đối soát ROAS" — không có bảng / biểu đồ ROAS
-- [ ] Manager thấy báo cáo đã publish, không thấy SQL / bảng thô
-- [ ] Nói rõ phần chưa có: reconciliation + ROAS, SQL Guard `EXPLAIN`, Gate 1 hash, Revise
+- [ ] Gate 2: lời tóm tắt tự động, bảng đối soát 4 campaign, chỉ `tt_awareness` bị cờ (6,5 → 2,6)
+- [ ] Manager thấy báo cáo đã publish + nguồn / định nghĩa metric, không thấy SQL / bảng thô
+- [ ] Nói rõ phần chưa có: Revise, SQL Guard `EXPLAIN`, Gate 1 hash, Number check (đang `skipped`)
 
 ### Sau khi quay
 
-- [ ] Xem lại video: không lộ API key / file `.env` trên màn hình
-- [ ] Lưu video (đặt tên `MVP1_UC03_backup_<ngày>.mp4`) và gửi link cho nhóm
+- [ ] Xem lại video: không lộ API key / file `.env` / link tunnel còn sống trên màn hình
+- [ ] Lưu video (đặt tên `MVP1_UC03_demo_<ngày>.mp4`) và gửi link cho nhóm
 - [ ] Ghi các lỗi gặp phải vào bảng issue của A04
+- [ ] Tắt Cloudflare tunnel nếu đã bật
 
 ---
 
-## 8. Giới hạn đã biết (tại `155b03b`)
+## 8. Giới hạn đã biết (tại `75a2205`)
 
 | # | Giới hạn | Chủ trì |
 |---|---|---|
-| 1 | Chưa có reconciliation → `evidence.rows = []`, không có Reported / Reconciled ROAS (PR #22 đã revert ở #23) | C |
+| 1 | Number check luôn `skipped` (chưa so số trong lời tóm tắt với bảng) | B |
 | 2 | `revise` ở 2 Gate trả 501 | A |
 | 3 | Gợi ý clarification không chọn được thành kỳ cụ thể → kẹt `needs_clarification` | B |
-| 4 | Câu yêu cầu xóa / ghi trả `unsupported`, contract quy định `write_not_allowed` | B / A |
-| 5 | `Dockerfile` backend lỗi quyền `/root/.local` (đang workaround trong `docker-compose.web.yml`) | A |
-| 6 | Ticket lưu RAM, restart là mất | A (sau 2MVP) |
-| 7 | `PublishedReport.sources.tables = []` (UI hiện "chưa khai báo") | C |
+| 4 | Câu hỏi theo tuần ra grain tháng (nhãn `2026-10`); khoảng ngày bị gắn nhãn cả tháng | B |
+| 5 | Câu so sánh 2 kỳ trả 500 `plan_build_error` | B |
+| 6 | Câu yêu cầu xóa / ghi trả `unsupported`, contract quy định `write_not_allowed` | B / A |
+| 7 | `Dockerfile` backend lỗi quyền `/root/.local` (đang workaround trong `docker-compose.web.yml`) | A |
+| 8 | Ticket lưu RAM, restart là mất | A (sau MVP2) |
