@@ -56,7 +56,10 @@ from src.services.executor import (
     execute_plan,
 )
 from src.services.reconciled_report_builder import ReconciledReportBuilder
+from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
+from src.services.report_builder_adapter import ReportBuilderAdapter
+from src.services.report_generator import InvalidEvidenceError
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -218,7 +221,7 @@ class TicketService:
     Args:
         store: Dict `ticket_id → TicketRecord` (RAM; giữ thứ tự chèn để list mới nhất trước).
         planner: Planner thật hoặc giả.
-        report_builder: `None` = `ReconciledReportBuilder` (C); B có thể cung cấp writer qua Protocol.
+        report_builder: `None` dùng writer UC03 với engine C và giữ builder C cho các plan khác.
         now: Đồng hồ; test truyền đồng hồ giả để `created_at` xác định.
         locks: Khóa theo `ticket_id`; phải sống cùng `store` (route tạo service mỗi request
             nên truyền dict cấp module vào, không thì mỗi request 1 khóa riêng = không khóa).
@@ -235,7 +238,9 @@ class TicketService:
     ):
         self.store = store
         self._planner = planner
-        self._report_builder = report_builder if report_builder is not None else ReconciledReportBuilder()
+        self._report_builder = report_builder if report_builder is not None else ReportBuilderAdapter(
+            ReconciliationEngine().reconcile, fallback=ReconciledReportBuilder(),
+        )
         self._now = now
         # Khóa theo ticket: 2 Analyst bấm cùng lúc thì lượt sau thấy state mới → 409, không chạy query 2 lần.
         self._locks = locks if locks is not None else defaultdict(asyncio.Lock)
@@ -509,29 +514,33 @@ class TicketService:
     ) -> None:
         """Gate 1 đã chạy: lỗi nguồn / lệch grain → `failed`, ổn → `awaiting_report_review` + draft."""
         now = self._now()
-        record.plan = plan.model_copy(update={"status": QueryPlanStatus.APPROVED})
-        record.domain_results = results
-        record.draft_report = None
-
+        draft = None
+        error = None
         failed_domains = [result.domain for result in results if result.status != "ok"]
         if failed_domains:
-            record.error = Error(
+            error = Error(
                 code="source_error",
                 message=f"Không lấy được dữ liệu {_labels(failed_domains)}. Analyst có thể sửa hoặc từ chối kế hoạch.",
             )
         else:
-            draft = self._report_builder.build(plan, results)
-            if draft.evidence.checks.grain == "fail":
-                record.error = Error(
+            try:
+                draft = self._report_builder.build(plan, results)
+            except InvalidEvidenceError as exc:
+                logger.warning("invalid report evidence ticket=%s reason=%s", record.ticket.ticket_id, exc)
+            if draft is None or draft.evidence.checks.grain == "fail":
+                error = Error(
                     code="grain_error",
                     message="Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch.",
                 )
-            else:
-                record.error = None
-                record.draft_report = draft
+                draft = None
 
-        status: TicketStatus = "awaiting_report_review" if record.draft_report is not None else "failed"
-        record.ticket = _with(record.ticket, status=status, updated_at=now)
+        status: TicketStatus = "awaiting_report_review" if draft is not None else "failed"
+        ticket = _with(record.ticket, status=status, updated_at=now)
+        record.plan = plan.model_copy(update={"status": QueryPlanStatus.APPROVED})
+        record.domain_results = results
+        record.draft_report = draft
+        record.error = error
+        record.ticket = ticket
         logger.info(
             "gate1 approved id=%s by=%s status=%s error=%s",
             record.ticket.ticket_id, viewer.user_id, status, record.error and record.error.code,

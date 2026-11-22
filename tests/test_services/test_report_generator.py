@@ -120,7 +120,8 @@ def test_one_flagged_campaign_and_provenance(plan, october):
 
     assert draft.report_id.startswith("rp_")
     assert draft.summary_text == (
-        "Kỳ 2026-10:\nTrung vị Reported ROAS 5.5, hệ số ngưỡng thấp 0.7.\n"
+        "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS "
+        "nhỏ hơn 0.7 × Reported ROAS.\n"
         "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
     )
     assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})

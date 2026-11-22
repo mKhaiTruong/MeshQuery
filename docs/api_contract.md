@@ -6,7 +6,7 @@
 > Đồng bộ code (2MVP, branch `feat/ticket-gates`, 21/11): `src/models/schemas.py` có đủ model mục 4–5 (`ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `QueryPlan` → `DomainResult` → `EvidenceBundle` → `DraftReport` → `PublishedReport`); `src/api/routes.py` có đủ 8 endpoint mục 2 + auth mock `X-Role` / `X-User` + chặn role từng endpoint; chuyển trạng thái nằm ở `src/services/ticket_service.py`; `POST /tickets` chạy Planner thật; Gate 1 approve chạy query thật qua `src/services/executor.py`; RBAC theo domain ở `/plan` + 2 decision. Phần còn tạm (revise, `rows: []`, store RAM…): **mục 10 › Giới hạn hiện tại**. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
 > Phân công điều chỉnh C (22/11): engine/evidence hiện do C triển khai, B phụ trách writer và Number check.
-> UC03 mặc định đã dùng `ReconciledReportBuilder`, trả rows/thresholds/comparisons tính bằng code;
+> UC03 mặc định dùng `ReportBuilderAdapter` để chuyển evidence từ Reconciliation Engine sang writer template;
 > các mô tả `rows: []` của bản 2MVP phía trên là lịch sử. API schema giữ nguyên; giới hạn mới xem mục 10.
 
 ---
@@ -322,7 +322,7 @@ Manager ──POST /tickets──▶ Ticket
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
 | `report_id` | `string` | ✅ | B | |
-| `summary_text` | `string \| null` | ✅ (nullable) | B (writer LLM) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
+| `summary_text` | `string \| null` | ✅ (nullable) | B (writer template cho UC03) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
 | `evidence` | `EvidenceBundle` | ✅ | B | |
 
 ### `PublishedReport` (Manager đọc)
@@ -576,7 +576,7 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 | # | Giới hạn | Hành vi hiện tại | Hướng xử lý |
 |---|----------|------------------|-------------|
 | 1 | **`revise` chưa làm** | `revise` ở Gate 1 và Gate 2 → HTTP **`501`** `not_implemented`, ticket không đổi | A: Planner chạy lại → `revision + 1`, plan cũ `superseded`, quay lại Gate 1. B: Planner nhận thêm `feedback` của Analyst (`PlannerTicket` chưa có field này) |
-| 2 | **Writer / Number check chưa tích hợp** | UC03 dùng `ReconciledReportBuilder` → engine C: DuckDB left join, 2 ROAS, median/cờ và comparisons thật. Giữ `domain_results` để kiểm chứng. `summary_text = null`, `checks.number = "skipped"`; Gate 2 yêu cầu Analyst nhập `edited_summary`. Plan đơn domain giữ bảng thô qua `RawReportBuilder` | B nối `EvidenceBundle → DraftReport` và Number check qua `ReportBuilder` Protocol; không đổi API schema |
+| 2 | **Number check độc lập chưa tích hợp** | Writer template UC03 sinh `summary_text` từ evidence C, giữ nguyên precision của ROAS và `domain_results`. `checks.number = "skipped"`. Analyst vẫn phải approve Gate 2 và có thể gửi `edited_summary`. Plan đơn domain giữ bảng thô qua `RawReportBuilder` | Number check độc lập cho lời diễn giải |
 | 3 | **Chưa có field coverage / unexplained difference trong schema** | Không thêm field API tùy ý. Sales-only bị loại khỏi ROAS nhưng còn trong `domain_results`; sources của UC03 đã lấy `tables` theo template/version từ manifest | A/B/C thống nhất schema trước khi thêm quality flags nâng cao. Xem `docs/reconciliation.md` |
 | 4 | **Gate 1 chưa hash nội dung plan** | Chỉ check `revision` (+ `confirmed_variants`) | Thêm hash plan vào `PlanDecision` sau 2MVP |
 | 5 | **`est_cost.rows_scanned = 0`** | Validator tạm `DevQueryValidator` (guard SELECT-only, chưa `EXPLAIN` thật) → `too_broad` chưa xảy ra trong thực tế | Đưa validator `EXPLAIN` (đang ở `eval/postgres_plan_validator.py`) vào `src/` (C06) |

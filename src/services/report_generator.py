@@ -157,7 +157,9 @@ def _summary_lines(evidence: EvidenceBundle, periods: list[str]) -> list[str]:
         threshold = (evidence.thresholds or {}).get(period)
         if threshold and threshold.campaigns_with_spend:
             lines.append(
-                f"Trung vị Reported ROAS {threshold.reported_roas_median}, hệ số ngưỡng thấp {threshold.low_ratio}."
+                "Đánh cờ khi Reported ROAS từ trung vị "
+                f"{threshold.reported_roas_median} trở lên và Reconciled ROAS "
+                f"nhỏ hơn {threshold.low_ratio} × Reported ROAS."
             )
         campaigns = [_campaign_line(row) for row in flagged if row.period == period]
         lines.extend(campaigns or ["Không có campaign thỏa tiêu chí UC03."])
