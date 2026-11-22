@@ -16,7 +16,6 @@ langchain-anthropic>=1.7.0     # Claude series
 # Database
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.0
-duckdb>=1.1.0
 # alembic>=1.14.0
 
 # Vector Store (uncomment as needed)
