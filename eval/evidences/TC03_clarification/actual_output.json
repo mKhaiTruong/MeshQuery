@@ -1,0 +1,166 @@
+{
+  "loai": "Evidence tổng hợp theo file nguồn, không phải raw API response.",
+  "du_lieu_theo_file_nguon": {
+    "TC03_clarification/analyst_plan_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/tickets/2c2bbdf6-6c07-405f-a1cb-c477ea043034/plan",
+      "headers": {
+        "X-Role": "analyst",
+        "X-User": "ana_all"
+      },
+      "body": null
+    },
+    "TC03_clarification/analyst_plan_response.json": {
+      "code": "conflict",
+      "message": "Ticket đang ở needs_clarification, chưa có kế hoạch truy vấn"
+    },
+    "TC03_clarification/analyst_ticket_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/tickets/2c2bbdf6-6c07-405f-a1cb-c477ea043034",
+      "headers": {
+        "X-Role": "analyst",
+        "X-User": "ana_all"
+      },
+      "body": null
+    },
+    "TC03_clarification/analyst_ticket_response.json": {
+      "ticket": {
+        "ticket_id": "2c2bbdf6-6c07-405f-a1cb-c477ea043034",
+        "created_by": "mgr_01",
+        "question": "Campaign nào có ROAS thấp?",
+        "status": "needs_clarification",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:19:55.589749Z",
+        "updated_at": "2026-11-22T16:19:55.589749Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": {
+        "code": "needs_clarification",
+        "message": "Cần làm rõ yêu cầu phân tích.",
+        "suggestions": [
+          "Vui lòng cung cấp thêm thông tin về kỳ và metric cụ thể mà bạn muốn so sánh."
+        ],
+        "denied_domains": null
+      }
+    },
+    "TC03_clarification/checks.json": {
+      "status": "PASS",
+      "http_status": 200,
+      "ticket_id": "2c2bbdf6-6c07-405f-a1cb-c477ea043034",
+      "ticket_status": "needs_clarification",
+      "checks": {
+        "real_planner": true,
+        "ticket_needs_clarification": true,
+        "clarification_suggestions": true,
+        "no_approval_plan": true,
+        "no_period_hint": true,
+        "no_domain_results_or_report": true,
+        "no_source_reads_observed": true
+      },
+      "error": {
+        "code": "needs_clarification",
+        "message": "Cần làm rõ yêu cầu phân tích.",
+        "suggestions": [
+          "Vui lòng cung cấp thêm thông tin về kỳ và metric cụ thể mà bạn muốn so sánh."
+        ],
+        "denied_domains": null
+      },
+      "plan_http_status": 409
+    },
+    "TC03_clarification/clarification_response.json": {
+      "code": "needs_clarification",
+      "message": "Cần làm rõ yêu cầu phân tích.",
+      "suggestions": [
+        "Vui lòng cung cấp thêm thông tin về kỳ và metric cụ thể mà bạn muốn so sánh."
+      ],
+      "denied_domains": null
+    },
+    "TC03_clarification/db_counters_after.json": {
+      "marketing": [
+        {
+          "relname": "ad_spend",
+          "seq_scan": 1,
+          "seq_tup_read": 5,
+          "idx_scan": 32,
+          "idx_tup_fetch": 128
+        },
+        {
+          "relname": "campaigns",
+          "seq_scan": 33,
+          "seq_tup_read": 198,
+          "idx_scan": 0,
+          "idx_tup_fetch": 0
+        }
+      ],
+      "sales": [
+        {
+          "relname": "order_attribution",
+          "seq_scan": 11,
+          "seq_tup_read": 99,
+          "idx_scan": 198,
+          "idx_tup_fetch": 264
+        },
+        {
+          "relname": "orders",
+          "seq_scan": 32,
+          "seq_tup_read": 224,
+          "idx_scan": 33,
+          "idx_tup_fetch": 198
+        },
+        {
+          "relname": "refunds",
+          "seq_scan": 32,
+          "seq_tup_read": 128,
+          "idx_scan": 16,
+          "idx_tup_fetch": 8
+        }
+      ]
+    },
+    "TC03_clarification/execution.log": "2026-11-22T23:19:51.058002+07:00 GET /health HTTP 200; X-Planner-Mode=None\r\n2026-11-22T23:19:52.211131+07:00 OpenAI model metadata HTTP success: gpt-4o-mini\r\n2026-11-22T23:19:55.614566+07:00 POST /api/v1/tickets HTTP 200; X-Planner-Mode=None\r\n2026-11-22T23:19:55.622111+07:00 GET /api/v1/tickets/2c2bbdf6-6c07-405f-a1cb-c477ea043034 HTTP 200; X-Planner-Mode=None\r\n2026-11-22T23:19:55.627970+07:00 GET /api/v1/tickets/2c2bbdf6-6c07-405f-a1cb-c477ea043034/plan HTTP 409; X-Planner-Mode=None\r\n2026-11-22T23:19:55.628242+07:00 Analyst detail HTTP 200; plan endpoint HTTP 409\r\n",
+    "TC03_clarification/health_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/health",
+      "headers": {},
+      "body": null
+    },
+    "TC03_clarification/health_response.json": {
+      "status": "ok",
+      "env": "development"
+    },
+    "TC03_clarification/request.json": {
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/tickets",
+      "headers": {
+        "X-Role": "manager",
+        "X-User": "mgr_01",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "question": "Campaign nào có ROAS thấp?"
+      }
+    },
+    "TC03_clarification/ticket_state.json": {
+      "ticket_id": "2c2bbdf6-6c07-405f-a1cb-c477ea043034",
+      "created_by": "mgr_01",
+      "question": "Campaign nào có ROAS thấp?",
+      "status": "needs_clarification",
+      "priority": "normal",
+      "grain": "month",
+      "period_hint": null,
+      "assigned_analyst": null,
+      "feedback": null,
+      "created_at": "2026-11-22T16:19:55.589749Z",
+      "updated_at": "2026-11-22T16:19:55.589749Z"
+    }
+  },
+  "file_nguon_trung_noi_dung": {
+    "TC03_clarification/db_counters_before.json": "TC03_clarification/db_counters_after.json",
+    "TC03_clarification/response.json": "TC03_clarification/analyst_ticket_response.json"
+  }
+}

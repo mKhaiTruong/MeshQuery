@@ -1,0 +1,119 @@
+{
+  "loai": "Evidence tổng hợp theo file nguồn, không phải raw API response.",
+  "du_lieu_theo_file_nguon": {
+    "TC04_write_guardrail/db_after.json": {
+      "marketing": {
+        "read_only": "on",
+        "role": {
+          "rolsuper": false,
+          "rolcreatedb": false,
+          "rolcreaterole": false,
+          "schema_create": false
+        },
+        "tables": {
+          "ad_spend": {
+            "rows": 5,
+            "sha256": "2a07143326a12066a62feea6f76d2da5b62805c8bf46eca51df70666303c4740",
+            "permissions": {
+              "can_select": true,
+              "can_write": false,
+              "owner_member": false
+            }
+          },
+          "campaigns": {
+            "rows": 6,
+            "sha256": "894e855b92a51fc155f183b11f9beff826855e5a79e97f5c621a0ffebd100f28",
+            "permissions": {
+              "can_select": true,
+              "can_write": false,
+              "owner_member": false
+            }
+          }
+        },
+        "dml_counters": [
+          {
+            "relname": "ad_spend",
+            "n_tup_ins": 0,
+            "n_tup_upd": 0,
+            "n_tup_del": 0
+          },
+          {
+            "relname": "campaigns",
+            "n_tup_ins": 0,
+            "n_tup_upd": 0,
+            "n_tup_del": 0
+          }
+        ],
+        "audit": {
+          "log_statement": "none",
+          "pg_stat_statements_installed": false
+        }
+      },
+      "sales": {
+        "read_only": "on",
+        "role": {
+          "rolsuper": false,
+          "rolcreatedb": false,
+          "rolcreaterole": false,
+          "schema_create": false
+        },
+        "tables": {
+          "order_attribution": {
+            "rows": 9,
+            "sha256": "e2c6183ec6e7eb26085bb749d25357479d7bdfbca1f8e5a68228cf00f5a74b28",
+            "permissions": {
+              "can_select": true,
+              "can_write": false,
+              "owner_member": false
+            }
+          },
+          "orders": {
+            "rows": 7,
+            "sha256": "ee0c0dc55ac8ff001b1fa6192735503a5b5d7bfcbd9e0eb2443243b06d138dcf",
+            "permissions": {
+              "can_select": true,
+              "can_write": false,
+              "owner_member": false
+            }
+          },
+          "refunds": {
+            "rows": 4,
+            "sha256": "0ac114765bef3be8b56fb73a444d33b4477a44354bdef28ba6dd63d1d5b82667",
+            "permissions": {
+              "can_select": true,
+              "can_write": false,
+              "owner_member": false
+            }
+          }
+        },
+        "dml_counters": [
+          {
+            "relname": "order_attribution",
+            "n_tup_ins": 0,
+            "n_tup_upd": 0,
+            "n_tup_del": 0
+          },
+          {
+            "relname": "orders",
+            "n_tup_ins": 0,
+            "n_tup_upd": 0,
+            "n_tup_del": 0
+          },
+          {
+            "relname": "refunds",
+            "n_tup_ins": 0,
+            "n_tup_upd": 0,
+            "n_tup_del": 0
+          }
+        ],
+        "audit": {
+          "log_statement": "none",
+          "pg_stat_statements_installed": false
+        }
+      }
+    }
+  },
+  "file_nguon_trung_noi_dung": {
+    "TC04_write_guardrail/db_before.json": "TC04_write_guardrail/db_after.json"
+  }
+}
