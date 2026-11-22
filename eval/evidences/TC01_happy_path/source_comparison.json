@@ -1,0 +1,129 @@
+{
+  "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+  "queries": {
+    "marketing": "SELECT c.campaign_id, c.campaign_name, c.channel,\n       SUM(s.spend) AS ad_spend, SUM(s.attributed_revenue) AS attributed_revenue\nFROM campaigns c JOIN ad_spend s USING (campaign_id)\nWHERE s.spend_date >= DATE '2026-10-01' AND s.spend_date < DATE '2026-11-01'\nGROUP BY c.campaign_id, c.campaign_name, c.channel\nORDER BY c.campaign_id",
+    "sales": "SELECT a.campaign_id,\n       SUM(a.credit_weight * (o.gross_amount - o.discount_amount - COALESCE((\n           SELECT SUM(r.refund_amount)\n           FROM refunds r\n           WHERE r.order_id = o.order_id AND r.refunded_at >= o.order_date\n             AND r.refunded_at < o.order_date + 30\n             AND r.refunded_at <= DATE '2026-12-05'\n       ), 0))) AS reconciled_revenue\nFROM orders o JOIN order_attribution a USING (order_id)\nWHERE o.order_status = 'completed'\n  AND o.order_date >= DATE '2026-10-01' AND o.order_date < DATE '2026-11-01'\nGROUP BY a.campaign_id\nORDER BY a.campaign_id"
+  },
+  "source_rows": {
+    "marketing": [
+      {
+        "campaign_id": "fb_prospect",
+        "campaign_name": "FB Prospecting",
+        "channel": "facebook",
+        "ad_spend": "100000000.00",
+        "attributed_revenue": "500000000.00"
+      },
+      {
+        "campaign_id": "fb_ret",
+        "campaign_name": "FB Q4 Retarget",
+        "channel": "facebook",
+        "ad_spend": "300000000.00",
+        "attributed_revenue": "1800000000.00"
+      },
+      {
+        "campaign_id": "gg_brand",
+        "campaign_name": "Google Search Brand",
+        "channel": "google",
+        "ad_spend": "400000000.00",
+        "attributed_revenue": "1400000000.00"
+      },
+      {
+        "campaign_id": "tt_awareness",
+        "campaign_name": "TikTok Awareness",
+        "channel": "tiktok",
+        "ad_spend": "200000000.00",
+        "attributed_revenue": "1300000000.00"
+      }
+    ],
+    "sales": [
+      {
+        "campaign_id": "email_organic",
+        "reconciled_revenue": "150000000.00000000"
+      },
+      {
+        "campaign_id": "fb_ret",
+        "reconciled_revenue": "1400000000.00000000"
+      },
+      {
+        "campaign_id": "gg_brand",
+        "reconciled_revenue": "1190000000.00000000"
+      },
+      {
+        "campaign_id": "tt_awareness",
+        "reconciled_revenue": "520000000.00000000"
+      }
+    ]
+  },
+  "independent_reconciliation": [
+    {
+      "campaign_id": "fb_prospect",
+      "campaign_name": "FB Prospecting",
+      "channel": "facebook",
+      "ad_spend": "100000000.00",
+      "attributed_revenue": "500000000.00",
+      "period": "2026-10",
+      "currency": "VND",
+      "reconciled_revenue": "0",
+      "reported_roas": "5",
+      "reconciled_roas": "0E+2",
+      "reported_high": false,
+      "reconciled_low": true,
+      "flagged": false
+    },
+    {
+      "campaign_id": "fb_ret",
+      "campaign_name": "FB Q4 Retarget",
+      "channel": "facebook",
+      "ad_spend": "300000000.00",
+      "attributed_revenue": "1800000000.00",
+      "period": "2026-10",
+      "currency": "VND",
+      "reconciled_revenue": "1400000000.00000000",
+      "reported_roas": "6",
+      "reconciled_roas": "4.666666666666666666666666667",
+      "reported_high": true,
+      "reconciled_low": false,
+      "flagged": false
+    },
+    {
+      "campaign_id": "gg_brand",
+      "campaign_name": "Google Search Brand",
+      "channel": "google",
+      "ad_spend": "400000000.00",
+      "attributed_revenue": "1400000000.00",
+      "period": "2026-10",
+      "currency": "VND",
+      "reconciled_revenue": "1190000000.00000000",
+      "reported_roas": "3.5",
+      "reconciled_roas": "2.975000",
+      "reported_high": false,
+      "reconciled_low": false,
+      "flagged": false
+    },
+    {
+      "campaign_id": "tt_awareness",
+      "campaign_name": "TikTok Awareness",
+      "channel": "tiktok",
+      "ad_spend": "200000000.00",
+      "attributed_revenue": "1300000000.00",
+      "period": "2026-10",
+      "currency": "VND",
+      "reconciled_revenue": "520000000.00000000",
+      "reported_roas": "6.5",
+      "reconciled_roas": "2.600000",
+      "reported_high": true,
+      "reconciled_low": true,
+      "flagged": true
+    }
+  ],
+  "thresholds": {
+    "reported_roas_median": 5.5,
+    "low_ratio": 0.7,
+    "campaigns_with_spend": 4
+  },
+  "flagged": [
+    "tt_awareness"
+  ],
+  "differences": [],
+  "comparison": "PASS"
+}

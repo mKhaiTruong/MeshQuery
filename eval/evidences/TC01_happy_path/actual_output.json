@@ -1,0 +1,1160 @@
+{
+  "loai": "Evidence tổng hợp theo file nguồn, không phải raw API response.",
+  "du_lieu_theo_file_nguon": {
+    "TC01_happy_path/rerun_01/after_gate1_proxy_response.json": {
+      "ticket": {
+        "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_report_review",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:09:30.648841Z",
+        "updated_at": "2026-11-22T16:10:42.275975Z"
+      },
+      "plan": {
+        "status": "approved",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reported_roas",
+          "reconciled_roas"
+        ],
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-10-01",
+          "period_end": "2026-11-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "attribution": "linear",
+          "low_ratio": 0.7,
+          "currency": "VND"
+        },
+        "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          }
+        ]
+      },
+      "draft_report": {
+        "report_id": "rp_6f8a6021700b",
+        "summary_text": "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.\n- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.",
+        "evidence": {
+          "plan_revision": 1,
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  "100000000.00",
+                  "500000000.00"
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  "300000000.00",
+                  "1800000000.00"
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  "400000000.00",
+                  "1400000000.00"
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  "200000000.00",
+                  "1300000000.00"
+                ]
+              ],
+              "elapsed_ms": 53
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "email_organic",
+                  "150000000.00000000"
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  "1400000000.00000000"
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  "1190000000.00000000"
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  "520000000.00000000"
+                ]
+              ],
+              "elapsed_ms": 46
+            }
+          ],
+          "rows": [
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 100000000.0,
+              "attributed_revenue": 500000000.0,
+              "reconciled_revenue": 0.0,
+              "reported_roas": 5.0,
+              "reconciled_roas": 0.0,
+              "reported_high": false,
+              "reconciled_low": true,
+              "flagged": false,
+              "currency": "VND"
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 300000000.0,
+              "attributed_revenue": 1800000000.0,
+              "reconciled_revenue": 1400000000.0,
+              "reported_roas": 6.0,
+              "reconciled_roas": 4.666666666666667,
+              "reported_high": true,
+              "reconciled_low": false,
+              "flagged": false,
+              "currency": "VND"
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 400000000.0,
+              "attributed_revenue": 1400000000.0,
+              "reconciled_revenue": 1190000000.0,
+              "reported_roas": 3.5,
+              "reconciled_roas": 2.975,
+              "reported_high": false,
+              "reconciled_low": false,
+              "flagged": false,
+              "currency": "VND"
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 200000000.0,
+              "attributed_revenue": 1300000000.0,
+              "reconciled_revenue": 520000000.0,
+              "reported_roas": 6.5,
+              "reconciled_roas": 2.6,
+              "reported_high": true,
+              "reconciled_low": true,
+              "flagged": true,
+              "currency": "VND"
+            }
+          ],
+          "comparisons": null,
+          "thresholds": {
+            "2026-10": {
+              "reported_roas_median": 5.5,
+              "low_ratio": 0.7,
+              "campaigns_with_spend": 4
+            }
+          },
+          "checks": {
+            "grain": "pass",
+            "number": "skipped"
+          }
+        }
+      },
+      "published_report": null,
+      "error": null
+    },
+    "TC01_happy_path/rerun_01/after_gate1_requests.json": [
+      {
+        "url": "http://127.0.0.1:8000/api/v1/tickets/b461519c-5076-4875-aac0-860ce550844c",
+        "method": "GET",
+        "headers": {
+          "X-Role": "analyst",
+          "X-User": "ana_all"
+        }
+      },
+      {
+        "url": "http://127.0.0.1:3000/api/v1/tickets/b461519c-5076-4875-aac0-860ce550844c",
+        "method": "GET",
+        "demo_user": "ana_all"
+      }
+    ],
+    "TC01_happy_path/rerun_01/analyst_after_gate2_response.json": {
+      "ticket": {
+        "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "published",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:09:30.648841Z",
+        "updated_at": "2026-11-22T16:13:10.270080Z"
+      },
+      "plan": {
+        "status": "approved",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reported_roas",
+          "reconciled_roas"
+        ],
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-10-01",
+          "period_end": "2026-11-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "attribution": "linear",
+          "low_ratio": 0.7,
+          "currency": "VND"
+        },
+        "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          }
+        ]
+      },
+      "draft_report": null,
+      "published_report": {
+        "report_id": "rp_6f8a6021700b",
+        "summary_text": "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.\n- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.",
+        "rows": [
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_prospect",
+            "campaign_name": "FB Prospecting",
+            "channel": "facebook",
+            "ad_spend": 100000000.0,
+            "attributed_revenue": 500000000.0,
+            "reconciled_revenue": 0.0,
+            "reported_roas": 5.0,
+            "reconciled_roas": 0.0,
+            "reported_high": false,
+            "reconciled_low": true,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_ret",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "ad_spend": 300000000.0,
+            "attributed_revenue": 1800000000.0,
+            "reconciled_revenue": 1400000000.0,
+            "reported_roas": 6.0,
+            "reconciled_roas": 4.666666666666667,
+            "reported_high": true,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "gg_brand",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "ad_spend": 400000000.0,
+            "attributed_revenue": 1400000000.0,
+            "reconciled_revenue": 1190000000.0,
+            "reported_roas": 3.5,
+            "reconciled_roas": 2.975,
+            "reported_high": false,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "tt_awareness",
+            "campaign_name": "TikTok Awareness",
+            "channel": "tiktok",
+            "ad_spend": 200000000.0,
+            "attributed_revenue": 1300000000.0,
+            "reconciled_revenue": 520000000.0,
+            "reported_roas": 6.5,
+            "reconciled_roas": 2.6,
+            "reported_high": true,
+            "reconciled_low": true,
+            "flagged": true,
+            "currency": "VND"
+          }
+        ],
+        "comparisons": null,
+        "thresholds": {
+          "2026-10": {
+            "reported_roas_median": 5.5,
+            "low_ratio": 0.7,
+            "campaigns_with_spend": 4
+          }
+        },
+        "sources": [
+          {
+            "domain": "marketing",
+            "tables": [
+              "campaigns",
+              "ad_spend"
+            ],
+            "metric_definition": "Reported ROAS = attributed_revenue / spend (doanh thu do nền tảng ads tự báo)",
+            "template_id": "mkt_spend_by_campaign"
+          },
+          {
+            "domain": "sales",
+            "tables": [
+              "orders",
+              "refunds",
+              "order_attribution"
+            ],
+            "metric_definition": "Reconciled ROAS = Net Sales × credit_weight / spend; Net Sales = gross − discount − refund (≤ 30 ngày, ≤ as_of_date), attribution Linear",
+            "template_id": "sales_net_sales_by_campaign_linear"
+          }
+        ],
+        "approved_by": "ana_all",
+        "published_at": "2026-11-22T16:13:10.270080Z"
+      },
+      "error": null
+    },
+    "TC01_happy_path/rerun_01/backend_process.json": {
+      "pid": 71348,
+      "start": "2026-11-22T22:35:32.0719750+07:00",
+      "parent_pid": 12376,
+      "listener_count": 1,
+      "uvicorn": true,
+      "reload": true,
+      "workers_option": "",
+      "child_count": 1
+    },
+    "TC01_happy_path/rerun_01/backend_process_after_gate2.json": {
+      "start": "2026-11-22T22:35:32.0719750+07:00",
+      "listener": 71348,
+      "children": [
+        {
+          "ProcessId": 74204,
+          "CreationDate": "2026-11-22T22:58:27.294134+07:00"
+        }
+      ]
+    },
+    "TC01_happy_path/rerun_01/direct_ticket_response.json": {
+      "ticket": {
+        "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_plan_approval",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:09:30.648841Z",
+        "updated_at": "2026-11-22T16:09:30.648841Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    },
+    "TC01_happy_path/rerun_01/docker_readiness.txt": "NAME                   IMAGE         COMMAND                  SERVICE        CREATED        STATUS                    PORTS\r\np-168-marketing_db-1   postgres:16   \"docker-entrypoint.s…\"   marketing_db   32 hours ago   Up 41 minutes (healthy)   127.0.0.1:5433->5432/tcp\r\np-168-sales_db-1       postgres:16   \"docker-entrypoint.s…\"   sales_db       32 hours ago   Up 41 minutes (healthy)   127.0.0.1:5434->5432/tcp\r\n",
+    "TC01_happy_path/rerun_01/domain_results.json": [
+      {
+        "query_id": "q_mkt_1",
+        "domain": "marketing",
+        "status": "ok",
+        "columns": [
+          "period",
+          "campaign_id",
+          "campaign_name",
+          "channel",
+          "ad_spend",
+          "attributed_revenue"
+        ],
+        "rows": [
+          [
+            "2026-10",
+            "fb_prospect",
+            "FB Prospecting",
+            "facebook",
+            "100000000.00",
+            "500000000.00"
+          ],
+          [
+            "2026-10",
+            "fb_ret",
+            "FB Q4 Retarget",
+            "facebook",
+            "300000000.00",
+            "1800000000.00"
+          ],
+          [
+            "2026-10",
+            "gg_brand",
+            "Google Search Brand",
+            "google",
+            "400000000.00",
+            "1400000000.00"
+          ],
+          [
+            "2026-10",
+            "tt_awareness",
+            "TikTok Awareness",
+            "tiktok",
+            "200000000.00",
+            "1300000000.00"
+          ]
+        ],
+        "elapsed_ms": 53
+      },
+      {
+        "query_id": "q_sales_1",
+        "domain": "sales",
+        "status": "ok",
+        "columns": [
+          "period",
+          "campaign_id",
+          "reconciled_revenue"
+        ],
+        "rows": [
+          [
+            "2026-10",
+            "email_organic",
+            "150000000.00000000"
+          ],
+          [
+            "2026-10",
+            "fb_ret",
+            "1400000000.00000000"
+          ],
+          [
+            "2026-10",
+            "gg_brand",
+            "1190000000.00000000"
+          ],
+          [
+            "2026-10",
+            "tt_awareness",
+            "520000000.00000000"
+          ]
+        ],
+        "elapsed_ms": 46
+      }
+    ],
+    "TC01_happy_path/rerun_01/draft_report.json": {
+      "report_id": "rp_6f8a6021700b",
+      "summary_text": "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.\n- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.",
+      "evidence": {
+        "plan_revision": 1,
+        "domain_results": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "status": "ok",
+            "columns": [
+              "period",
+              "campaign_id",
+              "campaign_name",
+              "channel",
+              "ad_spend",
+              "attributed_revenue"
+            ],
+            "rows": [
+              [
+                "2026-10",
+                "fb_prospect",
+                "FB Prospecting",
+                "facebook",
+                "100000000.00",
+                "500000000.00"
+              ],
+              [
+                "2026-10",
+                "fb_ret",
+                "FB Q4 Retarget",
+                "facebook",
+                "300000000.00",
+                "1800000000.00"
+              ],
+              [
+                "2026-10",
+                "gg_brand",
+                "Google Search Brand",
+                "google",
+                "400000000.00",
+                "1400000000.00"
+              ],
+              [
+                "2026-10",
+                "tt_awareness",
+                "TikTok Awareness",
+                "tiktok",
+                "200000000.00",
+                "1300000000.00"
+              ]
+            ],
+            "elapsed_ms": 53
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "status": "ok",
+            "columns": [
+              "period",
+              "campaign_id",
+              "reconciled_revenue"
+            ],
+            "rows": [
+              [
+                "2026-10",
+                "email_organic",
+                "150000000.00000000"
+              ],
+              [
+                "2026-10",
+                "fb_ret",
+                "1400000000.00000000"
+              ],
+              [
+                "2026-10",
+                "gg_brand",
+                "1190000000.00000000"
+              ],
+              [
+                "2026-10",
+                "tt_awareness",
+                "520000000.00000000"
+              ]
+            ],
+            "elapsed_ms": 46
+          }
+        ],
+        "rows": [
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_prospect",
+            "campaign_name": "FB Prospecting",
+            "channel": "facebook",
+            "ad_spend": 100000000.0,
+            "attributed_revenue": 500000000.0,
+            "reconciled_revenue": 0.0,
+            "reported_roas": 5.0,
+            "reconciled_roas": 0.0,
+            "reported_high": false,
+            "reconciled_low": true,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_ret",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "ad_spend": 300000000.0,
+            "attributed_revenue": 1800000000.0,
+            "reconciled_revenue": 1400000000.0,
+            "reported_roas": 6.0,
+            "reconciled_roas": 4.666666666666667,
+            "reported_high": true,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "gg_brand",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "ad_spend": 400000000.0,
+            "attributed_revenue": 1400000000.0,
+            "reconciled_revenue": 1190000000.0,
+            "reported_roas": 3.5,
+            "reconciled_roas": 2.975,
+            "reported_high": false,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "tt_awareness",
+            "campaign_name": "TikTok Awareness",
+            "channel": "tiktok",
+            "ad_spend": 200000000.0,
+            "attributed_revenue": 1300000000.0,
+            "reconciled_revenue": 520000000.0,
+            "reported_roas": 6.5,
+            "reconciled_roas": 2.6,
+            "reported_high": true,
+            "reconciled_low": true,
+            "flagged": true,
+            "currency": "VND"
+          }
+        ],
+        "comparisons": null,
+        "thresholds": {
+          "2026-10": {
+            "reported_roas_median": 5.5,
+            "low_ratio": 0.7,
+            "campaigns_with_spend": 4
+          }
+        },
+        "checks": {
+          "grain": "pass",
+          "number": "skipped"
+        }
+      }
+    },
+    "TC01_happy_path/rerun_01/execution.log": "8000/health HTTP 200 {\"status\":\"ok\",\"env\":\"development\"}\r\n3000/api/health HTTP 200 {\"status\":\"ok\",\"env\":\"development\"}\r\nchild=74204 start=2026-11-22T22:58:27.2941340+07:00 spawn=True\r\nPreflight: Direct API and Manager BFF returned HTTP 200 and identical ticket lists; no stub header.\r\n2026-11-22T23:09:30.6645673+07:00 POST Manager BFF HTTP 200 id=b461519c-5076-4875-aac0-860ce550844c status=awaiting_plan_approval\r\nDirect HTTP 200; BFF HTTP 200; bodies match: True\r\nPlan HTTP 200 revision=1 domains=marketing,sales status=awaiting_approval\r\n2026-11-22T23:11:54.3093513+07:00 Gate 1 follow-up: direct HTTP 200, proxy HTTP 200, identical=True, ticket=awaiting_report_review, plan=approved, revision=1\r\nGate 1 process baseline: listener=71348 child=74204 start=2026-11-22T22:58:27.2941340+07:00\r\nPASS [] flagged: ['tt_awareness']\r\n2026-11-22T23:14:22.5032541+07:00 Manager direct GET HTTP 200 listener=71348 child=74204\r\nProxy HTTP 200 identical=True; Analyst HTTP 200 plan=approved revision=1; ticket=published report=rp_6f8a6021700b\r\n2026-11-22T23:15:40.9698348+07:00 Manager UI verified on same ticket; screenshot saved; published draft/source checks PASS.\r\n",
+    "TC01_happy_path/rerun_01/manager_published_proxy_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/tickets/b461519c-5076-4875-aac0-860ce550844c",
+      "status": 200,
+      "demo_user": "mgr_01"
+    },
+    "TC01_happy_path/rerun_01/manager_published_proxy_response.json": {
+      "ticket": {
+        "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "published",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:09:30.648841Z",
+        "updated_at": "2026-11-22T16:13:10.270080Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": {
+        "report_id": "rp_6f8a6021700b",
+        "summary_text": "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.\n- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.",
+        "rows": [
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_prospect",
+            "campaign_name": "FB Prospecting",
+            "channel": "facebook",
+            "ad_spend": 100000000.0,
+            "attributed_revenue": 500000000.0,
+            "reconciled_revenue": 0.0,
+            "reported_roas": 5.0,
+            "reconciled_roas": 0.0,
+            "reported_high": false,
+            "reconciled_low": true,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "fb_ret",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "ad_spend": 300000000.0,
+            "attributed_revenue": 1800000000.0,
+            "reconciled_revenue": 1400000000.0,
+            "reported_roas": 6.0,
+            "reconciled_roas": 4.666666666666667,
+            "reported_high": true,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "gg_brand",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "ad_spend": 400000000.0,
+            "attributed_revenue": 1400000000.0,
+            "reconciled_revenue": 1190000000.0,
+            "reported_roas": 3.5,
+            "reconciled_roas": 2.975,
+            "reported_high": false,
+            "reconciled_low": false,
+            "flagged": false,
+            "currency": "VND"
+          },
+          {
+            "period": "2026-10",
+            "campaign_id": "tt_awareness",
+            "campaign_name": "TikTok Awareness",
+            "channel": "tiktok",
+            "ad_spend": 200000000.0,
+            "attributed_revenue": 1300000000.0,
+            "reconciled_revenue": 520000000.0,
+            "reported_roas": 6.5,
+            "reconciled_roas": 2.6,
+            "reported_high": true,
+            "reconciled_low": true,
+            "flagged": true,
+            "currency": "VND"
+          }
+        ],
+        "comparisons": null,
+        "thresholds": {
+          "2026-10": {
+            "reported_roas_median": 5.5,
+            "low_ratio": 0.7,
+            "campaigns_with_spend": 4
+          }
+        },
+        "sources": [
+          {
+            "domain": "marketing",
+            "tables": [
+              "campaigns",
+              "ad_spend"
+            ],
+            "metric_definition": "Reported ROAS = attributed_revenue / spend (doanh thu do nền tảng ads tự báo)",
+            "template_id": "mkt_spend_by_campaign"
+          },
+          {
+            "domain": "sales",
+            "tables": [
+              "orders",
+              "refunds",
+              "order_attribution"
+            ],
+            "metric_definition": "Reconciled ROAS = Net Sales × credit_weight / spend; Net Sales = gross − discount − refund (≤ 30 ngày, ≤ as_of_date), attribution Linear",
+            "template_id": "sales_net_sales_by_campaign_linear"
+          }
+        ],
+        "approved_by": "ana_all",
+        "published_at": "2026-11-22T16:13:10.270080Z"
+      },
+      "error": null
+    },
+    "TC01_happy_path/rerun_01/manager_published_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/tickets/b461519c-5076-4875-aac0-860ce550844c",
+      "status": 200,
+      "headers": {
+        "X-Role": "manager",
+        "X-User": "mgr_01"
+      }
+    },
+    "TC01_happy_path/rerun_01/published_comparison.json": {
+      "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+      "report_id": "rp_6f8a6021700b",
+      "approved_by": "ana_all",
+      "published_at": "2026-11-22T16:13:10.270080Z",
+      "checks": {
+        "same_ticket_published": true,
+        "plan_approved_revision_1": true,
+        "manager_direct_proxy_equal": true,
+        "manager_report_visible": true,
+        "same_draft_id": true,
+        "gate_2_approver": true,
+        "draft_content_equal": true,
+        "source_comparison_equal": true,
+        "tt_awareness_values": true,
+        "sole_flagged_campaign": true
+      },
+      "source_differences": [],
+      "campaign": {
+        "period": "2026-10",
+        "campaign_id": "tt_awareness",
+        "campaign_name": "TikTok Awareness",
+        "channel": "tiktok",
+        "ad_spend": 200000000.0,
+        "attributed_revenue": 1300000000.0,
+        "reconciled_revenue": 520000000.0,
+        "reported_roas": 6.5,
+        "reconciled_roas": 2.6,
+        "reported_high": true,
+        "reconciled_low": true,
+        "flagged": true,
+        "currency": "VND"
+      }
+    },
+    "TC01_happy_path/rerun_01/published_report.json": {
+      "report_id": "rp_6f8a6021700b",
+      "summary_text": "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS.\n- TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.",
+      "rows": [
+        {
+          "period": "2026-10",
+          "campaign_id": "fb_prospect",
+          "campaign_name": "FB Prospecting",
+          "channel": "facebook",
+          "ad_spend": 100000000.0,
+          "attributed_revenue": 500000000.0,
+          "reconciled_revenue": 0.0,
+          "reported_roas": 5.0,
+          "reconciled_roas": 0.0,
+          "reported_high": false,
+          "reconciled_low": true,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "fb_ret",
+          "campaign_name": "FB Q4 Retarget",
+          "channel": "facebook",
+          "ad_spend": 300000000.0,
+          "attributed_revenue": 1800000000.0,
+          "reconciled_revenue": 1400000000.0,
+          "reported_roas": 6.0,
+          "reconciled_roas": 4.666666666666667,
+          "reported_high": true,
+          "reconciled_low": false,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "gg_brand",
+          "campaign_name": "Google Search Brand",
+          "channel": "google",
+          "ad_spend": 400000000.0,
+          "attributed_revenue": 1400000000.0,
+          "reconciled_revenue": 1190000000.0,
+          "reported_roas": 3.5,
+          "reconciled_roas": 2.975,
+          "reported_high": false,
+          "reconciled_low": false,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "tt_awareness",
+          "campaign_name": "TikTok Awareness",
+          "channel": "tiktok",
+          "ad_spend": 200000000.0,
+          "attributed_revenue": 1300000000.0,
+          "reconciled_revenue": 520000000.0,
+          "reported_roas": 6.5,
+          "reconciled_roas": 2.6,
+          "reported_high": true,
+          "reconciled_low": true,
+          "flagged": true,
+          "currency": "VND"
+        }
+      ],
+      "comparisons": null,
+      "thresholds": {
+        "2026-10": {
+          "reported_roas_median": 5.5,
+          "low_ratio": 0.7,
+          "campaigns_with_spend": 4
+        }
+      },
+      "sources": [
+        {
+          "domain": "marketing",
+          "tables": [
+            "campaigns",
+            "ad_spend"
+          ],
+          "metric_definition": "Reported ROAS = attributed_revenue / spend (doanh thu do nền tảng ads tự báo)",
+          "template_id": "mkt_spend_by_campaign"
+        },
+        {
+          "domain": "sales",
+          "tables": [
+            "orders",
+            "refunds",
+            "order_attribution"
+          ],
+          "metric_definition": "Reconciled ROAS = Net Sales × credit_weight / spend; Net Sales = gross − discount − refund (≤ 30 ngày, ≤ as_of_date), attribution Linear",
+          "template_id": "sales_net_sales_by_campaign_linear"
+        }
+      ],
+      "approved_by": "ana_all",
+      "published_at": "2026-11-22T16:13:10.27008Z"
+    },
+    "TC01_happy_path/rerun_01/published_ticket_state.json": {
+      "ticket_id": "b461519c-5076-4875-aac0-860ce550844c",
+      "created_by": "mgr_01",
+      "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+      "status": "published",
+      "priority": "normal",
+      "grain": "month",
+      "period_hint": null,
+      "assigned_analyst": null,
+      "feedback": null,
+      "created_at": "2026-11-22T16:09:30.648841Z",
+      "updated_at": "2026-11-22T16:13:10.27008Z"
+    },
+    "TC01_happy_path/rerun_01/reconciliation.json": {
+      "plan_revision": 1,
+      "rows": [
+        {
+          "period": "2026-10",
+          "campaign_id": "fb_prospect",
+          "campaign_name": "FB Prospecting",
+          "channel": "facebook",
+          "ad_spend": 100000000.0,
+          "attributed_revenue": 500000000.0,
+          "reconciled_revenue": 0.0,
+          "reported_roas": 5.0,
+          "reconciled_roas": 0.0,
+          "reported_high": false,
+          "reconciled_low": true,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "fb_ret",
+          "campaign_name": "FB Q4 Retarget",
+          "channel": "facebook",
+          "ad_spend": 300000000.0,
+          "attributed_revenue": 1800000000.0,
+          "reconciled_revenue": 1400000000.0,
+          "reported_roas": 6.0,
+          "reconciled_roas": 4.666666666666667,
+          "reported_high": true,
+          "reconciled_low": false,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "gg_brand",
+          "campaign_name": "Google Search Brand",
+          "channel": "google",
+          "ad_spend": 400000000.0,
+          "attributed_revenue": 1400000000.0,
+          "reconciled_revenue": 1190000000.0,
+          "reported_roas": 3.5,
+          "reconciled_roas": 2.975,
+          "reported_high": false,
+          "reconciled_low": false,
+          "flagged": false,
+          "currency": "VND"
+        },
+        {
+          "period": "2026-10",
+          "campaign_id": "tt_awareness",
+          "campaign_name": "TikTok Awareness",
+          "channel": "tiktok",
+          "ad_spend": 200000000.0,
+          "attributed_revenue": 1300000000.0,
+          "reconciled_revenue": 520000000.0,
+          "reported_roas": 6.5,
+          "reconciled_roas": 2.6,
+          "reported_high": true,
+          "reconciled_low": true,
+          "flagged": true,
+          "currency": "VND"
+        }
+      ],
+      "comparisons": null,
+      "thresholds": {
+        "2026-10": {
+          "reported_roas_median": 5.5,
+          "low_ratio": 0.7,
+          "campaigns_with_spend": 4
+        }
+      },
+      "checks": {
+        "grain": "pass",
+        "number": "skipped"
+      }
+    }
+  },
+  "file_nguon_trung_noi_dung": {
+    "TC01_happy_path/rerun_01/after_gate1_response.json": "TC01_happy_path/rerun_01/after_gate1_proxy_response.json",
+    "TC01_happy_path/rerun_01/manager_published_response.json": "TC01_happy_path/rerun_01/manager_published_proxy_response.json",
+    "TC01_happy_path/rerun_01/proxy_ticket_response.json": "TC01_happy_path/rerun_01/direct_ticket_response.json",
+    "TC01_happy_path/rerun_01/response.json": "TC01_happy_path/rerun_01/direct_ticket_response.json"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "demo_user": "mgr_01",
+  "body": {
+    "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?"
+  },
+  "method": "POST",
+  "url": "http://127.0.0.1:3000/api/v1/tickets"
+}
