@@ -32,8 +32,20 @@ export function formatInt(n: number | null | undefined): string {
 }
 
 /** Số bất kỳ trong bảng thô */
+/**
+ * Postgres NUMERIC về qua JSON dạng chuỗi thập phân ("1400000000.00000000").
+ * Chỉ nhận chuỗi có dấu chấm thập phân để không đổi nhầm ID / kỳ ("2026-10", "12345").
+ */
+const DECIMAL_STRING = /^-?\d+\.\d+$/;
+export function cellNumber(v: unknown): number | null {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && DECIMAL_STRING.test(v)) return Number(v);
+  return null;
+}
+
 export function formatCell(v: unknown): string {
-  if (typeof v === "number") return Math.abs(v) >= 1000 ? nfInt.format(v) : nf1.format(v);
+  const n = cellNumber(v);
+  if (n !== null) return Math.abs(n) >= 1000 ? nfInt.format(n) : nf1.format(n);
   if (v === null || v === undefined) return "—";
   return String(v);
 }

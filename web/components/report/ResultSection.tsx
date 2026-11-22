@@ -1,18 +1,25 @@
 "use client";
 import { useState } from "react";
+import { Scale } from "lucide-react";
 import type { Comparison, EvidenceRow, Threshold } from "@/lib/contract";
 import { groupByPeriod } from "@/lib/evidence";
+import { EmptyState } from "@/components/ui";
 import { ComparisonTable, RoasTable, TableTitle, ThresholdSentence } from "./RoasTable";
 
-/** Bảng ROAS theo từng kỳ + câu ngưỡng + so sánh kỳ. Dùng chung A2 và M2. */
+/**
+ * Bảng ROAS theo từng kỳ + câu ngưỡng + so sánh kỳ. Dùng chung A2 và M2.
+ * `rows: []` (backend chưa có bước đối soát — contract mục 10 #2) → empty state, không vẽ số giả.
+ */
 export function ResultSection({
   rows,
   thresholds,
   comparisons,
+  emptyHint,
 }: {
   rows: EvidenceRow[];
   thresholds?: Record<string, Threshold>;
   comparisons?: Comparison[];
+  emptyHint?: string;
 }) {
   const groups = groupByPeriod(rows);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
@@ -36,7 +43,11 @@ export function ResultSection({
           {thresholds?.[period] && <ThresholdSentence t={thresholds[period]} />}
         </div>
       ))}
-      {groups.length === 0 && <p className="text-sm text-fg-muted">Không có dòng kết quả.</p>}
+      {groups.length === 0 && (
+        <EmptyState icon={<Scale className="size-8" />} title="Chưa có số đối soát ROAS">
+          {emptyHint ?? "Bước đối soát Marketing ↔ Sales chưa chạy cho báo cáo này, nên chưa có Reported / Reconciled ROAS."}
+        </EmptyState>
+      )}
       {comparisons && comparisons.length > 0 && <ComparisonTable items={comparisons} rows={rows} />}
     </div>
   );

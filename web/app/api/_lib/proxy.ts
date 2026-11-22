@@ -1,9 +1,13 @@
 import type { NextRequest } from "next/server";
 import users from "@/lib/mock/data/users.json";
 
-/** BFF: gắn X-Role / X-User từ cookie demo_user, giữ nguyên mã HTTP + body. */
+/**
+ * BFF: gắn X-Role / X-User theo user demo, giữ nguyên mã HTTP + body.
+ * Ưu tiên header `x-demo-user` (user của từng tab), cookie `demo_user` chỉ là dự phòng.
+ * Auth MOCK của demo (contract mục 1 #11) — không phải cơ chế bảo mật.
+ */
 export async function proxy(req: NextRequest, path: string) {
-  const id = req.cookies.get("demo_user")?.value;
+  const id = req.headers.get("x-demo-user") ?? req.cookies.get("demo_user")?.value;
   const user = users.find((u) => u.id === id);
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (user) {

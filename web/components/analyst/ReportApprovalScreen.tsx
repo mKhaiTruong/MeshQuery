@@ -5,11 +5,11 @@ import type { ApiError, CheckResult, DomainResult, ReportDecision, TicketView } 
 import { usePlan } from "@/hooks/tickets";
 import { useReloadTicket, useReportDecision } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { ApiRequestError } from "@/lib/api-error";
+import { ApiRequestError, notImplementedMessage } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
 import { toast } from "@/lib/toast";
 import { canApproveReport } from "@/lib/ticket-selectors";
-import { formatCell } from "@/lib/format";
+import { cellNumber, formatCell } from "@/lib/format";
 import { domainLabel } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { Banner, Button, Collapsible, SectionTitle, Skeleton, Textarea } from "@/components/ui";
@@ -80,6 +80,7 @@ function ReportBody({ view }: { view: TicketView }) {
           return setForbidden(e.body);
         }
         if (e.status === 409) return setStale(true);
+        if (e.status === 501) return toast(notImplementedMessage(e), "info");
         toast(e.message, "danger");
       },
     });
@@ -120,7 +121,12 @@ function ReportBody({ view }: { view: TicketView }) {
         <div>
           {original === null && (
             <div className="mb-2">
-              <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
+              {ev.checks.number === "fail" ? (
+                <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
+              ) : (
+                // summary_text = null khi backend chưa nối bước viết lời (Number check "skipped").
+                <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng số bên dưới trước khi gửi Manager." />
+              )}
             </div>
           )}
           <SectionTitle
@@ -139,7 +145,12 @@ function ReportBody({ view }: { view: TicketView }) {
           <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>
         </div>
 
-        <ResultSection rows={ev.rows} thresholds={ev.thresholds} comparisons={ev.comparisons} />
+        <ResultSection
+          rows={ev.rows}
+          thresholds={ev.thresholds}
+          comparisons={ev.comparisons}
+          emptyHint="Bước đối soát Marketing ↔ Sales chưa chạy, nên chưa có Reported / Reconciled ROAS. Kết quả thật của từng domain nằm ở bảng thô bên dưới."
+        />
 
         <div className="space-y-3 border-t border-divider pt-4">
           {ev.domain_results.map((d) => (
@@ -219,7 +230,7 @@ function RawResult({ r }: { r: DomainResult }) {
             {r.rows.map((row, i) => (
               <tr key={i} className="border-t border-divider">
                 {row.map((v, j) => (
-                  <td key={j} className={cn("px-3 py-1.5 tabular-nums", typeof v === "number" && "text-right")}>
+                  <td key={j} className={cn("px-3 py-1.5 tabular-nums", cellNumber(v) !== null && "text-right")}>
                     {formatCell(v)}
                   </td>
                 ))}
