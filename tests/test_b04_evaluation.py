@@ -3,6 +3,7 @@
 import json
 from itertools import groupby
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -12,6 +13,9 @@ from langchain_core.messages import AIMessage
 from src.agents.plan_builder import QueryValidator, build_query_plan
 from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
 from src.agents.query_registry import Domain
+from src.models.schemas import PlanDecision, TicketCreate
+from src.services.db_connectors import ConnectorRegistry
+from src.services.ticket_service import LlmPlanner, TicketConflictError, TicketService
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = yaml.safe_load((ROOT / "golden/b04_uc03_evaluation_cases.yaml").read_text(encoding="utf-8"))["cases"]
@@ -43,10 +47,13 @@ def _mock_response(case_id):
     return {**UC03_OUTPUT, "filters": {"channels": ["facebook"]} if case_id == "B04_02" else {}}
 
 
-async def _analyze(case):
+def _provider(case):
     response = AIMessage(content=json.dumps(_mock_response(case["id"])))
-    provider = Mock(ainvoke=AsyncMock(return_value=response))
-    return (await analyze_ticket(PlannerTicket.model_validate(case["ticket"]), llm=provider)).analysis
+    return Mock(ainvoke=AsyncMock(return_value=response))
+
+
+async def _analyze(case):
+    return (await analyze_ticket(PlannerTicket.model_validate(case["ticket"]), llm=_provider(case))).analysis
 
 
 def _assert_matching(actual, expected):
@@ -69,13 +76,16 @@ async def test_planner_plan(case):
         return
 
     result = build_query_plan(analysis, validator=validator, max_rows_scanned=100)
-    _assert_matching({
-        "planner_status": analysis.status,
-        "intent": analysis.intent,
-        "suggestions_nonempty": bool(analysis.suggestions),
-        "plan_created": result.plan is not None,
-        "controlled_error_or_clarification": analysis.status == "needs_clarification" and result.error is not None,
-    }, expected)
+    _assert_matching(
+        {
+            "planner_status": analysis.status,
+            "intent": analysis.intent,
+            "suggestions_nonempty": bool(analysis.suggestions),
+            "plan_created": result.plan is not None,
+            "controlled_error_or_clarification": analysis.status == "needs_clarification" and result.error is not None,
+        },
+        expected,
+    )
     if result.plan is None:
         assert expected.get("query_plan", None) is None
         assert analysis.status != "ready"
@@ -87,14 +97,17 @@ async def test_planner_plan(case):
     assert "query_plan" not in expected
     plan = result.plan
     params = plan.params.model_dump(mode="json")
-    _assert_matching({
-        "plan_status": plan.status,
-        "domains": plan.domains,
-        "query_count": len(plan.queries),
-        "channels": params["channels"],
-        "low_ratio": params["low_ratio"],
-        **{field: params[field] for field in PERIOD_FIELDS},
-    }, expected)
+    _assert_matching(
+        {
+            "plan_status": plan.status,
+            "domains": plan.domains,
+            "query_count": len(plan.queries),
+            "channels": params["channels"],
+            "low_ratio": params["low_ratio"],
+            **{field: params[field] for field in PERIOD_FIELDS},
+        },
+        expected,
+    )
     kind = expected.get("all_query_kind", expected.get("query_kind"))
     if kind is not None:
         assert {query.kind for query in plan.queries} == {kind}
@@ -144,10 +157,13 @@ def test_golden_sql(case, golden_report):
     assert golden_report["linear_attribution_issues"] == []
     actual = next(row for row in golden_report["cases"] if row["id"] == case["sql_golden_ref"])
     assert actual["passed"], actual
-    _assert_matching({
-        "marketing_campaign_ids": [row["campaign_id"] for row in actual["actual_by_domain"]["marketing"]],
-        "unmatched_sales_campaign_ids": [row["campaign_id"] for row in actual["unmatched_sales"]],
-    }, case["expected"])
+    _assert_matching(
+        {
+            "marketing_campaign_ids": [row["campaign_id"] for row in actual["actual_by_domain"]["marketing"]],
+            "unmatched_sales_campaign_ids": [row["campaign_id"] for row in actual["unmatched_sales"]],
+        },
+        case["expected"],
+    )
 
 
 @pytest.mark.parametrize("case", _cases_for("business_logic"))
@@ -226,18 +242,29 @@ async def test_postgres_explain(case, postgres_connectors):
 
 @pytest.mark.parametrize("case", _cases_for("validation_integration"))
 async def test_gate1(case):
-    from src.models.schemas import PlanDecision, TicketCreate
-    from src.services.ticket_service import TicketConflictError, TicketService
-    from tests.test_services.test_ticket_service import ANA, MGR, FakeConnector, FakePlanner
-
-    analysis = await _analyze(CASES[0])
+    fixture = case["fixture"]
+    expected = case["expected"]
+    uc03 = CASES[0]
     validator = Mock(spec=QueryValidator)
-    validator.estimate_rows.side_effect = lambda domain, sql, params: case["fixture"]["explain_estimates"][domain]
-    built = build_query_plan(analysis, validator=validator, max_rows_scanned=case["fixture"]["max_rows_scanned"])
-    service = TicketService({}, FakePlanner(built))
-    connector = FakeConnector()
-    record = await service.create(TicketCreate(question=CASES[0]["ticket"]["question"]), MGR)
-    assert connector.calls == []
-    with pytest.raises(TicketConflictError):
-        await service.decide_plan(record.ticket.ticket_id, PlanDecision(action="approve", revision=1), ANA, connector)
-    assert connector.calls == []
+    validator.estimate_rows.side_effect = lambda domain, sql, params: fixture["explain_estimates"][domain]
+    planner = LlmPlanner(_provider(uc03), validator=validator, max_rows_scanned=fixture["max_rows_scanned"])
+    service = TicketService({}, planner)
+    manager = SimpleNamespace(user_id="mgr_b04", role="manager", domains=frozenset())
+    analyst = SimpleNamespace(user_id="ana_b04", role="analyst", domains=frozenset(Domain))
+    connector = Mock(spec=ConnectorRegistry)
+    connector.run_query.side_effect = AssertionError("A blocked plan must never reach the database")
+
+    record = await service.create(TicketCreate.model_validate(uc03["ticket"]), manager)
+    ticket_id = record.ticket.ticket_id
+    plan = service.get_plan(ticket_id, analyst)
+    assert plan.status == expected["plan_status"]
+    assert (connector.run_query.call_count > 0) == expected["query_executed_before_approval"]
+    assert expected["gate1_approvable"] is False
+
+    with pytest.raises(TicketConflictError, match="Plan quét quá nhiều"):
+        await service.decide_plan(ticket_id, PlanDecision(action="approve", revision=plan.revision), analyst, connector)
+
+    connector.run_query.assert_not_called()
+    record = service.get(ticket_id, analyst)
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert record.draft_report is None
