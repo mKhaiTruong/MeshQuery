@@ -34,9 +34,10 @@ B có thể gọi engine rồi dùng EvidenceBundle tạo lời báo cáo; C kh�
 
 ## Bàn giao cho A/B
 
-DraftReport có summary_text=null, checks.number=skipped. Đây là trạng thái hợp lệ của schema;
-Gate 2 yêu cầu edited_summary. Khi B tích hợp writer + numeric validator, B dùng số từ evidence
-và trả DraftReport qua Protocol hiện có. Sources lấy bảng từ manifest theo template_id/version;
+Với UC03, writer B sinh summary_text từ evidence C và trả DraftReport qua Protocol hiện có.
+ROAS trong evidence giữ nguyên precision, checks.number=skipped vì chưa có bước kiểm số độc lập.
+Analyst phải approve Gate 2 và có thể sửa lời bằng edited_summary.
+Sources lấy bảng từ manifest theo template_id/version;
 metadata dùng cho Analyst/Manager không chứa SQL, còn query_id giữ trong evidence thô của Analyst.
 Manifest chỉ thêm metadata tables, không đổi SQL hoặc template_version.
 

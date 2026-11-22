@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from src.models.schemas import DomainResult, DraftReport, EvidenceBundle, QueryPlan
+from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
 
@@ -106,7 +107,7 @@ def golden_handoff(request):
 @pytest.fixture(params=["fake", "real-c"])
 def reconcile(request, golden_handoff):
     if request.param == "real-c":
-        pytest.skip("BLOCKED: C has not provided a runtime build_evidence callable in this checkout")
+        return Mock(wraps=ReconciliationEngine().reconcile)
     _, _, evidence, _ = golden_handoff
     return Mock(return_value=evidence)
 
@@ -120,10 +121,21 @@ def test_uc03_golden_reconciliation_handoff(golden_handoff, reconcile):
     reconcile.assert_called_once_with(plan, results)
     assert isinstance(draft, DraftReport)
     assert DraftReport.model_validate_json(draft.model_dump_json()) == draft
-    assert draft.evidence.model_dump() == {**before, "checks": {"grain": "pass", "number": "skipped"}}
+    actual = draft.evidence.model_dump()
+    actual_rows = actual.pop("rows")
+    expected_rows = before["rows"]
+    assert actual == {key: value for key, value in before.items() if key != "rows"}
+    for actual_row, expected_row in zip(actual_rows, expected_rows, strict=True):
+        # The spec lists Reconciled ROAS to two decimals. Compare within
+        # half a display unit without rounding the engine's evidence.
+        expected_roas = expected_row["reconciled_roas"]
+        assert actual_row.pop("reconciled_roas") == pytest.approx(expected_roas, abs=0.005)
+        assert actual_row == {key: value for key, value in expected_row.items() if key != "reconciled_roas"}
     assert expected_evidence.model_dump() == before
     assert [row.campaign_id for row in draft.evidence.rows if row.flagged] == flagged_ids
     assert draft.summary_text is not None
+    assert "Kỳ 2026-10:" in draft.summary_text
+    assert "Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS" in draft.summary_text
     if flagged_ids:
         assert "TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6." in draft.summary_text
         for row in expected_evidence.rows:

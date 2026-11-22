@@ -1,7 +1,7 @@
 """Integration test HTTP cho /clarification, /plan, /plan/decision (Gate 1), /report/decision (Gate 2).
 
 Chạy thật: route + auth + chặn role, Planner (analyze_ticket + build_query_plan + manifest SQL),
-TicketService, ReconciledReportBuilder và DuckDB. Thay thế: LLM (stub_planner_llm), connector (FakeConnector, không Postgres),
+TicketService, DuckDB và Report Generator. Thay thế: LLM (stub_planner_llm), connector (FakeConnector, không Postgres),
 Settings (không đọc .env để PLANNER_LLM trên máy không ảnh hưởng test).
 Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_ticket_service.py.
 """
@@ -112,24 +112,23 @@ def test_uc03_flow_over_http(api, connector):
     assert evidence["rows"][0]["reconciled_roas"] == 2.6
     assert evidence["rows"][0]["flagged"] is True
     assert evidence["checks"] == {"grain": "pass", "number": "skipped"}
-    assert gate1["draft_report"]["summary_text"] is None
+    summary = gate1["draft_report"]["summary_text"]
+    assert "Kỳ 2026-10:" in summary
+    assert "TikTok (tt_3007): Reported ROAS 6.5, Reconciled ROAS 2.6." in summary
     assert {domain for domain, _ in connector.calls} == {"marketing", "sales"}
 
     manager_mid = api.get(_url(ticket_id), headers=MANAGER).json()
     assert (manager_mid["plan"], manager_mid["draft_report"]) == (None, None)
 
-    missing_summary = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
-    assert missing_summary.status_code == 422
-    gate2 = api.post(
-        _url(ticket_id, "/report/decision"), json={**APPROVE, "edited_summary": "Đã kiểm tra bằng chứng đối soát."}, headers=ANALYST,
-    )
+    assert manager_mid["published_report"] is None
+    gate2 = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
     assert gate2.status_code == 200
     assert gate2.json()["ticket"]["status"] == "published"
 
     manager = api.get(_url(ticket_id), headers=MANAGER).json()
     report = manager["published_report"]
     assert manager["ticket"]["status"] == "published"
-    assert report["summary_text"] == "Đã kiểm tra bằng chứng đối soát."
+    assert report["summary_text"] == summary
     assert report["rows"] == evidence["rows"]
     assert [source["tables"] for source in report["sources"]] == [
         ["campaigns", "ad_spend"], ["orders", "refunds", "order_attribution"],
@@ -140,6 +139,21 @@ def test_uc03_flow_over_http(api, connector):
     ]
     assert "sql" not in str(report).lower()  # Manager không thấy SQL
     assert (manager["plan"], manager["draft_report"]) == (None, None)
+
+
+def test_invalid_uc03_grain_cannot_reach_gate2(api, connector, monkeypatch):
+    def wrong_period(domain, sql, params=None, max_rows=None):
+        result = run_query(domain, sql, params=params, max_rows=max_rows)
+        if domain == "sales":
+            result.rows[0]["period"] = "2026-09"
+        return result
+
+    run_query = connector.run_query
+    monkeypatch.setattr(connector, "run_query", wrong_period)
+    ticket_id = _create(api)
+    view = _approve_gate1(api, ticket_id)
+    assert (view["ticket"]["status"], view["error"]["code"], view["draft_report"]) == ("failed", "grain_error", None)
+    assert api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST).status_code == 409
 
 
 # ----- chặn role ở mọi endpoint mới (service không tự check role) -----
