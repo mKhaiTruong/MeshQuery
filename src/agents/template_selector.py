@@ -32,6 +32,7 @@ class Template(BaseModel):
     kind: Literal["template"]
     sql_file: Path
     output: set[str]
+    tables: list[str] = Field(default_factory=list)
 
 
 class Manifest(BaseModel):

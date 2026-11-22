@@ -1,7 +1,7 @@
 """Integration test HTTP cho /clarification, /plan, /plan/decision (Gate 1), /report/decision (Gate 2).
 
 Chạy thật: route + auth + chặn role, Planner (analyze_ticket + build_query_plan + manifest SQL),
-TicketService, RawReportBuilder. Thay thế: LLM (stub_planner_llm), connector (FakeConnector, không Postgres),
+TicketService, ReconciledReportBuilder và DuckDB. Thay thế: LLM (stub_planner_llm), connector (FakeConnector, không Postgres),
 Settings (không đọc .env để PLANNER_LLM trên máy không ảnh hưởng test).
 Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_ticket_service.py.
 """
@@ -35,9 +35,12 @@ class FakeConnector:
         self.calls.append((domain, dict(params or {})))
         if domain == self.fail_domain:
             raise ConnectorError("timeout")
-        metric = "ad_spend" if domain == "marketing" else "reconciled_revenue"
-        rows = [{"period": "2026-10", "campaign_id": "tt_3007", metric: 1_000_000}]
-        return QueryResult(domain, ["period", "campaign_id", metric], rows, 1, 3.0)
+        row = {"period": "2026-10", "campaign_id": "tt_3007"}
+        row |= (
+            {"campaign_name": "TikTok", "channel": "tiktok", "ad_spend": 1_000_000, "attributed_revenue": 6_500_000}
+            if domain == "marketing" else {"reconciled_revenue": 2_600_000}
+        )
+        return QueryResult(domain, list(row), [row], 1, 3.0)
 
 
 @pytest.fixture
@@ -102,22 +105,35 @@ def test_uc03_flow_over_http(api, connector):
     assert gate1["plan"]["status"] == "approved"
     evidence = gate1["draft_report"]["evidence"]
     assert [r["rows"] for r in evidence["domain_results"]] == [
-        [["2026-10", "tt_3007", 1_000_000]], [["2026-10", "tt_3007", 1_000_000]],
+        [["2026-10", "tt_3007", "TikTok", "tiktok", 1_000_000, 6_500_000]],
+        [["2026-10", "tt_3007", 2_600_000]],
     ]
-    assert evidence["rows"] == [] and evidence["checks"] == {"grain": "pass", "number": "skipped"}
+    assert evidence["rows"][0]["reported_roas"] == 6.5
+    assert evidence["rows"][0]["reconciled_roas"] == 2.6
+    assert evidence["rows"][0]["flagged"] is True
+    assert evidence["checks"] == {"grain": "pass", "number": "skipped"}
+    assert gate1["draft_report"]["summary_text"] is None
     assert {domain for domain, _ in connector.calls} == {"marketing", "sales"}
 
     manager_mid = api.get(_url(ticket_id), headers=MANAGER).json()
     assert (manager_mid["plan"], manager_mid["draft_report"]) == (None, None)
 
-    gate2 = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
+    missing_summary = api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST)
+    assert missing_summary.status_code == 422
+    gate2 = api.post(
+        _url(ticket_id, "/report/decision"), json={**APPROVE, "edited_summary": "Đã kiểm tra bằng chứng đối soát."}, headers=ANALYST,
+    )
     assert gate2.status_code == 200
     assert gate2.json()["ticket"]["status"] == "published"
 
     manager = api.get(_url(ticket_id), headers=MANAGER).json()
     report = manager["published_report"]
     assert manager["ticket"]["status"] == "published"
-    assert report["summary_text"] == gate1["draft_report"]["summary_text"]
+    assert report["summary_text"] == "Đã kiểm tra bằng chứng đối soát."
+    assert report["rows"] == evidence["rows"]
+    assert [source["tables"] for source in report["sources"]] == [
+        ["campaigns", "ad_spend"], ["orders", "refunds", "order_attribution"],
+    ]
     assert report["approved_by"] == "ana_all"
     assert [s["metric_definition"] for s in report["sources"]] == [
         METRIC_DEFINITIONS["marketing"], METRIC_DEFINITIONS["sales"],

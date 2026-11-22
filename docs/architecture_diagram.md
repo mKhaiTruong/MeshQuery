@@ -6,6 +6,13 @@
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
+**Triển khai C (22/11):** `TicketService` mặc định dùng `ReconciledReportBuilder`:
+`Executor → DomainResult[] → ReconciliationEngine (DuckDB) → EvidenceBundle → DraftReport`.
+Engine join aggregate, tính 2 ROAS, median/cờ và comparisons theo contract; Linear vẫn nằm trong SQL Sales.
+Giữ nguyên interface `ReportBuilder` để B nối writer. Hiện `summary_text=null`, Number check skipped;
+Analyst cần nhập lời tại Gate 2. Chi tiết và giới hạn: [reconciliation.md](reconciliation.md).
+Các sơ đồ dưới đây tiếp tục mô tả target (gồm Writer/Number check chưa tích hợp).
+
 **Hướng tiếp cận (đổi hướng 19/11):** Manager gửi **ticket** hỏi về hiệu quả quảng cáo (**Reported ROAS** do nền tảng ads tự báo vs **Reconciled ROAS** đối soát với doanh thu Sales) trên 2 domain
 **Marketing** (chi phí quảng cáo) và **Sales** (doanh thu), cả 2 đều **Postgres**, mỗi domain là một data product có owner riêng.
 Hai domain ghép ở mức đã aggregate theo khóa **`period × campaign_id`**.

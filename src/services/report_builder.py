@@ -1,10 +1,11 @@
-"""Ranh giới DomainResult → DraftReport giữa A (API) và aggregator của B.
+"""Ranh giới DomainResult → DraftReport giữa A (API), engine của C và writer của B.
 
 `ReportBuilder` là Protocol: service Gate 1 chỉ biết interface này, nên aggregator thật
-(DuckDB join `period × campaign_id` + tính ROAS + đánh cờ, contract mục 1 #9, #18) của B
+(DuckDB join `period × campaign_id` + tính ROAS + đánh cờ, contract mục 1 #9, #18) của C
 cắm vào thay `RawReportBuilder` mà không phải sửa route / service.
 
-`RawReportBuilder` là BẢN TẠM (MVP2): chỉ đóng gói bảng thô thật, KHÔNG tính số nào:
+Mặc định production dùng `ReconciledReportBuilder`; `RawReportBuilder` giữ lại cho
+plan đơn domain và test interface, chỉ đóng gói bảng thô:
 - `rows = []`: chưa join nên không có ROAS nào, kể cả số giả.
 - `summary_text`: sinh bằng template code (không gọi LLM), chỉ nêu số query / số dòng thô.
 - `checks.grain`: kiểm thật trên bảng thô; `checks.number = "skipped"` vì lời không chứa số liệu ROAS.
@@ -53,7 +54,7 @@ class ReportBuilder(Protocol):
 
 
 class RawReportBuilder:
-    """Đóng gói bảng thô thật thành `DraftReport` mà không tính số (bản tạm chờ aggregator của B).
+    """Đóng gói bảng thô thật thành `DraftReport` cho plan đơn domain / test interface.
 
     Args:
         new_report_id: Hàm sinh `report_id`; mặc định `rp_<12 hex>`, test thay bằng id cố định.
