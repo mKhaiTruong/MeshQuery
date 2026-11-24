@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from math import isfinite
 from typing import Literal
 from uuid import uuid4
 
@@ -13,7 +12,8 @@ from pydantic import BaseModel, ConfigDict
 from src.agents.prompts import load_prompt
 from src.models.schemas import DraftReport, EvidenceBundle
 from src.services.llm import get_llm
-from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line, _validate_row
+from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line
+from src.services.report_grounding import validate_report_grounding
 
 ReportRegenerationStatus = Literal["ready", "requires_replan", "needs_clarification"]
 
@@ -148,13 +148,6 @@ async def regenerate_report(
         raise InvalidEvidenceError("Evidence does not match the current draft")
     if evidence.checks.grain != "pass" or evidence.checks.number == "fail":
         raise InvalidEvidenceError("Report regeneration requires usable evidence")
-    for threshold in (evidence.thresholds or {}).values():
-        if not isfinite(threshold.reported_roas_median) or not 0 < threshold.low_ratio <= 1:
-            raise InvalidEvidenceError("Report regeneration requires valid thresholds")
-    for row in evidence.rows:
-        if row.flagged is True:
-            _validate_row(row, row.currency)
-
     if not feedback.strip():
         return ReportRegenerationResult(
             status="needs_clarification", message="Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh."
@@ -174,4 +167,7 @@ async def regenerate_report(
         summary_text=_render_regenerated_summary(snapshot, decision.presentation),
         evidence=snapshot,
     )
+    grounding = validate_report_grounding(draft, snapshot)
+    if not grounding.passed:
+        raise InvalidEvidenceError(f"{grounding.code}: {grounding.detail}")
     return ReportRegenerationResult(status="ready", draft=draft, revision=revision)

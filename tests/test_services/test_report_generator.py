@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage
 
 from src.models.schemas import Comparison, DomainResult, EvidenceBundle, EvidenceRow, QueryPlan
 from src.services.report_generator import InvalidEvidenceError, build_draft
+from src.services.report_grounding import validate_report_grounding
 from src.services.report_regeneration import ReportRegenerationError, regenerate_report
 
 PERIOD = "2026-10"
@@ -410,3 +411,94 @@ async def test_retry_accepts_valid_presentation(plan, october):
     result = await regenerate_report(draft, october, "Viết ngắn gọn", revision=2, llm=llm)
     assert result.status == "ready"
     assert llm.ainvoke.await_count == 2
+
+
+def test_grounding_accepts_valid_initial_report_and_preserves_number_check(plan, october):
+    october.checks.number = "pass"
+    draft = build_draft(plan, october)
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert result.passed
+    assert result.code is None
+    assert draft.evidence == october
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "code"),
+    [
+        ("Tt Awareness (tt_awareness)", "Unknown Campaign (unknown)", "unsupported_claim"),
+        ("Tt Awareness (tt_awareness)", "Fb Ret (fb_ret)", "unsupported_claim"),
+        ("Kỳ 2026-10", "Kỳ 2026-11", "unsupported_period"),
+        ("Reported ROAS 6.5", "Reconciled ROAS 6.5", "unsupported_claim"),
+        ("Reported ROAS 6.5", "Reported ROAS 2.6", "unsupported_claim"),
+        ("trung vị 5.5", "trung vị 6.5", "unsupported_claim"),
+        ("0.7 ×", "0.8 ×", "unsupported_claim"),
+        ("Reconciled ROAS 2.6.", "Reconciled ROAS 2.6. Do TikTok làm giảm doanh thu.", "unsupported_claim"),
+        ("Reconciled ROAS 2.6.", "Reconciled ROAS 2.6. Nguồn: CRM.", "unsupported_claim"),
+    ],
+)
+def test_grounding_rejects_unsupported_summary_claims(plan, october, old, new, code):
+    draft = build_draft(plan, october)
+    draft.summary_text = draft.summary_text.replace(old, new)
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert not result.passed
+    assert result.code == code
+    assert result.detail
+
+
+def test_grounding_requires_source_provenance(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results.pop()
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october).code == "invalid_provenance"
+
+
+def test_grounding_matches_source_query_ids_with_plan(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results[1].query_id = "unknown"
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october, plan=plan).code == "invalid_provenance"
+
+
+def test_grounding_requires_snapshot_match(plan, october):
+    draft = build_draft(plan, october)
+    draft.evidence.rows[0].ad_spend = 999
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert result.code == "evidence_mismatch"
+    assert october.rows[0].ad_spend == 100
+
+
+@pytest.mark.parametrize(
+    ("summary", "code"),
+    [(None, "empty_summary"), ("   ", "empty_summary"), ([42], "invalid_schema")],
+)
+def test_grounding_rechecks_draft_schema_and_summary(plan, october, summary, code):
+    draft = build_draft(plan, october)
+    draft.summary_text = summary
+    assert validate_report_grounding(draft, october, plan=plan).code == code
+
+
+async def test_grounding_accepts_regenerated_report_with_or_without_plan(plan, october):
+    current = build_draft(plan, october)
+    result = await regenerate_report(
+        current,
+        october,
+        "Giải thích thêm bằng bảng dễ hiểu",
+        revision=2,
+        llm=_feedback_llm(detail="explain", language="plain", layout="table"),
+    )
+    assert validate_report_grounding(result.draft, october).passed
+    assert validate_report_grounding(result.draft, october, plan=plan).passed
+
+
+def test_initial_generator_blocks_unsupported_generated_text(plan, october, monkeypatch):
+    from src.services import report_generator
+
+    original_draft = report_generator.DraftReport
+
+    def ungrounded_draft(**kwargs):
+        kwargs["summary_text"] += "\nSai lệch do chất lượng quảng cáo."
+        return original_draft(**kwargs)
+
+    monkeypatch.setattr(report_generator, "DraftReport", ungrounded_draft)
+    with pytest.raises(InvalidEvidenceError, match="unsupported_claim"):
+        build_draft(plan, october)
