@@ -16,6 +16,7 @@ from src.services.report_generator import InvalidEvidenceError, _campaign_line, 
 from src.services.report_grounding import validate_report_grounding
 
 ReportRegenerationStatus = Literal["ready", "requires_replan", "needs_clarification"]
+_EMPTY_SUMMARY = "Bằng chứng hiện tại chưa có dòng chiến dịch đã đối soát. Xem kết quả nguồn trong phần bằng chứng."
 
 
 class ReportRegenerationError(RuntimeError):
@@ -84,7 +85,7 @@ def _evidence_periods(evidence: EvidenceBundle) -> list[str]:
 
 def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Presentation) -> str:
     if not evidence.rows and not evidence.thresholds:
-        return "Bằng chứng hiện tại chưa có dòng chiến dịch đã đối soát. Xem kết quả nguồn trong phần bằng chứng."
+        return _EMPTY_SUMMARY
 
     plain = presentation.language == "plain"
     sections = []

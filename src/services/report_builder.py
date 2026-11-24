@@ -132,17 +132,25 @@ def _grain_check(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> Che
     return "pass"
 
 
-def _summary(plan: QueryPlan, domain_results: Sequence[DomainResult], grain: CheckResult) -> str:
-    """Viết lời tóm tắt bằng template; chỉ chứa số query / số dòng, không chứa ROAS."""
+def _query_result_counts(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> str:
+    """Describe the query periods and counts of source rows."""
     periods = ", ".join(sorted({query.period for query in plan.queries}))
     counts = {domain: 0 for domain in plan.domains}
     for result in domain_results:
         counts[result.domain] += len(result.rows)
     per_domain = ", ".join(f"{DOMAIN_LABELS[domain]} {count} dòng" for domain, count in counts.items())
 
-    text = (
+    return (
         f"Đã chạy {len(domain_results)} truy vấn kỳ {periods} theo kế hoạch revision {plan.revision}: "
-        f"{per_domain}. Chưa ghép 2 domain và chưa tính Reported / Reconciled ROAS; "
+        f"{per_domain}."
+    )
+
+
+def _summary(plan: QueryPlan, domain_results: Sequence[DomainResult], grain: CheckResult) -> str:
+    """Viết lời tóm tắt bằng template; chỉ chứa số query / số dòng, không chứa ROAS."""
+    text = (
+        f"{_query_result_counts(plan, domain_results)} "
+        "Chưa ghép 2 domain và chưa tính Reported / Reconciled ROAS; "
         "xem bảng thô từng domain trong phần bằng chứng."
     )
     if grain == "fail":

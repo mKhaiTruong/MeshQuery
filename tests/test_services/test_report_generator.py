@@ -502,3 +502,78 @@ def test_initial_generator_blocks_unsupported_generated_text(plan, october, monk
     monkeypatch.setattr(report_generator, "DraftReport", ungrounded_draft)
     with pytest.raises(InvalidEvidenceError, match="unsupported_claim"):
         build_draft(plan, october)
+
+
+_FLAGGED_LINE = "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+_THRESHOLD_LINE = "Đánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS."
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("Kỳ 2026-10:", "Kỳ phân tích 2026-10:"),
+        ("Kỳ 2026-10:", "Kỳ báo cáo 2026-10:"),
+        (_FLAGGED_LINE, "* Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace(", Reconciled", "; Reconciled")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("ROAS 6.5", "ROAS: 6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("ROAS 2.6", "ROAS = 2.6")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "6.50")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "2.600")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "ROAS nền tảng")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "ROAS nền tảng báo cáo")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reconciled ROAS", "ROAS sau đối soát")),
+        (_FLAGGED_LINE, "- Tt Awareness (tt_awareness): Reconciled ROAS 2.6; Reported ROAS 6.5."),
+        (
+            _FLAGGED_LINE,
+            _FLAGGED_LINE.replace("6.5", "6,5").replace("2.6", "2,6").replace(", Reconciled", "; Reconciled"),
+        ),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("nhỏ hơn", "thấp hơn")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7 ×", "0.70 lần")),
+    ],
+)
+def test_grounding_evaluation_positive(plan, october, before, after):
+    draft = build_draft(plan, october)
+    assert before in draft.summary_text
+    draft.summary_text = draft.summary_text.replace(before, after)
+    assert validate_report_grounding(draft, october, plan=plan).passed
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "999")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "2.6").replace("Reconciled ROAS 2.6", "Reconciled ROAS 6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "CTR")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "Reconciled ROAS")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("tt_awareness", "unknown")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Tt Awareness", "Fb Ret")),
+        (_FLAGGED_LINE, "- Fb Ret (fb_ret): Reported ROAS 6.0, Reconciled ROAS 4.67."),
+        (_FLAGGED_LINE, "Không có campaign thỏa tiêu chí UC03."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + "\n" + _FLAGGED_LINE),
+        ("Kỳ 2026-10:", "Kỳ phân tích 2026-11:"),
+        ("Kỳ 2026-10:", "Kỳ 2026-11:\nKỳ 2026-10:"),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("5.5", "6.5")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7", "0.8")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("nhỏ hơn", "không vượt quá")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("trở lên", "trở xuống")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7 × Reported ROAS", "0.7 × Reconciled ROAS")),
+        (_FLAGGED_LINE, _FLAGGED_LINE + " Chi phí tăng vì chất lượng quảng cáo giảm."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + "\nNguồn: CRM."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + " ROAS tăng 3.9 so với kỳ trước."),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "6.50000000000000001")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS 6.5", "Reported ROAS không phải 6.5")),
+    ],
+)
+def test_grounding_evaluation_negative(plan, october, before, after):
+    draft = build_draft(plan, october)
+    assert before in draft.summary_text
+    draft.summary_text = draft.summary_text.replace(before, after)
+    assert not validate_report_grounding(draft, october, plan=plan).passed
+
+
+def test_grounding_evaluation_negative_provenance(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results[1].query_id = "unknown_sales_query"
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october, plan=plan).code == "invalid_provenance"
