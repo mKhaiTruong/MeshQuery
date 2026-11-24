@@ -5,7 +5,8 @@ from math import isfinite
 from uuid import uuid4
 
 from src.agents.query_registry import Domain
-from src.models.schemas import DraftReport, EvidenceBundle, EvidenceRow, OperationType, QueryPlan
+from src.models.schemas import DraftReport, EvidenceBundle, EvidenceRow, OperationType, QueryPlan, Threshold
+from src.services.report_grounding import validate_report_grounding
 
 RAW_COLUMNS = {
     Domain.MARKETING: {"period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"},
@@ -142,10 +143,20 @@ def _validate_comparisons(plan: QueryPlan, evidence: EvidenceBundle, row_keys: s
             raise InvalidEvidenceError("Incomplete comparison values")
 
 
-def _campaign_line(row: EvidenceRow) -> str:
+def _campaign_line(row: EvidenceRow, *, plain: bool = False) -> str:
+    reported = "ROAS nền tảng báo cáo" if plain else "Reported ROAS"
+    reconciled = "ROAS sau đối soát" if plain else "Reconciled ROAS"
     return (
-        f"- {row.campaign_name} ({row.campaign_id}): Reported ROAS {row.reported_roas}, "
-        f"Reconciled ROAS {row.reconciled_roas}."
+        f"- {row.campaign_name} ({row.campaign_id}): {reported} {row.reported_roas}, "
+        f"{reconciled} {row.reconciled_roas}."
+    )
+
+
+def _threshold_line(threshold: Threshold) -> str:
+    return (
+        "Đánh cờ khi Reported ROAS từ trung vị "
+        f"{threshold.reported_roas_median} trở lên và Reconciled ROAS "
+        f"nhỏ hơn {threshold.low_ratio} × Reported ROAS."
     )
 
 
@@ -156,11 +167,7 @@ def _summary_lines(evidence: EvidenceBundle, periods: list[str]) -> list[str]:
         lines.append(f"Kỳ {period}:")
         threshold = (evidence.thresholds or {}).get(period)
         if threshold and threshold.campaigns_with_spend:
-            lines.append(
-                "Đánh cờ khi Reported ROAS từ trung vị "
-                f"{threshold.reported_roas_median} trở lên và Reconciled ROAS "
-                f"nhỏ hơn {threshold.low_ratio} × Reported ROAS."
-            )
+            lines.append(_threshold_line(threshold))
         campaigns = [_campaign_line(row) for row in flagged if row.period == period]
         lines.extend(campaigns or ["Không có campaign thỏa tiêu chí UC03."])
     return lines
@@ -184,13 +191,14 @@ def build_draft(plan: QueryPlan, evidence: EvidenceBundle) -> DraftReport:
         InvalidEvidenceError: The evidence or its relationship to the plan is invalid.
     """
     periods = _validate_evidence(plan, evidence)
-    summary = _render_summary(evidence, periods)
-    snapshot = evidence.model_copy(deep=True)
-    # The template renders numbers directly from evidence rows and thresholds
-    # without independently verifying the numbers in the summary.
-    snapshot.checks.number = "skipped"
-    return DraftReport(
+    if evidence.checks.number == "fail":
+        raise InvalidEvidenceError("Evidence failed the Number Check")
+    draft = DraftReport(
         report_id=f"rp_{uuid4().hex[:12]}",
-        summary_text=summary,
-        evidence=snapshot,
+        summary_text=_render_summary(evidence, periods),
+        evidence=evidence.model_copy(deep=True),
     )
+    grounding = validate_report_grounding(draft, evidence, plan=plan)
+    if not grounding.passed:
+        raise InvalidEvidenceError(f"{grounding.code}: {grounding.detail}")
+    return draft

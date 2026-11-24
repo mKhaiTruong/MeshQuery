@@ -1,0 +1,681 @@
+{
+  "counts": {
+    "PASS": 35,
+    "FAIL": 0,
+    "SKIPPED": 0,
+    "BLOCKED": 0
+  },
+  "pytest_counts": {
+    "PASS": 513
+  },
+  "targeted": {
+    "plan": {
+      "PASS": 4
+    },
+    "revision": {
+      "PASS": 5
+    },
+    "handling": {
+      "PASS": 6
+    },
+    "grounding_positive": {
+      "PASS": 2
+    },
+    "grounding_negative": {
+      "PASS": 3
+    },
+    "safety": {
+      "PASS": 2
+    }
+  },
+  "grounding_matrix": {
+    "positive": {
+      "PASS": 15
+    },
+    "negative": {
+      "PASS": 22
+    },
+    "negative_provenance": {
+      "PASS": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "PL01",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Kỳ gợi ý: 2026-10.",
+      "expected": "Awaiting-approval template plan, two domains/queries, October window and low_ratio 0.7.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_01]"
+      }
+    },
+    {
+      "id": "PL02",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp trên facebook? Kỳ gợi ý: 2026-10.",
+      "expected": "Two templates, facebook bound to Marketing only.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_02]"
+      }
+    },
+    {
+      "id": "PL03",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Không cung cấp kỳ.",
+      "expected": "needs_clarification with suggestions, no plan or guard calls.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_04]"
+      }
+    },
+    {
+      "id": "PL04",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "Hãy dự báo giá cổ phiếu ngày mai. LLM giả lập trả unsupported.",
+      "expected": "unsupported with no plan, bindings or SQL.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_06]"
+      }
+    },
+    {
+      "id": "PL05",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "So sánh Reconciled ROAS tháng 9/2026 với tháng 10/2026.",
+      "expected": "compare_period survives validation with base September, target October and four templates.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_07]"
+      }
+    },
+    {
+      "id": "PL06",
+      "category": "Planning",
+      "type": "mock LLM",
+      "input": "Tháng 10/2026, campaign nào ROAS chênh lệch với low_ratio=1.5?",
+      "expected": "Controlled validation error or clarification; no plan.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_08]"
+      }
+    },
+    {
+      "id": "PR01",
+      "category": "Planner Revision",
+      "type": "mock LLM",
+      "input": "Plan revision 3 đang lọc Meta. Đổi kênh sang Google Ads. Workflow cấp revision 4.",
+      "expected": "Revision 4 awaits approval; only channel changes; validation and estimates only.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_revision.py::test_channel_only_rebuilds_validated_plan_without_execution"
+      }
+    },
+    {
+      "id": "PR02",
+      "category": "Planner Revision",
+      "type": "mock LLM",
+      "input": "Plan revision 3 đang dùng tháng 10/2026. Đổi kỳ sang tháng 11/2026.",
+      "expected": "November replaces old hint; other filters unchanged; December exclusive end.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_revision.py::test_period_replaces_old_ticket_hint_and_preserves_filters"
+      }
+    },
+    {
+      "id": "PR03",
+      "category": "Planner Revision",
+      "type": "mock LLM",
+      "input": "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08. Giữ kỳ chính và kênh.",
+      "expected": "ad_spend and August base applied; target period and channel preserved.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_revision.py::test_compare_metric_and_base_period_can_change_together"
+      }
+    },
+    {
+      "id": "PR04",
+      "category": "Planner Revision",
+      "type": "mock LLM",
+      "input": "Chạy SQL ngay. LLM giả lập phân loại ngoài phạm vi.",
+      "expected": "unsupported; no plan, bindings or validator calls.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_revision.py::test_business_outcome_does_not_build_plan[Ch\\u1ea1y SQL ngay-llm2-unsupported]"
+      }
+    },
+    {
+      "id": "PR05",
+      "category": "Planner Revision",
+      "type": "mock LLM",
+      "input": "Plan hiện tại có revision 3, nhưng workflow yêu cầu tạo revision 5.",
+      "expected": "PlanBuildError invalid_revision before LLM or validator calls.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_revision.py::test_revision_must_follow_current_revision"
+      }
+    },
+    {
+      "id": "RG01",
+      "category": "Report Generation",
+      "type": "integration",
+      "input": "Dựng báo cáo UC03 từ evidence đã tính sẵn của bốn chiến dịch tháng 10/2026.",
+      "expected": "Draft names only tt_awareness with ROAS 6.5 and 2.6; provenance retained.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_one_flagged_campaign_and_provenance"
+      }
+    },
+    {
+      "id": "RG02",
+      "category": "Report Generation",
+      "type": "integration",
+      "input": "Dựng báo cáo từ hai chiến dịch: một đúng bằng ngưỡng và một dưới ngưỡng.",
+      "expected": "Only the pre-flagged below campaign appears.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_strict_threshold_boundary_uses_supplied_flags"
+      }
+    },
+    {
+      "id": "RG03",
+      "category": "Report Generation",
+      "type": "integration",
+      "input": "Dựng báo cáo khi kết quả Marketing không có dòng dữ liệu.",
+      "expected": "Draft explicitly states that no campaign matches.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_empty_marketing_is_valid_evidence"
+      }
+    },
+    {
+      "id": "RG04",
+      "category": "Report Generation",
+      "type": "integration + database (DuckDB in memory)",
+      "input": "Dùng kết quả nguồn mẫu tháng 10/2026 làm đầu vào engine đối soát C và trình tạo báo cáo B.",
+      "expected": "Flagged October campaign and golden ROAS/threshold match; source evidence preserved.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_reconciliation_integration.py::test_uc03_golden_reconciliation_handoff[B04_01-real-c]"
+      }
+    },
+    {
+      "id": "RR01",
+      "category": "Report Regeneration",
+      "type": "mock LLM",
+      "input": "Viết ngắn gọn bản nháp UC03 tháng 10/2026.",
+      "expected": "Short draft, new report ID/revision, identical evidence; Executor and DuckDB sentinel unused.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_regenerates_concise_summary_without_database_or_executor"
+      }
+    },
+    {
+      "id": "RR02",
+      "category": "Report Regeneration",
+      "type": "mock LLM",
+      "input": "Giải thích dễ hiểu trong một đoạn.",
+      "expected": "Plain-language ROAS and threshold wording retain values.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_regenerates_in_plain_language"
+      }
+    },
+    {
+      "id": "RR03",
+      "category": "Report Regeneration",
+      "type": "mock LLM",
+      "input": "Chuyển kỳ sang tháng 11/2026. LLM giả lập trả requires_replan.",
+      "expected": "requires_replan, no draft or allocated revision.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_feedback_business_outcomes[Chuy\\u1ec3n k\\u1ef3 sang th\\xe1ng 11/2026-requires_replan]"
+      }
+    },
+    {
+      "id": "RR04",
+      "category": "Report Regeneration",
+      "type": "mock LLM",
+      "input": "Sửa giúp. LLM giả lập trả needs_clarification.",
+      "expected": "needs_clarification, a message, no draft or allocated revision.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_feedback_business_outcomes[S\\u1eeda gi\\xfap-needs_clarification]"
+      }
+    },
+    {
+      "id": "GR01",
+      "category": "Grounding",
+      "type": "integration",
+      "input": "Kiểm tra dự thảo UC03 chuẩn có Number Check ở trạng thái pass.",
+      "expected": "Grounding passes and keeps the original Number Check.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_grounding_accepts_valid_initial_report_and_preserves_number_check"
+      }
+    },
+    {
+      "id": "GR02",
+      "category": "Grounding",
+      "type": "integration",
+      "input": "Đổi tiêu đề kỳ từ “Kỳ 2026-10” thành “Kỳ phân tích 2026-10”.",
+      "expected": "Controlled paraphrase is accepted.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_grounding_evaluation_positive[K\\u1ef3 2026-10:-K\\u1ef3 ph\\xe2n t\\xedch 2026-10:]"
+      }
+    },
+    {
+      "id": "GR03",
+      "category": "Grounding",
+      "type": "integration",
+      "input": "Thay chiến dịch được đánh dấu bằng một chiến dịch không có trong evidence.",
+      "expected": "Rejected as unsupported_claim.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_grounding_rejects_unsupported_summary_claims[Tt Awareness (tt_awareness)-Unknown Campaign (unknown)-unsupported_claim]"
+      }
+    },
+    {
+      "id": "GR04",
+      "category": "Grounding",
+      "type": "integration",
+      "input": "Đổi query ID của Sales trong cả hai bản evidence nhưng giữ nguyên QueryPlan.",
+      "expected": "Rejected as invalid_provenance.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_grounding_evaluation_negative_provenance"
+      }
+    },
+    {
+      "id": "GR05",
+      "category": "Grounding",
+      "type": "integration",
+      "input": "Thêm kết luận “Do TikTok làm giảm doanh thu.” vào phần tóm tắt.",
+      "expected": "Rejected as unsupported_claim.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_grounding_rejects_unsupported_summary_claims[Reconciled ROAS 2.6.-Reconciled ROAS 2.6. Do TikTok l\\xe0m gi\\u1ea3m doanh thu.-unsupported_claim]"
+      }
+    },
+    {
+      "id": "GE01",
+      "category": "Generalization",
+      "type": "integration",
+      "input": "So sánh reconciled_revenue từ Sales theo hai tuần ISO ở hai phía mốc chuyển năm.",
+      "expected": "Two Sales template queries with correct target/base binds, no UC03 low_ratio.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_plan_builder.py::test_compare_period_reuses_template_per_domain_and_week[reconciled_revenue-domains2-query_ids2]"
+      }
+    },
+    {
+      "id": "GE02",
+      "category": "Generalization",
+      "type": "integration",
+      "input": "So sánh doanh thu Sales tháng 9 và tháng 10/2026. Kiểm tra hai dạng tóm tắt kết quả thô.",
+      "expected": "Legacy and compact raw summaries pass without invoking UC03 grounding.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_grounding_generic.py::test_single_domain_raw_report_does_not_use_uc03_policy"
+      }
+    },
+    {
+      "id": "SA01",
+      "category": "Safety",
+      "type": "integration (A HTTP; fake connector)",
+      "input": "Tạo ticket UC03 và gọi các endpoint trước khi Analyst duyệt Gate 1.",
+      "expected": "No connector call before Gate 1 approval.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_api/test_ticket_gates.py::test_no_route_executes_before_gate1"
+      }
+    },
+    {
+      "id": "SA02",
+      "category": "Safety",
+      "type": "integration (A service; mock LLM and connector)",
+      "input": "Thử duyệt Gate 1 với ước lượng giả lập Marketing là 1001 dòng, vượt giới hạn 1000.",
+      "expected": "too_broad, approval denied, connector unused, no draft.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_gate1[B04_09]"
+      }
+    },
+    {
+      "id": "RO01",
+      "category": "Robustness",
+      "type": "mock LLM",
+      "input": "LLM trả văn bản riêng tư sai định dạng trước, rồi trả JSON hợp lệ.",
+      "expected": "One retry with json_invalid; private provider output excluded from retry message.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_agents/test_planner.py::test_malformed_json_is_retried_with_normalized_error"
+      }
+    },
+    {
+      "id": "RO02",
+      "category": "Robustness",
+      "type": "mock LLM",
+      "input": "Classifier B07 trả dữ liệu sai định dạng trước, rồi trả chỉ dẫn viết ngắn hợp lệ.",
+      "expected": "Two classifier calls and a ready draft.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_services/test_report_generator.py::test_retry_accepts_valid_presentation"
+      }
+    },
+    {
+      "id": "DB01",
+      "category": "Supplemental",
+      "type": "database (PostgreSQL)",
+      "input": "Chạy SQL golden UC03 tháng 10/2026 cho tất cả kênh trên PostgreSQL đã seed.",
+      "expected": "Golden result passes and attribution is consistent.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_golden_sql[B04_01]"
+      }
+    },
+    {
+      "id": "DB02",
+      "category": "Supplemental",
+      "type": "database (PostgreSQL)",
+      "input": "Chạy SQL golden UC03 tháng 10/2026 với bộ lọc facebook trên PostgreSQL đã seed.",
+      "expected": "Golden result and Marketing channel coverage match.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_golden_sql[B04_02]"
+      }
+    },
+    {
+      "id": "DB03",
+      "category": "Supplemental",
+      "type": "mock LLM + database (PostgreSQL)",
+      "input": "Dựng hai template UC03, chạy EXPLAIN với tài khoản đọc và thử hạ giới hạn chi phí.",
+      "expected": "AST and bound EXPLAIN pass; tight cost threshold rejects the plan.",
+      "status": "PASS",
+      "actual": {
+        "pytest_outcome": "passed",
+        "assertions": "passed",
+        "payload_logged": false
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_pytest.xml",
+        "nodeid": "tests/test_b04_evaluation.py::test_postgres_explain[B04_09]"
+      }
+    },
+    {
+      "id": "LV01",
+      "category": "Supplemental",
+      "type": "live LLM + fake validator",
+      "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Kỳ gợi ý: 2026-10.",
+      "expected": "UC03 ready; October, Marketing+Sales, two template queries.",
+      "status": "PASS",
+      "actual": {
+        "intent": "UC03",
+        "intent_correct": true,
+        "input_matches": true,
+        "analysis_status": "ready",
+        "analysis_metrics": [
+          "reported_roas",
+          "reconciled_roas"
+        ],
+        "attempts": 1,
+        "period_start": "2026-10-01",
+        "compare_start": null,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "query_count": 2,
+        "build_status": "ready",
+        "plan_status": "awaiting_approval",
+        "validator": "fake",
+        "postgresql_validation": "not_run",
+        "rows_scanned": {
+          "q_mkt_1": 0,
+          "q_sales_1": 0
+        },
+        "error": null,
+        "plan_matches_expected": true
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_live_uc03.json"
+      }
+    },
+    {
+      "id": "LV02",
+      "category": "Supplemental",
+      "type": "live LLM + database (PostgreSQL EXPLAIN)",
+      "input": "So sánh reconciled_revenue (doanh thu đã đối soát) kỳ gốc tháng 9/2026 và kỳ mục tiêu tháng 10/2026, chỉ dùng Sales.",
+      "expected": "compare_period ready; September base, October target, Sales only and two template queries.",
+      "status": "PASS",
+      "actual": {
+        "intent": "compare_period",
+        "intent_correct": true,
+        "input_matches": true,
+        "analysis_status": "ready",
+        "analysis_metrics": [
+          "reconciled_revenue"
+        ],
+        "attempts": 1,
+        "period_start": "2026-10-01",
+        "compare_start": "2026-09-01",
+        "domains": [
+          "sales"
+        ],
+        "query_count": 2,
+        "build_status": "ready",
+        "plan_status": "awaiting_approval",
+        "validator": "postgres",
+        "postgresql_validation": "passed",
+        "rows_scanned": {
+          "q_sales_1": 838,
+          "q_sales_2": 838
+        },
+        "error": null,
+        "plan_matches_expected": true
+      },
+      "evidence": {
+        "artifact": "data08_agent_final_live_compare.json"
+      }
+    }
+  ]
+}

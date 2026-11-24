@@ -2,10 +2,11 @@
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Literal, Self, TypeVar
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
@@ -375,16 +376,30 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
 
 async def analyze_ticket(ticket: PlannerTicket, *, llm: Runnable | None = None) -> PlannerRun:
     """Call the classify provider at most twice and validate its JSON."""
+    messages = [
+        SystemMessage(content=_prompt()),
+        HumanMessage(content=ticket.model_dump_json(exclude_none=True)),
+    ]
+    analysis, attempts, errors = await _run_classifier(
+        messages, llm, lambda content: _validate_analysis(PlannerAnalysis.model_validate_json(content), ticket)
+    )
+    return PlannerRun(analysis, attempts, errors)
+
+
+_Classification = TypeVar("_Classification")
+
+
+async def _run_classifier(
+    messages: list[SystemMessage | HumanMessage],
+    llm: Runnable | None,
+    decode: Callable[[str], _Classification],
+) -> tuple[_Classification, int, tuple[str, ...]]:
     try:
         if llm is None:
             llm = get_llm("classify", max_retries=0).bind(response_format={"type": "json_object"})
     except Exception:
         raise PlannerError("provider_configuration_failed", attempts=0) from None
 
-    messages = [
-        SystemMessage(content=_prompt()),
-        HumanMessage(content=ticket.model_dump_json(exclude_none=True)),
-    ]
     errors: list[str] = []
     for attempt in (1, 2):
         try:
@@ -399,8 +414,7 @@ async def analyze_ticket(ticket: PlannerTicket, *, llm: Runnable | None = None) 
             content = response.content  # kết quả
             if not isinstance(content, str):
                 raise ValueError("expected_json_text")
-            result = PlannerAnalysis.model_validate_json(content)
-            return PlannerRun(_validate_analysis(result, ticket), attempt, tuple(errors))
+            return decode(content), attempt, tuple(errors)
         except ValidationError as exc:
             error = ",".join(sorted({item["type"] for item in exc.errors(include_input=False)}))
         except ValueError as exc:

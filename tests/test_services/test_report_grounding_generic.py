@@ -1,0 +1,89 @@
+from datetime import date
+from unittest.mock import Mock
+
+import pytest
+
+from src.agents.plan_builder import QueryValidator, build_query_plan
+from src.agents.planner import AnalysisFilters, PlannerAnalysis
+from src.agents.query_registry import Domain, PlannerIntent
+from src.models.schemas import DomainResult, PlannerStatus, QueryPlanStatus
+from src.services import report_grounding_uc03
+from src.services.report_builder import RawReportBuilder
+from src.services.report_grounding import validate_report_grounding
+
+
+@pytest.fixture
+def raw_report():
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.COMPARE_PERIOD,
+        domains=[Domain.SALES],
+        metrics=["reconciled_revenue"],
+        filters=AnalysisFilters(
+            grain="month",
+            period_start=date(2026, 10, 1),
+            period_end=date(2026, 11, 1),
+            compare_start=date(2026, 9, 1),
+            compare_end=date(2026, 10, 1),
+        ),
+    )
+    validator = Mock(spec=QueryValidator)
+    validator.estimate_rows.return_value = 1
+    result = build_query_plan(analysis, validator=validator, max_rows_scanned=100, revision=4)
+    plan = result.plan
+    plan.status = QueryPlanStatus.APPROVED
+    results = [
+        DomainResult(
+            query_id=query.query_id,
+            domain=query.domain,
+            status="ok",
+            columns=["period", "campaign_id", "reconciled_revenue"],
+            rows=[[query.period, "sale_campaign", 250.0]],
+            elapsed_ms=1,
+        )
+        for query in plan.queries
+    ]
+    return plan, RawReportBuilder().build(plan, results)
+
+
+_COMPACT_SUMMARY = "Đã chạy 2 truy vấn kỳ 2026-09, 2026-10 theo kế hoạch revision 4: Sales 2 dòng."
+
+
+def test_single_domain_raw_report_does_not_use_uc03_policy(raw_report, monkeypatch):
+    plan, draft = raw_report
+    blocked = Mock(side_effect=AssertionError("UC03 policy must not be invoked"))
+    monkeypatch.setattr(report_grounding_uc03, "validate_uc03_summary", blocked)
+    assert validate_report_grounding(draft, draft.evidence.model_copy(deep=True), plan=plan).passed
+    draft.summary_text = _COMPACT_SUMMARY
+    assert validate_report_grounding(draft, draft.evidence.model_copy(deep=True), plan=plan).passed
+    blocked.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ("draft_snapshot", "evidence_mismatch"),
+        ("plan_revision", "invalid_evidence"),
+        ("query_id", "invalid_provenance"),
+        ("domain", "invalid_provenance"),
+        ("period", "invalid_evidence"),
+        ("row_count", "unsupported_claim"),
+    ],
+)
+def test_common_checks_for_non_uc03_report(raw_report, change, code):
+    plan, draft = raw_report
+    draft.summary_text = _COMPACT_SUMMARY
+    trusted = draft.evidence.model_copy(deep=True)
+    if change == "draft_snapshot":
+        draft.evidence.domain_results[0].rows[0][2] = 270.0
+    elif change == "plan_revision":
+        plan.revision += 1
+    elif change == "query_id":
+        plan.queries[0].query_id = "unknown"
+    elif change == "domain":
+        plan.queries[0].domain = Domain.MARKETING
+    elif change == "period":
+        plan.queries[0].period = "2026-08"
+    else:
+        draft.summary_text = draft.summary_text.replace("Sales 2 dòng", "Sales 3 dòng")
+    assert validate_report_grounding(draft, trusted, plan=plan).code == code

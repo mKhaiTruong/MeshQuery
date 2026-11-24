@@ -1,9 +1,15 @@
-"""Unit tests for the B04 report handoff using precomputed evidence."""
+"""Unit tests for draft generation and regeneration using precomputed evidence."""
+
+import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from src.models.schemas import Comparison, DomainResult, EvidenceBundle, EvidenceRow, QueryPlan
 from src.services.report_generator import InvalidEvidenceError, build_draft
+from src.services.report_grounding import validate_report_grounding
+from src.services.report_regeneration import ReportRegenerationError, regenerate_report
 
 PERIOD = "2026-10"
 
@@ -276,3 +282,298 @@ def test_wrong_raw_period_is_rejected(plan, october):
 
     with pytest.raises(InvalidEvidenceError, match="invalid period"):
         build_draft(plan, october)
+
+
+def _feedback_llm(status="ready", *, detail="standard", language="technical", layout="bullets"):
+    response = {"status": status}
+    if status == "ready":
+        response["presentation"] = {"detail": detail, "language": language, "layout": layout}
+    return Mock(ainvoke=AsyncMock(return_value=AIMessage(content=json.dumps(response))))
+
+
+async def test_regenerates_concise_summary_without_database_or_executor(plan, october, monkeypatch):
+    from src.services import executor, reconciliation, ticket_service
+
+    forbidden = Mock(side_effect=AssertionError("Regeneration must use existing evidence"))
+    monkeypatch.setattr(executor, "execute_plan", forbidden)
+    monkeypatch.setattr(ticket_service, "execute_plan", forbidden)
+    monkeypatch.setattr(reconciliation.duckdb, "connect", forbidden)
+    draft = build_draft(plan, october)
+    llm = _feedback_llm(detail="concise")
+    result = await regenerate_report(draft, october, "Viết ngắn gọn", revision=2, llm=llm)
+
+    assert result.status == "ready"
+    assert result.revision == 2
+    assert result.draft.report_id != draft.report_id
+    assert len(result.draft.summary_text) < len(draft.summary_text)
+    assert result.draft.summary_text == (
+        "Kỳ 2026-10:\n- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+    )
+    assert result.draft.evidence == october == draft.evidence
+    assert result.draft.evidence is not october
+    assert result.draft.evidence.rows[0] is not october.rows[0]
+    assert result.draft.evidence.plan_revision == 1
+    assert "trung vị" in draft.summary_text
+    context = json.loads(llm.ainvoke.call_args.args[0][1].content)
+    assert context == {"current_summary": draft.summary_text, "analyst_feedback": "Viết ngắn gọn"}
+    forbidden.assert_not_called()
+
+
+async def test_regenerates_in_plain_language(plan, october):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(
+        draft,
+        october,
+        "Giải thích dễ hiểu trong một đoạn",
+        revision=2,
+        llm=_feedback_llm(language="plain", layout="paragraph"),
+    )
+    assert "ROAS nền tảng báo cáo 6.5, ROAS sau đối soát 2.6" in result.draft.summary_text
+    assert "thấp hơn 0.7 lần" in result.draft.summary_text
+    assert "- Tt Awareness" not in result.draft.summary_text
+
+
+async def test_explains_threshold_from_evidence_in_table_layout(plan, october):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(
+        draft,
+        october,
+        "Dùng bảng và giải thích thêm về ngưỡng",
+        revision=5,
+        current_revision=4,
+        llm=_feedback_llm(detail="explain", layout="table"),
+    )
+    assert result.revision == 5
+    assert "| Tt Awareness (tt_awareness) | 6.5 | 2.6 |" in result.draft.summary_text
+    assert "trung vị 5.5" in result.draft.summary_text
+    assert "4 chiến dịch có chi tiêu" in result.draft.summary_text
+    assert result.draft.evidence == draft.evidence
+
+
+@pytest.mark.parametrize(
+    ("feedback", "status"),
+    [
+        ("Chuyển kỳ sang tháng 11/2026", "requires_replan"),
+        ("Đổi SQL để thêm một bảng", "requires_replan"),
+        ("Viết ngắn hơn và tính lại ROAS", "requires_replan"),
+        ("Sửa giúp", "needs_clarification"),
+    ],
+)
+async def test_feedback_business_outcomes(plan, october, feedback, status):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(draft, october, feedback, revision=2, llm=_feedback_llm(status))
+    assert result.status == status
+    assert result.draft is None and result.revision is None
+    assert result.message
+
+
+@pytest.mark.parametrize(("current_revision", "revision"), [(1, 1), (1, 3), (1, "2"), (True, 2), (0, 1)])
+async def test_invalid_report_revision_prevents_llm_call(plan, october, current_revision, revision):
+    draft = build_draft(plan, october)
+    llm = _feedback_llm()
+    with pytest.raises(ValueError, match="invalid_report_revision"):
+        await regenerate_report(
+            draft, october, "Viết ngắn", revision=revision, current_revision=current_revision, llm=llm
+        )
+    llm.ainvoke.assert_not_called()
+
+
+async def test_different_evidence_prevents_regeneration(plan, october):
+    draft = build_draft(plan, october)
+    october.rows[0].ad_spend = 999
+    llm = _feedback_llm()
+    with pytest.raises(InvalidEvidenceError, match="does not match"):
+        await regenerate_report(draft, october, "Viết ngắn", revision=2, llm=llm)
+    llm.ainvoke.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not JSON",
+        '{"status":"ready"}',
+        '{"status":"ready","summary_text":"ROAS 999 và TikTok gây sụt giảm doanh thu."}',
+        '{"status":"ready","presentation":{"detail":"standard","layout":"table","language":"plain","roas":999}}',
+    ],
+)
+async def test_invalid_or_ungrounded_llm_output_is_rejected(plan, october, content):
+    draft = build_draft(plan, october)
+    llm = Mock(ainvoke=AsyncMock(return_value=AIMessage(content=content)))
+    with pytest.raises(ReportRegenerationError, match="invalid_regeneration_output"):
+        await regenerate_report(draft, october, "Viết dễ hiểu", revision=2, llm=llm)
+    assert llm.ainvoke.await_count == 2
+
+
+async def test_retry_accepts_valid_presentation(plan, october):
+    draft = build_draft(plan, october)
+    llm = _feedback_llm(detail="concise")
+    llm.ainvoke.side_effect = [AIMessage(content="invalid"), llm.ainvoke.return_value]
+    result = await regenerate_report(draft, october, "Viết ngắn gọn", revision=2, llm=llm)
+    assert result.status == "ready"
+    assert llm.ainvoke.await_count == 2
+
+
+def test_grounding_accepts_valid_initial_report_and_preserves_number_check(plan, october):
+    october.checks.number = "pass"
+    draft = build_draft(plan, october)
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert result.passed
+    assert result.code is None
+    assert draft.evidence == october
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "code"),
+    [
+        ("Tt Awareness (tt_awareness)", "Unknown Campaign (unknown)", "unsupported_claim"),
+        ("Tt Awareness (tt_awareness)", "Fb Ret (fb_ret)", "unsupported_claim"),
+        ("Kỳ 2026-10", "Kỳ 2026-11", "unsupported_period"),
+        ("Reported ROAS 6.5", "Reconciled ROAS 6.5", "unsupported_claim"),
+        ("Reported ROAS 6.5", "Reported ROAS 2.6", "unsupported_claim"),
+        ("trung vị 5.5", "trung vị 6.5", "unsupported_claim"),
+        ("0.7 ×", "0.8 ×", "unsupported_claim"),
+        ("Reconciled ROAS 2.6.", "Reconciled ROAS 2.6. Do TikTok làm giảm doanh thu.", "unsupported_claim"),
+        ("Reconciled ROAS 2.6.", "Reconciled ROAS 2.6. Nguồn: CRM.", "unsupported_claim"),
+    ],
+)
+def test_grounding_rejects_unsupported_summary_claims(plan, october, old, new, code):
+    draft = build_draft(plan, october)
+    draft.summary_text = draft.summary_text.replace(old, new)
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert not result.passed
+    assert result.code == code
+    assert result.detail
+
+
+def test_grounding_requires_source_provenance(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results.pop()
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october).code == "invalid_provenance"
+
+
+def test_grounding_matches_source_query_ids_with_plan(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results[1].query_id = "unknown"
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october, plan=plan).code == "invalid_provenance"
+
+
+def test_grounding_requires_snapshot_match(plan, october):
+    draft = build_draft(plan, october)
+    draft.evidence.rows[0].ad_spend = 999
+    result = validate_report_grounding(draft, october, plan=plan)
+    assert result.code == "evidence_mismatch"
+    assert october.rows[0].ad_spend == 100
+
+
+@pytest.mark.parametrize(
+    ("summary", "code"),
+    [(None, "empty_summary"), ("   ", "empty_summary"), ([42], "invalid_schema")],
+)
+def test_grounding_rechecks_draft_schema_and_summary(plan, october, summary, code):
+    draft = build_draft(plan, october)
+    draft.summary_text = summary
+    assert validate_report_grounding(draft, october, plan=plan).code == code
+
+
+async def test_grounding_accepts_regenerated_report_with_or_without_plan(plan, october):
+    current = build_draft(plan, october)
+    result = await regenerate_report(
+        current,
+        october,
+        "Giải thích thêm bằng bảng dễ hiểu",
+        revision=2,
+        llm=_feedback_llm(detail="explain", language="plain", layout="table"),
+    )
+    assert validate_report_grounding(result.draft, october).passed
+    assert validate_report_grounding(result.draft, october, plan=plan).passed
+
+
+def test_initial_generator_blocks_unsupported_generated_text(plan, october, monkeypatch):
+    from src.services import report_generator
+
+    original_draft = report_generator.DraftReport
+
+    def ungrounded_draft(**kwargs):
+        kwargs["summary_text"] += "\nSai lệch do chất lượng quảng cáo."
+        return original_draft(**kwargs)
+
+    monkeypatch.setattr(report_generator, "DraftReport", ungrounded_draft)
+    with pytest.raises(InvalidEvidenceError, match="unsupported_claim"):
+        build_draft(plan, october)
+
+
+_FLAGGED_LINE = "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+_THRESHOLD_LINE = "Đánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS nhỏ hơn 0.7 × Reported ROAS."
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("Kỳ 2026-10:", "Kỳ phân tích 2026-10:"),
+        ("Kỳ 2026-10:", "Kỳ báo cáo 2026-10:"),
+        (_FLAGGED_LINE, "* Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace(", Reconciled", "; Reconciled")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("ROAS 6.5", "ROAS: 6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("ROAS 2.6", "ROAS = 2.6")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "6.50")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "2.600")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "ROAS nền tảng")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "ROAS nền tảng báo cáo")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reconciled ROAS", "ROAS sau đối soát")),
+        (_FLAGGED_LINE, "- Tt Awareness (tt_awareness): Reconciled ROAS 2.6; Reported ROAS 6.5."),
+        (
+            _FLAGGED_LINE,
+            _FLAGGED_LINE.replace("6.5", "6,5").replace("2.6", "2,6").replace(", Reconciled", "; Reconciled"),
+        ),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("nhỏ hơn", "thấp hơn")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7 ×", "0.70 lần")),
+    ],
+)
+def test_grounding_evaluation_positive(plan, october, before, after):
+    draft = build_draft(plan, october)
+    assert before in draft.summary_text
+    draft.summary_text = draft.summary_text.replace(before, after)
+    assert validate_report_grounding(draft, october, plan=plan).passed
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "999")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "2.6").replace("Reconciled ROAS 2.6", "Reconciled ROAS 6.5")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "CTR")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "Reconciled ROAS")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("tt_awareness", "unknown")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Tt Awareness", "Fb Ret")),
+        (_FLAGGED_LINE, "- Fb Ret (fb_ret): Reported ROAS 6.0, Reconciled ROAS 4.67."),
+        (_FLAGGED_LINE, "Không có campaign thỏa tiêu chí UC03."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + "\n" + _FLAGGED_LINE),
+        ("Kỳ 2026-10:", "Kỳ phân tích 2026-11:"),
+        ("Kỳ 2026-10:", "Kỳ 2026-11:\nKỳ 2026-10:"),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("5.5", "6.5")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7", "0.8")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("nhỏ hơn", "không vượt quá")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("trở lên", "trở xuống")),
+        (_THRESHOLD_LINE, _THRESHOLD_LINE.replace("0.7 × Reported ROAS", "0.7 × Reconciled ROAS")),
+        (_FLAGGED_LINE, _FLAGGED_LINE + " Chi phí tăng vì chất lượng quảng cáo giảm."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + "\nNguồn: CRM."),
+        (_FLAGGED_LINE, _FLAGGED_LINE + " ROAS tăng 3.9 so với kỳ trước."),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "6.50000000000000001")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS 6.5", "Reported ROAS không phải 6.5")),
+    ],
+)
+def test_grounding_evaluation_negative(plan, october, before, after):
+    draft = build_draft(plan, october)
+    assert before in draft.summary_text
+    draft.summary_text = draft.summary_text.replace(before, after)
+    assert not validate_report_grounding(draft, october, plan=plan).passed
+
+
+def test_grounding_evaluation_negative_provenance(plan, october):
+    draft = build_draft(plan, october)
+    october.domain_results[1].query_id = "unknown_sales_query"
+    draft.evidence = october.model_copy(deep=True)
+    assert validate_report_grounding(draft, october, plan=plan).code == "invalid_provenance"
