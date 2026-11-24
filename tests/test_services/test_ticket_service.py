@@ -26,6 +26,7 @@ from src.services.executor import ForbiddenDomainsError
 from src.services.report_builder import RawReportBuilder
 from src.services.ticket_service import (
     InvalidTicketRequestError,
+    PlanRevisionError,
     ReviseNotImplementedError,
     TicketConflictError,
     TicketNotFoundError,
@@ -67,9 +68,9 @@ def _query(domain, query_id, variant=False):
     return query
 
 
-def _plan(status="awaiting_approval", variant=False):
+def _plan(status="awaiting_approval", variant=False, revision=1):
     return QueryPlan.model_validate({
-        "status": status, "revision": 1, "domains": ["marketing", "sales"], "metrics": ["reconciled_roas"],
+        "status": status, "revision": revision, "domains": ["marketing", "sales"], "metrics": ["reconciled_roas"],
         "operations": [{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}],
         "params": {"period_start": "2026-10-01", "period_end": "2026-11-01", "attribution": "linear", "currency": "VND"},
         "summary": "Reconciled ROAS theo campaign",
@@ -86,9 +87,15 @@ def needs_clarification():
     return PlanBuildResult(status=PlannerStatus.NEEDS_CLARIFICATION, error=error)
 
 
-def too_broad():
+def too_broad(revision=1):
     error = Error(code="too_broad", message="Quét quá nhiều", suggestions=["Thu hẹp kênh"])
-    return PlanBuildResult(status=QueryPlanStatus.TOO_BROAD, plan=_plan("too_broad"), error=error, bindings=BINDINGS)
+    plan = _plan("too_broad", revision=revision)
+    return PlanBuildResult(status=QueryPlanStatus.TOO_BROAD, plan=plan, error=error, bindings=BINDINGS)
+
+
+def unsupported():
+    error = Error(code="unsupported", message="Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
+    return PlanBuildResult(status=PlannerStatus.UNSUPPORTED, error=error)
 
 
 def mkt_result(period="2026-10"):
@@ -102,14 +109,23 @@ def sales_result():
 
 
 class FakePlanner:
-    """Planner giả: trả lần lượt các `PlanBuildResult` (hoặc raise Exception) cho sẵn, ghi lại ticket nhận được."""
+    """Planner giả: trả lần lượt các `PlanBuildResult` (hoặc raise Exception) cho sẵn, ghi lại input nhận được."""
 
     def __init__(self, *outcomes):
         self.outcomes = list(outcomes)
         self.tickets = []
+        self.revisions = []  # (feedback, revision plan cũ, revision yêu cầu)
 
     async def plan(self, ticket, *, revision=1):
         self.tickets.append(ticket)
+        return self._next()
+
+    async def revise(self, ticket, current_plan, feedback, *, revision):
+        self.tickets.append(ticket)
+        self.revisions.append((feedback, current_plan.revision, revision))
+        return self._next()
+
+    def _next(self):
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -469,27 +485,117 @@ async def test_gate2_requires_edited_summary_when_draft_has_none():
     assert (record.published_report.report_id, record.published_report.summary_text) == ("rp_b", "Analyst viết")
 
 
-# ----- revise (chưa làm trong 2MVP) -----
+# ----- revise -----
+
+REVISE = PlanDecision(action="revise", revision=1, feedback="Chỉ lấy kênh tiktok")
 
 
-async def test_revise_not_implemented_and_keeps_state():
-    """Kiểm tra revise ở 2 cổng → ReviseNotImplementedError (route 501), ticket không đổi."""
+def ready_v2():
+    return PlanBuildResult(status=PlannerStatus.READY, plan=_plan(revision=2), bindings=BINDINGS)
+
+
+async def test_gate1_revise_ready_supersedes_old_plan():
+    """Kiểm tra revise ready: Planner nhận feedback + revision 2, plan cũ superseded, chỉ duyệt được revision mới."""
+    service, connector = _service(ready(), ready_v2()), FakeConnector()
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    record = await service.decide_plan(ticket_id, REVISE, ANA, connector)
+    assert service._planner.revisions == [("Chỉ lấy kênh tiktok", 1, 2)]
+    assert service._planner.tickets[-1].question == QUESTION
+    assert (record.ticket.status, record.plan.revision, record.error) == ("awaiting_plan_approval", 2, None)
+    assert [(p.revision, p.status) for p in record.plan_history] == [(1, QueryPlanStatus.SUPERSEDED)]
+    assert connector.calls == []  # revise không chạy query
+
+    with pytest.raises(TicketConflictError):  # UI cầm revision cũ → phải tải lại
+        await service.decide_plan(ticket_id, APPROVE, ANA, connector)
+    record = await service.decide_plan(ticket_id, PlanDecision(action="approve", revision=2), ANA, connector)
+    assert record.ticket.status == "awaiting_report_review"
+
+
+async def test_gate1_revise_too_broad_returns_to_gate1_with_error():
+    """Kiểm tra revise ra too_broad: vẫn là revision mới chờ Gate 1, kèm error too_broad, approve bị chặn."""
+    service = _service(ready(), too_broad(revision=2))
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    record = await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    assert (record.ticket.status, record.plan.revision, record.plan.status) == (
+        "awaiting_plan_approval", 2, QueryPlanStatus.TOO_BROAD,
+    )
+    assert record.error.code == "too_broad"
+    assert record.plan_history[0].status == QueryPlanStatus.SUPERSEDED
+    with pytest.raises(TicketConflictError):
+        await service.decide_plan(ticket_id, PlanDecision(action="approve", revision=2), ANA, FakeConnector())
+
+
+async def test_gate1_revise_from_failed_clears_old_run():
+    """Kiểm tra revise khi ticket failed (source_error): về Gate 1, xóa error + kết quả chạy của plan cũ."""
+    service = _service(ready(), ready_v2())
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    failing = FakeConnector({"marketing": mkt_result(), "sales": ConnectorError("timeout")})
+    assert (await service.decide_plan(ticket_id, APPROVE, ANA, failing)).ticket.status == "failed"
+
+    record = await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    assert (record.ticket.status, record.plan.revision, record.error) == ("awaiting_plan_approval", 2, None)
+    assert (record.domain_results, record.draft_report) == ([], None)
+    assert record.plan_history[0].status == QueryPlanStatus.SUPERSEDED  # plan approved cũ → superseded
+
+
+@pytest.mark.parametrize(
+    ("outcome", "code", "suggestions"),
+    [(needs_clarification, "needs_clarification", SUGGESTIONS), (unsupported, "unsupported", None)],
+)
+async def test_gate1_revise_refused_keeps_current_plan(outcome, code, suggestions):
+    """Kiểm tra feedback mơ hồ / ngoài phạm vi → PlanRevisionError (route 422) kèm lý do, ticket không đổi gì."""
+    service = _service(ready(), outcome())
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    before = service.store[ticket_id]
+    plan, ticket = before.plan, before.ticket
+
+    with pytest.raises(PlanRevisionError) as exc:
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    assert (exc.value.error.code, exc.value.error.suggestions) == (code, suggestions)
+
+    record = service.store[ticket_id]
+    assert (record.plan, record.ticket, record.error, record.plan_history) == (plan, ticket, None, [])
+    assert record.bindings == BINDINGS  # vẫn approve được plan cũ
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, FakeConnector())
+    assert record.ticket.status == "awaiting_report_review"
+
+
+async def test_gate1_revise_planner_failure_keeps_current_plan():
+    """Kiểm tra Planner lỗi kỹ thuật khi revise (route 500/502): exception bay ra, plan cũ giữ nguyên."""
+    service = _service(ready(), PlanBuildError("template_missing"))
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    with pytest.raises(PlanBuildError):
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    record = service.store[ticket_id]
+    assert (record.ticket.status, record.plan.revision, record.plan_history) == ("awaiting_plan_approval", 1, [])
+
+
+async def test_gate1_revise_stale_revision_conflicts_before_planner():
+    """Kiểm tra revise với revision lệch → 409, không gọi Planner."""
+    service = _service(ready())
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    with pytest.raises(TicketConflictError):
+        await service.decide_plan(
+            ticket_id, PlanDecision(action="revise", revision=2, feedback="Chỉ lấy tiktok"), ANA, FakeConnector()
+        )
+    assert service._planner.revisions == []
+
+
+async def test_gate2_revise_still_not_implemented():
+    """Kiểm tra revise ở Gate 2 vẫn → ReviseNotImplementedError (route 501), ticket không đổi."""
     service = _service(ready())
     ticket_id = await _at_gate2(service)
-    revise_plan = PlanDecision(action="revise", revision=1, feedback="Thêm kênh TikTok")
-    revise_report = ReportDecision(action="revise", revision=1, feedback="Thêm kênh TikTok")
 
-    with pytest.raises(TicketConflictError):  # Gate 1 đã qua → sai trạng thái trước cả revise
-        await service.decide_plan(ticket_id, revise_plan, ANA, FakeConnector())
+    with pytest.raises(TicketConflictError):  # Gate 1 đã qua → revise Gate 1 sai trạng thái
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
     with pytest.raises(ReviseNotImplementedError):
-        await service.decide_report(ticket_id, revise_report, ANA)
+        await service.decide_report(ticket_id, ReportDecision(action="revise", revision=1, feedback="Sửa lời"), ANA)
     assert service.store[ticket_id].ticket.status == "awaiting_report_review"
-
-    service_2 = _service(ready())
-    gate1 = await service_2.create(TicketCreate(question=QUESTION), MGR)
-    with pytest.raises(ReviseNotImplementedError):
-        await service_2.decide_plan(gate1.ticket.ticket_id, revise_plan, ANA, FakeConnector())
-    assert service_2.store[gate1.ticket.ticket_id].ticket.status == "awaiting_plan_approval"
+    assert service._planner.revisions == []
 
 
 # ----- list -----
@@ -529,3 +635,20 @@ async def test_llm_planner_with_stub_builds_real_labeled_plan():
     assert not plain.plan.summary.startswith("[MOCK")
     assert {q.domain for q in labeled.plan.queries} == {"marketing", "sales"}
     assert set(labeled.bindings) == {q.query_id for q in labeled.plan.queries}
+
+
+async def test_llm_planner_stub_revise_returns_old_plan_with_next_revision():
+    """Kiểm tra stub_revise: bỏ qua LLM, trả lại plan cũ với revision + 1 và bindings mới khớp query."""
+    from src.agents.planner import PlannerTicket
+    from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
+    from src.services.ticket_service import LlmPlanner
+
+    planner = LlmPlanner(stub_planner_llm(), summary_label=STUB_PLANNER_LABEL, stub_revise=True)
+    ticket = PlannerTicket(question=QUESTION, period_hint="2026-10")
+    first = await planner.plan(ticket)
+
+    revised = await planner.revise(ticket, first.plan, "Feedback bất kỳ", revision=2)
+    assert revised.status == PlannerStatus.READY
+    assert revised.plan.revision == 2
+    assert revised.plan.model_dump(exclude={"revision"}) == first.plan.model_dump(exclude={"revision"})
+    assert revised.bindings == first.bindings

@@ -6,8 +6,12 @@ Settings (không đọc .env để PLANNER_LLM trên máy không ảnh hưởng 
 Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_ticket_service.py.
 """
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
 
 from src.api import routes
 from src.config import Settings, get_settings
@@ -242,7 +246,7 @@ def test_rbac_forbidden_body_and_queue_visibility(api, connector):
 
 
 def test_error_codes_over_http(api, connector):
-    """Kiểm tra map lỗi: 404 id lạ, 409 lệch revision / sai thứ tự cổng, 422 body sai, 501 revise."""
+    """Kiểm tra map lỗi: 404 id lạ, 409 lệch revision / sai thứ tự cổng, 422 body sai, 501 revise Gate 2."""
     ticket_id = _create(api)
 
     assert api.get(_url("nope", "/plan"), headers=ANALYST).status_code == 404
@@ -255,13 +259,70 @@ def test_error_codes_over_http(api, connector):
     no_feedback = api.post(_url(ticket_id, "/plan/decision"), json={"action": "reject", "revision": 1}, headers=ANALYST)
     assert no_feedback.status_code == 422  # Pydantic: reject bắt buộc feedback
 
+    assert connector.calls == []
+    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_plan_approval"
+
+    _approve_gate1(api, ticket_id)
     revise = api.post(
-        _url(ticket_id, "/plan/decision"), json={"action": "revise", "revision": 1, "feedback": "Thêm TikTok"},
+        _url(ticket_id, "/report/decision"), json={"action": "revise", "revision": 1, "feedback": "Sửa lời"},
         headers=ANALYST,
     )
     assert (revise.status_code, revise.json()["code"]) == (501, "not_implemented")
+    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_report_review"
+
+
+# ----- Gate 1 revise qua HTTP -----
+
+REVISE = {"action": "revise", "revision": 1, "feedback": "Chỉ lấy kênh tiktok"}
+
+
+def test_gate1_revise_in_stub_mode_bumps_revision(api, connector, settings):
+    """Kiểm tra PLANNER_LLM=stub: revise trả lại plan cũ với revision 2 → approve revision 2 chạy được."""
+    settings.planner_llm = "stub"
+    ticket_id = _create(api)
+    old = api.get(_url(ticket_id, "/plan"), headers=ANALYST).json()
+
+    resp = api.post(_url(ticket_id, "/plan/decision"), json=REVISE, headers=ANALYST)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["ticket"]["status"], body["plan"]["revision"]) == ("awaiting_plan_approval", 2)
+    assert {k: v for k, v in body["plan"].items() if k != "revision"} == {k: v for k, v in old.items() if k != "revision"}
     assert connector.calls == []
-    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_plan_approval"
+
+    resp = api.post(_url(ticket_id, "/plan/decision"), json={"action": "approve", "revision": 2}, headers=ANALYST)
+    assert (resp.status_code, resp.json()["ticket"]["status"]) == (200, "awaiting_report_review")
+
+
+def _revision_llm(revision_reply):
+    """LLM giả: câu hỏi tạo ticket → JSON của stub; message revise (có `analyst_feedback`) → `revision_reply`."""
+    stub = stub_planner_llm()
+
+    def reply(messages):
+        if "analyst_feedback" in messages[-1].content:
+            return AIMessage(content=json.dumps(revision_reply))
+        return stub.invoke(messages)
+
+    return RunnableLambda(reply)
+
+
+@pytest.mark.parametrize(
+    ("reply", "code"),
+    [({"status": "needs_clarification"}, "needs_clarification"), ({"status": "unsupported"}, "unsupported")],
+)
+def test_gate1_revise_refused_returns_422_error_and_keeps_plan(api, connector, reply, code):
+    """Kiểm tra revise_query_plan thật ra needs_clarification / unsupported → 422 body Error, plan revision 1 giữ nguyên."""
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(reply)
+    ticket_id = _create(api)
+
+    resp = api.post(_url(ticket_id, "/plan/decision"), json=REVISE, headers=ANALYST)
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == code and body["message"]
+    assert bool(body.get("suggestions")) == (code == "needs_clarification")  # UI hiện chip gợi ý
+
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
+    assert _approve_gate1(api, ticket_id)["ticket"]["status"] == "awaiting_report_review"
 
 
 def test_clarification_over_http(api):

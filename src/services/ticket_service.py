@@ -4,6 +4,7 @@ Route chỉ lo auth + map exception → HTTP code; mọi chuyển trạng thái 
 
     POST /tickets ──Planner──▶ needs_clarification | unsupported | awaiting_plan_approval
     /clarification ──Planner──▶ (như trên)
+    Gate 1 revise ──Planner──▶ awaiting_plan_approval (revision + 1, plan cũ superseded) | 422
     Gate 1 approve ──execute_plan──▶ awaiting_report_review (có DraftReport) | failed
     Gate 2 approve ──────────────▶ published (có PublishedReport)
     reject (2 cổng) ─────────────▶ rejected (lý do ở ticket.feedback)
@@ -28,6 +29,7 @@ from uuid import uuid4
 from langchain_core.runnables import Runnable
 
 from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
+from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import PlannerTicket, analyze_ticket
 from src.agents.query_registry import Domain
 from src.agents.template_selector import BindValue, TemplateSelector
@@ -91,8 +93,20 @@ class InvalidTicketRequestError(TicketServiceError):
     """Body đúng schema nhưng sai so với state, vd `choice` ngoài `suggestions` (→ 422)."""
 
 
+class PlanRevisionError(TicketServiceError):
+    """Feedback revise không dựng được plan mới (→ 422, body là `error`); ticket giữ nguyên plan cũ.
+
+    Args:
+        error: Lỗi của Planner, `code` là `needs_clarification` (kèm `suggestions`) hoặc `unsupported`.
+    """
+
+    def __init__(self, error: Error):
+        super().__init__(error.message)
+        self.error = error
+
+
 class ReviseNotImplementedError(TicketServiceError):
-    """`action = revise` chưa làm trong mốc 2MVP (→ 501)."""
+    """`action = revise` ở Gate 2 chưa làm (→ 501)."""
 
 
 # ---------------------------------------------------------------------------
@@ -125,6 +139,17 @@ class Planner(Protocol):
         """
         ...
 
+    async def revise(
+        self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
+    ) -> PlanBuildResult:
+        """Sửa `current_plan` theo feedback của Analyst thành plan `revision` mới.
+
+        Raises:
+            PlannerError: LLM lỗi / trả JSON sai (route → 502).
+            PlanBuildError: `revision` sai hoặc ngân hàng SQL lỗi (route → 500).
+        """
+        ...
+
 
 class LlmPlanner:
     """Planner thật: `analyze_ticket` (B02, LLM classify) → `build_query_plan` (B03).
@@ -135,6 +160,8 @@ class LlmPlanner:
         selector: Ngân hàng SQL; `None` = manifest mặc định.
         max_rows_scanned: Ngưỡng `too_broad` cho mỗi query.
         summary_label: Chuỗi gắn trước `QueryPlan.summary`, vd nhãn MOCK khi dùng stub LLM.
+        stub_revise: `True` khi `PLANNER_LLM=stub`: revise bỏ qua LLM, trả lại plan cũ với
+            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` → 502).
     """
 
     def __init__(
@@ -145,12 +172,14 @@ class LlmPlanner:
         selector: TemplateSelector | None = None,
         max_rows_scanned: int = DEV_MAX_ROWS_SCANNED,
         summary_label: str | None = None,
+        stub_revise: bool = False,
     ):
         self._llm = llm
         self._validator = validator if validator is not None else DevQueryValidator()
         self._selector = selector
         self._max_rows_scanned = max_rows_scanned
         self._summary_label = summary_label
+        self._stub_revise = stub_revise
 
     async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
         """Chạy LLM classify rồi build plan với `revision` cho trước."""
@@ -162,6 +191,31 @@ class LlmPlanner:
             revision=revision,
             selector=self._selector,
         )
+        return self._label(built)
+
+    async def revise(
+        self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
+    ) -> PlanBuildResult:
+        """Gọi `revise_query_plan` (B, #29) với cùng LLM / validator / ngân hàng SQL như `plan`.
+
+        Chế độ stub: build lại từ chính ticket (stub LLM cố định → ra đúng plan cũ) với
+        `revision` mới, để có `bindings` mới đi kèm; feedback bị bỏ qua.
+        """
+        if self._stub_revise:
+            return await self.plan(ticket, revision=revision)
+        built = await revise_query_plan(
+            ticket,
+            current_plan,
+            feedback,
+            revision=revision,
+            validator=self._validator,
+            max_rows_scanned=self._max_rows_scanned,
+            selector=self._selector,
+            llm=self._llm,
+        )
+        return self._label(built)
+
+    def _label(self, built: PlanBuildResult) -> PlanBuildResult:
         if self._summary_label and built.plan is not None:
             plan = built.plan.model_copy(update={"summary": self._summary_label + built.plan.summary})
             built = replace(built, plan=plan)
@@ -179,6 +233,7 @@ class TicketRecord:
 
     `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
     `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
+    `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
     """
 
     ticket: Ticket
@@ -189,6 +244,7 @@ class TicketRecord:
     draft_report: DraftReport | None = None
     published_report: PublishedReport | None = None
     clarifications: list[str] = field(default_factory=list)
+    plan_history: list[QueryPlan] = field(default_factory=list)
 
 
 def _utc_now() -> datetime:
@@ -364,7 +420,7 @@ class TicketService:
     async def decide_plan(
         self, ticket_id: str, decision: PlanDecision, viewer: Viewer, connector: Connector
     ) -> TicketRecord:
-        """Gate 1: approve → chạy query thật + dựng DraftReport; reject → `rejected`.
+        """Gate 1: approve → chạy query thật + dựng DraftReport; revise → plan mới; reject → `rejected`.
 
         Args:
             ticket_id: Ticket cần duyệt.
@@ -373,7 +429,8 @@ class TicketService:
             connector: Connector read-only để chạy query (chỉ dùng khi approve).
 
         Returns:
-            Record ở `awaiting_report_review`, `failed` (`source_error` / `grain_error`) hoặc `rejected`.
+            Record ở `awaiting_report_review`, `failed` (`source_error` / `grain_error`), `rejected`,
+            hoặc `awaiting_plan_approval` với plan `revision + 1` (revise).
 
         Raises:
             TicketNotFoundError: Ticket không tồn tại.
@@ -381,7 +438,8 @@ class TicketService:
                 lệch `revision`.
             ForbiddenDomainsError: Thiếu quyền domain (kiểm lại vì plan có thể đổi sau lúc mở).
             InvalidTicketRequestError: `confirmed_variants` không khớp đúng các query biến thể.
-            ReviseNotImplementedError: `action = revise` (chưa làm trong 2MVP).
+            PlanRevisionError: Revise ra `needs_clarification` / `unsupported`; plan cũ giữ nguyên.
+            PlannerError | PlanBuildError: Lỗi kỹ thuật khi revise; plan cũ giữ nguyên.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
@@ -392,7 +450,8 @@ class TicketService:
             self._check_revision(decision.revision, plan.revision)
 
             if decision.action == "revise":
-                self._revise(record, decision.feedback)
+                await self._revise(record, plan, decision.feedback or "")
+                return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 return record
@@ -418,7 +477,7 @@ class TicketService:
             TicketConflictError: Chưa có plan; ticket không ở `awaiting_report_review`; lệch `revision`.
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`.
-            ReviseNotImplementedError: `action = revise` (chưa làm trong 2MVP).
+            ReviseNotImplementedError: `action = revise` (Gate 2 chưa làm).
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
@@ -429,7 +488,7 @@ class TicketService:
             self._check_revision(decision.revision, draft.evidence.plan_revision)
 
             if decision.action == "revise":
-                self._revise(record, decision.feedback)
+                raise ReviseNotImplementedError("Chức năng sửa báo cáo (revise ở Gate 2) chưa có trong bản này")
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 return record
@@ -482,10 +541,34 @@ class TicketService:
                 else "Kế hoạch không có query biến thể để xác nhận"
             )
 
-    def _revise(self, record: TicketRecord, feedback: str | None) -> None:
-        # TODO(A, sau 2MVP): Planner chạy lại → revision + 1, plan cũ superseded, quay lại Gate 1.
-        # TODO(B): analyze_ticket nhận thêm `feedback` của Analyst (hiện PlannerTicket chưa có field này).
-        raise ReviseNotImplementedError("Chức năng sửa kế hoạch (revise) chưa có trong bản này")
+    async def _revise(self, record: TicketRecord, plan: QueryPlan, feedback: str) -> None:
+        """Gate 1 revise: plan `revision + 1` thay plan cũ, hoặc raise mà không đổi gì trên record.
+
+        Feedback mơ hồ / ngoài phạm vi không được làm mất plan đang có → chỉ ghi record khi
+        Planner trả `ready` / `too_broad`.
+
+        Raises:
+            PlanRevisionError: Planner trả `needs_clarification` / `unsupported`.
+        """
+        question = "\n".join([record.ticket.question, *record.clarifications])
+        ticket = PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+        built = await self._planner.revise(ticket, plan, feedback, revision=plan.revision + 1)
+        if built.status in (PlannerStatus.NEEDS_CLARIFICATION, PlannerStatus.UNSUPPORTED):
+            if built.error is None:
+                raise ValueError(f"Planner status={built.status} phải có error")
+            logger.info(
+                "plan revise refused id=%s revision=%s code=%s", record.ticket.ticket_id, plan.revision, built.error.code
+            )
+            raise PlanRevisionError(built.error)
+
+        self._apply_plan(record, built, self._now())  # ready / too_broad → awaiting_plan_approval
+        record.plan_history.append(plan.model_copy(update={"status": QueryPlanStatus.SUPERSEDED}))
+        record.domain_results = []  # revise từ `failed`: kết quả chạy cũ thuộc plan cũ
+        record.draft_report = None
+        logger.info(
+            "plan revised id=%s revision=%s->%s status=%s",
+            record.ticket.ticket_id, plan.revision, record.plan.revision, record.plan.status,
+        )
 
     def _reject(self, record: TicketRecord, plan: QueryPlan, feedback: str | None) -> None:
         now = self._now()
