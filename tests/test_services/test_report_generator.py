@@ -1,9 +1,14 @@
-"""Unit tests for the B04 report handoff using precomputed evidence."""
+"""Unit tests for draft generation and regeneration using precomputed evidence."""
+
+import json
+from unittest.mock import AsyncMock, Mock
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from src.models.schemas import Comparison, DomainResult, EvidenceBundle, EvidenceRow, QueryPlan
 from src.services.report_generator import InvalidEvidenceError, build_draft
+from src.services.report_regeneration import ReportRegenerationError, regenerate_report
 
 PERIOD = "2026-10"
 
@@ -276,3 +281,132 @@ def test_wrong_raw_period_is_rejected(plan, october):
 
     with pytest.raises(InvalidEvidenceError, match="invalid period"):
         build_draft(plan, october)
+
+
+def _feedback_llm(status="ready", *, detail="standard", language="technical", layout="bullets"):
+    response = {"status": status}
+    if status == "ready":
+        response["presentation"] = {"detail": detail, "language": language, "layout": layout}
+    return Mock(ainvoke=AsyncMock(return_value=AIMessage(content=json.dumps(response))))
+
+
+async def test_regenerates_concise_summary_without_database_or_executor(plan, october, monkeypatch):
+    from src.services import executor, reconciliation, ticket_service
+
+    forbidden = Mock(side_effect=AssertionError("Regeneration must use existing evidence"))
+    monkeypatch.setattr(executor, "execute_plan", forbidden)
+    monkeypatch.setattr(ticket_service, "execute_plan", forbidden)
+    monkeypatch.setattr(reconciliation.duckdb, "connect", forbidden)
+    draft = build_draft(plan, october)
+    llm = _feedback_llm(detail="concise")
+    result = await regenerate_report(draft, october, "Viết ngắn gọn", revision=2, llm=llm)
+
+    assert result.status == "ready"
+    assert result.revision == 2
+    assert result.draft.report_id != draft.report_id
+    assert len(result.draft.summary_text) < len(draft.summary_text)
+    assert result.draft.summary_text == (
+        "Kỳ 2026-10:\n- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+    )
+    assert result.draft.evidence == october == draft.evidence
+    assert result.draft.evidence is not october
+    assert result.draft.evidence.rows[0] is not october.rows[0]
+    assert result.draft.evidence.plan_revision == 1
+    assert "trung vị" in draft.summary_text
+    context = json.loads(llm.ainvoke.call_args.args[0][1].content)
+    assert context == {"current_summary": draft.summary_text, "analyst_feedback": "Viết ngắn gọn"}
+    forbidden.assert_not_called()
+
+
+async def test_regenerates_in_plain_language(plan, october):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(
+        draft,
+        october,
+        "Giải thích dễ hiểu trong một đoạn",
+        revision=2,
+        llm=_feedback_llm(language="plain", layout="paragraph"),
+    )
+    assert "ROAS nền tảng báo cáo 6.5, ROAS sau đối soát 2.6" in result.draft.summary_text
+    assert "thấp hơn 0.7 lần" in result.draft.summary_text
+    assert "- Tt Awareness" not in result.draft.summary_text
+
+
+async def test_explains_threshold_from_evidence_in_table_layout(plan, october):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(
+        draft,
+        october,
+        "Dùng bảng và giải thích thêm về ngưỡng",
+        revision=5,
+        current_revision=4,
+        llm=_feedback_llm(detail="explain", layout="table"),
+    )
+    assert result.revision == 5
+    assert "| Tt Awareness (tt_awareness) | 6.5 | 2.6 |" in result.draft.summary_text
+    assert "trung vị 5.5" in result.draft.summary_text
+    assert "4 chiến dịch có chi tiêu" in result.draft.summary_text
+    assert result.draft.evidence == draft.evidence
+
+
+@pytest.mark.parametrize(
+    ("feedback", "status"),
+    [
+        ("Chuyển kỳ sang tháng 11/2026", "requires_replan"),
+        ("Đổi SQL để thêm một bảng", "requires_replan"),
+        ("Viết ngắn hơn và tính lại ROAS", "requires_replan"),
+        ("Sửa giúp", "needs_clarification"),
+    ],
+)
+async def test_feedback_business_outcomes(plan, october, feedback, status):
+    draft = build_draft(plan, october)
+    result = await regenerate_report(draft, october, feedback, revision=2, llm=_feedback_llm(status))
+    assert result.status == status
+    assert result.draft is None and result.revision is None
+    assert result.message
+
+
+@pytest.mark.parametrize(("current_revision", "revision"), [(1, 1), (1, 3), (1, "2"), (True, 2), (0, 1)])
+async def test_invalid_report_revision_prevents_llm_call(plan, october, current_revision, revision):
+    draft = build_draft(plan, october)
+    llm = _feedback_llm()
+    with pytest.raises(ValueError, match="invalid_report_revision"):
+        await regenerate_report(
+            draft, october, "Viết ngắn", revision=revision, current_revision=current_revision, llm=llm
+        )
+    llm.ainvoke.assert_not_called()
+
+
+async def test_different_evidence_prevents_regeneration(plan, october):
+    draft = build_draft(plan, october)
+    october.rows[0].ad_spend = 999
+    llm = _feedback_llm()
+    with pytest.raises(InvalidEvidenceError, match="does not match"):
+        await regenerate_report(draft, october, "Viết ngắn", revision=2, llm=llm)
+    llm.ainvoke.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not JSON",
+        '{"status":"ready"}',
+        '{"status":"ready","summary_text":"ROAS 999 và TikTok gây sụt giảm doanh thu."}',
+        '{"status":"ready","presentation":{"detail":"standard","layout":"table","language":"plain","roas":999}}',
+    ],
+)
+async def test_invalid_or_ungrounded_llm_output_is_rejected(plan, october, content):
+    draft = build_draft(plan, october)
+    llm = Mock(ainvoke=AsyncMock(return_value=AIMessage(content=content)))
+    with pytest.raises(ReportRegenerationError, match="invalid_regeneration_output"):
+        await regenerate_report(draft, october, "Viết dễ hiểu", revision=2, llm=llm)
+    assert llm.ainvoke.await_count == 2
+
+
+async def test_retry_accepts_valid_presentation(plan, october):
+    draft = build_draft(plan, october)
+    llm = _feedback_llm(detail="concise")
+    llm.ainvoke.side_effect = [AIMessage(content="invalid"), llm.ainvoke.return_value]
+    result = await regenerate_report(draft, october, "Viết ngắn gọn", revision=2, llm=llm)
+    assert result.status == "ready"
+    assert llm.ainvoke.await_count == 2
