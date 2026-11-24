@@ -1,0 +1,168 @@
+import json
+from datetime import date
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
+from src.agents.plan_revision import revise_query_plan
+from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
+from src.agents.query_registry import Domain, PlannerIntent
+from src.models.schemas import PlannerStatus, QueryPlanStatus
+
+TICKET = PlannerTicket(question="Đối soát ROAS tháng 10/2026 cho Meta", period_hint="2026-10")
+
+
+@pytest.fixture
+def guard():
+    validator = Mock(spec_set=QueryValidator)
+    validator.estimate_rows.return_value = 10
+    return validator
+
+
+def initial_plan(guard, *, comparing=False):
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.COMPARE_PERIOD if comparing else PlannerIntent.ROAS_GAP,
+        domains=[Domain.MARKETING] if comparing else [Domain.MARKETING, Domain.SALES],
+        metrics=["reported_roas"] if comparing else ["reported_roas", "reconciled_roas"],
+        filters=AnalysisFilters(
+            period_start=date(2026, 10, 1),
+            period_end=date(2026, 11, 1),
+            compare_start=date(2026, 9, 1) if comparing else None,
+            compare_end=date(2026, 10, 1) if comparing else None,
+            channels=["Meta"],
+            low_ratio=None if comparing else 0.65,
+        ),
+    )
+    plan = build_query_plan(analysis, validator=guard, max_rows_scanned=100, revision=3).plan
+    guard.reset_mock()
+    return plan
+
+
+def classifier(status="ready", **changes):
+    payload = {"status": status}
+    if changes:
+        payload["changes"] = changes
+    return Mock(ainvoke=AsyncMock(return_value=AIMessage(content=json.dumps(payload))))
+
+
+async def revise(guard, plan, feedback, llm, *, revision=4):
+    return await revise_query_plan(
+        TICKET,
+        plan,
+        feedback,
+        revision=revision,
+        validator=guard,
+        max_rows_scanned=100,
+        llm=llm,
+    )
+
+
+async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
+    plan = initial_plan(guard)
+    llm = classifier(channels=["Google Ads"])
+    built = await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
+
+    assert built.status == PlannerStatus.READY
+    assert built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.revision == 4
+    assert plan.revision == 3
+    assert plan.params.channels == ["Meta"]
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"channels": ["Google Ads"]}
+    assert built.plan.metrics == plan.metrics
+    assert built.plan.domains == plan.domains
+    assert built.plan.operations == plan.operations
+    assert built.bindings["q_mkt_1"]["channels"] == ["Google Ads"]
+    assert all("Google Ads" not in query.sql for query in built.plan.queries)
+    assert [call[0] for call in guard.mock_calls] == ["validate_sql", "validate_sql", "estimate_rows", "estimate_rows"]
+    messages = llm.ainvoke.call_args.args[0]
+    context = json.loads(messages[1].content)
+    assert context["original_ticket"]["question"] == TICKET.question
+    assert context["current_analysis"]["filters"]["channels"] == ["Meta"]
+    assert context["analyst_feedback"] == "Đổi kênh sang Google Ads"
+
+
+async def test_period_replaces_old_ticket_hint_and_preserves_filters(guard):
+    plan = initial_plan(guard)
+    built = await revise(guard, plan, "Đổi kỳ sang tháng 11/2026", classifier(period="tháng 11/2026"))
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {
+        "period_start": date(2026, 11, 1),
+        "period_end": date(2026, 12, 1),
+    }
+    assert {query.period for query in built.plan.queries} == {"2026-11"}
+    assert built.bindings["q_mkt_1"]["period_end"] == date(2026, 12, 1)
+
+
+@pytest.mark.parametrize(
+    ("feedback", "llm", "status"),
+    [
+        ("Đổi sang kỳ gần đây", classifier("needs_clarification"), PlannerStatus.NEEDS_CLARIFICATION),
+        ("Đổi sang tháng 11", classifier(period="tháng 11"), PlannerStatus.NEEDS_CLARIFICATION),
+        ("Chạy SQL ngay", classifier("unsupported"), PlannerStatus.UNSUPPORTED),
+        ("Chỉ dùng ad_spend", classifier(metric="ad_spend"), PlannerStatus.UNSUPPORTED),
+    ],
+)
+async def test_business_outcome_does_not_build_plan(guard, feedback, llm, status):
+    built = await revise(guard, initial_plan(guard), feedback, llm)
+    assert built.status == built.error.code == status
+    assert built.plan is None
+    assert not built.bindings
+    assert not guard.mock_calls
+    if status == PlannerStatus.NEEDS_CLARIFICATION:
+        assert built.error.suggestions
+
+
+async def test_revision_must_follow_current_revision(guard):
+    llm = classifier(channels=["Google Ads"])
+    with pytest.raises(PlanBuildError, match="invalid_revision"):
+        await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm, revision=5)
+    llm.ainvoke.assert_not_called()
+    assert not guard.mock_calls
+
+
+async def test_guard_rejection_stops_before_cost_estimation(guard):
+    plan = initial_plan(guard)
+    guard.validate_sql.side_effect = WriteNotAllowedError("write_not_allowed")
+    built = await revise(guard, plan, "Đổi kênh sang Google Ads", classifier(channels=["Google Ads"]))
+    assert built.status == PlannerStatus.UNSUPPORTED
+    assert built.error.code == "write_not_allowed"
+    assert built.plan is None
+    guard.estimate_rows.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "invalid JSON",
+        '{"status":"ready","changes":{"sql":"SELECT 1"}}',
+        '{"status":"ready","changes":{"channels":["TikTok"]}}',
+    ],
+)
+async def test_invalid_llm_output_is_retried_then_raised(guard, content):
+    plan = initial_plan(guard)
+    llm = Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=content), AIMessage(content=content)]))
+    with pytest.raises(PlannerError, match="invalid_planner_output") as exc:
+        await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
+    assert exc.value.attempts == llm.ainvoke.await_count == 2
+    assert not guard.mock_calls
+
+
+async def test_compare_metric_and_base_period_can_change_together(guard):
+    plan = initial_plan(guard, comparing=True)
+    built = await revise(
+        guard,
+        plan,
+        "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08",
+        classifier(metric="ad_spend", compare_period="2026-08"),
+    )
+    assert built.plan.metrics == ["ad_spend"]
+    assert built.plan.params.period_start == plan.params.period_start
+    assert built.plan.params.compare_start == date(2026, 8, 1)
+    assert built.plan.params.channels == ["Meta"]
+
+
+async def test_uc03_low_ratio_can_change(guard):
+    built = await revise(guard, initial_plan(guard), "Dùng ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
+    assert built.plan.params.low_ratio == 0.8
