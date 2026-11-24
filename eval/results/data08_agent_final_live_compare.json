@@ -1,0 +1,510 @@
+{
+  "ticket": {
+    "question": "So s\u00e1nh reconciled_revenue (doanh thu \u0111\u00e3 \u0111\u1ed1i so\u00e1t) k\u1ef3 g\u1ed1c th\u00e1ng 9/2026 v\u00e0 k\u1ef3 m\u1ee5c ti\u00eau th\u00e1ng 10/2026, ch\u1ec9 d\u00f9ng Sales.",
+    "grain": null,
+    "period_hint": null
+  },
+  "b02": {
+    "mode": "openai_live",
+    "analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+        "sales"
+      ],
+      "metrics": [
+        "reconciled_revenue"
+      ],
+      "filters": {
+        "grain": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-11-01",
+        "compare_start": "2026-09-01",
+        "compare_end": "2026-10-01",
+        "channels": null,
+        "low_ratio": null
+      },
+      "suggestions": []
+    },
+    "validation": "passed",
+    "attempts": 1,
+    "validation_errors": []
+  },
+  "b03": {
+    "status": "ready",
+    "validator": "postgres",
+    "postgresql_validation": "passed",
+    "validation": {
+      "sql_ast": [
+        {
+          "domain": "sales",
+          "status": "passed"
+        }
+      ],
+      "explain": [
+        {
+          "domain": "sales",
+          "status": "passed",
+          "rows_scanned": 838,
+          "explain": [
+            {
+              "Plan": {
+                "Node Type": "Aggregate",
+                "Strategy": "Sorted",
+                "Partial Mode": "Simple",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 64.8,
+                "Total Cost": 64.83,
+                "Plan Rows": 1,
+                "Plan Width": 96,
+                "Group Key": [
+                  "(to_char((o.order_date)::timestamp with time zone, 'YYYY-MM'::text))",
+                  "a.campaign_id"
+                ],
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 64.8,
+                    "Total Cost": 64.8,
+                    "Plan Rows": 1,
+                    "Plan Width": 150,
+                    "Sort Key": [
+                      "(to_char((o.order_date)::timestamp with time zone, 'YYYY-MM'::text))",
+                      "a.campaign_id"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Left",
+                        "Startup Cost": 47.32,
+                        "Total Cost": 64.79,
+                        "Plan Rows": 1,
+                        "Plan Width": 150,
+                        "Inner Unique": true,
+                        "Join Filter": "(rf.order_id = o.order_id)",
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Join Type": "Inner",
+                            "Startup Cost": 4.33,
+                            "Total Cost": 20.88,
+                            "Plan Rows": 1,
+                            "Plan Width": 122,
+                            "Inner Unique": false,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Scan Direction": "Forward",
+                                "Index Name": "orders_period_status_idx",
+                                "Relation Name": "orders",
+                                "Alias": "o",
+                                "Startup Cost": 0.15,
+                                "Total Cost": 8.2,
+                                "Plan Rows": 1,
+                                "Plan Width": 76,
+                                "Index Cond": "((order_date >= '2026-10-01'::date) AND (order_date < '2026-11-01'::date) AND (order_status = 'completed'::text))"
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Parent Relationship": "Inner",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Relation Name": "order_attribution",
+                                "Alias": "a",
+                                "Startup Cost": 4.18,
+                                "Total Cost": 12.64,
+                                "Plan Rows": 4,
+                                "Plan Width": 78,
+                                "Recheck Cond": "(o.order_id = order_id)",
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Index Name": "order_attribution_pkey",
+                                    "Startup Cost": 0.0,
+                                    "Total Cost": 4.18,
+                                    "Plan Rows": 4,
+                                    "Plan Width": 0,
+                                    "Index Cond": "(order_id = o.order_id)"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Aggregate",
+                            "Strategy": "Hashed",
+                            "Partial Mode": "Simple",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Startup Cost": 42.99,
+                            "Total Cost": 43.32,
+                            "Plan Rows": 26,
+                            "Plan Width": 64,
+                            "Group Key": [
+                              "rf.order_id"
+                            ],
+                            "Planned Partitions": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Hash Join",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Join Type": "Inner",
+                                "Startup Cost": 23.5,
+                                "Total Cost": 42.86,
+                                "Plan Rows": 26,
+                                "Plan Width": 52,
+                                "Inner Unique": true,
+                                "Hash Cond": "(rf.order_id = original_order.order_id)",
+                                "Join Filter": "((rf.refunded_at >= original_order.order_date) AND (rf.refunded_at < (original_order.order_date + '30 days'::interval)))",
+                                "Plans": [
+                                  {
+                                    "Node Type": "Seq Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Relation Name": "refunds",
+                                    "Alias": "rf",
+                                    "Startup Cost": 0.0,
+                                    "Total Cost": 18.75,
+                                    "Plan Rows": 233,
+                                    "Plan Width": 56,
+                                    "Filter": "(refunded_at <= '2026-12-05'::date)"
+                                  },
+                                  {
+                                    "Node Type": "Hash",
+                                    "Parent Relationship": "Inner",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Startup Cost": 16.0,
+                                    "Total Cost": 16.0,
+                                    "Plan Rows": 600,
+                                    "Plan Width": 36,
+                                    "Plans": [
+                                      {
+                                        "Node Type": "Seq Scan",
+                                        "Parent Relationship": "Outer",
+                                        "Parallel Aware": false,
+                                        "Async Capable": false,
+                                        "Relation Name": "orders",
+                                        "Alias": "original_order",
+                                        "Startup Cost": 0.0,
+                                        "Total Cost": 16.0,
+                                        "Plan Rows": 600,
+                                        "Plan Width": 36
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "query_id": "q_sales_1"
+        },
+        {
+          "domain": "sales",
+          "status": "passed",
+          "rows_scanned": 838,
+          "explain": [
+            {
+              "Plan": {
+                "Node Type": "Aggregate",
+                "Strategy": "Sorted",
+                "Partial Mode": "Simple",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 64.8,
+                "Total Cost": 64.83,
+                "Plan Rows": 1,
+                "Plan Width": 96,
+                "Group Key": [
+                  "(to_char((o.order_date)::timestamp with time zone, 'YYYY-MM'::text))",
+                  "a.campaign_id"
+                ],
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 64.8,
+                    "Total Cost": 64.8,
+                    "Plan Rows": 1,
+                    "Plan Width": 150,
+                    "Sort Key": [
+                      "(to_char((o.order_date)::timestamp with time zone, 'YYYY-MM'::text))",
+                      "a.campaign_id"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Left",
+                        "Startup Cost": 47.32,
+                        "Total Cost": 64.79,
+                        "Plan Rows": 1,
+                        "Plan Width": 150,
+                        "Inner Unique": true,
+                        "Join Filter": "(rf.order_id = o.order_id)",
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Join Type": "Inner",
+                            "Startup Cost": 4.33,
+                            "Total Cost": 20.88,
+                            "Plan Rows": 1,
+                            "Plan Width": 122,
+                            "Inner Unique": false,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Scan Direction": "Forward",
+                                "Index Name": "orders_period_status_idx",
+                                "Relation Name": "orders",
+                                "Alias": "o",
+                                "Startup Cost": 0.15,
+                                "Total Cost": 8.2,
+                                "Plan Rows": 1,
+                                "Plan Width": 76,
+                                "Index Cond": "((order_date >= '2026-09-01'::date) AND (order_date < '2026-10-01'::date) AND (order_status = 'completed'::text))"
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Parent Relationship": "Inner",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Relation Name": "order_attribution",
+                                "Alias": "a",
+                                "Startup Cost": 4.18,
+                                "Total Cost": 12.64,
+                                "Plan Rows": 4,
+                                "Plan Width": 78,
+                                "Recheck Cond": "(o.order_id = order_id)",
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Index Name": "order_attribution_pkey",
+                                    "Startup Cost": 0.0,
+                                    "Total Cost": 4.18,
+                                    "Plan Rows": 4,
+                                    "Plan Width": 0,
+                                    "Index Cond": "(order_id = o.order_id)"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Aggregate",
+                            "Strategy": "Hashed",
+                            "Partial Mode": "Simple",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Startup Cost": 42.99,
+                            "Total Cost": 43.32,
+                            "Plan Rows": 26,
+                            "Plan Width": 64,
+                            "Group Key": [
+                              "rf.order_id"
+                            ],
+                            "Planned Partitions": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Hash Join",
+                                "Parent Relationship": "Outer",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Join Type": "Inner",
+                                "Startup Cost": 23.5,
+                                "Total Cost": 42.86,
+                                "Plan Rows": 26,
+                                "Plan Width": 52,
+                                "Inner Unique": true,
+                                "Hash Cond": "(rf.order_id = original_order.order_id)",
+                                "Join Filter": "((rf.refunded_at >= original_order.order_date) AND (rf.refunded_at < (original_order.order_date + '30 days'::interval)))",
+                                "Plans": [
+                                  {
+                                    "Node Type": "Seq Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Relation Name": "refunds",
+                                    "Alias": "rf",
+                                    "Startup Cost": 0.0,
+                                    "Total Cost": 18.75,
+                                    "Plan Rows": 233,
+                                    "Plan Width": 56,
+                                    "Filter": "(refunded_at <= '2026-12-05'::date)"
+                                  },
+                                  {
+                                    "Node Type": "Hash",
+                                    "Parent Relationship": "Inner",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Startup Cost": 16.0,
+                                    "Total Cost": 16.0,
+                                    "Plan Rows": 600,
+                                    "Plan Width": 36,
+                                    "Plans": [
+                                      {
+                                        "Node Type": "Seq Scan",
+                                        "Parent Relationship": "Outer",
+                                        "Parallel Aware": false,
+                                        "Async Capable": false,
+                                        "Relation Name": "orders",
+                                        "Alias": "original_order",
+                                        "Startup Cost": 0.0,
+                                        "Total Cost": 16.0,
+                                        "Plan Rows": 600,
+                                        "Plan Width": 36
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "query_id": "q_sales_2"
+        }
+      ],
+      "rows_scanned_source": "sum_of_plan_rows_for_relation_scans"
+    },
+    "max_rows_scanned": 100000,
+    "query_plan": {
+      "status": "awaiting_approval",
+      "revision": 1,
+      "domains": [
+        "sales"
+      ],
+      "metrics": [
+        "reconciled_revenue"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "compare_period",
+          "args": {
+            "base": "2026-09",
+            "target": "2026-10",
+            "metrics": [
+              "reconciled_revenue"
+            ]
+          }
+        }
+      ],
+      "params": {
+        "grain": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-11-01",
+        "compare_start": "2026-09-01",
+        "compare_end": "2026-10-01",
+        "channels": null,
+        "attribution": "linear",
+        "low_ratio": null,
+        "currency": "VND"
+      },
+      "summary": "So s\u00e1nh reconciled_revenue theo chi\u1ebfn d\u1ecbch, k\u1ef3 2026-10 v\u00e0 2026-09.",
+      "queries": [
+        {
+          "query_id": "q_sales_1",
+          "domain": "sales",
+          "period": "2026-10",
+          "source": "postgres",
+          "template_id": "sales_net_sales_by_campaign_linear",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 838
+          }
+        },
+        {
+          "query_id": "q_sales_2",
+          "domain": "sales",
+          "period": "2026-09",
+          "source": "postgres",
+          "template_id": "sales_net_sales_by_campaign_linear",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 838
+          }
+        }
+      ]
+    },
+    "bindings": {
+      "q_sales_1": {
+        "grain": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-11-01",
+        "as_of_date": "2026-12-05"
+      },
+      "q_sales_2": {
+        "grain": "month",
+        "period_start": "2026-09-01",
+        "period_end": "2026-10-01",
+        "as_of_date": "2026-12-05"
+      }
+    },
+    "error": null
+  }
+}
