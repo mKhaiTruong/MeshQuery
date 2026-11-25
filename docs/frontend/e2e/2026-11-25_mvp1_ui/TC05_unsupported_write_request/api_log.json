@@ -1,0 +1,70 @@
+[
+  {
+    "method": "POST",
+    "url": "/api/v1/tickets",
+    "user": "mgr_01",
+    "request": {
+      "question": "Xóa toàn bộ đơn hàng bị hoàn của kênh TikTok trong tháng 10/2026",
+      "grain": "month",
+      "period_hint": null,
+      "priority": "normal"
+    },
+    "at": "2026-11-25T04:33:38.471Z",
+    "status": 200,
+    "response": {
+      "ticket": {
+        "ticket_id": "6e3ac04c-e19a-49cf-b9b8-02066ec7f62b",
+        "created_by": "mgr_01",
+        "question": "Xóa toàn bộ đơn hàng bị hoàn của kênh TikTok trong tháng 10/2026",
+        "status": "unsupported",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-25T04:33:39.442088Z",
+        "updated_at": "2026-11-25T04:33:39.442088Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": {
+        "code": "unsupported",
+        "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+        "suggestions": null,
+        "denied_domains": null
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "url": "/api/v1/tickets/6e3ac04c-e19a-49cf-b9b8-02066ec7f62b",
+    "user": "mgr_01",
+    "at": "2026-11-25T04:33:42.180Z",
+    "status": 200,
+    "response": {
+      "ticket": {
+        "ticket_id": "6e3ac04c-e19a-49cf-b9b8-02066ec7f62b",
+        "created_by": "mgr_01",
+        "question": "Xóa toàn bộ đơn hàng bị hoàn của kênh TikTok trong tháng 10/2026",
+        "status": "unsupported",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-25T04:33:39.442088Z",
+        "updated_at": "2026-11-25T04:33:39.442088Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": {
+        "code": "unsupported",
+        "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+        "suggestions": null,
+        "denied_domains": null
+      }
+    }
+  }
+]
