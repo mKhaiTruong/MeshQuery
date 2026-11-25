@@ -20,3 +20,9 @@
 - Access and versioning: only the read-only connector queries the source;
   SQL template `mkt_spend_by_campaign` v1 is in the manifest, proposed for
   business owner review. Schema changes require a contract/manifest update.
+- Lineage: the approved `PreparedQuery` carries the template ID/version,
+  `query_id`, reporting period and parameters. The Marketing `DomainResult`
+  retains `query_id` and the source aggregate values; the published report
+  exposes Marketing tables and metric definition through `SourceRef`.
+  See [UC03 lineage review](../docs/data_lineage_contract.md) for the
+  distinction between Analyst evidence and Manager-visible metadata.
