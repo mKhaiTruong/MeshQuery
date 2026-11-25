@@ -7,6 +7,7 @@ silent fallback.
 """
 
 import re
+import unicodedata
 from datetime import date
 from enum import StrEnum
 from typing import Any, Literal, NamedTuple, Self
@@ -147,6 +148,35 @@ _STATUS_ERROR_RULES: dict[str, _ErrorRule] = {
 }
 
 
+# Ký tự được phép dù thuộc nhóm control (Cc): xuống dòng / tab trong text người gõ.
+_ALLOWED_CONTROL_CHARS = frozenset("\t\n\r")
+
+
+def reject_hidden_chars(value: str | None) -> str | None:
+    """Chặn ký tự ẩn / điều khiển trong text người dùng trước khi vào prompt LLM (LLM01).
+
+    Zero-width (U+200B…), bidi override (U+202E…), tag char (U+E00xx) và control char cho phép
+    giấu chỉ thị khỏi mắt người duyệt nhưng LLM vẫn đọc được. Whitelist theo Unicode category:
+    loại mọi ký tự nhóm `Cf` (format) và `Cc` (control) trừ tab / xuống dòng.
+    Fail-closed: báo lỗi (→ 422), không tự xóa im lặng.
+
+    Args:
+        value: Text người dùng gửi; None thì bỏ qua.
+
+    Returns:
+        Chính `value`, không đổi.
+
+    Raises:
+        ValueError: Có ký tự bị cấm; message nêu mã Unicode đầu tiên gặp, vd `U+200B`.
+    """
+    if value is None:
+        return None
+    for char in value:
+        if char not in _ALLOWED_CONTROL_CHARS and unicodedata.category(char) in ("Cc", "Cf"):
+            raise ValueError(f"Văn bản chứa ký tự ẩn / điều khiển không được phép (U+{ord(char):04X})")
+    return value
+
+
 class TicketCreate(BaseModel):
     """Nhận body của `POST /api/v1/tickets` do Manager gửi.
 
@@ -171,6 +201,8 @@ class TicketCreate(BaseModel):
     def _check_period_hint(self) -> "TicketCreate":
         _validate_period_hint(self.period_hint, self.grain)
         return self
+
+    _check_hidden_chars = field_validator("question")(reject_hidden_chars)
 
 
 def _validate_period_hint(hint: str | None, grain: str) -> None:
@@ -496,6 +528,8 @@ class ClarificationAnswer(BaseModel):
     # max_length đồng bộ với TicketCreate.question / feedback: chặn body dài vô hạn (LLM10).
     choice: str = Field(..., min_length=1, max_length=2000, pattern=r"\S", examples=["Tháng 10/2026"])
 
+    _check_hidden_chars = field_validator("choice")(reject_hidden_chars)
+
 
 class _Decision(BaseModel):
     """Gom field chung của 2 decision: `action`, `revision`, `feedback`."""
@@ -507,6 +541,8 @@ class _Decision(BaseModel):
     revision: int = Field(..., strict=True, ge=1, description="Phải = QueryPlan.revision hiện tại, sai → 409")
     # max_length như TicketCreate.question: feedback vào prompt LLM (revise) → chặn token đầu vào vô hạn (LLM10).
     feedback: str | None = Field(default=None, max_length=2000, description="Bắt buộc khi revise / reject")
+
+    _check_hidden_chars = field_validator("feedback")(reject_hidden_chars)
 
     @model_validator(mode="after")
     def _check_feedback(self) -> Self:

@@ -5,90 +5,18 @@ Thay thế: `get_llm` → LLM giả đếm số lần gọi (không cần OPENAI
 connector giả (không Postgres), Settings không đọc .env.
 """
 
-import json
-
 import pytest
-from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage
 
 from src.api import routes
-from src.config import Settings, get_settings
-from src.main import app
-from src.services.llm import RATE_LIMITED_MESSAGE, LLMDailyBudget, stub_planner_llm
-from tests.test_api.test_ticket_gates import ANALYST, APPROVE, MANAGER, QUESTION, FakeConnector
+from src.services.llm import RATE_LIMITED_MESSAGE
+from tests.test_api.test_ticket_gates import ANALYST, APPROVE, MANAGER, QUESTION
+
+# Fixture `api`, `llm`, `set_cap`, `real_llm_env` ở tests/test_api/conftest.py.
+pytestmark = pytest.mark.usefixtures("real_llm_env")
 
 REVISE_PLAN = {"action": "revise", "revision": 1, "feedback": "Chỉ lấy kênh tiktok"}
 REVISE_REPORT = {"action": "revise", "revision": 1, "feedback": "Trình bày dạng bảng"}
 READY_REPORT = {"status": "ready", "presentation": {"detail": "standard", "language": "plain", "layout": "table"}}
-
-
-class FakeLLM:
-    """LLM giả: tạo ticket → JSON của stub; revise plan / tạo lại report → lần lượt các reply cho sẵn.
-
-    `calls` ghi loại mỗi lần bị gọi ("planner" | "revise" | "report") để assert LLM có bị gọi hay không.
-    """
-
-    def __init__(self, report_replies=(), revise_replies=()):
-        self.report_replies = list(report_replies)
-        self.revise_replies = list(revise_replies)
-        self.calls: list[str] = []
-        self._stub = stub_planner_llm()
-
-    def bind(self, **_kwargs):
-        return self
-
-    async def ainvoke(self, messages):
-        content = messages[-1].content
-        if "current_summary" in content:
-            self.calls.append("report")
-            reply = self.report_replies.pop(0)
-        elif "analyst_feedback" in content:
-            self.calls.append("revise")
-            reply = self.revise_replies.pop(0)
-        else:
-            self.calls.append("planner")
-            return self._stub.invoke(messages)
-        return AIMessage(content=reply if isinstance(reply, str) else json.dumps(reply))
-
-
-@pytest.fixture
-def api():
-    return TestClient(app)
-
-
-@pytest.fixture(autouse=True)
-def _isolate():
-    """Đi đường LLM thật (get_planner_llm → None) với Settings sạch + connector giả."""
-    settings = Settings(_env_file=None)
-    routes._TICKETS.clear()
-    routes._TICKET_LOCKS.clear()
-    app.dependency_overrides[get_settings] = lambda: settings
-    app.dependency_overrides[routes.get_planner_llm] = lambda: None
-    app.dependency_overrides[routes.get_connector] = FakeConnector
-    yield
-    routes._TICKETS.clear()
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def llm(monkeypatch):
-    fake = FakeLLM()
-    monkeypatch.setattr("src.agents.planner.get_llm", lambda *a, **k: fake)
-    monkeypatch.setattr("src.services.report_regeneration.get_llm", lambda *a, **k: fake)
-    return fake
-
-
-@pytest.fixture
-def set_cap(monkeypatch):
-    """Thay bộ đếm toàn cục bằng bộ đếm mới có trần `cap` (gọi lại được giữa test)."""
-
-    def _set(cap: int) -> LLMDailyBudget:
-        budget = LLMDailyBudget(cap)
-        monkeypatch.setattr("src.agents.planner.llm_budget", budget)
-        monkeypatch.setattr("src.services.report_regeneration.llm_budget", budget)
-        return budget
-
-    return _set
 
 
 def _assert_rate_limited(resp):
