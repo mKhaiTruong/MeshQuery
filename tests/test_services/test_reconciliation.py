@@ -77,6 +77,85 @@ def test_strict_boundary_and_zero_spend():
     assert evidence.thresholds["2026-10"].campaigns_with_spend == 2
 
 
+@pytest.mark.parametrize("has_sales", [False, True])
+def test_zero_spend_with_reported_revenue_never_invents_roas(has_sales):
+    plan = flag_plan()
+    marketing = [
+        {"campaign_id": "paid", "ad_spend": 100, "attributed_revenue": 200},
+        {"campaign_id": "zero", "ad_spend": 0, "attributed_revenue": 900},
+    ]
+    sales = [{"campaign_id": "zero", "reconciled_revenue": 450}] if has_sales else []
+    evidence = ReconciliationEngine().reconcile(plan, results_for(plan, marketing, sales))
+    indexed = {row.campaign_id: row for row in evidence.rows}
+
+    assert evidence.checks.grain == "pass"
+    assert indexed["zero"].attributed_revenue == 900
+    assert indexed["zero"].reconciled_revenue == (450 if has_sales else 0)
+    assert indexed["zero"].reported_roas is None
+    assert indexed["zero"].reconciled_roas is None
+    assert indexed["zero"].reported_high is False
+    assert indexed["zero"].reconciled_low is False
+    assert indexed["zero"].flagged is False
+    assert evidence.thresholds["2026-10"].campaigns_with_spend == 1
+    assert evidence.thresholds["2026-10"].reported_roas_median == 2
+
+
+@pytest.mark.parametrize(
+    ("domain_index", "column"),
+    [
+        (0, "period"), (0, "campaign_id"), (0, "campaign_name"),
+        (0, "channel"), (0, "ad_spend"), (0, "attributed_revenue"),
+        (1, "period"), (1, "campaign_id"), (1, "reconciled_revenue"),
+    ],
+)
+def test_null_source_value_rejects_entire_reconciliation(domain_index, column):
+    plan, results = flag_plan(), [_mkt(), _sales()]
+    column_index = results[domain_index].columns.index(column)
+    results[domain_index].rows[0][column_index] = None
+
+    evidence = ReconciliationEngine().reconcile(plan, results)
+
+    assert evidence.checks.grain == "fail"
+    assert evidence.checks.number == "skipped"
+    assert evidence.rows == []
+    assert evidence.domain_results == results
+
+
+def test_unmatched_campaigns_preserve_source_evidence_without_invented_roas():
+    plan = flag_plan()
+    marketing = [
+        {"campaign_id": "matched", "ad_spend": 100, "attributed_revenue": 200},
+        {"campaign_id": "marketing_only", "ad_spend": 50, "attributed_revenue": 100},
+    ]
+    sales = [
+        {"campaign_id": "matched", "reconciled_revenue": 80},
+        {"campaign_id": "sales_only", "reconciled_revenue": 300},
+    ]
+    results = results_for(plan, marketing, sales)
+    evidence = ReconciliationEngine().reconcile(plan, results)
+    indexed = {row.campaign_id: row for row in evidence.rows}
+
+    assert evidence.checks.grain == "pass"
+    assert set(indexed) == {"matched", "marketing_only"}
+    assert indexed["marketing_only"].reconciled_revenue == 0
+    assert indexed["marketing_only"].reconciled_roas == 0
+    assert indexed["matched"].reconciled_roas == 0.8
+    assert evidence.domain_results == results
+    assert "sales_only" in str(evidence.domain_results)
+
+
+@pytest.mark.parametrize("domain_index", [0, 1])
+def test_duplicate_campaign_period_fails_grain_without_partial_kpis(domain_index):
+    plan, results = flag_plan(), [_mkt(), _sales()]
+    results[domain_index].rows.append(deepcopy(results[domain_index].rows[0]))
+
+    evidence = ReconciliationEngine().reconcile(plan, results)
+
+    assert evidence.checks.grain == "fail"
+    assert evidence.rows == []
+    assert evidence.thresholds is None
+
+
 @pytest.mark.parametrize("mutation", ["duplicate", "null_key", "wrong_period", "missing_column", "nan", "negative_spend", "currency", "source_error", "duplicate_column"])
 def test_rejects_bad_data_without_partial_kpis(mutation):
     plan, results = flag_plan(), [_mkt(), _sales()]
