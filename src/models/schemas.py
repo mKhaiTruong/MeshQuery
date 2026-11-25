@@ -493,7 +493,8 @@ class ClarificationAnswer(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    choice: str = Field(..., min_length=1, pattern=r"\S", examples=["Tháng 10/2026"])
+    # max_length đồng bộ với TicketCreate.question / feedback: chặn body dài vô hạn (LLM10).
+    choice: str = Field(..., min_length=1, max_length=2000, pattern=r"\S", examples=["Tháng 10/2026"])
 
 
 class _Decision(BaseModel):
@@ -534,7 +535,8 @@ class ReportDecision(_Decision):
     """
 
     edited_summary: str | None = Field(
-        default=None, min_length=1, max_length=2000, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
+        # 8000 (không phải 2000): không vào LLM, draft UC03 nhiều campaign bị cờ có thể > 2000 ký tự.
+        default=None, min_length=1, max_length=8000, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
     )
     report_revision: int | None = Field(
         default=None, strict=True, ge=1,

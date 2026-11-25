@@ -201,6 +201,7 @@ def test_gate2_regenerate_within_cap_still_works(api, llm, set_cap):
 # ----- LLM10 phía input: giới hạn độ dài text Analyst gửi -----
 
 TOO_LONG = "x" * 2001
+SUMMARY_TOO_LONG = "x" * 8001  # edited_summary không vào LLM → trần riêng 8000
 
 
 @pytest.mark.parametrize("action", ["revise", "reject"])
@@ -238,12 +239,12 @@ def test_gate1_feedback_exactly_2000_chars_is_accepted(api, llm, set_cap):
     "body",
     [
         {**REVISE_REPORT, "feedback": TOO_LONG},
-        {"action": "approve", "revision": 1, "edited_summary": TOO_LONG},
+        {"action": "approve", "revision": 1, "edited_summary": SUMMARY_TOO_LONG},
     ],
     ids=["feedback", "edited_summary"],
 )
-def test_gate2_text_over_2000_chars_returns_422_without_llm_call(api, llm, set_cap, body):
-    """Kiểm tra Gate 2 feedback / edited_summary dài 2001 ký tự → 422, không gọi LLM, draft giữ nguyên."""
+def test_gate2_text_over_limit_returns_422_without_llm_call(api, llm, set_cap, body):
+    """Kiểm tra Gate 2 feedback > 2000 / edited_summary > 8000 ký tự → 422, không gọi LLM, draft giữ nguyên."""
     ticket_id = _at_gate2(api, set_cap)
 
     resp = api.post(_url(ticket_id, "/report/decision"), json=body, headers=ANALYST)
@@ -252,3 +253,32 @@ def test_gate2_text_over_2000_chars_returns_422_without_llm_call(api, llm, set_c
     assert "report" not in llm.calls
     view = api.get(_url(ticket_id), headers=ANALYST).json()
     assert (view["ticket"]["status"], view["draft_report"]["revision"]) == ("awaiting_report_review", 1)
+
+
+def test_gate2_long_edited_summary_within_8000_is_published(api, llm, set_cap):
+    """Kiểm tra draft dài (vd 2001 và 8000 ký tự) vẫn publish được: không bị 422 như trần 2000 cũ."""
+    for length in (2001, 8000):
+        ticket_id = _at_gate2(api, set_cap)
+        resp = api.post(
+            _url(ticket_id, "/report/decision"),
+            json={"action": "approve", "revision": 1, "edited_summary": "x" * length},
+            headers=ANALYST,
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["ticket"]["status"] == "published"
+
+
+def test_clarification_choice_over_2000_chars_returns_422(api, llm, set_cap):
+    """Kiểm tra choice dài 2001 ký tự → 422 Pydantic (body {detail}), không chạy lại Planner, ticket giữ nguyên."""
+    set_cap(10)
+    resp = api.post("/api/v1/tickets", json={"question": "Campaign nào ROAS lệch?"}, headers=MANAGER)
+    ticket_id = resp.json()["ticket"]["ticket_id"]
+    assert resp.json()["ticket"]["status"] == "needs_clarification"
+
+    bad = api.post(_url(ticket_id, "/clarification"), json={"choice": TOO_LONG}, headers=MANAGER)
+
+    assert bad.status_code == 422
+    assert "detail" in bad.json()
+    assert llm.calls == ["planner"]
+    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"

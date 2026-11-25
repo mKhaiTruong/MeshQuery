@@ -117,7 +117,7 @@ Manager ──POST /tickets──▶ Ticket
 | `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
 | `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
 | `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error`. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
-| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `edited_summary` dài quá 2000 ký tự (chặn token đầu vào vô hạn — LLM10; không gọi LLM) |
+| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
 | `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
@@ -179,7 +179,7 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `choice` | `string` | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
+| `choice` | `string` (1–2000) | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
 
 > Planner ghép `question` gốc + `choice` rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
 
@@ -200,7 +200,7 @@ Manager ──POST /tickets──▶ Ticket
 | `revision` | `int` | ✅ | Revision của **plan** đã sinh ra `DraftReport` (= `evidence.plan_revision`), lệch → `409`. Không đổi khi revise chỉ trình bày lại draft |
 | `report_revision` | `int \| null` | optional | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
 | `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
-| `edited_summary` | `string` (1–2000) | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
+| `edited_summary` | `string` (1–8000) | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
 ---
 
