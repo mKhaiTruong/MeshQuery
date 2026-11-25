@@ -1,7 +1,11 @@
 .git
 .gitignore
 .env
+.env.db
 .venv
+venv/
+web/
+.ai-log/
 __pycache__
 *.pyc
 .pytest_cache

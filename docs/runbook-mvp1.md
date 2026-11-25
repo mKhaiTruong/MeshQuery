@@ -130,7 +130,7 @@ Ngưỡng kỳ `2026-10`: trung vị Reported ROAS **5.5**, tỷ lệ thấp **0
 | Triệu chứng | Cách xử lý |
 |---|---|
 | `required variable MARKETING_DB_PASSWORD is missing` | Thiếu `--env-file .env.db` trong lệnh compose |
-| `backend` unhealthy, log `Permission denied … /root/.local/bin/uvicorn` | Lỗi `Dockerfile` gốc; phải chạy kèm `-f docker-compose.web.yml` (có workaround `user: "0:0"`) |
+| `backend` unhealthy, log `Permission denied … /root/.local/bin/uvicorn` | Đã sửa ở #33 (`Dockerfile` cài vào `/opt/venv`, chạy `appuser`), không cần workaround `user: "0:0"` nữa. Còn gặp → image backend cũ, chạy `up -d --build backend` |
 | Tạo ticket báo "Planner tạm thời lỗi" (502) | Kiểm tra `OPENAI_API_KEY`, quota, mạng; `docker logs p-168-backend-1` |
 | A1 approve báo lỗi nguồn dữ liệu | DB chưa healthy hoặc sai mật khẩu reader giữa `.env` và `.env.db` |
 | A2 không có bảng đối soát (khung "Chưa có số đối soát ROAS") | Backend đang chạy bản cũ trước PR #25 → `up -d --build backend` |
@@ -185,5 +185,5 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 | 4 | Câu hỏi theo tuần ra grain tháng (nhãn `2026-10`); khoảng ngày bị gắn nhãn cả tháng | B |
 | 5 | Câu so sánh 2 kỳ trả 500 `plan_build_error` | B |
 | 6 | Câu yêu cầu xóa / ghi trả `unsupported`, contract quy định `write_not_allowed` | B / A |
-| 7 | `Dockerfile` backend lỗi quyền `/root/.local` (đang workaround trong `docker-compose.web.yml`) | A |
+| 7 | ~~`Dockerfile` backend lỗi quyền `/root/.local` (đang workaround trong `docker-compose.web.yml`)~~ ✅ Đã xong ở #33: cài vào `/opt/venv`, bỏ `user: "0:0"` | A |
 | 8 | Ticket lưu RAM, restart là mất | A (sau MVP2) |
