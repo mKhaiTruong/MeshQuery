@@ -263,11 +263,10 @@ def test_error_codes_over_http(api, connector):
     assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_plan_approval"
 
     _approve_gate1(api, ticket_id)
-    revise = api.post(
-        _url(ticket_id, "/report/decision"), json={"action": "revise", "revision": 1, "feedback": "Sửa lời"},
-        headers=ANALYST,
+    stale_report = api.post(
+        _url(ticket_id, "/report/decision"), json={**APPROVE, "report_revision": 2}, headers=ANALYST,
     )
-    assert (revise.status_code, revise.json()["code"]) == (501, "not_implemented")
+    assert (stale_report.status_code, stale_report.json()["code"]) == (409, "conflict")
     assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "awaiting_report_review"
 
 
@@ -293,12 +292,18 @@ def test_gate1_revise_in_stub_mode_bumps_revision(api, connector, settings):
     assert (resp.status_code, resp.json()["ticket"]["status"]) == (200, "awaiting_report_review")
 
 
-def _revision_llm(revision_reply):
-    """LLM giả: câu hỏi tạo ticket → JSON của stub; message revise (có `analyst_feedback`) → `revision_reply`."""
+def _revision_llm(revision_reply=None, report_reply=None):
+    """LLM giả: tạo ticket → JSON của stub; revise plan → `revision_reply`; tạo lại report → `report_reply`.
+
+    Message tạo lại report có `current_summary`, message revise plan có `analyst_feedback` mà không có.
+    """
     stub = stub_planner_llm()
 
     def reply(messages):
-        if "analyst_feedback" in messages[-1].content:
+        content = messages[-1].content
+        if "current_summary" in content:
+            return AIMessage(content=json.dumps(report_reply))
+        if "analyst_feedback" in content:
             return AIMessage(content=json.dumps(revision_reply))
         return stub.invoke(messages)
 
@@ -389,3 +394,62 @@ def test_openai_mode_has_no_mock_label(api):
 
     assert "X-Planner-Mode" not in created.headers
     assert not plan.json()["summary"].startswith("[MOCK")
+
+
+# ----- Gate 2 revise qua HTTP -----
+
+REVISE_REPORT = {"action": "revise", "revision": 1, "feedback": "Trình bày dạng bảng"}
+
+
+def test_gate2_revise_regenerates_draft_over_http(api, connector):
+    """Kiểm tra regenerate_report thật (LLM giả chọn layout bảng): draft revision 2, cùng evidence, publish được."""
+    presentation = {"detail": "standard", "language": "plain", "layout": "table"}
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(
+        report_reply={"status": "ready", "presentation": presentation}
+    )
+    ticket_id = _create(api)
+    old = _approve_gate1(api, ticket_id)["draft_report"]
+    assert old["revision"] == 1
+
+    resp = api.post(_url(ticket_id, "/report/decision"), json=REVISE_REPORT, headers=ANALYST)
+    assert resp.status_code == 200
+    body = resp.json()
+    draft = body["draft_report"]
+    assert (body["ticket"]["status"], draft["revision"], body["plan"]["revision"]) == ("awaiting_report_review", 2, 1)
+    assert draft["evidence"] == old["evidence"] and draft["report_id"] != old["report_id"]
+    assert "| --- |" in draft["summary_text"]  # layout bảng
+
+    publish = api.post(_url(ticket_id, "/report/decision"), json={**APPROVE, "report_revision": 2}, headers=ANALYST)
+    assert (publish.status_code, publish.json()["ticket"]["status"]) == (200, "published")
+
+
+def test_gate2_revise_needs_clarification_returns_422_chips(api, connector):
+    """Kiểm tra LLM giả trả needs_clarification → 422 Error có chip cố định, draft revision 1 giữ nguyên."""
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(report_reply={"status": "needs_clarification"})
+    ticket_id = _create(api)
+    _approve_gate1(api, ticket_id)
+
+    resp = api.post(_url(ticket_id, "/report/decision"), json=REVISE_REPORT, headers=ANALYST)
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == "needs_clarification" and len(body["suggestions"]) == 3
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["draft_report"]["revision"]) == ("awaiting_report_review", 1)
+
+
+def test_gate2_revise_requires_replan_refused_by_planner_returns_422(api, connector):
+    """Kiểm tra requires_replan → revise_query_plan thật; Planner ra needs_clarification → 422, vẫn ở Gate 2."""
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(
+        revision_reply={"status": "needs_clarification"}, report_reply={"status": "requires_replan"}
+    )
+    ticket_id = _create(api)
+    old = _approve_gate1(api, ticket_id)["draft_report"]
+
+    resp = api.post(
+        _url(ticket_id, "/report/decision"), json={**REVISE_REPORT, "feedback": "Thêm kênh tiktok"}, headers=ANALYST,
+    )
+    assert (resp.status_code, resp.json()["code"]) == (422, "needs_clarification")
+    assert resp.json()["suggestions"]
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["plan"]["revision"]) == ("awaiting_report_review", 1)
+    assert view["draft_report"] == old

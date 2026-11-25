@@ -44,11 +44,12 @@ from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, ForbiddenDomainsError
 from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
 from src.services.report_builder import DOMAIN_LABELS
+from src.services.report_regeneration import ReportRegenerationError
 from src.services.ticket_service import (
     InvalidTicketRequestError,
     LlmPlanner,
-    PlanRevisionError,
-    ReviseNotImplementedError,
+    LlmReportReviser,
+    RevisionRefusedError,
     TicketConflictError,
     TicketNotFoundError,
     TicketRecord,
@@ -237,6 +238,7 @@ def get_ticket_service(
     return TicketService(
         _TICKETS,
         LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
+        report_reviser=LlmReportReviser(llm, stub=stub),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
     )
@@ -252,9 +254,10 @@ _SERVICE_ERRORS: tuple[tuple[type[TicketServiceError], int, str], ...] = (
     (TicketNotFoundError, 404, "not_found"),
     (TicketConflictError, 409, "conflict"),
     (InvalidTicketRequestError, 422, "invalid_request"),
-    (ReviseNotImplementedError, 501, "not_implemented"),
 )
-_HANDLED_ERRORS = (TicketServiceError, ForbiddenDomainsError, PlannerError, PlanBuildError, TemplateError)
+_HANDLED_ERRORS = (
+    TicketServiceError, ForbiddenDomainsError, PlannerError, PlanBuildError, TemplateError, ReportRegenerationError,
+)
 
 
 def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONResponse:
@@ -269,9 +272,15 @@ def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONRespons
             denied_domains=exc.denied_domains,
         )
         return JSONResponse(status_code=403, content=error.model_dump(mode="json", exclude_none=True))
-    if isinstance(exc, PlanRevisionError):
-        # Body = `Error` của Planner (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
+    if isinstance(exc, RevisionRefusedError):
+        # Body = `Error` (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
         return JSONResponse(status_code=422, content=exc.error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, ReportRegenerationError):
+        logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(
+            status_code=502,
+            content={"code": "report_regeneration_error", "message": "Không tạo lại được báo cáo, vui lòng thử lại."},
+        )
     if isinstance(exc, PlannerError):
         # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
         logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
@@ -385,11 +394,13 @@ async def decide_plan(
 async def decide_report(
     ticket_id: str, decision: ReportDecision, user: Analyst, service: Service
 ) -> TicketView | JSONResponse:
-    """Gate 2: approve → `PublishedReport` cho Manager; reject → `rejected`; revise → `501` (chưa làm).
+    """Gate 2: approve → `PublishedReport` cho Manager; revise → draft `revision + 1`; reject → `rejected`.
 
     Returns:
-        `TicketView` (`published` / `rejected`); `403` RBAC, `404`, `409` chưa có draft / lệch revision,
-        `422` thiếu `edited_summary` khi draft chưa có lời, `501` revise.
+        `TicketView` (`published` / `rejected` / `awaiting_report_review` sau revise, hoặc
+        `awaiting_plan_approval` khi feedback đòi đổi dữ liệu); `403` RBAC, `404`, `409` chưa có draft /
+        lệch `revision` / `report_revision`, `422` thiếu `edited_summary` hoặc feedback revise không dùng được
+        (body `Error`), `502` LLM tạo lại báo cáo lỗi.
     """
     try:
         return service.view(await service.decide_report(ticket_id, decision, user), user)
