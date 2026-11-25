@@ -535,6 +535,10 @@ class ReportDecision(_Decision):
     edited_summary: str | None = Field(
         default=None, min_length=1, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
     )
+    report_revision: int | None = Field(
+        default=None, strict=True, ge=1,
+        description="Optional: có gửi mà ≠ DraftReport.revision hiện tại → 409; không gửi thì bỏ qua",
+    )
 
 
 class EvidenceRow(BaseModel):
@@ -604,6 +608,9 @@ class DraftReport(BaseModel):
     """Mô tả report chờ Gate 2; `summary_text = null` thì Analyst tự viết qua `edited_summary`."""
 
     report_id: str = Field(..., min_length=1)
+    revision: int = Field(
+        default=1, strict=True, ge=1, description="Revision của draft, tăng mỗi lần revise Gate 2; tách khỏi plan_revision",
+    )
     summary_text: str | None = Field(description="Bắt buộc có key; null khi chưa có / không qua Number check")
     evidence: EvidenceBundle
 

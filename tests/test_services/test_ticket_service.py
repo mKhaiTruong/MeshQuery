@@ -24,10 +24,13 @@ from src.models.schemas import (
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.executor import ForbiddenDomainsError
 from src.services.report_builder import RawReportBuilder
+from src.services.report_generator import InvalidEvidenceError
+from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
+    REPORT_REVISE_SUGGESTIONS,
     InvalidTicketRequestError,
     PlanRevisionError,
-    ReviseNotImplementedError,
+    ReportRevisionError,
     TicketConflictError,
     TicketNotFoundError,
     TicketService,
@@ -152,9 +155,35 @@ def _clock():
     return lambda: next(ticks)
 
 
-def _service(*outcomes, report_builder=None):
+class FakeReviser:
+    """ReportReviser giả: trả lần lượt kết quả cho sẵn (callable thì gọi với draft hiện tại), ghi lại input."""
+
+    def __init__(self, *outcomes):
+        self.outcomes = list(outcomes)
+        self.calls = []  # (report_id, feedback, revision, current_revision)
+
+    async def regenerate(self, draft, feedback, *, revision, current_revision):
+        self.calls.append((draft.report_id, feedback, revision, current_revision))
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome(draft, revision) if callable(outcome) else outcome
+
+
+def regenerated(summary="Lời trình bày lại"):
+    """Kết quả ready giả: draft mới cùng evidence, draft của B luôn mang revision mặc định 1."""
+
+    def build(draft, revision):
+        new = draft.model_copy(update={"report_id": f"rp_r{revision}", "summary_text": summary})
+        return ReportRegenerationResult(status="ready", draft=new, revision=revision)
+
+    return build
+
+
+def _service(*outcomes, report_builder=None, reviser=None):
     return TicketService(
-        {}, FakePlanner(*outcomes), report_builder=report_builder or RawReportBuilder(lambda: "rp_1"), now=_clock(),
+        {}, FakePlanner(*outcomes), report_builder=report_builder or RawReportBuilder(lambda: "rp_1"),
+        report_reviser=reviser or FakeReviser(), now=_clock(),
     )
 
 
@@ -585,17 +614,142 @@ async def test_gate1_revise_stale_revision_conflicts_before_planner():
     assert service._planner.revisions == []
 
 
-async def test_gate2_revise_still_not_implemented():
-    """Kiểm tra revise ở Gate 2 vẫn → ReviseNotImplementedError (route 501), ticket không đổi."""
-    service = _service(ready())
+# ----- Gate 2 revise -----
+
+REVISE_REPORT = ReportDecision(action="revise", revision=1, feedback="Viết ngắn gọn hơn")
+
+
+async def test_gate2_revise_ready_replaces_draft_with_next_report_revision():
+    """Kiểm tra revise ready: draft mới revision 2 (plan_revision giữ nguyên), vẫn ở Gate 2, publish đúng draft mới."""
+    reviser = FakeReviser(regenerated())
+    service = _service(ready(), reviser=reviser)
+    ticket_id = await _at_gate2(service)
+    old = service.store[ticket_id].draft_report
+    assert old.revision == 1
+
+    record = await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    assert reviser.calls == [(old.report_id, "Viết ngắn gọn hơn", 2, 1)]
+    assert record.ticket.status == "awaiting_report_review"
+    draft = service.view(record, ANA).draft_report
+    assert (draft.report_id, draft.revision, draft.summary_text) == ("rp_r2", 2, "Lời trình bày lại")
+    assert draft.evidence == old.evidence  # cùng số, chỉ đổi cách trình bày
+    assert (record.plan.revision, record.plan_history) == (1, [])  # không đụng plan
+
+    with pytest.raises(TicketConflictError):  # FE cầm draft cũ → phải tải lại
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, report_revision=1), ANA)
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, report_revision=2), ANA)
+    assert (record.published_report.report_id, record.published_report.summary_text) == ("rp_r2", "Lời trình bày lại")
+
+
+async def test_gate2_report_revision_is_optional_and_stacks():
+    """Kiểm tra không gửi report_revision thì bỏ qua check; revise lần 2 gọi reviser với revision 3 / current 2."""
+    reviser = FakeReviser(regenerated("Lần 1"), regenerated("Lần 2"))
+    service = _service(ready(), reviser=reviser)
     ticket_id = await _at_gate2(service)
 
-    with pytest.raises(TicketConflictError):  # Gate 1 đã qua → revise Gate 1 sai trạng thái
-        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
-    with pytest.raises(ReviseNotImplementedError):
-        await service.decide_report(ticket_id, ReportDecision(action="revise", revision=1, feedback="Sửa lời"), ANA)
-    assert service.store[ticket_id].ticket.status == "awaiting_report_review"
-    assert service._planner.revisions == []
+    await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    record = await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    assert [call[2:] for call in reviser.calls] == [(2, 1), (3, 2)]
+    assert (record.draft_report.revision, record.draft_report.summary_text) == (3, "Lần 2")
+    record = await service.decide_report(ticket_id, PUBLISH, ANA)  # FE cũ không gửi report_revision
+    assert record.published_report.summary_text == "Lần 2"
+
+
+async def test_gate2_revise_needs_clarification_keeps_draft_with_chips():
+    """Kiểm tra feedback mơ hồ → ReportRevisionError (422) kèm message của B + 3 chip cố định, draft không đổi."""
+    vague = ReportRegenerationResult(status="needs_clarification", message="Nêu rõ cách trình bày cần chỉnh.")
+    service = _service(ready(), reviser=FakeReviser(vague))
+    ticket_id = await _at_gate2(service)
+    before = service.store[ticket_id]
+    draft, ticket = before.draft_report, before.ticket
+
+    with pytest.raises(ReportRevisionError) as exc:
+        await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    error = exc.value.error
+    assert (error.code, error.message, error.suggestions) == (
+        "needs_clarification", "Nêu rõ cách trình bày cần chỉnh.", REPORT_REVISE_SUGGESTIONS,
+    )
+    record = service.store[ticket_id]
+    assert (record.draft_report, record.ticket, record.error) == (draft, ticket, None)
+
+
+async def test_gate2_revise_requires_replan_revises_plan_with_same_feedback():
+    """Kiểm tra requires_replan → gọi Planner.revise cùng feedback: plan revision 2, về Gate 1, bỏ draft cũ."""
+    replan = ReportRegenerationResult(status="requires_replan", message="Cần quay lại lập kế hoạch.")
+    service = _service(ready(), ready_v2(), reviser=FakeReviser(replan))
+    ticket_id = await _at_gate2(service)
+    feedback = "Thêm kênh tiktok"
+
+    record = await service.decide_report(ticket_id, ReportDecision(action="revise", revision=1, feedback=feedback), ANA)
+    assert service._planner.revisions == [(feedback, 1, 2)]
+    assert (record.ticket.status, record.plan.revision, record.error) == ("awaiting_plan_approval", 2, None)
+    assert (record.draft_report, record.domain_results) == (None, [])
+    assert [(p.revision, p.status) for p in record.plan_history] == [(1, QueryPlanStatus.SUPERSEDED)]
+
+    record = await service.decide_plan(ticket_id, PlanDecision(action="approve", revision=2), ANA, FakeConnector())
+    assert (record.ticket.status, record.draft_report.revision) == ("awaiting_report_review", 1)  # draft mới từ đầu
+
+
+@pytest.mark.parametrize(("outcome", "code"), [(needs_clarification, "needs_clarification"), (unsupported, "unsupported")])
+async def test_gate2_revise_requires_replan_refused_keeps_draft(outcome, code):
+    """Kiểm tra requires_replan mà Planner không hiểu feedback → PlanRevisionError (422), vẫn ở Gate 2 với draft cũ."""
+    replan = ReportRegenerationResult(status="requires_replan", message="Cần quay lại lập kế hoạch.")
+    service = _service(ready(), outcome(), reviser=FakeReviser(replan))
+    ticket_id = await _at_gate2(service)
+    draft = service.store[ticket_id].draft_report
+
+    with pytest.raises(PlanRevisionError) as exc:
+        await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    assert exc.value.error.code == code
+    record = service.store[ticket_id]
+    assert (record.ticket.status, record.draft_report, record.plan.revision, record.plan_history) == (
+        "awaiting_report_review", draft, 1, [],
+    )
+
+
+@pytest.mark.parametrize(
+    ("failure", "raised"),
+    [
+        (ReportRegenerationError("feedback_classifier_failed"), ReportRegenerationError),  # route → 502
+        (InvalidEvidenceError("Report regeneration requires usable evidence"), TicketConflictError),  # → 409
+    ],
+)
+async def test_gate2_revise_failures_keep_draft(failure, raised):
+    """Kiểm tra LLM lỗi / evidence không tạo lại được: exception đúng loại, draft + trạng thái không đổi."""
+    service = _service(ready(), reviser=FakeReviser(failure))
+    ticket_id = await _at_gate2(service)
+    draft = service.store[ticket_id].draft_report
+
+    with pytest.raises(raised):
+        await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    record = service.store[ticket_id]
+    assert (record.ticket.status, record.draft_report) == ("awaiting_report_review", draft)
+
+
+async def test_gate2_revise_stale_report_revision_conflicts_before_reviser():
+    """Kiểm tra revise với report_revision lệch → 409, không gọi reviser."""
+    reviser = FakeReviser()
+    service = _service(ready(), reviser=reviser)
+    ticket_id = await _at_gate2(service)
+
+    with pytest.raises(TicketConflictError):
+        await service.decide_report(
+            ticket_id, ReportDecision(action="revise", revision=1, report_revision=2, feedback="Ngắn hơn"), ANA
+        )
+    assert reviser.calls == []
+
+
+async def test_llm_report_reviser_stub_returns_old_draft():
+    """Kiểm tra stub reviser: không gọi LLM, trả lại đúng draft cũ kèm revision mới."""
+    from src.services.ticket_service import LlmReportReviser
+
+    service = _service(ready(), reviser=LlmReportReviser(llm=None, stub=True))
+    ticket_id = await _at_gate2(service)
+    old = service.store[ticket_id].draft_report
+
+    record = await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    assert record.draft_report.revision == 2
+    assert record.draft_report.model_dump(exclude={"revision"}) == old.model_dump(exclude={"revision"})
 
 
 # ----- list -----

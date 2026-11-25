@@ -3,7 +3,7 @@
 > **Draft — contract-first.** Đổi hướng 19/11: domain **Marketing + Sales (ROAS)**, flow **Ticket → 2 cổng duyệt của Analyst**.
 > Owner: A (FastAPI). Cập nhật: 2026-11-21 (đồng bộ code 2MVP), theo **plan v2.2 của B** (câu demo chính **UC03**: Reported ROAS vs Reconciled ROAS).
 > 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
-> Đồng bộ code (2MVP, branch `feat/ticket-gates`, 21/11): `src/models/schemas.py` có đủ model mục 4–5 (`ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `QueryPlan` → `DomainResult` → `EvidenceBundle` → `DraftReport` → `PublishedReport`); `src/api/routes.py` có đủ 8 endpoint mục 2 + auth mock `X-Role` / `X-User` + chặn role từng endpoint; chuyển trạng thái nằm ở `src/services/ticket_service.py`; `POST /tickets` chạy Planner thật; Gate 1 approve chạy query thật qua `src/services/executor.py`; RBAC theo domain ở `/plan` + 2 decision; Gate 1 `revise` gọi `revise_query_plan` (`src/agents/plan_revision.py`). Phần còn tạm (revise Gate 2, `rows: []`, store RAM…): **mục 10 › Giới hạn hiện tại**. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
+> Đồng bộ code (2MVP, branch `feat/ticket-gates`, 21/11): `src/models/schemas.py` có đủ model mục 4–5 (`ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `QueryPlan` → `DomainResult` → `EvidenceBundle` → `DraftReport` → `PublishedReport`); `src/api/routes.py` có đủ 8 endpoint mục 2 + auth mock `X-Role` / `X-User` + chặn role từng endpoint; chuyển trạng thái nằm ở `src/services/ticket_service.py`; `POST /tickets` chạy Planner thật; Gate 1 approve chạy query thật qua `src/services/executor.py`; RBAC theo domain ở `/plan` + 2 decision; Gate 1 `revise` gọi `revise_query_plan` (`src/agents/plan_revision.py`), Gate 2 `revise` gọi `regenerate_report` (`src/services/report_regeneration.py`). Phần còn tạm (`rows: []`, store RAM…): **mục 10 › Giới hạn hiện tại**. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
 > Phân công điều chỉnh C (22/11): engine/evidence hiện do C triển khai, B phụ trách writer và Number check.
 > UC03 mặc định dùng `ReportBuilderAdapter` để chuyển evidence từ Reconciliation Engine sang writer template;
@@ -81,7 +81,7 @@ Manager ──POST /tickets──▶ Ticket
 | `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ) |
 | `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
 | `POST` | `/api/v1/tickets/{ticket_id}/plan/decision` | `analyst` | `PlanDecision` | `TicketView` | **Gate 1.** **Check RBAC** lại (mục 1 #15). `approve` → chạy query → trả `DraftReport` (đồng bộ). `revise` → Planner sửa plan theo `feedback` (đồng bộ): `200` plan `revision + 1`, hoặc `422` body `Error` (plan cũ giữ nguyên) |
-| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport` |
+| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport`. `revise` → trình bày lại draft (`200`, `DraftReport.revision + 1`, vẫn Gate 2), hoặc feedback đòi đổi dữ liệu → revise plan như Gate 1 (`200`, về `awaiting_plan_approval`); không dùng được → `422` |
 
 > **Đã bỏ** so với bản 17/11: `POST /query`, `POST /query/{session_id}/decision`, `GET /catalog`.
 > `POST /chat`, `/chat/resume` (template) vẫn **deprecated**, xóa khi B thay graph.
@@ -97,11 +97,10 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại |
-| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported}`, ticket + plan cũ không đổi) |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`) |
+| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported}`, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
-| `501` | `action = revise` ở Gate 2 (chưa làm, mục 10) |
-| `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification`, Gate 1 `revise` (ticket không được lưu / không đổi) |
+| `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification`, `revise` 2 cổng; LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi) |
 
 ### Body lỗi tầng API
 
@@ -114,13 +113,13 @@ Manager ──POST /tickets──▶ Ticket
 | `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
 | `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
 | `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |
-| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` |
+| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
 | `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
-| `422` | `needs_clarification` · `unsupported` | Gate 1 `revise`: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error` |
+| `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error`. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
 | `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
-| `501` | `not_implemented` | `revise` ở Gate 2 |
 | `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
+| `502` | `report_regeneration_error` | Gate 2 `revise`: LLM phân loại feedback lỗi / trả JSON sai; draft không đổi |
 
 > **Thứ tự kiểm** ở `/plan` + 2 decision: `404` → `409` (chưa có plan) → `403` RBAC → `409` (sai trạng thái / `revision`) → `422`.
 > RBAC đứng trước check `revision` để Analyst thiếu quyền không dò được gì về plan. Sai role (`403 wrong_role`) và `401` chặn trước tất cả.
@@ -195,8 +194,9 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → **chưa làm** (`501`, mục 10). Dự kiến: quay lại Planner (revision mới, qua Gate 1 lại) |
-| `revision` | `int` | ✅ | Revision của plan đã sinh ra `DraftReport` |
+| `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → `regenerate_report` (B) phân loại `feedback`: **trình bày lại** (cùng `evidence`, `DraftReport.revision + 1`, `report_id` mới, vẫn `awaiting_report_review`); **đòi đổi dữ liệu** (`requires_replan`) → server tự revise plan với cùng `feedback` như Gate 1 (plan `revision + 1`, plan cũ `superseded`, bỏ draft, về `awaiting_plan_approval`); **mơ hồ** → `422` (mục 2). Lỗi `422` thì draft cũ giữ nguyên |
+| `revision` | `int` | ✅ | Revision của **plan** đã sinh ra `DraftReport` (= `evidence.plan_revision`), lệch → `409`. Không đổi khi revise chỉ trình bày lại draft |
+| `report_revision` | `int \| null` | optional | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
 | `feedback` | `string` | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
 | `edited_summary` | `string` | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
@@ -322,7 +322,8 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ai tạo | Ghi chú |
 |-------|------|----------|--------|---------|
-| `report_id` | `string` | ✅ | B | |
+| `report_id` | `string` | ✅ | B | Đổi mỗi lần Gate 2 `revise` trình bày lại |
+| `revision` | `int` ≥ 1 | ✅ (mặc định `1`) | A | Revision của draft, tách khỏi `plan_revision`: draft mới sau Gate 1 approve = `1`, mỗi lần Gate 2 `revise` trình bày lại `+ 1` |
 | `summary_text` | `string \| null` | ✅ (nullable) | B (writer template cho UC03) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
 | `evidence` | `EvidenceBundle` | ✅ | B | |
 
@@ -435,6 +436,7 @@ X-User: ana_all
 ```json
 {
   "report_id": "rp_0001",
+  "revision": 1,
   "summary_text": "Tháng 10/2026 có 1 campaign Reported ROAS cao nhưng Reconciled ROAS thấp: TikTok Awareness — nền tảng báo ROAS 6,5 nhưng đối soát với Net Sales chỉ còn 2,6 (dưới 0,7 × 6,5 = 4,55). \"Cao\" là từ trung vị 5,5 của 4 campaign có chi tiêu trở lên. FB Prospecting có Reconciled ROAS 0 (chưa có đơn) nhưng Reported ROAS 5,0 dưới trung vị nên không bị đánh cờ.",
   "evidence": {
     "plan_revision": 1,
@@ -576,11 +578,11 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 
 | # | Giới hạn | Hành vi hiện tại | Hướng xử lý |
 |---|----------|------------------|-------------|
-| 1 | **`revise` Gate 2 chưa làm** | Gate 1 `revise` đã có (mục 5 › `PlanDecision`). `revise` ở Gate 2 → HTTP **`501`** `not_implemented`, ticket không đổi. Plan `superseded` chỉ lưu nội bộ (`TicketRecord.plan_history`), chưa có API đọc lịch sử | Gate 2 revise: tái dùng luồng Gate 1 (plan `revision + 1`, xóa `DraftReport`, về `awaiting_plan_approval`) |
+| 1 | **Chưa có API đọc lịch sử revise** | `revise` 2 cổng đã có (mục 5 › `PlanDecision`, `ReportDecision`). Plan `superseded` chỉ lưu nội bộ (`TicketRecord.plan_history`); draft cũ sau Gate 2 `revise` bị thay, không lưu | Thêm endpoint lịch sử revision nếu cần audit |
 | 2 | **Number check độc lập chưa tích hợp** | Writer template UC03 sinh `summary_text` từ evidence C, giữ nguyên precision của ROAS và `domain_results`. `checks.number = "skipped"`. Analyst vẫn phải approve Gate 2 và có thể gửi `edited_summary`. Plan đơn domain giữ bảng thô qua `RawReportBuilder` | Number check độc lập cho lời diễn giải |
 | 3 | **Chưa có field coverage / unexplained difference trong schema** | Không thêm field API tùy ý. Sales-only bị loại khỏi ROAS nhưng còn trong `domain_results`; sources của UC03 đã lấy `tables` theo template/version từ manifest | A/B/C thống nhất schema trước khi thêm quality flags nâng cao. Xem `docs/reconciliation.md` |
 | 4 | **Gate 1 chưa hash nội dung plan** | Chỉ check `revision` (+ `confirmed_variants`) | Thêm hash plan vào `PlanDecision` sau 2MVP |
 | 5 | **`est_cost.rows_scanned = 0`** | Validator tạm `DevQueryValidator` (guard SELECT-only, chưa `EXPLAIN` thật) → `too_broad` chưa xảy ra trong thực tế | Đưa validator `EXPLAIN` (đang ở `eval/postgres_plan_validator.py`) vào `src/` (C06) |
-| 6 | **`PLANNER_LLM=stub`** (MOCK) | Bật bằng env `PLANNER_LLM=stub` để FE nối UI khi chưa có `OPENAI_API_KEY`. Chỉ thay bước LLM classify (luôn ra UC03); build plan, SQL mẫu, Executor, DB vẫn thật. Nhãn: `plan.summary` có tiền tố `[MOCK PLANNER — không gọi LLM]`, response thành công có header `X-Planner-Mode: stub`. **Cấm** khi `APP_ENV=production`. Câu hỏi phải có năm (vd "Tháng 10/2026") hoặc `period_hint`, không thì kẹt ở `needs_clarification`. Gate 1 `revise` **bỏ qua `feedback`**: trả lại plan cũ với `revision + 1` (luôn `200`, không ra `422`) | Demo / eval / E2E nộp bài dùng `PLANNER_LLM=openai` (mặc định) |
+| 6 | **`PLANNER_LLM=stub`** (MOCK) | Bật bằng env `PLANNER_LLM=stub` để FE nối UI khi chưa có `OPENAI_API_KEY`. Chỉ thay bước LLM classify (luôn ra UC03); build plan, SQL mẫu, Executor, DB vẫn thật. Nhãn: `plan.summary` có tiền tố `[MOCK PLANNER — không gọi LLM]`, response thành công có header `X-Planner-Mode: stub`. **Cấm** khi `APP_ENV=production`. Câu hỏi phải có năm (vd "Tháng 10/2026") hoặc `period_hint`, không thì kẹt ở `needs_clarification`. Gate 1 `revise` **bỏ qua `feedback`**: trả lại plan cũ với `revision + 1` (luôn `200`, không ra `422`). Gate 2 `revise` cũng **bỏ qua `feedback`**: trả lại draft cũ (cùng `report_id`, cùng lời) với `DraftReport.revision + 1`, không bao giờ `requires_replan` | Demo / eval / E2E nộp bài dùng `PLANNER_LLM=openai` (mặc định) |
 | 7 | **Store trong RAM** | Ticket lưu dict trong process: restart server là mất. Khóa chống approve trùng theo `ticket_id` chỉ đúng khi chạy **1 worker** | Nối `SessionStore` / DB sau 2MVP |
 | 8 | **Body `{detail}` mặc định của FastAPI** | `401` và `422` do Pydantic vẫn trả `{detail}` (mục 2 › Body lỗi tầng API) | Đổi sang `{code, message}` nếu FE cần |

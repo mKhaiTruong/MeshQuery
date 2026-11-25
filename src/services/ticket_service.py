@@ -6,6 +6,8 @@ Route chỉ lo auth + map exception → HTTP code; mọi chuyển trạng thái 
     /clarification ──Planner──▶ (như trên)
     Gate 1 revise ──Planner──▶ awaiting_plan_approval (revision + 1, plan cũ superseded) | 422
     Gate 1 approve ──execute_plan──▶ awaiting_report_review (có DraftReport) | failed
+    Gate 2 revise ──regenerate_report──▶ awaiting_report_review (draft revision + 1)
+                  └─requires_replan──▶ như Gate 1 revise (plan revision + 1, bỏ draft) | 422
     Gate 2 approve ──────────────▶ published (có PublishedReport)
     reject (2 cổng) ─────────────▶ rejected (lý do ở ticket.feedback)
 
@@ -62,6 +64,7 @@ from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
+from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -93,11 +96,11 @@ class InvalidTicketRequestError(TicketServiceError):
     """Body đúng schema nhưng sai so với state, vd `choice` ngoài `suggestions` (→ 422)."""
 
 
-class PlanRevisionError(TicketServiceError):
-    """Feedback revise không dựng được plan mới (→ 422, body là `error`); ticket giữ nguyên plan cũ.
+class RevisionRefusedError(TicketServiceError):
+    """Feedback revise không dùng được (→ 422, body là `error`); ticket giữ nguyên như trước khi revise.
 
     Args:
-        error: Lỗi của Planner, `code` là `needs_clarification` (kèm `suggestions`) hoặc `unsupported`.
+        error: Lý do hiện lên UI, `code` là `needs_clarification` (kèm `suggestions`) hoặc `unsupported`.
     """
 
     def __init__(self, error: Error):
@@ -105,8 +108,19 @@ class PlanRevisionError(TicketServiceError):
         self.error = error
 
 
-class ReviseNotImplementedError(TicketServiceError):
-    """`action = revise` ở Gate 2 chưa làm (→ 501)."""
+class PlanRevisionError(RevisionRefusedError):
+    """Planner không dựng được plan mới từ feedback (Gate 1, hoặc Gate 2 `requires_replan`)."""
+
+
+class ReportRevisionError(RevisionRefusedError):
+    """Feedback Gate 2 mơ hồ, không biết trình bày lại draft thế nào."""
+
+
+REPORT_REVISE_SUGGESTIONS = [
+    "Viết ngắn gọn hơn",
+    "Dùng ngôn ngữ dễ hiểu, ít thuật ngữ",
+    "Trình bày dạng bảng",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +236,47 @@ class LlmPlanner:
         return built
 
 
+class ReportReviser(Protocol):
+    """Tạo lại draft Gate 2 từ feedback (test thay bằng bản giả trả `ReportRegenerationResult`)."""
+
+    async def regenerate(
+        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
+    ) -> ReportRegenerationResult:
+        """Trình bày lại `draft` theo feedback, giữ nguyên evidence.
+
+        Returns:
+            `ready` (kèm draft mới) / `needs_clarification` / `requires_replan` (feedback đòi đổi dữ liệu).
+
+        Raises:
+            ReportRegenerationError: LLM lỗi / trả JSON sai (route → 502).
+            InvalidEvidenceError: Draft không đủ điều kiện tạo lại (vd Number check fail).
+        """
+        ...
+
+
+class LlmReportReviser:
+    """Reviser thật: `regenerate_report` (B, #29).
+
+    Args:
+        llm: LLM phân loại feedback; `None` = provider thật theo config.
+        stub: `True` khi `PLANNER_LLM=stub`: bỏ qua LLM + feedback, trả lại draft cũ với `revision` mới.
+    """
+
+    def __init__(self, llm: Runnable | None = None, *, stub: bool = False):
+        self._llm = llm
+        self._stub = stub
+
+    async def regenerate(
+        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
+    ) -> ReportRegenerationResult:
+        """Gọi `regenerate_report` trên evidence của chính draft hiện tại."""
+        if self._stub:
+            return ReportRegenerationResult(status="ready", draft=draft, revision=revision)
+        return await regenerate_report(
+            draft, draft.evidence, feedback, revision=revision, current_revision=current_revision, llm=self._llm,
+        )
+
+
 # ---------------------------------------------------------------------------
 # State
 # ---------------------------------------------------------------------------
@@ -278,6 +333,7 @@ class TicketService:
         store: Dict `ticket_id → TicketRecord` (RAM; giữ thứ tự chèn để list mới nhất trước).
         planner: Planner thật hoặc giả.
         report_builder: `None` dùng writer UC03 với engine C và giữ builder C cho các plan khác.
+        report_reviser: Tạo lại draft ở Gate 2 revise; `None` = `LlmReportReviser()` (provider thật).
         now: Đồng hồ; test truyền đồng hồ giả để `created_at` xác định.
         locks: Khóa theo `ticket_id`; phải sống cùng `store` (route tạo service mỗi request
             nên truyền dict cấp module vào, không thì mỗi request 1 khóa riêng = không khóa).
@@ -289,11 +345,13 @@ class TicketService:
         planner: Planner,
         *,
         report_builder: ReportBuilder | None = None,
+        report_reviser: ReportReviser | None = None,
         now: Callable[[], datetime] = _utc_now,
         locks: defaultdict[str, asyncio.Lock] | None = None,
     ):
         self.store = store
         self._planner = planner
+        self._report_reviser = report_reviser if report_reviser is not None else LlmReportReviser()
         self._report_builder = report_builder if report_builder is not None else ReportBuilderAdapter(
             ReconciliationEngine().reconcile, fallback=ReconciledReportBuilder(),
         )
@@ -470,14 +528,21 @@ class TicketService:
     # ----- Gate 2 -----
 
     async def decide_report(self, ticket_id: str, decision: ReportDecision, viewer: Viewer) -> TicketRecord:
-        """Gate 2: approve → `PublishedReport` (số copy từ evidence, đóng băng); reject → `rejected`.
+        """Gate 2: approve → `PublishedReport` (số copy từ evidence, đóng băng); revise → draft mới; reject → `rejected`.
+
+        Returns:
+            Record ở `published`, `rejected`, `awaiting_report_review` với draft `revision + 1` (revise),
+            hoặc `awaiting_plan_approval` với plan `revision + 1` (revise mà feedback đòi đổi dữ liệu).
 
         Raises:
             TicketNotFoundError: Ticket không tồn tại.
-            TicketConflictError: Chưa có plan; ticket không ở `awaiting_report_review`; lệch `revision`.
+            TicketConflictError: Chưa có plan; ticket không ở `awaiting_report_review`; lệch `revision`
+                hoặc `report_revision`; draft không tạo lại được (evidence không đủ điều kiện).
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`.
-            ReviseNotImplementedError: `action = revise` (Gate 2 chưa làm).
+            RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
+                nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.
+            ReportRegenerationError | PlannerError | PlanBuildError: Lỗi kỹ thuật khi revise; ticket không đổi.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
@@ -486,9 +551,14 @@ class TicketService:
             if record.ticket.status != "awaiting_report_review" or draft is None:
                 raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, chưa có báo cáo chờ duyệt")
             self._check_revision(decision.revision, draft.evidence.plan_revision)
+            if decision.report_revision is not None and decision.report_revision != draft.revision:
+                raise TicketConflictError(
+                    f"Báo cáo đã đổi sang revision {draft.revision}, hãy tải lại trước khi duyệt"
+                )
 
             if decision.action == "revise":
-                raise ReviseNotImplementedError("Chức năng sửa báo cáo (revise ở Gate 2) chưa có trong bản này")
+                await self._revise_report(record, plan, draft, decision.feedback or "")
+                return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 return record
@@ -568,6 +638,43 @@ class TicketService:
         logger.info(
             "plan revised id=%s revision=%s->%s status=%s",
             record.ticket.ticket_id, plan.revision, record.plan.revision, record.plan.status,
+        )
+
+    async def _revise_report(self, record: TicketRecord, plan: QueryPlan, draft: DraftReport, feedback: str) -> None:
+        """Gate 2 revise: draft `revision + 1` (cùng evidence), hoặc chuyển sang revise plan khi cần đổi dữ liệu.
+
+        Raises:
+            ReportRevisionError: Feedback mơ hồ; draft cũ giữ nguyên.
+            PlanRevisionError: Feedback đòi đổi dữ liệu nhưng Planner không dựng được plan mới.
+            TicketConflictError: Draft hiện tại không tạo lại được (evidence không đủ điều kiện).
+        """
+        try:
+            result = await self._report_reviser.regenerate(
+                draft, feedback, revision=draft.revision + 1, current_revision=draft.revision
+            )
+        except InvalidEvidenceError as exc:
+            logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)
+            raise TicketConflictError(
+                "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
+            ) from None
+
+        if result.status == "requires_replan":
+            # Đang ở awaiting_report_review nên không bắt Analyst sang Gate 1 (sẽ 409): revise plan luôn.
+            logger.info("report revise requires replan id=%s", record.ticket.ticket_id)
+            await self._revise(record, plan, feedback)
+            return
+        if result.status == "needs_clarification" or result.draft is None:
+            message = result.message or "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh."
+            raise ReportRevisionError(
+                Error(code="needs_clarification", message=message, suggestions=REPORT_REVISE_SUGGESTIONS)
+            )
+
+        revision = result.revision if result.revision is not None else draft.revision + 1
+        record.draft_report = result.draft.model_copy(update={"revision": revision})
+        record.ticket = _with(record.ticket, updated_at=self._now())
+        logger.info(
+            "report revised id=%s report=%s revision=%s->%s",
+            record.ticket.ticket_id, record.draft_report.report_id, draft.revision, revision,
         )
 
     def _reject(self, record: TicketRecord, plan: QueryPlan, feedback: str | None) -> None:
