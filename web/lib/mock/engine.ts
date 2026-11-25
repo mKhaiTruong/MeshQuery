@@ -21,7 +21,7 @@ import type {
   TicketStatus,
   TicketView,
 } from "../contract";
-import { DOMAINS, QUESTION_MAX } from "../contract";
+import { DOMAINS, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
 import { ApiRequestError } from "../api-error";
 import { normalizeVi } from "../format";
 import seedJson from "./data/seed-tickets.json";
@@ -220,6 +220,7 @@ function runExecution(mt: MockTicket) {
   if (!ex || ex.outcome === "ok") {
     const draft = buildDraft(ex ? mt.scenario : DEFAULT_SCENARIO);
     draft.evidence.plan_revision = mt.plan!.revision;
+    draft.revision = 1; // draft mới sau Gate 1 approve; Gate 2 revise trình bày lại → + 1
     mt.draft = draft;
     mt.error = null;
     setStatus(mt, "awaiting_report_review");
@@ -230,11 +231,73 @@ function runExecution(mt: MockTicket) {
   }
 }
 
+/* ── Revise (mô phỏng API thật của A: PR #30 Gate 1, PR #31 Gate 2) ──
+ * Backend thật dùng LLM để hiểu feedback; mock phân loại bằng từ khóa (luật ở mocks/README.md mục 6–7). */
+
+/** Khớp nguyên từ / cụm từ, GIỮ dấu (bỏ dấu thì "kỳ" ≡ "kỹ", "bỏ" khớp cả "bob"). */
+const words = (s: string) => ` ${s.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+const has = (fb: string, list: string[]) => {
+  const n = words(fb);
+  return list.some((w) => n.includes(words(w)));
+};
+/** Feedback ngoài phạm vi (ghi dữ liệu / chủ đề không có trong 2 domain) → Planner trả `unsupported`. */
+const OUT_OF_SCOPE = ["xóa", "xoá", "delete", "update", "insert", "drop", "ghi đè", "thời tiết", "nhân sự", "lương"];
+/** Gate 2: feedback về cách trình bày → trình bày lại draft. */
+const PRESENTATION = ["ngắn gọn", "dễ hiểu", "thuật ngữ", "bảng", "trình bày", "viết lại", "diễn đạt", "giọng văn", "tóm tắt"];
+/** Gate 2: feedback đòi đổi dữ liệu → `requires_replan` (server tự revise plan như Gate 1). */
+const DATA_CHANGE = ["tháng", "quý", "tuần", "năm", "kỳ", "kênh", "campaign", "thêm", "bỏ", "so sánh", "ngưỡng", "chỉ số", "dữ liệu", "doanh thu"];
+const PLAN_REVISE_SUGGESTIONS = ["Thu hẹp về 1 tháng", "Chỉ lấy kênh Facebook và TikTok", "So sánh với tháng trước"];
+
+/**
+ * Gate 1 revise (cũng dùng cho Gate 2 `requires_replan`). Feedback mơ hồ / ngoài phạm vi → 422 body `Error`,
+ * ticket + plan cũ KHÔNG đổi. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
+ */
 function revise(mt: MockTicket, feedback: string) {
+  if (has(feedback, OUT_OF_SCOPE))
+    err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).");
+  if (feedback.split(/\s+/).filter(Boolean).length < 3)
+    err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", {
+      suggestions: PLAN_REVISE_SUGGESTIONS,
+    });
   const old = mt.plan!;
   const next = sc(mt.scenario).revise_to ?? mt.scenario;
   runPlanner(mt, next, old.revision + 1);
   if (mt.plan) mt.plan.summary = `${mt.plan.summary} (Đã áp dụng góp ý: "${feedback}")`;
+}
+
+/** Mock "trình bày lại": đổi lời theo từ khóa, số liệu (evidence) giữ nguyên. */
+function representSummary(d: DraftReport, feedback: string): string {
+  const base = d.summary_text ?? "";
+  if (has(feedback, ["dạng bảng", "bảng"])) {
+    const lines = d.evidence.rows.map(
+      (r) => `${r.campaign_name} (${r.channel}) | ${r.reported_roas ?? "—"} | ${r.reconciled_roas ?? "—"}${r.flagged ? " ⚑" : ""}`,
+    );
+    return ["Campaign | Reported ROAS | Reconciled ROAS", ...lines].join("\n");
+  }
+  if (has(feedback, ["ngắn gọn", "tóm tắt"])) return base.split(/(?<=\.)\s/)[0] ?? base;
+  if (has(feedback, ["dễ hiểu", "thuật ngữ"]))
+    return base.replaceAll("Reconciled ROAS", "ROAS sau đối soát").replaceAll("Reported ROAS", "ROAS nền tảng tự báo");
+  return `${base} (Đã trình bày lại theo góp ý: "${feedback}")`;
+}
+
+/** Gate 2 revise: trình bày lại (draft revision + 1) · đổi dữ liệu → revise plan · mơ hồ → 422 + 3 chip cố định. */
+function reviseReport(mt: MockTicket, feedback: string) {
+  const d = mt.draft!;
+  const { grain, number } = d.evidence.checks;
+  if (grain !== "pass" || number === "fail")
+    err(409, "conflict", "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo");
+  if (has(feedback, PRESENTATION)) {
+    mt.draft = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
+    mt.ticket.updated_at = now();
+    return;
+  }
+  if (has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE)) {
+    revise(mt, feedback); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
+    return;
+  }
+  err(422, "needs_clarification", "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh.", {
+    suggestions: [...REPORT_REVISE_SUGGESTIONS],
+  });
 }
 
 function reject(mt: MockTicket, feedback: string) {
@@ -497,9 +560,9 @@ const rawEngine = {
       runExecution(mt);
     } else {
       if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
-      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate1_${body.action}`, detail: fb });
       if (body.action === "revise") revise(mt, fb);
       else reject(mt, fb);
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate1_${body.action}`, detail: fb });
     }
     return viewFor(user, mt);
   },
@@ -511,17 +574,20 @@ const rawEngine = {
     checkRbac(user, mt, "POST /report/decision");
     if (mt.ticket.status !== "awaiting_report_review" || !mt.draft) err(409, "wrong_status", "Ticket không ở trạng thái chờ Gate 2.");
     if (body.revision !== mt.draft.evidence.plan_revision) err(409, "revision_mismatch", "Kế hoạch đã có bản mới.");
+    const draftRev = mt.draft.revision ?? 1;
+    if (body.report_revision != null && body.report_revision !== draftRev)
+      err(409, "conflict", `Báo cáo đã đổi sang revision ${draftRev}, hãy tải lại trước khi duyệt`);
     const fb = (body.feedback ?? "").trim();
     if (body.action === "approve") {
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
-      audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve" });
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve", detail: `draft revision ${draftRev}` });
       publish(mt, user, summary);
     } else {
       if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
-      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate2_${body.action}`, detail: fb });
-      if (body.action === "revise") revise(mt, fb);
+      if (body.action === "revise") reviseReport(mt, fb);
       else reject(mt, fb);
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate2_${body.action}`, detail: fb });
     }
     return viewFor(user, mt);
   },

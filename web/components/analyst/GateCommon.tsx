@@ -4,18 +4,21 @@ import { RefreshCw, ShieldX } from "lucide-react";
 import type { ApiError, PlanStatus, Ticket } from "@/lib/contract";
 import { PLAN_STATUS_LABEL } from "@/lib/copy";
 import { formatDateTime } from "@/lib/format";
-import { Badge, Banner, Button, Dialog, DomainChip, Textarea } from "@/components/ui";
+import { Badge, Banner, Button, Chip, Dialog, DomainChip, Textarea } from "@/components/ui";
 
 export function GateHeader({
   gate,
   ticket,
   revision,
+  draftRevision,
   planStatus,
   extra,
 }: {
   gate: 1 | 2;
   ticket: Ticket;
   revision?: number;
+  /** Gate 2: DraftReport.revision (tăng mỗi lần trình bày lại). */
+  draftRevision?: number;
   planStatus?: PlanStatus;
   extra?: ReactNode;
 }) {
@@ -27,6 +30,7 @@ export function GateHeader({
         </h1>
         <div className="flex-1" />
         {revision !== undefined && <span className="text-xs text-fg-muted">{gate === 1 ? "Revision" : "Plan revision"} {revision}</span>}
+        {draftRevision !== undefined && <span className="text-xs text-fg-muted">· Bản nháp {draftRevision}</span>}
         {planStatus && (
           <Badge tone={planStatus === "too_broad" ? "failed" : planStatus === "awaiting_variant_approval" ? "clarify" : "gate1"}>
             {PLAN_STATUS_LABEL[planStatus] ?? planStatus}
@@ -130,18 +134,28 @@ export function GateActionBar({
 
 export function DecisionDialog({
   kind,
+  gate = 1,
   open,
   prefill,
   nextRevision,
   pending,
+  refusal,
+  notice,
   onSubmit,
   onClose,
 }: {
   kind: "revise" | "reject";
+  /** Chỉ ảnh hưởng nội dung dialog Revise: Gate 1 sửa plan, Gate 2 trình bày lại draft / quay về Gate 1. */
+  gate?: 1 | 2;
   open: boolean;
   prefill?: string;
+  /** Gate 1: plan revision kế tiếp · Gate 2: draft revision kế tiếp. */
   nextRevision?: number;
   pending: boolean;
+  /** Body 422 của lần revise trước (feedback mơ hồ / ngoài phạm vi): hiện trong dialog, giữ nguyên chữ đã gõ. */
+  refusal?: ApiError | null;
+  /** Cảnh báo thêm phía trên ô nhập (vd lời diễn giải đang sửa sẽ bị thay). */
+  notice?: ReactNode;
   onSubmit(feedback: string): void;
   onClose(): void;
 }) {
@@ -149,14 +163,47 @@ export function DecisionDialog({
   useEffect(() => {
     if (open) setText(prefill ?? "");
   }, [open, prefill]);
+  const revise = kind === "revise";
+  const title = !revise ? "Từ chối ticket" : gate === 1 ? "Revise kế hoạch" : "Revise báo cáo";
+  const label = !revise
+    ? "Lý do gửi Manager (bắt buộc)"
+    : gate === 1
+      ? "Góp ý cho Planner (bắt buộc)"
+      : "Góp ý cách trình bày hoặc dữ liệu cần đổi (bắt buộc)";
   return (
-    <Dialog open={open} onClose={onClose} title={kind === "revise" ? "Revise kế hoạch" : "Từ chối ticket"}>
-      <label className="mb-1.5 block text-sm text-fg-subtle">{kind === "revise" ? "Góp ý cho Planner (bắt buộc)" : "Lý do gửi Manager (bắt buộc)"}</label>
+    <Dialog open={open} onClose={onClose} title={title}>
+      {revise && refusal && (
+        <div className="mb-3">
+          <Banner
+            tone={refusal.code === "unsupported" ? "danger" : "warning"}
+            title={refusal.code === "unsupported" ? "Góp ý nằm ngoài phạm vi hỗ trợ" : "Góp ý chưa đủ rõ"}
+          >
+            <p>{refusal.message}</p>
+            {refusal.suggestions && refusal.suggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-fg-subtle">Gợi ý (bấm để điền):</span>
+                {refusal.suggestions.map((s) => (
+                  <Chip key={s} onClick={() => setText(s)}>
+                    {s}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-fg-subtle">
+              {gate === 1 ? "Kế hoạch đang hiển thị vẫn giữ nguyên và vẫn duyệt được." : "Bản nháp đang hiển thị vẫn giữ nguyên và vẫn duyệt được."}
+            </p>
+          </Banner>
+        </div>
+      )}
+      {revise && notice && <div className="mb-3">{notice}</div>}
+      <label className="mb-1.5 block text-sm text-fg-subtle">{label}</label>
       <Textarea value={text} onChange={setText} max={1000} rows={4} autoFocus />
       <p className="mt-2 text-xs text-fg-muted">
-        {kind === "revise"
-          ? `Planner tạo revision ${nextRevision ?? "mới"}, bản cũ thành "superseded". Bạn vẫn phải duyệt lại Gate 1.`
-          : "Manager sẽ thấy lý do này. Ticket kết thúc."}
+        {!revise
+          ? "Manager sẽ thấy lý do này. Ticket kết thúc."
+          : gate === 1
+            ? `Planner tạo revision ${nextRevision ?? "mới"}, bản cũ thành "superseded". Bạn vẫn phải duyệt lại Gate 1. Góp ý mơ hồ hoặc ngoài phạm vi thì kế hoạch hiện tại giữ nguyên.`
+            : `Góp ý về cách viết (ngắn gọn, dễ hiểu, dạng bảng…) → hệ thống trình bày lại thành bản nháp ${nextRevision ?? "mới"}, số liệu giữ nguyên. Góp ý đòi đổi dữ liệu (kỳ, kênh, chỉ số…) → ticket quay lại Gate 1 với kế hoạch mới.`}
       </p>
       <div className="mt-4 flex justify-end gap-2">
         <Button onClick={onClose} disabled={pending}>

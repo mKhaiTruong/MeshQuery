@@ -94,12 +94,22 @@ interface DraftPatch {
    - `revision` ≠ plan hiện tại → `409`. Ticket không ở `awaiting_plan_approval` / `failed` → `409`.
    - `approve`: ticket `failed` → `409`; plan `too_broad` → `409`; plan `awaiting_variant_approval` mà `confirmed_variants` thiếu `query_id` có `kind = variant` → `422`.
      Hợp lệ → plan `approved`, chạy `execution`: `ok` → `awaiting_report_review` + `draft_report` · `source_error` / `grain_error` → `failed` + `error`.
-   - `revise` (cần `feedback`, rỗng → `422`): plan cũ `superseded`, plan mới = plan của `revise_to` (hoặc plan hiện tại) với `revision + 1`, ticket về `awaiting_plan_approval`, xóa `error`.
+   - `revise` (cần `feedback`, rỗng → `422`). Mô phỏng Planner thật bằng từ khóa (khớp nguyên từ, giữ dấu):
+     - có từ ngoài phạm vi (`xóa`, `delete`, `update`, `thời tiết`, `lương`…) → `422` `Error{code: "unsupported", message}`;
+     - dưới 3 từ → `422` `Error{code: "needs_clarification", message, suggestions}` (3 chip gợi ý thu hẹp);
+     - hai trường hợp trên: ticket + plan **không đổi**.
+     - còn lại: plan cũ `superseded`, plan mới = plan của `revise_to` (hoặc plan hiện tại) với `revision + 1`, ticket về `awaiting_plan_approval`, xóa `error` + draft.
    - `reject` (cần `feedback`): ticket `rejected`, `ticket.feedback = feedback`, plan `rejected`.
 7. **`POST /report/decision`**: ticket không ở `awaiting_report_review` → `409`; `revision` ≠ `evidence.plan_revision` → `409`.
    - `approve`: `summary_text` cuối = `edited_summary ?? draft.summary_text`; rỗng → `422`. Tạo `PublishedReport` (copy `rows`, `comparisons`, `thresholds`, `sources`, `approved_by = X-User`, `published_at = now`), ticket `published`.
-   - `revise`: như `revise` ở Gate 1 (revision mới, về A1). `reject`: như Gate 1.
+   - Draft sau Gate 1 approve có `revision = 1`. `report_revision` có gửi mà ≠ `draft.revision` → `409`.
+   - `revise` (mô phỏng `regenerate_report` của B, theo thứ tự):
+     - `checks.grain ≠ pass` hoặc `checks.number = fail` → `409` (draft không tạo lại được), ticket không đổi;
+     - từ khóa trình bày (`ngắn gọn`, `dễ hiểu`, `thuật ngữ`, `bảng`, `trình bày`, `viết lại`, `tóm tắt`…) → draft mới: cùng `evidence`, `report_id` mới, `revision + 1`, lời đổi theo từ khóa, ticket vẫn `awaiting_report_review`;
+     - từ khóa đổi dữ liệu (`tháng`, `quý`, `kỳ`, `kênh`, `campaign`, `thêm`, `bỏ`, `so sánh`, `chỉ số`…) hoặc ngoài phạm vi → chạy `revise` Gate 1 ở trên (`requires_replan`): thành công thì bỏ draft, về `awaiting_plan_approval`; `422` thì draft cũ giữ nguyên;
+     - còn lại → `422` `Error{code: "needs_clarification", message, suggestions: REPORT_REVISE_SUGGESTIONS}` (3 chip cố định).
+   - `reject`: như Gate 1.
 8. **Quyền xem** (contract mục 5): trả cho `manager` chỉ `ticket`, `published_report`, `error` (không có `plan`, `draft_report`).
 9. **Seed:** khởi động thì dựng 8 ticket từ `seed-tickets.json` bằng cách chạy đồng bộ (không trễ) kịch bản tới `final_status`.
 10. **Lưu trữ:** `Map<ticket_id, MockTicket>` ở module scope. Reload trang là mất, seed dựng lại (giống `SessionStore` in-memory).
-11. **Giới hạn đã biết:** số liệu không đổi theo kỳ / kênh trong câu hỏi; Revise không thật sự áp góp ý (chỉ tăng revision và thêm "Đã áp dụng góp ý: …" vào `summary`).
+11. **Giới hạn đã biết:** số liệu không đổi theo kỳ / kênh trong câu hỏi; Revise Gate 1 không thật sự áp góp ý (chỉ tăng revision và thêm "Đã áp dụng góp ý: …" vào `summary`); Revise Gate 2 chỉ đổi lời theo từ khóa, số giữ nguyên. Backend `PLANNER_LLM=stub` khác mock: bỏ qua feedback, revise 2 cổng luôn `200` (Gate 2 giữ nguyên `report_id` + lời, chỉ tăng `revision`).

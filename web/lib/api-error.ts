@@ -14,9 +14,12 @@ export class ApiRequestError extends Error {
   get isConflict() {
     return this.status === 409;
   }
-}
-
-/** 501 `not_implemented` (vd `revise` ở bản 2MVP — contract mục 10 #1): ticket không đổi, báo nhẹ. */
-export function notImplementedMessage(e: ApiRequestError): string {
-  return e.body.message || "Thao tác này backend chưa hỗ trợ. Ticket không thay đổi.";
+  /**
+   * 422 của `revise` (2 cổng): feedback mơ hồ / ngoài phạm vi. Body là `Error`
+   * (`needs_clarification` kèm `suggestions`, hoặc `unsupported`); ticket + plan / draft cũ giữ nguyên.
+   * Khác 422 do Pydantic (`{detail}` → code "internal") hay `invalid_request`.
+   */
+  get isRevisionRefused() {
+    return this.status === 422 && (this.body.code === "needs_clarification" || this.body.code === "unsupported");
+  }
 }

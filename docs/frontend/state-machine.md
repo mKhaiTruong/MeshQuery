@@ -28,7 +28,8 @@ stateDiagram-v2
     failed --> awaiting_plan_approval: Gate 1 revise
     failed --> rejected: Gate 1 reject
 
-    awaiting_report_review --> awaiting_plan_approval: Gate 2 revise
+    awaiting_report_review --> awaiting_report_review: Gate 2 revise trình bày lại (draft revision + 1) · 422 / 409 không đổi
+    awaiting_report_review --> awaiting_plan_approval: Gate 2 revise đòi đổi dữ liệu (requires_replan → plan revision + 1)
     awaiting_report_review --> published: Gate 2 approve
     awaiting_report_review --> rejected: Gate 2 reject
 
@@ -104,6 +105,9 @@ Trạng thái nghiệp vụ (`too_broad`, `failed`, `needs_clarification`…) đ
 | D3 | 2 Analyst cùng mở 1 ticket? | Không khóa (`assigned_analyst = null`). Người bấm sau gặp `409` → banner + Tải lại (ui-flow 6.2) |
 | D4 | Ticket bị `403` có ẩn khỏi hàng đợi không? | **Không** ẩn. Hiện 🔒 sau lần đầu bị `403` (nhớ trong state client theo `X-User`), để biết ticket đó chờ người khác |
 | D5 | Revise / Reject cần nhập gì? | Ô tự do, **bắt buộc**, tối đa 1000 ký tự. Chip `too_broad` chỉ **điền sẵn** vào ô Revise, không tự gửi |
+| D5a | Revise bị `422` (feedback mơ hồ / ngoài phạm vi)? | **Giữ dialog mở** + chữ đã gõ, hiện `error.message` và chip `suggestions` trong dialog (chip chỉ điền sẵn). Plan / draft đang hiển thị giữ nguyên, vẫn duyệt được. Gate 2 `needs_clarification` luôn có 3 chip cố định (`REPORT_REVISE_SUGGESTIONS`) |
+| D5b | Gate 2 revise `200` thì màn nào? | Theo `ticket.status` trả về: `awaiting_report_review` → ở lại A2 với bản nháp mới (header "Bản nháp N", lời đã sửa bị thay); `awaiting_plan_approval` → tự sang A1, approve bằng `plan.revision` mới |
+| D5c | Gate 2 gửi `report_revision`? | **Luôn gửi** `= draft_report.revision` ở approve / revise / reject để không duyệt nhầm draft cũ. `409` sau revise mà ticket không đổi = draft không tạo lại được (`checks.number = fail` / grain ≠ pass) → banner cảnh báo, **không** phải StaleBanner |
 | D6 | Tick biến thể có giữ khi rời màn? | Không. State tick reset khi đổi ticket hoặc đổi `revision` |
 | D7 | Sửa lời ở A2 rồi rời màn? | Cảnh báo "Bỏ thay đổi?" khi đổi ticket nếu ô đã sửa. Không lưu nháp |
 | D8 | Gửi `edited_summary` khi nào? | Chỉ khi khác `summary_text` gốc (sau `trim`). `summary_text = null` → bắt buộc gửi |
