@@ -196,3 +196,59 @@ def test_gate2_regenerate_within_cap_still_works(api, llm, set_cap):
 
     assert resp.status_code == 200
     assert resp.json()["draft_report"]["revision"] == 2
+
+
+# ----- LLM10 phía input: giới hạn độ dài text Analyst gửi -----
+
+TOO_LONG = "x" * 2001
+
+
+@pytest.mark.parametrize("action", ["revise", "reject"])
+def test_gate1_feedback_over_2000_chars_returns_422_without_llm_call(api, llm, set_cap, action):
+    """Kiểm tra feedback Gate 1 dài 2001 ký tự → 422 (Pydantic), LLM không bị gọi, plan giữ nguyên."""
+    set_cap(10)
+    ticket_id = _create(api)
+
+    resp = api.post(
+        _url(ticket_id, "/plan/decision"), json={"action": action, "revision": 1, "feedback": TOO_LONG}, headers=ANALYST,
+    )
+
+    assert resp.status_code == 422
+    assert "detail" in resp.json()
+    assert llm.calls == ["planner"]
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["plan"]["revision"]) == ("awaiting_plan_approval", 1)
+
+
+def test_gate1_feedback_exactly_2000_chars_is_accepted(api, llm, set_cap):
+    """Kiểm tra biên trên: feedback đúng 2000 ký tự vẫn qua schema (reject → 200)."""
+    set_cap(10)
+    ticket_id = _create(api)
+
+    resp = api.post(
+        _url(ticket_id, "/plan/decision"), json={"action": "reject", "revision": 1, "feedback": "x" * 2000},
+        headers=ANALYST,
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["ticket"]["status"] == "rejected"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**REVISE_REPORT, "feedback": TOO_LONG},
+        {"action": "approve", "revision": 1, "edited_summary": TOO_LONG},
+    ],
+    ids=["feedback", "edited_summary"],
+)
+def test_gate2_text_over_2000_chars_returns_422_without_llm_call(api, llm, set_cap, body):
+    """Kiểm tra Gate 2 feedback / edited_summary dài 2001 ký tự → 422, không gọi LLM, draft giữ nguyên."""
+    ticket_id = _at_gate2(api, set_cap)
+
+    resp = api.post(_url(ticket_id, "/report/decision"), json=body, headers=ANALYST)
+
+    assert resp.status_code == 422
+    assert "report" not in llm.calls
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["draft_report"]["revision"]) == ("awaiting_report_review", 1)

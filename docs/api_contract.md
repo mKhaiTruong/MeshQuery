@@ -117,7 +117,7 @@ Manager ──POST /tickets──▶ Ticket
 | `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
 | `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
 | `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error`. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
-| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ |
+| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `edited_summary` dài quá 2000 ký tự (chặn token đầu vào vô hạn — LLM10; không gọi LLM) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
 | `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
@@ -190,7 +190,7 @@ Manager ──POST /tickets──▶ Ticket
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner sửa plan theo `feedback`: ra `ready` / `too_broad` thì tạo revision `+ 1` (cũ thành `superseded`), ticket về `awaiting_plan_approval` (xóa `error` / kết quả chạy cũ; `too_broad` mang `error` mới) → **lần approve sau phải gửi `plan.revision` mới**, gửi revision cũ → `409`. Ra `needs_clarification` / `unsupported` → `422` (mục 2), plan cũ giữ nguyên. Ticket `failed`: chỉ nhận `revise` / `reject` (lý do vào `ticket.feedback`); `approve` → `409` (plan đã chạy lỗi, phải sửa plan trước) |
 | `revision` | `int` | ✅ | Phải = `QueryPlan.revision` hiện tại, sai → `409` |
 | `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải **đúng bằng** tập `query_id` có `kind = variant`: thiếu, thừa, hoặc gửi cho plan không có biến thể → `422` |
-| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
+| `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
 
 ### `ReportDecision` (Gate 2)
 
@@ -199,8 +199,8 @@ Manager ──POST /tickets──▶ Ticket
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → `regenerate_report` (B) phân loại `feedback`: **trình bày lại** (cùng `evidence`, `DraftReport.revision + 1`, `report_id` mới, vẫn `awaiting_report_review`); **đòi đổi dữ liệu** (`requires_replan`) → server tự revise plan với cùng `feedback` như Gate 1 (plan `revision + 1`, plan cũ `superseded`, bỏ draft, về `awaiting_plan_approval`); **mơ hồ** → `422` (mục 2). Lỗi `422` thì draft cũ giữ nguyên |
 | `revision` | `int` | ✅ | Revision của **plan** đã sinh ra `DraftReport` (= `evidence.plan_revision`), lệch → `409`. Không đổi khi revise chỉ trình bày lại draft |
 | `report_revision` | `int \| null` | optional | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
-| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
-| `edited_summary` | `string` | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
+| `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
+| `edited_summary` | `string` (1–2000) | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
 ---
 

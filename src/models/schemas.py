@@ -504,7 +504,8 @@ class _Decision(BaseModel):
     action: DecisionAction
     # strict: JSON "1" (string) hay true không được ép thành revision 1.
     revision: int = Field(..., strict=True, ge=1, description="Phải = QueryPlan.revision hiện tại, sai → 409")
-    feedback: str | None = Field(default=None, description="Bắt buộc khi revise / reject")
+    # max_length như TicketCreate.question: feedback vào prompt LLM (revise) → chặn token đầu vào vô hạn (LLM10).
+    feedback: str | None = Field(default=None, max_length=2000, description="Bắt buộc khi revise / reject")
 
     @model_validator(mode="after")
     def _check_feedback(self) -> Self:
@@ -533,7 +534,7 @@ class ReportDecision(_Decision):
     """
 
     edited_summary: str | None = Field(
-        default=None, min_length=1, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
+        default=None, min_length=1, max_length=2000, pattern=r"\S", description="Sửa lời diễn giải; không sửa được số"
     )
     report_revision: int | None = Field(
         default=None, strict=True, ge=1,
