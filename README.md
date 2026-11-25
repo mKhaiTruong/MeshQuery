@@ -147,7 +147,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.yml ps
 ```
 
-File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PUBLIC_USE_MOCK=0` lúc build. File này cũng chứa cách xử lý quyền `/root/.local` của image backend bằng `user: "0:0"` cho demo local. [Cấu hình Compose cho giao diện](docker-compose.web.yml) · [Runbook MVP1](docs/runbook-mvp1.md)
+File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PUBLIC_USE_MOCK=0` lúc build. [Cấu hình Compose cho giao diện](docker-compose.web.yml) · [Runbook MVP1](docs/runbook-mvp1.md)
 
 ## Biến môi trường
 
