@@ -3,17 +3,21 @@ FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
+# Cài vào venv ở đường dẫn cố định (không phải /root/.local) để user không phải root đọc/chạy được.
+RUN python -m venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
+
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 # ---- Stage 2: Production ----
 FROM python:3.11-slim
 
 WORKDIR /app
 
-# Copy installed packages from builder
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
+# Copy venv từ builder (cùng base image → symlink python của venv vẫn đúng)
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
 
 # Security: run as non-root user
 RUN useradd -m appuser
