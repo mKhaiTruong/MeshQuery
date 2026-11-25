@@ -23,3 +23,8 @@
 - Access and versioning: template `sales_net_sales_by_campaign_linear` v1 is
   in the manifest, proposed for business owner review. Schema or metric rule
   changes require contract/manifest revision.
+- Lineage: the approved `PreparedQuery` records the template ID/version,
+  `query_id`, reporting period and `as_of_date`; the Sales `DomainResult`
+  retains its source aggregate values. A Sales-only campaign stays in raw
+  evidence, but has no Marketing-led ROAS row or public unmatched flag.
+  See [UC03 lineage review](../docs/data_lineage_contract.md).

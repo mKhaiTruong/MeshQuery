@@ -1,5 +1,8 @@
 # Phần C — UC03 Reconciliation
 
+Đường truy vết dữ liệu và bảng đối chiếu semantic contract hiện tại:
+[data_lineage_contract.md](data_lineage_contract.md).
+
 Phạm vi theo phân công điều chỉnh: dùng Executor hiện có, tích hợp đối soát Marketing/Sales,
 tính KPI và tạo EvidenceBundle cho B. Tuân thủ `api_contract.md` §1 #9, #16–18 và §5;
 không đổi field/status/endpoint, không tạo định nghĩa nghiệp vụ ngoài contract.
