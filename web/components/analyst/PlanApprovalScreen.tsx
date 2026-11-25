@@ -5,7 +5,7 @@ import type { ApiError, PlanDecision, QueryPlan, TicketView } from "@/lib/contra
 import { usePlan } from "@/hooks/tickets";
 import { usePlanDecision, useReloadTicket } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { ApiRequestError, notImplementedMessage } from "@/lib/api-error";
+import { ApiRequestError } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
 import { toast } from "@/lib/toast";
 import { canApprovePlan, hasOp, variantQueries } from "@/lib/ticket-selectors";
@@ -64,6 +64,14 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
   const [forbidden, setForbidden] = useState<ApiError | null>(null);
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Pending>(null);
+  // 422 của lần revise trước (Planner không dựng được plan mới từ feedback) → hiện trong dialog.
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
+
+  const openRevise = (fill?: string) => {
+    setPrefill(fill);
+    setRefusal(null);
+    setDialog("revise");
+  };
 
   const failed = view.ticket.status === "failed";
   const variants = variantQueries(plan);
@@ -74,12 +82,19 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
     setPending(body.action);
     decide.mutate(body, {
       onSettled: () => setPending(null),
-      onSuccess: () => {
+      onSuccess: (v) => {
         setDialog(null);
-        if (body.action === "revise") toast(`Đã tạo revision ${plan.revision + 1}`, "success");
+        setRefusal(null);
+        if (body.action === "revise") {
+          const next = v.plan?.revision ?? plan.revision + 1;
+          if (v.plan?.status === "too_broad") toast(`Đã tạo revision ${next} nhưng kế hoạch mới vẫn quá rộng — hãy thu hẹp thêm`, "danger");
+          else toast(`Đã tạo revision ${next} — kiểm tra lại rồi Approve`, "success");
+        }
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
       onError: (e) => {
+        // Revise bị từ chối (422 needs_clarification / unsupported): giữ dialog + chữ đã gõ, hiện lý do + chip.
+        if (body.action === "revise" && e instanceof ApiRequestError && e.isRevisionRefused) return setRefusal(e.body);
         setDialog(null);
         if (!(e instanceof ApiRequestError)) return toast("Đã có lỗi hệ thống", "danger");
         if (e.isForbiddenDomain) {
@@ -87,7 +102,6 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
           return setForbidden(e.body);
         }
         if (e.status === 409) return setStale(true);
-        if (e.status === 501) return toast(notImplementedMessage(e), "info");
         if (e.status === 422 && body.action === "approve" && variants.length) {
           const miss = new Set(variants.filter((q) => !ticked.has(q.query_id)).map((q) => q.query_id));
           setHighlight(miss);
@@ -123,13 +137,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-fg-subtle">Gợi ý thu hẹp:</span>
                 {view.error.suggestions.map((s) => (
-                  <Chip
-                    key={s}
-                    onClick={() => {
-                      setPrefill(s);
-                      setDialog("revise");
-                    }}
-                  >
+                  <Chip key={s} onClick={() => openRevise(s)}>
                     {s}
                   </Chip>
                 ))}
@@ -196,19 +204,18 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         onApprove={() =>
           send({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: [...ticked] } : {}) })
         }
-        onRevise={() => {
-          setPrefill(undefined);
-          setDialog("revise");
-        }}
+        onRevise={() => openRevise()}
         onReject={() => setDialog("reject")}
       />
 
       <DecisionDialog
         kind="revise"
+        gate={1}
         open={dialog === "revise"}
         prefill={prefill}
         nextRevision={plan.revision + 1}
         pending={pending === "revise"}
+        refusal={refusal}
         onClose={() => setDialog(null)}
         onSubmit={(fb) => send({ action: "revise", revision: plan.revision, feedback: fb })}
       />

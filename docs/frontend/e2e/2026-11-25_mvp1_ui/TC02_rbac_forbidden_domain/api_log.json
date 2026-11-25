@@ -1,0 +1,74 @@
+[
+  {
+    "method": "POST",
+    "url": "/api/v1/tickets",
+    "user": "mgr_01",
+    "request": {
+      "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+      "grain": "month",
+      "period_hint": null,
+      "priority": "normal"
+    },
+    "at": "2026-11-25T04:33:02.500Z",
+    "status": 200,
+    "response": {
+      "ticket": {
+        "ticket_id": "a2590801-e230-44e7-be01-6239288341ab",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_plan_approval",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-25T04:33:04.276798Z",
+        "updated_at": "2026-11-25T04:33:04.276798Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    }
+  },
+  {
+    "method": "GET",
+    "url": "/api/v1/tickets/a2590801-e230-44e7-be01-6239288341ab",
+    "user": "ana_mkt",
+    "at": "2026-11-25T04:33:05.236Z",
+    "status": 200,
+    "response": {
+      "ticket": {
+        "ticket_id": "a2590801-e230-44e7-be01-6239288341ab",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_plan_approval",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-25T04:33:04.276798Z",
+        "updated_at": "2026-11-25T04:33:04.276798Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    }
+  },
+  {
+    "method": "GET",
+    "url": "/api/v1/tickets/a2590801-e230-44e7-be01-6239288341ab/plan",
+    "user": "ana_mkt",
+    "at": "2026-11-25T04:33:05.268Z",
+    "status": 403,
+    "response": {
+      "code": "forbidden",
+      "message": "Bạn chưa được cấp quyền domain Sales. Ticket vẫn trong hàng đợi cho Analyst khác.",
+      "denied_domains": [
+        "sales"
+      ]
+    }
+  }
+]

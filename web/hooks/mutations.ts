@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ClarificationAnswer, PlanDecision, ReportDecision, TicketCreate, TicketView } from "@/lib/contract";
+import type { ClarificationAnswer, DraftReport, PlanDecision, ReportDecision, TicketCreate, TicketView } from "@/lib/contract";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { useDemoUser } from "./useDemoUser";
@@ -46,13 +46,33 @@ export function usePlanDecision(id: string) {
 
 export function useReportDecision(id: string) {
   const apply = useApply();
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
   return useMutation({
     mutationFn: (b: ReportDecision) => api.reportDecision(id, b),
     onSuccess: (v, b) => {
+      // Toast revise đặt ở đây (không ở component): sau revise màn A2 remount (draft revision đổi)
+      // hoặc chuyển sang A1, callback của mutate() trong component có thể không chạy nữa.
+      const prev = qc.getQueryData<TicketView>(keys.ticket(user?.id, id))?.draft_report;
       apply(v, true);
       if (b.action === "approve") toast("Đã gửi Manager", "success");
+      if (b.action === "revise") toast(...reportReviseToast(v, prev ?? null));
     },
   });
+}
+
+/** Gate 2 revise thành công: trình bày lại (vẫn A2) hay feedback đòi đổi dữ liệu (về A1). */
+function reportReviseToast(v: TicketView, prev: DraftReport | null): [string, "success" | "info"] {
+  if (v.ticket.status === "awaiting_plan_approval") {
+    const rev = v.plan?.revision;
+    return [`Góp ý cần đổi dữ liệu — đã tạo kế hoạch${rev ? ` revision ${rev}` : " mới"}, ticket quay lại Gate 1`, "info"];
+  }
+  const d = v.draft_report;
+  if (!d) return ["Đã gửi góp ý", "success"];
+  const n = d.revision ?? (prev?.revision ?? 1) + 1;
+  return prev && d.summary_text === prev.summary_text
+    ? [`Đã tạo bản nháp ${n} (nội dung không đổi so với bản trước)`, "info"]
+    : [`Đã trình bày lại — bản nháp ${n}`, "success"];
 }
 
 /** Làm mới ticket + plan (nút "Tải lại" sau 409). */

@@ -5,7 +5,8 @@ import type { ApiError, CheckResult, DomainResult, ReportDecision, TicketView } 
 import { usePlan } from "@/hooks/tickets";
 import { useReloadTicket, useReportDecision } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { ApiRequestError, notImplementedMessage } from "@/lib/api-error";
+import { api } from "@/lib/api";
+import { ApiRequestError } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
 import { toast } from "@/lib/toast";
 import { canApproveReport } from "@/lib/ticket-selectors";
@@ -53,7 +54,33 @@ function ReportBody({ view }: { view: TicketView }) {
   const [stale, setStale] = useState(false);
   const [forbidden, setForbidden] = useState<ApiError | null>(null);
   const [pending, setPending] = useState<Pending>(null);
+  // 422 của lần revise trước (feedback mơ hồ / Planner không hiểu) → hiện trong dialog.
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
+  // 409 khi revise mà draft không tạo lại được (khác 409 lệch revision → StaleBanner).
+  const [cannotRegenerate, setCannotRegenerate] = useState<string | null>(null);
   const dirty = original !== null && summary.trim() !== original.trim();
+  // Backend trước PR #31 không có DraftReport.revision và từ chối field lạ `report_revision` (422 extra_forbidden)
+  // → chỉ gửi / hiện khi draft có `revision` (backend mới luôn trả, mặc định 1).
+  const draftRevision: number | undefined = draft.revision ?? undefined;
+  // Backend chỉ trình bày lại khi evidence dùng được (report_regeneration.py); không thì revise → 409.
+  const regenerable = ev.checks.grain === "pass" && ev.checks.number !== "fail";
+
+  /** 409 sau revise: ticket không đổi → draft không tạo lại được; đã đổi → người khác vừa xử lý (stale). */
+  const handleReviseConflict = async (e: ApiRequestError) => {
+    try {
+      const fresh = await api.getTicket(id);
+      const d = fresh.draft_report;
+      const unchanged =
+        fresh.ticket.status === "awaiting_report_review" &&
+        d != null &&
+        d.revision === draftRevision &&
+        d.evidence.plan_revision === ev.plan_revision;
+      if (unchanged) return setCannotRegenerate(e.message);
+    } catch {
+      /* không kiểm tra được → coi như stale để Analyst tải lại */
+    }
+    setStale(true);
+  };
 
   // Cảnh báo khi rời trang với lời đã sửa (D7)
   useEffect(() => {
@@ -63,24 +90,32 @@ function ReportBody({ view }: { view: TicketView }) {
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
 
-  const send = (body: ReportDecision) => {
+  const send = (body: Omit<ReportDecision, "revision" | "report_revision">) => {
+    // revision = plan đã sinh draft; report_revision = draft đang xem → không duyệt nhầm draft cũ (lệch → 409).
+    const full: ReportDecision = {
+      ...body,
+      revision: ev.plan_revision,
+      ...(draftRevision !== undefined ? { report_revision: draftRevision } : {}),
+    };
     setPending(body.action);
-    decide.mutate(body, {
+    decide.mutate(full, {
       onSettled: () => setPending(null),
       onSuccess: () => {
+        // Toast revise nằm ở useReportDecision (màn này remount ngay sau revise).
         setDialog(null);
-        if (body.action === "revise") toast("Đã gửi góp ý — ticket quay lại Gate 1", "success");
+        setRefusal(null);
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
       onError: (e) => {
+        // Revise bị từ chối (422 needs_clarification / unsupported): giữ dialog + chữ đã gõ, hiện lý do + chip.
+        if (body.action === "revise" && e instanceof ApiRequestError && e.isRevisionRefused) return setRefusal(e.body);
         setDialog(null);
         if (!(e instanceof ApiRequestError)) return toast("Đã có lỗi hệ thống", "danger");
         if (e.isForbiddenDomain) {
           if (user) markForbidden(user.id, id);
           return setForbidden(e.body);
         }
-        if (e.status === 409) return setStale(true);
-        if (e.status === 501) return toast(notImplementedMessage(e), "info");
+        if (e.status === 409) return body.action === "revise" ? void handleReviseConflict(e) : setStale(true);
         toast(e.message, "danger");
       },
     });
@@ -101,6 +136,7 @@ function ReportBody({ view }: { view: TicketView }) {
           gate={2}
           ticket={view.ticket}
           revision={ev.plan_revision}
+          draftRevision={draftRevision}
           extra={
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-fg-subtle">Kiểm tra:</span>
@@ -116,6 +152,19 @@ function ReportBody({ view }: { view: TicketView }) {
               setStale(false);
             }}
           />
+        )}
+        {cannotRegenerate && (
+          <Banner
+            tone="warning"
+            title={cannotRegenerate}
+            action={
+              <Button size="sm" onClick={() => setCannotRegenerate(null)}>
+                Đã hiểu
+              </Button>
+            }
+          >
+            <p className="text-xs text-fg-subtle">Bản nháp hiện tại giữ nguyên. Hãy tự sửa lời diễn giải rồi Approve, hoặc Reject.</p>
+          </Banner>
         )}
 
         <div>
@@ -169,27 +218,45 @@ function ReportBody({ view }: { view: TicketView }) {
         onApprove={() =>
           send({
             action: "approve",
-            revision: ev.plan_revision,
             ...(original === null || dirty ? { edited_summary: summary.trim() } : {}),
           })
         }
-        onRevise={() => setDialog("revise")}
+        onRevise={() => {
+          setRefusal(null);
+          setDialog("revise");
+        }}
         onReject={() => setDialog("reject")}
       />
       <DecisionDialog
         kind="revise"
+        gate={2}
         open={dialog === "revise"}
-        nextRevision={ev.plan_revision + 1}
+        nextRevision={draftRevision !== undefined ? draftRevision + 1 : undefined}
         pending={pending === "revise"}
+        refusal={refusal}
+        notice={
+          (!regenerable || dirty) && (
+            <div className="space-y-2">
+              {!regenerable && (
+                <Banner tone="warning" title="Bản nháp này có thể không trình bày lại tự động được.">
+                  <p className="text-xs">
+                    {ev.checks.number === "fail" ? "Number check" : "Grain check"} không đạt nên hệ thống có thể từ chối Revise. Khi đó hãy tự sửa lời rồi Approve, hoặc Reject.
+                  </p>
+                </Banner>
+              )}
+              {dirty && <Banner tone="info" title="Lời diễn giải bạn đang sửa sẽ bị thay bằng bản trình bày lại." />}
+            </div>
+          )
+        }
         onClose={() => setDialog(null)}
-        onSubmit={(fb) => send({ action: "revise", revision: ev.plan_revision, feedback: fb })}
+        onSubmit={(fb) => send({ action: "revise", feedback: fb })}
       />
       <DecisionDialog
         kind="reject"
         open={dialog === "reject"}
         pending={pending === "reject"}
         onClose={() => setDialog(null)}
-        onSubmit={(fb) => send({ action: "reject", revision: ev.plan_revision, feedback: fb })}
+        onSubmit={(fb) => send({ action: "reject", feedback: fb })}
       />
     </div>
   );

@@ -35,7 +35,14 @@ export function GateSwitch({ ticketId }: { ticketId: string }) {
   const view = q.data!;
   const screen = screenFor("analyst", view);
   if (screen === "A1") return <PlanApprovalScreen key={view.ticket.ticket_id} view={view} />;
-  if (screen === "A2") return <ReportApprovalScreen key={`${view.ticket.ticket_id}-${view.draft_report?.report_id}`} view={view} />;
+  // Key gồm draft revision: stub giữ nguyên report_id khi Gate 2 revise → vẫn phải remount để reset lời đã sửa.
+  if (screen === "A2")
+    return (
+      <ReportApprovalScreen
+        key={`${view.ticket.ticket_id}-${view.draft_report?.report_id}-${view.draft_report?.revision ?? 1}`}
+        view={view}
+      />
+    );
   return <ReadonlyTicket view={view} />;
 }
 

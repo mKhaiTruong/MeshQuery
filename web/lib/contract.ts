@@ -45,7 +45,11 @@ export interface ClarificationAnswer {
 
 export type DecisionAction = "approve" | "revise" | "reject";
 
-/** Gate 1 — POST /tickets/{id}/plan/decision */
+/**
+ * Gate 1 — POST /tickets/{id}/plan/decision
+ * `revise`: 200 → plan `revision + 1` (cũ `superseded`), ticket về awaiting_plan_approval;
+ * 422 → body ApiError{code: needs_clarification (kèm suggestions) | unsupported}, plan cũ giữ nguyên.
+ */
 export interface PlanDecision {
   action: DecisionAction;
   revision: number; // = QueryPlan.revision hiện tại, sai → 409
@@ -53,10 +57,17 @@ export interface PlanDecision {
   feedback?: string; // bắt buộc khi revise / reject
 }
 
-/** Gate 2 — POST /tickets/{id}/report/decision */
+/**
+ * Gate 2 — POST /tickets/{id}/report/decision
+ * `revise`: 200 + awaiting_report_review → draft trình bày lại (`DraftReport.revision + 1`, cùng evidence);
+ * 200 + awaiting_plan_approval → feedback đòi đổi dữ liệu, server đã revise plan (draft_report = null);
+ * 422 → ApiError (needs_clarification + REPORT_REVISE_SUGGESTIONS, hoặc lỗi Planner như Gate 1), draft cũ giữ nguyên;
+ * 409 → lệch revision / report_revision, hoặc draft không tạo lại được (checks.number = fail / grain ≠ pass).
+ */
 export interface ReportDecision {
   action: DecisionAction;
-  revision: number; // revision của plan đã sinh DraftReport
+  revision: number; // revision của plan đã sinh DraftReport (= evidence.plan_revision)
+  report_revision?: number; // = DraftReport.revision; có gửi mà lệch → 409, không gửi thì bỏ qua. Chỉ gửi khi draft có `revision`
   feedback?: string; // bắt buộc khi revise / reject
   edited_summary?: string; // sửa lời diễn giải; không sửa được số
 }
@@ -202,7 +213,8 @@ export interface EvidenceBundle {
 }
 
 export interface DraftReport {
-  report_id: string;
+  report_id: string; // đổi mỗi lần Gate 2 revise trình bày lại (stub giữ nguyên)
+  revision?: number; // ≥ 1, tách khỏi plan_revision: draft mới sau Gate 1 = 1, mỗi lần Gate 2 revise + 1. Vắng ở backend trước PR #31 → FE không gửi report_revision (backend cũ trả 422 extra_forbidden)
   summary_text: string | null; // null khi checks.number = fail
   evidence: EvidenceBundle;
 }
@@ -240,9 +252,16 @@ export type ErrorCode =
 export interface ApiError {
   code: ErrorCode | string; // string: FastAPI có thể trả mã khác cho 401/404/409/422/500
   message: string; // tiếng Việt, hiện thẳng lên UI
-  suggestions?: string[]; // needs_clarification, too_broad
+  suggestions?: string[]; // needs_clarification, too_broad (cả body 422 khi revise)
   denied_domains?: DomainId[]; // chỉ forbidden (HTTP 403)
 }
+
+/** Chip cố định backend trả trong 422 `needs_clarification` khi Gate 2 revise với feedback mơ hồ. */
+export const REPORT_REVISE_SUGGESTIONS = [
+  "Viết ngắn gọn hơn",
+  "Dùng ngôn ngữ dễ hiểu, ít thuật ngữ",
+  "Trình bày dạng bảng",
+] as const;
 
 export interface HealthResponse {
   status: "ok";
