@@ -42,7 +42,7 @@ from src.models.schemas import (
 )
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, ForbiddenDomainsError
-from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
+from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
 from src.services.ticket_service import (
@@ -257,6 +257,7 @@ _SERVICE_ERRORS: tuple[tuple[type[TicketServiceError], int, str], ...] = (
 )
 _HANDLED_ERRORS = (
     TicketServiceError, ForbiddenDomainsError, PlannerError, PlanBuildError, TemplateError, ReportRegenerationError,
+    LLMBudgetExceededError,
 )
 
 
@@ -275,6 +276,10 @@ def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONRespons
     if isinstance(exc, RevisionRefusedError):
         # Body = `Error` (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
         return JSONResponse(status_code=422, content=exc.error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, LLMBudgetExceededError):
+        # LLM10: hết trần LLM_DAILY_CAP của ngày → không gọi LLM, ticket / plan / draft không đổi.
+        logger.warning("llm daily cap reached ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(status_code=429, content={"code": "rate_limited", "message": RATE_LIMITED_MESSAGE})
     if isinstance(exc, ReportRegenerationError):
         logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(

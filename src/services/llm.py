@@ -14,6 +14,9 @@ router 2 tầng). `get_llm(task_type)` là điểm duy nhất quyết định mo
 """
 
 import json
+import threading
+from collections.abc import Callable
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from langchain_core.messages import AIMessage
@@ -73,7 +76,79 @@ def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None)
         api_key=settings.openai_api_key,
         temperature=temperature,
         max_retries=max_retries,
+        max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
     )
+
+
+# Ngày tính quota theo giờ Việt Nam (UTC+7 cố định, không cần tzdata trên Windows).
+_VN_TZ = timezone(timedelta(hours=7))
+
+RATE_LIMITED_MESSAGE = "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai."
+
+
+def _vn_today() -> date:
+    return datetime.now(_VN_TZ).date()
+
+
+class LLMBudgetExceededError(RuntimeError):
+    """Báo đã hết lượt gọi LLM trong ngày; route map sang HTTP 429 `rate_limited`."""
+
+
+class LLMDailyBudget:
+    """Đếm số lần gọi LLM thật trong ngày cho toàn app và chặn khi vượt trần (LLM10).
+
+    Đếm in-memory: chỉ đúng khi chạy 1 instance, restart là về 0. Trần dùng chung mọi user
+    (auth đang mock) → 1 người spam có thể làm hết lượt của người khác.
+
+    Args:
+        cap: Trần số lần gọi / ngày; None thì đọc `LLM_DAILY_CAP` từ settings mỗi lần kiểm.
+        today: Hàm trả ngày hiện tại, inject để test chuyển ngày.
+    """
+
+    def __init__(self, cap: int | None = None, *, today: Callable[[], date] = _vn_today) -> None:
+        self._cap = cap
+        self._today = today
+        self._lock = threading.Lock()
+        self._day = today()
+        self._used = 0
+
+    @property
+    def cap(self) -> int:
+        """Trần hiện hành."""
+        return self._cap if self._cap is not None else get_settings().llm_daily_cap
+
+    @property
+    def used(self) -> int:
+        """Số lần đã gọi trong ngày hiện tại."""
+        with self._lock:
+            self._roll_day()
+            return self._used
+
+    def _roll_day(self) -> None:
+        today = self._today()
+        if today != self._day:
+            self._day, self._used = today, 0
+
+    def consume(self) -> None:
+        """Trừ 1 lượt trước khi gọi LLM.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt trong ngày; không trừ thêm.
+        """
+        with self._lock:
+            self._roll_day()
+            if self._used >= self.cap:
+                raise LLMBudgetExceededError(f"llm_daily_cap_reached:{self.cap}")
+            self._used += 1
+
+    def reset(self) -> None:
+        """Đưa bộ đếm về 0 (dùng cho test)."""
+        with self._lock:
+            self._day, self._used = self._today(), 0
+
+
+# Singleton dùng chung cho Planner / revise / regenerate.
+llm_budget = LLMDailyBudget()
 
 
 def stub_planner_llm() -> Runnable:

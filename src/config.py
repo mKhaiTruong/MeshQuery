@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Planner LLM: "openai" = gọi model_classify thật; "stub" = MOCK cố định (src/services/llm.py),
     # chỉ để FE nối UI khi chưa có OPENAI_API_KEY. Plan sinh ra có nhãn [MOCK PLANNER]; cấm ở production.
     planner_llm: Literal["openai", "stub"] = "openai"
+    # LLM10 (unbounded consumption): trần output mỗi lần gọi + trần số lần gọi LLM thật mỗi ngày
+    # cho toàn app (đếm in-memory, 1 instance). Vượt trần → HTTP 429 `rate_limited`, không gọi LLM.
+    llm_max_tokens: int = Field(default=1024, ge=1, le=16384)
+    llm_daily_cap: int = Field(default=150, ge=0)
 
     # Agent loop — escape hatch chống loop vô hạn (bài học team 011:
     # luôn phải có một đường tới END dù LLM cứ đòi gọi tool mãi)

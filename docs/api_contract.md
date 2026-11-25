@@ -99,6 +99,7 @@ Manager ──POST /tickets──▶ Ticket
 | `404` | `ticket_id` không tồn tại |
 | `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`) |
 | `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported}`, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
+| `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
 | `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification`, `revise` 2 cổng; LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi) |
 
@@ -116,7 +117,8 @@ Manager ──POST /tickets──▶ Ticket
 | `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
 | `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
 | `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error`. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
-| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ |
+| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM) |
+| `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
 | `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
 | `502` | `report_regeneration_error` | Gate 2 `revise`: LLM phân loại feedback lỗi / trả JSON sai; draft không đổi |
@@ -177,7 +179,7 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `choice` | `string` | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
+| `choice` | `string` (1–2000) | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
 
 > Planner ghép `question` gốc + `choice` rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
 
@@ -188,7 +190,7 @@ Manager ──POST /tickets──▶ Ticket
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → Planner sửa plan theo `feedback`: ra `ready` / `too_broad` thì tạo revision `+ 1` (cũ thành `superseded`), ticket về `awaiting_plan_approval` (xóa `error` / kết quả chạy cũ; `too_broad` mang `error` mới) → **lần approve sau phải gửi `plan.revision` mới**, gửi revision cũ → `409`. Ra `needs_clarification` / `unsupported` → `422` (mục 2), plan cũ giữ nguyên. Ticket `failed`: chỉ nhận `revise` / `reject` (lý do vào `ticket.feedback`); `approve` → `409` (plan đã chạy lỗi, phải sửa plan trước) |
 | `revision` | `int` | ✅ | Phải = `QueryPlan.revision` hiện tại, sai → `409` |
 | `confirmed_variants` | `string[]` (`query_id`) | bắt buộc khi plan `awaiting_variant_approval` + `approve` | Phải **đúng bằng** tập `query_id` có `kind = variant`: thiếu, thừa, hoặc gửi cho plan không có biến thể → `422` |
-| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
+| `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `revise`: gửi cho Planner · `reject`: lưu vào `Ticket.feedback` cho Manager |
 
 ### `ReportDecision` (Gate 2)
 
@@ -197,8 +199,8 @@ Manager ──POST /tickets──▶ Ticket
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → `regenerate_report` (B) phân loại `feedback`: **trình bày lại** (cùng `evidence`, `DraftReport.revision + 1`, `report_id` mới, vẫn `awaiting_report_review`); **đòi đổi dữ liệu** (`requires_replan`) → server tự revise plan với cùng `feedback` như Gate 1 (plan `revision + 1`, plan cũ `superseded`, bỏ draft, về `awaiting_plan_approval`); **mơ hồ** → `422` (mục 2). Lỗi `422` thì draft cũ giữ nguyên |
 | `revision` | `int` | ✅ | Revision của **plan** đã sinh ra `DraftReport` (= `evidence.plan_revision`), lệch → `409`. Không đổi khi revise chỉ trình bày lại draft |
 | `report_revision` | `int \| null` | optional | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
-| `feedback` | `string` | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
-| `edited_summary` | `string` | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
+| `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
+| `edited_summary` | `string` (1–8000) | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
 
 ---
 
@@ -586,3 +588,4 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 | 6 | **`PLANNER_LLM=stub`** (MOCK) | Bật bằng env `PLANNER_LLM=stub` để FE nối UI khi chưa có `OPENAI_API_KEY`. Chỉ thay bước LLM classify (luôn ra UC03); build plan, SQL mẫu, Executor, DB vẫn thật. Nhãn: `plan.summary` có tiền tố `[MOCK PLANNER — không gọi LLM]`, response thành công có header `X-Planner-Mode: stub`. **Cấm** khi `APP_ENV=production`. Câu hỏi phải có năm (vd "Tháng 10/2026") hoặc `period_hint`, không thì kẹt ở `needs_clarification`. Gate 1 `revise` **bỏ qua `feedback`**: trả lại plan cũ với `revision + 1` (luôn `200`, không ra `422`). Gate 2 `revise` cũng **bỏ qua `feedback`**: trả lại draft cũ (cùng `report_id`, cùng lời) với `DraftReport.revision + 1`, không bao giờ `requires_replan` | Demo / eval / E2E nộp bài dùng `PLANNER_LLM=openai` (mặc định) |
 | 7 | **Store trong RAM** | Ticket lưu dict trong process: restart server là mất. Khóa chống approve trùng theo `ticket_id` chỉ đúng khi chạy **1 worker** | Nối `SessionStore` / DB sau 2MVP |
 | 8 | **Body `{detail}` mặc định của FastAPI** | `401` và `422` do Pydantic vẫn trả `{detail}` (mục 2 › Body lỗi tầng API) | Đổi sang `{code, message}` nếu FE cần |
+| 9 | **Trần LLM/ngày toàn cục, đếm in-memory** (LLM10) | `LLM_DAILY_CAP` (mặc định `150`) đếm chung mọi user vì auth đang mock → **1 người spam có thể làm hết lượt trong ngày của người khác**. Bộ đếm nằm trong RAM: chỉ đúng khi chạy **1 instance**, restart là về 0. `PLANNER_LLM=stub` không bị đếm. Output mỗi lần gọi giới hạn bởi `LLM_MAX_TOKENS` (mặc định `1024`). Env đọc lúc khởi động → đổi trên Railway cần restart service, không cần sửa code | Khi có auth thật: quota theo user; nhiều instance: đếm ở Redis / DB |

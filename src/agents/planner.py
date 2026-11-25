@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import DOMAIN_REGISTRY, INTENT_REGISTRY, METRIC_REGISTRY, Domain, PlannerIntent
 from src.models.schemas import PlannerStatus
-from src.services.llm import get_llm
+from src.services.llm import get_llm, llm_budget
 
 Grain = Literal["week", "month"]
 Period = tuple[date, date]
@@ -394,6 +394,8 @@ async def _run_classifier(
     llm: Runnable | None,
     decode: Callable[[str], _Classification],
 ) -> tuple[_Classification, int, tuple[str, ...]]:
+    # Chỉ LLM thật (tự tạo qua get_llm) mới tốn quota; stub / llm inject không đếm.
+    metered = llm is None
     try:
         if llm is None:
             llm = get_llm("classify", max_retries=0).bind(response_format={"type": "json_object"})
@@ -402,6 +404,8 @@ async def _run_classifier(
 
     errors: list[str] = []
     for attempt in (1, 2):
+        if metered:
+            llm_budget.consume()  # LLM10: hết lượt ngày → LLMBudgetExceededError (429), không gọi LLM
         try:
             response = await llm.ainvoke(messages)  # Gửi message đến llm và đợi phản hồi
         except APIStatusError as exc:
