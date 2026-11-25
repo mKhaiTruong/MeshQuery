@@ -47,6 +47,7 @@ from src.services.report_builder import DOMAIN_LABELS
 from src.services.ticket_service import (
     InvalidTicketRequestError,
     LlmPlanner,
+    PlanRevisionError,
     ReviseNotImplementedError,
     TicketConflictError,
     TicketNotFoundError,
@@ -235,7 +236,7 @@ def get_ticket_service(
         response.headers["X-Planner-Mode"] = "stub"
     return TicketService(
         _TICKETS,
-        LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None),
+        LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
     )
@@ -268,6 +269,9 @@ def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONRespons
             denied_domains=exc.denied_domains,
         )
         return JSONResponse(status_code=403, content=error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, PlanRevisionError):
+        # Body = `Error` của Planner (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
+        return JSONResponse(status_code=422, content=exc.error.model_dump(mode="json", exclude_none=True))
     if isinstance(exc, PlannerError):
         # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
         logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
@@ -364,11 +368,12 @@ async def decide_plan(
     service: Service,
     connector: Annotated[Connector, Depends(get_connector)],
 ) -> TicketView | JSONResponse:
-    """Gate 1: approve → chạy query thật → `DraftReport`; reject → `rejected`; revise → `501` (chưa làm).
+    """Gate 1: approve → chạy query thật → `DraftReport`; revise → plan `revision + 1`; reject → `rejected`.
 
     Returns:
-        `TicketView` (`awaiting_report_review` / `failed` / `rejected`); `403` RBAC, `404`,
-        `409` sai trạng thái / revision, `422` `confirmed_variants` sai, `501` revise.
+        `TicketView` (`awaiting_report_review` / `failed` / `rejected`, hoặc `awaiting_plan_approval`
+        sau revise); `403` RBAC, `404`, `409` sai trạng thái / revision, `422` `confirmed_variants` sai
+        hoặc revise ra `needs_clarification` / `unsupported` (body `Error`, plan cũ giữ nguyên).
     """
     try:
         return service.view(await service.decide_plan(ticket_id, decision, user, connector), user)
