@@ -11,14 +11,19 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.agents.plan_builder import PlanBuildResult
 from src.config import Settings
 from src.models.schemas import PlanDecision, PlannerStatus, TicketCreate
 from src.services.db_connectors import QueryResult
-from src.services.ticket_repository import PostgresTicketRepository, record_from_json, record_to_json
+from src.services.ticket_repository import (
+    PostgresTicketRepository,
+    create_ticket_engine,
+    record_from_json,
+    record_to_json,
+)
 from tests.test_services.test_ticket_service import (
     ANA,
     APPROVE,
@@ -105,6 +110,21 @@ def test_rejects_unsafe_table_name_before_touching_db():
 
 
 
+
+@pytest.mark.parametrize(
+    ("url", "driver"),
+    [
+        ("postgresql://u:p@127.0.0.1:5435/tickets", "postgresql+psycopg2"),
+        ("postgresql+psycopg2://u:p@127.0.0.1:5435/tickets", "postgresql+psycopg2"),
+    ],
+)
+def test_ticket_engine_defaults_to_psycopg2(url, driver):
+    """Kiểm tra URL không ghi driver được gắn psycopg2 (driver có trong requirements), URL đã ghi driver giữ nguyên."""
+    engine = create_ticket_engine(url)
+    assert engine.url.drivername == driver
+    engine.dispose()
+
+
 async def test_list_skips_unreadable_row_but_get_still_raises(caplog):
     """Kiểm tra 1 ticket lệch schema bị bỏ khỏi list (log ticket_id, không log nội dung) còn get theo id vẫn raise."""
     good = await _published_record()
@@ -131,7 +151,7 @@ def pg_engine():
     url = os.environ.get("TICKET_DB_URL") or Settings().ticket_db_url
     if not url:
         pytest.skip("Chưa đặt TICKET_DB_URL")
-    engine = create_engine(url, pool_pre_ping=True)
+    engine = create_ticket_engine(url)
     try:
         with engine.connect():
             pass

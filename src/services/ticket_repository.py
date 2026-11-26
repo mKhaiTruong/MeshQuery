@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import TypeAdapter
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, make_url, text
 
 from src.services.ticket_service import TicketRecord
 
@@ -77,6 +77,18 @@ def record_from_json(data: dict[str, Any]) -> TicketRecord:
     return _RECORD.validate_python(_decode(data))
 
 
+def create_ticket_engine(url: str) -> Engine:
+    """Tạo engine cho ticket store, mặc định driver psycopg2 (driver duy nhất trong requirements).
+
+    URL không ghi driver (`postgresql://...`) thì SQLAlchemy tự chọn psycopg 3 → thiếu module.
+    URL đã ghi driver (`postgresql+psycopg2://...`) thì giữ nguyên.
+    """
+    parsed = make_url(url)
+    if parsed.drivername == "postgresql":
+        parsed = parsed.set(drivername="postgresql+psycopg2")
+    return create_engine(parsed, pool_pre_ping=True)
+
+
 class PostgresTicketRepository:
     """`TicketRepository` trên Postgres: 1 dòng / ticket, toàn bộ record ở cột `data` JSONB.
 
@@ -98,7 +110,7 @@ class PostgresTicketRepository:
             raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
         if engine is None and not url:
             raise ValueError("Cần url hoặc engine")
-        self._engine = engine if engine is not None else create_engine(url, pool_pre_ping=True)
+        self._engine = engine if engine is not None else create_ticket_engine(url)
         self._table = table
         with self._engine.begin() as connection:
             connection.execute(text(f"""
