@@ -1,0 +1,147 @@
+"""Lưu `TicketRecord` bền vào Postgres (bảng `tickets`, cột `data` JSONB) để redeploy không mất ticket.
+
+`TicketService` chỉ thấy `TicketRepository` (Protocol ở `ticket_service.py`); file này thêm:
+
+    record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
+    PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
+
+Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date | str | ...`,
+`DomainResult.rows` chứa `Decimal` từ DB) mà dump JSON thường thì đọc lại thành `str` → mất kiểu.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from pydantic import TypeAdapter
+from sqlalchemy import Engine, create_engine, text
+
+from src.services.ticket_service import TicketRecord
+
+_RECORD = TypeAdapter(TicketRecord)
+# 1 key duy nhất, tên không trùng field nào của schema → không lẫn với dict dữ liệu thật.
+_TAGS = {"__datetime__": datetime.fromisoformat, "__date__": date.fromisoformat, "__decimal__": Decimal}
+_TABLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def _encode(value: Any) -> Any:
+    # datetime là subclass của date → phải kiểm trước.
+    if isinstance(value, datetime):
+        return {"__datetime__": value.isoformat()}
+    if isinstance(value, date):
+        return {"__date__": value.isoformat()}
+    if isinstance(value, Decimal):
+        return {"__decimal__": str(value)}
+    if isinstance(value, dict):
+        return {key: _encode(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_encode(item) for item in value]
+    return value
+
+
+def _decode(value: Any) -> Any:
+    if isinstance(value, dict):
+        if len(value) == 1:
+            ((key, raw),) = value.items()
+            if key in _TAGS:
+                return _TAGS[key](raw)
+        return {key: _decode(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_decode(item) for item in value]
+    return value
+
+
+def record_to_json(record: TicketRecord) -> dict[str, Any]:
+    """Chuyển `TicketRecord` thành dict chỉ gồm kiểu JSON (ghi được vào cột JSONB).
+
+    Returns:
+        Dict theo field của `TicketRecord`; giá trị date / datetime / Decimal được gắn tag,
+        vd `{"__date__": "2026-10-01"}`, để `record_from_json` dựng lại đúng kiểu.
+    """
+    return _encode(_RECORD.dump_python(record, mode="python"))
+
+
+def record_from_json(data: dict[str, Any]) -> TicketRecord:
+    """Dựng lại `TicketRecord` từ output của `record_to_json` (chạy lại validator của mọi model).
+
+    Raises:
+        pydantic.ValidationError: Dữ liệu không còn khớp schema hiện tại.
+    """
+    return _RECORD.validate_python(_decode(data))
+
+
+class PostgresTicketRepository:
+    """`TicketRepository` trên Postgres: 1 dòng / ticket, toàn bộ record ở cột `data` JSONB.
+
+    `seq` (bigserial) giữ thứ tự tạo: upsert không đụng `seq` → `list_newest_first` ổn định
+    dù `created_at` của 2 ticket trùng nhau. `created_by`, `status`, `created_at` tách cột riêng
+    để sau này lọc / index được mà không cần đọc JSON.
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "tickets"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_engine(url, pool_pre_ping=True)
+        self._table = table
+        with self._engine.begin() as connection:
+            connection.execute(text(f"""
+                CREATE TABLE IF NOT EXISTS {table} (
+                    ticket_id  text PRIMARY KEY,
+                    seq        bigserial NOT NULL,
+                    created_by text NOT NULL,
+                    status     text NOT NULL,
+                    created_at timestamptz NOT NULL,
+                    data       jsonb NOT NULL
+                )
+            """))
+
+    def get(self, ticket_id: str) -> TicketRecord | None:
+        """Trả record theo `ticket_id`, `None` nếu không có."""
+        with self._engine.connect() as connection:
+            data = connection.execute(
+                text(f"SELECT data FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id}
+            ).scalar_one_or_none()
+        return None if data is None else record_from_json(data)
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả mọi record theo `seq` giảm dần (ticket tạo sau đứng trước)."""
+        with self._engine.connect() as connection:
+            rows = connection.execute(text(f"SELECT data FROM {self._table} ORDER BY seq DESC")).scalars().all()
+        return [record_from_json(data) for data in rows]
+
+    def save(self, record: TicketRecord) -> None:
+        """Upsert theo `ticket_id`; ticket đã có thì giữ nguyên `seq` (thứ tự tạo)."""
+        ticket = record.ticket
+        with self._engine.begin() as connection:
+            connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (ticket_id, created_by, status, created_at, data)
+                    VALUES (:ticket_id, :created_by, :status, :created_at, CAST(:data AS jsonb))
+                    ON CONFLICT (ticket_id) DO UPDATE SET
+                        created_by = EXCLUDED.created_by,
+                        status = EXCLUDED.status,
+                        created_at = EXCLUDED.created_at,
+                        data = EXCLUDED.data
+                """),
+                {
+                    "ticket_id": ticket.ticket_id,
+                    "created_by": ticket.created_by,
+                    "status": ticket.status,
+                    "created_at": ticket.created_at,
+                    "data": json.dumps(record_to_json(record), ensure_ascii=False),
+                },
+            )

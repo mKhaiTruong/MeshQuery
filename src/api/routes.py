@@ -6,7 +6,8 @@ gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động 
 
 Phần Ticket flow (docs/api_contract.md mục 2–5): route chỉ lo auth (X-Role / X-User + chặn
 role của từng endpoint) và map lỗi service → HTTP code; chuyển trạng thái nằm ở
-`src/services/ticket_service.py`. Store là `InMemoryTicketRepository` (RAM, restart server là mất).
+`src/services/ticket_service.py`. Store: `TICKET_DB_URL` rỗng → `InMemoryTicketRepository` (RAM,
+restart là mất); có → `PostgresTicketRepository` (`src/services/ticket_repository.py`).
 """
 
 import asyncio
@@ -15,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -45,6 +47,7 @@ from src.services.executor import Connector, ForbiddenDomainsError
 from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
+from src.services.ticket_repository import PostgresTicketRepository
 from src.services.ticket_service import (
     InMemoryTicketRepository,
     InvalidTicketRequestError,
@@ -53,6 +56,7 @@ from src.services.ticket_service import (
     RevisionRefusedError,
     TicketConflictError,
     TicketNotFoundError,
+    TicketRepository,
     TicketService,
     TicketServiceError,
 )
@@ -222,12 +226,28 @@ def get_planner_llm(settings: Annotated[Settings, Depends(get_settings)]) -> Run
     return stub_planner_llm() if settings.planner_llm == "stub" else None
 
 
+@lru_cache(maxsize=1)
+def _postgres_tickets(url: str) -> PostgresTicketRepository:
+    # 1 repository (1 engine / connection pool) cho cả process, tạo lúc request đầu tiên.
+    return PostgresTicketRepository(url)
+
+
+def get_ticket_repository(settings: Annotated[Settings, Depends(get_settings)]) -> TicketRepository:
+    """Chọn store ticket theo `TICKET_DB_URL`.
+
+    Returns:
+        `PostgresTicketRepository` khi có URL; rỗng thì `_TICKETS` (RAM). Test API override về `_TICKETS`.
+    """
+    return _postgres_tickets(settings.ticket_db_url) if settings.ticket_db_url else _TICKETS
+
+
 def get_ticket_service(
     llm: Annotated[Runnable | None, Depends(get_planner_llm)],
     settings: Annotated[Settings, Depends(get_settings)],
+    store: Annotated[TicketRepository, Depends(get_ticket_repository)],
     response: Response,
 ) -> TicketService:
-    """Dựng `TicketService` cho 1 request trên store + lock dùng chung.
+    """Dựng `TicketService` cho 1 request trên store (RAM hoặc Postgres) + lock dùng chung.
 
     Khi `PLANNER_LLM=stub`: summary của plan có nhãn `[MOCK PLANNER — không gọi LLM]`
     và response thành công có header `X-Planner-Mode: stub`.
@@ -236,7 +256,7 @@ def get_ticket_service(
     if stub:
         response.headers["X-Planner-Mode"] = "stub"
     return TicketService(
-        _TICKETS,
+        store,
         LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
         report_reviser=LlmReportReviser(llm, stub=stub),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng

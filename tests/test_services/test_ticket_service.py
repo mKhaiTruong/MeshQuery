@@ -807,3 +807,94 @@ async def test_llm_planner_stub_revise_returns_old_plan_with_next_revision():
     assert revised.plan.revision == 2
     assert revised.plan.model_dump(exclude={"revision"}) == first.plan.model_dump(exclude={"revision"})
     assert revised.bindings == first.bindings
+
+
+# ----- mọi đường ghi đi qua store.save -----
+
+
+class CountingRepository(InMemoryTicketRepository):
+    """Repository giả đếm số lần `save`: store bền (Postgres) chỉ thấy thay đổi qua `save`."""
+
+    def __init__(self):
+        super().__init__()
+        self.saves = 0
+
+    def save(self, record):
+        self.saves += 1
+        super().save(record)
+
+
+def _counting(*outcomes, reviser=None):
+    service = _service(*outcomes, reviser=reviser)
+    service.store = CountingRepository()
+    return service
+
+
+async def _saves_during(service, action):
+    before = service.store.saves
+    await action
+    return service.store.saves - before
+
+
+async def test_each_state_change_saves_exactly_once():
+    """Kiểm tra create / clarify / Gate 1 (revise, approve) / Gate 2 (revise, requires_replan, approve, reject) mỗi thao tác save đúng 1 lần."""
+    replan = ReportRegenerationResult(status="requires_replan", message="Cần quay lại lập kế hoạch.")
+    service = _counting(
+        needs_clarification(), ready(), ready(revision=2), ready(revision=3),
+        reviser=FakeReviser(regenerated(), replan),
+    )
+    record = await service.create(TicketCreate(question=QUESTION), MGR)
+    ticket_id = record.ticket.ticket_id
+    assert service.store.saves == 1
+    assert await _saves_during(service, service.clarify(ticket_id, ClarificationAnswer(choice=SUGGESTIONS[0]), MGR)) == 1
+    assert await _saves_during(service, service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())) == 1
+    approve_2 = PlanDecision(action="approve", revision=2)
+    assert await _saves_during(service, service.decide_plan(ticket_id, approve_2, ANA, FakeConnector())) == 1
+    revise_report = ReportDecision(action="revise", revision=2, feedback="Viết ngắn hơn")
+    assert await _saves_during(service, service.decide_report(ticket_id, revise_report, ANA)) == 1
+    replan_report = ReportDecision(action="revise", revision=2, feedback="Thêm tháng 9")
+    assert await _saves_during(service, service.decide_report(ticket_id, replan_report, ANA)) == 1  # → Gate 1 rev 3
+    assert service.store[ticket_id].plan.revision == 3
+
+    reject_plan = PlanDecision(action="reject", revision=3, feedback="Không cần nữa")
+    assert await _saves_during(service, service.decide_plan(ticket_id, reject_plan, ANA, FakeConnector())) == 1
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+async def test_gate2_approve_and_reject_save_once(action):
+    """Kiểm tra Gate 2 publish / reject mỗi thao tác save đúng 1 lần."""
+    service = _counting(ready())
+    ticket_id = await _at_gate2(service)
+    decision = PUBLISH if action == "approve" else ReportDecision(action="reject", revision=1, feedback="Thiếu kênh")
+    assert await _saves_during(service, service.decide_report(ticket_id, decision, ANA)) == 1
+
+
+async def test_failed_operations_never_save():
+    """Kiểm tra mọi đường lỗi (Planner lỗi, sai chip, lệch revision, revise bị từ chối, Gate 2 mơ hồ) save 0 lần."""
+    vague = ReportRegenerationResult(status="needs_clarification", message="Nêu rõ cách trình bày cần chỉnh.")
+    service = _counting(
+        RuntimeError("planner down"), needs_clarification(), ready(), needs_clarification(),
+        reviser=FakeReviser(vague),
+    )
+    with pytest.raises(RuntimeError):
+        await service.create(TicketCreate(question=QUESTION), MGR)
+    assert service.store.saves == 0 and service.store == {}
+
+    record = await service.create(TicketCreate(question=QUESTION), MGR)
+    ticket_id = record.ticket.ticket_id
+    with pytest.raises(InvalidTicketRequestError):  # chip không có trong suggestions
+        await _saves_during(service, service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 1/2020"), MGR))
+    await service.clarify(ticket_id, ClarificationAnswer(choice=SUGGESTIONS[0]), MGR)
+    saves = service.store.saves
+
+    with pytest.raises(TicketConflictError):  # lệch revision
+        await service.decide_plan(ticket_id, PlanDecision(action="approve", revision=9), ANA, FakeConnector())
+    with pytest.raises(PlanRevisionError):  # Planner không hiểu feedback revise
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    await service.decide_plan(ticket_id, APPROVE, ANA, FakeConnector())
+    saves += 1
+    with pytest.raises(ReportRevisionError):  # feedback Gate 2 mơ hồ
+        await service.decide_report(ticket_id, ReportDecision(action="revise", revision=1, feedback="Sửa đi"), ANA)
+    with pytest.raises(TicketConflictError):  # lệch report_revision
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, report_revision=5), ANA)
+    assert service.store.saves == saves
