@@ -56,4 +56,4 @@ Ngưỡng `2026-10`: trung vị 5,5 · low ratio 0,7 · 4 campaign có spend. Gr
 
 ## Chưa có trong bộ này
 
-- **Revise ở 2 Gate**: chờ PR #30 / #31 merge vào `develop` rồi chạy bổ sung (để evidence khớp code cuối).
+- **Revise ở 2 Gate**: ~~chờ PR #30 / #31 merge vào `develop` rồi chạy bổ sung~~ → đã chạy ở bộ [26/11](../2026-11-26_revise_ui/README.md) (TC07–TC11).

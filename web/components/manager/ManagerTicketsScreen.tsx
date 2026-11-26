@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, Database, Flag, Info, Inbox, Loader2, RefreshCw, SendHorizontal, Sparkles } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import type { Grain, Priority, TicketStatus, TicketView } from "@/lib/contract";
+import type { ApiError, Grain, Priority, TicketStatus, TicketView } from "@/lib/contract";
 import { QUESTION_MAX } from "@/lib/contract";
 import { useTickets } from "@/hooks/tickets";
 import { useClarify, useCreateTicket } from "@/hooks/mutations";
@@ -62,12 +62,15 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
   const [period, setPeriod] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
   const create = useCreateTicket();
+  // 429 hết lượt AI / 422 Pydantic (câu hỏi quá dài, ký tự ẩn…): hiện cố định dưới form, giữ nguyên câu đã gõ.
+  const [formError, setFormError] = useState<ApiError | null>(null);
 
   const re = grain === "month" ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
   const periodErr = period && !re.test(period) ? `Định dạng ${grain === "month" ? "YYYY-MM (vd 2026-10)" : "YYYY-Www (vd 2026-W43)"}` : null;
   const canSend = question.trim().length > 0 && !periodErr && !create.isPending;
 
-  const submit = () =>
+  const submit = () => {
+    setFormError(null);
     create.mutate(
       { question: question.trim(), grain, period_hint: period || null, priority },
       {
@@ -76,9 +79,13 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
           setPeriod("");
           setPriority("normal");
         },
-        onError: (e) => toast(e instanceof ApiRequestError ? e.message : "Đã có lỗi hệ thống", "danger"),
+        onError: (e) => {
+          if (e instanceof ApiRequestError && (e.isRateLimited || e.isValidation)) return setFormError(e.body);
+          toast(e instanceof ApiRequestError ? e.message : "Đã có lỗi hệ thống", "danger");
+        },
       },
     );
+  };
 
   const pill = "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-canvas px-2.5 text-[13px] text-fg-subtle";
 
@@ -149,6 +156,14 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
         </div>
       </div>
       {periodErr && <p className="mt-2 text-xs text-danger">{periodErr}</p>}
+      {formError && (
+        <div className="mt-3">
+          <Banner tone="danger" title={formError.code === "rate_limited" ? "Đã hết lượt gọi AI hôm nay" : "Câu hỏi chưa hợp lệ"}>
+            <p>{formError.message}</p>
+            <p className="text-xs text-fg-subtle">Ticket chưa được tạo. Câu hỏi bạn đã gõ vẫn được giữ nguyên.</p>
+          </Banner>
+        </div>
+      )}
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-fg-muted">
         <Info className="size-3.5" aria-hidden />
         {create.isPending ? "Đang lập kế hoạch truy vấn…" : "Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn."}

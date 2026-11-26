@@ -54,7 +54,7 @@ export interface PlanDecision {
   action: DecisionAction;
   revision: number; // = QueryPlan.revision hiện tại, sai → 409
   confirmed_variants?: string[]; // bắt buộc khi plan awaiting_variant_approval + approve; đủ mọi query_id kind=variant, thiếu → 422
-  feedback?: string; // bắt buộc khi revise / reject
+  feedback?: string; // bắt buộc khi revise / reject; ≤ 2000 ký tự (FEEDBACK_MAX)
 }
 
 /**
@@ -68,8 +68,8 @@ export interface ReportDecision {
   action: DecisionAction;
   revision: number; // revision của plan đã sinh DraftReport (= evidence.plan_revision)
   report_revision?: number; // = DraftReport.revision; có gửi mà lệch → 409, không gửi thì bỏ qua. Chỉ gửi khi draft có `revision`
-  feedback?: string; // bắt buộc khi revise / reject
-  edited_summary?: string; // sửa lời diễn giải; không sửa được số
+  feedback?: string; // bắt buộc khi revise / reject; ≤ 2000 ký tự (FEEDBACK_MAX)
+  edited_summary?: string; // sửa lời diễn giải; không sửa được số; 1–8000 ký tự (EDITED_SUMMARY_MAX)
 }
 
 /* ───────────────────────── Trạng thái (contract mục 3) ───────────────────────── */
@@ -270,6 +270,9 @@ export interface HealthResponse {
 /* ───────────────────────── Hằng số dùng chung ───────────────────────── */
 
 export const QUESTION_MAX = 2000;
+/** Trần backend (LLM10): `feedback` / `choice` ≤ 2000, `edited_summary` ≤ 8000; vượt → 422 Pydantic. */
+export const FEEDBACK_MAX = 2000;
+export const EDITED_SUMMARY_MAX = 8000;
 export const DEFAULT_GRAIN: Grain = "month";
 export const DEFAULT_LOW_RATIO = 0.7;
 

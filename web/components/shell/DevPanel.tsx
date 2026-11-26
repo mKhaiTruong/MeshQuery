@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Wrench, X } from "lucide-react";
@@ -23,6 +23,11 @@ const SCENARIOS = [
 export function DevPanel() {
   const [open, setOpen] = useState(false);
   const [forced, setForced] = useState<string | null>(getForcedScenario());
+  // Cờ nằm trong module engine của tab này; panel unmount (đóng) thì hiển thị lại "tắt" dù engine vẫn bật → hỏi lại engine.
+  const [rateLimited, setRateLimited] = useState(false);
+  useEffect(() => {
+    void import("@/lib/mock/engine").then(({ engine }) => setRateLimited(engine.devIsRateLimited()));
+  }, [open]);
   const qc = useQueryClient();
   const path = usePathname();
   const ticketId = path.match(/^\/(?:queue|tickets)\/([^/]+)/)?.[1];
@@ -81,6 +86,19 @@ export function DevPanel() {
           className="w-full rounded-md border border-border px-3 py-1.5 text-left hover:bg-canvas disabled:opacity-50"
         >
           Giả lập Analyst khác vừa revise (→ 409)
+        </button>
+        <button
+          type="button"
+          aria-pressed={rateLimited}
+          onClick={async () => {
+            const { engine } = await import("@/lib/mock/engine");
+            const on = engine.devToggleRateLimited();
+            setRateLimited(on);
+            toast(on ? "Đã giả lập hết lượt gọi AI — tạo ticket / clarification / revise sẽ gặp 429" : "Đã tắt giả lập 429");
+          }}
+          className={`w-full rounded-md border px-3 py-1.5 text-left hover:bg-canvas ${rateLimited ? "border-danger text-danger" : "border-border"}`}
+        >
+          {rateLimited ? "Tắt giả lập hết lượt AI (429)" : "Giả lập hết lượt gọi AI hôm nay (→ 429)"}
         </button>
         <button
           type="button"

@@ -1,5 +1,4 @@
 import type {
-  ApiError,
   ClarificationAnswer,
   HealthResponse,
   PlanDecision,
@@ -9,7 +8,7 @@ import type {
   TicketStatus,
   TicketView,
 } from "./contract";
-import { ApiRequestError } from "./api-error";
+import { ApiRequestError, toApiError } from "./api-error";
 import { getDemoUser, getDemoUserId } from "./demo-users";
 
 /** Ranh giới mock ↔ thật. Component chỉ biết TicketApi. */
@@ -44,9 +43,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiRequestError(502, { code: "bad_gateway", message: "Không kết nối được backend" });
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as (ApiError & { detail?: unknown }) | null;
-    const message = body?.message ?? (typeof body?.detail === "string" ? body.detail : "Đã có lỗi hệ thống");
-    throw new ApiRequestError(res.status, { ...(body ?? {}), code: body?.code ?? "internal", message });
+    const body: unknown = await res.json().catch(() => null);
+    throw new ApiRequestError(res.status, toApiError(res.status, body));
   }
   return res.json() as Promise<T>;
 }

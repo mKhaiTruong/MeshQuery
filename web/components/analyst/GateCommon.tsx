@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { RefreshCw, ShieldX } from "lucide-react";
 import type { ApiError, PlanStatus, Ticket } from "@/lib/contract";
+import { ApiRequestError } from "@/lib/api-error";
 import { PLAN_STATUS_LABEL } from "@/lib/copy";
 import { formatDateTime } from "@/lib/format";
 import { Badge, Banner, Button, Chip, Dialog, DomainChip, Textarea } from "@/components/ui";
@@ -132,6 +133,27 @@ export function GateActionBar({
   );
 }
 
+/**
+ * Lỗi của revise / reject nên hiện ngay trong dialog (giữ chữ đã gõ) thay vì đóng dialog + toast:
+ * 422 revise bị từ chối, 422 Pydantic (feedback quá dài / ký tự ẩn), 429 hết lượt gọi AI. `null` = xử lý như cũ.
+ */
+export function dialogError(e: unknown, action: "approve" | "revise" | "reject"): ApiError | null {
+  if (action === "approve" || !(e instanceof ApiRequestError)) return null;
+  if (e.isValidation || e.isRateLimited || (action === "revise" && e.isRevisionRefused)) return e.body;
+  return null;
+}
+
+function refusalTone(e: ApiError): "danger" | "warning" {
+  return e.code === "needs_clarification" ? "warning" : "danger";
+}
+
+function refusalTitle(e: ApiError, kind: "revise" | "reject"): string {
+  if (e.code === "rate_limited") return "Đã hết lượt gọi AI hôm nay";
+  if (e.code === "unsupported") return "Góp ý nằm ngoài phạm vi hỗ trợ";
+  if (e.code === "needs_clarification") return "Góp ý chưa đủ rõ";
+  return kind === "revise" ? "Góp ý chưa hợp lệ" : "Lý do chưa hợp lệ";
+}
+
 export function DecisionDialog({
   kind,
   gate = 1,
@@ -152,7 +174,10 @@ export function DecisionDialog({
   /** Gate 1: plan revision kế tiếp · Gate 2: draft revision kế tiếp. */
   nextRevision?: number;
   pending: boolean;
-  /** Body 422 của lần revise trước (feedback mơ hồ / ngoài phạm vi): hiện trong dialog, giữ nguyên chữ đã gõ. */
+  /**
+   * Lỗi của lần gửi trước, hiện trong dialog, giữ nguyên chữ đã gõ: 422 revise (feedback mơ hồ / ngoài phạm vi),
+   * 422 Pydantic (`validation`: quá dài, ký tự ẩn…), 429 `rate_limited` (hết lượt gọi AI hôm nay).
+   */
   refusal?: ApiError | null;
   /** Cảnh báo thêm phía trên ô nhập (vd lời diễn giải đang sửa sẽ bị thay). */
   notice?: ReactNode;
@@ -172,12 +197,9 @@ export function DecisionDialog({
       : "Góp ý cách trình bày hoặc dữ liệu cần đổi (bắt buộc)";
   return (
     <Dialog open={open} onClose={onClose} title={title}>
-      {revise && refusal && (
+      {refusal && (
         <div className="mb-3">
-          <Banner
-            tone={refusal.code === "unsupported" ? "danger" : "warning"}
-            title={refusal.code === "unsupported" ? "Góp ý nằm ngoài phạm vi hỗ trợ" : "Góp ý chưa đủ rõ"}
-          >
+          <Banner tone={refusalTone(refusal)} title={refusalTitle(refusal, kind)}>
             <p>{refusal.message}</p>
             {refusal.suggestions && refusal.suggestions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -190,7 +212,11 @@ export function DecisionDialog({
               </div>
             )}
             <p className="text-xs text-fg-subtle">
-              {gate === 1 ? "Kế hoạch đang hiển thị vẫn giữ nguyên và vẫn duyệt được." : "Bản nháp đang hiển thị vẫn giữ nguyên và vẫn duyệt được."}
+              {!revise
+                ? "Ticket chưa bị từ chối — sửa lý do rồi gửi lại."
+                : gate === 1
+                  ? "Kế hoạch đang hiển thị vẫn giữ nguyên và vẫn duyệt được."
+                  : "Bản nháp đang hiển thị vẫn giữ nguyên và vẫn duyệt được."}
             </p>
           </Banner>
         </div>
