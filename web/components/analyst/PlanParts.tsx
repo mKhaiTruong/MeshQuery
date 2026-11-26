@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { AlertTriangle, Copy, FileCode2, GitBranch } from "lucide-react";
 import type { Operation, PlanParams, PreparedQuery, QueryPlan } from "@/lib/contract";
-import { hasOp } from "@/lib/ticket-selectors";
+import { channelScope, hasOp } from "@/lib/ticket-selectors";
 import { parseDiff, prettySql } from "@/lib/evidence";
 import { formatInt } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -36,7 +36,7 @@ function ParamsGrid({ params, hasFlag, hasCompare }: { params: PlanParams; hasFl
     ["Grain", params.grain === "month" ? "Tháng" : "Tuần"],
     ["Kỳ", `${params.period_start} → ${params.period_end}`],
     ...(hasCompare && params.compare_start ? ([["Kỳ so sánh", `${params.compare_start} → ${params.compare_end}`]] as [string, string][]) : []),
-    ["Kênh", params.channels?.length ? params.channels.join(", ") : "Tất cả"],
+    ["Kênh", channelScope(params)],
     ["Attribution", params.attribution === "linear" ? "Linear" : params.attribution],
     ...(hasFlag && params.low_ratio !== undefined ? ([["Low ratio", String(params.low_ratio).replace(".", ",")]] as [string, string][]) : []),
     ["Tiền tệ", params.currency],

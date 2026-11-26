@@ -1,4 +1,4 @@
-import type { Operation, QueryPlan, Role, TicketView } from "./contract";
+import type { Operation, PlanParams, QueryPlan, Role, TicketView } from "./contract";
 import { GATE_BY_STATUS } from "./contract";
 
 export type Screen = "M1" | "M2" | "A1" | "A2" | "readonly";
@@ -8,6 +8,13 @@ export const screenFor = (role: Role, v: TicketView): Screen =>
 
 export const variantQueries = (p: QueryPlan) => p.queries.filter((q) => q.kind === "variant");
 export const hasOp = (p: QueryPlan, op: Operation["op"]) => p.operations.some((o) => o.op === op);
+
+/** Phạm vi kênh của plan: `channels` (null = mọi kênh) trừ `exclude_channels` (PR #40). */
+export const channelScope = (p: Pick<PlanParams, "channels" | "exclude_channels">): string => {
+  const base = p.channels?.length ? p.channels.join(", ") : "Tất cả";
+  const excluded = p.exclude_channels?.filter(Boolean) ?? [];
+  return excluded.length ? `${base}, trừ ${excluded.join(", ")}` : base;
+};
 
 export const canApprovePlan = (v: TicketView, plan: QueryPlan | null | undefined, ticked: Set<string>) =>
   v.ticket.status === "awaiting_plan_approval" &&
