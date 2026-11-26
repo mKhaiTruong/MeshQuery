@@ -13,6 +13,7 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import DOMAIN_REGISTRY, INTENT_REGISTRY, METRIC_REGISTRY, Domain, PlannerIntent
 from src.models.schemas import PlannerStatus
@@ -376,6 +377,7 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
 
 async def analyze_ticket(ticket: PlannerTicket, *, llm: Runnable | None = None) -> PlannerRun:
     """Call the classify provider at most twice and validate its JSON."""
+    guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     messages = [
         SystemMessage(content=_prompt()),
         HumanMessage(content=ticket.model_dump_json(exclude_none=True)),

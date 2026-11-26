@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
     _PERIOD_TOKEN,
@@ -152,6 +153,7 @@ async def revise_query_plan(
     elif not feedback.strip():
         analysis = _clarification()
     else:
+        guardrails.log_injection_markers(feedback, source="plan_revision")  # chỉ log, không chặn
         if comparing:
             metrics = operations[OperationType.COMPARE_PERIOD].args.get("metrics")
             if (

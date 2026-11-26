@@ -9,6 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict
 
+from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.models.schemas import DraftReport, EvidenceBundle
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
@@ -47,6 +48,7 @@ class _Decision(BaseModel):
 
 
 async def _interpret_feedback(draft: DraftReport, feedback: str, llm: Runnable | None) -> _Decision:
+    guardrails.log_injection_markers(feedback, source="report_regeneration")  # chỉ log, không chặn
     rule = load_prompt("report_regeneration.md").replace("{{schema}}", json.dumps(_Decision.model_json_schema()))
     messages = [
         SystemMessage(content=rule),
