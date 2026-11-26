@@ -21,8 +21,8 @@ import type {
   TicketStatus,
   TicketView,
 } from "../contract";
-import { DOMAINS, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
-import { ApiRequestError } from "../api-error";
+import { DOMAINS, EDITED_SUMMARY_MAX, FEEDBACK_MAX, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
+import { ApiRequestError, RATE_LIMITED_MESSAGE, VALIDATION_CODE, formatValidationDetail } from "../api-error";
 import { normalizeVi } from "../format";
 import seedJson from "./data/seed-tickets.json";
 import uc03 from "./data/scenarios/uc03-happy.json";
@@ -193,6 +193,32 @@ function err(status: number, code: string, message: string, extra?: Partial<ApiE
   throw new ApiRequestError(status, { code, message, ...extra });
 }
 
+/**
+ * Như Pydantic của backend (LLM10 + LLM01): quá dài hoặc có ký tự ẩn / điều khiển (Unicode Cf/Cc trừ tab,
+ * xuống dòng) → 422 trước mọi bước khác. Message dựng bằng chính formatter của httpApi để 2 chế độ hiện giống nhau.
+ */
+const HIDDEN_CHAR = /[\p{Cc}\p{Cf}]/u;
+const ALLOWED_CONTROL = new Set(["\t", "\n", "\r"]);
+
+function validateText(field: string, value: string | null | undefined, max: number) {
+  if (value == null) return;
+  if (value.length > max) {
+    err(422, VALIDATION_CODE, formatValidationDetail([{ type: "string_too_long", loc: ["body", field], ctx: { max_length: max } }])!);
+  }
+  const bad = [...value].find((c) => !ALLOWED_CONTROL.has(c) && HIDDEN_CHAR.test(c));
+  if (bad) {
+    const code = bad.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
+    const msg = `Value error, Văn bản chứa ký tự ẩn / điều khiển không được phép (U+${code})`;
+    err(422, VALIDATION_CODE, formatValidationDetail([{ type: "value_error", loc: ["body", field], msg }])!);
+  }
+}
+
+/** Dev panel: giả lập hết `LLM_DAILY_CAP` → mọi bước gọi LLM (tạo ticket, clarification, revise 2 cổng) trả 429. */
+let llmExhausted = false;
+function spendLlmCall() {
+  if (llmExhausted) err(429, "rate_limited", RATE_LIMITED_MESSAGE);
+}
+
 function setStatus(mt: MockTicket, status: TicketStatus) {
   mt.ticket.status = status;
   mt.ticket.updated_at = now();
@@ -253,6 +279,7 @@ const PLAN_REVISE_SUGGESTIONS = ["Thu hẹp về 1 tháng", "Chỉ lấy kênh F
  * ticket + plan cũ KHÔNG đổi. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
  */
 function revise(mt: MockTicket, feedback: string) {
+  spendLlmCall();
   if (has(feedback, OUT_OF_SCOPE))
     err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).");
   if (feedback.split(/\s+/).filter(Boolean).length < 3)
@@ -286,6 +313,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
   const { grain, number } = d.evidence.checks;
   if (grain !== "pass" || number === "fail")
     err(409, "conflict", "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo");
+  spendLlmCall();
   if (has(feedback, PRESENTATION)) {
     mt.draft = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
     mt.ticket.updated_at = now();
@@ -475,10 +503,12 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
 
 const rawEngine = {
   createTicket(u: DemoUser | null, body: TicketCreate, forceScenario?: string): TicketView {
+    validateText("question", body.question, QUESTION_MAX);
     const user = requireUser(u);
     requireRole(user, "manager");
     const q = (body.question ?? "").trim();
-    if (q.length < 1 || q.length > QUESTION_MAX) err(422, "validation", `Câu hỏi phải có 1–${QUESTION_MAX} ký tự.`);
+    if (q.length < 1) err(422, "validation", "Câu hỏi không được để trống.");
+    spendLlmCall();
     const t = now();
     const mt: MockTicket = {
       ticket: {
@@ -517,12 +547,14 @@ const rawEngine = {
   },
 
   clarify(u: DemoUser | null, id: string, body: ClarificationAnswer): TicketView {
+    validateText("choice", body.choice, FEEDBACK_MAX);
     const user = requireUser(u);
     requireRole(user, "manager");
     const mt = getOwned(user, id);
     if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
     const choices = mt.error?.suggestions ?? [];
     if (!choices.includes(body.choice)) err(422, "invalid_choice", "Lựa chọn không thuộc danh sách gợi ý.");
+    spendLlmCall();
     const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? DEFAULT_SCENARIO;
     runPlanner(mt, next);
     return viewFor(user, mt);
@@ -538,6 +570,7 @@ const rawEngine = {
   },
 
   planDecision(u: DemoUser | null, id: string, body: PlanDecision): TicketView {
+    validateText("feedback", body.feedback, FEEDBACK_MAX);
     const user = requireUser(u);
     requireRole(user, "analyst");
     const mt = getOwned(user, id);
@@ -568,6 +601,8 @@ const rawEngine = {
   },
 
   reportDecision(u: DemoUser | null, id: string, body: ReportDecision): TicketView {
+    validateText("feedback", body.feedback, FEEDBACK_MAX);
+    validateText("edited_summary", body.edited_summary, EDITED_SUMMARY_MAX);
     const user = requireUser(u);
     requireRole(user, "analyst");
     const mt = getOwned(user, id);
@@ -593,6 +628,16 @@ const rawEngine = {
   },
 
   /* ── Dev panel ── */
+
+  /** Bật / tắt giả lập hết lượt gọi AI trong ngày (429). Trả trạng thái mới. */
+  devToggleRateLimited(): boolean {
+    llmExhausted = !llmExhausted;
+    return llmExhausted;
+  },
+
+  devIsRateLimited(): boolean {
+    return llmExhausted;
+  },
 
   /** Giả lập Analyst khác vừa revise: tăng revision → lần bấm sau gặp 409. */
   devBumpRevision(id: string): boolean {

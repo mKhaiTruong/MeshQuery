@@ -12,7 +12,7 @@ import { canApprovePlan, hasOp, variantQueries } from "@/lib/ticket-selectors";
 import { groupQueries } from "@/lib/evidence";
 import { FAILED_TITLE } from "@/lib/copy";
 import { Banner, Button, Chip, SectionTitle, Skeleton } from "@/components/ui";
-import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, type Pending } from "./GateCommon";
+import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { PlanDetails, QueryCard } from "./PlanParts";
 
 /** Ngưỡng hiển thị est_cost đỏ khi plan too_broad (ngưỡng thật do Validator backend quyết). */
@@ -93,8 +93,9 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
       onError: (e) => {
-        // Revise bị từ chối (422 needs_clarification / unsupported): giữ dialog + chữ đã gõ, hiện lý do + chip.
-        if (body.action === "revise" && e instanceof ApiRequestError && e.isRevisionRefused) return setRefusal(e.body);
+        // 422 revise bị từ chối / 422 Pydantic / 429 hết lượt AI: giữ dialog + chữ đã gõ, hiện lý do (+ chip).
+        const inDialog = dialogError(e, body.action);
+        if (inDialog) return setRefusal(inDialog);
         setDialog(null);
         if (!(e instanceof ApiRequestError)) return toast("Đã có lỗi hệ thống", "danger");
         if (e.isForbiddenDomain) {
@@ -205,7 +206,10 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
           send({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: [...ticked] } : {}) })
         }
         onRevise={() => openRevise()}
-        onReject={() => setDialog("reject")}
+        onReject={() => {
+          setRefusal(null);
+          setDialog("reject");
+        }}
       />
 
       <DecisionDialog
@@ -223,6 +227,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         kind="reject"
         open={dialog === "reject"}
         pending={pending === "reject"}
+        refusal={refusal}
         onClose={() => setDialog(null)}
         onSubmit={(fb) => send({ action: "reject", revision: plan.revision, feedback: fb })}
       />

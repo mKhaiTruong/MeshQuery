@@ -3,7 +3,7 @@
  * Kiểm luồng chính UC03 + các nhánh lỗi theo docs/frontend/contract/mocks/README.md.
  */
 import { engine, pickScenario } from "../lib/mock/engine";
-import { ApiRequestError } from "../lib/api-error";
+import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser } from "../lib/contract";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
@@ -102,6 +102,49 @@ const rj = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Report
 ok(status(() => engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1 })) === 422, "reject không lý do → 422");
 const rv = engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Thiếu UTM" });
 ok(rv.ticket.status === "rejected" && engine.getTicket(mgr, rj.ticket.ticket_id).ticket.feedback === "Thiếu UTM", "reject → Manager thấy lý do");
+
+// 422 Pydantic (backend LLM10 / LLM01) — formatter dùng chung cho httpApi + mock
+function body(fn: () => unknown) {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return e instanceof ApiRequestError ? e : null;
+  }
+}
+ok(
+  formatValidationDetail([{ type: "string_too_long", loc: ["body", "feedback"], msg: "x", ctx: { max_length: 2000 } }]) ===
+    "Góp ý / lý do dài quá 2000 ký tự",
+  "detail string_too_long → câu tiếng Việt",
+);
+ok(
+  formatValidationDetail([{ type: "value_error", loc: ["body", "question"], msg: "Value error, Văn bản chứa ký tự ẩn (U+200B)" }]) ===
+    "Câu hỏi: Văn bản chứa ký tự ẩn (U+200B)",
+  "detail value_error → bỏ tiền tố 'Value error,'",
+);
+ok(toApiError(422, { detail: [{ type: "missing", loc: ["body", "feedback"] }] }).code === "validation", "422 {detail:[...]} → code validation");
+ok(toApiError(422, { detail: "x" }).message === "x", "422 {detail: string} giữ nguyên");
+ok(toApiError(429, {}).message === RATE_LIMITED_MESSAGE, "429 không body → câu mặc định");
+ok(toApiError(422, { code: "needs_clarification", message: "m", suggestions: ["a"] }).suggestions?.[0] === "a", "422 revise giữ suggestions");
+
+const vq = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" });
+const longFb = body(() => engine.planDecision(all, vq.ticket.ticket_id, { action: "revise", revision: 1, feedback: "a".repeat(2001) }));
+ok(longFb?.isValidation && longFb.message.includes("2000"), "mock: feedback 2001 ký tự → 422 validation");
+const hidden = body(() => engine.planDecision(all, vq.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Thiếu​ UTM" }));
+ok(hidden?.isValidation && hidden.message.includes("U+200B"), "mock: zero-width → 422 nêu U+200B");
+ok(status(() => engine.planDecision(all, vq.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Dòng 1\nDòng\t2" })) === 200, "mock: tab / xuống dòng vẫn hợp lệ");
+
+// 429 hết lượt AI (Dev panel)
+engine.devToggleRateLimited();
+const rl = body(() => engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao?" }));
+ok(rl?.isRateLimited && rl.body.code === "rate_limited", "mock: hết lượt → tạo ticket 429");
+engine.devToggleRateLimited();
+const ok2 = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" });
+engine.devToggleRateLimited();
+const rlr = body(() => engine.planDecision(all, ok2.ticket.ticket_id, { action: "revise", revision: 1, feedback: "Chỉ lấy kênh Facebook và TikTok" }));
+ok(rlr?.isRateLimited && engine.getPlan(all, ok2.ticket.ticket_id).revision === 1, "mock: hết lượt → revise 429, plan giữ nguyên");
+ok(status(() => engine.planDecision(all, ok2.ticket.ticket_id, { action: "approve", revision: 1 })) === 200, "mock: hết lượt vẫn approve được (không gọi LLM)");
+engine.devToggleRateLimited();
 
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");
 process.exit(fails ? 1 : 0);

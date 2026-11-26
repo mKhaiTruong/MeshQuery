@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, MinusCircle, RotateCcw, XCircle } from "lucide-react";
 import type { ApiError, CheckResult, DomainResult, ReportDecision, TicketView } from "@/lib/contract";
+import { EDITED_SUMMARY_MAX } from "@/lib/contract";
 import { usePlan } from "@/hooks/tickets";
 import { useReloadTicket, useReportDecision } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
@@ -15,7 +16,7 @@ import { domainLabel } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { Banner, Button, Collapsible, SectionTitle, Skeleton, Textarea } from "@/components/ui";
 import { ResultSection } from "@/components/report/ResultSection";
-import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, type Pending } from "./GateCommon";
+import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { PlanDetails, QueryCard } from "./PlanParts";
 
 /** A2 — Gate 2 (W 3.1–3.4). */
@@ -107,8 +108,9 @@ function ReportBody({ view }: { view: TicketView }) {
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
       onError: (e) => {
-        // Revise bị từ chối (422 needs_clarification / unsupported): giữ dialog + chữ đã gõ, hiện lý do + chip.
-        if (body.action === "revise" && e instanceof ApiRequestError && e.isRevisionRefused) return setRefusal(e.body);
+        // 422 revise bị từ chối / 422 Pydantic / 429 hết lượt AI: giữ dialog + chữ đã gõ, hiện lý do (+ chip).
+        const inDialog = dialogError(e, body.action);
+        if (inDialog) return setRefusal(inDialog);
         setDialog(null);
         if (!(e instanceof ApiRequestError)) return toast("Đã có lỗi hệ thống", "danger");
         if (e.isForbiddenDomain) {
@@ -190,7 +192,7 @@ function ReportBody({ view }: { view: TicketView }) {
           >
             Lời diễn giải {original === null ? "(bắt buộc)" : "(sửa được)"}
           </SectionTitle>
-          <Textarea value={summary} onChange={setSummary} rows={5} invalid={original === null && !summary.trim()} />
+          <Textarea value={summary} onChange={setSummary} max={EDITED_SUMMARY_MAX} rows={5} invalid={original === null && !summary.trim()} />
           <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>
         </div>
 
@@ -225,7 +227,10 @@ function ReportBody({ view }: { view: TicketView }) {
           setRefusal(null);
           setDialog("revise");
         }}
-        onReject={() => setDialog("reject")}
+        onReject={() => {
+          setRefusal(null);
+          setDialog("reject");
+        }}
       />
       <DecisionDialog
         kind="revise"
@@ -255,6 +260,7 @@ function ReportBody({ view }: { view: TicketView }) {
         kind="reject"
         open={dialog === "reject"}
         pending={pending === "reject"}
+        refusal={refusal}
         onClose={() => setDialog(null)}
         onSubmit={(fb) => send({ action: "reject", feedback: fb })}
       />
