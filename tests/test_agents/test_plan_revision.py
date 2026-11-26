@@ -92,6 +92,35 @@ async def test_revise_unrelated_filter_keeps_exclusion(guard):
     assert built.plan.params.low_ratio == 0.8
 
 
+@pytest.mark.parametrize(
+    ("feedback", "changes"),
+    [
+        ("Chỉ đổi ngưỡng 80%", {"low_ratio": "ngưỡng 80%", "exclude_channels": {"action": "clear"}}),
+        ("Giữ nguyên bộ lọc kênh Meta và Facebook, đổi ngưỡng 80%",
+         {"low_ratio": "ngưỡng 80%", "channels": ["Facebook"]}),
+        ("Không loại TikTok nữa", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Loại thêm TikTok và Google", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Giữ kỳ tháng 11/2026, đổi ngưỡng 80%", {"period": "tháng 11/2026", "low_ratio": "ngưỡng 80%"}),
+    ],
+)
+async def test_revise_rejects_ungrounded_filter_edit(guard, feedback, changes):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(guard, plan, feedback, classifier(**changes))
+    assert built.status == "needs_clarification"
+    assert built.plan is None
+    assert guard.mock_calls == []
+
+
+async def test_explicit_keep_scope_preserves_both_channel_lists(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(
+        guard, plan, "Giữ nguyên bộ lọc kênh, chỉ đổi ngưỡng 80%", classifier(low_ratio="ngưỡng 80%")
+    )
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"low_ratio": 0.8}
+
+
 async def test_revise_remove_one_exclusion_keeps_other_channels(guard):
     plan = initial_plan(guard)
     plan.params.exclude_channels = ["facebook", "tiktok"]

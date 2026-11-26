@@ -20,11 +20,24 @@ from src.agents.planner import (
     _run_classifier,
     _ticket_periods,
     channel_filter_issue,
+    channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
+
+_CHANNEL_EDITS = {
+    "include": r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
+    "add": r"loại(?:\s+trừ)?\s+thêm|thêm\s+(?:kênh\s+)?vào\s+danh\s+sách\s+loại(?:\s+trừ)?",
+    "remove": r"không\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
+    "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
+    "clear": r"(?:bỏ|xóa|xoá)\s+(?:toàn\s+bộ|tất\s+cả)\s+(?:điều\s+kiện|bộ\s+lọc)\s+loại\s+trừ(?:\s+kênh)?",
+}
+_EDIT_CLAUSE_SPLIT = re.compile(
+    r"[;\n]|(?:,\s*|\s+và\s+)"
+    r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
+)
 
 
 class _ExclusionChange(BaseModel):
@@ -67,6 +80,61 @@ def _clarification() -> PlannerAnalysis:
     )
 
 
+def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
+    exclusion = changes.exclude_channels
+    expected = {}
+    if changes.channels is not None:
+        expected["include"] = {name.casefold() for name in normalize_channels(changes.channels) or []}
+    if exclusion is not None:
+        expected[exclusion.action] = {name.casefold() for name in normalize_channels(exclusion.channels) or []}
+    seen = set()
+    for clause in clauses:
+        # Prefer specific operators, such as "chỉ loại", to "chỉ".
+        for action in ("clear", "add", "remove", "replace", "include"):
+            marker = re.match(rf"(?:{_CHANNEL_EDITS[action]})\b", clause)
+            if not marker:
+                continue
+            tail = clause[marker.end():].strip()
+            if action == "include" and action not in expected and not tail.startswith("kênh "):
+                # "Chỉ đổi ngưỡng" can start a non-channel edit.
+                if re.match(r"(?:đổi|sửa|thay|dùng)?\s*(?:ngưỡng|low_ratio|kỳ|metric)\b", tail):
+                    break
+            if action not in expected or action in seen:
+                return False
+            names = expected[action]
+            if action == "clear":
+                if tail:
+                    return False
+            else:
+                if action == "remove":
+                    tail = re.sub(r"\s+nữa$", "", tail)
+                tail = re.sub(r"^(?:kênh|các\s+kênh)\s+", "", tail)
+                name = channel_names_pattern(names)
+                if not re.fullmatch(rf"{name}(?:\s*(?:,\s*(?:(?:và|and)\s+)?|(?:và|and)\s+){name})*", tail):
+                    return False
+                if set(re.findall(rf"(?<!\w){name}", tail)) != names:
+                    return False
+            seen.add(action)
+            break
+    return seen == expected.keys()
+
+
+def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges, *, comparing: bool) -> bool:
+    prefix = r"(?:(?:chỉ\s+)?(?:đổi|sửa|thay|dùng|đặt|chọn)\s+)?"
+    connector = r"(?:\s+|\s*[:=]\s*)(?:(?:sang|thành|bằng)\s+)?"
+    period_label = r"kỳ\s+(?:chính|mục\s+tiêu)|target" if comparing else r"kỳ(?:\s+chính)?"
+    fields = (
+        (changes.period, prefix + rf"(?:{period_label})" + connector),
+        (changes.compare_period, prefix + r"(?:kỳ\s+(?:gốc|đối\s+chiếu)|base)" + connector),
+        (changes.metric, prefix + r"(?:metric|chỉ\s+số)" + connector),
+        (changes.low_ratio, prefix),
+    )
+    return all(
+        value is None or any(re.fullmatch(pattern + re.escape(value.casefold()), clause) for clause in clauses)
+        for value, pattern in fields
+    )
+
+
 def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, comparing: bool) -> PlannerAnalysis:
     result = _RevisionResponse.model_validate_json(content)
     if (result.status == "ready") != (result.changes is not None):
@@ -91,6 +159,9 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         not comparing and (changes.metric is not None or changes.compare_period is not None)
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
+    if not _channel_edits_match(clauses, changes) or not _scalar_edits_match(clauses, changes, comparing=comparing):
+        return _clarification()
 
     filters = baseline.filters.model_dump()
     if changes.channels is not None:

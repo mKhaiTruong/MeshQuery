@@ -54,13 +54,17 @@ _RATIO_TOKEN = re.compile(
     r"\s*(?:thấp\s+hơn|dưới|bằng|là|[:=<])?\s*(\d+(?:[.,]\d+)?)\s*(%)?",
     re.IGNORECASE,
 )
-_KNOWN_CHANNEL = r"\b(?:" + "|".join(sorted(EXCLUSION_CHANNELS)) + r")\b"
-_EXPLICIT_EXCLUSION = re.compile(
-    r"\b(?:ngoại\s+trừ|không\s+tính|bỏ(?:\s+qua)?|loại\s+trừ|trừ|excluding)"
-    rf"\s+(?:các\s+)?(?:kênh\s+)?({_KNOWN_CHANNEL}"
-    rf"(?:\s*(?:,|\bvà\b|\band\b)\s*{_KNOWN_CHANNEL})*)",
+_EXCLUSION_PREFIX = r"ngoại\s+trừ|không\s+(?:tính|lấy)|bỏ(?:\s+qua)?|loại(?:\s+trừ)?|trừ|excluding|except"
+_INCLUSION_PREFIX = r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|riêng|trên|theo\s+kênh|cho|only"
+_CHANNEL_SCOPE = re.compile(
+    rf"\b(?:(?P<exclude>{_EXCLUSION_PREFIX})|(?P<include>{_INCLUSION_PREFIX}))"
+    r"\s+(?P<label>(?:các\s+)?(?:kênh|channels?)\s+)?",
     re.IGNORECASE,
 )
+_SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
+_CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
+_UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
+_ROAS_GAP_LABEL = re.compile(r"(?:(?:phân\s+tích|đối\s+soát|kiểm\s+tra)\s+)?roas\s+gap", re.IGNORECASE)
 
 
 class PlannerTicket(BaseModel):
@@ -116,6 +120,94 @@ def channel_filter_issue(channels: list[str] | None, excluded: list[str] | None)
     return None
 
 
+def channel_names_pattern(names: set[str]) -> str:
+    return r"(?:" + "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name))) + r")(?!\w)"
+
+
+def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
+    """Check both polarities against explicit, bounded channel clauses."""
+    question = question.casefold()
+    if _UNCERTAIN_SCOPE.search(question):
+        return False
+    included_keys = {name.casefold() for name in channels or []}
+    excluded_keys = set(excluded or [])
+    names = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS) | included_keys))
+    expected = {"include": set(), "exclude": set()}
+    scopes = list(_CHANNEL_SCOPE.finditer(question))
+    for index, scope in enumerate(scopes):
+        polarity = "exclude" if scope["exclude"] else "include"
+        end = scopes[index + 1].start() if index + 1 < len(scopes) else len(question)
+        clause = question[scope.end():end]
+        first = names.match(clause)
+        if first is None:
+            # General words such as "cho" also introduce non-channel clauses.
+            if polarity == "exclude" or scope["label"] or scope["include"].startswith(("chỉ", "riêng", "only")):
+                return False
+            continue
+        clause_channels = {first[0]}
+        position = first.end()
+        while separator := _CHANNEL_LIST_SEPARATOR.match(clause, position):
+            following = names.match(clause, separator.end())
+            if following is None:
+                if clause[separator.end():].strip(" ,.;?!"):
+                    return False
+                break
+            clause_channels.add(following[0])
+            position = following.end()
+        if re.match(r"\s+(?:hoặc|or)\b", clause[position:]):
+            return False
+        if expected[polarity] and expected[polarity] != clause_channels:
+            return False
+        expected[polarity] = clause_channels
+    mentioned = set(re.findall(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS))}", question))
+    return (
+        expected["include"] == included_keys
+        and expected["exclude"] == excluded_keys
+        and mentioned <= included_keys | excluded_keys
+    )
+
+
+def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
+    """Recover a classifier abstention only for an entirely recognized UC03 request."""
+    question = ticket.question.casefold().strip(" ,.;?!")
+    scope = _CHANNEL_SCOPE.search(question)
+    intent_text = question[:scope.start()] if scope else question
+    periods = list(_PERIOD_TOKEN.finditer(intent_text))
+    if len(periods) != 1:
+        return None
+    period = periods[0]
+    # A recognized label and one period must account for the entire prefix.
+    before = intent_text[:period.start()].strip(" ,;")
+    after = intent_text[period.end():].strip(" ,;")
+    if (before and after) or not _ROAS_GAP_LABEL.fullmatch(before or after):
+        return None
+    try:
+        target, _ = _resolve_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    if target is None:
+        return None
+
+    filters = AnalysisFilters()
+    if scope:
+        name = channel_names_pattern(set(EXCLUSION_CHANNELS))
+        remainder = question[scope.end():]
+        if not re.fullmatch(rf"{name}(?:\s*(?:,\s*(?:(?:và|and)\s+)?|(?:và|and)\s+){name})*", remainder):
+            return None
+        names = normalize_channels(re.findall(rf"(?<!\w){name}", remainder))
+        if scope["include"]:
+            filters.channels = names
+        else:
+            filters.exclude_channels = names
+    return PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.ROAS_GAP,
+        domains=[Domain.MARKETING, Domain.SALES],
+        metrics=["reported_roas", "reconciled_roas"],
+        filters=filters,
+    )
+
+
 @dataclass(frozen=True)
 class PlannerRun:
     analysis: PlannerAnalysis
@@ -137,6 +229,7 @@ def _prompt() -> str:
         "domains": sorted(DOMAIN_REGISTRY),
         "intents": sorted(INTENT_REGISTRY),
         "metrics": {name: sorted(metric.domains) for name, metric in METRIC_REGISTRY.items()},
+        "exclusion_channel_ids": sorted(EXCLUSION_CHANNELS),
     }
     return (
         load_prompt("planner.md")
@@ -209,6 +302,10 @@ def _ticket_periods(
         else:
             kind, number = match["kind"].casefold(), int(match["number"])
             year = match["year"]
+            if not year and comparing and kind == "tháng":
+                shared_year = _SHARED_MONTH_YEAR.match(ticket.question, match.end())
+                if shared_year:
+                    year = shared_year[1]
             if year:
                 window = _calendar_window(int(year), kind, number)
             elif (
@@ -322,6 +419,11 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     elif result.suggestions:
         raise ValueError("unexpected_suggestions")
 
+    if result.status != PlannerStatus.READY:
+        explicit_gap = _explicit_roas_gap(ticket)
+        if explicit_gap is not None:
+            result = explicit_gap
+
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
     excluded = normalize_channels(filters.exclude_channels)
@@ -349,15 +451,10 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     )
     if result.status != PlannerStatus.READY and not recover_period:
         return result
-    explicitly_excluded = {
-        channel
-        for clause in _EXPLICIT_EXCLUSION.findall(ticket.question.casefold())
-        for channel in re.findall(_KNOWN_CHANNEL, clause)
-    }
-    if explicitly_excluded - set(excluded or []):
+    if not _validate_channel_scope(ticket.question, channels, excluded):
         return PlannerAnalysis(
             status=PlannerStatus.NEEDS_CLARIFICATION,
-            suggestions=["Xác nhận danh sách kênh cần loại trừ khỏi phân tích."],
+            suggestions=["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
         )
     if result.intent is None or not result.metrics:
         raise ValueError("ready_requires_intent_and_metrics")
