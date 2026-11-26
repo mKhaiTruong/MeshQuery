@@ -107,7 +107,7 @@ def test_build_uses_real_generator_without_running_queries(plan, results, eviden
     assert isinstance(draft, DraftReport)
     assert draft.evidence.plan_revision == plan.revision
     assert draft.evidence.domain_results == list(results)
-    assert draft.evidence.checks.number == "skipped"
+    assert draft.evidence.checks.number == "pass"
 
 
 def test_invalid_evidence_propagates_from_real_generator(plan, results, evidence):

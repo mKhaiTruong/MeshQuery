@@ -193,12 +193,20 @@ def build_draft(plan: QueryPlan, evidence: EvidenceBundle) -> DraftReport:
     periods = _validate_evidence(plan, evidence)
     if evidence.checks.number == "fail":
         raise InvalidEvidenceError("Evidence failed the Number Check")
-    draft = DraftReport(
+    summary = _render_summary(evidence, periods)
+    snapshot = evidence.model_copy(deep=True)
+    candidate = DraftReport(
         report_id=f"rp_{uuid4().hex[:12]}",
-        summary_text=_render_summary(evidence, periods),
-        evidence=evidence.model_copy(deep=True),
+        summary_text=summary,
+        evidence=snapshot,
     )
-    grounding = validate_report_grounding(draft, evidence, plan=plan)
-    if not grounding.passed:
-        raise InvalidEvidenceError(f"{grounding.code}: {grounding.detail}")
-    return draft
+    # The independent grounding validator checks each numeric claim against the
+    # evidence snapshot. Never mark a draft pass merely because it was rendered.
+    grounding = validate_report_grounding(candidate, evidence, plan=plan)
+    evidence.checks.number = "pass" if grounding.passed else "fail"
+    snapshot.checks.number = evidence.checks.number
+    return DraftReport(
+        report_id=candidate.report_id,
+        summary_text=summary if grounding.passed else None,
+        evidence=snapshot,
+    )

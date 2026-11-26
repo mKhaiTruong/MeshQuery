@@ -115,7 +115,7 @@ def test_uc03_flow_over_http(api, connector):
     assert evidence["rows"][0]["reported_roas"] == 6.5
     assert evidence["rows"][0]["reconciled_roas"] == 2.6
     assert evidence["rows"][0]["flagged"] is True
-    assert evidence["checks"] == {"grain": "pass", "number": "skipped"}
+    assert evidence["checks"] == {"grain": "pass", "number": "pass"}
     summary = gate1["draft_report"]["summary_text"]
     assert "Kỳ 2026-10:" in summary
     assert "TikTok (tt_3007): Reported ROAS 6.5, Reconciled ROAS 2.6." in summary

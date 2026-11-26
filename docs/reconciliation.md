@@ -38,7 +38,8 @@ B có thể gọi engine rồi dùng EvidenceBundle tạo lời báo cáo; C kh�
 ## Bàn giao cho A/B
 
 Với UC03, writer B sinh summary_text từ evidence C và trả DraftReport qua Protocol hiện có.
-ROAS trong evidence giữ nguyên precision, checks.number=skipped vì chưa có bước kiểm số độc lập.
+ROAS trong evidence giữ nguyên precision. Với UC03, lời do writer sinh được kiểm độc lập
+với evidence: khớp thì `checks.number=pass`; sai thì `checks.number=fail` và `summary_text=null`.
 Analyst phải approve Gate 2 và có thể sửa lời bằng edited_summary.
 Sources lấy bảng từ manifest theo template_id/version;
 metadata dùng cho Analyst/Manager không chứa SQL, còn query_id giữ trong evidence thô của Analyst.

@@ -247,7 +247,7 @@ P-168/
 ## Trạng thái dự án và giới hạn MVP1
 
 - **Đã xác minh trên checkout này:** luồng UC03 hai domain, Planner thật, chọn mẫu SQL, RBAC demo, Gate 1 Approve/Reject, đối soát, tóm tắt tự động, Gate 2 và Manager đọc báo cáo. Các nhánh yêu cầu làm rõ và từ chối yêu cầu ghi cũng có evidence riêng.
-- **Tích hợp một phần:** API có route trả lời clarification, nhưng chất lượng gợi ý và việc chạy lại Planner còn phụ thuộc câu hỏi. So sánh kỳ có mã lập plan và đối soát, song chưa có xác nhận Manual E2E ở đây. Luồng UC03 chuẩn dùng hai SQL template read-only; Number check vẫn là `skipped`.
+- **Tích hợp một phần:** API có route trả lời clarification, nhưng chất lượng gợi ý và việc chạy lại Planner còn phụ thuộc câu hỏi. So sánh kỳ có mã lập plan và đối soát, song chưa có xác nhận Manual E2E ở đây. Luồng UC03 chuẩn dùng hai SQL template read-only; Number Check đối chiếu lời sinh ra với evidence và trả `pass` hoặc `fail`. Plan đơn domain vẫn `skipped`.
 - **Phần tiếp theo theo roadmap MVP2:** nối kiểm tra AST PostgreSQL và `EXPLAIN` với ngưỡng vào đường chạy API, hoàn thiện luồng clarification và sửa kế hoạch tại Gate 1. API hiện dùng `DevQueryValidator` với guard SELECT-only và estimate bằng 0; validator PostgreSQL thực nằm trong công cụ eval riêng. `revise` hiện trả HTTP 501.
 - **Giới hạn khi demo:** trạng thái lưu RAM, phân quyền dùng danh tính demo, và dữ liệu seed có phạm vi thời gian hẹp. Dùng một tiến trình backend và câu hỏi UC03 tháng 10/2026 để tái lập demo đã kiểm chứng. Các mốc trong tài liệu kiến trúc là kế hoạch, còn trạng thái xác minh ở đây dựa trên checkout và evidence của dự án.
 
