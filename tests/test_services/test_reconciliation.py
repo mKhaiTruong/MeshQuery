@@ -46,6 +46,7 @@ def flag_plan():
 def test_seed_golden(case):
     plan = flag_plan()
     plan.params.channels = case["params"]["channels"]
+    plan.params.exclude_channels = case["params"]["exclude_channels"]
     domains = case["expected_by_domain"]
     results = results_for(plan, domains["marketing"], domains["sales"])
     evidence = ReconciliationEngine().reconcile(plan, results)
@@ -54,11 +55,22 @@ def test_seed_golden(case):
     assert evidence.domain_results == results
     for actual, expected in zip(evidence.rows, case["expected_joined"], strict=True):
         assert {key: getattr(actual, key) for key in expected} == expected
-    assert evidence.thresholds["2026-10"].reported_roas_median == 5.5
+    assert evidence.thresholds["2026-10"].reported_roas_median == case.get("expected_reported_roas_median", 5.5)
     assert [row.campaign_id for row in evidence.rows if row.flagged] == ([] if plan.params.channels else ["tt_awareness"])
     # Sales-only evidence retained with query identity; never inserted into ROAS.
     assert "email_organic" in str(evidence.domain_results)
     assert "email_organic" not in [row.campaign_id for row in evidence.rows]
+
+
+
+def test_excluded_channel_row_rejects_reconciliation():
+    # SQL đã loại kênh bị exclude; nếu vẫn lọt row của kênh đó thì coi như dữ liệu sai, không ra KPI.
+    plan = flag_plan()
+    plan.params.exclude_channels = ["facebook"]
+    marketing = [{"campaign_id": "fb", "ad_spend": 100, "attributed_revenue": 500}]
+    evidence = ReconciliationEngine().reconcile(plan, results_for(plan, marketing, []))
+    assert evidence.checks.grain == "fail"
+    assert evidence.rows == []
 
 
 def test_strict_boundary_and_zero_spend():

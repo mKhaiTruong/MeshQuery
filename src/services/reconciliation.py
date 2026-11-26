@@ -71,6 +71,8 @@ class ReconciliationEngine:
                             return failed
                         if plan.params.channels and row["channel"] not in plan.params.channels:
                             return failed
+                        if plan.params.exclude_channels and row["channel"] in plan.params.exclude_channels:
+                            return failed
                         spend, revenue = _money(row["ad_spend"]), _money(row["attributed_revenue"])
                         if spend < 0:
                             return failed

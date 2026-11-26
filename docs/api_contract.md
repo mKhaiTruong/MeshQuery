@@ -263,13 +263,14 @@ Manager ──POST /tickets──▶ Ticket
 | `period_start` / `period_end` | `string` `YYYY-MM-DD` | ✅ | Kỳ chính (target), nửa mở `[start, end)`. Tham số của mẫu |
 | `compare_start` / `compare_end` | `string` `YYYY-MM-DD` | chỉ khi có `compare_period` | Kỳ so sánh (base), nửa mở. Bind vào **cùng mẫu** như kỳ chính (thay `period_start/end`) → thêm 1 `PreparedQuery` / domain, vẫn `kind = template` |
 | `channels` | `string[] \| null` | optional | **Tham số của mẫu** (bind sẵn, đổi kênh không tạo biến thể). `null` = mọi kênh. Lọc qua `marketing.campaigns.channel` trong query Marketing; Sales tự rơi theo khi left join |
+| `exclude_channels` | `string[] \| null` | optional | **Tham số của mẫu**, dùng cùng `channels`: tập kênh lấy = kênh được chọn (`channels`, `null` = mọi kênh) **trừ** `exclude_channels`. `null` = không loại kênh nào. Vd "bỏ qua facebook" → `channels: null, exclude_channels: ["facebook"]`. Trùng kênh giữa 2 list hoặc loại hết kênh → Planner trả `needs_clarification` |
 | `attribution` | `"linear"` | ✅ | Demo chỉ Linear (mục 1 #17) |
 | `low_ratio` | `number` trong `(0, 1]` | chỉ khi có `flag_roas_gap` | Mặc định `0.7` (mục 1 #18). Param của **code** (aggregator), không bind vào SQL → đổi giá trị **không** tạo biến thể |
 | `currency` | `string` | ✅ | vd `"VND"`; 2 domain phải trùng (mục 1 #9) |
 
 > **`as_of_date`** (mốc ghi nhận refund của Net Sales, mục 1 #17) **không** nằm trong `PlanParams` / API: là tham số bind của mẫu Sales,
 > lấy từ `catalog/template_manifest.yaml` (mặc định `2026-12-05`), nằm trong bindings server giữ theo `query_id` (xem `PreparedQuery.sql`).
-> Tham số SQL của từng mẫu: Marketing `grain, period_start, period_end, channels` · Sales `grain, period_start, period_end, as_of_date`.
+> Tham số SQL của từng mẫu: Marketing `grain, period_start, period_end, channels, exclude_channels` · Sales `grain, period_start, period_end, as_of_date`.
 
 ### `PreparedQuery`
 

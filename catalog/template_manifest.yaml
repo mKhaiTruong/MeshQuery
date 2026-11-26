@@ -7,6 +7,7 @@ parameters:
   period_start: {type: date, inclusive: true}
   period_end: {type: date, exclusive: true}
   channels: {type: 'string[]', nullable: true, default: null}
+  exclude_channels: {type: 'string[]', nullable: true, default: null}
   as_of_date: {type: date, default: '2026-12-05'}
 templates:
   - template_id: mkt_spend_by_campaign
