@@ -1,14 +1,16 @@
 """TicketRecord ↔ JSON (không cần DB) và PostgresTicketRepository trên Postgres thật (skip khi không có DB)."""
 
 import json
+import logging
 import os
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -101,6 +103,25 @@ def test_rejects_unsafe_table_name_before_touching_db():
         PostgresTicketRepository(engine=engine, table="tickets; DROP TABLE x")
     engine.begin.assert_not_called()
 
+
+
+async def test_list_skips_unreadable_row_but_get_still_raises(caplog):
+    """Kiểm tra 1 ticket lệch schema bị bỏ khỏi list (log ticket_id, không log nội dung) còn get theo id vẫn raise."""
+    good = await _published_record()
+    broken = record_to_json(good) | {"ticket": {"ticket_id": "t_old", "status": "trang_thai_cu"}}
+    # Engine giả: không cần Postgres; connect() trả lần lượt kết quả SELECT của list rồi get.
+    engine = MagicMock()
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.execute.return_value.all.return_value = [("t_old", broken), (good.ticket.ticket_id, record_to_json(good))]
+    connection.execute.return_value.scalar_one_or_none.return_value = broken
+    repo = PostgresTicketRepository(engine=engine)
+
+    with caplog.at_level(logging.WARNING, logger="ai20k.tickets"):
+        assert repo.list_newest_first() == [good]
+    assert "t_old" in caplog.text
+    assert "trang_thai_cu" not in caplog.text
+    with pytest.raises(ValidationError):
+        repo.get("t_old")
 
 # ----- Postgres thật (skip khi không có DB) -----
 

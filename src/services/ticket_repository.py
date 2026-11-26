@@ -12,6 +12,7 @@ Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date 
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, datetime
 from decimal import Decimal
@@ -21,6 +22,8 @@ from pydantic import TypeAdapter
 from sqlalchemy import Engine, create_engine, text
 
 from src.services.ticket_service import TicketRecord
+
+logger = logging.getLogger("ai20k.tickets")
 
 _RECORD = TypeAdapter(TicketRecord)
 # 1 key duy nhất, tên không trùng field nào của schema → không lẫn với dict dữ liệu thật.
@@ -118,10 +121,22 @@ class PostgresTicketRepository:
         return None if data is None else record_from_json(data)
 
     def list_newest_first(self) -> list[TicketRecord]:
-        """Trả mọi record theo `seq` giảm dần (ticket tạo sau đứng trước)."""
+        """Trả mọi record đọc được theo `seq` giảm dần (ticket tạo sau đứng trước).
+
+        Dòng không dựng lại được (vd ticket cũ lệch schema hiện tại) bị bỏ qua + log `ticket_id`,
+        để 1 ticket hỏng không làm sập cả hàng đợi `GET /tickets`. `get` theo id vẫn raise.
+        """
         with self._engine.connect() as connection:
-            rows = connection.execute(text(f"SELECT data FROM {self._table} ORDER BY seq DESC")).scalars().all()
-        return [record_from_json(data) for data in rows]
+            rows = connection.execute(text(f"SELECT ticket_id, data FROM {self._table} ORDER BY seq DESC")).all()
+        records = []
+        for ticket_id, data in rows:
+            try:
+                records.append(record_from_json(data))
+            # ValidationError là ValueError; tag hỏng: date sai → ValueError, Decimal sai → ArithmeticError.
+            # Chỉ log tên lỗi: message của ValidationError chứa giá trị input (nội dung ticket).
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                logger.warning("skip unreadable ticket id=%s error=%s", ticket_id, type(exc).__name__)
+        return records
 
     def save(self, record: TicketRecord) -> None:
         """Upsert theo `ticket_id`; ticket đã có thì giữ nguyên `seq` (thứ tự tạo)."""
