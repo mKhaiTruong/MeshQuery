@@ -5,7 +5,7 @@
 > 2 TODO (hỏi lại ai, grain) **đã chốt 19/11** → mục 1 #13, #14.
 > Đồng bộ code (2MVP, branch `feat/ticket-gates`, 21/11): `src/models/schemas.py` có đủ model mục 4–5 (`ClarificationAnswer`, `PlanDecision`, `ReportDecision`, `QueryPlan` → `DomainResult` → `EvidenceBundle` → `DraftReport` → `PublishedReport`); `src/api/routes.py` có đủ 8 endpoint mục 2 + auth mock `X-Role` / `X-User` + chặn role từng endpoint; chuyển trạng thái nằm ở `src/services/ticket_service.py`; `POST /tickets` chạy Planner thật; Gate 1 approve chạy query thật qua `src/services/executor.py`; RBAC theo domain ở `/plan` + 2 decision; Gate 1 `revise` gọi `revise_query_plan` (`src/agents/plan_revision.py`), Gate 2 `revise` gọi `regenerate_report` (`src/services/report_regeneration.py`). Phần còn tạm (`rows: []`, store RAM…): **mục 10 › Giới hạn hiện tại**. Bản 17/11 (`/query`, `/decision`, `/catalog`) đã xóa khỏi code.
 > Khi mâu thuẫn với code trong `src/`: code là source of truth, file này phải cập nhật theo.
-> Phân công điều chỉnh C (22/11): engine/evidence hiện do C triển khai, B phụ trách writer và Number check.
+> Phân công điều chỉnh C (26/11): C triển khai engine/evidence và bước kiểm số bằng code; B phụ trách writer và review điểm tích hợp Number Check.
 > UC03 mặc định dùng `ReportBuilderAdapter` để chuyển evidence từ Reconciliation Engine sang writer template;
 > các mô tả `rows: []` của bản 2MVP phía trên là lịch sử. API schema giữ nguyên; giới hạn mới xem mục 10.
 
@@ -306,7 +306,7 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B (DuckDB aggregator, **code**) | Sau `join` + `ratio`; `[]` khi `grain_error`. Có `compare_period` → gồm dòng của **cả 2 kỳ** |
 | `comparisons` | `Comparison[]` | optional | B (**code**, không phải LLM) | Chỉ khi plan có `compare_period` |
 | `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
-| `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | B | `number` = số trong lời diễn giải khớp `rows` |
+| `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | C + B | `number` = số trong lời diễn giải khớp `rows` |
 
 **`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
 - 1 dòng = 1 `period` × 1 `campaign_id` (key join); `campaign_name`, `channel` từ `marketing.campaigns`
@@ -582,7 +582,7 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 | # | Giới hạn | Hành vi hiện tại | Hướng xử lý |
 |---|----------|------------------|-------------|
 | 1 | **Chưa có API đọc lịch sử revise** | `revise` 2 cổng đã có (mục 5 › `PlanDecision`, `ReportDecision`). Plan `superseded` chỉ lưu nội bộ (`TicketRecord.plan_history`); draft cũ sau Gate 2 `revise` bị thay, không lưu | Thêm endpoint lịch sử revision nếu cần audit |
-| 2 | **Number check độc lập chưa tích hợp** | Writer template UC03 sinh `summary_text` từ evidence C, giữ nguyên precision của ROAS và `domain_results`. `checks.number = "skipped"`. Analyst vẫn phải approve Gate 2 và có thể gửi `edited_summary`. Plan đơn domain giữ bảng thô qua `RawReportBuilder` | Number check độc lập cho lời diễn giải |
+| 2 | **Number Check theo loại báo cáo** | UC03 đối chiếu `summary_text` với evidence bằng code: khớp → `pass`; sai → `fail`, `summary_text = null`. Plan đơn domain qua `RawReportBuilder` vẫn `skipped`. Analyst vẫn phải approve Gate 2 và có thể gửi `edited_summary` | Mở rộng kiểm số cho các loại báo cáo khác khi có writer tương ứng |
 | 3 | **Chưa có field coverage / unexplained difference trong schema** | Không thêm field API tùy ý. Sales-only bị loại khỏi ROAS nhưng còn trong `domain_results`; sources của UC03 đã lấy `tables` theo template/version từ manifest | A/B/C thống nhất schema trước khi thêm quality flags nâng cao. Xem `docs/reconciliation.md` |
 | 4 | **Gate 1 chưa hash nội dung plan** | Chỉ check `revision` (+ `confirmed_variants`) | Thêm hash plan vào `PlanDecision` sau 2MVP |
 | 5 | **`est_cost.rows_scanned = 0`** | Validator tạm `DevQueryValidator` (guard SELECT-only, chưa `EXPLAIN` thật) → `too_broad` chưa xảy ra trong thực tế | Đưa validator `EXPLAIN` (đang ở `eval/postgres_plan_validator.py`) vào `src/` (C06) |

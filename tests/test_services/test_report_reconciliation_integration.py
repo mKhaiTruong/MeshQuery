@@ -124,14 +124,18 @@ def test_uc03_golden_reconciliation_handoff(golden_handoff, reconcile):
     actual = draft.evidence.model_dump()
     actual_rows = actual.pop("rows")
     expected_rows = before["rows"]
-    assert actual == {key: value for key, value in before.items() if key != "rows"}
+    assert actual.pop("checks") == {"grain": "pass", "number": "pass"}
+    assert actual == {key: value for key, value in before.items() if key not in {"rows", "checks"}}
+    assert draft.evidence.checks.number == "pass"
     for actual_row, expected_row in zip(actual_rows, expected_rows, strict=True):
         # The spec lists Reconciled ROAS to two decimals. Compare within
         # half a display unit without rounding the engine's evidence.
         expected_roas = expected_row["reconciled_roas"]
         assert actual_row.pop("reconciled_roas") == pytest.approx(expected_roas, abs=0.005)
         assert actual_row == {key: value for key, value in expected_row.items() if key != "reconciled_roas"}
-    assert expected_evidence.model_dump() == before
+    assert expected_evidence.model_dump(exclude={"checks"}) == {
+        key: value for key, value in before.items() if key != "checks"
+    }
     assert [row.campaign_id for row in draft.evidence.rows if row.flagged] == flagged_ids
     assert draft.summary_text is not None
     assert "Kỳ 2026-10:" in draft.summary_text

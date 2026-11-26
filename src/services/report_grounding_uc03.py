@@ -188,7 +188,7 @@ def _validate_uc03_evidence(evidence: EvidenceBundle) -> None:
 
 
 def validate_uc03_summary(summary: str, evidence: EvidenceBundle, plan: QueryPlan | None) -> GroundingResult:
-    from src.services.report_generator import InvalidEvidenceError, _render_summary, _validate_evidence
+    from src.services.report_generator import InvalidEvidenceError, _validate_evidence
     from src.services.report_regeneration import _evidence_periods, _Presentation, _render_regenerated_summary
 
     if not _has_uc03_provenance(evidence):
@@ -202,8 +202,6 @@ def validate_uc03_summary(summary: str, evidence: EvidenceBundle, plan: QueryPla
     except InvalidEvidenceError as exc:
         return GroundingResult(False, "invalid_evidence", str(exc))
 
-    if summary == _render_summary(evidence, periods):
-        return GroundingResult(True)
     controlled = _check_controlled_summary(summary, evidence, periods)
     if controlled.passed:
         return controlled

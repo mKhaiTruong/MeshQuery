@@ -131,8 +131,8 @@ def test_one_flagged_campaign_and_provenance(plan, october):
         "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
     )
     assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})
-    assert draft.evidence.checks.number == "skipped"
-    assert october.checks.number == "skipped"
+    assert draft.evidence.checks.number == "pass"
+    assert october.checks.number == "pass"
     assert draft.evidence.domain_results[0] is not october.domain_results[0]
 
 
@@ -154,7 +154,7 @@ def test_no_matching_campaigns_with_facebook_filter(plan, october):
 
     draft = build_draft(plan, evidence)
 
-    assert draft.evidence.checks.number == "skipped"
+    assert draft.evidence.checks.number == "pass"
     assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
     assert "(fb_" not in draft.summary_text
 
@@ -184,7 +184,7 @@ def test_zero_spend_has_no_roas_claim(plan):
 
     draft = build_draft(plan, evidence)
 
-    assert draft.evidence.checks.number == "skipped"
+    assert draft.evidence.checks.number == "pass"
     assert draft.summary_text == "Kỳ 2026-10:\nKhông có campaign thỏa tiêu chí UC03."
     assert draft.evidence.rows[0].reported_roas is None
 
@@ -192,7 +192,7 @@ def test_zero_spend_has_no_roas_claim(plan):
 def test_empty_marketing_is_valid_evidence(plan):
     draft = build_draft(plan, _bundle([]))
 
-    assert draft.evidence.checks.number == "skipped"
+    assert draft.evidence.checks.number == "pass"
     assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
 
 
@@ -469,7 +469,7 @@ def test_grounding_requires_snapshot_match(plan, october):
 
 @pytest.mark.parametrize(
     ("summary", "code"),
-    [(None, "empty_summary"), ("   ", "empty_summary"), ([42], "invalid_schema")],
+    [(None, "invalid_schema"), ("   ", "empty_summary"), ([42], "invalid_schema")],
 )
 def test_grounding_rechecks_draft_schema_and_summary(plan, october, summary, code):
     draft = build_draft(plan, october)
@@ -490,18 +490,27 @@ async def test_grounding_accepts_regenerated_report_with_or_without_plan(plan, o
     assert validate_report_grounding(result.draft, october, plan=plan).passed
 
 
-def test_initial_generator_blocks_unsupported_generated_text(plan, october, monkeypatch):
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("Reported ROAS 6.5, Reconciled ROAS 2.6", "Reported ROAS 999, Reconciled ROAS 2.6"),
+        ("trung vị 5.5", "trung vị 6.5"),
+        ("Tt Awareness (tt_awareness)", "Fb Ret (fb_ret)"),
+    ],
+)
+def test_initial_generator_marks_unsupported_generated_text_failed(plan, october, monkeypatch, before, after):
     from src.services import report_generator
 
-    original_draft = report_generator.DraftReport
-
-    def ungrounded_draft(**kwargs):
-        kwargs["summary_text"] += "\nSai lệch do chất lượng quảng cáo."
-        return original_draft(**kwargs)
-
-    monkeypatch.setattr(report_generator, "DraftReport", ungrounded_draft)
-    with pytest.raises(InvalidEvidenceError, match="unsupported_claim"):
-        build_draft(plan, october)
+    original_render = report_generator._render_summary
+    monkeypatch.setattr(
+        report_generator,
+        "_render_summary",
+        lambda evidence, periods: original_render(evidence, periods).replace(before, after),
+    )
+    draft = build_draft(plan, october)
+    assert draft.summary_text is None
+    assert draft.evidence.checks.number == "fail"
+    assert october.checks.number == "fail"
 
 
 _FLAGGED_LINE = "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
