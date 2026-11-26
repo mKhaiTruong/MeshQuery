@@ -4,7 +4,7 @@ manifest: catalog/template_manifest.yaml
 cases:
   - id: UC03_OCT_2026
     question: Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?
-    params: {grain: month, period_start: '2026-10-01', period_end: '2026-11-01', channels: null, as_of_date: '2026-12-05'}
+    params: {grain: month, period_start: '2026-10-01', period_end: '2026-11-01', channels: null, exclude_channels: null, as_of_date: '2026-12-05'}
     queries:
       marketing: golden/sql/mkt_spend_by_campaign.sql
       sales: golden/sql/sales_net_sales_by_campaign_linear.sql
@@ -27,7 +27,7 @@ cases:
     expected_unmatched_sales: [{period: '2026-10', campaign_id: email_organic, reconciled_revenue: 150000000}]
   - id: UC03_OCT_2026_FACEBOOK
     question: October 2026 UC03 for the facebook channel only
-    params: {grain: month, period_start: '2026-10-01', period_end: '2026-11-01', channels: [facebook], as_of_date: '2026-12-05'}
+    params: {grain: month, period_start: '2026-10-01', period_end: '2026-11-01', channels: [facebook], exclude_channels: null, as_of_date: '2026-12-05'}
     queries:
       marketing: golden/sql/mkt_spend_by_campaign.sql
       sales: golden/sql/sales_net_sales_by_campaign_linear.sql
@@ -47,3 +47,25 @@ cases:
       - {period: '2026-10', campaign_id: email_organic, reconciled_revenue: 150000000}
       - {period: '2026-10', campaign_id: gg_brand, reconciled_revenue: 1190000000}
       - {period: '2026-10', campaign_id: tt_awareness, reconciled_revenue: 520000000}
+  - id: UC03_OCT_2026_EXCLUDE_FACEBOOK
+    question: Tháng 10/2026, bỏ qua facebook, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?
+    params: {grain: month, period_start: '2026-10-01', period_end: '2026-11-01', channels: null, exclude_channels: [facebook], as_of_date: '2026-12-05'}
+    queries:
+      marketing: golden/sql/mkt_spend_by_campaign.sql
+      sales: golden/sql/sales_net_sales_by_campaign_linear.sql
+    expected_by_domain:
+      marketing:
+        - {period: '2026-10', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 400000000, attributed_revenue: 1400000000}
+        - {period: '2026-10', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 200000000, attributed_revenue: 1300000000}
+      sales:
+        - {period: '2026-10', campaign_id: email_organic, reconciled_revenue: 150000000}
+        - {period: '2026-10', campaign_id: fb_ret, reconciled_revenue: 1400000000}
+        - {period: '2026-10', campaign_id: gg_brand, reconciled_revenue: 1190000000}
+        - {period: '2026-10', campaign_id: tt_awareness, reconciled_revenue: 520000000}
+    expected_joined:
+      - {period: '2026-10', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 400000000, attributed_revenue: 1400000000, reconciled_revenue: 1190000000}
+      - {period: '2026-10', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 200000000, attributed_revenue: 1300000000, reconciled_revenue: 520000000}
+    expected_unmatched_sales:
+      - {period: '2026-10', campaign_id: email_organic, reconciled_revenue: 150000000}
+      - {period: '2026-10', campaign_id: fb_ret, reconciled_revenue: 1400000000}
+    expected_reported_roas_median: 5.0

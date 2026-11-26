@@ -54,7 +54,7 @@ def test_uc03_selects_two_templates_and_binds_exclusive_end(validator):
         assert query.est_cost.rows_scanned == 50
     window = {"grain": "month", "period_start": date(2026, 10, 1), "period_end": date(2026, 11, 1)}
     assert result.bindings == {
-        "q_mkt_1": window | {"channels": [channel]},
+        "q_mkt_1": window | {"channels": [channel], "exclude_channels": None},
         "q_sales_1": window | {"as_of_date": date(2026, 12, 5)},
     }
     assert [call[0] for call in validator.mock_calls] == [

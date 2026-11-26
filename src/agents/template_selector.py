@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = ROOT / "catalog/template_manifest.yaml"
 JOIN_KEYS = ("period", "campaign_id")
 WINDOW_PARAMETERS = {"grain", "period_start", "period_end"}
-DOMAIN_PARAMETERS = {Domain.MARKETING: "channels", Domain.SALES: "as_of_date"}
+DOMAIN_PARAMETERS = {Domain.MARKETING: {"channels", "exclude_channels"}, Domain.SALES: {"as_of_date"}}
 BindValue = date | str | list[str] | None
 
 
@@ -49,6 +49,7 @@ class Manifest(BaseModel):
             "period_start": {"type": "date", "inclusive": True},
             "period_end": {"type": "date", "exclusive": True},
             "channels": {"type": "string[]", "nullable": True, "default": None},
+            "exclude_channels": {"type": "string[]", "nullable": True, "default": None},
         }
         if any(self.parameters.get(name) != definition for name, definition in expected.items()):
             raise ValueError("Invalid window or channel parameter definition")
@@ -89,7 +90,7 @@ class TemplateSelector:
         # The current bank uses named binds outside string literals and has no SQL comments.
         unquoted = re.sub(r"""'(?:''|[^'])*'|(?:"(?:""|[^"])*")""", "", sql)
         names = set(re.findall(r"(?<!:):([a-zA-Z_]\w*)", unquoted))
-        if names != WINDOW_PARAMETERS | {DOMAIN_PARAMETERS[domain]}:
+        if names != WINDOW_PARAMETERS | DOMAIN_PARAMETERS[domain]:
             raise TemplateError("template_bind_parameters_mismatch")
         return template, sql
 
@@ -97,6 +98,7 @@ class TemplateSelector:
         bind: dict[str, BindValue] = {"grain": params.grain, "period_start": start, "period_end": end}
         if domain == Domain.MARKETING:
             bind["channels"] = params.channels
+            bind["exclude_channels"] = params.exclude_channels
         else:
             bind["as_of_date"] = date.fromisoformat(str(self.manifest.parameters["as_of_date"]["default"]))
         return bind

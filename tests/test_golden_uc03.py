@@ -24,4 +24,5 @@ def test_manifest_handoff_matches_connectors_and_golden_sql():
         assert template["sql_file"] == cases["cases"][0]["queries"][domain]
         assert all(f":{param}" in sql for param in ("grain", "period_start", "period_end"))
     assert ":channels" in (ROOT / templates["marketing"]["sql_file"]).read_text(encoding="utf-8")
+    assert ":exclude_channels" in (ROOT / templates["marketing"]["sql_file"]).read_text(encoding="utf-8")
     assert ":as_of_date" in (ROOT / templates["sales"]["sql_file"]).read_text(encoding="utf-8")

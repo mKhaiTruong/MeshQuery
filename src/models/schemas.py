@@ -350,6 +350,7 @@ class PlanParams(BaseModel):
     compare_start: date | None = None
     compare_end: date | None = None
     channels: list[str] | None = None
+    exclude_channels: list[str] | None = None
     attribution: Literal["linear"]
     low_ratio: float | None = Field(default=None, gt=0, le=1)
     currency: str

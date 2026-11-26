@@ -1,11 +1,14 @@
 """Trace a UC03 KPI through the approved plan, raw results, and source refs."""
 
 import re
+from datetime import date
 from pathlib import Path
 
 import yaml
 
+from src.agents.query_registry import Domain
 from src.agents.template_selector import TemplateSelector
+from src.models.schemas import PlanParams
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from tests.test_services.test_report_builder import _mkt, _plan, _sales
 
@@ -19,7 +22,7 @@ def test_catalog_manifest_and_sql_share_the_same_source_contract():
     assert catalog["shared_dimensions"]["as_of_date"] == manifest.parameters["as_of_date"]["default"]
 
     expected = {
-        "marketing": ({"ad_spend", "attributed_revenue"}, {"grain", "period_start", "period_end", "channels"}),
+        "marketing": ({"ad_spend", "attributed_revenue"}, {"grain", "period_start", "period_end", "channels", "exclude_channels"}),
         "sales": ({"reconciled_revenue"}, {"grain", "period_start", "period_end", "as_of_date"}),
     }
     for template in manifest.templates:
@@ -31,6 +34,21 @@ def test_catalog_manifest_and_sql_share_the_same_source_contract():
         sql = (ROOT / template.sql_file).read_text(encoding="utf-8")
         assert set(re.findall(r":([a-z_]+)", sql)) == parameters
         assert all(re.search(rf"\b(?:FROM|JOIN)\s+{table}\b", sql, re.I) for table in template.tables)
+
+
+
+def test_marketing_bind_carries_exclude_channels_and_sales_does_not():
+    # "bỏ qua facebook" phải đi tới SQL dưới dạng :exclude_channels, không đổi thành channels=[facebook].
+    params = PlanParams(
+        period_start=date(2026, 10, 1), period_end=date(2026, 11, 1),
+        exclude_channels=["facebook"], attribution="linear", currency="VND",
+    )
+    selector = TemplateSelector()
+    marketing = selector.bind(Domain.MARKETING, params, params.period_start, params.period_end)
+    sales = selector.bind(Domain.SALES, params, params.period_start, params.period_end)
+    assert marketing["channels"] is None
+    assert marketing["exclude_channels"] == ["facebook"]
+    assert "exclude_channels" not in sales
 
 
 def test_uc03_lineage_keeps_query_period_and_source_values():
