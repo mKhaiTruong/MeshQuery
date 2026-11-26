@@ -28,7 +28,9 @@ và báo lỗi rõ cho người dùng không.
 - CI `lint-and-test` chạy mỗi PR; lần xanh gần nhất trên `develop`: `bb7476b` (runner self-hosted đôi khi kẹt hàng đợi
   → nhóm chạy lại toàn bộ test local trước khi merge).
 - Log: Railway Hobby giữ 7 ngày.
+- Health check: có endpoint `/health` + `HEALTHCHECK` trong `Dockerfile`, nhưng Railway không dùng `HEALTHCHECK` của Docker
+  và chưa cấu hình healthcheck riêng.
 
 **Kết luận:** Các lỗi có thể đoán trước (bấm trùng, revision cũ, LLM / DB lỗi, restart) đều trả mã lỗi rõ hoặc giữ nguyên
-dữ liệu, không để ticket ở trạng thái dở; mỗi cơ chế có test. Chưa có: chạy nhiều instance, retry tự động, health check,
+dữ liệu, không để ticket ở trạng thái dở; mỗi cơ chế có test. Chưa có: chạy nhiều instance, retry tự động, health check phía Railway,
 số liệu lỗi đo trên production (cần log sự kiện). Các giới hạn này phải giữ trong hồ sơ Gate 3.
