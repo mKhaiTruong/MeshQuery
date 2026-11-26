@@ -367,3 +367,34 @@ graph LR
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
 | P | Mốc cho phần v2.2 chưa nêu | ✅ **Đã chốt theo plan v2.2:** Writer + Number check ở **MVP3** (B10, B11) · Planner trả `needs_clarification` / `unsupported` từ **MVP1** (B01), luồng Manager trả lời clarification đầy đủ ở **MVP2** (A05, D07) · demo chạy Docker Compose local (D04), deploy Cloud Run ở **Final** (A15). "SQL Guard" trong v2.2 = Validator ở mục 2. |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |
+
+---
+
+## 10. Trạng thái triển khai được kiểm chứng ngày 26/11/2026
+
+Mục này cập nhật trạng thái **đã triển khai** của sơ đồ target phía trên, trên `develop` commit `bb7476b`. Phần mô tả mốc 22/11 ở đầu file là lịch sử; không dùng nó làm trạng thái nghiệm thu hiện tại. Branch `feat/number-check` đang tách riêng nên chưa tính vào trạng thái `develop` ở đây.
+
+```mermaid
+flowchart LR
+    Manager --> API[FastAPI Ticket API]
+    API --> Planner[Planner OpenAI + Selector]
+    Planner --> Gate1[Gate 1: Analyst duyệt plan]
+    Gate1 --> SQL[Executor: SQL mẫu chỉ đọc]
+    SQL --> MK[(Marketing PostgreSQL)]
+    SQL --> SL[(Sales PostgreSQL)]
+    MK --> R[Reconciliation DuckDB]
+    SL --> R
+    R --> Writer[Writer template + grounding]
+    Writer --> Gate2[Gate 2: Analyst duyệt draft]
+    Gate2 --> Published[PublishedReport cho Manager]
+```
+
+| Thành phần | Trạng thái trên commit này | Bằng chứng |
+|---|---|---|
+| Hai data product | Marketing và Sales là hai PostgreSQL có reader riêng; semantic contract và lineage ở [`catalog`](../catalog/marketing_contract.md), [`data lineage`](data_lineage_contract.md). | [`golden SQL local`](../eval/evidences/gate3_c_local/README.md): ba case PASS trên DB seed. |
+| Planner và SQL mẫu | Planner thật phân tích ticket, Selector chọn mẫu trong manifest. `exclude_channels` đã có trong SQL/contract sau PR #40; Planner hiểu câu N5 đầy đủ còn cần kiểm E2E riêng. | `src/agents/planner.py`, `src/agents/template_selector.py`, `catalog/template_manifest.yaml`. |
+| Duyệt và phân quyền | Gate 1 trước query, Gate 2 trước publish; RBAC dựa trên `X-User` demo. | `tests/test_api/test_ticket_gates.py`, [`Guardrails & Safety`](guardrails_safety_report.md). |
+| Đối soát và báo cáo | `ReconciliationEngine` ghép theo `period × campaign_id`, tính ROAS/cờ; Writer template sinh lời và grounding kiểm claim. Trên `develop` này `checks.number` UC03 vẫn `skipped`. | `src/services/reconciliation.py`, `src/services/report_generator.py`; PR Number Check riêng cần merge để đổi trạng thái. |
+| Performance | Mười lượt pipeline local với OpenAI và hai DB seed đã đo. | [`Cost & Performance local`](../eval/evidences/gate3_c_local/README.md). |
+
+**Chưa xác nhận ở production:** URL, độ trễ thực địa, xác thực production, validator `EXPLAIN` thật, lưu ticket bền vững. Các phần target trong mục 1–9 không được coi là đã hoàn thành chỉ vì có trên sơ đồ.

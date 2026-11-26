@@ -1,0 +1,273 @@
+{
+  "environment": "local",
+  "measured_at_utc_plus_7": "2026-11-26T22:29:08+07:00",
+  "scope": "real LLM Planner -> seeded PostgreSQL queries -> reconciliation -> deterministic report; excludes HTTP, UI and human Gate time",
+  "workload": {
+    "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+    "repetitions": 10
+  },
+  "cases": [
+    {
+      "ticket": 1,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 2668.762,
+        "query": 164.81,
+        "reconcile": 76.854,
+        "report": 6.343,
+        "total": 2916.833
+      },
+      "query_domains_ms": {
+        "marketing": 110,
+        "sales": 55
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 2,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1492.186,
+        "query": 8.513,
+        "reconcile": 51.101,
+        "report": 0.513,
+        "total": 1552.377
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 4
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 3,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1565.068,
+        "query": 10.491,
+        "reconcile": 62.632,
+        "report": 0.948,
+        "total": 1639.212
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 6
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 4,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1369.487,
+        "query": 8.514,
+        "reconcile": 48.287,
+        "report": 0.598,
+        "total": 1426.957
+      },
+      "query_domains_ms": {
+        "marketing": 4,
+        "sales": 4
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 5,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1396.713,
+        "query": 9.711,
+        "reconcile": 50.862,
+        "report": 0.747,
+        "total": 1458.1
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 5
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 6,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1482.526,
+        "query": 17.528,
+        "reconcile": 57.739,
+        "report": 0.668,
+        "total": 1558.53
+      },
+      "query_domains_ms": {
+        "marketing": 9,
+        "sales": 9
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 7,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1271.948,
+        "query": 8.537,
+        "reconcile": 54.798,
+        "report": 0.464,
+        "total": 1335.809
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 4
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 8,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1989.775,
+        "query": 10.017,
+        "reconcile": 68.943,
+        "report": 0.94,
+        "total": 2069.744
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 5
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 9,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1760.286,
+        "query": 10.56,
+        "reconcile": 49.67,
+        "report": 0.651,
+        "total": 1821.242
+      },
+      "query_domains_ms": {
+        "marketing": 6,
+        "sales": 5
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    },
+    {
+      "ticket": 10,
+      "status": "pass",
+      "latency_ms": {
+        "planner": 1618.261,
+        "query": 9.13,
+        "reconcile": 53.843,
+        "report": 0.746,
+        "total": 1682.053
+      },
+      "query_domains_ms": {
+        "marketing": 5,
+        "sales": 4
+      },
+      "tokens": {
+        "input": 1533,
+        "output": 69,
+        "total": 1602
+      },
+      "models": [
+        "gpt-4o-mini-2024-07-18"
+      ],
+      "rows": 4,
+      "flagged": 1
+    }
+  ],
+  "median_ms": {
+    "planner": 1528.627,
+    "query": 9.864,
+    "reconcile": 54.3205,
+    "report": 0.7070000000000001,
+    "total": 1598.871
+  },
+  "tokens_total": {
+    "input": 15330,
+    "output": 690,
+    "total": 16020
+  }
+}
