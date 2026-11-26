@@ -25,6 +25,22 @@ class MetricDefinition:
 
 DOMAIN_REGISTRY = frozenset(Domain)
 INTENT_REGISTRY = frozenset(PlannerIntent)
+# Canonical channel IDs in the MVP2 Marketing seed. The data product's
+# channel column is open text, so this is the demo's exclusion scope.
+EXCLUSION_CHANNELS = frozenset({"facebook", "google", "tiktok", "email"})
+
+
+def normalize_channels(channels: list[str] | None) -> list[str] | None:
+    normalized = {}
+    for raw in channels or []:
+        channel = raw.strip()
+        if not channel:
+            raise ValueError("empty_channel")
+        key = channel.casefold()
+        normalized.setdefault(key, key if key in EXCLUSION_CHANNELS else channel)
+    return list(normalized.values()) or None
+
+
 METRIC_REGISTRY = MappingProxyType(
     {
         "ad_spend": MetricDefinition(frozenset({Domain.MARKETING})),

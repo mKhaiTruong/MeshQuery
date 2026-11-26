@@ -15,7 +15,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import DOMAIN_REGISTRY, INTENT_REGISTRY, METRIC_REGISTRY, Domain, PlannerIntent
+from src.agents.query_registry import (
+    DOMAIN_REGISTRY,
+    EXCLUSION_CHANNELS,
+    INTENT_REGISTRY,
+    METRIC_REGISTRY,
+    Domain,
+    PlannerIntent,
+    normalize_channels,
+)
 from src.models.schemas import PlannerStatus
 from src.services.llm import get_llm, llm_budget
 
@@ -46,6 +54,13 @@ _RATIO_TOKEN = re.compile(
     r"\s*(?:thấp\s+hơn|dưới|bằng|là|[:=<])?\s*(\d+(?:[.,]\d+)?)\s*(%)?",
     re.IGNORECASE,
 )
+_KNOWN_CHANNEL = r"\b(?:" + "|".join(sorted(EXCLUSION_CHANNELS)) + r")\b"
+_EXPLICIT_EXCLUSION = re.compile(
+    r"\b(?:ngoại\s+trừ|không\s+tính|bỏ(?:\s+qua)?|loại\s+trừ|trừ|excluding)"
+    rf"\s+(?:các\s+)?(?:kênh\s+)?({_KNOWN_CHANNEL}"
+    rf"(?:\s*(?:,|\bvà\b|\band\b)\s*{_KNOWN_CHANNEL})*)",
+    re.IGNORECASE,
+)
 
 
 class PlannerTicket(BaseModel):
@@ -65,6 +80,7 @@ class AnalysisFilters(BaseModel):
     compare_start: date | None = None
     compare_end: date | None = None
     channels: list[str] | None = Field(default=None, min_length=1)
+    exclude_channels: list[str] | None = None
     low_ratio: float | None = Field(default=None, gt=0, le=1)
 
     @model_validator(mode="after")
@@ -86,6 +102,18 @@ class PlannerAnalysis(BaseModel):
     metrics: list[str] = Field(default_factory=list)
     filters: AnalysisFilters | None = None
     suggestions: list[str] = Field(default_factory=list)
+
+
+def channel_filter_issue(channels: list[str] | None, excluded: list[str] | None) -> PlannerAnalysis | None:
+    excluded_keys = set(excluded or [])
+    if excluded_keys - EXCLUSION_CHANNELS:
+        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    if {channel.casefold() for channel in channels or []} & excluded_keys:
+        return PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION,
+            suggestions=["Xác nhận kênh nào cần lấy và kênh nào cần loại trừ. Hai danh sách phải tách biệt."],
+        )
+    return None
 
 
 @dataclass(frozen=True)
@@ -295,10 +323,14 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
         raise ValueError("unexpected_suggestions")
 
     filters = result.filters or AnalysisFilters()
-    if filters.channels and any(
-        not channel.strip() or channel.casefold() not in ticket.question.casefold() for channel in filters.channels
-    ):
-        raise ValueError("unmentioned_channel")
+    channels = normalize_channels(filters.channels)
+    excluded = normalize_channels(filters.exclude_channels)
+    for channel in [*(channels or []), *(excluded or [])]:
+        if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
+            raise ValueError("unmentioned_channel")
+    channel_issue = channel_filter_issue(channels, excluded)
+    if channel_issue:
+        return channel_issue
     if filters.low_ratio is not None and result.intent != PlannerIntent.ROAS_GAP:
         raise ValueError("low_ratio_requires_uc03")
     comparing = result.intent == PlannerIntent.COMPARE_PERIOD
@@ -317,6 +349,16 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     )
     if result.status != PlannerStatus.READY and not recover_period:
         return result
+    explicitly_excluded = {
+        channel
+        for clause in _EXPLICIT_EXCLUSION.findall(ticket.question.casefold())
+        for channel in re.findall(_KNOWN_CHANNEL, clause)
+    }
+    if explicitly_excluded - set(excluded or []):
+        return PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION,
+            suggestions=["Xác nhận danh sách kênh cần loại trừ khỏi phân tích."],
+        )
     if result.intent is None or not result.metrics:
         raise ValueError("ready_requires_intent_and_metrics")
 
@@ -363,7 +405,8 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
         period_end=period_end,
         compare_start=compare_start,
         compare_end=compare_end,
-        channels=filters.channels,
+        channels=channels,
+        exclude_channels=excluded,
         low_ratio=low_ratio,
     )
     return result.model_copy(

@@ -145,6 +145,29 @@ def test_uc03_flow_over_http(api, connector):
     assert (manager["plan"], manager["draft_report"]) == (None, None)
 
 
+def test_excluded_channel_reaches_connector_only_after_gate1(api, connector):
+    analysis = {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": ["marketing", "sales"],
+        "metrics": ["reported_roas", "reconciled_roas"],
+        "filters": {"exclude_channels": ["Facebook"]},
+    }
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(
+        lambda _: AIMessage(content=json.dumps(analysis))
+    )
+    ticket_id = _create(api, {"question": QUESTION + " Không tính Facebook."})
+    plan = api.get(_url(ticket_id, "/plan"), headers=ANALYST).json()
+    assert plan["params"]["exclude_channels"] == ["facebook"]
+    assert connector.calls == []
+
+    response = _approve_gate1(api, ticket_id)
+    assert response["ticket"]["status"] == "awaiting_report_review"
+    binds = dict(connector.calls)
+    assert binds["marketing"]["exclude_channels"] == ["facebook"]
+    assert "exclude_channels" not in binds["sales"]
+
+
 def test_invalid_uc03_grain_cannot_reach_gate2(api, connector, monkeypatch):
     def wrong_period(domain, sql, params=None, max_rows=None):
         result = run_query(domain, sql, params=params, max_rows=max_rows)

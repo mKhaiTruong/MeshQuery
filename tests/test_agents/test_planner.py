@@ -48,6 +48,35 @@ async def test_valid_json_hands_analysis_to_selector(ticket, ready, monkeypatch)
     factory.return_value.bind.assert_called_once_with(response_format={"type": "json_object"})
 
 
+@pytest.mark.parametrize(
+    ("phrase", "included", "excluded", "status", "expected"),
+    [
+        ("tất cả các kênh", None, None, "ready", None),
+        ("chỉ Facebook", ["Facebook"], None, "ready", None),
+        ("ngoại trừ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("không tính Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("bỏ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("tất cả các kênh trừ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("excluding Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("loại trừ Facebook và TikTok", None, ["Facebook", "TikTok"], "ready", ["facebook", "tiktok"]),
+        ("loại trừ Facebook", None, ["Facebook", "facebook"], "ready", ["facebook"]),
+        ("chỉ Facebook và TikTok, trừ Google", ["Facebook", "TikTok"], ["Google"], "ready", ["google"]),
+        ("chỉ Facebook nhưng trừ Facebook", ["Facebook"], ["facebook"], "needs_clarification", None),
+        ("loại trừ MySpace", None, ["MySpace"], "unsupported", None),
+        ("bỏ Facebook", ["Facebook"], None, "needs_clarification", None),
+        ("loại trừ Facebook và TikTok", None, ["Facebook"], "needs_clarification", None),
+    ],
+)
+async def test_channel_scope(ticket, ready, phrase, included, excluded, status, expected):
+    ticket.question += f" Phạm vi kênh: {phrase}."
+    ready["filters"].update(channels=included, exclude_channels=excluded)
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.status == status
+    if status == "ready":
+        assert run.analysis.filters.exclude_channels == expected
+        assert run.analysis.filters.channels == ([c.lower() for c in included] if included else None)
+
+
 async def test_malformed_json_is_retried_with_normalized_error(ticket, ready):
     client = provider("malformed private response", ready)
     run = await analyze_ticket(ticket, llm=client)

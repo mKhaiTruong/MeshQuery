@@ -6,7 +6,7 @@ from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
@@ -19,17 +19,32 @@ from src.agents.planner import (
     _explicit_low_ratio,
     _run_classifier,
     _ticket_periods,
+    channel_filter_issue,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
+from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
+
+
+class _ExclusionChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    action: Literal["add", "remove", "replace", "clear"]
+    channels: list[str] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def check_channels(self):
+        if (self.action == "clear") != (self.channels is None):
+            raise ValueError("invalid_exclusion_change")
+        return self
 
 
 class _RevisionChanges(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     channels: list[str] | None = Field(default=None, min_length=1)
+    exclude_channels: _ExclusionChange | None = None
     period: str | None = None
     compare_period: str | None = None
     metric: str | None = None
@@ -80,6 +95,25 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     filters = baseline.filters.model_dump()
     if changes.channels is not None:
         filters["channels"] = changes.channels
+    exclusion = changes.exclude_channels
+    if exclusion is not None:
+        requested = normalize_channels(exclusion.channels) or []
+        for channel in requested:
+            if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", feedback.casefold()):
+                raise ValueError("ungrounded_revision_value")
+        current = normalize_channels(filters["exclude_channels"]) or []
+        if exclusion.action == "add":
+            excluded = normalize_channels(current + requested)
+        elif exclusion.action == "remove":
+            removed = {channel.casefold() for channel in requested}
+            excluded = [channel for channel in current if channel.casefold() not in removed]
+        else:
+            excluded = requested
+        if issue := channel_filter_issue(None, requested):
+            return issue
+        filters["exclude_channels"] = excluded or None
+    if issue := channel_filter_issue(normalize_channels(filters["channels"]), filters["exclude_channels"]):
+        return issue
     for value, prefix in ((changes.period, "period"), (changes.compare_period, "compare")):
         if value is None:
             continue
