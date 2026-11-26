@@ -6,7 +6,7 @@ gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động 
 
 Phần Ticket flow (docs/api_contract.md mục 2–5): route chỉ lo auth (X-Role / X-User + chặn
 role của từng endpoint) và map lỗi service → HTTP code; chuyển trạng thái nằm ở
-`src/services/ticket_service.py`. Store vẫn là dict trong RAM (restart server là mất).
+`src/services/ticket_service.py`. Store là `InMemoryTicketRepository` (RAM, restart server là mất).
 """
 
 import asyncio
@@ -46,13 +46,13 @@ from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudget
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
 from src.services.ticket_service import (
+    InMemoryTicketRepository,
     InvalidTicketRequestError,
     LlmPlanner,
     LlmReportReviser,
     RevisionRefusedError,
     TicketConflictError,
     TicketNotFoundError,
-    TicketRecord,
     TicketService,
     TicketServiceError,
 )
@@ -136,8 +136,8 @@ MOCK_USERS: dict[str, MockUser] = {
     "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
 }
 
-# Store tạm trong RAM: ticket_id → TicketRecord. Restart server là mất.
-_TICKETS: dict[str, TicketRecord] = {}
+# Repository tạm trong RAM: ticket_id → TicketRecord. Restart server là mất.
+_TICKETS = InMemoryTicketRepository()
 # Khóa theo ticket sống cùng store (service tạo mới mỗi request, xem TicketService.locks).
 _TICKET_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 

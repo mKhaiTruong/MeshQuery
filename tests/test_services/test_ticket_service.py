@@ -28,6 +28,7 @@ from src.services.report_generator import InvalidEvidenceError
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
     REPORT_REVISE_SUGGESTIONS,
+    InMemoryTicketRepository,
     InvalidTicketRequestError,
     PlanRevisionError,
     ReportRevisionError,
@@ -182,7 +183,7 @@ def regenerated(summary="Lời trình bày lại"):
 
 def _service(*outcomes, report_builder=None, reviser=None):
     return TicketService(
-        {}, FakePlanner(*outcomes), report_builder=report_builder or RawReportBuilder(lambda: "rp_1"),
+        InMemoryTicketRepository(), FakePlanner(*outcomes), report_builder=report_builder or RawReportBuilder(lambda: "rp_1"),
         report_reviser=reviser or FakeReviser(), now=_clock(),
     )
 
