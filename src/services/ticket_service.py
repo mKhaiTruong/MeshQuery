@@ -302,6 +302,42 @@ class TicketRecord:
     plan_history: list[QueryPlan] = field(default_factory=list)
 
 
+class TicketRepository(Protocol):
+    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 3 method này.
+
+    Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
+    → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
+    """
+
+    def get(self, ticket_id: str) -> TicketRecord | None:
+        """Trả record theo `ticket_id`, `None` nếu không có."""
+        ...
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả mọi record, ticket tạo sau đứng trước."""
+        ...
+
+    def save(self, record: TicketRecord) -> None:
+        """Ghi record (tạo mới hoặc ghi đè theo `ticket.ticket_id`)."""
+        ...
+
+
+class InMemoryTicketRepository(dict[str, TicketRecord]):
+    """Repository trong RAM (restart server là mất), dùng cho demo và test.
+
+    Kế thừa `dict` (`get` có sẵn) để test cũ vẫn đọc / xóa store như dict. Ghi đè key cũ
+    giữ nguyên vị trí chèn ban đầu → thứ tự "mới tạo trước" không đổi sau mỗi lần `save`.
+    """
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả record theo thứ tự chèn ngược (không theo `created_at`, xem `TicketService.list_tickets`)."""
+        return list(reversed(self.values()))
+
+    def save(self, record: TicketRecord) -> None:
+        """Ghi record theo `ticket.ticket_id`."""
+        self[record.ticket.ticket_id] = record
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -330,7 +366,7 @@ class TicketService:
     Pattern: service layer + dependency injection (Planner / ReportBuilder là Protocol).
 
     Args:
-        store: Dict `ticket_id → TicketRecord` (RAM; giữ thứ tự chèn để list mới nhất trước).
+        store: `TicketRepository` (vd `InMemoryTicketRepository()`); mọi đường ghi đi qua `store.save`.
         planner: Planner thật hoặc giả.
         report_builder: `None` dùng writer UC03 với engine C và giữ builder C cho các plan khác.
         report_reviser: Tạo lại draft ở Gate 2 revise; `None` = `LlmReportReviser()` (provider thật).
@@ -341,7 +377,7 @@ class TicketService:
 
     def __init__(
         self,
-        store: dict[str, TicketRecord],
+        store: TicketRepository,
         planner: Planner,
         *,
         report_builder: ReportBuilder | None = None,
@@ -397,7 +433,7 @@ class TicketService:
         """
         return [
             record
-            for record in reversed(self.store.values())
+            for record in self.store.list_newest_first()
             if (viewer.role == "analyst" or record.ticket.created_by == viewer.user_id)
             and (status is None or record.ticket.status == status)
         ]
@@ -442,7 +478,7 @@ class TicketService:
         )
         record = TicketRecord(ticket=ticket)
         self._apply_plan(record, built, now)
-        self.store[ticket.ticket_id] = record
+        self.store.save(record)
         logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, viewer.user_id, record.ticket.status)
         return record
 
@@ -470,6 +506,7 @@ class TicketService:
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
+            self.store.save(record)
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
 
@@ -509,9 +546,11 @@ class TicketService:
 
             if decision.action == "revise":
                 await self._revise(record, plan, decision.feedback or "")
+                self.store.save(record)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
+                self.store.save(record)
                 return record
 
             if status == "failed":
@@ -523,6 +562,7 @@ class TicketService:
             # execute_plan gọi DB đồng bộ → chạy ở thread riêng để không chặn event loop.
             results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
             self._apply_results(record, plan, results, viewer)
+            self.store.save(record)
             return record
 
     # ----- Gate 2 -----
@@ -558,9 +598,11 @@ class TicketService:
 
             if decision.action == "revise":
                 await self._revise_report(record, plan, draft, decision.feedback or "")
+                self.store.save(record)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
+                self.store.save(record)
                 return record
 
             summary = decision.edited_summary or draft.summary_text
@@ -579,6 +621,7 @@ class TicketService:
                 published_at=now,
             )
             record.ticket = _with(record.ticket, status="published", updated_at=now)
+            self.store.save(record)
             logger.info("ticket published id=%s report=%s by=%s", ticket_id, draft.report_id, viewer.user_id)
             return record
 

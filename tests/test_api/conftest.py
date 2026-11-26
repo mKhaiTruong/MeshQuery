@@ -51,6 +51,14 @@ def api():
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _ram_ticket_store():
+    """Test API luôn dùng store RAM `routes._TICKETS`, kể cả khi `.env` có TICKET_DB_URL (không ghi DB thật)."""
+    app.dependency_overrides[routes.get_ticket_repository] = lambda: routes._TICKETS
+    yield
+    app.dependency_overrides.pop(routes.get_ticket_repository, None)
+
+
 @pytest.fixture
 def real_llm_env():
     """Đi đường LLM thật (get_planner_llm → None) với Settings sạch + connector giả."""

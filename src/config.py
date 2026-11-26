@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     sales_db_reader_password: str = ""
     db_query_timeout_seconds: int = Field(default=10, ge=1, le=300)
     db_max_rows: int = Field(default=1000, ge=1, le=10000)
+    # Ticket store: rỗng = RAM (restart / redeploy là mất); có = Postgres (bảng `tickets`, JSONB),
+    # vd postgresql://user:pass@host:5432/app. Postgres tự host, không dùng Supabase.
+    ticket_db_url: str = ""
 
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"

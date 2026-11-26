@@ -15,7 +15,7 @@ from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
 from src.agents.query_registry import Domain
 from src.models.schemas import PlanDecision, TicketCreate
 from src.services.db_connectors import ConnectorRegistry
-from src.services.ticket_service import LlmPlanner, TicketConflictError, TicketService
+from src.services.ticket_service import InMemoryTicketRepository, LlmPlanner, TicketConflictError, TicketService
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = yaml.safe_load((ROOT / "golden/b04_uc03_evaluation_cases.yaml").read_text(encoding="utf-8"))["cases"]
@@ -248,7 +248,7 @@ async def test_gate1(case):
     validator = Mock(spec=QueryValidator)
     validator.estimate_rows.side_effect = lambda domain, sql, params: fixture["explain_estimates"][domain]
     planner = LlmPlanner(_provider(uc03), validator=validator, max_rows_scanned=fixture["max_rows_scanned"])
-    service = TicketService({}, planner)
+    service = TicketService(InMemoryTicketRepository(), planner)
     manager = SimpleNamespace(user_id="mgr_b04", role="manager", domains=frozenset())
     analyst = SimpleNamespace(user_id="ana_b04", role="analyst", domains=frozenset(Domain))
     connector = Mock(spec=ConnectorRegistry)
