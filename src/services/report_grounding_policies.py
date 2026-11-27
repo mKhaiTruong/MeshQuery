@@ -7,9 +7,11 @@ from src.services.report_grounding import GroundingResult
 from src.services.report_regeneration import _EMPTY_SUMMARY
 
 
-def validate_summary(summary: str, evidence: EvidenceBundle, plan: QueryPlan | None) -> GroundingResult:
+def validate_summary(
+    summary: str, evidence: EvidenceBundle, plan: QueryPlan | None, *, require_all_periods: bool = False
+) -> GroundingResult:
     if report_grounding_uc03.applies(evidence, plan):
-        return report_grounding_uc03.validate_uc03_summary(summary, evidence, plan)
+        return report_grounding_uc03.validate_uc03_summary(summary, evidence, plan, require_all_periods=require_all_periods)
     if not evidence.rows and not evidence.thresholds:
         if summary == _EMPTY_SUMMARY:
             return GroundingResult(True)
