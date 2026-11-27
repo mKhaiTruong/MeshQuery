@@ -5,6 +5,7 @@
 import { engine, pickScenario } from "../lib/mock/engine";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser } from "../lib/contract";
+import { channelScope } from "../lib/ticket-selectors";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const all: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
@@ -145,6 +146,13 @@ const rlr = body(() => engine.planDecision(all, ok2.ticket.ticket_id, { action: 
 ok(rlr?.isRateLimited && engine.getPlan(all, ok2.ticket.ticket_id).revision === 1, "mock: hết lượt → revise 429, plan giữ nguyên");
 ok(status(() => engine.planDecision(all, ok2.ticket.ticket_id, { action: "approve", revision: 1 })) === 200, "mock: hết lượt vẫn approve được (không gọi LLM)");
 engine.devToggleRateLimited();
+
+// Phạm vi kênh (PR #40 exclude_channels)
+ok(channelScope({ channels: null }) === "Tất cả", "kênh: null → Tất cả");
+ok(channelScope({ channels: ["tiktok"] }) === "tiktok", "kênh: chỉ tiktok");
+ok(channelScope({ channels: null, exclude_channels: ["facebook"] }) === "Tất cả, trừ facebook", "kênh: bỏ qua facebook → Tất cả, trừ facebook");
+ok(channelScope({ channels: ["google", "tiktok"], exclude_channels: ["tiktok"] }) === "google, tiktok, trừ tiktok", "kênh: channels + exclude hiện cả hai");
+ok(channelScope({ channels: null, exclude_channels: [] }) === "Tất cả", "kênh: exclude rỗng → Tất cả");
 
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");
 process.exit(fails ? 1 : 0);

@@ -139,6 +139,9 @@ export interface PlanParams {
   compare_start?: string; // chỉ khi có compare_period
   compare_end?: string;
   channels?: string[] | null; // null = mọi kênh
+  // PR #40: kênh lấy = `channels` (null = mọi kênh) TRỪ `exclude_channels`. null = không loại kênh nào.
+  // Vd "bỏ qua facebook" → channels: null, exclude_channels: ["facebook"].
+  exclude_channels?: string[] | null;
   attribution: "linear";
   low_ratio?: number; // (0, 1], chỉ khi có flag_roas_gap; mặc định 0.7
   currency: string; // "VND"
