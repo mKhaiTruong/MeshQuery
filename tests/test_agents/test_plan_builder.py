@@ -101,6 +101,12 @@ def test_compare_period_reuses_template_per_domain_and_week(validator, metric, d
         ),
     )
     result = build_query_plan(analysis, validator=validator, max_rows_scanned=100, revision=2)
+    if len(domains) == 1:
+        assert result.plan is None and result.bindings == {}
+        assert result.proposal.capability == PlannerIntent.COMPARE_PERIOD
+        assert [window.period for window in result.proposal.windows] == ["2026-W01", "2025-W52"]
+        assert not validator.mock_calls
+        return
     assert result.plan.revision == 2
     assert set(result.bindings) == query_ids
     assert len(result.plan.queries) == len(query_ids)

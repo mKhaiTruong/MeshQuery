@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
@@ -23,7 +24,7 @@ from src.agents.planner import (
     channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
+from src.agents.query_registry import METRIC_REGISTRY, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
 
@@ -155,8 +156,11 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
             raise ValueError("ungrounded_revision_value")
     if changes.channels and len({channel.casefold() for channel in changes.channels}) != len(changes.channels):
         raise ValueError("duplicate_revision_channels")
-    if (comparing and changes.low_ratio is not None) or (
-        not comparing and (changes.metric is not None or changes.compare_period is not None)
+    capability = CAPABILITY_REGISTRY[baseline.intent]
+    if (
+        (not capability.allows_low_ratio and changes.low_ratio is not None)
+        or (not comparing and changes.compare_period is not None)
+        or (capability.required_metrics and changes.metric is not None)
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
@@ -247,10 +251,9 @@ async def revise_query_plan(
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
     operations = {op.op: op for op in current_plan.operations}
-    comparing = OperationType.COMPARE_PERIOD in operations
-    flagging = OperationType.FLAG_ROAS_GAP in operations
+    intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (
-        comparing == flagging
+        len(intents) != 1
         or current_plan.params.currency != "VND"
         or any(query.kind != QueryKind.TEMPLATE for query in current_plan.queries)
     ):
@@ -258,6 +261,8 @@ async def revise_query_plan(
     elif not feedback.strip():
         analysis = _clarification()
     else:
+        intent = intents[0]
+        comparing = CAPABILITY_REGISTRY[intent].periods == 2
         guardrails.log_injection_markers(feedback, source="plan_revision")  # chỉ log, không chặn
         if comparing:
             metrics = operations[OperationType.COMPARE_PERIOD].args.get("metrics")
@@ -269,13 +274,13 @@ async def revise_query_plan(
             ):
                 raise PlanBuildError("invalid_plan_metrics")
         else:
-            metrics = ["reported_roas", "reconciled_roas"]
+            metrics = [metric for metric in METRIC_REGISTRY if metric in ROAS_METRICS]
         filters = AnalysisFilters.model_validate(
             current_plan.params.model_dump(include=set(AnalysisFilters.model_fields))
         )
         baseline = PlannerAnalysis(
             status=PlannerStatus.READY,
-            intent=PlannerIntent.COMPARE_PERIOD if comparing else PlannerIntent.ROAS_GAP,
+            intent=intent,
             domains=current_plan.domains,
             metrics=metrics,
             filters=filters,

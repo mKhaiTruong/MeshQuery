@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -41,6 +42,7 @@ class KnowledgeDocument(KnowledgeModel):
     approval_status: Literal["pending_review", "approved"]
     access_scope: Literal["manager_analyst", "analyst_only"]
     capabilities: tuple[PlannerIntent, ...] = ()
+    integration_status: Literal["runtime_supported", "integration_pending", "domain_dependent"] | None = None
 
     @model_validator(mode="after")
     def check_references(self) -> Self:
@@ -59,8 +61,16 @@ class KnowledgeDocument(KnowledgeModel):
             raise ValueError("Metric documents require one registered metric and its exact domains")
         if bool(self.capabilities) != (self.category == "capability_policy"):
             raise ValueError("Only capability policies declare capability IDs, and each must declare at least one")
+        if not set(self.capabilities).issubset(CAPABILITY_REGISTRY):
+            raise ValueError("Capability IDs must be registered for execution")
         if not set(self.capabilities).issubset(self.related_intents):
             raise ValueError("Capability IDs must also be listed in related_intents")
+        if self.integration_status == "runtime_supported" and (
+            not self.related_intents
+            or any(CAPABILITY_REGISTRY[intent].availability(set(self.domains)) != "runtime_supported"
+                   for intent in self.related_intents)
+        ):
+            raise ValueError("Knowledge cannot mark an unavailable capability as runtime supported")
         alias_keys = {" ".join(alias.text.casefold().split()) for alias in self.aliases}
         if len(alias_keys) != len(self.aliases):
             raise ValueError("Duplicate aliases")

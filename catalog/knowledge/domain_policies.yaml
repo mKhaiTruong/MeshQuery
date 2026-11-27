@@ -1,6 +1,28 @@
 schema_version: 1
 bundle_version: 1
 documents:
+  - document_id: policy.query_metric
+    title: "Phạm vi truy vấn một metric"
+    content: >-
+      Chỉ truy vấn một metric trong một bucket tháng hoặc tuần. Phạm vi campaign trả giá trị
+      từng chiến dịch; phạm vi total chỉ tổng hợp trên tập thuộc nguồn và bộ lọc của plan.
+      Sales-only không có lọc kênh. Tổng doanh thu Sales trên các đơn chưa phân bổ,
+      xếp hạng, lọc giá trị và xu hướng nhiều kỳ chưa thuộc capability này.
+    category: "capability_policy"
+    domains: ["marketing","sales"]
+    related_intents: ["query_metric"]
+    related_metrics: []
+    aliases: []
+    capabilities: ["query_metric"]
+    source_refs:
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
+      - {"path":"src/agents/plan_builder.py","locator":"SQL mẫu Sales chưa hỗ trợ"}
+      - {"path":"src/agents/capability_proposal.py","locator":"integration_pending"}
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
   - document_id: domain.marketing
     title: "Data product Marketing"
     content: >-
@@ -79,17 +101,17 @@ documents:
   - document_id: policy.template_scope
     title: "Ranh giới SQL và duyệt"
     content: >-
-      Luồng ticket đưa hai intent đã đăng ký vào builder template. Truy vấn ghi và sinh SQL tùy ý nằm ngoài capability. Hai Analyst Approval Gate quyết định việc đọc dữ liệu bằng plan đã duyệt và công bố báo cáo. Nội dung Knowledge Base là metadata tham khảo, không cấp quyền domain và không duyệt plan hoặc báo cáo.
+      Luồng ticket chỉ chuyển capability có runtime phù hợp vào builder template. Capability còn chờ A/C/D dừng ở proposal nội bộ. Truy vấn ghi và sinh SQL tùy ý nằm ngoài capability. Hai Analyst Approval Gate quyết định việc đọc dữ liệu và công bố báo cáo. Knowledge Base không cấp quyền domain.
     category: "capability_policy"
     domains: ["marketing","sales"]
-    related_intents: ["UC03","compare_period"]
+    related_intents: ["UC03","compare_period","query_metric","rank_metric","filter_metric","trend_analysis"]
     related_metrics: []
     aliases: []
     owner: "marketing_and_sales_business_owners_pending_assignment"
-    version: 1
+    version: 2
     approval_status: "pending_review"
     access_scope: "analyst_only"
-    capabilities: ["UC03","compare_period"]
+    capabilities: ["UC03","compare_period","query_metric","rank_metric","filter_metric","trend_analysis"]
     source_refs:
       - {"path":"src/agents/plan_builder.py","locator":"invalid_plan_intent"}
       - {"path":"prompts/planner.md","locator":"yêu cầu ghi dữ liệu"}

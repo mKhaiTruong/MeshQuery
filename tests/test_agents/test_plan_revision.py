@@ -25,8 +25,8 @@ def initial_plan(guard, *, comparing=False):
     analysis = PlannerAnalysis(
         status=PlannerStatus.READY,
         intent=PlannerIntent.COMPARE_PERIOD if comparing else PlannerIntent.ROAS_GAP,
-        domains=[Domain.MARKETING] if comparing else [Domain.MARKETING, Domain.SALES],
-        metrics=["reported_roas"] if comparing else ["reported_roas", "reconciled_roas"],
+        domains=[Domain.MARKETING, Domain.SALES],
+        metrics=["reconciled_roas"] if comparing else ["reported_roas", "reconciled_roas"],
         filters=AnalysisFilters(
             period_start=date(2026, 10, 1),
             period_end=date(2026, 11, 1),
@@ -240,7 +240,7 @@ async def test_invalid_llm_output_is_retried_then_raised(guard, content):
     assert not guard.mock_calls
 
 
-async def test_compare_metric_and_base_period_can_change_together(guard):
+async def test_compare_revision_to_single_domain_returns_proposal_without_approval(guard):
     plan = initial_plan(guard, comparing=True)
     built = await revise(
         guard,
@@ -248,10 +248,12 @@ async def test_compare_metric_and_base_period_can_change_together(guard):
         "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08",
         classifier(metric="ad_spend", compare_period="2026-08"),
     )
-    assert built.plan.metrics == ["ad_spend"]
-    assert built.plan.params.period_start == plan.params.period_start
-    assert built.plan.params.compare_start == date(2026, 8, 1)
-    assert built.plan.params.channels == ["Meta"]
+    assert built.plan is None and built.bindings == {}
+    assert built.proposal.metric == "ad_spend"
+    assert built.proposal.windows[0].start == plan.params.period_start
+    assert built.proposal.windows[1].start == date(2026, 8, 1)
+    assert built.proposal.channels == ("Meta",)
+    assert not guard.mock_calls
 
 
 async def test_uc03_low_ratio_can_change(guard):

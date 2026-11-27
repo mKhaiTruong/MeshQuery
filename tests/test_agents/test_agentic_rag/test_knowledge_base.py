@@ -5,7 +5,8 @@ import yaml
 
 from src.agents.agentic_rag import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.knowledge_base import REPOSITORY_ROOT
-from src.agents.query_registry import DOMAIN_REGISTRY, INTENT_REGISTRY, METRIC_REGISTRY, Domain
+from src.agents.capability_registry import CAPABILITY_REGISTRY
+from src.agents.query_registry import DOMAIN_REGISTRY, METRIC_REGISTRY, Domain
 
 
 @pytest.fixture
@@ -42,10 +43,11 @@ def test_repository_bundle_covers_registered_knowledge():
         METRIC_REGISTRY
     )
     assert {domain for doc in kb.documents if doc.category == "domain_metadata" for domain in doc.domains} == DOMAIN_REGISTRY
-    assert {intent for doc in kb.documents if doc.category == "use_case" for intent in doc.related_intents} == INTENT_REGISTRY
-    assert {intent for doc in kb.documents for intent in doc.capabilities} == INTENT_REGISTRY
+    supported = set(CAPABILITY_REGISTRY)
+    assert {intent for doc in kb.documents if doc.category == "use_case" for intent in doc.related_intents} == supported
+    assert {intent for doc in kb.documents for intent in doc.capabilities} == supported
     assert {intent for doc in kb.documents if doc.category == "question_example" for intent in doc.related_intents} == (
-        INTENT_REGISTRY
+        supported
     )
     assert all(doc.approval_status == "pending_review" for doc in kb.documents)
     assert kb.documents_for_indexing(role="analyst", allowed_domains=DOMAIN_REGISTRY) == ()

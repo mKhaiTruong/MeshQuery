@@ -1,11 +1,85 @@
 schema_version: 1
 bundle_version: 1
 documents:
+  - document_id: use_case.trend_analysis
+    title: "Chuỗi metric theo nhiều kỳ"
+    content: >-
+      B phân tích danh sách từ 3 đến 12 bucket đầy đủ và liên tiếp, đồng nhất grain. Hành vi kỳ thiếu và chi phí toàn plan cần C và A xác nhận.
+    category: "use_case"
+    domains: ["marketing"]
+    related_intents: ["trend_analysis"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def trend_windows"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: use_case.filter_metric
+    title: "Lọc chiến dịch theo metric"
+    content: >-
+      B phân tích một ngưỡng, toán tử và đơn vị trên giá trị đã tổng hợp theo chiến dịch. Bộ lọc trên từng đơn nằm ngoài phạm vi.
+    category: "use_case"
+    domains: ["marketing"]
+    related_intents: ["filter_metric"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_threshold"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: use_case.rank_metric
+    title: "Xếp hạng theo metric"
+    content: >-
+      B phân tích một metric và một kỳ, với số lượng từ 1 đến 100 và chiều tăng hoặc giảm. Quy tắc đồng hạng và tập đầy đủ cần C xác nhận trước thực thi.
+    category: "use_case"
+    domains: ["marketing"]
+    related_intents: ["rank_metric"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_ranking"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: use_case.query_metric
+    title: "Truy vấn một metric trong một kỳ"
+    content: >-
+      B phân tích một metric đã đăng ký theo từng chiến dịch hoặc theo phạm vi tổng hợp.
+      Marketing dùng tập đã lọc theo plan. Sales dùng doanh thu của đơn hoàn tất đã phân bổ theo chiến dịch.
+      Reconciled ROAS giữ tập Marketing và đối soát Sales. Tổng ROAS là tỷ lệ giữa tổng tử số và tổng chi phí
+      trên tập tương ứng. Kỳ rỗng hoặc tổng chi phí bằng 0 cho tỷ lệ null.
+      Cụm đứng riêng “doanh thu” hoặc “ROAS” cần xác nhận loại metric.
+    category: "use_case"
+    domains: ["marketing","sales"]
+    related_intents: ["query_metric"]
+    related_metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reported_roas","reconciled_roas"]
+    aliases: [{"text":"truy vấn chỉ số trong một kỳ","ambiguous":false}]
+    source_refs:
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
+      - {"path":"src/services/metric_report.py","locator":"class MetricReportInput"}
+      - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"JOIN order_attribution"}
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
   - document_id: use_case.uc03
     title: "UC03 — Chênh lệch hai loại ROAS"
     content: >-
       Tìm chiến dịch có ROAS báo cáo cao và ROAS đối soát thấp trong một kỳ với hai data product. Trong từng kỳ, trên tập Marketing đã lọc và có chi phí dương, cao là ROAS báo cáo lớn hơn hoặc bằng trung vị. Thấp là ROAS đối soát nhỏ hơn low_ratio nhân ROAS báo cáo. Mặc định low_ratio là 0.7, miền hợp lệ (0,1]. Cờ cần đồng thời hai điều kiện. Kỳ không có chiến dịch đủ điều kiện không có trung vị giả.
     category: "use_case"
+    integration_status: "runtime_supported"
     domains: ["marketing","sales"]
     related_intents: ["UC03"]
     related_metrics: ["reported_roas","reconciled_roas"]
@@ -23,8 +97,9 @@ documents:
   - document_id: use_case.compare_period
     title: "So sánh hai kỳ"
     content: >-
-      So sánh đúng một metric đã đăng ký giữa kỳ chính target và kỳ đối chiếu base. Giữ vai trò kỳ nêu rõ; dùng kỳ sớm hơn làm base khi không có nhãn. Số domain theo registry, mỗi domain dùng lại cùng template cho hai kỳ. Trong báo cáo đã đối soát hai domain, diff bằng target trừ base khi cả hai giá trị có mặt. Plan đơn domain giữ báo cáo nguồn thô theo kỳ.
+      So sánh đúng một metric đã đăng ký giữa kỳ chính target và kỳ đối chiếu base. Giữ vai trò kỳ nêu rõ; dùng kỳ sớm hơn làm base khi không có nhãn. Trong báo cáo đã đối soát hai domain, diff bằng target trừ base khi cả hai giá trị có mặt. B chỉ tạo proposal cho yêu cầu đơn domain mới, chờ tích hợp evidence so sánh. Snapshot đơn domain cũ vẫn có thể được đọc.
     category: "use_case"
+    integration_status: "domain_dependent"
     domains: ["marketing","sales"]
     related_intents: ["compare_period"]
     related_metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reported_roas","reconciled_roas"]
