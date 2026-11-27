@@ -1,0 +1,71 @@
+schema_version: 1
+bundle_version: 1
+documents:
+  - document_id: example.uc03_week
+    title: "Ví dụ UC03 theo tuần ISO"
+    content: >-
+      Trong kỳ ISO 2024-W14 theo grain tuần, chiến dịch nào có ROAS báo cáo cao nhưng ROAS đối soát thấp? Ví dụ độc lập cho UC03 với Marketing và Sales, không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03"]
+    related_metrics: ["reported_roas","reconciled_roas"]
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/uc03_specification.md","locator":"Quy tắc đánh dấu campaign"}
+      - {"path":"src/agents/plan_builder.py","locator":"def _period_label"}
+
+  - document_id: example.uc03_exclude
+    title: "Ví dụ UC03 loại kênh"
+    content: >-
+      Tháng 2/2024, bỏ email khi tìm chiến dịch có ROAS báo cáo cao và ROAS đối soát thấp. Ví dụ độc lập cho danh sách loại áp dụng tại Marketing, không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03"]
+    related_metrics: ["reported_roas","reconciled_roas"]
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"tập kênh lấy"}
+      - {"path":"src/agents/query_registry.py","locator":"EXCLUSION_CHANNELS ="}
+
+  - document_id: example.compare_spend
+    title: "Ví dụ so sánh chi phí Marketing"
+    content: >-
+      Đối chiếu chi phí quảng cáo kỳ chính tháng 4/2024 với kỳ gốc tháng 3/2024. Ví dụ độc lập cho một metric ad_spend với template Marketing cho mỗi kỳ.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["compare_period"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"op\": \"compare_period"}
+      - {"path":"src/agents/query_registry.py","locator":"\"ad_spend\": MetricDefinition"}
+
+  - document_id: example.compare_sales
+    title: "Ví dụ so sánh doanh thu Sales"
+    content: >-
+      So doanh thu đối soát của tháng 1/2024 và tháng 3/2024. Ví dụ độc lập cho một metric reconciled_revenue của Sales với kỳ sớm hơn làm kỳ đối chiếu.
+    category: "question_example"
+    domains: ["sales"]
+    related_intents: ["compare_period"]
+    related_metrics: ["reconciled_revenue"]
+    aliases: []
+    owner: "sales_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"prompts/planner.md","locator":"kỳ sớm hơn làm kỳ đối chiếu"}
+      - {"path":"src/agents/query_registry.py","locator":"\"reconciled_revenue\": MetricDefinition"}
+
