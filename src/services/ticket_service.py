@@ -64,6 +64,7 @@ from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
+from src.services.report_grounding import validate_final_report_grounding
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
 
 logger = logging.getLogger("ai20k.tickets")
@@ -608,6 +609,10 @@ class TicketService:
             summary = decision.edited_summary or draft.summary_text
             if summary is None:
                 raise InvalidTicketRequestError("Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish")
+            if decision.edited_summary:
+                grounding = validate_final_report_grounding(decision.edited_summary, draft, plan=plan)
+                if not grounding.passed:
+                    raise InvalidTicketRequestError(grounding.detail or "Lời tóm tắt đã sửa không khớp số liệu báo cáo")
             now = self._now()
             evidence = draft.evidence
             record.published_report = PublishedReport(

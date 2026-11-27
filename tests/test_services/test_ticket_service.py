@@ -12,8 +12,11 @@ import pytest
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult
 from src.models.schemas import (
     ClarificationAnswer,
+    DomainResult,
     DraftReport,
     Error,
+    EvidenceBundle,
+    EvidenceRow,
     PlanDecision,
     PlannerStatus,
     QueryPlan,
@@ -24,7 +27,7 @@ from src.models.schemas import (
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.executor import ForbiddenDomainsError
 from src.services.report_builder import RawReportBuilder
-from src.services.report_generator import InvalidEvidenceError
+from src.services.report_generator import InvalidEvidenceError, build_draft
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
     REPORT_REVISE_SUGGESTIONS,
@@ -482,20 +485,87 @@ async def test_gate1_reject_shows_feedback_to_manager():
 # ----- Gate 2 -----
 
 
-async def test_gate2_reject_and_edited_summary():
-    """Kiểm tra Gate 2 reject lưu feedback; approve với edited_summary thì publish lời đã sửa."""
-    service = _service(ready(), ready())
+async def test_gate2_reject_stores_feedback():
+    """Kiểm tra Gate 2 reject lưu feedback cho Manager xem."""
+    service = _service(ready())
     rejected = await _at_gate2(service)
-    edited = await _at_gate2(service)
 
     record = await service.decide_report(rejected, ReportDecision(action="reject", revision=1, feedback="Thiếu kênh"), ANA)
     assert (record.ticket.status, record.ticket.feedback) == ("rejected", "Thiếu kênh")
 
-    record = await service.decide_report(edited, ReportDecision(action="approve", revision=1, edited_summary="Lời mới"), ANA)
-    assert record.published_report.summary_text == "Lời mới"
+
+def uc03_ready():
+    """Plan UC03 (có `flag_roas_gap`) để grounding policy kiểm được lời tóm tắt."""
+    data = _plan().model_dump() | {
+        "metrics": ["reported_roas", "reconciled_roas"],
+        "operations": [{"op": "flag_roas_gap", "args": {}}],
+    }
+    return PlanBuildResult(status=PlannerStatus.READY, plan=QueryPlan.model_validate(data), bindings=BINDINGS)
 
 
-class NoSummaryBuilder(RawReportBuilder):
+class Uc03ReportBuilder(RawReportBuilder):
+    """ReportBuilder giả dựng draft UC03 thật qua `build_draft`: tt_awareness Reported 6.5, Reconciled 2.6."""
+
+    def build(self, plan, domain_results):
+        row = EvidenceRow(
+            period="2026-10", campaign_id="tt_awareness", campaign_name="Tt Awareness", channel="tiktok",
+            ad_spend=100, attributed_revenue=650, reconciled_revenue=260, reported_roas=6.5, reconciled_roas=2.6,
+            reported_high=True, reconciled_low=True, flagged=True, currency="VND",
+        )
+        marketing = DomainResult(
+            query_id="q_mkt_1", domain="marketing", status="ok", elapsed_ms=5,
+            columns=["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
+            rows=[["2026-10", "tt_awareness", "Tt Awareness", "tiktok", 100, 650]],
+        )
+        sales = DomainResult(
+            query_id="q_sales_1", domain="sales", status="ok", elapsed_ms=7,
+            columns=["period", "campaign_id", "reconciled_revenue"], rows=[["2026-10", "tt_awareness", 260]],
+        )
+        evidence = EvidenceBundle.model_validate({
+            "plan_revision": plan.revision, "domain_results": [marketing, sales], "rows": [row],
+            "thresholds": {"2026-10": {"reported_roas_median": 6.5, "low_ratio": 0.7, "campaigns_with_spend": 1}},
+            "checks": {"grain": "pass", "number": "skipped"},
+        })
+        return build_draft(plan, evidence).model_copy(update={"report_id": self._new_report_id()})
+
+
+# Analyst sửa lời (bullet `*`, đảo thứ tự metric) nhưng giữ nguyên số evidence.
+UC03_EDITED = "Kỳ 2026-10:\n* Tt Awareness (tt_awareness): Reconciled ROAS 2.6; Reported ROAS 6.5."
+
+
+async def test_gate2_edited_summary_with_grounded_numbers_publishes():
+    """Kiểm tra Analyst sửa lời nhưng giữ đúng số evidence → publish đúng lời đã sửa."""
+    service = _service(uc03_ready(), report_builder=Uc03ReportBuilder(lambda: "rp_1"))
+    ticket_id = await _at_gate2(service)
+
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == UC03_EDITED
+
+
+async def test_gate2_edited_summary_with_wrong_number_is_422_and_ticket_unchanged():
+    """Kiểm tra sửa Reconciled ROAS tt_awareness 2.6 → 5.0 bị chặn (422), ticket/draft/revision giữ nguyên."""
+    service = _service(uc03_ready(), report_builder=Uc03ReportBuilder(lambda: "rp_1"))
+    ticket_id = await _at_gate2(service)
+    before = service.get(ticket_id, ANA)
+    draft_before = before.draft_report.model_copy(deep=True)
+
+    wrong = UC03_EDITED.replace("Reconciled ROAS 2.6", "Reconciled ROAS 5.0")
+    with pytest.raises(InvalidTicketRequestError) as exc:
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
+
+    assert str(exc.value)  # mang grounding.detail cho UI
+    after = service.get(ticket_id, ANA)
+    assert after.ticket.status == "awaiting_report_review"
+    assert after.published_report is None
+    assert after.draft_report == draft_before
+    assert after.draft_report.revision == draft_before.revision
+    # vẫn approve lại được bằng lời đúng số
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
+    assert record.ticket.status == "published"
+
+
+class NoSummaryBuilder(Uc03ReportBuilder):
     """ReportBuilder cắm thay (như aggregator của B) trả draft không có lời: Number check fail."""
 
     def build(self, plan, domain_results):
@@ -506,13 +576,13 @@ class NoSummaryBuilder(RawReportBuilder):
 
 async def test_gate2_requires_edited_summary_when_draft_has_none():
     """Kiểm tra ReportBuilder khác cắm qua Protocol; draft summary null → approve thiếu edited_summary → 422."""
-    service = _service(ready(), report_builder=NoSummaryBuilder(lambda: "rp_b"))
+    service = _service(uc03_ready(), report_builder=NoSummaryBuilder(lambda: "rp_b"))
     ticket_id = await _at_gate2(service)
 
     with pytest.raises(InvalidTicketRequestError):
         await service.decide_report(ticket_id, PUBLISH, ANA)
-    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary="Analyst viết"), ANA)
-    assert (record.published_report.report_id, record.published_report.summary_text) == ("rp_b", "Analyst viết")
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
+    assert (record.published_report.report_id, record.published_report.summary_text) == ("rp_b", UC03_EDITED)
 
 
 # ----- revise -----
