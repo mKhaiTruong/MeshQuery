@@ -5,11 +5,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Protocol
 
-from pydantic import ValidationError
-
-from src.agents.planner import PlannerAnalysis
-from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
-from src.agents.template_selector import JOIN_KEYS, BindValue, Template, TemplateSelector
+from src.agents.planner import PlannerAnalysis, channel_filter_issue
+from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent, normalize_channels
+from src.agents.template_selector import JOIN_KEYS, BindValue, ExclusionNotSupportedError, Template, TemplateSelector
 from src.models.schemas import (
     Error,
     Operation,
@@ -91,6 +89,17 @@ def _unsupported(message: str, *, write: bool = False) -> PlanBuildResult:
     )
 
 
+def _refused_analysis(analysis: PlannerAnalysis) -> PlanBuildResult:
+    if analysis.status == PlannerStatus.UNSUPPORTED:
+        return _unsupported("Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
+    return PlanBuildResult(
+        status=analysis.status,
+        error=Error(
+            code="needs_clarification", message="Cần làm rõ yêu cầu phân tích.", suggestions=analysis.suggestions
+        ),
+    )
+
+
 def build_query_plan(
     analysis: PlannerAnalysis,
     *,
@@ -104,15 +113,8 @@ def build_query_plan(
     Reuse each selected template across periods. Validate all template ASTs
     before requesting any estimates, then estimate each bound query separately.
     """
-    if analysis.status == PlannerStatus.NEEDS_CLARIFICATION:
-        return PlanBuildResult(
-            status=analysis.status,
-            error=Error(
-                code="needs_clarification", message="Cần làm rõ yêu cầu phân tích.", suggestions=analysis.suggestions
-            ),
-        )
-    if analysis.status == PlannerStatus.UNSUPPORTED:
-        return _unsupported("Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
+    if analysis.status != PlannerStatus.READY:
+        return _refused_analysis(analysis)
 
     if type(max_rows_scanned) is not int or max_rows_scanned <= 0:
         raise PlanBuildError("invalid_cost_limit")
@@ -137,18 +139,23 @@ def build_query_plan(
     if filters is None:
         raise PlanBuildError("missing_plan_filters")
     try:
+        channels = normalize_channels(filters.channels)
+        excluded = normalize_channels(filters.exclude_channels)
         params = PlanParams(
-            **filters.model_dump(exclude_none=True),
+            **filters.model_dump(exclude_none=True, exclude={"channels", "exclude_channels"}),
+            channels=channels,
+            exclude_channels=excluded,
             attribution="linear",
             currency="VND",
         )
-    except ValidationError as exc:
+    except ValueError as exc:
         raise PlanBuildError("invalid_plan_filters") from exc
     if comparing != (params.compare_start is not None) or (not flagging and params.low_ratio is not None):
         raise PlanBuildError("invalid_plan_filters")
-    if params.channels and any(not channel.strip() for channel in params.channels):
-        raise PlanBuildError("invalid_plan_channels")
-    if params.channels and Domain.MARKETING not in expected_domains:
+    channel_issue = channel_filter_issue(channels, excluded)
+    if channel_issue:
+        return _refused_analysis(channel_issue)
+    if (channels or excluded) and Domain.MARKETING not in expected_domains:
         return _unsupported("SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.")
 
     windows = [(params.period_start, params.period_end)]
@@ -175,10 +182,15 @@ def build_query_plan(
         ))
 
     selector = selector if selector is not None else TemplateSelector()
-    templates = {
-        domain: selector.select(domain, {name for name in raw_metrics if domain in METRIC_REGISTRY[name].domains})
-        for domain in domains
-    }
+    try:
+        templates = {
+            domain: selector.select(domain, {name for name in raw_metrics if domain in METRIC_REGISTRY[name].domains})
+            for domain in domains
+        }
+    except ExclusionNotSupportedError:
+        if excluded:
+            return _unsupported("SQL mẫu Marketing chưa hỗ trợ loại trừ kênh.")
+        raise
     selected = [
         _SelectedQuery(
             template, sql, period, f"{template.demo_query_id[:-1]}{index}", selector.bind(domain, params, start, end)

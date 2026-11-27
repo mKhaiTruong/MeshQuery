@@ -23,6 +23,10 @@ class TemplateError(ValueError):
     """Invalid SQL bank configuration."""
 
 
+class ExclusionNotSupportedError(TemplateError):
+    """The selected Marketing template lacks the exclusion parameter."""
+
+
 class Template(BaseModel):
     template_id: str = Field(min_length=1)
     template_version: int = Field(strict=True, ge=1)
@@ -90,7 +94,10 @@ class TemplateSelector:
         # The current bank uses named binds outside string literals and has no SQL comments.
         unquoted = re.sub(r"""'(?:''|[^'])*'|(?:"(?:""|[^"])*")""", "", sql)
         names = set(re.findall(r"(?<!:):([a-zA-Z_]\w*)", unquoted))
-        if names != WINDOW_PARAMETERS | DOMAIN_PARAMETERS[domain]:
+        expected = WINDOW_PARAMETERS | DOMAIN_PARAMETERS[domain]
+        if domain == Domain.MARKETING and names == expected - {"exclude_channels"}:
+            raise ExclusionNotSupportedError("template_exclusion_not_supported")
+        if names != expected:
             raise TemplateError("template_bind_parameters_mismatch")
         return template, sql
 

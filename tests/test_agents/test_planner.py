@@ -48,6 +48,94 @@ async def test_valid_json_hands_analysis_to_selector(ticket, ready, monkeypatch)
     factory.return_value.bind.assert_called_once_with(response_format={"type": "json_object"})
 
 
+@pytest.mark.parametrize(
+    ("phrase", "included", "excluded", "status", "expected"),
+    [
+        ("tất cả các kênh", None, None, "ready", None),
+        ("chỉ Facebook", ["Facebook"], None, "ready", None),
+        ("ngoại trừ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("không tính Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("bỏ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("tất cả các kênh trừ Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("excluding Facebook", None, ["Facebook"], "ready", ["facebook"]),
+        ("loại trừ Facebook và TikTok", None, ["Facebook", "TikTok"], "ready", ["facebook", "tiktok"]),
+        ("loại trừ Facebook", None, ["Facebook", "facebook"], "ready", ["facebook"]),
+        ("chỉ Facebook và TikTok, trừ Google", ["Facebook", "TikTok"], ["Google"], "ready", ["google"]),
+        ("chỉ Facebook nhưng trừ Facebook", ["Facebook"], ["facebook"], "needs_clarification", None),
+        ("loại trừ MySpace", None, ["MySpace"], "unsupported", None),
+        ("bỏ Facebook", ["Facebook"], None, "needs_clarification", None),
+        ("loại trừ Facebook và TikTok", None, ["Facebook"], "needs_clarification", None),
+        ("chỉ Facebook", None, ["Facebook"], "needs_clarification", None),
+        ("loại trừ Facebook", ["Facebook"], None, "needs_clarification", None),
+        ("chỉ Facebook", None, None, "needs_clarification", None),
+        ("chỉ Facebook nhưng loại trừ Facebook", None, ["Facebook"], "needs_clarification", None),
+        ("loại trừ MySpace", None, None, "needs_clarification", None),
+        ("loại trừ Facebook, MySpace", None, ["Facebook"], "needs_clarification", None),
+    ],
+)
+async def test_channel_scope(ticket, ready, phrase, included, excluded, status, expected):
+    ticket.question += f" Phạm vi kênh: {phrase}."
+    ready["filters"].update(channels=included, exclude_channels=excluded)
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.status == status
+    if status == "ready":
+        assert run.analysis.filters.exclude_channels == expected
+        assert run.analysis.filters.channels == ([c.lower() for c in included] if included else None)
+
+
+@pytest.mark.parametrize(
+    ("scope", "channels", "excluded"),
+    [
+        ("không tính Facebook và TikTok", None, ["facebook", "tiktok"]),
+        ("chỉ Facebook", ["facebook"], None),
+    ],
+)
+async def test_roas_gap_with_explicit_channel_scope(ready, scope, channels, excluded):
+    ready["filters"].update(channels=channels, exclude_channels=excluded)
+    run = await analyze_ticket(
+        PlannerTicket(question=f"Tháng 10/2026, phân tích ROAS gap, {scope}."), llm=provider(ready)
+    )
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels == channels
+    assert run.analysis.filters.exclude_channels == excluded
+
+
+@pytest.mark.parametrize(
+    ("question", "status"),
+    [
+        ("Phân tích ROAS gap tháng 7/2025, chỉ TikTok.", "ready"),
+        ("Tháng 7/2025, đối soát ROAS gap, bỏ Facebook và TikTok.", "ready"),
+        ("Phân tích ROAS gap tháng 7/2025, chỉ TikTok, đơn từ 500k.", "unsupported"),
+        ("Phân tích ROAS gap tháng 7, chỉ TikTok.", "unsupported"),
+        ("Phân tích ROAS gap tháng 7/2025, loại một kênh không có trong catalog.", "unsupported"),
+    ],
+)
+async def test_explicit_roas_gap_recovers_only_fully_recognized_requests(question, status):
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider({"status": "unsupported"}))
+    assert run.analysis.status == status
+    if status == "ready":
+        assert run.analysis.intent == "UC03"
+        assert set(run.analysis.metrics) == {"reported_roas", "reconciled_roas"}
+        assert run.analysis.filters.period_start.isoformat() == "2025-07-01"
+
+
+@pytest.mark.parametrize(("months", "status"), [
+    ("tháng 9 và tháng 10/2026", "ready"),
+    ("tháng 9 và tháng 10", "needs_clarification"),
+])
+async def test_comparison_shared_year_preserves_exclusion(ready, months, status):
+    ready.update(intent="compare_period", metrics=["reported_roas"], domains=["marketing"])
+    ready["filters"] = {"exclude_channels": ["Facebook"]}
+    run = await analyze_ticket(
+        PlannerTicket(question=f"So sánh Reported ROAS {months}, ngoại trừ Facebook."), llm=provider(ready)
+    )
+    assert run.analysis.status == status
+    if status == "ready":
+        assert run.analysis.filters.compare_start.isoformat() == "2026-09-01"
+        assert run.analysis.filters.period_start.isoformat() == "2026-10-01"
+        assert run.analysis.filters.exclude_channels == ["facebook"]
+
+
 async def test_malformed_json_is_retried_with_normalized_error(ticket, ready):
     client = provider("malformed private response", ready)
     run = await analyze_ticket(ticket, llm=client)

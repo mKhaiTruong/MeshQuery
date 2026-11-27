@@ -60,6 +60,97 @@ async def revise(guard, plan, feedback, llm, *, revision=4):
     )
 
 
+@pytest.mark.parametrize(
+    ("feedback", "change", "expected"),
+    [
+        ("Loại thêm Facebook", {"action": "add", "channels": ["Facebook"]}, ["google", "facebook"]),
+        ("Loại thêm TikTok", {"action": "add", "channels": ["TikTok"]}, ["google", "tiktok"]),
+        ("Không loại Google nữa", {"action": "remove", "channels": ["Google"]}, None),
+        ("Bỏ toàn bộ điều kiện loại trừ", {"action": "clear"}, None),
+        ("Chỉ loại Facebook và TikTok", {"action": "replace", "channels": ["Facebook", "TikTok"]}, ["facebook", "tiktok"]),
+    ],
+)
+async def test_revise_exclusion_with_existing_filter(guard, feedback, change, expected):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["google"]
+    built = await revise(guard, plan, feedback, classifier(exclude_channels=change))
+    assert built.plan.revision == 4
+    assert built.plan.status == "awaiting_approval"
+    assert built.plan.metrics == plan.metrics
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"exclude_channels": expected}
+    assert plan.params.exclude_channels == ["google"]
+    assert built.bindings["q_mkt_1"]["exclude_channels"] == expected
+    assert "exclude_channels" not in built.bindings["q_sales_1"]
+    assert guard.validate_sql.call_count == guard.estimate_rows.call_count == 2
+
+
+async def test_revise_unrelated_filter_keeps_exclusion(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(guard, plan, "Đổi ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
+    assert built.plan.params.exclude_channels == ["facebook"]
+    assert built.plan.params.low_ratio == 0.8
+
+
+@pytest.mark.parametrize(
+    ("feedback", "changes"),
+    [
+        ("Chỉ đổi ngưỡng 80%", {"low_ratio": "ngưỡng 80%", "exclude_channels": {"action": "clear"}}),
+        ("Giữ nguyên bộ lọc kênh Meta và Facebook, đổi ngưỡng 80%",
+         {"low_ratio": "ngưỡng 80%", "channels": ["Facebook"]}),
+        ("Không loại TikTok nữa", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Loại thêm TikTok và Google", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Giữ kỳ tháng 11/2026, đổi ngưỡng 80%", {"period": "tháng 11/2026", "low_ratio": "ngưỡng 80%"}),
+    ],
+)
+async def test_revise_rejects_ungrounded_filter_edit(guard, feedback, changes):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(guard, plan, feedback, classifier(**changes))
+    assert built.status == "needs_clarification"
+    assert built.plan is None
+    assert guard.mock_calls == []
+
+
+async def test_explicit_keep_scope_preserves_both_channel_lists(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(
+        guard, plan, "Giữ nguyên bộ lọc kênh, chỉ đổi ngưỡng 80%", classifier(low_ratio="ngưỡng 80%")
+    )
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"low_ratio": 0.8}
+
+
+async def test_revise_remove_one_exclusion_keeps_other_channels(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook", "tiktok"]
+    built = await revise(
+        guard, plan, "Không loại Facebook nữa", classifier(exclude_channels={"action": "remove", "channels": ["Facebook"]})
+    )
+    assert built.plan.params.exclude_channels == ["tiktok"]
+
+
+async def test_revise_legacy_plan_without_exclusion_field(guard):
+    plan = initial_plan(guard)
+    saved = plan.model_dump(mode="json")
+    del saved["params"]["exclude_channels"]
+    legacy = type(plan).model_validate(saved)
+    built = await revise(
+        guard, legacy, "Loại thêm Facebook", classifier(exclude_channels={"action": "add", "channels": ["Facebook"]})
+    )
+    assert built.plan.params.channels == legacy.params.channels
+    assert built.plan.params.exclude_channels == ["facebook"]
+
+
+async def test_revise_conflicting_filters_refuses_before_validation(guard):
+    plan = initial_plan(guard)
+    plan.params.channels = ["facebook"]
+    built = await revise(
+        guard, plan, "Loại thêm Facebook", classifier(exclude_channels={"action": "add", "channels": ["Facebook"]})
+    )
+    assert built.status == "needs_clarification"
+    assert built.plan is None
+    assert guard.mock_calls == []
 async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
     plan = initial_plan(guard)
     llm = classifier(channels=["Google Ads"])

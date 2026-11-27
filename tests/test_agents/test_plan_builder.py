@@ -125,6 +125,32 @@ def test_range_spanning_multiple_buckets_is_unsupported(validator):
     assert validator.mock_calls == []
 
 
+@pytest.mark.parametrize("metric", ["reconciled_roas", "reconciled_revenue"])
+def test_compare_exclusion_requires_marketing_and_applies_to_both_periods(validator, metric):
+    analysis = uc03(
+        exclude_channels=["Facebook"], compare_start=date(2026, 9, 1), compare_end=date(2026, 10, 1)
+    )
+    analysis.intent = PlannerIntent.COMPARE_PERIOD
+    analysis.metrics = [metric]
+    if metric == "reconciled_revenue":
+        analysis.domains = [Domain.SALES]
+    result = build_query_plan(analysis, validator=validator, max_rows_scanned=100)
+    if metric == "reconciled_revenue":
+        assert result.status == "unsupported"
+        assert result.bindings == {}
+        assert validator.mock_calls == []
+        return
+
+    assert result.plan.params.exclude_channels == ["facebook"]
+    assert len(result.plan.queries) == 4
+    for query in result.plan.queries:
+        bindings = result.bindings[query.query_id]
+        if query.domain == Domain.MARKETING:
+            assert bindings["exclude_channels"] == ["facebook"]
+        else:
+            assert "exclude_channels" not in bindings
+
+
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
@@ -151,6 +177,25 @@ def test_template_with_missing_bind_is_rejected(validator, tmp_path):
         build_query_plan(
             uc03(), selector=TemplateSelector(root=tmp_path), validator=validator, max_rows_scanned=100
         )
+    assert validator.mock_calls == []
+
+
+def test_template_without_exclusion_refuses_requested_filter(validator, tmp_path):
+    relative = Path("golden/sql/mkt_spend_by_campaign.sql")
+    sql_file = tmp_path / relative
+    sql_file.parent.mkdir(parents=True)
+    sql = (ROOT / relative).read_text(encoding="utf-8")
+    sql_file.write_text(
+        "\n".join(line for line in sql.splitlines() if ":exclude_channels" not in line), encoding="utf-8"
+    )
+    result = build_query_plan(
+        uc03(exclude_channels=["facebook"]),
+        selector=TemplateSelector(root=tmp_path),
+        validator=validator,
+        max_rows_scanned=100,
+    )
+    assert result.status == "unsupported"
+    assert result.plan is None
     assert validator.mock_calls == []
 
 
