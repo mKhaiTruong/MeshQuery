@@ -1,17 +1,15 @@
 # Architecture Diagram — DATA-08
 
-> **Draft — target architecture, chưa implement.** Bám [api_contract.md](api_contract.md) bản 19/11 (contract là nguồn chuẩn; lệch thì sửa file này).
-> Code hiện tại trong `src/` vẫn là template ReAct; khi mâu thuẫn, code là source of truth.
-> Cập nhật: 2026-11-19, theo **plan v2.2 của B** (mốc MVP1 / MVP2 / MVP3, câu demo chính UC03).
+> Luồng UC03 và cấu hình deploy cập nhật ngày 28/11/2026. Các mốc MVP và đề xuất nâng cao theo kế hoạch v2.2. [API contract](api_contract.md)
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
-**Triển khai C (22/11):** `TicketService` mặc định dùng `ReconciledReportBuilder`:
-`Executor → DomainResult[] → ReconciliationEngine (DuckDB) → EvidenceBundle → DraftReport`.
-Engine join aggregate, tính 2 ROAS, median/cờ và comparisons theo contract; Linear vẫn nằm trong SQL Sales.
-Giữ nguyên interface `ReportBuilder` để B nối writer. Hiện `summary_text=null`, Number check skipped;
-Analyst cần nhập lời tại Gate 2. Chi tiết và giới hạn: [reconciliation.md](reconciliation.md).
-Các sơ đồ dưới đây tiếp tục mô tả target (gồm Writer/Number check chưa tích hợp).
+**UC03 hiện tại:** `TicketService` dùng `ReportBuilderAdapter`:
+`Executor → DomainResult[] → ReconciliationEngine (DuckDB) → EvidenceBundle → Writer → Number Check → DraftReport`.
+Engine tính 2 ROAS, median/cờ và comparisons theo contract; Linear vẫn nằm trong SQL Sales.
+Number Check đối chiếu lời Writer với evidence bằng code: khớp → `pass`; sai → `fail` và `summary_text=null`.
+Plan đơn domain qua `RawReportBuilder` vẫn `skipped`. Chi tiết: [reconciliation.md](reconciliation.md).
+Các sơ đồ dưới đây mô tả target; không phải mọi thành phần đều đã triển khai.
 
 **Hướng tiếp cận (đổi hướng 19/11):** Manager gửi **ticket** hỏi về hiệu quả quảng cáo (**Reported ROAS** do nền tảng ads tự báo vs **Reconciled ROAS** đối soát với doanh thu Sales) trên 2 domain
 **Marketing** (chi phí quảng cáo) và **Sales** (doanh thu), cả 2 đều **Postgres**, mỗi domain là một data product có owner riêng.
@@ -24,17 +22,17 @@ Mọi bước kiểm tra cú pháp / chi phí / quyền / grain / con số đề
 
 ## Scope theo mốc (plan v2.2)
 
-Các mục 1–9 mô tả **kiến trúc target**. Mỗi mốc cộng dồn lên mốc trước:
+Bảng ghi các mốc theo kế hoạch v2.2. Xem mục 6 để biết cấu hình đang deploy.
 
 | Mốc | Ngày | Có gì (thêm so với mốc trước) | Chưa có |
 |-----|------|-------------------------------|---------|
 | **MVP1** | 21/11 | **Dev-only.** Ticket → Planner (trả được `needs_clarification` / `unsupported`, B01) → **Selector** chọn template từ **manifest** (B03; cách chọn — rule / LLM / NumPy cosine — do B quyết, embedding là **tùy chọn** theo v2.2, "MVP1 chưa cần vector DB") → **2 SQL mẫu** (Marketing + Sales, `kind = template`) → Executor → **2 `DomainResult` thật** từ 2 Postgres | Gate 1 / Gate 2, reconcile (join + 2 loại ROAS + cờ), SQL Guard, biến thể, UI |
 | **MVP2** | 28/11 | **SQL Guard** (syntax/AST đúng 1 `SELECT` read-only → `EXPLAIN` + ngưỡng) · **reconciliation** (Grain check → DuckDB left join `period × campaign_id` → `reported_roas` / `reconciled_roas` → `flag_roas_gap`) · **Gate 1** (RBAC theo `X-User`, Approve / Revise / Reject) · luồng **Manager trả lời clarification** đầy đủ (`POST /clarification` + chip ở M1; A05, D07) | Gate 2, biến thể |
 | **MVP3** | 05/12 | **Writer + Number check** (B10, B11) · **Gate 2** (`DraftReport` → `PublishedReport`, RBAC ở `/report/decision`) · **biến thể** (`awaiting_variant_approval`, tick từng query) · **dashboard UC03** · cờ "số tạm" cohort maturity (task C10 của C) | Deploy cloud |
-| **Final** | — | **Deploy Cloud Run** (A15): `SessionStore` in-memory + `--min-instances=1 --max-instances=1` (mục 6) | — |
+| **Final** | — | Deploy bản web và backend. Bản production chạy trên Railway, xem mục 6. | — |
 
-- **Chạy demo:** Docker Compose **local** (D04) cho các mốc MVP1–MVP3; Cloud Run chỉ ở Final (mục 6, mục 9 D).
-- **Ngoài 3 mốc (target):** Chroma, ticket store Postgres, cache, data quality / drift, Trino / BigQuery, SSE, UI Domain Owner. Demo dùng REST đồng bộ, auth **MOCK** header `X-Role` / `X-User`.
+- **Chạy local** bằng Docker Compose (D04). Bản nghiệm thu có URL trên Railway.
+- **Target nâng cao** gồm Chroma, cache, data quality / drift, Trino / BigQuery, SSE và UI Domain Owner. Demo dùng REST đồng bộ và auth **MOCK** qua header `X-Role` / `X-User`.
 - **Seed cố định `as_of_date = 2026-12-05`** → tháng 10 đủ cửa sổ refund 30 ngày của Net Sales (contract #17).
 
 **Ticket demo** (số liệu placeholder, xem contract mục 6–7):
@@ -63,7 +61,7 @@ graph TB
     subgraph Backend["Backend — FastAPI"]
         API["API + Auth<br/>X-Role / X-User (mock)<br/>RBAC theo X-User ở Gate 1 + Gate 2"]
         Agent["LangGraph Agent<br/>planner → validator → executor → aggregator → writer"]
-        Tickets[("Ticket store<br/>demo: SessionStore in-memory<br/>target: Postgres")]
+        Tickets[("Ticket store<br/>PostgreSQL qua TICKET_DB_URL<br/>RAM khi biến này để trống")]
         Audit[("Audit log")]
         API --> Agent
         API --> Tickets
@@ -270,39 +268,35 @@ sequenceDiagram
 
 ```mermaid
 graph LR
-    subgraph Dev["Demo MVP1–MVP3 — Docker Compose local (D04)"]
-        dFE["frontend"]
-        dBE["backend<br/>+ manifest ngân hàng SQL<br/>+ SessionStore in-memory"]
+    subgraph Dev["Docker Compose local (D04)"]
+        dFE["web (Next.js)"]
+        dBE["backend (FastAPI)"]
         dMK[("postgres<br/>Marketing")]
         dSL[("postgres<br/>Sales")]
+        dTK[("postgres<br/>Tickets")]
         dFE --> dBE --> dMK
         dBE --> dSL
+        dBE --> dTK
     end
 
-    subgraph GCP["Final — Cloud Run (A15)"]
-        rFE["Cloud Run<br/>frontend image"]
-        rBE["Cloud Run<br/>backend image<br/>--min-instances=1 --max-instances=1<br/>index ngân hàng SQL build sẵn<br/>SessionStore in-memory"]
-        sPG[("Cloud SQL Postgres<br/>DB marketing + DB sales")]
-        SM["Secret Manager<br/>API key, DB password"]
-        rFE --> rBE
-        rBE --> sPG
-        rBE --> SM
+    subgraph Prod["Railway production"]
+        rFE["web (Next.js)<br/>URL công khai"]
+        rBE["backend (FastAPI)"]
+        rMK[("postgres<br/>Marketing")]
+        rSL[("postgres<br/>Sales")]
+        rTK[("postgres<br/>Tickets")]
+        rFE -->|mạng nội bộ| rBE
+        rBE --> rMK
+        rBE --> rSL
+        rBE -->|TICKET_DB_URL| rTK
     end
 
     rBE --> LLM["LLM API"]
 ```
 
-- **MVP1–MVP3 chạy Docker Compose local (D04)**: 1 máy, 1 process backend → `SessionStore` in-memory dùng chung được, không cần flag gì. Cloud Run chỉ ở **Final (A15)**.
-- Cloud Run là **stateless**: container có thể bị tắt/tạo lại bất cứ lúc nào, file ghi vào đĩa sẽ mất.
-  Vì vậy manifest / index ngân hàng SQL (target: Chroma) được build sẵn vào image (đọc-only lúc chạy); SQL mẫu / YAML đổi → build lại image.
-- **Ticket store ở Final vẫn là `SessionStore` in-memory** → phải chạy `--min-instances=1 --max-instances=1`:
-  - `--max-instances=1`: Cloud Run mặc định tự scale ra nhiều container, mỗi container có RAM riêng → request Gate 1 có thể rơi vào
-    container không có ticket. Giới hạn 1 instance thì mọi request dùng chung 1 bộ nhớ.
-  - `--min-instances=1`: Cloud Run mặc định **scale to zero** khi rảnh (không có request) → container bị tắt, `SessionStore` mất hết ticket
-    (vd Manager gửi ticket, Analyst 20 phút sau mới mở thì ticket đã mất). Giữ tối thiểu 1 instance thì container không bị tắt vì rảnh.
-  - Đánh đổi (chấp nhận cho demo): **tốn chi phí** giữ 1 container chạy liên tục kể cả khi không ai dùng; vẫn **mất ticket** khi container
-    restart / deploy lại; không scale được. Target: ticket store + audit log trong Postgres → bỏ được cả 2 flag.
-- Cả 2 domain đều Postgres → prod có thể dùng **1 instance Cloud SQL, 2 database**, mỗi domain 1 user read-only riêng (đỡ chi phí so với 2 instance). Chờ chốt (mục 9 D).
+- Bản Railway có web công khai, backend gọi qua mạng nội bộ và ba PostgreSQL cho Marketing, Sales và Tickets. [Live URL](https://web-production-242c229d.up.railway.app)
+- PR #42 lưu ticket dạng JSONB qua `PostgresTicketRepository` khi có `TICKET_DB_URL`. A đã bật cấu hình này trên Railway và xác nhận ticket còn sau khi redeploy ngày 27/11. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)
+- Docker Compose trên `develop` có service `tickets_db` riêng cho local. Khi chạy backend với `TICKET_DB_URL` để trống, ứng dụng lưu ticket trong bộ nhớ của tiến trình.
 
 ---
 
@@ -322,12 +316,12 @@ graph LR
 | Grain check | Python + DuckDB (code) | Kết quả từng domain đúng grain `period × campaign_id` | Cơ bản |
 | Aggregator | DuckDB in-memory | Left join, `COALESCE`, `reported_roas` / `reconciled_roas`, `flag_roas_gap`, `compare_period` | Cơ bản |
 | Writer + Number check | LLM + Python (code) | Viết `summary_text`, đối chiếu mọi con số | Cơ bản |
-| Ticket store + Audit log | `SessionStore` in-memory (demo) · bảng Postgres (target) | Ticket, plan revisions, report, quyết định 2 gate, lần bị `403` | Cơ bản |
+| Ticket store | `PostgresTicketRepository` qua `TICKET_DB_URL` (PR #42) | Lưu ticket và trạng thái để đọc lại sau khi backend khởi động lại | Cơ bản |
 | Cache | In-memory (MVP) | Giảm số query & chi phí LLM | Nâng cao |
 | Data quality / drift | Kiểm định thống kê + sqlglot lineage | Phát hiện drift, giải thích biến động ROAS | Nâng cao |
 | Federated query | Trino, BigQuery | Truy vấn liên nguồn tập trung | Nâng cao |
 | Eval | Golden set ticket ROAS | Đo độ chính xác retrieval / biến thể / câu trả lời | Nâng cao |
-| Deploy | Docker Compose local (MVP1–MVP3, D04) · Cloud Run (Final, A15) · Cloud SQL (target) | Môi trường chạy demo / prod | Cơ bản |
+| Deploy | Docker Compose local, Railway production | Môi trường phát triển và nghiệm thu | Cơ bản |
 
 ---
 
@@ -353,7 +347,7 @@ graph LR
 | A | Vai trò Domain Owner | Chưa chốt. Demo **không** có (contract bỏ `GET /catalog`). Đề xuất target: review PR semantic YAML + SQL mẫu của domain mình, xem audit log. |
 | B | Semantic layer | YAML theo domain là nguồn chuẩn, index cùng SQL mẫu vào ngân hàng SQL. |
 | C | Aggregator | ✅ **Đã chốt:** DuckDB in-memory; `reported_roas`, `reconciled_roas` và cờ UC03 tính bằng code (contract #9, #18). |
-| D | Deploy | ✅ **Đã chốt theo plan v2.2:** MVP1–MVP3 chạy **Docker Compose local** (D04). **Final** (A15) deploy Cloud Run `--min-instances=1 --max-instances=1` + `SessionStore` in-memory (không scale to zero → không mất ticket khi rảnh; đánh đổi: tốn chi phí giữ 1 container chạy liên tục); manifest ngân hàng SQL build vào image. Target: ticket store + audit log trong Postgres, Chroma. **Còn cần chốt vì chi phí:** đề xuất 1 instance Cloud SQL Postgres, 2 database + docker-compose (dev). |
+| D | Deploy | Docker Compose cho local. Bản nghiệm thu chạy trên Railway với PostgreSQL lưu ticket (PR #42). Xem mục 6. |
 | E | Domain | ✅ **Đã chốt 19/11:** Marketing (`ad_spend`, `campaigns`) + Sales (`orders`, `refunds`, `order_attribution`), cả 2 Postgres. Thay Ô tô / Gọi xe bản 17/11. |
 | F | Khóa join | ✅ **Đã chốt 19/11 (với B):** `period × campaign_id`, left join từ Marketing; `channel` lấy từ `campaigns`; `reconciled_revenue` = Net Sales (v2.2: đơn `completed`, gross − discount − refund trong 30 ngày) × `credit_weight` (Linear). |
 | G | Retry khi Grain check fail | Demo: không retry → `failed` (`grain_error`), Analyst revise. Target: retry = chạy lại query trên DB → cần giới hạn. |
@@ -365,14 +359,14 @@ graph LR
 | M | Ngưỡng retrieval cho 4 nhánh | Chưa chốt, phụ thuộc cách chọn của Selector (B03, B quyết). Nếu dùng NumPy cosine / Chroma: top-k, ngưỡng similarity "vừa khít" vs "ngoài nhóm", khoảng cách giữa 2 mẫu đầu để coi là "mơ hồ". Cần golden set ticket để chỉnh. |
 | N | Quy trình đưa mẫu vào ngân hàng SQL | Chưa chốt: ai duyệt mẫu mới (Analyst hay Domain Owner), biến thể được duyệt nhiều lần có thành mẫu mới không. |
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
-| P | Mốc cho phần v2.2 chưa nêu | ✅ **Đã chốt theo plan v2.2:** Writer + Number check ở **MVP3** (B10, B11) · Planner trả `needs_clarification` / `unsupported` từ **MVP1** (B01), luồng Manager trả lời clarification đầy đủ ở **MVP2** (A05, D07) · demo chạy Docker Compose local (D04), deploy Cloud Run ở **Final** (A15). "SQL Guard" trong v2.2 = Validator ở mục 2. |
+| P | Mốc cho phần v2.2 chưa nêu | Writer + Number Check ở MVP3 (B10, B11). Planner trả `needs_clarification` và `unsupported` từ MVP1 (B01). Luồng Manager trả lời clarification ở MVP2 (A05, D07). Cấu hình deploy thực tế ở mục 6. "SQL Guard" trong v2.2 là Validator ở mục 2. |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |
 
 ---
 
 ## 10. Trạng thái triển khai được kiểm chứng ngày 26/11/2026
 
-Mục này cập nhật trạng thái **đã triển khai** của sơ đồ target phía trên, trên `develop` commit `bb7476b`. Phần mô tả mốc 22/11 ở đầu file là lịch sử; không dùng nó làm trạng thái nghiệm thu hiện tại. Branch `feat/number-check` đang tách riêng nên chưa tính vào trạng thái `develop` ở đây.
+Sơ đồ và bảng dưới đây ghi lại luồng UC03 đã được kiểm chứng trên `develop` tại commit `bb7476b` ngày 26/11. Number Check (PR #41) được merge sau mốc kiểm tra này.
 
 ```mermaid
 flowchart LR
@@ -394,7 +388,11 @@ flowchart LR
 | Hai data product | Marketing và Sales là hai PostgreSQL có reader riêng; semantic contract và lineage ở [`catalog`](../catalog/marketing_contract.md), [`data lineage`](data_lineage_contract.md). | [`golden SQL local`](../eval/evidences/gate3_c_local/README.md): ba case PASS trên DB seed. |
 | Planner và SQL mẫu | Planner thật phân tích ticket, Selector chọn mẫu trong manifest. `exclude_channels` đã có trong SQL/contract sau PR #40; Planner hiểu câu N5 đầy đủ còn cần kiểm E2E riêng. | `src/agents/planner.py`, `src/agents/template_selector.py`, `catalog/template_manifest.yaml`. |
 | Duyệt và phân quyền | Gate 1 trước query, Gate 2 trước publish; RBAC dựa trên `X-User` demo. | `tests/test_api/test_ticket_gates.py`, [`Guardrails & Safety`](guardrails_safety_report.md). |
-| Đối soát và báo cáo | `ReconciliationEngine` ghép theo `period × campaign_id`, tính ROAS/cờ; Writer template sinh lời và grounding kiểm claim. Trên `develop` này `checks.number` UC03 vẫn `skipped`. | `src/services/reconciliation.py`, `src/services/report_generator.py`; PR Number Check riêng cần merge để đổi trạng thái. |
+| Đối soát và báo cáo | `ReconciliationEngine` ghép theo `period × campaign_id`, tính ROAS và cờ. Writer template sinh lời, grounding đối chiếu lời với evidence. | `src/services/reconciliation.py`, `src/services/report_generator.py`. Trên `develop`, Number Check UC03 trả `pass` hoặc `fail` từ PR #41. |
 | Performance | Mười lượt pipeline local với OpenAI và hai DB seed đã đo. | [`Cost & Performance local`](../eval/evidences/gate3_c_local/README.md). |
 
-**Chưa xác nhận ở production:** URL, độ trễ thực địa, xác thực production, validator `EXPLAIN` thật, lưu ticket bền vững. Các phần target trong mục 1–9 không được coi là đã hoàn thành chỉ vì có trên sơ đồ.
+### Production trên Railway
+
+Nhóm đã đưa MeshQuery AI lên Railway. Ngày 28/11, endpoint kiểm tra trả `status=ok` và `env=production`. [Live URL](https://web-production-242c229d.up.railway.app) · [Health check](https://web-production-242c229d.up.railway.app/api/health)
+
+Worklog ghi lần deploy ngày 27/11 dùng commit `9d5ecc4` và đã kiểm tra ticket còn sau khi redeploy. Commit đó đã có `exclude_channels` ở SQL và đối soát từ PR #40. Planner/Revise (PR #46) và hiển thị bộ lọc ở Gate 1 (PR #45) được merge vào `develop` sau commit này. A xác nhận commit đang chạy trước khi C kiểm thử luồng N5 và đo hiệu năng production. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)

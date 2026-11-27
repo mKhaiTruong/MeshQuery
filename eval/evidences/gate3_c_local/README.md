@@ -32,6 +32,8 @@ Provider trả usage metadata cho model `gpt-4o-mini-2024-07-18`: **15.330 input
 
 **Phạm vi:** Script đo trực tiếp các thành phần production trong Python local; không đo HTTP, UI, lưu ticket, thời gian Analyst chờ và bấm hai Gate, hoặc tốc độ production. Lượt thử một lần trước benchmark nằm trong [`benchmark_trial.json`](benchmark_trial.json), không tính vào mẫu 10. Lượt đầu trong mẫu có khởi tạo connection pool nên chậm hơn; trung vị giúp giảm ảnh hưởng khởi động. Các số đo không tự chứng minh SLA/độ ổn định production.
 
-## Việc cần đo sau khi có URL
+## Đo trên production
 
-Chạy **3–5 lượt cùng workload** trên production, ghi thời gian end-to-end và token thực cùng cấu hình model/commit. So sánh median và độ chênh so với local; ghi rõ production có thêm HTTP và các bước Gate nên không được so như hai phép đo có phạm vi hoàn toàn giống nhau. URL, auth và môi trường production do A/D cung cấp; chưa có kết quả production trong hồ sơ này.
+Production đã chạy trên Railway. Health check ngày 28/11 trả `status=ok` và `env=production`. Hồ sơ này đang lưu kết quả local. [Live URL](https://web-production-242c229d.up.railway.app) · [Health check](https://web-production-242c229d.up.railway.app/api/health)
+
+Sau khi A xác nhận commit đang chạy, C đo thêm **3–5 lượt cùng câu hỏi UC03**. Ghi commit, model, thời gian xử lý từng bước và token thực nếu log hoặc trace có usage metadata từ provider. Báo riêng thời gian HTTP, UI và thao tác hai Gate để so sánh trung vị với local trên cùng phạm vi đo.
