@@ -6,6 +6,8 @@ import pytest
 
 from src.models.schemas import DomainResult, DraftReport, EvidenceBundle, QueryPlan
 from src.services import report_builder_adapter
+from src.services.metric_evidence import build_metric_evidence
+from src.services.metric_report import render_metric_summary
 from src.services.report_builder import METRIC_DEFINITIONS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
@@ -138,3 +140,98 @@ def test_sources_preserve_public_metadata_without_reconciliation(plan):
         )
     ]
     reconcile.assert_not_called()
+
+
+@pytest.fixture
+def metric_plan():
+    return QueryPlan.model_validate(
+        {
+            "status": "awaiting_approval",
+            "revision": 3,
+            "domains": ["marketing"],
+            "metrics": ["ad_spend"],
+            "operations": [
+                {"op": "aggregate", "args": {"by": ["period", "campaign_id"]}},
+                {"op": "query_metric", "args": {"metric": "ad_spend", "scope": "total"}},
+            ],
+            "params": {
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "attribution": "linear",
+                "currency": "VND",
+            },
+            "summary": "Truy vấn ad_spend",
+            "queries": [
+                {
+                    "query_id": "q_marketing_1",
+                    "domain": "marketing",
+                    "period": "2026-10",
+                    "source": "postgres",
+                    "template_id": "mkt_spend_by_campaign",
+                    "template_version": 1,
+                    "kind": "template",
+                    "sql": "SELECT 1",
+                    "est_cost": {"rows_scanned": 0},
+                }
+            ],
+        }
+    )
+
+
+@pytest.fixture
+def metric_results(metric_plan):
+    query = metric_plan.queries[0]
+    return (
+        DomainResult(
+            query_id=query.query_id,
+            domain=query.domain,
+            status="ok",
+            columns=["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
+            rows=[
+                ["2026-10", "fb_1024", "FB Q4", "facebook", "100.10", 450],
+                ["2026-10", "gg_2031", "GG Search", "google", 200, "620.5"],
+            ],
+            elapsed_ms=1,
+        ),
+    )
+
+
+def test_query_metric_renders_deterministic_draft(metric_plan, metric_results, monkeypatch):
+    monkeypatch.setattr(report_builder_adapter, "build_draft", Mock(side_effect=AssertionError("UC03 engine")))
+    reconcile, fallback = Mock(), Mock()
+
+    draft = ReportBuilderAdapter(reconcile, fallback=fallback).build(metric_plan, metric_results)
+
+    expected = render_metric_summary(build_metric_evidence(metric_plan, metric_results))
+    assert draft.summary_text == expected
+    assert "300.10 VND" in draft.summary_text
+    assert draft.report_id.startswith("rp_")
+    assert draft.evidence.plan_revision == metric_plan.revision
+    assert draft.evidence.domain_results == list(metric_results)
+    assert draft.evidence.rows == []
+    assert draft.evidence.checks.model_dump() == {"grain": "pass", "number": "pass"}
+    reconcile.assert_not_called()
+    fallback.build.assert_not_called()
+
+
+def test_query_metric_evidence_error_becomes_invalid_evidence(metric_plan, metric_results):
+    broken = metric_results[0].model_copy(update={"status": "source_error"})
+
+    with pytest.raises(InvalidEvidenceError, match="source_error") as exc_info:
+        ReportBuilderAdapter(Mock()).build(metric_plan, (broken,))
+
+    assert exc_info.value.__cause__ is not None
+
+
+def test_uc03_plan_keeps_reconciliation_path(plan, results, evidence, monkeypatch):
+    draft = DraftReport(report_id="rp_test", summary_text=None, evidence=evidence)
+    monkeypatch.setattr(report_builder_adapter, "build_draft", Mock(return_value=draft))
+    metric_builder = Mock(side_effect=AssertionError("metric path"))
+    monkeypatch.setattr(report_builder_adapter, "build_metric_evidence", metric_builder)
+    reconcile, fallback = Mock(return_value=evidence), Mock()
+
+    assert ReportBuilderAdapter(reconcile, fallback=fallback).build(plan, results) is draft
+
+    reconcile.assert_called_once_with(plan, results)
+    fallback.build.assert_not_called()
+    metric_builder.assert_not_called()

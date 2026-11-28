@@ -6,6 +6,7 @@ Planner + connector là bản giả (không LLM, không DB); ReportBuilder dùng
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
 
@@ -24,9 +25,11 @@ from src.models.schemas import (
     ReportDecision,
     TicketCreate,
 )
+from src.services import ticket_service
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.executor import ForbiddenDomainsError
 from src.services.report_builder import RawReportBuilder
+from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError, build_draft
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
@@ -583,6 +586,68 @@ async def test_gate2_requires_edited_summary_when_draft_has_none():
         await service.decide_report(ticket_id, PUBLISH, ANA)
     record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
     assert (record.published_report.report_id, record.published_report.summary_text) == ("rp_b", UC03_EDITED)
+
+
+def metric_ready():
+    """Plan query_metric ad_spend/total chỉ Marketing; draft render tất định từ evidence."""
+    data = _plan().model_dump() | {
+        "domains": ["marketing"],
+        "metrics": ["ad_spend"],
+        "operations": [
+            {"op": "aggregate", "args": {"by": ["period", "campaign_id"]}},
+            {"op": "query_metric", "args": {"metric": "ad_spend", "scope": "total"}},
+        ],
+        "queries": [_query("marketing", "q_mkt_1")],
+    }
+    plan = QueryPlan.model_validate(data)
+    return PlanBuildResult(status=PlannerStatus.READY, plan=plan, bindings={"q_mkt_1": BINDINGS["q_mkt_1"]})
+
+
+METRIC_SUMMARY = "Chi phí quảng cáo kỳ 2026-10 trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là 100 VND."
+
+
+def _metric_service():
+    return _service(metric_ready(), report_builder=ReportBuilderAdapter(Mock()))
+
+
+async def test_gate2_query_metric_edited_summary_matching_render_publishes():
+    """Kiểm tra query_metric: edited_summary đúng lời render (kể cả thừa khoảng trắng) → publish."""
+    service = _metric_service()
+    ticket_id = await _at_gate2(service)
+    assert service.get(ticket_id, ANA).draft_report.summary_text == METRIC_SUMMARY
+
+    edited = f"  {METRIC_SUMMARY}\n"
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=edited), ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == edited
+
+
+async def test_gate2_query_metric_edited_summary_wrong_number_is_422_and_ticket_unchanged():
+    """Kiểm tra query_metric: sửa tổng 100 → 150 VND bị chặn (422), ticket/draft giữ nguyên."""
+    service = _metric_service()
+    ticket_id = await _at_gate2(service)
+    draft_before = service.get(ticket_id, ANA).draft_report.model_copy(deep=True)
+
+    wrong = METRIC_SUMMARY.replace("100 VND", "150 VND")
+    with pytest.raises(InvalidTicketRequestError, match="does not match"):
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
+
+    after = service.get(ticket_id, ANA)
+    assert after.ticket.status == "awaiting_report_review"
+    assert after.published_report is None
+    assert after.draft_report == draft_before
+
+
+async def test_gate2_uc03_edited_summary_keeps_final_grounding(monkeypatch):
+    """Kiểm tra plan UC03 vẫn đi validate_final_report_grounding, không chạm nhánh metric."""
+    metric_check = Mock(side_effect=AssertionError("metric grounding"))
+    monkeypatch.setattr(ticket_service, "validate_metric_summary", metric_check)
+    service = _service(uc03_ready(), report_builder=Uc03ReportBuilder(lambda: "rp_1"))
+    ticket_id = await _at_gate2(service)
+
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
+    assert record.ticket.status == "published"
+    metric_check.assert_not_called()
 
 
 # ----- revise -----
