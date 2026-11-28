@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from time import perf_counter
 from typing import Literal, Self, TypeVar
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -515,16 +516,26 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     )
 
 
-async def analyze_ticket(ticket: PlannerTicket, *, llm: Runnable | None = None) -> PlannerRun:
-    """Call the classify provider at most twice and validate its JSON."""
+async def analyze_ticket(
+    ticket: PlannerTicket,
+    *,
+    llm: Runnable | None = None,
+    observe_response: Callable[[object, float], None] | None = None,
+) -> PlannerRun:
+    """Call the classify provider at most twice and validate its JSON.
+
+    The optional observer receives each raw response and provider duration in seconds.
+    """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     messages = [
         SystemMessage(content=_prompt()),
         HumanMessage(content=ticket.model_dump_json(exclude_none=True)),
     ]
-    analysis, attempts, errors = await _run_classifier(
-        messages, llm, lambda content: _validate_analysis(PlannerAnalysis.model_validate_json(content), ticket)
-    )
+
+    def decode(content: str) -> PlannerAnalysis:
+        return _validate_analysis(PlannerAnalysis.model_validate_json(content), ticket)
+
+    analysis, attempts, errors = await _run_classifier(messages, llm, decode, observe_response=observe_response)
     return PlannerRun(analysis, attempts, errors)
 
 
@@ -535,6 +546,8 @@ async def _run_classifier(
     messages: list[SystemMessage | HumanMessage],
     llm: Runnable | None,
     decode: Callable[[str], _Classification],
+    *,
+    observe_response: Callable[[object, float], None] | None = None,
 ) -> tuple[_Classification, int, tuple[str, ...]]:
     # Chỉ LLM thật (tự tạo qua get_llm) mới tốn quota; stub / llm inject không đếm.
     metered = llm is None
@@ -548,6 +561,7 @@ async def _run_classifier(
     for attempt in (1, 2):
         if metered:
             llm_budget.consume()  # LLM10: hết lượt ngày → LLMBudgetExceededError (429), không gọi LLM
+        started = perf_counter() if observe_response is not None else 0.0
         try:
             response = await llm.ainvoke(messages)  # Gửi message đến llm và đợi phản hồi
         except APIStatusError as exc:
@@ -558,6 +572,8 @@ async def _run_classifier(
             raise PlannerError("provider_request_failed", attempt, tuple(errors)) from None
         try:
             content = response.content  # kết quả
+            if observe_response is not None:
+                observe_response(content, perf_counter() - started)
             if not isinstance(content, str):
                 raise ValueError("expected_json_text")
             return decode(content), attempt, tuple(errors)
