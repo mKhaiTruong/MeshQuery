@@ -1,10 +1,37 @@
 """B01 contract tests without SQL execution or a model provider."""
 
+import copy
+import json
+from pathlib import Path
+from typing import Any, get_args
+
 import pytest
 from pydantic import ValidationError
 
+from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityOperation
 from src.agents.query_registry import DOMAIN_REGISTRY, INTENT_REGISTRY, METRIC_REGISTRY
-from src.models.schemas import PlannerOutcome, QueryPlan
+from src.models.schemas import OperationType, PlannerOutcome, QueryPlan
+
+SCENARIOS_DIR = Path(__file__).resolve().parents[1] / "docs" / "frontend" / "contract" / "mocks" / "scenarios"
+
+
+def _load_scenario(name: str) -> dict[str, Any]:
+    """Load a frontend contract mock scenario by file stem."""
+    return json.loads((SCENARIOS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _apply_compare_patch(plan_data: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
+    """Build the compare-period plan from the UC03 plan, following the mock's plan_patch."""
+    data = copy.deepcopy(plan_data)
+    data["operations"] += patch["operations_append"]
+    data["params"] |= patch["params"]
+    data["summary"] = patch["summary"]
+    clone = patch["queries_clone_for_period"]
+    data["queries"] += [
+        query | {"query_id": query["query_id"] + clone["id_suffix"], "period": clone["period"]}
+        for query in plan_data["queries"]
+    ]
+    return data
 
 
 @pytest.fixture
@@ -147,3 +174,37 @@ def test_registry_contains_documented_catalog():
     }
     assert METRIC_REGISTRY["reported_roas"].inputs == ("attributed_revenue", "ad_spend")
     assert METRIC_REGISTRY["reconciled_roas"].domains == DOMAIN_REGISTRY
+
+
+@pytest.fixture
+def uc03_plan_data():
+    return _load_scenario("uc03-happy")["planner"]["plan"]
+
+
+@pytest.mark.parametrize("intent", list(CAPABILITY_REGISTRY), ids=str)
+def test_registry_operation_parses_as_operation_type(intent):
+    operation = CAPABILITY_REGISTRY[intent].operation
+    assert OperationType(operation).value == operation
+
+
+def test_capability_operation_literal_is_subset_of_operation_type():
+    assert set(get_args(CapabilityOperation)) <= {member.value for member in OperationType}
+
+
+def test_legacy_uc03_plan_still_validates(uc03_plan_data):
+    plan = QueryPlan.model_validate(uc03_plan_data)
+    assert [operation.op for operation in plan.operations] == [
+        OperationType.AGGREGATE,
+        OperationType.JOIN,
+        OperationType.RATIO,
+        OperationType.RATIO,
+        OperationType.FLAG_ROAS_GAP,
+    ]
+    assert plan.params.compare_start is None
+
+
+def test_legacy_compare_plan_still_validates(uc03_plan_data):
+    patch = _load_scenario("compare-period")["planner"]["plan_patch"]
+    plan = QueryPlan.model_validate(_apply_compare_patch(uc03_plan_data, patch))
+    assert plan.operations[-1].op == OperationType.COMPARE_PERIOD
+    assert {query.period for query in plan.queries} == {"2026-09", "2026-10"}
