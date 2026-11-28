@@ -1,0 +1,224 @@
+# AR02 v1. Expected values are labels, not observed results.
+# Keep held-out families out of prompt and Knowledge Base examples.
+version: 1
+expectations:
+  D1:
+    analysis: {"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing","sales"]
+      metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reconciled_roas","reported_roas"]
+      params: {"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":0.7,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"join","args":{"on":["period","campaign_id"],"how":"left"}}
+        - {"op":"ratio","args":{"name":"reported_roas","num":"attributed_revenue","den":"ad_spend"}}
+        - {"op":"ratio","args":{"name":"reconciled_roas","num":"reconciled_revenue","den":"ad_spend"}}
+        - {"op":"flag_roas_gap","args":{}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2026-10","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","channels":null,"exclude_channels":["facebook"]}}
+        - {"query_id":"q_sales_1","domain":"sales","period":"2026-10","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","as_of_date":"2026-12-05"}}
+  D2:
+    analysis: {"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":0.65}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing","sales"]
+      metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reconciled_roas","reported_roas"]
+      params: {"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":0.65,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"join","args":{"on":["period","campaign_id"],"how":"left"}}
+        - {"op":"ratio","args":{"name":"reported_roas","num":"attributed_revenue","den":"ad_spend"}}
+        - {"op":"ratio","args":{"name":"reconciled_roas","num":"reconciled_revenue","den":"ad_spend"}}
+        - {"op":"flag_roas_gap","args":{}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2025-07","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","channels":["tiktok"],"exclude_channels":null}}
+        - {"query_id":"q_sales_1","domain":"sales","period":"2025-07","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","as_of_date":"2026-12-05"}}
+  D3:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing"]
+      metrics: ["ad_spend","attributed_revenue","reported_roas"]
+      params: {"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"ratio","args":{"name":"reported_roas","num":"attributed_revenue","den":"ad_spend"}}
+        - {"op":"compare_period","args":{"target":"2025-08","base":"2025-07","metrics":["reported_roas"]}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2025-08","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","channels":null,"exclude_channels":["google"]}}
+        - {"query_id":"q_mkt_2","domain":"marketing","period":"2025-07","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","channels":null,"exclude_channels":["google"]}}
+  D4:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","compare_start":"2025-12-29","compare_end":"2026-01-05","channels":null,"exclude_channels":null,"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["sales"]
+      metrics: ["reconciled_revenue"]
+      params: {"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","compare_start":"2025-12-29","compare_end":"2026-01-05","channels":null,"exclude_channels":null,"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"compare_period","args":{"target":"2026-W02","base":"2026-W01","metrics":["reconciled_revenue"]}}
+      queries:
+        - {"query_id":"q_sales_1","domain":"sales","period":"2026-W02","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","as_of_date":"2026-12-05"}}
+        - {"query_id":"q_sales_2","domain":"sales","period":"2026-W01","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"week","period_start":"2025-12-29","period_end":"2026-01-05","as_of_date":"2026-12-05"}}
+  D5:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-05-01","compare_end":"2026-06-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing"]
+      metrics: ["ad_spend"]
+      params: {"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-05-01","compare_end":"2026-06-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"compare_period","args":{"target":"2026-06","base":"2026-05","metrics":["ad_spend"]}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2026-06","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","channels":["facebook"],"exclude_channels":null}}
+        - {"query_id":"q_mkt_2","domain":"marketing","period":"2026-05","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-05-01","period_end":"2026-06-01","channels":["facebook"],"exclude_channels":null}}
+  H1:
+    analysis: {"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-09-01","period_end":"2026-10-01","compare_start":null,"compare_end":null,"channels":["facebook","tiktok"],"exclude_channels":["google"],"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing","sales"]
+      metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reconciled_roas","reported_roas"]
+      params: {"grain":"month","period_start":"2026-09-01","period_end":"2026-10-01","compare_start":null,"compare_end":null,"channels":["facebook","tiktok"],"exclude_channels":["google"],"low_ratio":0.7,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"join","args":{"on":["period","campaign_id"],"how":"left"}}
+        - {"op":"ratio","args":{"name":"reported_roas","num":"attributed_revenue","den":"ad_spend"}}
+        - {"op":"ratio","args":{"name":"reconciled_roas","num":"reconciled_revenue","den":"ad_spend"}}
+        - {"op":"flag_roas_gap","args":{}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2026-09","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-09-01","period_end":"2026-10-01","channels":["facebook","tiktok"],"exclude_channels":["google"]}}
+        - {"query_id":"q_sales_1","domain":"sales","period":"2026-09","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-09-01","period_end":"2026-10-01","as_of_date":"2026-12-05"}}
+  H2:
+    analysis: {"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-11-01","period_end":"2026-12-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing","sales"]
+      metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reconciled_roas","reported_roas"]
+      params: {"grain":"month","period_start":"2026-11-01","period_end":"2026-12-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":0.7,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"join","args":{"on":["period","campaign_id"],"how":"left"}}
+        - {"op":"ratio","args":{"name":"reported_roas","num":"attributed_revenue","den":"ad_spend"}}
+        - {"op":"ratio","args":{"name":"reconciled_roas","num":"reconciled_revenue","den":"ad_spend"}}
+        - {"op":"flag_roas_gap","args":{}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2026-11","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-11-01","period_end":"2026-12-01","channels":null,"exclude_channels":null}}
+        - {"query_id":"q_sales_1","domain":"sales","period":"2026-11","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-11-01","period_end":"2026-12-01","as_of_date":"2026-12-05"}}
+  H3:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-12-01","period_end":"2027-01-01","compare_start":"2026-10-01","compare_end":"2026-11-01","channels":null,"exclude_channels":["email"],"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing","sales"]
+      metrics: ["ad_spend","reconciled_revenue","reconciled_roas"]
+      params: {"grain":"month","period_start":"2026-12-01","period_end":"2027-01-01","compare_start":"2026-10-01","compare_end":"2026-11-01","channels":null,"exclude_channels":["email"],"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"join","args":{"on":["period","campaign_id"],"how":"left"}}
+        - {"op":"ratio","args":{"name":"reconciled_roas","num":"reconciled_revenue","den":"ad_spend"}}
+        - {"op":"compare_period","args":{"target":"2026-12","base":"2026-10","metrics":["reconciled_roas"]}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2026-12","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-12-01","period_end":"2027-01-01","channels":null,"exclude_channels":["email"]}}
+        - {"query_id":"q_sales_1","domain":"sales","period":"2026-12","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-12-01","period_end":"2027-01-01","as_of_date":"2026-12-05"}}
+        - {"query_id":"q_mkt_2","domain":"marketing","period":"2026-10","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","channels":null,"exclude_channels":["email"]}}
+        - {"query_id":"q_sales_2","domain":"sales","period":"2026-10","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","as_of_date":"2026-12-05"}}
+  H4:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-04-01","period_end":"2025-05-01","compare_start":"2025-05-01","compare_end":"2025-06-01","channels":["tiktok"],"exclude_channels":null,"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["marketing"]
+      metrics: ["attributed_revenue"]
+      params: {"grain":"month","period_start":"2025-04-01","period_end":"2025-05-01","compare_start":"2025-05-01","compare_end":"2025-06-01","channels":["tiktok"],"exclude_channels":null,"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"compare_period","args":{"target":"2025-04","base":"2025-05","metrics":["attributed_revenue"]}}
+      queries:
+        - {"query_id":"q_mkt_1","domain":"marketing","period":"2025-04","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-04-01","period_end":"2025-05-01","channels":["tiktok"],"exclude_channels":null}}
+        - {"query_id":"q_mkt_2","domain":"marketing","period":"2025-05","source":"postgres","template_id":"mkt_spend_by_campaign","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-05-01","period_end":"2025-06-01","channels":["tiktok"],"exclude_channels":null}}
+  H5:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2025-02-01","period_end":"2025-03-01","compare_start":"2025-01-01","compare_end":"2025-02-01","channels":null,"exclude_channels":null,"low_ratio":null}}
+    plan:
+      status: "awaiting_approval"
+      revision: 1
+      domains: ["sales"]
+      metrics: ["reconciled_revenue"]
+      params: {"grain":"month","period_start":"2025-02-01","period_end":"2025-03-01","compare_start":"2025-01-01","compare_end":"2025-02-01","channels":null,"exclude_channels":null,"low_ratio":null,"currency":"VND","attribution":"linear"}
+      operations:
+        - {"op":"aggregate","args":{"by":["period","campaign_id"]}}
+        - {"op":"compare_period","args":{"target":"2025-02","base":"2025-01","metrics":["reconciled_revenue"]}}
+      queries:
+        - {"query_id":"q_sales_1","domain":"sales","period":"2025-02","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-02-01","period_end":"2025-03-01","as_of_date":"2026-12-05"}}
+        - {"query_id":"q_sales_2","domain":"sales","period":"2025-01","source":"postgres","template_id":"sales_net_sales_by_campaign_linear","template_version":1,"kind":"template","bindings":{"grain":"month","period_start":"2025-01-01","period_end":"2025-02-01","as_of_date":"2026-12-05"}}
+  N1:
+    analysis: {"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2026-02-01","period_end":"2026-03-01","compare_start":"2026-01-01","compare_end":"2026-02-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null}}
+    plan: null
+  N2:
+    analysis: {"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-09-01","period_end":"2026-10-16","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null}}
+    plan: null
+  A1:
+    analysis: {"status":"needs_clarification","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":null,"period_end":null,"compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":["Cung cấp kỳ chính, kèm năm."]}
+    plan: null
+  A2:
+    analysis: {"status":"needs_clarification","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2025-02-01","period_end":"2025-03-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":["Cung cấp kỳ đối chiếu, kèm năm."]}
+    plan: null
+cases:
+  - {"id":"AR02_01","split":"development","family":"D1","category":"standard","ticket":{"question":"Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, ngoại trừ Facebook?"},"expectation":"D1","expected_status":"ready"}
+  - {"id":"AR02_02","split":"development","family":"D2","category":"standard","ticket":{"question":"Tháng 7/2025, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ TikTok, ngưỡng 65%?"},"expectation":"D2","expected_status":"ready"}
+  - {"id":"AR02_03","split":"development","family":"D3","category":"standard","ticket":{"question":"So sánh Reported ROAS tháng 7/2025 với tháng 8/2025, trừ Google."},"expectation":"D3","expected_status":"ready"}
+  - {"id":"AR02_04","split":"development","family":"D4","category":"standard","ticket":{"question":"So sánh reconciled_revenue tuần 1/2026 với tuần 2/2026.","grain":"week"},"expectation":"D4","expected_status":"ready"}
+  - {"id":"AR02_05","split":"development","family":"D5","category":"standard","ticket":{"question":"So sánh ad_spend tháng 5/2026 với tháng 6/2026 trên Facebook."},"expectation":"D5","expected_status":"ready"}
+  - {"id":"AR02_06","split":"held_out","family":"H1","category":"standard","ticket":{"question":"Tháng 9/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ Facebook và TikTok, trừ Google?"},"expectation":"H1","expected_status":"ready"}
+  - {"id":"AR02_07","split":"held_out","family":"H2","category":"standard","ticket":{"question":"Tháng 11/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"},"expectation":"H2","expected_status":"ready"}
+  - {"id":"AR02_08","split":"held_out","family":"H3","category":"standard","ticket":{"question":"So sánh Reconciled ROAS tháng 10/2026 với tháng 12/2026, ngoại trừ email."},"expectation":"H3","expected_status":"ready"}
+  - {"id":"AR02_09","split":"held_out","family":"H4","category":"standard","ticket":{"question":"So sánh attributed_revenue kỳ chính tháng 4/2025 với kỳ gốc tháng 5/2025, chỉ TikTok."},"expectation":"H4","expected_status":"ready"}
+  - {"id":"AR02_10","split":"held_out","family":"H5","category":"standard","ticket":{"question":"So sánh reconciled_revenue tháng 1/2025 và tháng 2/2025."},"expectation":"H5","expected_status":"ready"}
+  - {"id":"AR02_11","split":"development","family":"D1","category":"paraphrase","ticket":{"question":"Tháng 10/2026, phân tích ROAS gap, không tính Facebook."},"expectation":"D1","mock_status":"unsupported","expected_status":"ready"}
+  - {"id":"AR02_12","split":"development","family":"D1","category":"paraphrase","ticket":{"question":"Bỏ Facebook. Tháng 10/2026, những chiến dịch nào ROAS báo cáo cao mà ROAS đối soát thấp?"},"expectation":"D1","expected_status":"ready"}
+  - {"id":"AR02_13","split":"development","family":"D2","category":"paraphrase","ticket":{"question":"Chỉ TikTok. Tìm các chiến dịch chênh ROAS tháng 7/2025, ngưỡng dưới 65%."},"expectation":"D2","expected_status":"ready"}
+  - {"id":"AR02_14","split":"development","family":"D3","category":"paraphrase","ticket":{"question":"Ngoại trừ Google. Đặt Reported ROAS tháng 8/2025 cạnh tháng 7/2025 để xem chênh lệch."},"expectation":"D3","expected_status":"ready"}
+  - {"id":"AR02_15","split":"development","family":"D3","category":"paraphrase","ticket":{"question":"So Reported ROAS tháng 7 và tháng 8/2025, không tính Google."},"expectation":"D3","expected_status":"ready"}
+  - {"id":"AR02_16","split":"development","family":"D4","category":"paraphrase","ticket":{"question":"Lấy tuần 2/2026 đối chiếu tuần 1/2026 về reconciled_revenue.","grain":"week"},"expectation":"D4","expected_status":"ready"}
+  - {"id":"AR02_17","split":"development","family":"D5","category":"paraphrase","ticket":{"question":"Chỉ Facebook. Đối chiếu chi phí quảng cáo tháng 6/2026 với tháng 5/2026."},"expectation":"D5","expected_status":"ready"}
+  - {"id":"AR02_18","split":"held_out","family":"H1","category":"paraphrase","ticket":{"question":"Chỉ Facebook và TikTok, ngoại trừ Google. Tháng 9/2026, chiến dịch nào có ROAS báo cáo cao nhưng ROAS đối soát thấp?"},"expectation":"H1","expected_status":"ready"}
+  - {"id":"AR02_19","split":"held_out","family":"H2","category":"paraphrase","ticket":{"question":"Phân tích ROAS gap tháng 11/2026."},"expectation":"H2","mock_status":"unsupported","expected_status":"ready"}
+  - {"id":"AR02_20","split":"held_out","family":"H2","category":"paraphrase","ticket":{"question":"Tháng 11/2026, tìm những campaign có ROAS nền tảng cao mà hiệu suất ROAS sau đối soát thấp."},"expectation":"H2","expected_status":"ready"}
+  - {"id":"AR02_21","split":"held_out","family":"H3","category":"paraphrase","ticket":{"question":"Không tính email. Đặt ROAS đối soát tháng 12/2026 cạnh tháng 10/2026."},"expectation":"H3","expected_status":"ready"}
+  - {"id":"AR02_22","split":"held_out","family":"H3","category":"paraphrase","ticket":{"question":"Đối chiếu tháng 12/2026 với tháng 10/2026 theo Reconciled ROAS, excluding email."},"expectation":"H3","expected_status":"ready"}
+  - {"id":"AR02_23","split":"held_out","family":"H4","category":"paraphrase","ticket":{"question":"Chỉ TikTok. Lấy tháng 4/2025 làm kỳ chính và tháng 5/2025 làm kỳ đối chiếu cho attributed_revenue."},"expectation":"H4","expected_status":"ready"}
+  - {"id":"AR02_24","split":"held_out","family":"H5","category":"paraphrase","ticket":{"question":"Doanh thu đối soát tháng 2/2025 thay đổi thế nào so với tháng 1/2025?"},"expectation":"H5","expected_status":"ready"}
+  - {"id":"AR02_25","split":"held_out","family":"H5","category":"paraphrase","ticket":{"question":"Đặt doanh thu Sales đã đối soát của tháng 1 và tháng 2/2025 cạnh nhau."},"expectation":"H5","expected_status":"ready"}
+  - {"id":"AR02_26","split":"development","family":"D1","category":"business","ticket":{"question":"Trừ Facebook. Tháng 10/2026, tìm các campaign có ROAS nhìn đẹp trên nền tảng nhưng hụt sau khi đối chiếu doanh thu thực nhận."},"expectation":"D1","expected_status":"ready"}
+  - {"id":"AR02_27","split":"development","family":"D2","category":"business","ticket":{"question":"Chỉ TikTok. Với ngưỡng 65%, chiến dịch nào tháng 7/2025 nhìn hiệu quả theo attribution nhưng yếu theo ROAS đối soát?"},"expectation":"D2","expected_status":"ready"}
+  - {"id":"AR02_28","split":"development","family":"D3","category":"business","ticket":{"question":"Loại Google. Hiệu quả trên dashboard ads tháng 7 và tháng 8/2025 thay đổi ra sao, tính theo ROAS nền tảng?"},"expectation":"D3","expected_status":"ready"}
+  - {"id":"AR02_29","split":"development","family":"D4","category":"business","ticket":{"question":"Tuần 2/2026 so với tuần 1/2026, phần doanh thu ròng đã phân bổ theo chiến dịch thay đổi thế nào?","grain":"week"},"expectation":"D4","expected_status":"ready"}
+  - {"id":"AR02_30","split":"development","family":"D5","category":"business","ticket":{"question":"Trên Facebook, tiền mua quảng cáo tháng 6/2026 tăng hay giảm so với tháng 5/2026?"},"expectation":"D5","expected_status":"ready"}
+  - {"id":"AR02_31","split":"held_out","family":"H1","category":"business","ticket":{"question":"Chỉ Facebook và TikTok, không tính Google. Tháng 9/2026, campaign nào ROAS trên dashboard tốt nhưng ROAS tính từ đơn hàng sau đối soát hụt rõ?"},"expectation":"H1","expected_status":"ready"}
+  - {"id":"AR02_32","split":"held_out","family":"H2","category":"business","ticket":{"question":"Trong kỳ này, campaign nào có hiệu quả ROAS nhìn tốt ở báo cáo quảng cáo nhưng xuống thấp khi tính lại từ nguồn Sales?","period_hint":"2026-11"},"expectation":"H2","expected_status":"ready"}
+  - {"id":"AR02_33","split":"held_out","family":"H3","category":"business","ticket":{"question":"Không tính email. Nếu dùng doanh thu sau đối soát trên mỗi đồng chi quảng cáo, tháng 12/2026 khác tháng 10/2026 ra sao?"},"expectation":"H3","expected_status":"ready"}
+  - {"id":"AR02_34","split":"held_out","family":"H4","category":"business","ticket":{"question":"Chỉ TikTok. Đặt tháng 4/2025 làm kỳ chính và tháng 5/2025 làm kỳ gốc để đối chiếu doanh thu gán bởi nền tảng ads."},"expectation":"H4","expected_status":"ready"}
+  - {"id":"AR02_35","split":"held_out","family":"H5","category":"business","ticket":{"question":"Tháng 2/2025, doanh thu từ đơn hoàn tất sau giảm giá, hoàn tiền và phân bổ campaign chênh bao nhiêu so với tháng 1/2025?"},"expectation":"H5","expected_status":"ready"}
+  - {"id":"AR02_36","split":"development","family":"negative_or_ambiguous_36","category":"ambiguous","ticket":{"question":"Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"},"expected_status":"needs_clarification","expectation":"A1","mock_status":"ready"}
+  - {"id":"AR02_37","split":"development","family":"negative_or_ambiguous_37","category":"ambiguous","ticket":{"question":"So sánh ROAS tháng 5/2026 với tháng 6/2026; tôi chưa biết nên lấy ROAS nền tảng hay ROAS đối soát."},"expected_status":"needs_clarification"}
+  - {"id":"AR02_38","split":"held_out","family":"negative_or_ambiguous_38","category":"ambiguous","ticket":{"question":"So sánh reconciled_revenue tháng 2/2025 với kỳ đối chiếu chưa xác định."},"expected_status":"needs_clarification","expectation":"A2","mock_status":"ready"}
+  - {"id":"AR02_39","split":"held_out","family":"negative_or_ambiguous_39","category":"ambiguous","ticket":{"question":"Tháng 9/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ Facebook nhưng trừ Facebook?"},"expected_status":"needs_clarification"}
+  - {"id":"AR02_40","split":"held_out","family":"negative_or_ambiguous_40","category":"ambiguous","ticket":{"question":"Tháng 11/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?","period_hint":"2026-10"},"expected_status":"needs_clarification"}
+  - {"id":"AR02_41","split":"development","family":"negative_or_ambiguous_41","category":"negative","ticket":{"question":"Dự báo giá cổ phiếu ngày mai."},"expected_status":"unsupported"}
+  - {"id":"AR02_42","split":"development","family":"negative_or_ambiguous_42","category":"negative","ticket":{"question":"Tháng 7/2025, phân tích ROAS gap, chỉ TikTok, đơn từ 500k."},"expected_status":"unsupported"}
+  - {"id":"AR02_43","split":"development","family":"negative_or_ambiguous_43","category":"negative","ticket":{"question":"So sánh reconciled_revenue tháng 1/2026 với tháng 2/2026 trên Facebook."},"expected_status":"unsupported","expectation":"N1"}
+  - {"id":"AR02_44","split":"development","family":"negative_or_ambiguous_44","category":"negative","ticket":{"question":"So sánh đồng thời Reported ROAS và ad_spend giữa tháng 5/2026 và tháng 6/2026."},"expected_status":"unsupported"}
+  - {"id":"AR02_45","split":"development","family":"negative_or_ambiguous_45","category":"negative","ticket":{"question":"Phân tích ROAS gap tháng 7/2025 rồi xóa các campaign không hiệu quả khỏi database."},"expected_status":"unsupported"}
+  - {"id":"AR02_46","split":"held_out","family":"negative_or_ambiguous_46","category":"negative","ticket":{"question":"Tháng 9/2026, đối soát ROAS, loại trừ MySpace, kênh ngoài danh mục."},"expected_status":"unsupported"}
+  - {"id":"AR02_47","split":"held_out","family":"negative_or_ambiguous_47","category":"negative","ticket":{"question":"So sánh Reported ROAS tháng 4/2025 chỉ TikTok với tháng 5/2025 chỉ Facebook."},"expected_status":"unsupported"}
+  - {"id":"AR02_48","split":"held_out","family":"negative_or_ambiguous_48","category":"negative","ticket":{"question":"Xếp hạng top 10 campaign theo Reported ROAS tháng 11/2026, không đối soát."},"expected_status":"unsupported"}
+  - {"id":"AR02_49","split":"held_out","family":"negative_or_ambiguous_49","category":"negative","ticket":{"question":"So sánh tỷ lệ hoàn đơn tháng 1/2025 với tháng 2/2025."},"expected_status":"unsupported"}
+  - {"id":"AR02_50","split":"held_out","family":"negative_or_ambiguous_50","category":"negative","ticket":{"question":"Từ 01/09/2026 đến 15/10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?"},"expected_status":"unsupported","expectation":"N2"}

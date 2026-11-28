@@ -38,21 +38,42 @@ def _has_provenance(evidence: EvidenceBundle, plan: QueryPlan | None) -> bool:
     return True
 
 
+def _invalid_schema(exc: ValidationError) -> GroundingResult:
+    fields = sorted({".".join(map(str, item["loc"])) or "report" for item in exc.errors(include_input=False)})
+    return GroundingResult(False, "invalid_schema", f"Invalid fields: {', '.join(fields)}")
+
+
+def _validate_summary_against_evidence(
+    summary: str, evidence: EvidenceBundle, plan: QueryPlan | None, *, require_all_periods: bool = False
+) -> GroundingResult:
+    from src.services.report_builder import _grain_check
+    from src.services.report_grounding_policies import validate_summary
+
+    if evidence.checks.grain != "pass":
+        return GroundingResult(False, "invalid_evidence", "The evidence has a failed grain or Number Check.")
+    if not _has_provenance(evidence, plan):
+        return GroundingResult(False, "invalid_provenance", "Required query/domain results are missing or invalid.")
+    if plan is not None:
+        if evidence.plan_revision != plan.revision:
+            return GroundingResult(False, "invalid_evidence", "Evidence revision does not match the plan.")
+        if _grain_check(plan, evidence.domain_results) != "pass":
+            return GroundingResult(False, "invalid_evidence", "Source periods or keys do not match the plan.")
+
+    return validate_summary(summary, evidence, plan, require_all_periods=require_all_periods)
+
+
 def validate_report_grounding(
     draft: DraftReport,
     evidence: EvidenceBundle,
     *,
     plan: QueryPlan | None = None,
 ) -> GroundingResult:
-    """Check the final text against a trusted evidence snapshot before Gate 2.
+    """Check draft text against a trusted evidence snapshot.
 
     Supplying the originating plan also verifies query provenance and periods
     for empty result sets. Business-data assertions outside supported renderings
     fail closed, including free-text claims containing otherwise valid numbers.
     """
-    from src.services.report_builder import _grain_check
-    from src.services.report_grounding_policies import validate_summary
-
     try:
         # Revalidate instances too: callers can mutate a Pydantic model after construction.
         checked = DraftReport.model_validate(
@@ -62,21 +83,34 @@ def validate_report_grounding(
             evidence.model_dump(warnings=False) if isinstance(evidence, EvidenceBundle) else evidence
         )
     except ValidationError as exc:
-        fields = sorted({".".join(map(str, item["loc"])) or "report" for item in exc.errors(include_input=False)})
-        return GroundingResult(False, "invalid_schema", f"Invalid fields: {', '.join(fields)}")
+        return _invalid_schema(exc)
     if not checked.summary_text or not checked.summary_text.strip():
         return GroundingResult(False, "empty_summary", "A grounded summary is required.")
     if checked.evidence != trusted:
         return GroundingResult(False, "evidence_mismatch", "Draft evidence differs from the supplied snapshot.")
-    if trusted.checks.grain != "pass" or trusted.checks.number == "fail":
+    if trusted.checks.number == "fail":
         return GroundingResult(False, "invalid_evidence", "The evidence has a failed grain or Number Check.")
-    if not _has_provenance(trusted, plan):
-        return GroundingResult(False, "invalid_provenance", "Required query/domain results are missing or invalid.")
 
-    if plan is not None:
-        if trusted.plan_revision != plan.revision:
-            return GroundingResult(False, "invalid_evidence", "Evidence revision does not match the plan.")
-        if _grain_check(plan, trusted.domain_results) != "pass":
-            return GroundingResult(False, "invalid_evidence", "Source periods or keys do not match the plan.")
+    return _validate_summary_against_evidence(checked.summary_text.strip(), trusted, plan)
 
-    return validate_summary(checked.summary_text.strip(), trusted, plan)
+
+def validate_final_report_grounding(
+    final_summary: str, draft: DraftReport, *, plan: QueryPlan
+) -> GroundingResult:
+    """Validate publish text using the server's saved draft and originating plan.
+
+    The draft's Number Check describes its old text. A replacement can pass
+    its own check while the saved draft retains its original status.
+    """
+    if not isinstance(final_summary, str):
+        return GroundingResult(False, "invalid_schema", "Final summary must be text.")
+    summary = final_summary.strip()
+    if not summary:
+        return GroundingResult(False, "empty_summary", "A grounded summary is required.")
+    try:
+        checked = DraftReport.model_validate(draft.model_dump(warnings=False))
+        checked_plan = QueryPlan.model_validate(plan.model_dump(warnings=False))
+    except ValidationError as exc:
+        return _invalid_schema(exc)
+
+    return _validate_summary_against_evidence(summary, checked.evidence, checked_plan, require_all_periods=True)

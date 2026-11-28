@@ -1,0 +1,107 @@
+schema_version: 1
+bundle_version: 1
+documents:
+  - document_id: glossary.roas
+    title: "ROAS"
+    content: >-
+      ROAS đứng riêng có thể chỉ ROAS do nền tảng báo cáo hoặc ROAS sau đối soát. Cần xác nhận loại ROAS nếu yêu cầu chưa xác định chỉ số.
+    category: "glossary"
+    domains: ["marketing","sales"]
+    related_intents: []
+    related_metrics: ["reported_roas","reconciled_roas"]
+    aliases: [{"text":"ROAS","ambiguous":true},{"text":"hiệu quả chi quảng cáo","ambiguous":true}]
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"2 loại ROAS"}
+      - {"path":"prompts/planner.md","locator":"mơ hồ về metric"}
+
+  - document_id: glossary.revenue
+    title: "Doanh thu"
+    content: >-
+      Doanh thu đứng riêng chưa xác định nguồn. Doanh thu nền tảng gán cho quảng cáo thuộc Marketing. Doanh thu làm căn cứ đối soát theo đơn và trọng số phân bổ thuộc Sales.
+    category: "glossary"
+    domains: ["marketing","sales"]
+    related_intents: []
+    related_metrics: ["attributed_revenue","reconciled_revenue"]
+    aliases: [{"text":"doanh thu","ambiguous":true},{"text":"revenue","ambiguous":true}]
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"attributed_revenue: SUM"}
+      - {"path":"catalog/data_products.yaml","locator":"reconciled_revenue: SUM"}
+
+  - document_id: glossary.campaign
+    title: "Chiến dịch"
+    content: >-
+      campaign_id là khóa nghiệp vụ chung. Tên và kênh thuộc Marketing. Hai nguồn đã tổng hợp được ghép theo kỳ × chiến dịch, lấy Marketing làm phía trái khi đối soát ROAS.
+    category: "glossary"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: []
+    aliases: [{"text":"chiến dịch","ambiguous":false},{"text":"campaign","ambiguous":false}]
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"aggregate_each_domain_first"}
+      - {"path":"src/services/reconciliation.py","locator":"LEFT JOIN sales s USING (period, campaign_id)"}
+
+  - document_id: glossary.period_grain
+    title: "Kỳ và độ chi tiết"
+    content: >-
+      Kỳ dùng khoảng ngày nửa mở, gồm ngày bắt đầu và loại ngày kết thúc. Grain mặc định là tháng, có thể chọn tuần ISO. Nguồn tổng hợp theo kỳ × chiến dịch. Mỗi khoảng ngày của plan phải nằm trong một bucket theo grain. Kỳ chưa đủ hoặc mâu thuẫn với gợi ý kỳ cần được làm rõ.
+    category: "glossary"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: []
+    aliases: [{"text":"kỳ phân tích","ambiguous":false},{"text":"grain","ambiguous":false},{"text":"tuần ISO","ambiguous":false}]
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"compare_start"}
+      - {"path":"prompts/planner.md","locator":"hệ thống dùng mặc định month"}
+      - {"path":"src/agents/plan_builder.py","locator":"def _period_label"}
+
+  - document_id: glossary.channel
+    title: "Kênh Marketing"
+    content: >-
+      Kênh là thuộc tính của chiến dịch Marketing. Kênh không tham gia khóa join và không phải cột lọc của SQL Sales.
+    category: "glossary"
+    domains: ["marketing"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: []
+    aliases: [{"text":"kênh quảng cáo","ambiguous":false},{"text":"channel","ambiguous":false}]
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"db/marketing/init/00_schema.sql","locator":"channel TEXT NOT NULL"}
+      - {"path":"catalog/template_manifest.yaml","locator":"exclude_channels"}
+      - {"path":"docs/api_contract.md","locator":"Lọc qua"}
+
+  - document_id: glossary.linear_attribution
+    title: "Phân bổ Linear"
+    content: >-
+      Sales phân bổ Net Sales của đơn theo credit_weight. Theo hợp đồng, tổng trọng số của một đơn hoàn tất bằng 1. SQL tổng hợp hoàn tiền theo đơn trước khi áp trọng số để tránh đếm trùng.
+    category: "glossary"
+    domains: ["sales"]
+    related_intents: ["compare_period"]
+    related_metrics: ["reconciled_revenue"]
+    aliases: [{"text":"phân bổ tuyến tính","ambiguous":false},{"text":"Linear attribution","ambiguous":false}]
+    owner: "sales_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/sales_contract.md","locator":"Attribution is Linear"}
+      - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"GROUP BY rf.order_id"}
+

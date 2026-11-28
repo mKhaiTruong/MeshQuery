@@ -187,7 +187,9 @@ def _validate_uc03_evidence(evidence: EvidenceBundle) -> None:
                 raise InvalidEvidenceError("Missing threshold for a flagged-analysis period")
 
 
-def validate_uc03_summary(summary: str, evidence: EvidenceBundle, plan: QueryPlan | None) -> GroundingResult:
+def validate_uc03_summary(
+    summary: str, evidence: EvidenceBundle, plan: QueryPlan | None, *, require_all_periods: bool = False
+) -> GroundingResult:
     from src.services.report_generator import InvalidEvidenceError, _validate_evidence
     from src.services.report_regeneration import _evidence_periods, _Presentation, _render_regenerated_summary
 
@@ -204,6 +206,10 @@ def validate_uc03_summary(summary: str, evidence: EvidenceBundle, plan: QueryPla
 
     controlled = _check_controlled_summary(summary, evidence, periods)
     if controlled.passed:
+        return controlled
+    if require_all_periods and evidence.rows and set(_evidence_periods(evidence)) != set(periods):
+        # Regeneration only renders periods present in the evidence rows.
+        # For publication, a populated report must also cover empty periods.
         return controlled
     # Preserve supported B07 paragraph/table/text renderings, including the
     # plain-language criterion and explanation of the eligible population.

@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
-from src.models.schemas import Comparison, DomainResult, EvidenceBundle, EvidenceRow, QueryPlan
+from src.models.schemas import Comparison, DomainResult, DraftReport, EvidenceBundle, EvidenceRow, QueryPlan
 from src.services.report_generator import InvalidEvidenceError, build_draft
-from src.services.report_grounding import validate_report_grounding
+from src.services.report_grounding import validate_final_report_grounding, validate_report_grounding
 from src.services.report_regeneration import ReportRegenerationError, regenerate_report
 
 PERIOD = "2026-10"
@@ -187,6 +187,7 @@ def test_zero_spend_has_no_roas_claim(plan):
     assert draft.evidence.checks.number == "pass"
     assert draft.summary_text == "Kỳ 2026-10:\nKhông có campaign thỏa tiêu chí UC03."
     assert draft.evidence.rows[0].reported_roas is None
+    assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
 
 
 def test_empty_marketing_is_valid_evidence(plan):
@@ -194,6 +195,7 @@ def test_empty_marketing_is_valid_evidence(plan):
 
     assert draft.evidence.checks.number == "pass"
     assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
+    assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
 
 
 def test_preserves_precomputed_comparisons(plan, october):
@@ -232,6 +234,9 @@ def test_preserves_precomputed_comparisons(plan, october):
 
     assert draft.evidence.comparisons == october.comparisons
     assert draft.summary_text.startswith("Kỳ 2026-09:\nKhông có campaign thỏa tiêu chí UC03.")
+    assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
+    october_only = draft.summary_text[draft.summary_text.index("Kỳ 2026-10:"):]
+    assert validate_final_report_grounding(october_only, draft, plan=plan).code == "unsupported_claim"
 
 
 @pytest.mark.parametrize(
@@ -420,6 +425,7 @@ def test_grounding_accepts_valid_initial_report_and_preserves_number_check(plan,
     assert result.passed
     assert result.code is None
     assert draft.evidence == october
+    assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
 
 
 @pytest.mark.parametrize(
@@ -488,6 +494,7 @@ async def test_grounding_accepts_regenerated_report_with_or_without_plan(plan, o
     )
     assert validate_report_grounding(result.draft, october).passed
     assert validate_report_grounding(result.draft, october, plan=plan).passed
+    assert validate_final_report_grounding(result.draft.summary_text, result.draft, plan=plan).passed
 
 
 @pytest.mark.parametrize(
@@ -543,7 +550,9 @@ _THRESHOLD_LINE = "Đánh cờ khi Reported ROAS từ trung vị 5.5 trở lên 
 def test_grounding_evaluation_positive(plan, october, before, after):
     draft = build_draft(plan, october)
     assert before in draft.summary_text
-    draft.summary_text = draft.summary_text.replace(before, after)
+    summary = draft.summary_text.replace(before, after)
+    assert validate_final_report_grounding(summary, draft, plan=plan).passed
+    draft.summary_text = summary
     assert validate_report_grounding(draft, october, plan=plan).passed
 
 
@@ -551,6 +560,8 @@ def test_grounding_evaluation_positive(plan, october, before, after):
     ("before", "after"),
     [
         (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "999")),
+        (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "2.61")),
+        (_FLAGGED_LINE, ""),
         (_FLAGGED_LINE, _FLAGGED_LINE.replace("2.6", "6.5")),
         (_FLAGGED_LINE, _FLAGGED_LINE.replace("6.5", "2.6").replace("Reconciled ROAS 2.6", "Reconciled ROAS 6.5")),
         (_FLAGGED_LINE, _FLAGGED_LINE.replace("Reported ROAS", "CTR")),
@@ -577,8 +588,62 @@ def test_grounding_evaluation_positive(plan, october, before, after):
 def test_grounding_evaluation_negative(plan, october, before, after):
     draft = build_draft(plan, october)
     assert before in draft.summary_text
-    draft.summary_text = draft.summary_text.replace(before, after)
+    summary = draft.summary_text.replace(before, after)
+    assert not validate_final_report_grounding(summary, draft, plan=plan).passed
+    draft.summary_text = summary
     assert not validate_report_grounding(draft, october, plan=plan).passed
+
+
+@pytest.mark.parametrize("summary", ["", " \n\t "])
+def test_final_grounding_rejects_empty_replacement(plan, october, summary):
+    draft = build_draft(plan, october)
+    assert validate_final_report_grounding(summary, draft, plan=plan).code == "empty_summary"
+
+
+@pytest.mark.parametrize(
+    ("problem", "expected_code"),
+    [
+        (None, None),
+        ("grain", "invalid_evidence"),
+        ("revision", "invalid_evidence"),
+        ("provenance", "invalid_provenance"),
+        ("period", "invalid_evidence"),
+        ("threshold", "invalid_evidence"),
+        ("summary", "unsupported_claim"),
+        ("schema", "invalid_schema"),
+    ],
+)
+def test_final_grounding_rechecks_replacement_for_failed_draft(plan, october, problem, expected_code):
+    original = build_draft(plan, october)
+    summary = original.summary_text
+    data = original.model_dump()
+    data["summary_text"] = None
+    data["evidence"]["checks"]["number"] = "fail"
+    if problem == "grain":
+        data["evidence"]["checks"]["grain"] = "fail"
+        data["evidence"]["rows"] = []
+    elif problem == "revision":
+        data["evidence"]["plan_revision"] += 1
+    elif problem == "provenance":
+        data["evidence"]["domain_results"][0]["query_id"] = "unrelated_query"
+    elif problem == "period":
+        data["evidence"]["domain_results"][0]["rows"][0][0] = "2026-09"
+    elif problem == "threshold":
+        data["evidence"]["thresholds"][PERIOD]["low_ratio"] = 0.8
+    elif problem == "summary":
+        summary = summary.replace("Reported ROAS 6.5", "Reported ROAS 999")
+    draft = DraftReport.model_validate(data)
+    if problem == "schema":
+        draft.evidence.domain_results[0].rows[0].pop()
+    snapshot = draft.model_dump()
+    plan_snapshot = plan.model_dump()
+
+    result = validate_final_report_grounding(summary, draft, plan=plan)
+
+    assert result.passed == (expected_code is None)
+    assert result.code == expected_code
+    assert draft.model_dump() == snapshot
+    assert plan.model_dump() == plan_snapshot
 
 
 def test_grounding_evaluation_negative_provenance(plan, october):

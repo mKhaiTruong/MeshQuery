@@ -8,6 +8,7 @@ connector giả (không Postgres), Settings không đọc .env.
 import pytest
 
 from src.api import routes
+from src.models.schemas import ReportDecision
 from src.services.llm import RATE_LIMITED_MESSAGE
 from tests.test_api.test_ticket_gates import ANALYST, APPROVE, MANAGER, QUESTION
 
@@ -183,18 +184,15 @@ def test_gate2_text_over_limit_returns_422_without_llm_call(api, llm, set_cap, b
     assert (view["ticket"]["status"], view["draft_report"]["revision"]) == ("awaiting_report_review", 1)
 
 
-def test_gate2_long_edited_summary_within_8000_is_published(api, llm, set_cap):
-    """Kiểm tra draft dài (vd 2001 và 8000 ký tự) vẫn publish được: không bị 422 như trần 2000 cũ."""
-    for length in (2001, 8000):
-        ticket_id = _at_gate2(api, set_cap)
-        resp = api.post(
-            _url(ticket_id, "/report/decision"),
-            json={"action": "approve", "revision": 1, "edited_summary": "x" * length},
-            headers=ANALYST,
-        )
+@pytest.mark.parametrize("length", [2001, 8000])
+def test_gate2_long_edited_summary_within_8000_passes_schema(length):
+    """Kiểm tra edited_summary dài 2001 / 8000 ký tự hợp lệ ở schema: trần là 8000, không phải 2000 cũ.
 
-        assert resp.status_code == 200
-        assert resp.json()["ticket"]["status"] == "published"
+    Không đi qua publish: lời tự do không khớp số evidence sẽ bị grounding chặn (test ở test_ticket_service).
+    """
+    decision = ReportDecision(action="approve", revision=1, edited_summary="x" * length)
+
+    assert len(decision.edited_summary) == length
 
 
 def test_clarification_choice_over_2000_chars_returns_422(api, llm, set_cap):

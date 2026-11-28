@@ -9,7 +9,7 @@ from src.agents.query_registry import Domain, PlannerIntent
 from src.models.schemas import DomainResult, PlannerStatus, QueryPlanStatus
 from src.services import report_grounding_uc03
 from src.services.report_builder import RawReportBuilder
-from src.services.report_grounding import validate_report_grounding
+from src.services.report_grounding import validate_final_report_grounding, validate_report_grounding
 
 
 @pytest.fixture
@@ -54,6 +54,7 @@ def test_single_domain_raw_report_does_not_use_uc03_policy(raw_report, monkeypat
     blocked = Mock(side_effect=AssertionError("UC03 policy must not be invoked"))
     monkeypatch.setattr(report_grounding_uc03, "validate_uc03_summary", blocked)
     assert validate_report_grounding(draft, draft.evidence.model_copy(deep=True), plan=plan).passed
+    assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
     draft.summary_text = _COMPACT_SUMMARY
     assert validate_report_grounding(draft, draft.evidence.model_copy(deep=True), plan=plan).passed
     blocked.assert_not_called()
@@ -87,3 +88,20 @@ def test_common_checks_for_non_uc03_report(raw_report, change, code):
     else:
         draft.summary_text = draft.summary_text.replace("Sales 2 dòng", "Sales 3 dòng")
     assert validate_report_grounding(draft, trusted, plan=plan).code == code
+
+
+def test_final_grounding_raw_compare_accepts_only_supported_claims(raw_report):
+    plan, draft = raw_report
+    assert validate_final_report_grounding(_COMPACT_SUMMARY, draft, plan=plan).passed
+    assert validate_final_report_grounding(
+        "Doanh thu kỳ tháng 10 tăng 250.", draft, plan=plan
+    ).code == "unsupported_claim"
+
+
+def test_final_grounding_empty_raw_compare_uses_query_periods(raw_report):
+    plan, draft = raw_report
+    for result in draft.evidence.domain_results:
+        result.rows.clear()
+    summary = _COMPACT_SUMMARY.replace("Sales 2 dòng", "Sales 0 dòng")
+    assert validate_final_report_grounding(summary, draft, plan=plan).passed
+    assert validate_final_report_grounding(_COMPACT_SUMMARY, draft, plan=plan).code == "unsupported_claim"
