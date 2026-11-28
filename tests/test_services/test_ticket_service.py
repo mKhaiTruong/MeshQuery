@@ -685,7 +685,7 @@ async def test_query_metric_runtime_end_to_end_with_real_registry(question, anal
 
     service = TicketService(
         InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)),
-        report_builder=ReportBuilderAdapter(Mock()), report_reviser=FakeReviser(), now=_clock(),
+        report_reviser=FakeReviser(), now=_clock(),
     )
     record = await service.create(TicketCreate(question=question), MGR)
     ticket_id = record.ticket.ticket_id
