@@ -4,7 +4,7 @@ import json
 import logging
 import os
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, Mock
 from uuid import uuid4
@@ -18,7 +18,9 @@ from src.agents.plan_builder import PlanBuildResult
 from src.config import Settings
 from src.models.schemas import PlanDecision, PlannerStatus, TicketCreate
 from src.services.db_connectors import QueryResult
+from src.services.llm import LLMBudgetExceededError, LLMDailyBudget
 from src.services.ticket_repository import (
+    PostgresLLMUsageStore,
     PostgresTicketRepository,
     create_ticket_engine,
     record_from_json,
@@ -109,6 +111,24 @@ def test_rejects_unsafe_table_name_before_touching_db():
     engine.begin.assert_not_called()
 
 
+def test_llm_usage_store_cap_zero_blocks_without_sql():
+    """Kiểm tra cap = 0 chặn ngay, không mở connection nào (chỉ CREATE TABLE lúc khởi tạo)."""
+    engine = MagicMock()
+    store = PostgresLLMUsageStore(engine=engine)
+    engine.reset_mock()
+
+    with pytest.raises(LLMBudgetExceededError, match="llm_daily_cap_reached:0"):
+        store.consume(date(2026, 11, 28), 0)
+    engine.begin.assert_not_called()
+    engine.connect.assert_not_called()
+
+
+def test_llm_usage_store_rejects_unsafe_table_name_before_touching_db():
+    """Kiểm tra tên bảng ghép vào SQL chỉ nhận identifier an toàn; engine không bị gọi."""
+    engine = Mock()
+    with pytest.raises(ValueError, match="Tên bảng"):
+        PostgresLLMUsageStore(engine=engine, table="llm; DROP TABLE x")
+    engine.begin.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -192,3 +212,58 @@ async def test_postgres_save_get_list_and_survive_restart(pg_engine, pg_table):
             text(f"SELECT status FROM {pg_table} WHERE ticket_id = :id"), {"id": second.ticket.ticket_id}
         ).scalar_one()
     assert status == "rejected"
+
+
+# ----- LLM daily budget trên Postgres thật (skip khi không có DB) -----
+
+DAY = date(2026, 11, 28)
+
+
+@pytest.fixture
+def llm_table(pg_engine):
+    # Bảng riêng mỗi test → không đụng `llm_daily_usage` thật, xóa sạch sau khi chạy.
+    table = f"llm_usage_test_{uuid4().hex[:12]}"
+    yield table
+    with pg_engine.begin() as connection:
+        connection.execute(text(f"DROP TABLE IF EXISTS {table}"))
+
+
+def test_postgres_llm_budget_consumes_until_cap_then_blocks(pg_engine, llm_table):
+    """Kiểm tra còn lượt thì trừ (used tăng 1, 2), hết lượt thì raise và used giữ nguyên ở cap."""
+    store = PostgresLLMUsageStore(engine=pg_engine, table=llm_table)
+    budget = LLMDailyBudget(2, today=lambda: DAY, store=store)
+
+    budget.consume()
+    assert budget.used == 1
+    budget.consume()
+    assert budget.used == 2
+    with pytest.raises(LLMBudgetExceededError, match="llm_daily_cap_reached:2"):
+        budget.consume()
+    assert store.used(DAY) == 2  # câu UPDATE bị WHERE chặn → không trừ quá cap
+
+
+def test_postgres_llm_budget_new_day_starts_from_zero(pg_engine, llm_table):
+    """Kiểm tra sang ngày mới là dòng mới: hôm qua hết lượt không ảnh hưởng hôm nay."""
+    days = iter([DAY, DAY, DAY + timedelta(days=1)])
+    store = PostgresLLMUsageStore(engine=pg_engine, table=llm_table)
+    budget = LLMDailyBudget(1, today=lambda: next(days), store=store)
+
+    budget.consume()
+    with pytest.raises(LLMBudgetExceededError):
+        budget.consume()
+    budget.consume()  # ngày DAY + 1
+    assert (store.used(DAY), store.used(DAY + timedelta(days=1))) == (1, 1)
+
+
+def test_postgres_llm_budget_survives_restart(pg_engine, llm_table):
+    """Kiểm tra instance mới (redeploy) đọc tiếp số cũ thay vì về 0, và vẫn chặn khi đủ cap."""
+    first = LLMDailyBudget(2, today=lambda: DAY, store=PostgresLLMUsageStore(engine=pg_engine, table=llm_table))
+    first.consume()
+
+    restarted_store = PostgresLLMUsageStore(engine=pg_engine, table=llm_table)  # CREATE TABLE IF NOT EXISTS lần 2
+    restarted = LLMDailyBudget(2, today=lambda: DAY, store=restarted_store)
+    assert restarted.used == 1
+    restarted.consume()
+    with pytest.raises(LLMBudgetExceededError):
+        restarted.consume()
+    assert restarted_store.used(DAY) == 2

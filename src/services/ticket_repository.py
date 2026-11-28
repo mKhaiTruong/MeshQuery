@@ -4,6 +4,7 @@
 
     record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
     PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
+    PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
 
 Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date | str | ...`,
 `DomainResult.rows` chứa `Decimal` từ DB) mà dump JSON thường thì đọc lại thành `str` → mất kiểu.
@@ -21,6 +22,7 @@ from typing import Any
 from pydantic import TypeAdapter
 from sqlalchemy import Engine, create_engine, make_url, text
 
+from src.services.llm import LLMBudgetExceededError
 from src.services.ticket_service import TicketRecord
 
 logger = logging.getLogger("ai20k.tickets")
@@ -172,3 +174,59 @@ class PostgresTicketRepository:
                     "data": json.dumps(record_to_json(record), ensure_ascii=False),
                 },
             )
+
+
+class PostgresLLMUsageStore:
+    """`LLMUsageStore` trên Postgres: 1 dòng / ngày, nhiều instance và restart dùng chung bộ đếm.
+
+    Trừ lượt bằng 1 câu upsert atomic: Postgres khóa dòng của ngày khi `ON CONFLICT`, nên 2 request
+    đồng thời không thể cùng vượt `cap` (không có bước đọc rồi ghi tách rời).
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "llm_daily_usage"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_ticket_engine(url)
+        self._table = table
+        with self._engine.begin() as connection:
+            connection.execute(text(f"CREATE TABLE IF NOT EXISTS {table} (day date PRIMARY KEY, used int NOT NULL)"))
+
+    def consume(self, day: date, cap: int) -> int:
+        """Trừ 1 lượt của `day` nếu `used < cap`, trả `used` sau khi trừ.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt (hoặc `cap <= 0`); không trừ thêm.
+        """
+        if cap <= 0:
+            raise LLMBudgetExceededError(f"llm_daily_cap_reached:{cap}")
+        with self._engine.begin() as connection:
+            used = connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (day, used) VALUES (:day, 1)
+                    ON CONFLICT (day) DO UPDATE SET used = {self._table}.used + 1
+                    WHERE {self._table}.used < :cap
+                    RETURNING used
+                """),
+                {"day": day, "cap": cap},
+            ).scalar_one_or_none()
+        if used is None:
+            raise LLMBudgetExceededError(f"llm_daily_cap_reached:{cap}")
+        return used
+
+    def used(self, day: date) -> int:
+        """Trả số lượt đã dùng của `day`, 0 nếu chưa có dòng."""
+        with self._engine.connect() as connection:
+            used = connection.execute(
+                text(f"SELECT used FROM {self._table} WHERE day = :day"), {"day": day}
+            ).scalar_one_or_none()
+        return used or 0
