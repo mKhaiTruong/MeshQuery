@@ -6,7 +6,7 @@ import pytest
 
 from src.models.schemas import DomainResult, DraftReport, EvidenceBundle, QueryPlan
 from src.services import report_builder_adapter
-from src.services.metric_evidence import build_metric_evidence
+from src.services.metric_evidence import build_metric_evidence, build_metric_table
 from src.services.metric_report import render_metric_summary
 from src.services.report_builder import METRIC_DEFINITIONS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
@@ -210,6 +210,8 @@ def test_query_metric_renders_deterministic_draft(metric_plan, metric_results, m
     assert draft.evidence.domain_results == list(metric_results)
     assert draft.evidence.rows == []
     assert draft.evidence.checks.model_dump() == {"grain": "pass", "number": "pass"}
+    assert draft.evidence.metric_table == build_metric_table(metric_plan, metric_results)
+    assert [row.campaign_id for row in draft.evidence.metric_table.rows] == ["fb_1024", "gg_2031"]
     reconcile.assert_not_called()
     fallback.build.assert_not_called()
 

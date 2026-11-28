@@ -632,6 +632,7 @@ class TicketService:
                 rows=evidence.rows,
                 comparisons=evidence.comparisons,
                 thresholds=evidence.thresholds,
+                metric_table=evidence.metric_table,
                 sources=self._report_builder.sources(plan),
                 approved_by=viewer.user_id,
                 published_at=now,
