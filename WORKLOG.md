@@ -172,8 +172,24 @@
 | A Khuê | Viết reliability report | 🔄 WIP | [PR #47](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/47) (đang mở) | 2 |
 | B Ý | Thêm validator grounding cho report cuối | 🔄 WIP | [PR #48](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/48) (đang mở) | 1 |
 | A Khuê | Redeploy 9d5ecc4 lên Railway, bật TICKET_DB_URL, test restart ticket vẫn còn | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
+| A Khuê | Redeploy 63f2628 (gồm #45 #46) lên Railway | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
 
 **Tổng kết ngày:** Ticket được lưu bền vững trong Postgres (đã verify trên Railway sau restart) và tính năng exclude_channels hoàn chỉnh từ planner tới UI; reliability report và grounding validator đang review.
+
+---
+
+## 2026-11-28
+
+| Member | Task | Status | Output | Commits |
+|--------|------|--------|--------|------|
+| B Ý | Thêm semantic benchmark và business knowledge base cho agentic RAG | ✅ Done | [PR #51](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/51) | 2 |
+| C Sơn | Thêm evidence Gate 3 chạy local + sửa theo review | ✅ Done | [PR #44](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/44) | 2 |
+| A Khuê | Validate grounding edited_summary khi approve Gate 2 | ✅ Done | [PR #50](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/50) | 1 |
+| A Khuê | Viết reliability report | ✅ Done | [PR #47](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/47) | 2 |
+| B Ý | Mở rộng analytical capabilities với runtime integration | ✅ Done | [PR #52](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/52) | 3 |
+| A Khuê | Redeploy 8723f20 (#48 #50 #52) + test live Gate 2: sai số → 422, y nguyên draft → published | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
+
+**Tổng kết ngày:** Agentic RAG có knowledge base + benchmark baseline, Gate 2 chặn edited_summary không grounded, planner mở rộng analytical capabilities kèm runtime integration guards; evidence Gate 3 và reliability report đã merge.
 
 ---
 
