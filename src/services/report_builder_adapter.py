@@ -1,11 +1,22 @@
 """Bridge the Gate 1 report builder to injected reconciliation and UC03 reporting."""
 
 from collections.abc import Callable, Sequence
+from uuid import uuid4
 
 from src.agents.query_registry import Domain
-from src.models.schemas import DomainResult, DraftReport, EvidenceBundle, OperationType, QueryPlan, SourceRef
+from src.models.schemas import (
+    DomainResult,
+    DraftReport,
+    EvidenceBundle,
+    OperationType,
+    QueryPlan,
+    ReportChecks,
+    SourceRef,
+)
+from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence
+from src.services.metric_report import render_metric_summary
 from src.services.report_builder import RawReportBuilder, ReportBuilder
-from src.services.report_generator import build_draft
+from src.services.report_generator import InvalidEvidenceError, build_draft
 
 BuildEvidence = Callable[[QueryPlan, Sequence[DomainResult]], EvidenceBundle]
 
@@ -25,7 +36,11 @@ class ReportBuilderAdapter(ReportBuilder):
         self._source_builder = fallback if fallback is not None else RawReportBuilder()
 
     def build(self, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
-        """Build a UC03 draft from executed domain results.
+        """Build a draft report from executed domain results.
+
+        A query_metric plan is rendered directly from deterministic metric
+        evidence without the UC03 generator. Other plans go to the fallback
+        builder or to UC03 reconciliation as before.
 
         Args:
             plan: The query plan that produced the results.
@@ -35,8 +50,10 @@ class ReportBuilderAdapter(ReportBuilder):
             The draft generated from the reconciled evidence.
 
         Raises:
-            InvalidEvidenceError: The reconciled evidence is invalid for the plan.
+            InvalidEvidenceError: The reconciled or metric evidence is invalid for the plan.
         """
+        if plan.operations and plan.operations[-1].op == OperationType.QUERY_METRIC:
+            return self._build_metric_draft(plan, domain_results)
         if self._fallback is not None and (
             set(plan.domains) != {Domain.MARKETING, Domain.SALES}
             or not any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
@@ -44,6 +61,24 @@ class ReportBuilderAdapter(ReportBuilder):
             return self._fallback.build(plan, domain_results)
         evidence = self._build_evidence(plan, domain_results)
         return build_draft(plan, evidence)
+
+    @staticmethod
+    def _build_metric_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
+        """Render a query_metric draft from deterministic metric evidence."""
+        try:
+            metric_evidence = build_metric_evidence(plan, domain_results)
+        except MetricEvidenceError as exc:
+            raise InvalidEvidenceError(str(exc)) from exc
+        return DraftReport(
+            report_id=f"rp_{uuid4().hex[:12]}",
+            summary_text=render_metric_summary(metric_evidence),
+            evidence=EvidenceBundle(
+                plan_revision=plan.revision,
+                domain_results=list(domain_results),
+                rows=[],
+                checks=ReportChecks(grain="pass", number="pass"),
+            ),
+        )
 
     def sources(self, plan: QueryPlan) -> list[SourceRef]:
         """List the source references for a query plan.
