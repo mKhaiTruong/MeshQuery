@@ -800,6 +800,69 @@ async def test_rank_metric_runtime_end_to_end_with_real_registry(question, analy
     ]
 
 
+@pytest.mark.parametrize(
+    ("question", "analysis", "args", "summary"),
+    [
+        (
+            "Chiến dịch nào có chi phí quảng cáo từ 150 VND trong tháng 10/2026?",
+            {"status": "ready", "intent": "filter_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+            {"metric": "ad_spend", "operator": "gte", "value": "150", "unit": "VND"},
+            "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 150 VND trở lên:\n"
+            "- FB A (fb_1): 300 VND\n- TT C (tt_1): 200 VND",
+        ),
+        (
+            "Chiến dịch nào có Reconciled ROAS < 2,5 lần tháng 10/2026?",
+            {"status": "ready", "intent": "filter_metric", "metrics": ["reconciled_roas"], "domains": ["marketing", "sales"]},
+            {"metric": "reconciled_roas", "operator": "lt", "value": "2.5", "unit": "ratio"},
+            # fb_1 = 600 / 300 = 2.00; tt_1 = 50 / 200 = 0.25; gg_1 không có Sales → 0.00. Sắp giảm dần.
+            "Reconciled ROAS kỳ 2026-10, 3 chiến dịch có giá trị nhỏ hơn 2.5 lần:\n"
+            "- FB A (fb_1): 2.00 lần\n- TT C (tt_1): 0.25 lần\n- GG B (gg_1): 0.00 lần",
+        ),
+    ],
+    ids=["ad_spend_gte_150", "reconciled_roas_lt_2_5"],
+)
+async def test_filter_metric_runtime_end_to_end_with_real_registry(question, analysis, args, summary):
+    """Kiểm tra filter_metric bật runtime: Planner + registry thật → Gate 1 → draft render tất định
+    → Gate 2 chặn lời sửa lệch số (422) → approve lời đúng → published kèm bảng đã lọc."""
+    from src.services.filter_report import render_filter_summary
+    from src.services.metric_evidence import build_filter_table, filter_threshold
+    from src.services.ticket_service import LlmPlanner
+
+    service = TicketService(
+        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)), report_reviser=FakeReviser(), now=_clock(),
+    )
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].op == "filter_metric"
+    assert plan.operations[-1].args == args
+
+    # Gate 1
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, _rank_connector())
+    assert record.ticket.status == "awaiting_report_review"
+    draft = record.draft_report
+    operator, threshold = filter_threshold(plan)
+    table = build_filter_table(plan, draft.evidence.domain_results)
+    assert draft.summary_text == render_filter_summary(table, operator=operator, threshold=threshold)
+    assert draft.summary_text == summary
+    assert draft.evidence.metric_table == table
+    assert draft.evidence.checks.number == "pass"
+
+    # Gate 2: sửa số → 422, ticket giữ nguyên
+    wrong = summary.replace("200 VND", "250 VND").replace("0.25 lần", "0.30 lần")
+    with pytest.raises(InvalidTicketRequestError, match="does not match"):
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
+    assert service.get(ticket_id, ANA).ticket.status == "awaiting_report_review"
+
+    # Gate 2: đúng lời render (thừa khoảng trắng) → publish, bảng copy sang report
+    edited = f"  {summary}"
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=edited), ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == edited
+    assert record.published_report.metric_table == table
+
+
 # ----- revise -----
 
 REVISE = PlanDecision(action="revise", revision=1, feedback="Chỉ lấy kênh tiktok")

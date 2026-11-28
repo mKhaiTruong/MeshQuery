@@ -14,11 +14,14 @@ from src.models.schemas import (
     ReportChecks,
     SourceRef,
 )
+from src.services.filter_report import render_filter_summary
 from src.services.metric_evidence import (
     MetricEvidenceError,
+    build_filter_table,
     build_metric_evidence,
     build_metric_table,
     build_rank_table,
+    filter_threshold,
 )
 from src.services.metric_report import render_metric_summary
 from src.services.rank_report import render_rank_summary
@@ -45,7 +48,7 @@ class ReportBuilderAdapter(ReportBuilder):
     def build(self, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
         """Build a draft report from executed domain results.
 
-        A query_metric or rank_metric plan is rendered directly from deterministic
+        A query_metric, rank_metric or filter_metric plan is rendered directly from deterministic
         metric evidence without the UC03 generator. Other plans go to the fallback
         builder or to UC03 reconciliation as before.
 
@@ -64,6 +67,8 @@ class ReportBuilderAdapter(ReportBuilder):
             return self._build_metric_draft(plan, domain_results)
         if last_op == OperationType.RANK_METRIC:
             return self._build_rank_draft(plan, domain_results)
+        if last_op == OperationType.FILTER_METRIC:
+            return self._build_filter_draft(plan, domain_results)
         if self._fallback is not None and (
             set(plan.domains) != {Domain.MARKETING, Domain.SALES}
             or not any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
@@ -92,6 +97,17 @@ class ReportBuilderAdapter(ReportBuilder):
         args = plan.operations[-1].args
         summary = render_rank_summary(ranked, limit=args["limit"], direction=args["direction"])
         return _deterministic_draft(plan, domain_results, summary, ranked)
+
+    @staticmethod
+    def _build_filter_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
+        """Render a filter_metric draft from the rows meeting the plan's threshold."""
+        try:
+            operator, threshold = filter_threshold(plan)
+            filtered = build_filter_table(plan, domain_results)
+        except MetricEvidenceError as exc:
+            raise InvalidEvidenceError(str(exc)) from exc
+        summary = render_filter_summary(filtered, operator=operator, threshold=threshold)
+        return _deterministic_draft(plan, domain_results, summary, filtered)
 
     def sources(self, plan: QueryPlan) -> list[SourceRef]:
         """List the source references for a query plan.

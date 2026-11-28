@@ -15,10 +15,10 @@ from src.services.report_grounding import GroundingResult
 
 RankDirection = Literal["asc", "desc"]
 _DIRECTION_LABELS = {"desc": "cao nhất", "asc": "thấp nhất"}
-_UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
+UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
 
 
-def _campaign(row: MetricRow) -> str:
+def campaign_label(row: MetricRow) -> str:
     """Return the campaign label: name with id when Marketing gave a name, otherwise the id."""
     return f"{row.campaign_name} ({row.campaign_id})" if row.campaign_name else row.campaign_id
 
@@ -40,9 +40,9 @@ def render_rank_summary(table: MetricTable, *, limit: int, direction: RankDirect
     label = METRIC_LABELS[table.metric]
     if not table.rows:
         return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị để xếp hạng."
-    unit = _UNIT_LABELS[table.unit]
+    unit = UNIT_LABELS[table.unit]
     lines = [f"{label} kỳ {table.period}, {limit} chiến dịch {_DIRECTION_LABELS[direction]}:"]
-    lines += [f"{rank}. {_campaign(row)}: {row.value:f} {unit}" for rank, row in enumerate(table.rows, 1)]
+    lines += [f"{rank}. {campaign_label(row)}: {row.value:f} {unit}" for rank, row in enumerate(table.rows, 1)]
     if len(table.rows) < limit:
         lines.append(f"Chỉ {len(table.rows)} chiến dịch có giá trị để xếp hạng.")
     return "\n".join(lines)
