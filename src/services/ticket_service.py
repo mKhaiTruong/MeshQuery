@@ -66,6 +66,7 @@ from src.services.metric_evidence import (
     build_filter_table,
     build_metric_evidence,
     build_rank_table,
+    build_trend_table,
     filter_threshold,
 )
 from src.services.metric_report import validate_metric_summary
@@ -77,6 +78,7 @@ from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
 from src.services.report_grounding import GroundingResult, validate_final_report_grounding
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
+from src.services.trend_report import validate_trend_summary
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -180,7 +182,7 @@ class Planner(Protocol):
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
     """Kiểm `edited_summary` ở Gate 2 theo loại plan.
 
-    query_metric / rank_metric / filter_metric: lời phải đúng bản render tất định, dựng lại evidence từ
+    query / rank / filter metric, trend_analysis: lời phải đúng bản render tất định, dựng lại evidence từ
     `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
 
     Raises:
@@ -199,6 +201,8 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
             operator, threshold = filter_threshold(plan)
             filtered = build_filter_table(plan, results)
             return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
+        if last_op == OperationType.TREND_ANALYSIS:
+            return validate_trend_summary(edited, build_trend_table(plan, results))
     except MetricEvidenceError as exc:
         raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
     return validate_final_report_grounding(edited, draft, plan=plan)
@@ -619,7 +623,7 @@ class TicketService:
                 hoặc `report_revision`; draft không tạo lại được (evidence không đủ điều kiện).
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`,
-                hoặc `edited_summary` không khớp số liệu (query / rank / filter metric: phải đúng lời render
+                hoặc `edited_summary` không khớp số liệu (query / rank / filter / trend: phải đúng lời render
                 từ evidence).
             RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
                 nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.
@@ -662,6 +666,7 @@ class TicketService:
                 comparisons=evidence.comparisons,
                 thresholds=evidence.thresholds,
                 metric_table=evidence.metric_table,
+                trend_table=evidence.trend_table,
                 sources=self._report_builder.sources(plan),
                 approved_by=viewer.user_id,
                 published_at=now,

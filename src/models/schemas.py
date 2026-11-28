@@ -449,8 +449,15 @@ class QueryPlan(BaseModel):
         query_pairs = {(query.domain, query.period) for query in self.queries}
         periods = {period for _, period in query_pairs}
         expected_pairs = {(domain, period) for domain in self.domains for period in periods}
+        if comparing:
+            period_count_ok = len(periods) == 2
+        elif OperationType.TREND_ANALYSIS in operations:
+            # Khớp CAPABILITY_REGISTRY[TREND_ANALYSIS]: periods=3, max_periods=12.
+            period_count_ok = 3 <= len(periods) <= 12
+        else:
+            period_count_ok = len(periods) == 1
         if (
-            len(periods) != (2 if comparing else 1)
+            not period_count_ok
             or query_pairs != expected_pairs
             or len(query_pairs) != len(self.queries)
         ):
@@ -649,6 +656,44 @@ class MetricTable(BaseModel):
     rows: list[MetricRow]
 
 
+class TrendRow(BaseModel):
+    """Mô tả chuỗi giá trị 1 metric của 1 campaign qua các kỳ trong `TrendTable`.
+
+    `values[i]` ứng với `TrendTable.periods[i]`; null khi campaign không có dòng ở kỳ đó
+    (hoặc ROAS có spend = 0).
+    """
+
+    campaign_id: str = Field(..., min_length=1)
+    campaign_name: str | None = None
+    channel: str | None = None
+    values: list[Decimal | None]
+
+
+class TrendTable(BaseModel):
+    """Mô tả bảng 1 metric theo campaign × kỳ (trend_analysis), kèm dòng tổng mỗi kỳ.
+
+    Mỗi kỳ tính bằng đúng luật của `MetricTable` (join theo period × campaign_id, thiếu Sales → 0).
+    """
+
+    metric: str = Field(..., min_length=1)
+    unit: Literal["VND", "ratio"]
+    periods: list[str] = Field(min_length=1)
+    rows: list[TrendRow]
+    totals: list[Decimal | None] = Field(description="Tổng mỗi kỳ trên campaign của kỳ đó; ROAS = Σ doanh thu / Σ spend")
+
+    @model_validator(mode="after")
+    def _check_shape(self) -> Self:
+        width = len(self.periods)
+        if len(set(self.periods)) != width:
+            raise ValueError("periods phải khác nhau")
+        if len(self.totals) != width or any(len(row.values) != width for row in self.rows):
+            raise ValueError("Mỗi dòng và totals phải có đúng 1 giá trị cho mỗi kỳ")
+        numbers = [*self.totals, *(value for row in self.rows for value in row.values)]
+        if any(value is not None and not value.is_finite() for value in numbers):
+            raise ValueError("Giá trị trend phải hữu hạn")
+        return self
+
+
 class ReportChecks(BaseModel):
     """Mô tả kết quả check của report: `grain` (join được không) và `number` (lời khớp số)."""
 
@@ -664,7 +709,8 @@ class EvidenceBundle(BaseModel):
     rows: list[EvidenceRow] = Field(description="[] khi grain_error hoặc chưa có aggregator")
     comparisons: list[Comparison] | None = None
     thresholds: dict[str, Threshold] | None = None
-    metric_table: MetricTable | None = Field(default=None, description="Chỉ khi plan query_metric")
+    metric_table: MetricTable | None = Field(default=None, description="Chỉ khi plan query / rank / filter metric")
+    trend_table: TrendTable | None = Field(default=None, description="Chỉ khi plan trend_analysis")
     checks: ReportChecks
 
     @model_validator(mode="after")
@@ -712,6 +758,7 @@ class PublishedReport(BaseModel):
     comparisons: list[Comparison] | None = None
     thresholds: dict[str, Threshold] | None = None
     metric_table: MetricTable | None = Field(default=None, description="Copy từ evidence; ticket cũ không có")
+    trend_table: TrendTable | None = Field(default=None, description="Copy từ evidence; ticket cũ không có")
     sources: list[SourceRef] = Field(min_length=1)
     approved_by: str = Field(..., min_length=1)
     published_at: AwareDatetime
