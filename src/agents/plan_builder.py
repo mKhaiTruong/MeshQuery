@@ -226,6 +226,8 @@ def build_query_plan(
     operation_args = {}
     if comparing:
         operation_args = {"base": periods[1], "target": periods[0], "metrics": metrics}
+    elif analysis.intent == PlannerIntent.QUERY_METRIC:
+        operation_args = {"metric": metrics[0], "scope": analysis.metric_scope or "campaign"}
     operations.append(Operation(op=OperationType(capability.operation), args=operation_args))
 
     selector = selector if selector is not None else TemplateSelector()

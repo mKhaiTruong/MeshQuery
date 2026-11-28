@@ -1,9 +1,13 @@
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from types import MappingProxyType
 from unittest.mock import Mock
 
 import pytest
 
+from src.agents import plan_builder
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
 from src.agents.planner import AnalysisFilters, PlannerAnalysis
 from src.agents.query_registry import Domain, PlannerIntent
@@ -234,3 +238,41 @@ def test_over_cost_keeps_estimates_in_blocked_plan(validator):
     result = build_query_plan(uc03(), validator=validator, max_rows_scanned=100)
     assert result.status == result.plan.status == result.error.code == "too_broad"
     assert [query.est_cost.rows_scanned for query in result.plan.queries] == [50, 101]
+
+
+def query_metric(scope):
+    return PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.QUERY_METRIC,
+        domains=[Domain.MARKETING],
+        metrics=["ad_spend"],
+        metric_scope=scope,
+        filters=AnalysisFilters(period_start=date(2026, 10, 1), period_end=date(2026, 11, 1)),
+    )
+
+
+@pytest.mark.parametrize("scope", ["total", "campaign"])
+def test_runtime_query_metric_carries_metric_and_scope_args(validator, monkeypatch, scope):
+    enabled = replace(
+        CAPABILITY_REGISTRY[PlannerIntent.QUERY_METRIC], runtime_domains=frozenset({frozenset({Domain.MARKETING})})
+    )
+    monkeypatch.setattr(
+        plan_builder, "CAPABILITY_REGISTRY", MappingProxyType({**CAPABILITY_REGISTRY, PlannerIntent.QUERY_METRIC: enabled})
+    )
+    result = build_query_plan(query_metric(scope), validator=validator, max_rows_scanned=100)
+    assert result.status == PlannerStatus.READY and result.proposal is None
+    plan = result.plan
+    assert plan.status == "awaiting_approval"
+    operation = plan.operations[-1]
+    assert operation.op == "query_metric"
+    assert operation.args == {"metric": "ad_spend", "scope": scope}
+    assert [(query.query_id, query.template_id) for query in plan.queries] == [("q_mkt_1", "mkt_spend_by_campaign")]
+
+
+def test_real_registry_keeps_query_metric_as_proposal_and_uc03_args(validator):
+    result = build_query_plan(query_metric("total"), validator=validator, max_rows_scanned=100)
+    assert result.plan is None and result.error.code == "unsupported"
+    assert result.proposal.operation == "query_metric"
+    assert result.proposal.metric_scope == "total"
+    assert validator.mock_calls == []
+    assert build_query_plan(uc03(), validator=validator, max_rows_scanned=100).plan.operations[-1].args == {}
