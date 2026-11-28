@@ -21,12 +21,12 @@ def guard():
     return validator
 
 
-def initial_plan(guard, *, comparing=False):
+def initial_plan(guard, *, comparing=False, compare_metric="reconciled_roas"):
     analysis = PlannerAnalysis(
         status=PlannerStatus.READY,
         intent=PlannerIntent.COMPARE_PERIOD if comparing else PlannerIntent.ROAS_GAP,
-        domains=[Domain.MARKETING] if comparing else [Domain.MARKETING, Domain.SALES],
-        metrics=["reported_roas"] if comparing else ["reported_roas", "reconciled_roas"],
+        domains=[Domain.MARKETING] if comparing and compare_metric == "reported_roas" else [Domain.MARKETING, Domain.SALES],
+        metrics=[compare_metric] if comparing else ["reported_roas", "reconciled_roas"],
         filters=AnalysisFilters(
             period_start=date(2026, 10, 1),
             period_end=date(2026, 11, 1),
@@ -240,18 +240,24 @@ async def test_invalid_llm_output_is_retried_then_raised(guard, content):
     assert not guard.mock_calls
 
 
-async def test_compare_metric_and_base_period_can_change_together(guard):
-    plan = initial_plan(guard, comparing=True)
+@pytest.mark.parametrize("compare_metric", ["reported_roas", "reconciled_roas"])
+async def test_compare_revision_preserves_single_domain_runtime(guard, compare_metric):
+    plan = initial_plan(guard, comparing=True, compare_metric=compare_metric)
+    plan = type(plan).model_validate_json(plan.model_dump_json())
     built = await revise(
         guard,
         plan,
         "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08",
         classifier(metric="ad_spend", compare_period="2026-08"),
     )
-    assert built.plan.metrics == ["ad_spend"]
+    assert built.status == PlannerStatus.READY and built.proposal is None
+    assert built.plan.revision == 4 and built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.metrics == ["ad_spend"] and built.plan.domains == [Domain.MARKETING]
     assert built.plan.params.period_start == plan.params.period_start
     assert built.plan.params.compare_start == date(2026, 8, 1)
     assert built.plan.params.channels == ["Meta"]
+    assert built.bindings["q_mkt_2"]["period_start"] == date(2026, 8, 1)
+    assert guard.validate_sql.call_count == 1 and guard.estimate_rows.call_count == 2
 
 
 async def test_uc03_low_ratio_can_change(guard):

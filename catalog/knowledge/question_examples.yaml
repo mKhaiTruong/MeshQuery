@@ -1,6 +1,75 @@
 schema_version: 1
 bundle_version: 1
 documents:
+  - document_id: example.trend_analysis
+    title: "Ví dụ chuỗi metric theo nhiều kỳ"
+    content: >-
+      Cho tôi chuỗi chi phí quảng cáo từ tháng 5 đến tháng 8/2024.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["trend_analysis"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def trend_windows"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: example.filter_metric
+    title: "Ví dụ lọc chiến dịch theo metric"
+    content: >-
+      Chiến dịch nào có chi phí quảng cáo từ 20 triệu VND trong tháng 8/2024?
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["filter_metric"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_threshold"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: example.rank_metric
+    title: "Ví dụ xếp hạng theo metric"
+    content: >-
+      Top 4 chiến dịch theo chi phí quảng cáo tháng 8/2024.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["rank_metric"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_ranking"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    integration_status: "integration_pending"
+    access_scope: "manager_analyst"
+
+  - document_id: example.query_metric_campaign
+    title: "Ví dụ doanh thu quy gán theo chiến dịch"
+    content: >-
+      Liệt kê doanh thu quy gán theo từng chiến dịch trong tháng 8/2024.
+      Ví dụ độc lập này minh họa phạm vi campaign của query_metric với Marketing
+      và không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["query_metric"]
+    related_metrics: ["attributed_revenue"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "pending_review"
+    access_scope: "manager_analyst"
   - document_id: example.uc03_week
     title: "Ví dụ UC03 theo tuần ISO"
     content: >-
