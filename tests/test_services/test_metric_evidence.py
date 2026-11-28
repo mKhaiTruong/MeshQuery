@@ -60,7 +60,6 @@ def sales_result(rows):
 MKT_ROWS = [
     ["2026-10", "fb_1024", "FB Q4 Retarget", "facebook", "100.10", 450],
     ["2026-10", "gg_2031", "GG Search", "google", 200, "620.5"],
-    ["2026-10", "fb_1024", "FB Q4 Retarget", "facebook", "0.00", "0"],
 ]
 SALES_ROWS = [["2026-10", "fb_1024", "400.25"], ["2026-10", "tt_3007", 100]]
 
@@ -175,3 +174,20 @@ def test_source_error_raises():
 def test_invalid_inputs_raise(plan, results, message):
     with pytest.raises(MetricEvidenceError, match=message):
         build_metric_evidence(plan, results)
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        # A September row inside an October plan must not be reported as October.
+        ([["2026-09", "fb_1", "x", "fb", 100, 200]], "period_mismatch"),
+        # Spend 100 repeated for the same (period, campaign_id) would sum to 200.
+        ([["2026-10", "fb_1", "x", "fb", 100, 200], ["2026-10", "fb_1", "x", "fb", 100, 200]], "duplicate_row"),
+        # Spend -100 with revenue 200 would give ROAS -2.00.
+        ([["2026-10", "fb_1", "x", "fb", -100, 200]], "negative_spend"),
+    ],
+    ids=["september_row", "repeated_spend_100", "spend_minus_100"],
+)
+def test_rows_rejected_like_reconciliation_engine(rows, message):
+    with pytest.raises(MetricEvidenceError, match=message):
+        build_metric_evidence(make_plan("reported_roas"), [marketing_result(rows)])

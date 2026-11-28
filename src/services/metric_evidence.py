@@ -39,18 +39,32 @@ def _decimal(value: object) -> Decimal:
     return number
 
 
-def _read_rows(result: DomainResult, columns: Collection[str]) -> _Rows:
-    """Return (campaign_id, {column: Decimal}) for every row of one domain result."""
-    if not {"campaign_id", *columns} <= set(result.columns):
+def _read_rows(result: DomainResult, columns: Collection[str], period: str) -> _Rows:
+    """Return (campaign_id, {column: Decimal}) for every row of one domain result.
+
+    Rows are checked like ReconciliationEngine: each row belongs to the query's
+    period, a (period, campaign_id) key appears once, and ad_spend is not negative.
+    """
+    if not {"period", "campaign_id", *columns} <= set(result.columns):
         raise MetricEvidenceError("missing_metric_column")
+    period_index = result.columns.index("period")
     campaign_index = result.columns.index("campaign_id")
     indexes = {name: result.columns.index(name) for name in columns}
+    seen: set[str] = set()
     rows = []
     for row in result.rows:
+        if row[period_index] != period:
+            raise MetricEvidenceError("period_mismatch")
         campaign_id = row[campaign_index]
         if not isinstance(campaign_id, str) or not campaign_id.strip():
             raise MetricEvidenceError("invalid_campaign_id")
-        rows.append((campaign_id, {name: _decimal(row[index]) for name, index in indexes.items()}))
+        if campaign_id in seen:
+            raise MetricEvidenceError("duplicate_row")
+        seen.add(campaign_id)
+        values = {name: _decimal(row[index]) for name, index in indexes.items()}
+        if values.get("ad_spend", Decimal(0)) < 0:
+            raise MetricEvidenceError("negative_spend")
+        rows.append((campaign_id, values))
     return rows
 
 
@@ -79,7 +93,9 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
     Raises:
         MetricEvidenceError: The plan is not a supported query_metric plan,
             results do not match the plan's queries, any source returned
-            source_error, or a row has a missing/invalid campaign_id or value.
+            source_error, or a row has a missing/invalid campaign_id or value,
+            a period other than its query's, a duplicate (period, campaign_id)
+            key, or a negative ad_spend.
     """
     operation = plan.operations[-1]
     if operation.op != OperationType.QUERY_METRIC:
@@ -102,7 +118,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
         if result.domain != query.domain or query.domain in rows_by_domain:
             raise MetricEvidenceError("domain_results_mismatch")
         columns = [name for name in inputs if query.domain in METRIC_REGISTRY[name].domains]
-        rows_by_domain[query.domain] = _read_rows(result, columns)
+        rows_by_domain[query.domain] = _read_rows(result, columns, query.period)
 
     base = Domain.MARKETING if Domain.MARKETING in rows_by_domain else Domain.SALES
     campaigns = {campaign_id for campaign_id, _ in rows_by_domain[base]}
