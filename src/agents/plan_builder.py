@@ -5,6 +5,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Protocol
 
+from src.agents.capability_parameters import trend_windows
+from src.agents.capability_proposal import CapabilityProposal, ProposalWindow
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.planner import PlannerAnalysis, channel_filter_issue
 from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent, normalize_channels
 from src.agents.template_selector import JOIN_KEYS, BindValue, ExclusionNotSupportedError, Template, TemplateSelector
@@ -19,8 +22,6 @@ from src.models.schemas import (
     QueryPlan,
     QueryPlanStatus,
 )
-
-ROAS_METRICS = {"reported_roas", "reconciled_roas"}
 
 
 class PlanBuildError(ValueError):
@@ -51,6 +52,7 @@ class PlanBuildResult:
     plan: QueryPlan | None = None
     error: Error | None = None
     bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    proposal: CapabilityProposal | None = None
 
 
 @dataclass(frozen=True)
@@ -121,15 +123,24 @@ def build_query_plan(
     if type(revision) is not int or revision < 1:
         raise PlanBuildError("invalid_revision")
 
-    comparing = analysis.intent == PlannerIntent.COMPARE_PERIOD
-    flagging = analysis.intent == PlannerIntent.ROAS_GAP
+    capability = CAPABILITY_REGISTRY.get(analysis.intent)
     metric_names = set(analysis.metrics)
-    if not (flagging or comparing):
+    if capability is None:
         raise PlanBuildError("invalid_plan_intent")
-    if (flagging and metric_names != ROAS_METRICS) or (comparing and len(analysis.metrics) != 1):
+    if not capability.accepts_metrics(analysis.metrics):
         raise PlanBuildError("invalid_plan_metrics")
-    if len(metric_names) != len(analysis.metrics) or not metric_names.issubset(METRIC_REGISTRY):
-        raise PlanBuildError("invalid_plan_metrics")
+    if not capability.accepts_scope(analysis.metric_scope):
+        raise PlanBuildError("invalid_metric_scope")
+    if (
+        (analysis.ranking is not None) != (analysis.intent == PlannerIntent.RANK_METRIC)
+        or (analysis.threshold is not None) != (analysis.intent == PlannerIntent.FILTER_METRIC)
+        or (analysis.trend_periods is not None) != (capability.max_periods is not None)
+    ):
+        raise PlanBuildError("invalid_capability_parameters")
+    if analysis.threshold is not None:
+        unit = "ratio" if METRIC_REGISTRY[analysis.metrics[0]].inputs else "VND"
+        if analysis.threshold.unit != unit:
+            raise PlanBuildError("invalid_threshold_unit")
     expected_domains = set().union(*(METRIC_REGISTRY[name].domains for name in metric_names))
     if len(analysis.domains) != len(expected_domains) or set(analysis.domains) != expected_domains:
         raise PlanBuildError("invalid_plan_domains")
@@ -150,17 +161,29 @@ def build_query_plan(
         )
     except ValueError as exc:
         raise PlanBuildError("invalid_plan_filters") from exc
-    if comparing != (params.compare_start is not None) or (not flagging and params.low_ratio is not None):
+    comparing = capability.periods == 2
+    if (
+        params.grain not in capability.grains
+        or comparing != (params.compare_start is not None)
+        or (not capability.allows_low_ratio and params.low_ratio is not None)
+    ):
         raise PlanBuildError("invalid_plan_filters")
     channel_issue = channel_filter_issue(channels, excluded)
     if channel_issue:
         return _refused_analysis(channel_issue)
-    if (channels or excluded) and Domain.MARKETING not in expected_domains:
+    if (channels or excluded) and capability.channel_domain not in expected_domains:
         return _unsupported("SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.")
 
     windows = [(params.period_start, params.period_end)]
     if params.compare_start is not None and params.compare_end is not None:
         windows.append((params.compare_start, params.compare_end))
+    if capability.max_periods is not None:
+        windows = trend_windows(
+            params.period_start, params.period_end, params.grain,
+            minimum=capability.periods, maximum=capability.max_periods,
+        )
+        if not windows or windows != analysis.trend_periods:
+            raise PlanBuildError("invalid_trend_periods")
     periods: list[str] = []
     for start, end in windows:
         label = _period_label(start, end, params.grain)
@@ -171,20 +194,44 @@ def build_query_plan(
     metrics = [name for name in METRIC_REGISTRY if name in metric_names]
     raw_metrics = {input_name for name in metrics for input_name in METRIC_REGISTRY[name].inputs}
     raw_metrics.update(name for name in metrics if not METRIC_REGISTRY[name].inputs)
+    required_columns = {
+        domain: {name for name in raw_metrics if domain in METRIC_REGISTRY[name].domains}
+        for domain in domains
+    }
+    if capability.availability(expected_domains) == "integration_pending":
+        proposal = CapabilityProposal(
+            capability=analysis.intent,
+            metric=metrics[0],
+            domains=tuple(domains),
+            grain=params.grain,
+            windows=tuple(
+                ProposalWindow(period=label, start=start, end=end)
+                for label, (start, end) in zip(periods, windows, strict=True)
+            ),
+            required_columns={domain: tuple(sorted(columns.union(JOIN_KEYS))) for domain, columns in required_columns.items()},
+            channels=tuple(channels or ()),
+            exclude_channels=tuple(excluded or ()),
+            operation=capability.operation,
+            metric_scope=analysis.metric_scope or "campaign",
+            ranking=analysis.ranking,
+            threshold=analysis.threshold,
+        )
+        return PlanBuildResult(
+            status=PlannerStatus.UNSUPPORTED,
+            error=Error(code="unsupported", message="Đã phân tích yêu cầu. Capability này đang chờ tích hợp báo cáo."),
+            proposal=proposal,
+        )
     plan_metrics = [name for name in METRIC_REGISTRY if name in metric_names or name in raw_metrics]
     operations = _operations(metrics, domains)
-    if flagging:
-        operations.append(Operation(op=OperationType.FLAG_ROAS_GAP, args={}))
+    operation_args = {}
     if comparing:
-        operations.append(Operation(
-            op=OperationType.COMPARE_PERIOD,
-            args={"base": periods[1], "target": periods[0], "metrics": metrics},
-        ))
+        operation_args = {"base": periods[1], "target": periods[0], "metrics": metrics}
+    operations.append(Operation(op=OperationType(capability.operation), args=operation_args))
 
     selector = selector if selector is not None else TemplateSelector()
     try:
         templates = {
-            domain: selector.select(domain, {name for name in raw_metrics if domain in METRIC_REGISTRY[name].domains})
+            domain: selector.select(domain, required_columns[domain])
             for domain in domains
         }
     except ExclusionNotSupportedError:
@@ -227,7 +274,10 @@ def build_query_plan(
 
     too_broad = any(query.est_cost.rows_scanned > max_rows_scanned for query in queries)
     status = QueryPlanStatus.TOO_BROAD if too_broad else QueryPlanStatus.AWAITING_APPROVAL
-    summary = f"{'Đối soát ROAS' if flagging else 'So sánh ' + metrics[0]} theo chiến dịch, kỳ {' và '.join(periods)}."
+    description = capability.summary_label
+    if not capability.allows_low_ratio:
+        description += f" {metrics[0]}"
+    summary = f"{description} theo chiến dịch, kỳ {' và '.join(periods)}."
     plan = QueryPlan(
         status=status,
         revision=revision,

@@ -11,10 +11,14 @@ class Domain(StrEnum):
 
 
 class PlannerIntent(StrEnum):
-    """Internal identifiers for the documented demo use cases."""
+    """Identifiers understood by the Planner, including pending capabilities."""
 
     ROAS_GAP = "UC03"
     COMPARE_PERIOD = "compare_period"
+    QUERY_METRIC = "query_metric"
+    RANK_METRIC = "rank_metric"
+    FILTER_METRIC = "filter_metric"
+    TREND_ANALYSIS = "trend_analysis"
 
 
 @dataclass(frozen=True)
@@ -24,7 +28,8 @@ class MetricDefinition:
 
 
 DOMAIN_REGISTRY = frozenset(Domain)
-INTENT_REGISTRY = frozenset(PlannerIntent)
+# Legacy runtime intent vocabulary. Per-request availability is checked in CapabilityDefinition.
+INTENT_REGISTRY = frozenset({PlannerIntent.ROAS_GAP, PlannerIntent.COMPARE_PERIOD})
 # Canonical channel IDs in the MVP2 Marketing seed. The data product's
 # channel column is open text, so this is the demo's exclusion scope.
 EXCLUSION_CHANNELS = frozenset({"facebook", "google", "tiktok", "email"})

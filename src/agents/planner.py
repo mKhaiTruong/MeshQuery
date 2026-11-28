@@ -14,12 +14,19 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from src.agents.capability_parameters import (
+    RankingParameters,
+    ThresholdParameters,
+    extract_ranking,
+    extract_threshold,
+    trend_windows,
+)
+from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS, MetricScope
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
     DOMAIN_REGISTRY,
     EXCLUSION_CHANNELS,
-    INTENT_REGISTRY,
     METRIC_REGISTRY,
     Domain,
     PlannerIntent,
@@ -66,6 +73,27 @@ _SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
 _ROAS_GAP_LABEL = re.compile(r"(?:(?:phân\s+tích|đối\s+soát|kiểm\s+tra)\s+)?roas\s+gap", re.IGNORECASE)
+_QUERY_METRIC_LABELS = {
+    "ad_spend": r"ad[_ ]spend|chi phí quảng cáo|chi tiêu quảng cáo",
+    "attributed_revenue": r"attributed[_ ]revenue|doanh thu quy gán|doanh thu do nền tảng (?:báo cáo|quy gán)",
+    "reconciled_revenue": r"reconciled[_ ]revenue|doanh thu đối soát|doanh thu sau đối soát",
+    "reported_roas": r"reported[_ ]roas|roas báo cáo|roas nền tảng",
+    "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát",
+}
+_CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaign|chiến dịch)\b")
+_BARE_METRIC_QUESTION = re.compile(
+    r"(?:cho (?:tôi|biết)\s+)?(?:tổng\s+)?(?P<label>doanh thu|roas)(?:\s+là bao nhiêu)?"
+)
+_OUTSIDE_METRIC_SCOPE = re.compile(
+    r"\b(?:toàn (?:doanh nghiệp|công ty)|tất cả (?:các )?đơn hàng|không phân bổ|enterprise[- ]wide|"
+    r"top\s*\d+|xếp hạng|cao nhất|thấp nhất|xu hướng|tăng trưởng|so sánh|đối chiếu|lợi nhuận|đơn(?: hàng)?\s+từ|"
+    r"từng (?:đơn(?: hàng)?|kênh|sản phẩm)|theo (?:kênh|sản phẩm)|"
+    r"(?:của|cho|riêng) (?:chiến dịch|campaign)\s+\w|xóa|xoá|ghi dữ liệu)\b"
+    r"|\b(?:từ|trên|dưới|vượt|tối thiểu|tối đa|lớn hơn|nhỏ hơn)\s+\d+(?:[.,]\d+)*\s*"
+    r"(?:(?:vnd|đồng|triệu|tỷ|k|lần)\b|%)|[<>]=?\s*\d"
+)
+_TREND_MONTH_RANGE = re.compile(r"\btháng\s+(\d{1,2})\s+(đến|tới)\s+(tháng\s+\d{1,2}/(\d{4}))\b", re.IGNORECASE)
+_RANGE_SEPARATOR = re.compile(r"\s*(?:đến|tới|to|[-–—])\s*", re.IGNORECASE)
 
 
 class PlannerTicket(BaseModel):
@@ -107,6 +135,30 @@ class PlannerAnalysis(BaseModel):
     metrics: list[str] = Field(default_factory=list)
     filters: AnalysisFilters | None = None
     suggestions: list[str] = Field(default_factory=list)
+    metric_scope: MetricScope | None = Field(default=None, exclude_if=lambda value: value is None)
+    ranking: RankingParameters | None = Field(default=None, exclude_if=lambda value: value is None)
+    threshold: ThresholdParameters | None = Field(default=None, exclude_if=lambda value: value is None)
+    trend_periods: list[tuple[date, date]] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+def _query_metric_issue(ticket: PlannerTicket, result: PlannerAnalysis, *, single_value: bool = True) -> PlannerAnalysis | None:
+    question = ticket.question.casefold()
+    if single_value and _OUTSIDE_METRIC_SCOPE.search(question):
+        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    matches = {
+        metric for metric, labels in _QUERY_METRIC_LABELS.items()
+        if re.search(rf"(?<!\w)(?:{labels})(?!\w)", question)
+    }
+    if matches == set(result.metrics) and len(matches) == 1:
+        return None
+    suggestions = []
+    if re.search(r"\broas\b", question):
+        suggestions.extend(["Dùng Reported ROAS.", "Dùng Reconciled ROAS."])
+    if re.search(r"\bdoanh thu\b", question):
+        suggestions.extend(["Dùng doanh thu quy gán.", "Dùng doanh thu đối soát."])
+    if suggestions:
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=suggestions)
+    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
 
 
 def channel_filter_issue(channels: list[str] | None, excluded: list[str] | None) -> PlannerAnalysis | None:
@@ -228,7 +280,7 @@ class PlannerError(RuntimeError):
 def _prompt() -> str:
     catalog = {
         "domains": sorted(DOMAIN_REGISTRY),
-        "intents": sorted(INTENT_REGISTRY),
+        "intents": sorted(CAPABILITY_REGISTRY),
         "metrics": {name: sorted(metric.domains) for name, metric in METRIC_REGISTRY.items()},
         "exclusion_channel_ids": sorted(EXCLUSION_CHANNELS),
     }
@@ -380,6 +432,21 @@ def _resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | N
     return target, base
 
 
+def _resolve_trend_range(ticket: PlannerTicket) -> Period | None:
+    question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
+    normalized = ticket.model_copy(update={"question": question})
+    tokens = list(_PERIOD_TOKEN.finditer(question))
+    windows, partial, hint, _ = _ticket_periods(normalized, False)
+    if partial:
+        return None
+    if len(tokens) == len(windows) == 2 and _RANGE_SEPARATOR.fullmatch(question[tokens[0].end():tokens[1].start()]):
+        first, last = windows
+        if first[0] >= last[0] or (hint is not None and hint != last):
+            raise ValueError("ambiguous_trend_range")
+        return first[0], last[1]
+    return _resolve_periods(normalized, False)[0]
+
+
 def _explicit_low_ratio(question: str) -> float | None:
     ratios = set()
     for number, percent in _RATIO_TOKEN.findall(question):
@@ -398,6 +465,10 @@ def _explicit_low_ratio(question: str) -> float | None:
 
 
 def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> PlannerAnalysis:
+    if result.status != PlannerStatus.READY:
+        bare_question = " ".join(_PERIOD_TOKEN.sub(" ", ticket.question.casefold()).strip(" ,.!?").split())
+        if _BARE_METRIC_QUESTION.fullmatch(bare_question):
+            return _query_metric_issue(ticket, PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION))
     domains = set(result.domains)
     if len(result.domains) != len(domains):
         raise ValueError("duplicate_domains")
@@ -412,7 +483,10 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
             raise ValueError("missing_metric_domains")
 
     if result.status == PlannerStatus.UNSUPPORTED:
-        if result.intent is not None or result.domains or result.metrics or result.filters is not None:
+        if (
+            result.intent is not None or result.domains or result.metrics or result.filters is not None
+            or result.metric_scope or result.ranking or result.threshold or result.trend_periods
+        ):
             raise ValueError("unsupported_has_analysis")
     if result.status == PlannerStatus.NEEDS_CLARIFICATION:
         if not any(suggestion.strip() for suggestion in result.suggestions):
@@ -434,16 +508,17 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     channel_issue = channel_filter_issue(channels, excluded)
     if channel_issue:
         return channel_issue
-    if filters.low_ratio is not None and result.intent != PlannerIntent.ROAS_GAP:
+    capability = CAPABILITY_REGISTRY.get(result.intent)
+    if filters.low_ratio is not None and (capability is None or not capability.allows_low_ratio):
         raise ValueError("low_ratio_requires_uc03")
-    comparing = result.intent == PlannerIntent.COMPARE_PERIOD
+    comparing = capability is not None and capability.periods == 2
     if not comparing and (filters.compare_start is not None or filters.compare_end is not None):
         raise ValueError("comparison_dates_require_compare_period")
 
     recover_period = (
         result.status == PlannerStatus.NEEDS_CLARIFICATION
         and result.intent == PlannerIntent.ROAS_GAP
-        and set(result.metrics) == {"reported_roas", "reconciled_roas"}
+        and set(result.metrics) == ROAS_METRICS
         and all(
             _PERIOD_CLARIFICATION.search(suggestion) and not _OTHER_CLARIFICATION.search(suggestion)
             for suggestion in result.suggestions
@@ -460,29 +535,46 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     if result.intent is None or not result.metrics:
         raise ValueError("ready_requires_intent_and_metrics")
 
-    if result.intent == PlannerIntent.ROAS_GAP:
-        required_metrics = {
-            "reported_roas",
-            "reconciled_roas",
-        }
-
-        if set(result.metrics) != required_metrics:
-            raise ValueError("uc03_requires_both_roas_metrics")
-
-    elif result.intent == PlannerIntent.COMPARE_PERIOD:
-        if len(result.metrics) != 1:
-            raise ValueError("compare_period_requires_one_metric")
+    if capability is None or not capability.accepts_metrics(result.metrics):
+        raise ValueError(f"{result.intent}_invalid_metrics")
+    scope = None
+    ranking = threshold = None
+    series = None
+    if capability.metric_scopes:
+        if issue := _query_metric_issue(ticket, result):
+            return issue
+        scope = "campaign" if _CAMPAIGN_SCOPE.search(ticket.question.casefold()) else "total"
+    elif result.metric_scope is not None:
+        raise ValueError("metric_scope_requires_query_metric")
 
     grain = ticket.grain or filters.grain or "month"
     suggestions = []
+    if result.intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC, PlannerIntent.TREND_ANALYSIS}:
+        if issue := _query_metric_issue(ticket, result, single_value=False):
+            return issue
+    if result.intent == PlannerIntent.RANK_METRIC:
+        ranking = extract_ranking(ticket.question)
+        if ranking is None or (result.ranking is not None and result.ranking != ranking):
+            suggestions.append("Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất.")
+    if result.intent == PlannerIntent.FILTER_METRIC:
+        threshold = extract_threshold(ticket.question, result.metrics[0])
+        if threshold is None or (result.threshold is not None and result.threshold != threshold):
+            suggestions.append("Ghi một toán tử, giá trị ngưỡng và đơn vị phù hợp với chỉ số.")
     low_ratio = None
-    if result.intent == PlannerIntent.ROAS_GAP:
+    if capability.allows_low_ratio:
         try:
             low_ratio = _explicit_low_ratio(ticket.question)
         except ValueError:
             suggestions.append("Xác nhận một ngưỡng ROAS lớn hơn 0 và không vượt quá 100%.")
     try:
-        target, base = _resolve_periods(ticket, comparing)
+        if capability.max_periods is not None:
+            target, base = _resolve_trend_range(ticket), None
+        else:
+            target, base = _resolve_periods(ticket, comparing)
+        if target is not None and capability.max_periods is not None:
+            series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
+            if not series or (result.trend_periods is not None and result.trend_periods != series):
+                suggestions.append("Ghi rõ khoảng từ 3 đến 12 kỳ đầy đủ, liên tiếp theo grain đã chọn.")
     except (ValueError, OverflowError) as exc:
         target = base = None
         if str(exc) == "conflicting_period_hint":
@@ -512,6 +604,10 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
             "status": PlannerStatus.NEEDS_CLARIFICATION if suggestions else PlannerStatus.READY,
             "filters": resolved_filters,
             "suggestions": suggestions,
+            "metric_scope": scope,
+            "ranking": ranking,
+            "threshold": threshold,
+            "trend_periods": series or None,
         }
     )
 

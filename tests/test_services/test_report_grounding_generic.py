@@ -3,10 +3,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.agents.plan_builder import QueryValidator, build_query_plan
-from src.agents.planner import AnalysisFilters, PlannerAnalysis
-from src.agents.query_registry import Domain, PlannerIntent
-from src.models.schemas import DomainResult, PlannerStatus, QueryPlanStatus
+from src.agents.query_registry import Domain
+from src.models.schemas import DomainResult, QueryPlan
 from src.services import report_grounding_uc03
 from src.services.report_builder import RawReportBuilder
 from src.services.report_grounding import validate_final_report_grounding, validate_report_grounding
@@ -14,24 +12,24 @@ from src.services.report_grounding import validate_final_report_grounding, valid
 
 @pytest.fixture
 def raw_report():
-    analysis = PlannerAnalysis(
-        status=PlannerStatus.READY,
-        intent=PlannerIntent.COMPARE_PERIOD,
-        domains=[Domain.SALES],
-        metrics=["reconciled_revenue"],
-        filters=AnalysisFilters(
-            grain="month",
-            period_start=date(2026, 10, 1),
-            period_end=date(2026, 11, 1),
-            compare_start=date(2026, 9, 1),
-            compare_end=date(2026, 10, 1),
-        ),
-    )
-    validator = Mock(spec=QueryValidator)
-    validator.estimate_rows.return_value = 1
-    result = build_query_plan(analysis, validator=validator, max_rows_scanned=100, revision=4)
-    plan = result.plan
-    plan.status = QueryPlanStatus.APPROVED
+    # Preserve coverage for a saved report using the legacy QueryPlan schema.
+    plan = QueryPlan.model_validate({
+        "status": "approved", "revision": 4, "domains": ["sales"], "metrics": ["reconciled_revenue"],
+        "summary": "So sánh hai kỳ",
+        "operations": [{"op": "compare_period", "args": {
+            "base": "2026-09", "target": "2026-10", "metrics": ["reconciled_revenue"],
+        }}],
+        "params": {
+            "grain": "month", "period_start": date(2026, 10, 1), "period_end": date(2026, 11, 1),
+            "compare_start": date(2026, 9, 1), "compare_end": date(2026, 10, 1),
+            "attribution": "linear", "currency": "VND",
+        },
+        "queries": [{
+            "query_id": f"q_sales_{index}", "period": period, "domain": "sales", "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear", "template_version": 1, "kind": "template",
+            "sql": "SELECT 1", "est_cost": {"rows_scanned": 1},
+        } for index, period in enumerate(("2026-10", "2026-09"), 1)],
+    })
     results = [
         DomainResult(
             query_id=query.query_id,
