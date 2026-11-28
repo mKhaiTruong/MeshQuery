@@ -101,12 +101,10 @@ def test_compare_period_reuses_template_per_domain_and_week(validator, metric, d
         ),
     )
     result = build_query_plan(analysis, validator=validator, max_rows_scanned=100, revision=2)
-    if len(domains) == 1:
-        assert result.plan is None and result.bindings == {}
-        assert result.proposal.capability == PlannerIntent.COMPARE_PERIOD
-        assert [window.period for window in result.proposal.windows] == ["2026-W01", "2025-W52"]
-        assert not validator.mock_calls
-        return
+    assert result.status == PlannerStatus.READY and result.proposal is None
+    assert result.plan.domains == domains
+    assert validator.validate_sql.call_count == len(domains)
+    assert validator.estimate_rows.call_count == len(query_ids)
     assert result.plan.revision == 2
     assert set(result.bindings) == query_ids
     assert len(result.plan.queries) == len(query_ids)
@@ -116,6 +114,10 @@ def test_compare_period_reuses_template_per_domain_and_week(validator, metric, d
     assert operation.args == {"base": "2025-W52", "target": "2026-W01", "metrics": [metric]}
     for query in result.plan.queries:
         assert query.kind == "template"
+        expected_template = (
+            "mkt_spend_by_campaign" if query.domain == Domain.MARKETING else "sales_net_sales_by_campaign_linear"
+        )
+        assert (query.template_id, query.template_version) == (expected_template, 1)
         assert query.period == ("2026-W01" if query.query_id.endswith("_1") else "2025-W52")
         assert result.bindings[query.query_id]["period_end"] == (
             date(2026, 1, 5) if query.period == "2026-W01" else date(2025, 12, 29)

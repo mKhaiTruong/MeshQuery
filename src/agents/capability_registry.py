@@ -27,7 +27,7 @@ class CapabilityDefinition:
     allows_low_ratio: bool = False
     metric_scopes: frozenset[MetricScope] = frozenset()
     max_periods: int | None = None
-    runtime_domains: frozenset[Domain] | None = None
+    runtime_domains: frozenset[frozenset[Domain]] = frozenset()
 
     def accepts_metrics(self, metrics: Sequence[str]) -> bool:
         names = set(metrics)
@@ -41,16 +41,17 @@ class CapabilityDefinition:
         return scope in self.metric_scopes if self.metric_scopes else scope is None
 
     def availability(self, domains: set[Domain]) -> CapabilityAvailability:
-        return "runtime_supported" if domains == self.runtime_domains else "integration_pending"
+        return "runtime_supported" if frozenset(domains) in self.runtime_domains else "integration_pending"
 
 
 CAPABILITY_REGISTRY = MappingProxyType({
     PlannerIntent.ROAS_GAP: CapabilityDefinition(
         1, 2, "flag_roas_gap", "Đối soát ROAS", required_metrics=ROAS_METRICS, allows_low_ratio=True,
-        runtime_domains=frozenset(Domain),
+        runtime_domains=frozenset({frozenset(Domain)}),
     ),
     PlannerIntent.COMPARE_PERIOD: CapabilityDefinition(
-        2, 1, "compare_period", "So sánh", runtime_domains=frozenset(Domain),
+        2, 1, "compare_period", "So sánh",
+        runtime_domains=frozenset({frozenset({Domain.MARKETING}), frozenset({Domain.SALES}), frozenset(Domain)}),
     ),
     PlannerIntent.QUERY_METRIC: CapabilityDefinition(
         1, 1, "query_metric", "Truy vấn", metric_scopes=frozenset({"total", "campaign"}),

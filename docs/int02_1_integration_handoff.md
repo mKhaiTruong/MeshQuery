@@ -6,7 +6,7 @@ Các hợp đồng dưới đây là đề xuất chờ A, C, D và domain owner
 | --- | --- | --- |
 | UC03 | Phân tích và chuẩn hóa | QueryPlan hiện có, runtime được hỗ trợ |
 | compare_period hai domain | Phân tích và chuẩn hóa | QueryPlan hiện có, runtime được hỗ trợ |
-| compare_period đơn domain | Phân tích và chuẩn hóa | Chờ evidence so sánh và tích hợp A/D |
+| compare_period đơn domain | Phân tích và chuẩn hóa | QueryPlan hiện có, chạy sau Gate 1. Evidence/report hiện chỉ giữ bảng nguồn theo kỳ, chưa tính chênh lệch |
 | query_metric, rank_metric, filter_metric, trend_analysis | Phân tích và chuẩn hóa | Chờ tích hợp |
 
 PlannerAnalysis có status ready khi thông tin đủ. Với yêu cầu chờ tích hợp, PlanBuildResult có proposal, plan rỗng và không có bindings. B dừng trước selector và SQL validator. API hiện dùng unsupported kèm lý do chờ tích hợp theo contract cũ.
@@ -20,7 +20,7 @@ Checkpoint cục bộ trong data/checkpoints/int02-before-int02.1.zip lưu patch
 - **Output đề xuất.** QueryPlan có operation và args đã kiểm tra kiểu, query theo domain × kỳ, revision và bindings lưu riêng. Nếu cần công khai proposal, thêm kiểu phản hồi phân biệt proposal pending với plan chờ duyệt. Giữ khả năng đọc API client và snapshot cũ.
 - **Ví dụ.** Input query_metric với ad_spend, marketing, tháng 2024-05, cột period/campaign_id/ad_spend, scope total và loại Facebook. Sau khi tích hợp, output là plan awaiting_approval với mkt_spend_by_campaign@1 và bindings gồm ngày bắt đầu 2024-05-01, ngày kết thúc loại trừ 2024-06-01 và exclude_channels gồm facebook.
 - **Dependency và file.** C chốt evidence, D đọc payload. Điểm tích hợp là src/models/schemas.py, src/api/routes.py, src/services/ticket_service.py, src/services/ticket_repository.py, src/services/report_builder_adapter.py, docs/api_contract.md và tests/test_api/test_ticket_gates.py.
-- **Acceptance.** Pending không thể approve. Connector không chạy trước Gate 1. Manager không thấy report trước Gate 2. Thiếu quyền domain hoặc stale revision không đổi ticket. Thay đổi dữ liệu tạo revision mới và duyệt lại từ Gate 1. Quyết định riêng việc xử lý snapshot compare đơn domain cũ còn chờ duyệt. Test đọc plan cũ và test toàn luồng riêng cho capability được bật.
+- **Acceptance.** Pending không thể approve. Connector không chạy trước Gate 1. Manager không thấy report trước Gate 2. Thiếu quyền domain hoặc stale revision không đổi ticket. Thay đổi dữ liệu tạo revision mới và duyệt lại từ Gate 1. Plan compare đơn domain cũ và mới dùng cùng workflow. Test đọc plan cũ và test toàn luồng riêng cho capability được bật.
 
 ## C — Metric calculation, SQL và evidence
 

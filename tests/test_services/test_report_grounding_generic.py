@@ -12,7 +12,7 @@ from src.services.report_grounding import validate_final_report_grounding, valid
 
 @pytest.fixture
 def raw_report():
-    # Preserve coverage for a saved legacy report. New single-domain comparisons are proposals.
+    # Preserve coverage for a saved report using the legacy QueryPlan schema.
     plan = QueryPlan.model_validate({
         "status": "approved", "revision": 4, "domains": ["sales"], "metrics": ["reconciled_revenue"],
         "summary": "So sánh hai kỳ",

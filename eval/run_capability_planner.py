@@ -11,6 +11,7 @@ from langchain_core.runnables import RunnableLambda
 from langsmith import tracing_context
 
 from eval.run_planner_plan_live import FakeQueryValidator
+from eval.run_ticket_semantics import plan_snapshot
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import PlannerTicket, analyze_ticket
 
@@ -53,6 +54,8 @@ async def run_suite(dataset: Path = DATASET, mode: str = "mock") -> dict:
             "binding_count": len(built.bindings),
             "proposal": built.proposal.model_dump(mode="json") if built.proposal else None,
         }
+        if built.plan is not None:
+            output["query_plan"] = plan_snapshot(built.plan, built.bindings)
         rows.append({
             "id": case["id"],
             "classifier_ok": matches(outputs[-1] if outputs else None, case["expected_classifier"]),
