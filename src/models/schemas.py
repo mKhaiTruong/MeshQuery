@@ -336,6 +336,10 @@ class OperationType(StrEnum):
     RATIO = "ratio"
     FLAG_ROAS_GAP = "flag_roas_gap"
     COMPARE_PERIOD = "compare_period"
+    QUERY_METRIC = "query_metric"
+    RANK_METRIC = "rank_metric"
+    FILTER_METRIC = "filter_metric"
+    TREND_ANALYSIS = "trend_analysis"
 
 
 class Operation(BaseModel):
