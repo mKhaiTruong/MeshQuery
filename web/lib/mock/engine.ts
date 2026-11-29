@@ -35,6 +35,11 @@ import tooBroad from "./data/scenarios/too-broad.json";
 import sourceError from "./data/scenarios/source-error.json";
 import grainError from "./data/scenarios/grain-error.json";
 import numberFail from "./data/scenarios/number-check-failed.json";
+import metricQuery from "./data/scenarios/metric-query.json";
+import metricRank from "./data/scenarios/metric-rank.json";
+import metricFilter from "./data/scenarios/metric-filter.json";
+import metricTrend from "./data/scenarios/metric-trend.json";
+import compareSingle from "./data/scenarios/compare-period-single.json";
 
 /* ───────────── Kịch bản ───────────── */
 
@@ -69,6 +74,13 @@ const ORDERED: Scenario[] = [
   sourceError,
   grainError,
   numberFail,
+  // So sánh kỳ đơn domain (PR #52) trước INT-02: "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của metric-query.
+  compareSingle,
+  // INT-02 trước variant: câu lọc ngưỡng có thể chứa "trở lên" (từ khóa của variant-min-order).
+  metricTrend,
+  metricRank,
+  metricFilter,
+  metricQuery,
   variant,
   compare,
   tooBroad,
@@ -101,6 +113,9 @@ function buildPlan(id: string): QueryPlan {
   const base: QueryPlan = s.planner.plan ? clone(s.planner.plan) : buildPlan(s.planner.plan_ref!);
   const p = s.planner.plan_patch;
   if (!p) return base;
+  // Kỳ của plan gốc trước khi vá params: clone kỳ phía dưới thay đúng ngày trong SQL gốc.
+  const origStart = base.params.period_start;
+  const origEnd = base.params.period_end;
   if (p.status) base.status = p.status;
   if (p.summary) base.summary = p.summary;
   if (p.params) {
@@ -109,20 +124,34 @@ function buildPlan(id: string): QueryPlan {
       else (base.params as Json)[k] = v;
     }
   }
+  // INT-02: plan đơn domain / thay cả chuỗi op (query_metric, rank_metric…) → query của domain bị bỏ cũng bỏ.
+  if (p.domains) {
+    base.domains = p.domains;
+    base.queries = base.queries.filter((q) => p.domains.includes(q.domain));
+  }
+  if (p.metrics) base.metrics = p.metrics;
+  if (p.operations) base.operations = clone(p.operations as Operation[]);
   if (p.operations_remove) base.operations = base.operations.filter((o) => !p.operations_remove.includes(o.op));
   if (p.operations_append) base.operations = [...base.operations, ...(p.operations_append as Operation[])];
   if (p.queries_patch) {
     base.queries = base.queries.map((q) => (p.queries_patch[q.query_id] ? { ...q, ...p.queries_patch[q.query_id] } : q));
   }
   if (p.queries_clone_for_period) {
-    const c = p.queries_clone_for_period;
-    const clones: PreparedQuery[] = base.queries.map((q) => ({
-      ...q,
-      query_id: q.query_id.replace(/_1$/, c.id_suffix),
-      period: c.period,
-      sql: q.sql.replaceAll(base.params.period_start, c.start).replaceAll(base.params.period_end, c.end),
-    }));
-    base.queries = [...base.queries, ...clones];
+    // 1 object (compare_period) hoặc mảng (trend_analysis: nhiều kỳ).
+    const list: { period: string; id_suffix: string; start: string; end: string }[] = [p.queries_clone_for_period].flat();
+    const originals = base.queries;
+    const clones: PreparedQuery[] = list.flatMap((c) =>
+      originals.map((q) => ({
+        ...q,
+        query_id: q.query_id.replace(/_\d+$/, c.id_suffix),
+        period: c.period,
+        sql: q.sql.replaceAll(origStart, c.start).replaceAll(origEnd, c.end),
+      })),
+    );
+    base.queries = [...originals, ...clones];
+    if (Array.isArray(p.queries_clone_for_period)) {
+      base.queries.sort((a, b) => a.period.localeCompare(b.period) || a.domain.localeCompare(b.domain));
+    }
   }
   return base;
 }
@@ -136,6 +165,12 @@ function buildDraft(id: string): DraftReport {
   if ("summary_text" in p) base.summary_text = p.summary_text;
   if (p.checks) base.evidence.checks = p.checks;
   if (p.comparisons) base.evidence.comparisons = p.comparisons;
+  // INT-02: bảng metric / trend thay rows ROAS (rows = []), domain_results theo plan.
+  if (p.rows) base.evidence.rows = p.rows;
+  if (p.metric_table) base.evidence.metric_table = p.metric_table;
+  if (p.trend_table) base.evidence.trend_table = p.trend_table;
+  if (p.domain_results) base.evidence.domain_results = p.domain_results;
+  if (p.domains_keep) base.evidence.domain_results = base.evidence.domain_results.filter((d) => p.domains_keep.includes(d.domain));
   if (p.rows_patch) {
     base.evidence.rows = base.evidence.rows.map((r: EvidenceRow) =>
       p.rows_patch[r.campaign_id] ? { ...r, ...p.rows_patch[r.campaign_id] } : r,
@@ -335,6 +370,47 @@ function reject(mt: MockTicket, feedback: string) {
   setStatus(mt, "rejected");
 }
 
+/** Chuẩn hóa số trong lời: "2,6" / "2.60" / "1.234.000" (VND) → "2.6" / "1234000". */
+function numbersIn(text: string): string[] {
+  return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((raw) => {
+    const thousands = /^\d{1,3}([.,]\d{3})+$/.test(raw) && (raw.match(/[.,]/g) ?? []).length > 1;
+    const n = Number(thousands ? raw.replace(/[.,]/g, "") : raw.replace(",", "."));
+    return Number.isFinite(n) ? String(n) : raw;
+  });
+}
+
+/**
+ * Bản rút gọn của grounding Gate 2 (backend PR #48 / #50): mọi số trong `edited_summary` phải có trong lời gốc,
+ * kỳ, hoặc một ô số của evidence (kể cả làm tròn 1–2 chữ số). Lệch → 422 `invalid_request`, ticket không đổi.
+ * Backend kiểm chặt hơn (theo campaign / metric / kỳ); mock chỉ đủ để demo luồng lỗi trên UI.
+ */
+function checkEditedSummaryGrounding(d: DraftReport, edited: string) {
+  // INT-02 (PR #58, #64–#66): lời render tất định → chỉ nhận đúng y bản render (bỏ khoảng trắng 2 đầu).
+  if (d.evidence.metric_table || d.evidence.trend_table) {
+    if (edited.trim() !== (d.summary_text ?? "").trim())
+      err(422, "invalid_request", "Lời tóm tắt đã sửa phải đúng bản lời hệ thống render từ bảng số");
+    return;
+  }
+  const allowed = new Set<string>(numbersIn(d.summary_text ?? ""));
+  const addNum = (v: unknown) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return;
+    for (const s of [String(v), v.toFixed(1), v.toFixed(2), String(Math.round(v))]) allowed.add(String(Number(s)));
+  };
+  for (const r of d.evidence.rows) {
+    numbersIn(r.period).forEach((s) => allowed.add(s));
+    Object.values(r).forEach(addNum);
+  }
+  for (const c of d.evidence.comparisons ?? []) Object.values(c).forEach(addNum);
+  for (const [period, t] of Object.entries(d.evidence.thresholds ?? {})) {
+    numbersIn(period).forEach((s) => allowed.add(s));
+    Object.values(t).forEach(addNum);
+  }
+  for (const res of d.evidence.domain_results) res.rows.flat().forEach(addNum);
+  const bad = numbersIn(edited).filter((s) => !allowed.has(s));
+  if (bad.length)
+    err(422, "invalid_request", `Số ${[...new Set(bad)].join(", ")} trong lời tóm tắt đã sửa không có trong số liệu báo cáo`);
+}
+
 function publish(mt: MockTicket, user: DemoUser, summary: string) {
   const d = mt.draft!;
   mt.published = {
@@ -343,6 +419,8 @@ function publish(mt: MockTicket, user: DemoUser, summary: string) {
     rows: clone(d.evidence.rows),
     ...(d.evidence.comparisons ? { comparisons: clone(d.evidence.comparisons) } : {}),
     ...(d.evidence.thresholds ? { thresholds: clone(d.evidence.thresholds) } : {}),
+    ...(d.evidence.metric_table ? { metric_table: clone(d.evidence.metric_table) } : {}),
+    ...(d.evidence.trend_table ? { trend_table: clone(d.evidence.trend_table) } : {}),
     sources: buildSources(mt.scenario),
     approved_by: user.id,
     published_at: now(),
@@ -616,6 +694,7 @@ const rawEngine = {
     if (body.action === "approve") {
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
+      if (body.edited_summary?.trim()) checkEditedSummaryGrounding(mt.draft, body.edited_summary);
       audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve", detail: `draft revision ${draftRev}` });
       publish(mt, user, summary);
     } else {

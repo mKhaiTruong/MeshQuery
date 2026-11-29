@@ -6,6 +6,9 @@ import { engine, pickScenario } from "../lib/mock/engine";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser } from "../lib/contract";
 import { channelScope } from "../lib/ticket-selectors";
+import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
+import { formatMoneyFull } from "../lib/format";
+import { emptyResultCopy } from "../lib/evidence";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const all: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
@@ -51,10 +54,27 @@ const v2 = engine.planDecision(all, id, { action: "approve", revision: 1 });
 ok(v2.ticket.status === "awaiting_report_review" && !!v2.draft_report, "Gate 1 approve → awaiting_report_review + draft");
 ok(v2.draft_report!.evidence.rows.find((r) => r.flagged)?.campaign_id === "tt_3007", "TikTok Awareness bị cờ");
 ok(status(() => engine.reportDecision(mkt, id, { action: "approve", revision: 1 })) === 403, "ana_mkt Gate 2 → 403");
-const v3 = engine.reportDecision(all, id, { action: "approve", revision: 1, edited_summary: "Lời đã sửa" });
+// Grounding Gate 2 (PR #48 / #50): số không có trong evidence → 422 invalid_request, ticket + draft không đổi.
+const flaggedRow = v2.draft_report!.evidence.rows.find((r) => r.flagged)!;
+const groundErr = (() => {
+  try {
+    engine.reportDecision(all, id, { action: "approve", revision: 1, edited_summary: "Reconciled ROAS của TikTok Awareness là 987.65 lần" });
+  } catch (e) {
+    return e instanceof ApiRequestError ? e : null;
+  }
+  return null;
+})();
+ok(groundErr?.status === 422 && groundErr.body.code === "invalid_request" && groundErr.message.includes("987.65"), "edited_summary sai số → 422 invalid_request nêu số sai");
+const afterGround = engine.getTicket(all, id);
+ok(afterGround.ticket.status === "awaiting_report_review" && afterGround.draft_report?.report_id === v2.draft_report!.report_id, "sau 422 grounding ticket + draft giữ nguyên");
+const v3 = engine.reportDecision(all, id, {
+  action: "approve",
+  revision: 1,
+  edited_summary: `Lời đã sửa: Reconciled ROAS của ${flaggedRow.campaign_name} là ${String(flaggedRow.reconciled_roas).replace(".", ",")} lần`,
+});
 ok(v3.ticket.status === "published", "Gate 2 approve → published");
 const mv = engine.getTicket(mgr, id);
-ok(mv.published_report?.summary_text === "Lời đã sửa" && mv.plan === null && mv.draft_report === null, "manager thấy PublishedReport, không plan/draft");
+ok(mv.published_report?.summary_text.startsWith("Lời đã sửa: Reconciled ROAS") &&mv.plan === null && mv.draft_report === null, "manager thấy PublishedReport, không plan/draft");
 ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
 
 // Clarify
@@ -153,6 +173,66 @@ ok(channelScope({ channels: ["tiktok"] }) === "tiktok", "kênh: chỉ tiktok");
 ok(channelScope({ channels: null, exclude_channels: ["facebook"] }) === "Tất cả, trừ facebook", "kênh: bỏ qua facebook → Tất cả, trừ facebook");
 ok(channelScope({ channels: ["google", "tiktok"], exclude_channels: ["tiktok"] }) === "google, tiktok, trừ tiktok", "kênh: channels + exclude hiện cả hai");
 ok(channelScope({ channels: null, exclude_channels: [] }) === "Tất cả", "kênh: exclude rỗng → Tất cả");
+
+// INT-02: query / rank / filter / trend (PR #62–#66) — bảng metric_table / trend_table, lời khóa ở Gate 2
+const INT02: [string, string, string][] = [
+  ["Tổng chi phí quảng cáo tháng 10/2026", "metric-query", "query_metric"],
+  ["Top 3 chiến dịch Reconciled ROAS tháng 10/2026", "metric-rank", "rank_metric"],
+  ["Lọc chiến dịch có chi phí quảng cáo từ 250 triệu trở lên tháng 10/2026", "metric-filter", "filter_metric"],
+  ["Xu hướng chi phí quảng cáo 3 tháng gần nhất", "metric-trend", "trend_analysis"],
+];
+for (const [question, scenario, op] of INT02) {
+  ok(pickScenario(question) === scenario, `${op}: câu hỏi → ${scenario}`);
+  const t = engine.createTicket(mgr, { question });
+  const tid = t.ticket.ticket_id;
+  const p = engine.getPlan(all, tid);
+  ok(metricOperation(p.operations)?.op === op && metricOpText(p.operations[p.operations.length - 1]) !== null, `${op}: op cuối + nhãn Phân tích`);
+  ok(new Set(p.queries.map((q) => q.domain)).size === p.domains.length, `${op}: query khớp domain của plan`);
+  const d = engine.planDecision(all, tid, { action: "approve", revision: 1 }).draft_report!;
+  ok(d.evidence.rows.length === 0 && isDeterministicReport(d.evidence), `${op}: draft rows = [] + có bảng metric / trend`);
+  ok(d.evidence.domain_results.length === p.queries.length, `${op}: 1 domain_result / query`);
+  const edited = body(() => engine.reportDecision(all, tid, { action: "approve", revision: 1, edited_summary: `${d.summary_text} (đã sửa)` }));
+  ok(edited?.status === 422 && edited.body.code === "invalid_request", `${op}: sửa lời → 422 invalid_request`);
+  ok(status(() => engine.reportDecision(all, tid, { action: "approve", revision: 1 })) === 200, `${op}: approve lời gốc → published`);
+  const pub = engine.getTicket(mgr, tid).published_report!;
+  ok(isDeterministicReport(pub) && pub.summary_text === d.summary_text, `${op}: PublishedReport đóng băng bảng + lời gốc`);
+}
+const trendPlan = engine.getPlan(all, engine.createTicket(mgr, { question: "Xu hướng chi phí quảng cáo" }).ticket.ticket_id);
+ok(
+  trendPlan.queries.map((q) => `${q.query_id}:${q.period}`).join(",") === "q_mkt_1:2026-08,q_mkt_2:2026-09,q_mkt_3:2026-10" &&
+    trendPlan.queries[0].sql.includes("2026-08-01") && trendPlan.queries[0].sql.includes("2026-09-01"),
+  "trend: 3 query theo kỳ tăng dần, SQL đúng ngày",
+);
+ok(formatMetricValue("300000000", "VND") === formatMoneyFull(300000000) && formatMetricValue("4.50", "ratio") === "4,5", "định dạng Decimal VND / ROAS");
+ok(formatMetricValue(null, "ratio") === "–" && decimalNumber("abc") === null, "null / chuỗi hỏng → –");
+ok(formatThreshold("gte", "250000000", "VND") === `≥ ${formatMoneyFull(250000000)}`, "ngưỡng filter");
+
+// So sánh kỳ đơn domain (PR #52): RawReportBuilder → rows = [], không comparisons, lời template sửa được
+ok(pickScenario("Chi phí quảng cáo tháng 10 so với tháng 9") === "compare-period-single", "1 domain: so với tháng 9 → compare-period-single");
+ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-period", "2 domain: vẫn → compare-period");
+{
+  const tid = engine.createTicket(mgr, { question: "Chi phí quảng cáo tháng 10 so với tháng 9" }).ticket.ticket_id;
+  const p = engine.getPlan(mkt, tid);
+  ok(
+    p.domains.join() === "marketing" && p.queries.map((q) => `${q.query_id}:${q.period}`).join() === "q_mkt_1:2026-10,q_mkt_2:2026-09" &&
+      p.queries[1].sql.includes("2026-09-01") && p.queries[1].sql.includes("2026-10-01"),
+    "1 domain: 2 query Marketing theo kỳ, SQL kỳ 9 đúng ngày",
+  );
+  ok(p.operations.at(-1)?.op === "compare_period" && !p.operations.some((o) => o.op === "join"), "1 domain: op compare_period, không join");
+  const d = engine.planDecision(mkt, tid, { action: "approve", revision: 1 }).draft_report!;
+  ok(
+    d.evidence.rows.length === 0 && !d.evidence.comparisons && !isDeterministicReport(d.evidence) && d.evidence.checks.number === "skipped",
+    "1 domain: draft rows = [], không comparisons, number skipped",
+  );
+  ok(d.evidence.domain_results.length === 2 && d.evidence.domain_results.every((r) => r.domain === "marketing"), "1 domain: 2 bảng thô Marketing");
+  const copy = emptyResultCopy({ audience: "analyst", domains: p.domains, periods: p.queries.map((q) => q.period), compare: true });
+  ok(copy.title.includes("chênh lệch") && copy.hint.includes("2026-09 và 2026-10") && !copy.hint.includes("chưa chạy"), "1 domain: câu trống nói rõ chưa tính chênh lệch");
+  ok(emptyResultCopy({ audience: "analyst", domains: ["marketing", "sales"] }).hint.includes("chưa chạy"), "2 domain: câu trống giữ như cũ");
+  ok(status(() => engine.reportDecision(mkt, tid, { action: "approve", revision: 1 })) === 200, "1 domain: approve lời gốc → published (ana_mkt đủ quyền)");
+  const pub = engine.getTicket(mgr, tid).published_report!;
+  const m = emptyResultCopy({ audience: "manager", domains: pub.sources.map((s) => s.domain) });
+  ok(pub.rows.length === 0 && m.hint.includes("Marketing") && m.hint.includes("diễn giải"), "1 domain: M2 câu trống theo sources");
+}
 
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");
 process.exit(fails ? 1 : 0);

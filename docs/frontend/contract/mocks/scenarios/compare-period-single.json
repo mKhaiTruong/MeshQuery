@@ -1,0 +1,70 @@
+{
+  "id": "compare-period-single",
+  "description": "So sánh kỳ ĐƠN domain (PR #52): plan chỉ Marketing, 2 query (1 / kỳ) + op compare_period. Backend chưa tính chênh lệch: draft do RawReportBuilder dựng → rows = [], không có comparisons, lời template, checks.number = skipped.",
+  "match": [
+    "chi phi marketing thang 10 so voi thang 9",
+    "so sanh ky chi marketing",
+    "chi phi quang cao thang 10 so voi thang 9"
+  ],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "domains": ["marketing"],
+      "metrics": ["ad_spend"],
+      "operations": [
+        { "op": "aggregate", "args": { "by": ["period", "campaign_id"] } },
+        { "op": "compare_period", "args": { "base": "2026-09", "target": "2026-10", "metrics": ["ad_spend"] } }
+      ],
+      "params": { "low_ratio": null, "compare_start": "2026-09-01", "compare_end": "2026-10-01" },
+      "summary": "Lấy chi phí quảng cáo theo campaign (Marketing) cho tháng 10/2026 và tháng 9/2026 (cùng 1 mẫu), rồi so sánh 2 kỳ.",
+      "queries_clone_for_period": { "period": "2026-09", "id_suffix": "_2", "start": "2026-09-01", "end": "2026-10-01" }
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_compare_single",
+      "summary_text": "Đã chạy 2 truy vấn kỳ 2026-09, 2026-10 theo kế hoạch revision 1: Marketing 7 dòng. Chưa ghép 2 domain và chưa tính Reported / Reconciled ROAS; xem bảng thô từng domain trong phần bằng chứng.",
+      "checks": { "grain": "pass", "number": "skipped" },
+      "rows": [],
+      "drop_flags": true,
+      "domain_results": [
+        {
+          "query_id": "q_mkt_1",
+          "domain": "marketing",
+          "status": "ok",
+          "elapsed_ms": 120,
+          "columns": ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
+          "rows": [
+            ["2026-10", "fb_1024", "FB Q4 Retarget", "facebook", 300000000, 1800000000],
+            ["2026-10", "gg_2031", "Google Search Brand", "google", 400000000, 1400000000],
+            ["2026-10", "fb_1031", "FB Prospecting", "facebook", 200000000, 1000000000],
+            ["2026-10", "tt_3007", "TikTok Awareness", "tiktok", 100000000, 650000000]
+          ]
+        },
+        {
+          "query_id": "q_mkt_2",
+          "domain": "marketing",
+          "status": "ok",
+          "elapsed_ms": 115,
+          "columns": ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
+          "rows": [
+            ["2026-09", "fb_1024", "FB Q4 Retarget", "facebook", 280000000, 1680000000],
+            ["2026-09", "gg_2031", "Google Search Brand", "google", 390000000, 1365000000],
+            ["2026-09", "fb_1031", "FB Prospecting", "facebook", 60000000, 300000000]
+          ]
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "domain": "marketing",
+      "tables": [],
+      "metric_definition": "spend và attributed_revenue (doanh thu nền tảng ads tự báo) theo ngày chi, theo campaign",
+      "template_id": "mkt_spend_by_campaign"
+    }
+  ]
+}
