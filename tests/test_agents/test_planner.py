@@ -67,7 +67,6 @@ async def test_valid_json_hands_analysis_to_selector(ticket, ready, monkeypatch)
         ("loại trừ Facebook và TikTok", None, ["Facebook"], "needs_clarification", None),
         ("chỉ Facebook", None, ["Facebook"], "needs_clarification", None),
         ("loại trừ Facebook", ["Facebook"], None, "needs_clarification", None),
-        ("chỉ Facebook", None, None, "needs_clarification", None),
         ("chỉ Facebook nhưng loại trừ Facebook", None, ["Facebook"], "needs_clarification", None),
         ("loại trừ MySpace", None, None, "needs_clarification", None),
         ("loại trừ Facebook, MySpace", None, ["Facebook"], "needs_clarification", None),
@@ -467,3 +466,98 @@ async def test_manager_grain_overrides_llm_grain(ready):
 
     assert run.analysis.status == "ready"
     assert run.analysis.filters.grain == "week"
+
+
+_LIVE_FILTER_QUESTION = "Chiến dịch nào chi phí quảng cáo không quá 200 triệu tháng 10/2026, bỏ qua Facebook"
+
+
+def _filter_output(**extra):
+    return {
+        "status": "ready",
+        "intent": "filter_metric",
+        "domains": ["marketing"],
+        "metrics": ["ad_spend"],
+        "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"},
+        "threshold": {"operator": "lte", "value": "200000000", "unit": "VND"},
+        "suggestions": [],
+        **extra,
+    }
+
+
+async def test_top_level_exclude_channels_moved_into_filters():
+    # Live 502: gpt-4o-mini put exclude_channels next to threshold; it is moved into filters on the first try.
+    run = await analyze_ticket(
+        PlannerTicket(question=_LIVE_FILTER_QUESTION), llm=provider(_filter_output(exclude_channels=["Facebook"]))
+    )
+
+    assert (run.analysis.status, run.attempts) == ("ready", 1)
+    assert run.analysis.filters.exclude_channels == ["facebook"]
+    assert run.analysis.filters.channels is None
+    assert (run.analysis.threshold.operator, run.analysis.threshold.value) == ("lte", 200_000_000)
+
+
+async def test_top_level_channels_do_not_overwrite_filters():
+    # A non-null value already inside filters wins over the misplaced top-level copy.
+    output = _filter_output(exclude_channels=["TikTok"])
+    output["filters"]["exclude_channels"] = ["Facebook"]
+    run = await analyze_ticket(PlannerTicket(question=_LIVE_FILTER_QUESTION), llm=provider(output))
+
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.exclude_channels == ["facebook"]
+
+
+async def test_metric_scope_dropped_for_non_query_intent():
+    # Live 502: gpt-4.1-mini added metric_scope to rank_metric; it is dropped instead of failing.
+    output = {
+        "status": "ready",
+        "intent": "rank_metric",
+        "domains": ["marketing"],
+        "metrics": ["ad_spend"],
+        "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"},
+        "metric_scope": "campaign",
+        "suggestions": [],
+    }
+    run = await analyze_ticket(
+        PlannerTicket(question="Top 3 chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026"), llm=provider(output)
+    )
+
+    assert (run.analysis.status, run.attempts) == ("ready", 1)
+    assert run.analysis.metric_scope is None
+    assert (run.analysis.ranking.limit, run.analysis.ranking.direction) == (3, "desc")
+
+
+@pytest.mark.parametrize(
+    ("question", "intent", "channels", "excluded"),
+    [
+        ("Tổng chi phí quảng cáo tháng 10/2026, không tính TikTok", "query_metric", None, ["tiktok"]),
+        ("Chi phí quảng cáo theo chiến dịch từ tháng 8 đến tháng 11/2026, trừ Facebook", "trend_analysis", None, ["facebook"]),
+        ("Tổng chi phí quảng cáo tháng 10/2026, chỉ Facebook", "query_metric", ["facebook"], None),
+    ],
+)
+async def test_explicit_channel_clause_fills_omitted_filters(question, intent, channels, excluded):
+    # Probe miss: the LLM left both channel lists null although the question states them; the parser fills them.
+    output = {
+        "status": "ready",
+        "intent": intent,
+        "domains": ["marketing"],
+        "metrics": ["ad_spend"],
+        "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01", "channels": None, "exclude_channels": None},
+        "suggestions": [],
+    }
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output))
+
+    assert run.analysis.status == "ready"
+    assert (run.analysis.filters.channels, run.analysis.filters.exclude_channels) == (channels, excluded)
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["không chỉ Facebook", "chỉ Facebook hoặc TikTok", "loại trừ MySpace", "trừ Facebook, kể cả TikTok"],
+)
+async def test_ambiguous_channel_clause_still_asks_when_filters_omitted(ticket, ready, phrase):
+    # Hedged, "hoặc", unknown or out-of-clause channels are never guessed into filters; the Planner asks back.
+    ticket.question += f" Phạm vi kênh: {phrase}."
+    run = await analyze_ticket(ticket, llm=provider(ready))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
