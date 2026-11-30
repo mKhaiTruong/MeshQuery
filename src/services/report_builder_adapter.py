@@ -13,7 +13,7 @@ from src.models.schemas import (
     ReportChecks,
     SourceRef,
 )
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence
+from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_metric_table
 from src.services.metric_report import render_metric_summary
 from src.services.report_builder import RawReportBuilder, ReportBuilder
 from src.services.report_generator import InvalidEvidenceError, build_draft
@@ -64,9 +64,10 @@ class ReportBuilderAdapter(ReportBuilder):
 
     @staticmethod
     def _build_metric_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
-        """Render a query_metric draft from deterministic metric evidence."""
+        """Render a query_metric draft and its per-campaign table from deterministic metric evidence."""
         try:
             metric_evidence = build_metric_evidence(plan, domain_results)
+            metric_table = build_metric_table(plan, domain_results)
         except MetricEvidenceError as exc:
             raise InvalidEvidenceError(str(exc)) from exc
         return DraftReport(
@@ -76,6 +77,7 @@ class ReportBuilderAdapter(ReportBuilder):
                 plan_revision=plan.revision,
                 domain_results=list(domain_results),
                 rows=[],
+                metric_table=metric_table,
                 checks=ReportChecks(grain="pass", number="pass"),
             ),
         )

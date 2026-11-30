@@ -9,6 +9,7 @@ silent fallback.
 import re
 import unicodedata
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal, NamedTuple, Self
 from uuid import uuid4
@@ -624,6 +625,30 @@ class Threshold(BaseModel):
     campaigns_with_spend: int = Field(ge=0)
 
 
+class MetricRow(BaseModel):
+    """Mô tả giá trị 1 metric của 1 campaign trong `MetricTable`.
+
+    `campaign_name` / `channel` chỉ có khi plan query Marketing; `value` null khi ROAS có spend = 0.
+    """
+
+    campaign_id: str = Field(..., min_length=1)
+    campaign_name: str | None = None
+    channel: str | None = None
+    value: Decimal | None = Field(default=None, allow_inf_nan=False)
+
+
+class MetricTable(BaseModel):
+    """Mô tả bảng 1 metric theo campaign của 1 kỳ (query_metric; sau này rank / filter / trend).
+
+    Không dùng `EvidenceRow` vì nó bắt điền đủ cột của cả 2 domain, kể cả domain không được query.
+    """
+
+    metric: str = Field(..., min_length=1)
+    period: str = Field(..., min_length=1)
+    unit: Literal["VND", "ratio"]
+    rows: list[MetricRow]
+
+
 class ReportChecks(BaseModel):
     """Mô tả kết quả check của report: `grain` (join được không) và `number` (lời khớp số)."""
 
@@ -639,6 +664,7 @@ class EvidenceBundle(BaseModel):
     rows: list[EvidenceRow] = Field(description="[] khi grain_error hoặc chưa có aggregator")
     comparisons: list[Comparison] | None = None
     thresholds: dict[str, Threshold] | None = None
+    metric_table: MetricTable | None = Field(default=None, description="Chỉ khi plan query_metric")
     checks: ReportChecks
 
     @model_validator(mode="after")
@@ -685,6 +711,7 @@ class PublishedReport(BaseModel):
     rows: list[EvidenceRow]
     comparisons: list[Comparison] | None = None
     thresholds: dict[str, Threshold] | None = None
+    metric_table: MetricTable | None = Field(default=None, description="Copy từ evidence; ticket cũ không có")
     sources: list[SourceRef] = Field(min_length=1)
     approved_by: str = Field(..., min_length=1)
     published_at: AwareDatetime

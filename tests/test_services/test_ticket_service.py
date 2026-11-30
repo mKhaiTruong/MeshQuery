@@ -236,6 +236,7 @@ async def test_uc03_happy_path_end_to_end():
     assert published.report_id == "rp_1"
     assert published.summary_text == draft.summary_text
     assert published.rows == []
+    assert published.metric_table is None  # plan UC03 không có bảng metric
     assert [s.domain for s in published.sources] == ["marketing", "sales"]
     assert published.approved_by == "ana_all"
     assert published.published_at > record.ticket.created_at
@@ -621,6 +622,10 @@ async def test_gate2_query_metric_edited_summary_matching_render_publishes():
     record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=edited), ANA)
     assert record.ticket.status == "published"
     assert record.published_report.summary_text == edited
+    # Bảng copy nguyên từ evidence của draft sang report đã publish.
+    table = record.published_report.metric_table
+    assert table is not None and table == record.draft_report.evidence.metric_table
+    assert [(row.campaign_id, row.value) for row in table.rows] == [("tt_3007", 100)]
 
 
 async def test_gate2_query_metric_edited_summary_wrong_number_is_422_and_ticket_unchanged():

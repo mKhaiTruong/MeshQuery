@@ -90,6 +90,17 @@ async def test_record_round_trips_through_json(build):
     assert restored == record
 
 
+async def test_old_record_without_metric_table_still_loads():
+    """Kiểm tra ticket lưu trước khi có MetricTable (thiếu key `metric_table`) vẫn đọc được, field = None."""
+    data = record_to_json(await _published_record())
+    del data["published_report"]["metric_table"]
+    del data["draft_report"]["evidence"]["metric_table"]
+
+    record = record_from_json(data)
+    assert record.published_report.metric_table is None
+    assert record.draft_report.evidence.metric_table is None
+
+
 async def test_round_trip_keeps_date_bindings_and_decimal_rows():
     """Kiểm tra date trong bindings và Decimal trong DomainResult.rows đọc lại đúng kiểu, không thành str."""
     restored = record_from_json(json.loads(json.dumps(record_to_json(await _published_record()))))

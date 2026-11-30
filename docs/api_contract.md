@@ -306,6 +306,7 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B (DuckDB aggregator, **code**) | Sau `join` + `ratio`; `[]` khi `grain_error`. Có `compare_period` → gồm dòng của **cả 2 kỳ** |
 | `comparisons` | `Comparison[]` | optional | B (**code**, không phải LLM) | Chỉ khi plan có `compare_period` |
 | `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
+| `metric_table` | `MetricTable \| null` | optional | A (**code**, `build_metric_table`) | Chỉ khi plan `query_metric` (sau này cả rank / filter / trend); `null` / thiếu key với plan khác và ticket cũ |
 | `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | C + B | `number` = số trong lời diễn giải khớp `rows` |
 
 **`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
@@ -320,6 +321,15 @@ Manager ──POST /tickets──▶ Ticket
 **`Comparison`**: `{ "campaign_id": "fb_1024", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 4.0, "target_value": 4.5, "diff": 0.5 }`
 - `diff = target_value − base_value`, tính bằng **code**; `summary_text` chỉ diễn giải lại, số phải khớp (Number check)
 - Campaign không có dòng ở 1 kỳ (vd mới chạy tháng 10) → value kỳ đó = `null`, `diff = null`
+
+**`MetricTable`**: `{ "metric": "reconciled_roas", "period": "2026-10", "unit": "ratio", "rows": [{ "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget", "channel": "facebook", "value": "4.00" }, { "campaign_id": "gg_2031", "campaign_name": "GG Search", "channel": "google", "value": "0.00" }] }`
+- Bảng 1 metric × 1 kỳ, **1 dòng / campaign**, sắp theo `campaign_id`; có cả khi `scope = total` (lời tóm tắt nêu tổng, bảng nêu từng campaign)
+- Cùng luật với phần tính tổng (`build_metric_evidence`): campaign lấy từ Marketing khi metric dùng Marketing (left join), ngược lại từ Sales; campaign chỉ có ở Sales bị bỏ với `reconciled_roas`
+- Metric thô: giá trị của chính campaign · ROAS: doanh thu / `ad_spend` của campaign, làm tròn 2 chữ số (half-up); Marketing không có dòng Sales → doanh thu đối soát = 0; `ad_spend = 0` → `value = null`
+- `unit`: `"VND"` cho metric tiền, `"ratio"` cho ROAS (lần)
+- `campaign_name`, `channel`: từ kết quả Marketing; metric chỉ Sales (vd `reconciled_revenue`) → `null`
+- `value` là **chuỗi số thập phân** trong JSON (`Decimal`, không qua float để khớp đúng số trong lời tóm tắt), `null` khi không chia được
+- Không dùng `EvidenceRow`: model đó bắt đủ cột của cả 2 domain → phải điền 0 giả cho domain không được query
 
 ### `DraftReport` (chờ Gate 2)
 
@@ -339,6 +349,7 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B | Copy từ evidence, **đóng băng** |
 | `comparisons` | `Comparison[]` | optional | B | Copy từ evidence khi có `compare_period` |
 | `thresholds` | như `EvidenceBundle.thresholds` | optional | B | Copy từ evidence khi có `flag_roas_gap`, để Manager biết "cao" / "thấp" nghĩa là gì |
+| `metric_table` | `MetricTable \| null` | optional | A | Copy từ evidence khi plan `query_metric`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
 | `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
 | `approved_by` / `published_at` | `string` | ✅ | A | Audit |
 

@@ -1,10 +1,18 @@
-"""Turn a runtime query_metric plan and its raw domain results into metric report evidence."""
+"""Turn a runtime query_metric plan and its raw domain results into metric report evidence.
+
+    build_metric_evidence   totals for the summary writer (MetricReportInput)
+    build_metric_table      one row per campaign (MetricTable), same join / ROAS rules
+
+Both go through `_load`, so the table and the summary never disagree on which
+rows are valid or which campaigns are in scope.
+"""
 
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
-from src.models.schemas import DomainResult, OperationType, QueryPlan
+from src.models.schemas import DomainResult, MetricRow, MetricTable, OperationType, QueryPlan
 from src.services.metric_report import MetricReportInput
 
 RAW_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
@@ -97,6 +105,110 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
             a period other than its query's, a duplicate (period, campaign_id)
             key, or a negative ad_spend.
     """
+    loaded = _load(plan, domain_results)
+    total_value = None
+    if loaded.scope == "total" and loaded.campaigns:
+        if loaded.metric in RAW_METRICS:
+            total_value = loaded.total_of(loaded.metric)
+        else:
+            numerator, denominator = loaded.inputs
+            total_value = _ratio(loaded.total_of(numerator), loaded.total_of(denominator))
+
+    return MetricReportInput(
+        metric=loaded.metric,
+        period=loaded.period,
+        scope=loaded.scope,
+        coverage=_coverage(METRIC_REGISTRY[loaded.metric].domains),
+        campaign_count=len(loaded.campaigns),
+        total_value=total_value,
+        source_query_ids=loaded.query_ids,
+    )
+
+
+def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:
+    """Build one row per campaign for a query_metric plan, whatever the scope.
+
+    Uses the same campaign base and checks as build_metric_evidence. Raw metrics
+    take the campaign's own value. ROAS divides the campaign's revenue by its
+    ad_spend; reconciled_roas counts 0 Sales revenue for a Marketing campaign
+    with no Sales row (left join), and Sales-only campaigns are not listed.
+
+    Args:
+        plan: Approved plan whose last operation is query_metric.
+        domain_results: Exactly one result per plan query.
+
+    Returns:
+        Table sorted by campaign_id. `value` is None for a ROAS with zero spend;
+        ROAS values are rounded to ROAS_QUANTUM. `campaign_name` / `channel` come
+        from the Marketing result and are None for a Sales-only metric. Example:
+        MetricTable(metric="reconciled_roas", period="2026-10", unit="ratio",
+        rows=[MetricRow(campaign_id="fb_1024", campaign_name="FB Q4",
+        channel="facebook", value=Decimal("4.00"))]).
+
+    Raises:
+        MetricEvidenceError: Same cases as build_metric_evidence.
+    """
+    loaded = _load(plan, domain_results)
+    rows = []
+    for campaign_id in sorted(loaded.campaigns):
+        if loaded.metric in RAW_METRICS:
+            value = loaded.value_of(loaded.metric, campaign_id)
+        else:
+            numerator, denominator = loaded.inputs
+            value = _ratio(loaded.value_of(numerator, campaign_id), loaded.value_of(denominator, campaign_id))
+        name, channel = loaded.labels.get(campaign_id, (None, None))
+        rows.append(MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=value))
+    unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
+    return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows)
+
+
+def _ratio(numerator: Decimal, denominator: Decimal) -> Decimal | None:
+    """Return a rounded ROAS, or None when spend is zero."""
+    if denominator == 0:
+        return None
+    return (numerator / denominator).quantize(ROAS_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
+class _Loaded:
+    """Validated query_metric inputs shared by the summary and the table."""
+
+    metric: str
+    scope: str
+    period: str
+    query_ids: tuple[str, ...]
+    inputs: tuple[str, ...]
+    values: dict[Domain, dict[str, dict[str, Decimal]]]
+    campaigns: frozenset[str]
+    labels: dict[str, tuple[str | None, str | None]]
+
+    def value_of(self, name: str, campaign_id: str) -> Decimal:
+        """Return one campaign's column value; 0 when its domain has no row (left join)."""
+        domain = next(iter(METRIC_REGISTRY[name].domains))
+        row = self.values[domain].get(campaign_id)
+        return row[name] if row is not None else Decimal(0)
+
+    def total_of(self, name: str) -> Decimal:
+        """Sum one column over the base campaigns."""
+        return sum((self.value_of(name, campaign_id) for campaign_id in self.campaigns), Decimal(0))
+
+
+def _labels(result: DomainResult) -> dict[str, tuple[str | None, str | None]]:
+    """Read optional campaign_name / channel per campaign from a Marketing result."""
+    columns = result.columns
+    campaign_index = columns.index("campaign_id")
+    name_index = columns.index("campaign_name") if "campaign_name" in columns else None
+    channel_index = columns.index("channel") if "channel" in columns else None
+
+    def text_at(row: list, index: int | None) -> str | None:
+        value = row[index] if index is not None else None
+        return value if isinstance(value, str) and value.strip() else None
+
+    return {row[campaign_index]: (text_at(row, name_index), text_at(row, channel_index)) for row in result.rows}
+
+
+def _load(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> _Loaded:
+    """Validate a query_metric plan against its results and index rows by domain and campaign."""
     operation = plan.operations[-1]
     if operation.op != OperationType.QUERY_METRIC:
         raise MetricEvidenceError("query_metric_operation_required")
@@ -112,39 +224,25 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
         raise MetricEvidenceError("source_error")
 
     inputs = METRIC_REGISTRY[metric].inputs or (metric,)
-    rows_by_domain: dict[Domain, _Rows] = {}
+    values: dict[Domain, dict[str, dict[str, Decimal]]] = {}
+    labels: dict[str, tuple[str | None, str | None]] = {}
     for query in plan.queries:
         result = results[query.query_id]
-        if result.domain != query.domain or query.domain in rows_by_domain:
+        if result.domain != query.domain or query.domain in values:
             raise MetricEvidenceError("domain_results_mismatch")
         columns = [name for name in inputs if query.domain in METRIC_REGISTRY[name].domains]
-        rows_by_domain[query.domain] = _read_rows(result, columns, query.period)
+        values[query.domain] = dict(_read_rows(result, columns, query.period))
+        if query.domain == Domain.MARKETING:
+            labels = _labels(result)
 
-    base = Domain.MARKETING if Domain.MARKETING in rows_by_domain else Domain.SALES
-    campaigns = {campaign_id for campaign_id, _ in rows_by_domain[base]}
-
-    def total_of(name: str) -> Decimal:
-        domain = next(iter(METRIC_REGISTRY[name].domains))
-        return sum(
-            (values[name] for campaign_id, values in rows_by_domain[domain] if campaign_id in campaigns), Decimal(0)
-        )
-
-    total_value = None
-    if scope == "total" and campaigns:
-        if metric in RAW_METRICS:
-            total_value = total_of(metric)
-        else:
-            numerator, denominator = inputs
-            spend = total_of(denominator)
-            if spend != 0:
-                total_value = (total_of(numerator) / spend).quantize(ROAS_QUANTUM, rounding=ROUND_HALF_UP)
-
-    return MetricReportInput(
+    base = Domain.MARKETING if Domain.MARKETING in values else Domain.SALES
+    return _Loaded(
         metric=metric,
-        period=plan.queries[0].period,
         scope=scope,
-        coverage=_coverage(METRIC_REGISTRY[metric].domains),
-        campaign_count=len(campaigns),
-        total_value=total_value,
-        source_query_ids=query_ids,
+        period=plan.queries[0].period,
+        query_ids=query_ids,
+        inputs=inputs,
+        values=values,
+        campaigns=frozenset(values[base]),
+        labels=labels,
     )
