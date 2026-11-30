@@ -250,12 +250,13 @@ Manager ──POST /tickets──▶ Ticket
 | `summary` | `string` | ✅ | B (template) | Tóm tắt plan bằng lời, hiện đầu màn Gate 1 |
 | `queries` | `PreparedQuery[]` | ✅ | B | 1 phần tử / domain × kỳ (thường 1 kỳ; có `compare_period` → 2 kỳ) |
 
-**`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period" | "query_metric" | "rank_metric", "args": {…} }`
+**`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period" | "query_metric" | "rank_metric" | "filter_metric", "args": {…} }`
 - vd `{"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}}` (left từ Marketing, mục 1 #16) · `{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}`
 - `{"op": "flag_roas_gap", "args": {}}` → **code** đánh cờ theo quy tắc cố định ở mục 1 #18, chỉ đọc `params.low_ratio`; sinh `reported_high`, `reconciled_low`, `flagged` trên từng `EvidenceRow` + `EvidenceBundle.thresholds`
 - `{"op": "compare_period", "args": {"base": "2026-09", "target": "2026-10", "metrics": ["reconciled_roas"]}}` → **code xử lý**: Planner bind mẫu cho từng kỳ (mỗi kỳ 1 `PreparedQuery`, `kind = template`), executor chạy riêng, aggregator so sánh → `EvidenceBundle.comparisons`. **Không** tạo biến thể
 - `{"op": "query_metric", "args": {"metric": "ad_spend", "scope": "total" | "campaign"}}` → **code** tính tổng (`build_metric_evidence`) + bảng theo campaign (`EvidenceBundle.metric_table`); `summary_text` render tất định, Gate 2 chỉ nhận `edited_summary` đúng bản render
 - `{"op": "rank_metric", "args": {"metric": "ad_spend", "limit": 1–100, "direction": "desc" | "asc"}}` → **code** (`build_rank_table`): lấy `metric_table`, bỏ dòng `value = null`, sắp theo `value` theo `direction` (bằng nhau thì `campaign_id` tăng dần), cắt `limit` dòng → `EvidenceBundle.metric_table` theo **thứ tự hạng**; `summary_text` render tất định (`src/services/rank_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render
+- `{"op": "filter_metric", "args": {"metric": "ad_spend", "operator": "gt" | "gte" | "lt" | "lte" | "eq", "value": "20000000", "unit": "VND" | "ratio"}}` → **code** (`build_filter_table`): lấy `metric_table`, bỏ dòng `value = null`, giữ dòng có `value <operator> value` (ROAS so trên giá trị **đã làm tròn** 2 chữ số, đúng số hiện trong bảng và lời tóm tắt), sắp `value` giảm dần (bằng nhau thì `campaign_id` tăng dần) → `EvidenceBundle.metric_table`; `summary_text` render tất định (`src/services/filter_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render. `value` là **chuỗi Decimal** (không mũ) để không mất chữ số; `unit` phải khớp metric (`ratio` cho ROAS, `VND` cho metric tiền)
 
 **`PlanParams`**
 
@@ -308,7 +309,7 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B (DuckDB aggregator, **code**) | Sau `join` + `ratio`; `[]` khi `grain_error`. Có `compare_period` → gồm dòng của **cả 2 kỳ** |
 | `comparisons` | `Comparison[]` | optional | B (**code**, không phải LLM) | Chỉ khi plan có `compare_period` |
 | `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
-| `metric_table` | `MetricTable \| null` | optional | A (**code**, `build_metric_table` / `build_rank_table`) | Khi plan `query_metric` (mọi campaign, theo `campaign_id`) hoặc `rank_metric` (top `limit`, theo hạng); sau này cả filter / trend; `null` / thiếu key với plan khác và ticket cũ |
+| `metric_table` | `MetricTable \| null` | optional | A (**code**, `build_metric_table` / `build_rank_table`) | Khi plan `query_metric` (mọi campaign, theo `campaign_id`) hoặc `rank_metric` (top `limit`, theo hạng) hoặc `filter_metric` (dòng thỏa ngưỡng, `value` giảm dần); sau này cả trend; `null` / thiếu key với plan khác và ticket cũ |
 | `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | C + B | `number` = số trong lời diễn giải khớp `rows` |
 
 **`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
@@ -351,7 +352,7 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B | Copy từ evidence, **đóng băng** |
 | `comparisons` | `Comparison[]` | optional | B | Copy từ evidence khi có `compare_period` |
 | `thresholds` | như `EvidenceBundle.thresholds` | optional | B | Copy từ evidence khi có `flag_roas_gap`, để Manager biết "cao" / "thấp" nghĩa là gì |
-| `metric_table` | `MetricTable \| null` | optional | A | Copy từ evidence khi plan `query_metric` / `rank_metric`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
+| `metric_table` | `MetricTable \| null` | optional | A | Copy từ evidence khi plan `query_metric` / `rank_metric` / `filter_metric`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
 | `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
 | `approved_by` / `published_at` | `string` | ✅ | A | Audit |
 

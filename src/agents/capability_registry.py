@@ -61,6 +61,9 @@ CAPABILITY_REGISTRY = MappingProxyType({
         1, 1, "rank_metric", "Xếp hạng",
         runtime_domains=frozenset({frozenset({Domain.MARKETING}), frozenset({Domain.SALES}), frozenset(Domain)}),
     ),
-    PlannerIntent.FILTER_METRIC: CapabilityDefinition(1, 1, "filter_metric", "Lọc theo giá trị"),
+    PlannerIntent.FILTER_METRIC: CapabilityDefinition(
+        1, 1, "filter_metric", "Lọc theo giá trị",
+        runtime_domains=frozenset({frozenset({Domain.MARKETING}), frozenset({Domain.SALES}), frozenset(Domain)}),
+    ),
     PlannerIntent.TREND_ANALYSIS: CapabilityDefinition(3, 1, "trend_analysis", "Chuỗi nhiều kỳ", max_periods=12),
 })

@@ -60,7 +60,14 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_rank_table
+from src.services.filter_report import validate_filter_summary
+from src.services.metric_evidence import (
+    MetricEvidenceError,
+    build_filter_table,
+    build_metric_evidence,
+    build_rank_table,
+    filter_threshold,
+)
 from src.services.metric_report import validate_metric_summary
 from src.services.rank_report import validate_rank_summary
 from src.services.reconciled_report_builder import ReconciledReportBuilder
@@ -173,7 +180,7 @@ class Planner(Protocol):
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
     """Kiểm `edited_summary` ở Gate 2 theo loại plan.
 
-    query_metric / rank_metric: lời phải đúng bản render tất định, dựng lại evidence từ
+    query_metric / rank_metric / filter_metric: lời phải đúng bản render tất định, dựng lại evidence từ
     `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
 
     Raises:
@@ -188,6 +195,10 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
             args = plan.operations[-1].args
             ranked = build_rank_table(plan, results)
             return validate_rank_summary(edited, ranked, limit=args["limit"], direction=args["direction"])
+        if last_op == OperationType.FILTER_METRIC:
+            operator, threshold = filter_threshold(plan)
+            filtered = build_filter_table(plan, results)
+            return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
     except MetricEvidenceError as exc:
         raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
     return validate_final_report_grounding(edited, draft, plan=plan)
@@ -608,7 +619,7 @@ class TicketService:
                 hoặc `report_revision`; draft không tạo lại được (evidence không đủ điều kiện).
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`,
-                hoặc `edited_summary` không khớp số liệu (query_metric / rank_metric: phải đúng lời render
+                hoặc `edited_summary` không khớp số liệu (query / rank / filter metric: phải đúng lời render
                 từ evidence).
             RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
                 nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.

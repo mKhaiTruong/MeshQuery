@@ -1,8 +1,9 @@
-"""Turn a runtime query_metric / rank_metric plan and its raw domain results into report evidence.
+"""Turn a runtime query_metric / rank_metric / filter_metric plan and its raw domain results into report evidence.
 
     build_metric_evidence   totals for the summary writer (MetricReportInput)
     build_metric_table      one row per campaign (MetricTable), same join / ROAS rules
     build_rank_table        build_metric_table sorted by value and cut to the plan's limit
+    build_filter_table      build_metric_table rows meeting the plan's threshold, highest first
 
 Both go through `_load`, so the table and the summary never disagree on which
 rows are valid or which campaigns are in scope.
@@ -22,7 +23,7 @@ RATIO_METRICS = frozenset({"reported_roas", "reconciled_roas"})
 ROAS_QUANTUM = Decimal("0.01")
 
 _Rows = list[tuple[str, dict[str, Decimal]]]
-_TABLE_OPERATIONS = frozenset({OperationType.QUERY_METRIC, OperationType.RANK_METRIC})
+_TABLE_OPERATIONS = frozenset({OperationType.QUERY_METRIC, OperationType.RANK_METRIC, OperationType.FILTER_METRIC})
 
 
 class MetricEvidenceError(ValueError):
@@ -128,7 +129,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
 
 
 def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:
-    """Build one row per campaign for a query_metric or rank_metric plan, whatever the scope.
+    """Build one row per campaign for a query / rank / filter metric plan, whatever the scope.
 
     Uses the same campaign base and checks as build_metric_evidence. Raw metrics
     take the campaign's own value. ROAS divides the campaign's revenue by its
@@ -136,7 +137,7 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
     with no Sales row (left join), and Sales-only campaigns are not listed.
 
     Args:
-        plan: Approved plan whose last operation is query_metric or rank_metric.
+        plan: Approved plan whose last operation is query_metric, rank_metric or filter_metric.
         domain_results: Exactly one result per plan query.
 
     Returns:
@@ -149,7 +150,7 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
 
     Raises:
         MetricEvidenceError: Same cases as build_metric_evidence, except that a
-            rank_metric operation is accepted too.
+            rank_metric or filter_metric operation is accepted too.
     """
     loaded = _load(plan, domain_results, _TABLE_OPERATIONS)
     rows = []
@@ -199,6 +200,68 @@ def build_rank_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) ->
     else:
         ranked.sort(key=lambda row: (row.value, row.campaign_id))
     return table.model_copy(update={"rows": ranked[:limit]})
+
+
+_COMPARE = {
+    "gt": lambda value, threshold: value > threshold,
+    "gte": lambda value, threshold: value >= threshold,
+    "lt": lambda value, threshold: value < threshold,
+    "lte": lambda value, threshold: value <= threshold,
+    "eq": lambda value, threshold: value == threshold,
+}
+
+
+def filter_threshold(plan: QueryPlan) -> tuple[str, Decimal]:
+    """Return (operator, threshold) of a filter_metric plan after checking its args.
+
+    Raises:
+        MetricEvidenceError: The plan is not filter_metric, or operator / value /
+            unit are invalid or the unit does not fit the metric (VND vs ratio).
+    """
+    operation = plan.operations[-1]
+    if operation.op != OperationType.FILTER_METRIC:
+        raise MetricEvidenceError("filter_metric_operation_required")
+    metric, operator = operation.args.get("metric"), operation.args.get("operator")
+    raw_value, unit = operation.args.get("value"), operation.args.get("unit")
+    expected_unit = "ratio" if metric in RATIO_METRICS else "VND"
+    if operator not in _COMPARE or not isinstance(raw_value, str) or unit != expected_unit:
+        raise MetricEvidenceError("invalid_filter_args")
+    try:
+        threshold = Decimal(raw_value)
+    except InvalidOperation as exc:
+        raise MetricEvidenceError("invalid_filter_args") from exc
+    if not threshold.is_finite():
+        raise MetricEvidenceError("invalid_filter_args")
+    return operator, threshold
+
+
+def build_filter_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:
+    """Keep the campaigns of a filter_metric plan whose value meets the threshold.
+
+    Starts from build_metric_table, drops rows whose value is None, keeps rows
+    where `value <operator> threshold`, then sorts by value descending with ties
+    by campaign_id ascending. ROAS is compared on its rounded value (the one the
+    table and the summary show), so 2.495 → 2.50 does not pass `lt 2.5`.
+
+    Args:
+        plan: Approved plan whose last operation is filter_metric with args
+            {"metric", "operator", "value" (Decimal string), "unit"}.
+        domain_results: Exactly one result per plan query.
+
+    Returns:
+        MetricTable with only the matching rows, highest value first. Example for
+        ad_spend gte "150": rows=[fb_1 (300), tt_1 (200)].
+
+    Raises:
+        MetricEvidenceError: Invalid filter args (see filter_threshold), or any
+            case of build_metric_table.
+    """
+    operator, threshold = filter_threshold(plan)
+    table = build_metric_table(plan, domain_results)
+    keep = _COMPARE[operator]
+    rows = [row for row in table.rows if row.value is not None and keep(row.value, threshold)]
+    rows.sort(key=lambda row: (-row.value, row.campaign_id))
+    return table.model_copy(update={"rows": rows})
 
 
 def _ratio(numerator: Decimal, denominator: Decimal) -> Decimal | None:
@@ -253,7 +316,7 @@ def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: f
         raise MetricEvidenceError(
             "query_metric_operation_required" if operations == {OperationType.QUERY_METRIC} else "metric_operation_required"
         )
-    # rank_metric luôn theo từng campaign, không có scope trong args.
+    # rank_metric / filter_metric luôn theo từng campaign, không có scope trong args.
     metric, scope = operation.args.get("metric"), operation.args.get("scope", "campaign")
     if metric not in RAW_METRICS | RATIO_METRICS:
         raise MetricEvidenceError("unsupported_metric")
