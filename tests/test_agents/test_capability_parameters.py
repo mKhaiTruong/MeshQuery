@@ -1,5 +1,6 @@
 """Unit tests for the regex-based parameter extractors in capability_parameters."""
 
+import unicodedata
 from datetime import date
 from decimal import Decimal
 
@@ -69,6 +70,38 @@ def test_ranking_period_number_does_not_hide_real_limit():
     )
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Từ 1/10 đến 31/10 chiến dịch nào chi phí cao nhất",  # day/month after "/"
+        "ngày 15 chiến dịch nào chi phí cao nhất",  # day number
+        "kỳ 2 chiến dịch nào chi phí cao nhất",  # period number
+        "tháng  10 chiến dịch nào chi phí cao nhất",  # double space must not bypass the lookbehind
+    ],
+)
+def test_ranking_ignores_date_and_period_numbers(text):
+    # Fix 3: numbers that belong to a date or period are never a top-N limit.
+    assert extract_ranking(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "trong 3 chiến dịch, chiến dịch nào chi phí cao nhất",
+        "giữa 2 chiến dịch, chiến dịch nào chi phí thấp nhất",
+    ],
+)
+def test_ranking_ignores_set_size(text):
+    # Fix 4: "trong/giữa <n> chiến dịch" is the size of the compared set, not top-N.
+    assert extract_ranking(text) is None
+
+
+def test_ranking_accepts_nfd_input():
+    # Fix 7: decomposed (NFD) Vietnamese is normalised before matching.
+    text = unicodedata.normalize("NFD", "Top 3 chiến dịch cao nhất")
+    assert extract_ranking(text) == RankingParameters(limit=3, direction="desc")
+
+
 def test_ranking_parameters_reject_out_of_range_limit():
     # The model itself enforces 1..100 even if a caller bypasses extract_ranking.
     with pytest.raises(ValidationError, match="less than or equal to 100"):
@@ -84,7 +117,8 @@ def test_ranking_parameters_reject_out_of_range_limit():
         ("chi phí >= 2 tỷ", "ad_spend", "gte", Decimal("2000000000"), "VND"),
         ("chi phí vượt quá 5 triệu", "ad_spend", "gt", Decimal("5000000"), "VND"),
         ("chi phí hơn 5 triệu", "ad_spend", "gt", Decimal("5000000"), "VND"),
-        ("ROAS hơn 3", "reported_roas", "gt", Decimal("3"), "ratio"),
+        ("chi phí vượt 5 triệu", "ad_spend", "gt", Decimal("5000000"), "VND"),
+        ("ROAS trên 2", "reported_roas", "gt", Decimal("2"), "ratio"),
         ("ROAS không vượt quá 2,5 lần", "reported_roas", "lte", Decimal("2.5"), "ratio"),
     ],
 )
@@ -108,11 +142,59 @@ def test_threshold_ignores_hon_without_number():
         ("chi phí trên 5.000", "ad_spend"),  # "5.000" without unit is ambiguous for currency
         ("chi phí trên 5 lần", "ad_spend"),  # ratio unit on a currency metric
         ("ROAS trên 5 triệu", "reported_roas"),  # currency unit on a ratio metric
+        ("ROAS hơn 3", "reported_roas"),  # bare "hơn" needs a money unit to be an operator
     ],
 )
 def test_threshold_rejects_missing_multiple_or_mismatched(text, metric):
     # Missing, duplicated or unit-incompatible thresholds must not produce a filter.
     assert extract_threshold(text, metric) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "chi phí không vượt 5 triệu",
+        "chi phí không thấp hơn 5 triệu",
+        "chi phí không lớn hơn 5 triệu",
+        "chi phí không trên 5 triệu",
+    ],
+)
+def test_threshold_rejects_unlisted_negation(text):
+    # Fix 1: "không" before an operator that is not a listed phrase is not inverted, it is rejected.
+    assert extract_threshold(text, "ad_spend") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "chi phí từ 10 - 50 triệu tháng 10/2026",  # dash range, unitless lower bound
+        "chi phí từ 5 triệu - 10 triệu tháng 10/2026",  # dash range, both bounds with unit
+        "chi phí hơn 5 triệu – 10 triệu",  # en dash range
+    ],
+)
+def test_threshold_rejects_dash_range(text):
+    # Fix 2: a range written with a dash is rejected like "từ X đến Y".
+    assert extract_threshold(text, "ad_spend") is None
+
+
+def test_threshold_rejects_unitless_money_value():
+    # Fix 6: "trên 50" on a money metric has no unit, so it is not read as 50 VND.
+    assert extract_threshold("chi phí quảng cáo trên 50 tháng 10/2026", "ad_spend") is None
+
+
+def test_threshold_ignores_bare_hon_before_duration():
+    # Fix 5: "hơn 3 tuần" has no money unit, so it does not count as a second threshold.
+    assert extract_threshold("chi phí trên 10 triệu trong hơn 3 tuần", "ad_spend") == ThresholdParameters(
+        operator="gt", value=Decimal("10000000"), unit="VND"
+    )
+
+
+def test_threshold_accepts_nfd_input():
+    # Fix 7: decomposed (NFD) "không dưới" still maps to gte instead of failing to match.
+    text = unicodedata.normalize("NFD", "chi phí không dưới 5 triệu")
+    assert extract_threshold(text, "ad_spend") == ThresholdParameters(
+        operator="gte", value=Decimal("5000000"), unit="VND"
+    )
 
 
 @pytest.mark.parametrize(
