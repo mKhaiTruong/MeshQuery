@@ -60,14 +60,15 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence
+from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_rank_table
 from src.services.metric_report import validate_metric_summary
+from src.services.rank_report import validate_rank_summary
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
-from src.services.report_grounding import validate_final_report_grounding
+from src.services.report_grounding import GroundingResult, validate_final_report_grounding
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
 
 logger = logging.getLogger("ai20k.tickets")
@@ -167,6 +168,29 @@ class Planner(Protocol):
             PlanBuildError: `revision` sai hoặc ngân hàng SQL lỗi (route → 500).
         """
         ...
+
+
+def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
+    """Kiểm `edited_summary` ở Gate 2 theo loại plan.
+
+    query_metric / rank_metric: lời phải đúng bản render tất định, dựng lại evidence từ
+    `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
+
+    Raises:
+        InvalidTicketRequestError: Không dựng lại được evidence từ draft (vd dữ liệu draft hỏng).
+    """
+    last_op = plan.operations[-1].op if plan.operations else None
+    results = draft.evidence.domain_results
+    try:
+        if last_op == OperationType.QUERY_METRIC:
+            return validate_metric_summary(edited, build_metric_evidence(plan, results))
+        if last_op == OperationType.RANK_METRIC:
+            args = plan.operations[-1].args
+            ranked = build_rank_table(plan, results)
+            return validate_rank_summary(edited, ranked, limit=args["limit"], direction=args["direction"])
+    except MetricEvidenceError as exc:
+        raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
+    return validate_final_report_grounding(edited, draft, plan=plan)
 
 
 class LlmPlanner:
@@ -584,7 +608,8 @@ class TicketService:
                 hoặc `report_revision`; draft không tạo lại được (evidence không đủ điều kiện).
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`,
-                hoặc `edited_summary` không khớp số liệu (query_metric: phải đúng lời render từ evidence).
+                hoặc `edited_summary` không khớp số liệu (query_metric / rank_metric: phải đúng lời render
+                từ evidence).
             RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
                 nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.
             ReportRegenerationError | PlannerError | PlanBuildError: Lỗi kỹ thuật khi revise; ticket không đổi.
@@ -614,14 +639,7 @@ class TicketService:
             if summary is None:
                 raise InvalidTicketRequestError("Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish")
             if decision.edited_summary:
-                if plan.operations and plan.operations[-1].op == OperationType.QUERY_METRIC:
-                    try:
-                        metric_evidence = build_metric_evidence(plan, draft.evidence.domain_results)
-                    except MetricEvidenceError as exc:
-                        raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
-                    grounding = validate_metric_summary(decision.edited_summary, metric_evidence)
-                else:
-                    grounding = validate_final_report_grounding(decision.edited_summary, draft, plan=plan)
+                grounding = _ground_edited_summary(decision.edited_summary, draft, plan)
                 if not grounding.passed:
                     raise InvalidTicketRequestError(grounding.detail or "Lời tóm tắt đã sửa không khớp số liệu báo cáo")
             now = self._now()

@@ -1,7 +1,8 @@
-"""Turn a runtime query_metric plan and its raw domain results into metric report evidence.
+"""Turn a runtime query_metric / rank_metric plan and its raw domain results into report evidence.
 
     build_metric_evidence   totals for the summary writer (MetricReportInput)
     build_metric_table      one row per campaign (MetricTable), same join / ROAS rules
+    build_rank_table        build_metric_table sorted by value and cut to the plan's limit
 
 Both go through `_load`, so the table and the summary never disagree on which
 rows are valid or which campaigns are in scope.
@@ -21,6 +22,7 @@ RATIO_METRICS = frozenset({"reported_roas", "reconciled_roas"})
 ROAS_QUANTUM = Decimal("0.01")
 
 _Rows = list[tuple[str, dict[str, Decimal]]]
+_TABLE_OPERATIONS = frozenset({OperationType.QUERY_METRIC, OperationType.RANK_METRIC})
 
 
 class MetricEvidenceError(ValueError):
@@ -105,7 +107,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
             a period other than its query's, a duplicate (period, campaign_id)
             key, or a negative ad_spend.
     """
-    loaded = _load(plan, domain_results)
+    loaded = _load(plan, domain_results, frozenset({OperationType.QUERY_METRIC}))
     total_value = None
     if loaded.scope == "total" and loaded.campaigns:
         if loaded.metric in RAW_METRICS:
@@ -126,7 +128,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
 
 
 def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:
-    """Build one row per campaign for a query_metric plan, whatever the scope.
+    """Build one row per campaign for a query_metric or rank_metric plan, whatever the scope.
 
     Uses the same campaign base and checks as build_metric_evidence. Raw metrics
     take the campaign's own value. ROAS divides the campaign's revenue by its
@@ -134,7 +136,7 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
     with no Sales row (left join), and Sales-only campaigns are not listed.
 
     Args:
-        plan: Approved plan whose last operation is query_metric.
+        plan: Approved plan whose last operation is query_metric or rank_metric.
         domain_results: Exactly one result per plan query.
 
     Returns:
@@ -146,9 +148,10 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
         channel="facebook", value=Decimal("4.00"))]).
 
     Raises:
-        MetricEvidenceError: Same cases as build_metric_evidence.
+        MetricEvidenceError: Same cases as build_metric_evidence, except that a
+            rank_metric operation is accepted too.
     """
-    loaded = _load(plan, domain_results)
+    loaded = _load(plan, domain_results, _TABLE_OPERATIONS)
     rows = []
     for campaign_id in sorted(loaded.campaigns):
         if loaded.metric in RAW_METRICS:
@@ -160,6 +163,42 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
         rows.append(MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=value))
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
     return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows)
+
+
+def build_rank_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:
+    """Rank the campaigns of a rank_metric plan by value and keep the top `limit`.
+
+    Starts from build_metric_table, drops rows whose value is None (ROAS with
+    zero spend has no rank), sorts by value in the plan's direction and breaks
+    ties by campaign_id ascending, then keeps the first `limit` rows.
+
+    Args:
+        plan: Approved plan whose last operation is rank_metric with args
+            {"metric", "limit", "direction"}.
+        domain_results: Exactly one result per plan query.
+
+    Returns:
+        MetricTable in rank order with at most `limit` rows; fewer when fewer
+        campaigns have a value. Example for desc, limit 2:
+        rows=[gg_2031 (200), fb_1024 (100.10)].
+
+    Raises:
+        MetricEvidenceError: The plan is not rank_metric, its limit / direction
+            args are invalid, or any case of build_metric_table.
+    """
+    operation = plan.operations[-1]
+    if operation.op != OperationType.RANK_METRIC:
+        raise MetricEvidenceError("rank_metric_operation_required")
+    limit, direction = operation.args.get("limit"), operation.args.get("direction")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100 or direction not in {"asc", "desc"}:
+        raise MetricEvidenceError("invalid_rank_args")
+    table = build_metric_table(plan, domain_results)
+    ranked = [row for row in table.rows if row.value is not None]
+    if direction == "desc":
+        ranked.sort(key=lambda row: (-row.value, row.campaign_id))
+    else:
+        ranked.sort(key=lambda row: (row.value, row.campaign_id))
+    return table.model_copy(update={"rows": ranked[:limit]})
 
 
 def _ratio(numerator: Decimal, denominator: Decimal) -> Decimal | None:
@@ -207,12 +246,15 @@ def _labels(result: DomainResult) -> dict[str, tuple[str | None, str | None]]:
     return {row[campaign_index]: (text_at(row, name_index), text_at(row, channel_index)) for row in result.rows}
 
 
-def _load(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> _Loaded:
-    """Validate a query_metric plan against its results and index rows by domain and campaign."""
+def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: frozenset[OperationType]) -> _Loaded:
+    """Validate a metric plan (last op in `operations`) against its results and index rows by domain and campaign."""
     operation = plan.operations[-1]
-    if operation.op != OperationType.QUERY_METRIC:
-        raise MetricEvidenceError("query_metric_operation_required")
-    metric, scope = operation.args.get("metric"), operation.args.get("scope")
+    if operation.op not in operations:
+        raise MetricEvidenceError(
+            "query_metric_operation_required" if operations == {OperationType.QUERY_METRIC} else "metric_operation_required"
+        )
+    # rank_metric luôn theo từng campaign, không có scope trong args.
+    metric, scope = operation.args.get("metric"), operation.args.get("scope", "campaign")
     if metric not in RAW_METRICS | RATIO_METRICS:
         raise MetricEvidenceError("unsupported_metric")
 

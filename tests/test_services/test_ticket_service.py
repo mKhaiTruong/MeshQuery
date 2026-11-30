@@ -715,6 +715,91 @@ async def test_query_metric_runtime_end_to_end_with_real_registry(question, anal
     assert [source.domain for source in record.published_report.sources] == analysis["domains"]
 
 
+def _rank_connector():
+    """3 campaign Marketing + Sales cho xếp hạng: spend 300 / 100 / 200, Sales thiếu gg_1 (left join → 0)."""
+    mkt_columns = ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"]
+    mkt = [
+        {"period": "2026-10", "campaign_id": "fb_1", "campaign_name": "FB A", "channel": "facebook",
+         "ad_spend": 300, "attributed_revenue": 900},
+        {"period": "2026-10", "campaign_id": "gg_1", "campaign_name": "GG B", "channel": "google",
+         "ad_spend": 100, "attributed_revenue": 300},
+        {"period": "2026-10", "campaign_id": "tt_1", "campaign_name": "TT C", "channel": "tiktok",
+         "ad_spend": 200, "attributed_revenue": 100},
+    ]
+    sales = [
+        {"period": "2026-10", "campaign_id": "fb_1", "reconciled_revenue": 600},
+        {"period": "2026-10", "campaign_id": "tt_1", "reconciled_revenue": 50},
+    ]
+    return FakeConnector({
+        "marketing": QueryResult("marketing", mkt_columns, mkt, 3, 1.0),
+        "sales": QueryResult("sales", ["period", "campaign_id", "reconciled_revenue"], sales, 2, 1.0),
+    })
+
+
+@pytest.mark.parametrize(
+    ("question", "analysis", "args", "summary"),
+    [
+        (
+            "Top 2 chiến dịch theo chi phí quảng cáo tháng 10/2026",
+            {"status": "ready", "intent": "rank_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+            {"metric": "ad_spend", "limit": 2, "direction": "desc"},
+            "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\n1. FB A (fb_1): 300 VND\n2. TT C (tt_1): 200 VND",
+        ),
+        (
+            "Bottom 2 chiến dịch theo Reconciled ROAS tháng 10/2026",
+            {"status": "ready", "intent": "rank_metric", "metrics": ["reconciled_roas"], "domains": ["marketing", "sales"]},
+            {"metric": "reconciled_roas", "limit": 2, "direction": "asc"},
+            # gg_1 không có Sales → 0 / 100 = 0.00; tt_1 = 50 / 200 = 0.25; fb_1 = 600 / 300 = 2.00 bị cắt.
+            "Reconciled ROAS kỳ 2026-10, 2 chiến dịch thấp nhất:\n1. GG B (gg_1): 0.00 lần\n2. TT C (tt_1): 0.25 lần",
+        ),
+    ],
+    ids=["ad_spend_top2", "reconciled_roas_bottom2"],
+)
+async def test_rank_metric_runtime_end_to_end_with_real_registry(question, analysis, args, summary):
+    """Kiểm tra rank_metric bật runtime: Planner + registry thật → Gate 1 → draft render tất định
+    → Gate 2 chặn lời sửa lệch số (422) → approve lời đúng → published kèm bảng đã xếp hạng."""
+    from src.services.metric_evidence import build_rank_table
+    from src.services.rank_report import render_rank_summary
+    from src.services.ticket_service import LlmPlanner
+
+    service = TicketService(
+        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)), report_reviser=FakeReviser(), now=_clock(),
+    )
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].op == "rank_metric"
+    assert plan.operations[-1].args == args
+    assert {query.domain for query in plan.queries} == set(analysis["domains"])
+
+    # Gate 1
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, _rank_connector())
+    assert record.ticket.status == "awaiting_report_review"
+    draft = record.draft_report
+    table = build_rank_table(plan, draft.evidence.domain_results)
+    assert draft.summary_text == render_rank_summary(table, limit=args["limit"], direction=args["direction"])
+    assert draft.summary_text == summary
+    assert draft.evidence.metric_table == table
+    assert draft.evidence.checks.number == "pass"
+
+    # Gate 2: sửa số → 422, ticket giữ nguyên
+    wrong = summary.replace("200 VND", "250 VND").replace("0.25 lần", "0.30 lần")
+    with pytest.raises(InvalidTicketRequestError, match="does not match"):
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
+    assert service.get(ticket_id, ANA).ticket.status == "awaiting_report_review"
+
+    # Gate 2: đúng lời render (thừa khoảng trắng) → publish, bảng copy sang report
+    edited = f"{summary}\n"
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=edited), ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == edited
+    assert record.published_report.metric_table == table
+    assert [row.campaign_id for row in record.published_report.metric_table.rows] == [
+        line.split("(")[1].split(")")[0] for line in summary.split("\n")[1:]
+    ]
+
+
 # ----- revise -----
 
 REVISE = PlanDecision(action="revise", revision=1, feedback="Chỉ lấy kênh tiktok")

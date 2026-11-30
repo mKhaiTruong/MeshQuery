@@ -18,16 +18,16 @@ async def test_independent_capability_benchmark():
 
 
 def test_pending_never_requests_sql_validation():
-    # Cần 1 intent còn integration_pending; khi bật runtime rank_metric thì đổi sang intent khác còn pending (vd trend).
+    # Cần 1 intent còn integration_pending; khi bật runtime trend_analysis thì đổi sang intent khác còn pending (vd filter).
     validator = Mock(spec=QueryValidator)
     selector = Mock()
     analysis = PlannerAnalysis.model_validate_json(json.dumps({
         "status": "ready",
-        "intent": "rank_metric",
+        "intent": "trend_analysis",
         "domains": ["marketing"],
         "metrics": ["ad_spend"],
-        "ranking": {"limit": 4, "direction": "desc"},
-        "filters": {"period_start": "2024-05-01", "period_end": "2024-06-01"},
+        "trend_periods": [["2024-05-01", "2024-06-01"], ["2024-06-01", "2024-07-01"], ["2024-07-01", "2024-08-01"]],
+        "filters": {"period_start": "2024-05-01", "period_end": "2024-08-01"},
     }))
     result = build_query_plan(analysis, validator=validator, max_rows_scanned=10, selector=selector)
     assert result.proposal.availability == "integration_pending"
