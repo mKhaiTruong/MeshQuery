@@ -52,9 +52,32 @@ def test_ranking_requires_limit_and_consistent_direction(text):
     assert extract_ranking(text) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "limit", "direction"),
+    [
+        ("3 chiến dịch có chi phí quảng cáo thấp nhất tháng 10/2026", 3, "asc"),
+        ("Top 3 chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026", 3, "desc"),
+    ],
+)
+def test_ranking_accepts_bare_campaign_count_once(text, limit, direction):
+    ranking = extract_ranking(text)
+    assert ranking is not None
+    assert (ranking.limit, ranking.direction) == (limit, direction)
+
+
 @pytest.mark.parametrize("text", ["ROAS từ 200 VND", "ROAS trên 30%", "ROAS < 2 và > 1", "ROAS dưới 2024-05"])
 def test_threshold_rejects_ambiguous_or_incompatible_units(text):
     assert extract_threshold(text, "reported_roas") is None
+
+
+@pytest.mark.parametrize(
+    ("phrase", "operator"),
+    [("không dưới", "gte"), ("hơn", "gt"), ("vượt", "gt"), ("ít hơn", "lt"), ("không vượt quá", "lte")],
+)
+def test_threshold_maps_vietnamese_operator_phrases(phrase, operator):
+    threshold = extract_threshold(f"Chi phí quảng cáo {phrase} 5 triệu tháng 10/2026", "ad_spend")
+    assert threshold is not None
+    assert (threshold.operator, threshold.value, threshold.unit) == (operator, 5_000_000, "VND")
 
 
 def test_complete_weeks_required_for_series():
