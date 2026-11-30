@@ -11,14 +11,17 @@ from src.agents.query_registry import METRIC_REGISTRY
 
 ThresholdOperator = Literal["gt", "gte", "lt", "lte", "eq"]
 # "top 3" or a bare "3 chiến dịch". The keyword branch consumes the number first,
-# so "top 3 chiến dịch" still yields a single match.
+# so "top 3 chiến dịch" still yields a single match. A bare count right after a
+# period word ("tháng 10 chiến dịch") is a period number, not a limit.
 _RANK_LIMIT = re.compile(
-    r"(?:\b(?:top|bottom|xếp hạng)\s+|\b(?=\d{1,3}\s+(?:chiến dịch|campaign)\b))(\d{1,3})(?!\w)"
+    r"(?:\b(?:top|bottom|xếp hạng)\s+"
+    r"|\b(?<!tháng\s)(?<!tuần\s)(?<!quý\s)(?<!năm\s)(?=\d{1,3}\s+(?:chiến dịch|campaign)\b))"
+    r"(\d{1,3})(?!\w)"
 )
 _THRESHOLD = re.compile(
-    # Multi-word phrases come first: the leftmost match wins, so "ít hơn" and
-    # "không vượt quá" must be listed or "hơn" / "vượt quá" would match inside them.
-    r"(?P<operator>>=|<=|>|<|=|\b(?:không vượt quá|không dưới|không quá|ít nhất|ít hơn|"
+    # Multi-word phrases come first: the leftmost match wins, so "ít hơn", "không hơn"
+    # and "không vượt quá" must be listed or "hơn" / "vượt quá" would match inside them.
+    r"(?P<operator>>=|<=|>|<|=|\b(?:không vượt quá|không dưới|không quá|không hơn|ít nhất|ít hơn|"
     r"tối thiểu|tối đa|lớn hơn|nhỏ hơn|cao hơn|thấp hơn|vượt quá|vượt|hơn|từ|trên|dưới|bằng)\b)\s*"
     r"(?P<number>-?\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
@@ -27,9 +30,11 @@ _OPERATORS = {
     ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt", "vượt quá": "gt", "vượt": "gt", "hơn": "gt",
     ">=": "gte", "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte", "không dưới": "gte",
     "<": "lt", "nhỏ hơn": "lt", "thấp hơn": "lt", "dưới": "lt", "ít hơn": "lt",
-    "<=": "lte", "tối đa": "lte", "không quá": "lte", "không vượt quá": "lte",
+    "<=": "lte", "tối đa": "lte", "không quá": "lte", "không vượt quá": "lte", "không hơn": "lte",
     "=": "eq", "bằng": "eq",
 }
+# "từ 10 đến 50 triệu" is a range, not a single threshold; range filters are unsupported.
+_RANGE_UPPER_BOUND = re.compile(r"\s*(?:đến|tới)\s*-?\d")
 _MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
 
 
@@ -57,10 +62,13 @@ def extract_ranking(question: str) -> RankingParameters | None:
 
 
 def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
-    matches = list(_THRESHOLD.finditer(question.casefold()))
+    question = question.casefold()
+    matches = list(_THRESHOLD.finditer(question))
     if len(matches) != 1:
         return None
     match = matches[0]
+    if _RANGE_UPPER_BOUND.match(question, match.end()):
+        return None
     unit, number, operator = match["unit"], match["number"], match["operator"]
     ratio = bool(METRIC_REGISTRY[metric].inputs)
     if (ratio and unit not in {None, "lần"}) or (not ratio and unit == "lần"):
