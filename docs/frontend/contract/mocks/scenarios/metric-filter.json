@@ -1,0 +1,91 @@
+{
+  "id": "metric-filter",
+  "description": "INT-02 filter_metric (PR #65): chiến dịch có chi phí quảng cáo từ 250.000.000 VND trở lên; metric_table giảm dần.",
+  "match": [
+    "loc chien dich",
+    "chien dich co chi phi"
+  ],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "domains": [
+        "marketing"
+      ],
+      "metrics": [
+        "ad_spend"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "filter_metric",
+          "args": {
+            "metric": "ad_spend",
+            "operator": "gte",
+            "value": "250000000",
+            "unit": "VND"
+          }
+        }
+      ],
+      "params": {
+        "low_ratio": null
+      },
+      "summary": "Lấy chi phí quảng cáo theo campaign (Marketing) tháng 10/2026, rồi giữ các chiến dịch có chi phí từ 250.000.000 VND trở lên."
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_metric_filter",
+      "summary_text": "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 250000000 VND trở lên:\n- Google Search Brand (gg_2031): 400000000 VND\n- FB Q4 Retarget (fb_1024): 300000000 VND",
+      "checks": {
+        "grain": "pass",
+        "number": "pass"
+      },
+      "rows": [],
+      "drop_flags": true,
+      "domains_keep": [
+        "marketing"
+      ],
+      "metric_table": {
+        "metric": "ad_spend",
+        "period": "2026-10",
+        "unit": "VND",
+        "rows": [
+          {
+            "campaign_id": "gg_2031",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "value": "400000000"
+          },
+          {
+            "campaign_id": "fb_1024",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "value": "300000000"
+          }
+        ]
+      }
+    }
+  },
+  "sources": [
+    {
+      "domain": "marketing",
+      "tables": [
+        "marketing.ad_spend",
+        "marketing.campaigns"
+      ],
+      "metric_definition": "spend và attributed_revenue (doanh thu nền tảng ads tự báo) theo ngày chi, theo campaign",
+      "template_id": "mkt_spend_by_campaign"
+    }
+  ]
+}

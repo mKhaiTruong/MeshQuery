@@ -16,6 +16,9 @@ import { domainLabel } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { Banner, Button, Collapsible, SectionTitle, Skeleton, Textarea } from "@/components/ui";
 import { ResultSection } from "@/components/report/ResultSection";
+import { MetricResult } from "@/components/report/MetricResult";
+import { isDeterministicReport, metricOperation } from "@/lib/metric";
+import { emptyResultCopy } from "@/lib/evidence";
 import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { PlanDetails, QueryCard } from "./PlanParts";
 
@@ -59,7 +62,26 @@ function ReportBody({ view }: { view: TicketView }) {
   const [refusal, setRefusal] = useState<ApiError | null>(null);
   // 409 khi revise mà draft không tạo lại được (khác 409 lệch revision → StaleBanner).
   const [cannotRegenerate, setCannotRegenerate] = useState<string | null>(null);
-  const dirty = original !== null && summary.trim() !== original.trim();
+  // 422 khi approve (PR #48 / #50): edited_summary sai số so với evidence (`invalid_request`) hoặc sai schema
+  // (`validation`). Hiện ngay dưới ô lời diễn giải, giữ chữ Analyst đã sửa; gõ tiếp thì xóa lỗi.
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const editSummary = (v: string) => {
+    setSummary(v);
+    setSummaryError(null);
+  };
+  // Báo cáo INT-02 (query / rank / filter / trend): bảng metric_table / trend_table thay cho rows ROAS,
+  // lời render tất định, backend chỉ nhận edited_summary đúng y bản render → khóa ô sửa (vẫn Revise / Reject được).
+  const deterministic = isDeterministicReport(ev);
+  const locked = deterministic && original !== null;
+  const metricOp = view.plan ? metricOperation(view.plan.operations) : null;
+  // rows = []: plan 2 domain → "đối soát chưa chạy"; plan 1 domain (PR #52, vd so sánh kỳ chỉ Marketing) → câu riêng.
+  const empty = emptyResultCopy({
+    audience: "analyst",
+    domains: view.plan?.domains ?? ev.domain_results.map((d) => d.domain),
+    periods: view.plan?.queries.map((q) => q.period),
+    compare: !!view.plan?.operations.some((o) => o.op === "compare_period"),
+  });
+  const dirty = !locked && original !== null && summary.trim() !== original.trim();
   // Backend trước PR #31 không có DraftReport.revision và từ chối field lạ `report_revision` (422 extra_forbidden)
   // → chỉ gửi / hiện khi draft có `revision` (backend mới luôn trả, mặc định 1).
   const draftRevision: number | undefined = draft.revision ?? undefined;
@@ -118,6 +140,7 @@ function ReportBody({ view }: { view: TicketView }) {
           return setForbidden(e.body);
         }
         if (e.status === 409) return body.action === "revise" ? void handleReviseConflict(e) : setStale(true);
+        if (body.action === "approve" && summaryRejected(e)) return setSummaryError(e.message);
         toast(e.message, "danger");
       },
     });
@@ -180,28 +203,59 @@ function ReportBody({ view }: { view: TicketView }) {
               )}
             </div>
           )}
+          {locked && (
+            <div className="mb-2">
+              <Banner
+                tone="info"
+                title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được."
+              >
+                <p className="text-xs text-fg-subtle">
+                  Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Revise hoặc Reject.
+                </p>
+              </Banner>
+            </div>
+          )}
           <SectionTitle
             right={
               dirty && (
-                <button type="button" onClick={() => setSummary(original ?? "")} className="inline-flex items-center gap-1 text-xs text-fg-subtle hover:text-fg">
+                <button type="button" onClick={() => editSummary(original ?? "")} className="inline-flex items-center gap-1 text-xs text-fg-subtle hover:text-fg">
                   <RotateCcw className="size-3.5" aria-hidden />
                   Bản gốc
                 </button>
               )
             }
           >
-            Lời diễn giải {original === null ? "(bắt buộc)" : "(sửa được)"}
+            Lời diễn giải {locked ? "(tự động, khóa)" : original === null ? "(bắt buộc)" : "(sửa được)"}
           </SectionTitle>
-          <Textarea value={summary} onChange={setSummary} max={EDITED_SUMMARY_MAX} rows={5} invalid={original === null && !summary.trim()} />
-          <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>
+          <Textarea
+            id="edited-summary"
+            value={summary}
+            onChange={editSummary}
+            max={EDITED_SUMMARY_MAX}
+            rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
+            disabled={locked}
+            invalid={summaryError !== null || (original === null && !summary.trim())}
+          />
+          {summaryError && (
+            <div role="alert" className="mt-1 space-y-0.5 text-xs">
+              <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
+              <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng số bên dưới{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Approve lại.</p>
+            </div>
+          )}
+          {!locked && <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>}
         </div>
 
-        <ResultSection
-          rows={ev.rows}
-          thresholds={ev.thresholds}
-          comparisons={ev.comparisons}
-          emptyHint="Bước đối soát Marketing ↔ Sales chưa chạy, nên chưa có Reported / Reconciled ROAS. Kết quả thật của từng domain nằm ở bảng thô bên dưới."
-        />
+        {deterministic ? (
+          <MetricResult metricTable={ev.metric_table} trendTable={ev.trend_table} operation={metricOp} />
+        ) : (
+          <ResultSection
+            rows={ev.rows}
+            thresholds={ev.thresholds}
+            comparisons={ev.comparisons}
+            emptyTitle={empty.title}
+            emptyHint={empty.hint}
+          />
+        )}
 
         <div className="space-y-3 border-t border-divider pt-4">
           {ev.domain_results.map((d) => (
@@ -314,6 +368,14 @@ function RawResult({ r }: { r: DomainResult }) {
       </div>
     </Collapsible>
   );
+}
+
+/**
+ * 422 khi approve do lời diễn giải: `invalid_request` (thiếu lời / số không khớp evidence — PR #48, #50)
+ * hoặc `validation` (Pydantic, vd quá 8000 ký tự). Ticket, draft, revision không đổi → sửa lời rồi gửi lại.
+ */
+function summaryRejected(e: ApiRequestError): boolean {
+  return e.status === 422 && (e.body.code === "invalid_request" || e.isValidation);
 }
 
 function ExecutedPlan({ ticketId }: { ticketId: string }) {

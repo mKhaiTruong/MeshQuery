@@ -9,7 +9,7 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 |---|---|
 | `users.json` | 3 user giả lập (contract mục 1 › User mock): **mgr_01** (Manager), **ana_all** (Analyst, Marketing + Sales), **ana_mkt** (Analyst, chỉ Marketing) |
 | `seed-tickets.json` | 8 ticket có sẵn, đủ mọi `Ticket.status`, để mở app là thấy hàng đợi và danh sách M1 |
-| `scenarios/*.json` | 10 kịch bản (bảng dưới) |
+| `scenarios/*.json` | 15 kịch bản (bảng dưới) |
 
 ## Kịch bản
 
@@ -25,6 +25,13 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 | `source-error` | `[demo] source` | như `uc03-happy` | `failed` (`source_error`) | A1 |
 | `grain-error` | `[demo] grain` | như `uc03-happy` | `failed` (`grain_error`) | A1 |
 | `number-check-failed` | `[demo] number` | như `uc03-happy` | Draft `summary_text = null`, `checks.number = fail` | A2 |
+| `compare-period-single` | "chi phi quang cao thang 10 so voi thang 9", "so sanh ky chi marketing" | plan chỉ Marketing, 2 query (1 / kỳ) + `compare_period` (PR #52) | Draft `rows = []`, **không** `comparisons`, lời template, `checks.number = skipped` (backend `RawReportBuilder` chưa tính chênh lệch) | A1, A2, M2 |
+| `metric-trend` | "xu huong", "3 thang gan nhat" | plan Marketing, op `trend_analysis` 08 → 10/2026, 3 query (1 / kỳ) | Draft `rows = []` + `trend_table` (có kỳ `null`); lời khóa sửa | A1, A2, M2 |
+| `metric-rank` | "top 3", "xep hang" | plan 2 domain, op `rank_metric` (top 3 Reconciled ROAS, desc) | Draft `rows = []` + `metric_table` theo hạng; lời khóa sửa | A1, A2, M2 |
+| `metric-filter` | "loc chien dich", "chien dich co chi phi" | plan Marketing, op `filter_metric` (`ad_spend` ≥ 250.000.000 VND) | Draft `rows = []` + `metric_table` giảm dần; lời khóa sửa | A1, A2, M2 |
+| `metric-query` | "tong chi phi quang cao", "chi phi quang cao thang" | plan Marketing, op `query_metric` (`ad_spend`, scope `total`) | Draft `rows = []` + `metric_table` theo `campaign_id`; lời khóa sửa | A1, A2, M2 |
+
+`compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). Gate 2: `edited_summary` khác bản render → `422 invalid_request` (backend chỉ nhận đúng y lời render).
 
 **RBAC không phải kịch bản riêng:** đăng nhập `ana_mkt` rồi mở bất kỳ ticket nào có `sales` trong `plan.domains` → `403`.
 
@@ -64,8 +71,13 @@ interface PlanPatch {
   operations_append?: Operation[];
   operations_remove?: Operation["op"][];
   queries_patch?: Record<string, Partial<PreparedQuery>>;  // theo query_id
-  queries_clone_for_period?: { period: string; id_suffix: string; start: string; end: string }; // compare_period
+  queries_clone_for_period?: ClonePeriod | ClonePeriod[]; // 1 object: compare_period · mảng: trend_analysis (query sắp theo kỳ)
+  domains?: DomainId[];                      // INT-02 đơn domain: bỏ luôn query của domain khác
+  metrics?: string[];
+  operations?: Operation[];                  // thay cả chuỗi op (chạy trước operations_remove / _append)
 }
+
+interface ClonePeriod { period: string; id_suffix: string; start: string; end: string } // thay ngày trong SQL của plan gốc
 
 interface DraftPatch {
   report_id?: string;
@@ -74,6 +86,11 @@ interface DraftPatch {
   comparisons?: Comparison[];
   rows_patch?: Record<string, Partial<EvidenceRow>>;       // theo campaign_id
   drop_flags?: boolean;                      // bỏ reported_high / reconciled_low / flagged + thresholds
+  rows?: EvidenceRow[];                      // INT-02: []
+  metric_table?: MetricTable;                // INT-02 query / rank / filter
+  trend_table?: TrendTable;                  // INT-02 trend
+  domain_results?: DomainResult[];           // thay toàn bộ (trend: 1 kết quả / kỳ)
+  domains_keep?: DomainId[];                 // giữ domain_results của các domain này
 }
 ```
 
