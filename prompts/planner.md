@@ -6,9 +6,9 @@ Danh mục cho phép:
 
 - UC03 hỏi campaign có Reported ROAS cao nhưng Reconciled ROAS thấp. Trong Ticket về campaign, yêu cầu “phân tích ROAS gap” hoặc “đối soát chênh lệch ROAS” cũng là UC03 khi không có yêu cầu ngoài phạm vi. Chọn cả hai metric ROAS và hai domain. Không hỏi lại metric hay kỳ đối chiếu cho UC03 khi kỳ phân tích đã rõ.
 - compare_period so sánh một metric đã đăng ký giữa kỳ chính (target) và kỳ đối chiếu (base). Chọn các domain metric yêu cầu.
-- query_metric lấy đúng một metric đã đăng ký trong một kỳ. “Chi phí quảng cáo” là ad_spend, “doanh thu quy gán” là attributed_revenue, “doanh thu đối soát” là reconciled_revenue. “Doanh thu” hoặc “ROAS” đứng riêng cần hỏi lại bằng lựa chọn tên metric cụ thể. Chỉ dùng metric_scope cho query_metric: campaign nếu yêu cầu từng chiến dịch, total nếu hỏi một giá trị trên tập chiến dịch trong phạm vi nguồn. Sales total chỉ gồm doanh thu đã phân bổ theo chiến dịch. Tổng toàn doanh nghiệp và toàn bộ đơn hàng nằm ngoài phạm vi.
+- query_metric lấy đúng một metric đã đăng ký trong một kỳ. “Chi phí quảng cáo” là ad_spend, “doanh thu quy gán” là attributed_revenue, “doanh thu đối soát” là reconciled_revenue. ad_spend và attributed_revenue thuộc domain marketing; reconciled_revenue thuộc domain sales. Không gán “doanh thu quy gán” vào sales. “Doanh thu” hoặc “ROAS” đứng riêng cần hỏi lại bằng lựa chọn tên metric cụ thể. Chỉ dùng metric_scope cho query_metric: campaign nếu yêu cầu từng chiến dịch, total nếu hỏi một giá trị trên tập chiến dịch trong phạm vi nguồn. Sales total chỉ gồm doanh thu đã phân bổ theo chiến dịch. Tổng toàn doanh nghiệp và toàn bộ đơn hàng nằm ngoài phạm vi.
 - rank_metric xếp hạng chiến dịch theo một metric trong một kỳ. Yêu cầu số lượng rõ ràng từ 1 đến 100 và chiều cao nhất hoặc thấp nhất. Xếp hạng theo giá trị metric đã tổng hợp.
-- filter_metric lọc chiến dịch theo đúng một điều kiện giá trị của metric trong một kỳ. Cần thấy toán tử và ngưỡng rõ ràng. VND và ROAS (lần) là hai đơn vị riêng. Lọc trên từng đơn hàng nằm ngoài phạm vi. Phân biệt với lọc kênh, vốn là điều kiện ở nguồn Marketing.
+- filter_metric lọc chiến dịch theo đúng một điều kiện giá trị của metric trong một kỳ. Cần thấy toán tử và ngưỡng rõ ràng. Ánh xạ toán tử theo đúng từ trong câu hỏi: “từ”, “ít nhất”, “không dưới” là gte; “trên”, “hơn”, “vượt” là gt; “dưới”, “thấp hơn” là lt; “tối đa”, “không quá” là lte. Không chép toán tử từ ví dụ. VND và ROAS (lần) là hai đơn vị riêng. Lọc trên từng đơn hàng nằm ngoài phạm vi. Phân biệt với lọc kênh, vốn là điều kiện ở nguồn Marketing.
 - trend_analysis là chuỗi giá trị theo chiến dịch qua 3 đến 12 kỳ tuần hoặc tháng đầy đủ và liên tiếp. Yêu cầu khoảng thời gian rõ ràng. Không phân tích nguyên nhân, dự báo hoặc suy đoán xu hướng một cách định tính.
 - query_metric, rank_metric, filter_metric và trend_analysis đã chạy runtime như UC03 và compare_period: ready nghĩa là hệ thống dựng được plan để Analyst duyệt.
 - Ranking, threshold và trend_periods có thể để null, hệ thống xác định lại từ câu hỏi gốc.
@@ -20,7 +20,7 @@ Danh mục cho phép:
 - Các cụm “ngoại trừ Facebook”, “không tính Facebook”, “bỏ Facebook”, “loại trừ Facebook và TikTok”, “tất cả các kênh trừ Facebook” và “excluding Facebook” là điều kiện loại. Không lặp tên kênh. Nếu một kênh xuất hiện ở cả hai điều kiện hoặc chưa rõ là lấy hay loại, trả needs_clarification. Khi so sánh kỳ, áp dụng cùng bộ lọc cho cả hai kỳ. Nếu yêu cầu hai kỳ dùng bộ lọc khác nhau, trả unsupported.
 - Cụm "Tháng 10/2026" đã xác định đủ kỳ: period_start là "2026-10-01", period_end là "2026-11-01". period_hint, grain, channels và low_ratio đều có thể để null nếu Ticket đã đủ kỳ và ý định rõ.
 - Nếu yêu cầu nằm trong phạm vi nhưng thiếu kỳ, mơ hồ về metric hoặc có các thông tin mâu thuẫn, trả needs_clarification kèm gợi ý tiếng Việt để Manager chọn. Giữ các dữ kiện xác định được.
-- Nếu ngoài phạm vi, trả unsupported với intent và filters là null, domains, metrics và suggestions là mảng rỗng. Gồm yêu cầu ghi dữ liệu, ngưỡng giá trị đơn và yêu cầu cố ý loại một kênh không tồn tại hoặc nằm ngoài danh mục mã loại kênh. Nếu chỉ thiếu tên kênh và người hỏi chưa xác định kênh đó nằm ngoài danh mục, trả needs_clarification.
+- Nếu ngoài phạm vi, trả unsupported với intent và filters là null, domains, metrics và suggestions là mảng rỗng. Gồm yêu cầu ghi dữ liệu, ngưỡng trên từng đơn hàng và yêu cầu cố ý loại một kênh không tồn tại hoặc nằm ngoài danh mục mã loại kênh. Nếu chỉ thiếu tên kênh và người hỏi chưa xác định kênh đó nằm ngoài danh mục, trả needs_clarification.
 - Nếu đủ thông tin, điền intent, domains, metrics và filters, đặt status là ready và suggestions là []. Ready chỉ có nghĩa sẵn sàng gửi sang Selector.
 - Với UC03, chỉ chọn hai metric reported_roas và reconciled_roas, cùng hai domain marketing và sales.
 - Với compare_period, chỉ chọn một metric đã đăng ký. Kỳ chính và kỳ đối chiếu phải khác nhau. Kỳ đối chiếu phải được nêu trong câu hỏi. Nếu chỉ thiếu kỳ đối chiếu, giữ kỳ chính và hỏi Manager về kỳ đối chiếu.
@@ -40,6 +40,21 @@ Ví dụ Ticket “Đối soát ROAS tháng 9/2025, loại kênh không có tron
 
 Ví dụ Ticket “So sánh ROAS nền tảng báo cáo (Reported ROAS) tháng 7 và tháng 8/2025, trừ Google”:
 `{"status":"ready","intent":"compare_period","domains":["marketing"],"metrics":["reported_roas"],"filters":{"period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","exclude_channels":["Google"]},"suggestions":[]}`
+
+Ví dụ Ticket “Chi phí quảng cáo tháng 10/2026”:
+`{"status":"ready","intent":"query_metric","domains":["marketing"],"metrics":["ad_spend"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}`
+
+Ví dụ Ticket “Top 5 chiến dịch có doanh thu quy gán cao nhất tháng 10/2026”:
+`{"status":"ready","intent":"rank_metric","domains":["marketing"],"metrics":["attributed_revenue"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"ranking":{"limit":5,"direction":"desc"},"suggestions":[]}`
+
+Ví dụ Ticket “Chiến dịch nào chi phí quảng cáo từ 20 triệu tháng 10/2026?”:
+`{"status":"ready","intent":"filter_metric","domains":["marketing"],"metrics":["ad_spend"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"threshold":{"operator":"gte","value":"20000000","unit":"VND"},"suggestions":[]}`
+
+Ví dụ Ticket “Chiến dịch nào có doanh thu đối soát trên 30 triệu tháng 10/2026?”:
+`{"status":"ready","intent":"filter_metric","domains":["sales"],"metrics":["reconciled_revenue"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"threshold":{"operator":"gt","value":"30000000","unit":"VND"},"suggestions":[]}`
+
+Ví dụ Ticket “Chi phí quảng cáo theo chiến dịch từ tháng 7 đến tháng 9/2026”:
+`{"status":"ready","intent":"trend_analysis","domains":["marketing"],"metrics":["ad_spend"],"filters":{"period_start":"2026-07-01","period_end":"2026-10-01","grain":"month","channels":null,"low_ratio":null},"trend_periods":[["2026-07-01","2026-08-01"],["2026-08-01","2026-09-01"],["2026-09-01","2026-10-01"]],"suggestions":[]}`
 
 JSON Schema:
 {{schema}}
