@@ -130,7 +130,25 @@ export type Operation =
   | { op: "join"; args: { on: string[]; how: "left" } }
   | { op: "ratio"; args: { name: string; num: string; den: string } }
   | { op: "flag_roas_gap"; args: Record<string, never> }
-  | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } };
+  | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } }
+  // INT-02 (PR #55–#66): op cuối của plan; số do code backend tính, `summary_text` render tất định.
+  | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign" } }
+  | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc" } } // limit 1–100
+  | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit } }
+  | { op: "trend_analysis"; args: { metric: MetricName; periods: string[] } }; // 3–12 kỳ tăng dần, khớp query.period
+
+/** Op cuối của 4 capability INT-02: báo cáo dùng `metric_table` / `trend_table`, `evidence.rows = []`. */
+export type MetricOp = "query_metric" | "rank_metric" | "filter_metric" | "trend_analysis";
+export const METRIC_OPS: readonly MetricOp[] = ["query_metric", "rank_metric", "filter_metric", "trend_analysis"];
+
+export type MetricName = "ad_spend" | "attributed_revenue" | "reconciled_revenue" | "reported_roas" | "reconciled_roas";
+export type MetricUnit = "VND" | "ratio"; // ratio = ROAS ("lần")
+export type FilterOperator = "gt" | "gte" | "lt" | "lte" | "eq";
+/**
+ * Số thập phân dạng chuỗi (Python `Decimal` → JSON), vd "300000000", "4.50". Giữ đúng chữ số để khớp
+ * `summary_text`; FE parse bằng `Number()` chỉ để hiển thị / vẽ, không tính lại số.
+ */
+export type DecimalString = string;
 
 export interface PlanParams {
   grain: Grain;
@@ -213,6 +231,43 @@ export interface EvidenceBundle {
   comparisons?: Comparison[];
   thresholds?: Record<string, Threshold>; // key = period
   checks: { grain: CheckResult; number: CheckResult | "skipped" };
+  metric_table?: MetricTable | null; // query_metric / rank_metric / filter_metric (PR #63–#65); null / vắng với plan khác + ticket cũ
+  trend_table?: TrendTable | null; // trend_analysis (PR #66)
+}
+
+/** 1 dòng = 1 campaign. `value` null khi ROAS có spend = 0. `campaign_name` / `channel` null khi metric chỉ Sales. */
+export interface MetricRow {
+  campaign_id: string;
+  campaign_name?: string | null;
+  channel?: string | null;
+  value: DecimalString | null;
+}
+
+/**
+ * Bảng 1 metric theo campaign của 1 kỳ. Thứ tự `rows` do backend quyết định, FE giữ nguyên:
+ * query_metric theo `campaign_id` · rank_metric theo hạng · filter_metric `value` giảm dần.
+ */
+export interface MetricTable {
+  metric: MetricName;
+  period: string;
+  unit: MetricUnit;
+  rows: MetricRow[];
+}
+
+/** `values[i]` ứng với `TrendTable.periods[i]`; null = campaign không có dòng kỳ đó (không nội suy). */
+export interface TrendRow {
+  campaign_id: string;
+  campaign_name?: string | null;
+  channel?: string | null;
+  values: (DecimalString | null)[];
+}
+
+export interface TrendTable {
+  metric: MetricName;
+  unit: MetricUnit;
+  periods: string[]; // tăng dần
+  rows: TrendRow[]; // theo campaign_id
+  totals: (DecimalString | null)[]; // tổng mỗi kỳ (ROAS = Σ doanh thu / Σ spend); kỳ rỗng → null
 }
 
 export interface DraftReport {
@@ -235,6 +290,8 @@ export interface PublishedReport {
   rows: EvidenceRow[]; // đóng băng
   comparisons?: Comparison[];
   thresholds?: Record<string, Threshold>;
+  metric_table?: MetricTable | null; // đóng băng từ evidence; report publish trước PR #63 → null / vắng
+  trend_table?: TrendTable | null; // đóng băng từ evidence (PR #66)
   sources: SourceRef[]; // không có sql
   approved_by: string;
   published_at: string;

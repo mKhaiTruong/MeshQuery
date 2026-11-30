@@ -1,0 +1,101 @@
+{
+  "id": "metric-query",
+  "description": "INT-02 query_metric (PR #62–#63): 1 metric, 1 kỳ, 1 domain; metric_table theo campaign_id, lời render tất định (khóa sửa ở Gate 2).",
+  "match": [
+    "tong chi phi quang cao",
+    "chi phi quang cao thang"
+  ],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "domains": [
+        "marketing"
+      ],
+      "metrics": [
+        "ad_spend"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "query_metric",
+          "args": {
+            "metric": "ad_spend",
+            "scope": "total"
+          }
+        }
+      ],
+      "params": {
+        "low_ratio": null
+      },
+      "summary": "Lấy chi phí quảng cáo theo campaign (Marketing) tháng 10/2026, rồi tính tổng chi phí trên tập chiến dịch theo kế hoạch."
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_metric_query",
+      "summary_text": "Chi phí quảng cáo kỳ 2026-10 trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là 1000000000 VND.",
+      "checks": {
+        "grain": "pass",
+        "number": "pass"
+      },
+      "rows": [],
+      "drop_flags": true,
+      "domains_keep": [
+        "marketing"
+      ],
+      "metric_table": {
+        "metric": "ad_spend",
+        "period": "2026-10",
+        "unit": "VND",
+        "rows": [
+          {
+            "campaign_id": "fb_1024",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "value": "300000000"
+          },
+          {
+            "campaign_id": "fb_1031",
+            "campaign_name": "FB Prospecting",
+            "channel": "facebook",
+            "value": "200000000"
+          },
+          {
+            "campaign_id": "gg_2031",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "value": "400000000"
+          },
+          {
+            "campaign_id": "tt_3007",
+            "campaign_name": "TikTok Awareness",
+            "channel": "tiktok",
+            "value": "100000000"
+          }
+        ]
+      }
+    }
+  },
+  "sources": [
+    {
+      "domain": "marketing",
+      "tables": [
+        "marketing.ad_spend",
+        "marketing.campaigns"
+      ],
+      "metric_definition": "spend và attributed_revenue (doanh thu nền tảng ads tự báo) theo ngày chi, theo campaign",
+      "template_id": "mkt_spend_by_campaign"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import type { Operation, PlanParams, PreparedQuery, QueryPlan } from "@/lib/cont
 import { channelScope, hasOp } from "@/lib/ticket-selectors";
 import { parseDiff, prettySql } from "@/lib/evidence";
 import { formatInt } from "@/lib/format";
+import { metricOpText, metricOperation } from "@/lib/metric";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/cn";
 import { Collapsible, DomainChip, SectionTitle } from "@/components/ui";
@@ -16,7 +17,15 @@ export function PlanDetails({ plan }: { plan: QueryPlan }) {
         <SectionTitle>Tóm tắt kế hoạch</SectionTitle>
         <p className="text-sm leading-6">{plan.summary}</p>
       </div>
-      <ParamsGrid params={plan.params} hasFlag={hasOp(plan, "flag_roas_gap")} hasCompare={hasOp(plan, "compare_period")} />
+      <ParamsGrid
+        params={plan.params}
+        hasFlag={hasOp(plan, "flag_roas_gap")}
+        hasCompare={hasOp(plan, "compare_period")}
+        analysis={(() => {
+          const m = metricOperation(plan.operations);
+          return m ? metricOpText(m) : null;
+        })()}
+      />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Domain</span>
         {plan.domains.map((d) => (
@@ -31,8 +40,20 @@ export function PlanDetails({ plan }: { plan: QueryPlan }) {
   );
 }
 
-function ParamsGrid({ params, hasFlag, hasCompare }: { params: PlanParams; hasFlag: boolean; hasCompare: boolean }) {
+function ParamsGrid({
+  params,
+  hasFlag,
+  hasCompare,
+  analysis,
+}: {
+  params: PlanParams;
+  hasFlag: boolean;
+  hasCompare: boolean;
+  /** Op INT-02 (query / rank / filter / trend), vd "Top 3 Reconciled ROAS · cao nhất". */
+  analysis: string | null;
+}) {
   const items: [string, string][] = [
+    ...(analysis ? ([["Phân tích", analysis]] as [string, string][]) : []),
     ["Grain", params.grain === "month" ? "Tháng" : "Tuần"],
     ["Kỳ", `${params.period_start} → ${params.period_end}`],
     ...(hasCompare && params.compare_start ? ([["Kỳ so sánh", `${params.compare_start} → ${params.compare_end}`]] as [string, string][]) : []),
@@ -67,7 +88,7 @@ function opText(o: Operation): string {
     case "aggregate":
       return `aggregate (${o.args.by.join(" × ")})`;
     default:
-      return o.op;
+      return metricOpText(o) ?? o.op;
   }
 }
 

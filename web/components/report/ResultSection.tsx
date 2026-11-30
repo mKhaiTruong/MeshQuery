@@ -15,11 +15,14 @@ export function ResultSection({
   thresholds,
   comparisons,
   emptyHint,
+  emptyTitle = "Chưa có số đối soát ROAS",
 }: {
   rows: EvidenceRow[];
   thresholds?: Record<string, Threshold>;
   comparisons?: Comparison[];
   emptyHint?: string;
+  /** Tiêu đề empty state; plan 1 domain dùng câu khác (xem `emptyResultCopy`). */
+  emptyTitle?: string;
 }) {
   const groups = groupByPeriod(rows);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
@@ -44,7 +47,7 @@ export function ResultSection({
         </div>
       ))}
       {groups.length === 0 && (
-        <EmptyState icon={<Scale className="size-8" />} title="Chưa có số đối soát ROAS">
+        <EmptyState icon={<Scale className="size-8" />} title={emptyTitle}>
           {emptyHint ?? "Bước đối soát Marketing ↔ Sales chưa chạy cho báo cáo này, nên chưa có Reported / Reconciled ROAS."}
         </EmptyState>
       )}

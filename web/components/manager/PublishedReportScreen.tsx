@@ -6,11 +6,13 @@ import { ChevronLeft, FileSearch, Flag } from "lucide-react";
 import { useTicket } from "@/hooks/tickets";
 import { ApiRequestError } from "@/lib/api-error";
 import { formatDateTimeFull, formatRoas } from "@/lib/format";
-import { groupByPeriod } from "@/lib/evidence";
+import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
 import { Banner, Button, Card, DomainChip, EmptyState, Skeleton } from "@/components/ui";
 import { TicketStatusBadge } from "@/components/shell/TicketStatusBadge";
 import { ResultSection } from "@/components/report/ResultSection";
 import { RoasPairChart } from "@/components/report/RoasPairChart";
+import { MetricResult } from "@/components/report/MetricResult";
+import { isDeterministicReport } from "@/lib/metric";
 
 /** M2 — Manager đọc PublishedReport. Không SQL, không bảng thô. */
 export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
@@ -50,6 +52,8 @@ export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
   const mainPeriod = periods[0]?.[0];
   const th = mainPeriod ? r.thresholds?.[mainPeriod] : undefined;
   const flagged = r.rows.filter((x) => x.flagged && x.period === mainPeriod).length;
+  // rows = []: Manager không có plan → số domain lấy từ `sources` (1 SourceRef / domain).
+  const empty = emptyResultCopy({ audience: "manager", domains: r.sources.map((s) => s.domain) });
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -88,13 +92,19 @@ export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
         )}
 
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Bảng chi tiết</h2>
-          <ResultSection
-            rows={r.rows}
-            thresholds={r.thresholds}
-            comparisons={r.comparisons}
-            emptyHint="Báo cáo này chưa có bảng đối soát ROAS theo campaign. Nội dung đã duyệt nằm ở phần diễn giải phía trên."
-          />
+          <h2 className="mb-3 text-sm font-semibold">{isDeterministicReport(r) ? "Kết quả chi tiết" : "Bảng chi tiết"}</h2>
+          {isDeterministicReport(r) ? (
+            // INT-02: metric_table / trend_table đóng băng lúc Gate 2 approve (rows = []). Manager không có plan → không có op.
+            <MetricResult metricTable={r.metric_table} trendTable={r.trend_table} chart />
+          ) : (
+            <ResultSection
+              rows={r.rows}
+              thresholds={r.thresholds}
+              comparisons={r.comparisons}
+              emptyTitle={empty.title}
+              emptyHint={empty.hint}
+            />
+          )}
         </Card>
 
         <section>

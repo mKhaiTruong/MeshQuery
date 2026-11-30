@@ -1,5 +1,58 @@
-import type { EvidenceRow, PreparedQuery, Threshold } from "./contract";
+import type { DomainId, EvidenceRow, PreparedQuery, Threshold } from "./contract";
+import { DOMAINS } from "./contract";
 import { formatRoas } from "./format";
+
+export interface EmptyResultCopy {
+  title: string;
+  hint: string;
+}
+
+/**
+ * Câu cho bảng ROAS khi `rows = []`, theo loại plan:
+ * - 2 domain: bước đối soát Marketing ↔ Sales chưa chạy (như cũ).
+ * - 1 domain (PR #52, `RawReportBuilder`): không có đối soát ROAS; có `compare_period` thì backend cũng
+ *   chưa tính chênh lệch 2 kỳ → không nói "đối soát chưa chạy" vì plan vốn không có bước đó.
+ * Analyst (A2) có bảng thô bên dưới; Manager (M2) chỉ có lời đã duyệt (PublishedReport không có domain_results).
+ */
+export function emptyResultCopy({
+  audience,
+  domains,
+  periods = [],
+  compare = false,
+}: {
+  audience: "analyst" | "manager";
+  domains: DomainId[];
+  periods?: string[];
+  compare?: boolean;
+}): EmptyResultCopy {
+  const where =
+    audience === "analyst"
+      ? "Số thật của từng kỳ nằm ở bảng thô bên dưới."
+      : "Nội dung đã duyệt nằm ở phần diễn giải phía trên.";
+  const unique = [...new Set(domains)];
+  if (unique.length !== 1) {
+    return {
+      title: "Chưa có số đối soát ROAS",
+      hint:
+        audience === "analyst"
+          ? "Bước đối soát Marketing ↔ Sales chưa chạy, nên chưa có Reported / Reconciled ROAS. Kết quả thật của từng domain nằm ở bảng thô bên dưới."
+          : "Báo cáo này chưa có bảng đối soát ROAS theo campaign. Nội dung đã duyệt nằm ở phần diễn giải phía trên.",
+    };
+  }
+  const label = DOMAINS[unique[0]]?.label ?? unique[0];
+  const sorted = [...new Set(periods)].sort();
+  const span = sorted.length ? ` cho kỳ ${sorted.join(" và ")}` : "";
+  if (compare) {
+    return {
+      title: "Chưa có bảng chênh lệch giữa 2 kỳ",
+      hint: `Kế hoạch chỉ lấy số ${label}${span}. Với kế hoạch 1 domain, hệ thống chưa tính chênh lệch giữa 2 kỳ và không có bước đối soát ROAS. ${where}`,
+    };
+  }
+  return {
+    title: "Không có bảng đối soát ROAS",
+    hint: `Kế hoạch chỉ lấy số ${label}${span}, nên không ghép Marketing ↔ Sales và không có Reported / Reconciled ROAS. ${where}`,
+  };
+}
 
 export const sortRows = (rows: EvidenceRow[]) =>
   [...rows].sort(
