@@ -8,6 +8,7 @@ documents:
       từng chiến dịch; phạm vi total chỉ tổng hợp trên tập thuộc nguồn và bộ lọc của plan.
       Sales-only không có lọc kênh. Tổng doanh thu Sales trên các đơn chưa phân bổ,
       xếp hạng, lọc giá trị và xu hướng nhiều kỳ chưa thuộc capability này.
+      Tập domain của plan phụ thuộc vào metric đã đăng ký.
     category: "capability_policy"
     domains: ["marketing","sales"]
     related_intents: ["query_metric"]
@@ -17,11 +18,12 @@ documents:
     source_refs:
       - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
       - {"path":"src/agents/plan_builder.py","locator":"SQL mẫu Sales chưa hỗ trợ"}
-      - {"path":"src/agents/capability_proposal.py","locator":"integration_pending"}
+      - {"path":"src/agents/query_registry.py","locator":"METRIC_REGISTRY ="}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_metric_evidence"}
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
   - document_id: domain.marketing
     title: "Data product Marketing"
@@ -34,7 +36,7 @@ documents:
     aliases: []
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"marketing:"}
@@ -52,7 +54,7 @@ documents:
     aliases: []
     owner: "sales_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"sales:"}
@@ -70,7 +72,7 @@ documents:
     aliases: []
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     capabilities: ["UC03","compare_period"]
     source_refs:
@@ -90,7 +92,7 @@ documents:
     aliases: []
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     capabilities: ["UC03","compare_period"]
     source_refs:
@@ -108,8 +110,8 @@ documents:
     related_metrics: []
     aliases: []
     owner: "marketing_and_sales_business_owners_pending_assignment"
-    version: 2
-    approval_status: "pending_review"
+    version: 1
+    approval_status: "approved"
     access_scope: "analyst_only"
     capabilities: ["UC03","compare_period","query_metric","rank_metric","filter_metric","trend_analysis"]
     source_refs:

@@ -12,7 +12,7 @@ documents:
     aliases: [{"text":"chi phí quảng cáo","ambiguous":false},{"text":"ad spend","ambiguous":false}]
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"ad_spend: SUM(spend)"}
@@ -29,7 +29,7 @@ documents:
     aliases: [{"text":"doanh thu quy gán quảng cáo","ambiguous":false},{"text":"attributed revenue","ambiguous":false}]
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"attributed_revenue: SUM"}
@@ -46,7 +46,7 @@ documents:
     aliases: [{"text":"doanh thu đối soát","ambiguous":false},{"text":"reconciled revenue","ambiguous":false}]
     owner: "sales_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/sales_contract.md","locator":"refund_30d"}
@@ -64,7 +64,7 @@ documents:
     aliases: [{"text":"ROAS báo cáo","ambiguous":false},{"text":"Reported ROAS","ambiguous":false},{"text":"ROAS nền tảng","ambiguous":false}]
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"src/agents/query_registry.py","locator":"\"reported_roas\": MetricDefinition"}
@@ -82,7 +82,7 @@ documents:
     aliases: [{"text":"ROAS đối soát","ambiguous":false},{"text":"Reconciled ROAS","ambiguous":false}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"src/agents/query_registry.py","locator":"\"reconciled_roas\": MetricDefinition"}

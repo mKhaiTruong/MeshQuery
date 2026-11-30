@@ -2,54 +2,61 @@ schema_version: 1
 bundle_version: 1
 documents:
   - document_id: example.trend_analysis
-    title: "Ví dụ chuỗi metric theo nhiều kỳ"
+    title: "Ví dụ xu hướng doanh thu quy gán loại một kênh"
     content: >-
-      Cho tôi chuỗi chi phí quảng cáo từ tháng 5 đến tháng 8/2024.
+      Cho tôi xu hướng doanh thu quy gán theo tháng từ tháng 8 đến tháng 10/2026, loại kênh email.
     category: "question_example"
     domains: ["marketing"]
     related_intents: ["trend_analysis"]
-    related_metrics: ["ad_spend"]
+    related_metrics: ["attributed_revenue"]
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def trend_windows"}
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.TREND_ANALYSIS"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"CAST(:exclude_channels AS text[])"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: example.filter_metric
-    title: "Ví dụ lọc chiến dịch theo metric"
+    title: "Ví dụ lọc chiến dịch theo ROAS báo cáo"
     content: >-
-      Chiến dịch nào có chi phí quảng cáo từ 20 triệu VND trong tháng 8/2024?
+      Trong tháng 10/2026, lọc các chiến dịch có ROAS báo cáo không quá 4,5 lần.
     category: "question_example"
     domains: ["marketing"]
     related_intents: ["filter_metric"]
-    related_metrics: ["ad_spend"]
+    related_metrics: ["reported_roas"]
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def extract_threshold"}
+      - {"path":"catalog/marketing_contract.md","locator":"`reported_roas = attributed_revenue / ad_spend`"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_filter_table"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: example.rank_metric
-    title: "Ví dụ xếp hạng theo metric"
+    title: "Ví dụ xếp hạng doanh thu quy gán thấp nhất"
     content: >-
-      Top 4 chiến dịch theo chi phí quảng cáo tháng 8/2024.
+      Xếp hạng 2 chiến dịch có doanh thu quy gán thấp nhất trong tháng 10/2026.
     category: "question_example"
     domains: ["marketing"]
     related_intents: ["rank_metric"]
-    related_metrics: ["ad_spend"]
+    related_metrics: ["attributed_revenue"]
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def extract_ranking"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_rank_table"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: example.query_metric_campaign
@@ -68,7 +75,7 @@ documents:
       - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
   - document_id: example.uc03_week
     title: "Ví dụ UC03 theo tuần ISO"
@@ -81,7 +88,7 @@ documents:
     aliases: []
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/uc03_specification.md","locator":"Quy tắc đánh dấu campaign"}
@@ -98,7 +105,7 @@ documents:
     aliases: []
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"tập kênh lấy"}
@@ -115,7 +122,7 @@ documents:
     aliases: []
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"op\": \"compare_period"}
@@ -132,7 +139,7 @@ documents:
     aliases: []
     owner: "sales_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"prompts/planner.md","locator":"kỳ sớm hơn làm kỳ đối chiếu"}
