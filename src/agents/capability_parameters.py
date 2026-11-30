@@ -10,18 +10,24 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.agents.query_registry import METRIC_REGISTRY
 
 ThresholdOperator = Literal["gt", "gte", "lt", "lte", "eq"]
-_RANK_LIMIT = re.compile(r"\b(?:top|bottom|xếp hạng)\s+(\d{1,3})(?!\w)")
+# "top 3" or a bare "3 chiến dịch". The keyword branch consumes the number first,
+# so "top 3 chiến dịch" still yields a single match.
+_RANK_LIMIT = re.compile(
+    r"(?:\b(?:top|bottom|xếp hạng)\s+|\b(?=\d{1,3}\s+(?:chiến dịch|campaign)\b))(\d{1,3})(?!\w)"
+)
 _THRESHOLD = re.compile(
-    r"(?P<operator>>=|<=|>|<|=|\b(?:ít nhất|tối thiểu|tối đa|không quá|lớn hơn|"
-    r"nhỏ hơn|cao hơn|thấp hơn|từ|trên|dưới|bằng)\b)\s*"
+    # Multi-word phrases come first: the leftmost match wins, so "ít hơn" and
+    # "không vượt quá" must be listed or "hơn" / "vượt quá" would match inside them.
+    r"(?P<operator>>=|<=|>|<|=|\b(?:không vượt quá|không dưới|không quá|ít nhất|ít hơn|"
+    r"tối thiểu|tối đa|lớn hơn|nhỏ hơn|cao hơn|thấp hơn|vượt quá|vượt|hơn|từ|trên|dưới|bằng)\b)\s*"
     r"(?P<number>-?\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
 _OPERATORS = {
-    ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt",
-    ">=": "gte", "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte",
-    "<": "lt", "nhỏ hơn": "lt", "thấp hơn": "lt", "dưới": "lt",
-    "<=": "lte", "tối đa": "lte", "không quá": "lte",
+    ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt", "vượt quá": "gt", "vượt": "gt", "hơn": "gt",
+    ">=": "gte", "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte", "không dưới": "gte",
+    "<": "lt", "nhỏ hơn": "lt", "thấp hơn": "lt", "dưới": "lt", "ít hơn": "lt",
+    "<=": "lte", "tối đa": "lte", "không quá": "lte", "không vượt quá": "lte",
     "=": "eq", "bằng": "eq",
 }
 _MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
