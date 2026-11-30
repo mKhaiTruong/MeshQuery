@@ -4,6 +4,7 @@ Planner + connector là bản giả (không LLM, không DB); ReportBuilder dùng
 """
 
 import asyncio
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
@@ -648,6 +649,65 @@ async def test_gate2_uc03_edited_summary_keeps_final_grounding(monkeypatch):
     record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=UC03_EDITED), ANA)
     assert record.ticket.status == "published"
     metric_check.assert_not_called()
+
+
+def _classifier_llm(analysis: dict):
+    """LLM classify giả: luôn trả JSON cố định; phần còn lại của Planner (registry, SQL mẫu) chạy thật."""
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    content = json.dumps(analysis)
+    return RunnableLambda(lambda _messages: AIMessage(content=content))
+
+
+@pytest.mark.parametrize(
+    ("question", "analysis", "summary"),
+    [
+        (
+            "Chi phí quảng cáo tháng 10/2026",
+            {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+            "Chi phí quảng cáo kỳ 2026-10 trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là 100 VND.",
+        ),
+        (
+            "Reconciled ROAS tháng 10/2026",
+            {"status": "ready", "intent": "query_metric", "metrics": ["reconciled_roas"], "domains": ["marketing", "sales"]},
+            # 260 / 100 = 2.60 (tt_3007 có ở cả Marketing và Sales).
+            "Reconciled ROAS kỳ 2026-10 trên tập chiến dịch Marketing đối soát với Sales. Giá trị tổng hợp là 2.60 lần.",
+        ),
+    ],
+    ids=["ad_spend_marketing", "reconciled_roas_two_domains"],
+)
+async def test_query_metric_runtime_end_to_end_with_real_registry(question, analysis, summary):
+    """Kiểm tra query_metric bật runtime: Planner + registry thật → Gate 1 → draft render tất định → Gate 2 → published."""
+    from src.services.metric_evidence import build_metric_evidence
+    from src.services.metric_report import render_metric_summary
+    from src.services.ticket_service import LlmPlanner
+
+    service = TicketService(
+        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)),
+        report_reviser=FakeReviser(), now=_clock(),
+    )
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].op == "query_metric"
+    assert plan.operations[-1].args == {"metric": analysis["metrics"][0], "scope": "total"}
+    assert {query.domain for query in plan.queries} == set(analysis["domains"])
+    assert {query.period for query in plan.queries} == {"2026-10"}
+
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, FakeConnector())
+    assert record.ticket.status == "awaiting_report_review"
+    draft = record.draft_report
+    assert draft.summary_text == render_metric_summary(build_metric_evidence(plan, draft.evidence.domain_results))
+    assert draft.summary_text == summary
+    assert draft.evidence.checks.number == "pass"
+
+    record = await service.decide_report(ticket_id, PUBLISH, ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == summary
+    assert record.published_report.report_id == draft.report_id
+    assert [source.domain for source in record.published_report.sources] == analysis["domains"]
 
 
 # ----- revise -----
