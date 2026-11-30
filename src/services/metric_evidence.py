@@ -1,9 +1,10 @@
-"""Turn a runtime query_metric / rank_metric / filter_metric plan and its raw domain results into report evidence.
+"""Turn a runtime query / rank / filter metric or trend_analysis plan and its raw domain results into report evidence.
 
     build_metric_evidence   totals for the summary writer (MetricReportInput)
     build_metric_table      one row per campaign (MetricTable), same join / ROAS rules
     build_rank_table        build_metric_table sorted by value and cut to the plan's limit
     build_filter_table      build_metric_table rows meeting the plan's threshold, highest first
+    build_trend_table       one metric per campaign × period (+ totals), each period by the same rules
 
 Both go through `_load`, so the table and the summary never disagree on which
 rows are valid or which campaigns are in scope.
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
-from src.models.schemas import DomainResult, MetricRow, MetricTable, OperationType, QueryPlan
+from src.models.schemas import DomainResult, MetricRow, MetricTable, OperationType, QueryPlan, TrendRow, TrendTable
 from src.services.metric_report import MetricReportInput
 
 RAW_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
@@ -24,6 +25,7 @@ ROAS_QUANTUM = Decimal("0.01")
 
 _Rows = list[tuple[str, dict[str, Decimal]]]
 _TABLE_OPERATIONS = frozenset({OperationType.QUERY_METRIC, OperationType.RANK_METRIC, OperationType.FILTER_METRIC})
+_TREND_OPERATIONS = frozenset({OperationType.TREND_ANALYSIS})
 
 
 class MetricEvidenceError(ValueError):
@@ -109,13 +111,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
             key, or a negative ad_spend.
     """
     loaded = _load(plan, domain_results, frozenset({OperationType.QUERY_METRIC}))
-    total_value = None
-    if loaded.scope == "total" and loaded.campaigns:
-        if loaded.metric in RAW_METRICS:
-            total_value = loaded.total_of(loaded.metric)
-        else:
-            numerator, denominator = loaded.inputs
-            total_value = _ratio(loaded.total_of(numerator), loaded.total_of(denominator))
+    total_value = loaded.total() if loaded.scope == "total" else None
 
     return MetricReportInput(
         metric=loaded.metric,
@@ -155,13 +151,10 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
     loaded = _load(plan, domain_results, _TABLE_OPERATIONS)
     rows = []
     for campaign_id in sorted(loaded.campaigns):
-        if loaded.metric in RAW_METRICS:
-            value = loaded.value_of(loaded.metric, campaign_id)
-        else:
-            numerator, denominator = loaded.inputs
-            value = _ratio(loaded.value_of(numerator, campaign_id), loaded.value_of(denominator, campaign_id))
         name, channel = loaded.labels.get(campaign_id, (None, None))
-        rows.append(MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=value))
+        rows.append(
+            MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=loaded.metric_value(campaign_id))
+        )
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
     return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows)
 
@@ -264,6 +257,79 @@ def build_filter_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
     return table.model_copy(update={"rows": rows})
 
 
+def build_trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> TrendTable:
+    """Build one metric per campaign × period for a trend_analysis plan, plus a total per period.
+
+    Each period is computed on its own queries with exactly the build_metric_table
+    rules (_load): rows checked, Marketing left join Sales on period × campaign_id,
+    Marketing campaign without Sales row → 0 revenue, ROAS rounded per campaign.
+
+    Args:
+        plan: Approved plan whose last operation is trend_analysis with args
+            {"metric", "periods"}; periods ascending, one per query period.
+        domain_results: Exactly one result per plan query (every domain × period).
+
+    Returns:
+        TrendTable with rows sorted by campaign_id over every campaign seen in any
+        period. `values[i]` is None when the campaign has no base row in
+        `periods[i]` (or ROAS with zero spend). `totals[i]` is the metric over that
+        period's campaigns (ROAS = Σ revenue / Σ spend), None for an empty period.
+        Example: periods=["2026-08", "2026-09", "2026-10"],
+        rows=[TrendRow(campaign_id="fb_1", values=[Decimal("100"), None, Decimal("90")])],
+        totals=[Decimal("100"), None, Decimal("90")].
+
+    Raises:
+        MetricEvidenceError: The plan is not trend_analysis, periods do not match
+            the queries, results do not match the plan, or any case of _load.
+    """
+    operation = plan.operations[-1]
+    if operation.op != OperationType.TREND_ANALYSIS:
+        raise MetricEvidenceError("trend_analysis_operation_required")
+    periods = operation.args.get("periods")
+    query_periods = {query.period for query in plan.queries}
+    if (
+        not isinstance(periods, list)
+        or len(set(periods)) != len(periods)
+        or set(periods) != query_periods
+        or periods != sorted(periods)
+    ):
+        raise MetricEvidenceError("invalid_trend_args")
+    results = {result.query_id: result for result in domain_results}
+    if len(results) != len(domain_results) or set(results) != {query.query_id for query in plan.queries}:
+        raise MetricEvidenceError("domain_results_mismatch")
+
+    loaded_by_period = []
+    for period in periods:
+        queries = [query for query in plan.queries if query.period == period]
+        period_plan = plan.model_copy(update={"queries": queries})
+        loaded_by_period.append(_load(period_plan, [results[query.query_id] for query in queries], _TREND_OPERATIONS))
+
+    labels: dict[str, tuple[str | None, str | None]] = {}
+    for loaded in loaded_by_period:  # kỳ sau ghi đè kỳ trước: tên / kênh mới nhất
+        labels.update({campaign_id: label for campaign_id, label in loaded.labels.items() if any(label)})
+    campaigns = sorted(set().union(*(loaded.campaigns for loaded in loaded_by_period)))
+    rows = [
+        TrendRow(
+            campaign_id=campaign_id,
+            campaign_name=labels.get(campaign_id, (None, None))[0],
+            channel=labels.get(campaign_id, (None, None))[1],
+            values=[
+                loaded.metric_value(campaign_id) if campaign_id in loaded.campaigns else None
+                for loaded in loaded_by_period
+            ],
+        )
+        for campaign_id in campaigns
+    ]
+    metric = loaded_by_period[0].metric
+    return TrendTable(
+        metric=metric,
+        unit="ratio" if metric in RATIO_METRICS else "VND",
+        periods=periods,
+        rows=rows,
+        totals=[loaded.total() for loaded in loaded_by_period],
+    )
+
+
 def _ratio(numerator: Decimal, denominator: Decimal) -> Decimal | None:
     """Return a rounded ROAS, or None when spend is zero."""
     if denominator == 0:
@@ -294,6 +360,22 @@ class _Loaded:
         """Sum one column over the base campaigns."""
         return sum((self.value_of(name, campaign_id) for campaign_id in self.campaigns), Decimal(0))
 
+    def metric_value(self, campaign_id: str) -> Decimal | None:
+        """Return the metric of one base campaign: its raw value, or its rounded ROAS (None when spend is 0)."""
+        if self.metric in RAW_METRICS:
+            return self.value_of(self.metric, campaign_id)
+        numerator, denominator = self.inputs
+        return _ratio(self.value_of(numerator, campaign_id), self.value_of(denominator, campaign_id))
+
+    def total(self) -> Decimal | None:
+        """Return the metric over all base campaigns (ROAS = Σ revenue / Σ spend); None when there is none."""
+        if not self.campaigns:
+            return None
+        if self.metric in RAW_METRICS:
+            return self.total_of(self.metric)
+        numerator, denominator = self.inputs
+        return _ratio(self.total_of(numerator), self.total_of(denominator))
+
 
 def _labels(result: DomainResult) -> dict[str, tuple[str | None, str | None]]:
     """Read optional campaign_name / channel per campaign from a Marketing result."""
@@ -316,7 +398,7 @@ def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: f
         raise MetricEvidenceError(
             "query_metric_operation_required" if operations == {OperationType.QUERY_METRIC} else "metric_operation_required"
         )
-    # rank_metric / filter_metric luôn theo từng campaign, không có scope trong args.
+    # rank / filter / trend luôn theo từng campaign, không có scope trong args.
     metric, scope = operation.args.get("metric"), operation.args.get("scope", "campaign")
     if metric not in RAW_METRICS | RATIO_METRICS:
         raise MetricEvidenceError("unsupported_metric")

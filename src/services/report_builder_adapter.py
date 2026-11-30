@@ -13,6 +13,7 @@ from src.models.schemas import (
     QueryPlan,
     ReportChecks,
     SourceRef,
+    TrendTable,
 )
 from src.services.filter_report import render_filter_summary
 from src.services.metric_evidence import (
@@ -21,12 +22,14 @@ from src.services.metric_evidence import (
     build_metric_evidence,
     build_metric_table,
     build_rank_table,
+    build_trend_table,
     filter_threshold,
 )
 from src.services.metric_report import render_metric_summary
 from src.services.rank_report import render_rank_summary
 from src.services.report_builder import RawReportBuilder, ReportBuilder
 from src.services.report_generator import InvalidEvidenceError, build_draft
+from src.services.trend_report import render_trend_summary
 
 BuildEvidence = Callable[[QueryPlan, Sequence[DomainResult]], EvidenceBundle]
 
@@ -48,7 +51,7 @@ class ReportBuilderAdapter(ReportBuilder):
     def build(self, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
         """Build a draft report from executed domain results.
 
-        A query_metric, rank_metric or filter_metric plan is rendered directly from deterministic
+        A query / rank / filter metric or trend_analysis plan is rendered directly from deterministic
         metric evidence without the UC03 generator. Other plans go to the fallback
         builder or to UC03 reconciliation as before.
 
@@ -69,6 +72,8 @@ class ReportBuilderAdapter(ReportBuilder):
             return self._build_rank_draft(plan, domain_results)
         if last_op == OperationType.FILTER_METRIC:
             return self._build_filter_draft(plan, domain_results)
+        if last_op == OperationType.TREND_ANALYSIS:
+            return self._build_trend_draft(plan, domain_results)
         if self._fallback is not None and (
             set(plan.domains) != {Domain.MARKETING, Domain.SALES}
             or not any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
@@ -85,7 +90,8 @@ class ReportBuilderAdapter(ReportBuilder):
             metric_table = build_metric_table(plan, domain_results)
         except MetricEvidenceError as exc:
             raise InvalidEvidenceError(str(exc)) from exc
-        return _deterministic_draft(plan, domain_results, render_metric_summary(metric_evidence), metric_table)
+        summary = render_metric_summary(metric_evidence)
+        return _deterministic_draft(plan, domain_results, summary, metric_table=metric_table)
 
     @staticmethod
     def _build_rank_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
@@ -96,7 +102,7 @@ class ReportBuilderAdapter(ReportBuilder):
             raise InvalidEvidenceError(str(exc)) from exc
         args = plan.operations[-1].args
         summary = render_rank_summary(ranked, limit=args["limit"], direction=args["direction"])
-        return _deterministic_draft(plan, domain_results, summary, ranked)
+        return _deterministic_draft(plan, domain_results, summary, metric_table=ranked)
 
     @staticmethod
     def _build_filter_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
@@ -107,7 +113,16 @@ class ReportBuilderAdapter(ReportBuilder):
         except MetricEvidenceError as exc:
             raise InvalidEvidenceError(str(exc)) from exc
         summary = render_filter_summary(filtered, operator=operator, threshold=threshold)
-        return _deterministic_draft(plan, domain_results, summary, filtered)
+        return _deterministic_draft(plan, domain_results, summary, metric_table=filtered)
+
+    @staticmethod
+    def _build_trend_draft(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
+        """Render a trend_analysis draft from the campaign × period table."""
+        try:
+            trend = build_trend_table(plan, domain_results)
+        except MetricEvidenceError as exc:
+            raise InvalidEvidenceError(str(exc)) from exc
+        return _deterministic_draft(plan, domain_results, render_trend_summary(trend), trend_table=trend)
 
     def sources(self, plan: QueryPlan) -> list[SourceRef]:
         """List the source references for a query plan.
@@ -122,7 +137,12 @@ class ReportBuilderAdapter(ReportBuilder):
 
 
 def _deterministic_draft(
-    plan: QueryPlan, domain_results: Sequence[DomainResult], summary: str, table: MetricTable
+    plan: QueryPlan,
+    domain_results: Sequence[DomainResult],
+    summary: str,
+    *,
+    metric_table: MetricTable | None = None,
+    trend_table: TrendTable | None = None,
 ) -> DraftReport:
     """Wrap a deterministic summary and its table in a Gate 2 draft (Number check passes by construction)."""
     return DraftReport(
@@ -132,7 +152,8 @@ def _deterministic_draft(
             plan_revision=plan.revision,
             domain_results=list(domain_results),
             rows=[],
-            metric_table=table,
+            metric_table=metric_table,
+            trend_table=trend_table,
             checks=ReportChecks(grain="pass", number="pass"),
         ),
     )

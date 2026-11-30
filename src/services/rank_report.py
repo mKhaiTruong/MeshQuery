@@ -9,7 +9,7 @@ so the only valid edit is the exact rendered text.
 
 from typing import Literal
 
-from src.models.schemas import MetricRow, MetricTable
+from src.models.schemas import MetricRow, MetricTable, TrendRow
 from src.services.metric_report import METRIC_LABELS
 from src.services.report_grounding import GroundingResult
 
@@ -18,7 +18,7 @@ _DIRECTION_LABELS = {"desc": "cao nhất", "asc": "thấp nhất"}
 UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
 
 
-def campaign_label(row: MetricRow) -> str:
+def campaign_label(row: MetricRow | TrendRow) -> str:
     """Return the campaign label: name with id when Marketing gave a name, otherwise the id."""
     return f"{row.campaign_name} ({row.campaign_id})" if row.campaign_name else row.campaign_id
 

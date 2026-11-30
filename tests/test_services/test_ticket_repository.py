@@ -90,15 +90,16 @@ async def test_record_round_trips_through_json(build):
     assert restored == record
 
 
-async def test_old_record_without_metric_table_still_loads():
-    """Kiểm tra ticket lưu trước khi có MetricTable (thiếu key `metric_table`) vẫn đọc được, field = None."""
+async def test_old_record_without_metric_or_trend_table_still_loads():
+    """Kiểm tra ticket lưu trước khi có MetricTable / TrendTable (thiếu 2 key) vẫn đọc được, 2 field = None."""
     data = record_to_json(await _published_record())
-    del data["published_report"]["metric_table"]
-    del data["draft_report"]["evidence"]["metric_table"]
+    for key in ("metric_table", "trend_table"):
+        del data["published_report"][key]
+        del data["draft_report"]["evidence"][key]
 
     record = record_from_json(data)
-    assert record.published_report.metric_table is None
-    assert record.draft_report.evidence.metric_table is None
+    assert (record.published_report.metric_table, record.published_report.trend_table) == (None, None)
+    assert (record.draft_report.evidence.metric_table, record.draft_report.evidence.trend_table) == (None, None)
 
 
 async def test_round_trip_keeps_date_bindings_and_decimal_rows():

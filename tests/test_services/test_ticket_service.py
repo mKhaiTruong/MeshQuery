@@ -863,6 +863,113 @@ async def test_filter_metric_runtime_end_to_end_with_real_registry(question, ana
     assert record.published_report.metric_table == table
 
 
+class PeriodConnector:
+    """Connector giả trả dữ liệu theo (domain, tháng của period_start): mỗi kỳ trend 1 kết quả riêng."""
+
+    MKT_COLUMNS = ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"]
+    SALES_COLUMNS = ["period", "campaign_id", "reconciled_revenue"]
+
+    def __init__(self, marketing, sales):
+        # marketing: {period: [(campaign_id, name, spend)]}; sales: {period: [(campaign_id, revenue)]}
+        self.marketing, self.sales = marketing, sales
+        self.calls = []
+
+    def run_query(self, domain, sql, params=None, max_rows=None):
+        period = str((params or {})["period_start"])[:7]
+        self.calls.append((domain, period))
+        if domain == "marketing":
+            rows = [
+                {"period": period, "campaign_id": campaign_id, "campaign_name": name, "channel": "facebook",
+                 "ad_spend": spend, "attributed_revenue": 0}
+                for campaign_id, name, spend in self.marketing.get(period, [])
+            ]
+            return QueryResult("marketing", self.MKT_COLUMNS, rows, len(rows), 1.0)
+        rows = [
+            {"period": period, "campaign_id": campaign_id, "reconciled_revenue": revenue}
+            for campaign_id, revenue in self.sales.get(period, [])
+        ]
+        return QueryResult("sales", self.SALES_COLUMNS, rows, len(rows), 1.0)
+
+
+TREND_CONNECTOR_DATA = (
+    # fb_1 chạy 08, 09; gg_1 chạy 09, 10. Sales thiếu gg_1 tháng 9 → doanh thu đối soát 0.
+    {"2026-08": [("fb_1", "FB A", 100)], "2026-09": [("fb_1", "FB A", 120), ("gg_1", "GG B", 80)],
+     "2026-10": [("gg_1", "GG B", 90)]},
+    {"2026-08": [("fb_1", 250)], "2026-09": [("fb_1", 240)], "2026-10": [("gg_1", 45)]},
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "analysis", "summary"),
+    [
+        (
+            "Cho tôi chuỗi chi phí quảng cáo từ tháng 8 đến tháng 10/2026.",
+            {"status": "ready", "intent": "trend_analysis", "metrics": ["ad_spend"], "domains": ["marketing"]},
+            "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
+            "- Tổng: 100 → 200 → 90 VND\n"
+            "- FB A (fb_1): 100 → 120 → – VND\n"
+            "- GG B (gg_1): – → 80 → 90 VND",
+        ),
+        (
+            "Cho tôi chuỗi Reconciled ROAS từ tháng 8 đến tháng 10/2026.",
+            {"status": "ready", "intent": "trend_analysis", "metrics": ["reconciled_roas"], "domains": ["marketing", "sales"]},
+            # 09: fb_1 240 / 120 = 2.00, gg_1 không có Sales → 0.00, tổng 240 / 200 = 1.20; 10: gg_1 45 / 90 = 0.50.
+            "Reconciled ROAS các kỳ 2026-08 → 2026-09 → 2026-10:\n"
+            "- Tổng: 2.50 → 1.20 → 0.50 lần\n"
+            "- FB A (fb_1): 2.50 → 2.00 → – lần\n"
+            "- GG B (gg_1): – → 0.00 → 0.50 lần",
+        ),
+    ],
+    ids=["ad_spend_3_months", "reconciled_roas_3_months"],
+)
+async def test_trend_analysis_runtime_end_to_end_with_real_registry(question, analysis, summary):
+    """Kiểm tra trend_analysis bật runtime: Planner + registry thật → plan 1 query / domain / kỳ → Gate 1 chạy
+    từng kỳ → draft render tất định → Gate 2 chặn lời sửa lệch số (422) → approve lời đúng → published kèm trend_table."""
+    from src.services.metric_evidence import build_trend_table
+    from src.services.ticket_service import LlmPlanner
+    from src.services.trend_report import render_trend_summary
+
+    service = TicketService(
+        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)), report_reviser=FakeReviser(), now=_clock(),
+    )
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    periods = ["2026-08", "2026-09", "2026-10"]
+    assert plan.operations[-1].op == "trend_analysis"
+    assert plan.operations[-1].args == {"metric": analysis["metrics"][0], "periods": periods}
+    assert sorted((query.domain, query.period) for query in plan.queries) == sorted(
+        (domain, period) for domain in analysis["domains"] for period in periods
+    )
+
+    # Gate 1: mỗi domain × kỳ chạy 1 query riêng
+    connector = PeriodConnector(*TREND_CONNECTOR_DATA)
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, connector)
+    assert record.ticket.status == "awaiting_report_review"
+    assert len(connector.calls) == len(plan.queries)
+    draft = record.draft_report
+    table = build_trend_table(plan, draft.evidence.domain_results)
+    assert draft.summary_text == render_trend_summary(table)
+    assert draft.summary_text == summary
+    assert draft.evidence.trend_table == table
+    assert draft.evidence.metric_table is None
+    assert draft.evidence.checks.number == "pass"
+
+    # Gate 2: điền số vào chỗ "–" → 422, ticket giữ nguyên
+    wrong = summary.replace("→ – VND", "→ 0 VND").replace("→ – lần", "→ 0.00 lần")
+    with pytest.raises(InvalidTicketRequestError, match="does not match"):
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
+    assert service.get(ticket_id, ANA).ticket.status == "awaiting_report_review"
+
+    # Gate 2: đúng lời render → publish, trend_table copy sang report
+    record = await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=summary), ANA)
+    assert record.ticket.status == "published"
+    assert record.published_report.summary_text == summary
+    assert record.published_report.trend_table == table
+    assert record.published_report.metric_table is None
+
+
 # ----- revise -----
 
 REVISE = PlanDecision(action="revise", revision=1, feedback="Chỉ lấy kênh tiktok")

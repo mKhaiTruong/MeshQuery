@@ -230,6 +230,9 @@ def build_query_plan(
         operation_args = {"metric": metrics[0], "scope": analysis.metric_scope or "campaign"}
     elif analysis.intent == PlannerIntent.RANK_METRIC:
         operation_args = {"metric": metrics[0], "limit": analysis.ranking.limit, "direction": analysis.ranking.direction}
+    elif analysis.intent == PlannerIntent.TREND_ANALYSIS:
+        # periods theo thứ tự thời gian tăng dần (trend_windows), cùng nhãn với query.period.
+        operation_args = {"metric": metrics[0], "periods": periods}
     elif analysis.intent == PlannerIntent.FILTER_METRIC:
         threshold = analysis.threshold
         # value là chuỗi Decimal (format "f", không mũ) để args JSON không mất chữ số.

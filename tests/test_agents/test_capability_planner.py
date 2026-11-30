@@ -1,14 +1,19 @@
 import json
+from dataclasses import replace
 from datetime import date
+from types import MappingProxyType
 from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
 
 from eval.run_capability_planner import run_suite
+from src.agents import plan_builder
 from src.agents.capability_parameters import extract_ranking, extract_threshold, trend_windows
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.plan_builder import QueryValidator, build_query_plan
 from src.agents.planner import PlannerAnalysis
+from src.agents.query_registry import PlannerIntent
 from src.services.metric_report import MetricReportInput, render_metric_summary, validate_metric_summary
 
 
@@ -17,8 +22,13 @@ async def test_independent_capability_benchmark():
     assert report["summary"] == dict.fromkeys(("classifier_ok", "planner_ok", "handoff_ok"), 17), report["cases"]
 
 
-def test_pending_never_requests_sql_validation():
-    # Cần 1 intent còn integration_pending; khi bật runtime trend_analysis thì đổi sang intent khác còn pending (vd filter).
+def test_pending_never_requests_sql_validation(monkeypatch):
+    # Mọi intent đều đã chạy runtime → giả lập 1 capability còn integration_pending (runtime_domains rỗng),
+    # để luồng proposal (capability mới sau này) vẫn được kiểm: không bind / validate SQL.
+    pending = replace(CAPABILITY_REGISTRY[PlannerIntent.TREND_ANALYSIS], runtime_domains=frozenset())
+    monkeypatch.setattr(
+        plan_builder, "CAPABILITY_REGISTRY", MappingProxyType({**CAPABILITY_REGISTRY, PlannerIntent.TREND_ANALYSIS: pending})
+    )
     validator = Mock(spec=QueryValidator)
     selector = Mock()
     analysis = PlannerAnalysis.model_validate_json(json.dumps({
