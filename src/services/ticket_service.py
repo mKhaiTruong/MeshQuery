@@ -156,6 +156,10 @@ class Viewer(Protocol):
     def domains(self) -> frozenset[str]: ...
 
 
+def _knowledge_scope(viewer: Viewer) -> RetrievalScope | None:
+    return RetrievalScope.from_permissions(viewer.role, getattr(viewer, "knowledge_domains", frozenset()))
+
+
 class Planner(Protocol):
     """Chạy Planner + build plan cho 1 ticket (test thay bằng planner giả trả `PlanBuildResult`)."""
 
@@ -511,7 +515,7 @@ class TicketService:
         """
         built = await self._planner.plan(
             PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
-            knowledge_scope=RetrievalScope.from_permissions(viewer.role, viewer.domains),
+            knowledge_scope=_knowledge_scope(viewer),
         )
         now = self._now()
         ticket = Ticket(
@@ -552,7 +556,7 @@ class TicketService:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
             built = await self._planner.plan(
                 PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
-                knowledge_scope=RetrievalScope.from_permissions(viewer.role, viewer.domains),
+                knowledge_scope=_knowledge_scope(viewer),
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
