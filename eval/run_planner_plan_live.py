@@ -6,15 +6,18 @@ import json
 import sys
 from collections.abc import Mapping
 from contextlib import ExitStack
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
+from langsmith import tracing_context
 from pydantic import ValidationError
 
 # Support both python -m eval.run_planner_plan_live and direct script execution.
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope  # noqa: E402
 from src.agents.plan_builder import PlanBuildError, QueryValidator, build_query_plan  # noqa: E402
 from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket  # noqa: E402
 from src.agents.query_registry import Domain  # noqa: E402
@@ -36,7 +39,8 @@ class FakeQueryValidator(QueryValidator):
 
 
 async def run_case(
-    ticket: PlannerTicket, *, validator_mode: str = "fake", max_rows_scanned: int = DEFAULT_MAX_ROWS_SCANNED
+    ticket: PlannerTicket, *, validator_mode: str = "fake", max_rows_scanned: int = DEFAULT_MAX_ROWS_SCANNED,
+    knowledge_scope: RetrievalScope | None = None, knowledge_retriever: KnowledgeRetriever | None = None,
 ) -> tuple[dict, int]:
     report = {
         "ticket": ticket.model_dump(mode="json"),
@@ -50,7 +54,11 @@ async def run_case(
     b02 = report["b02"]
     b03 = report["b03"]
     try:
-        run = await analyze_ticket(ticket)
+        with tracing_context(enabled=False):
+            run = await analyze_ticket(
+                ticket, knowledge_scope=knowledge_scope, knowledge_retriever=knowledge_retriever,
+                observe_retrieval=lambda trace: report.update(retrieval=asdict(trace)),
+            )
     except PlannerError as exc:
         b02.update(
             validation="failed" if str(exc) == "invalid_planner_output" else "not_completed",
@@ -134,6 +142,11 @@ async def run_case(
     return report, int(result.status != PlannerStatus.READY)
 
 
+class FailingEvalRetriever:
+    async def retrieve(self, question: str, scope: RetrievalScope) -> tuple:
+        raise RuntimeError("synthetic retrieval failure")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--question", required=True)
@@ -141,6 +154,9 @@ def main() -> int:
     parser.add_argument("--validator", choices=["fake", "postgres"], default="fake")
     parser.add_argument("--max-rows-scanned", type=int, default=DEFAULT_MAX_ROWS_SCANNED)
     parser.add_argument("--output", type=Path, help="Also write the JSON trace to this file.")
+    parser.add_argument("--knowledge-role", choices=("manager", "analyst"), help="Synthetic evaluation scope.")
+    parser.add_argument("--knowledge-domain", choices=tuple(Domain), action="append", default=[])
+    parser.add_argument("--simulate-retrieval-error", action="store_true", help="Inject a failure into the evaluation backend.")
     args = parser.parse_args()
     if args.max_rows_scanned <= 0:
         parser.error("--max-rows-scanned must be positive")
@@ -148,9 +164,16 @@ def main() -> int:
         ticket = PlannerTicket(question=args.question, period_hint=args.period_hint)
     except ValidationError as exc:
         parser.error(str(exc))
-    report, exit_code = asyncio.run(
-        run_case(ticket, validator_mode=args.validator, max_rows_scanned=args.max_rows_scanned)
+    if (args.knowledge_domain or args.simulate_retrieval_error) and not args.knowledge_role:
+        parser.error("Knowledge domains and failure simulation require --knowledge-role")
+    scope = (
+        RetrievalScope(args.knowledge_role, frozenset(Domain(item) for item in args.knowledge_domain))
+        if args.knowledge_role else None
     )
+    report, exit_code = asyncio.run(run_case(
+        ticket, validator_mode=args.validator, max_rows_scanned=args.max_rows_scanned, knowledge_scope=scope,
+        knowledge_retriever=FailingEvalRetriever() if args.simulate_retrieval_error else None,
+    ))
     # Keep stdout portable on Windows even when redirected to a legacy code page.
     output = json.dumps(report, indent=2) + "\n"
     if args.output is not None:
