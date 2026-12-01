@@ -150,7 +150,6 @@ async def test_malformed_json_is_retried_with_normalized_error(ticket, ready):
     [
         ({"intent": "fake_intent"}, "enum"),
         ({"metrics": ["fake_metric"]}, "unknown_metric"),
-        ({"domains": ["marketing"]}, "missing_metric_domains"),
         ({"domains": ["finance"]}, "enum"),
         ({"template_id": "fake_template"}, "extra_forbidden"),
         ({"sql": "irrelevant"}, "extra_forbidden"),
@@ -504,6 +503,33 @@ async def test_top_level_channels_do_not_overwrite_filters():
 
     assert run.analysis.status == "ready"
     assert run.analysis.filters.exclude_channels == ["facebook"]
+
+
+async def test_missing_metric_domains_filled_from_registry():
+    # Live 502: the LLM returned domains ["sales"] for reconciled_roas, which needs marketing + sales.
+    output = {
+        "status": "ready",
+        "intent": "filter_metric",
+        "domains": ["sales"],
+        "metrics": ["reconciled_roas"],
+        "filters": {"period_start": "2024-05-01", "period_end": "2024-06-01"},
+        "threshold": {"operator": "lt", "value": "2.5", "unit": "ratio"},
+        "suggestions": [],
+    }
+    question = "Chiến dịch nào có Reconciled ROAS < 2,5 lần tháng 5/2024?"
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output))
+
+    assert (run.analysis.status, run.attempts) == ("ready", 1)
+    assert run.analysis.domains == ["sales", "marketing"]  # LLM order kept, missing domain appended
+    assert (run.analysis.threshold.operator, run.analysis.threshold.value) == ("lt", 2.5)
+
+
+async def test_metric_domains_appended_in_stable_order(ticket, ready):
+    # Two metrics, empty domains: union comes out in Domain declaration order, not set order.
+    run = await analyze_ticket(ticket, llm=provider(ready | {"domains": []}))
+
+    assert (run.analysis.status, run.attempts) == ("ready", 1)
+    assert run.analysis.domains == ["marketing", "sales"]
 
 
 async def test_metric_scope_dropped_for_non_query_intent():
