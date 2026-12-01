@@ -127,7 +127,7 @@ class FakePlanner:
         self.tickets = []
         self.revisions = []  # (feedback, revision plan cũ, revision yêu cầu)
 
-    async def plan(self, ticket, *, revision=1):
+    async def plan(self, ticket, *, revision=1, knowledge_scope=None):
         self.tickets.append(ticket)
         return self._next()
 

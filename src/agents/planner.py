@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from os import getenv
 from time import perf_counter
 from typing import Literal, Self, TypeVar
 
@@ -14,6 +15,14 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from src.agents.agentic_rag.planner_context import (
+    CONTEXT_INSTRUCTIONS,
+    KnowledgeRetriever,
+    RetrievalScope,
+    RetrievalTrace,
+    log_retrieval,
+    retrieve_business_context,
+)
 from src.agents.capability_parameters import (
     RankingParameters,
     ThresholdParameters,
@@ -617,16 +626,31 @@ async def analyze_ticket(
     *,
     llm: Runnable | None = None,
     observe_response: Callable[[object, float], None] | None = None,
+    knowledge_scope: RetrievalScope | None = None,
+    knowledge_retriever: KnowledgeRetriever | None = None,
+    observe_retrieval: Callable[[RetrievalTrace], None] | None = None,
 ) -> PlannerRun:
     """Call the classify provider at most twice and validate its JSON.
 
     The optional observer receives each raw response and provider duration in seconds.
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
-    messages = [
-        SystemMessage(content=_prompt()),
-        HumanMessage(content=ticket.model_dump_json(exclude_none=True)),
-    ]
+    context = None
+    trace = RetrievalTrace("disabled")
+    if getenv("PLANNER_RAG_ENABLED") == "1":
+        context, trace = await retrieve_business_context(ticket.question, knowledge_scope, knowledge_retriever)
+        log_retrieval(trace)
+    if observe_retrieval is not None:
+        observe_retrieval(trace)
+
+    system_prompt = _prompt()
+    ticket_payload = ticket.model_dump_json(exclude_none=True)
+    if context is not None:
+        system_prompt = f"{system_prompt}\n\n{CONTEXT_INSTRUCTIONS}"
+        ticket_payload = json.dumps(
+            {"ticket": json.loads(ticket_payload), **json.loads(context)}, ensure_ascii=False, separators=(",", ":"),
+        )
+    messages = [SystemMessage(content=system_prompt), HumanMessage(content=ticket_payload)]
 
     def decode(content: str) -> PlannerAnalysis:
         return _validate_analysis(PlannerAnalysis.model_validate_json(content), ticket)
