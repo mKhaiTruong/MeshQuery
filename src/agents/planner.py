@@ -177,15 +177,26 @@ def channel_names_pattern(names: set[str]) -> str:
     return r"(?:" + "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name))) + r")(?!\w)"
 
 
-def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
-    """Check both polarities against explicit, bounded channel clauses."""
+def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str]] | None:
+    """Read the include / exclude channel sets stated by explicit, bounded clauses.
+
+    Args:
+        question: Raw Ticket question.
+        extra_names: Additional casefolded channel names to recognize besides the
+            catalog channels, e.g. names the LLM already put in ``channels``.
+
+    Returns:
+        ``(include, exclude)`` as casefolded name sets, e.g. ``(set(), {"tiktok"})``
+        for "không tính TikTok"; both empty when the question has no channel clause.
+        None when the scope is uncertain: hedged wording, a clause without a known
+        channel, "hoặc", two clauses of the same polarity that disagree, or a catalog
+        channel mentioned outside any clause.
+    """
     question = question.casefold()
     if _UNCERTAIN_SCOPE.search(question):
-        return False
-    included_keys = {name.casefold() for name in channels or []}
-    excluded_keys = set(excluded or [])
-    names = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS) | included_keys))
-    expected = {"include": set(), "exclude": set()}
+        return None
+    names = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS) | extra_names))
+    expected: dict[str, set[str]] = {"include": set(), "exclude": set()}
     scopes = list(_CHANNEL_SCOPE.finditer(question))
     for index, scope in enumerate(scopes):
         polarity = "exclude" if scope["exclude"] else "include"
@@ -195,7 +206,7 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
         if first is None:
             # General words such as "cho" also introduce non-channel clauses.
             if polarity == "exclude" or scope["label"] or scope["include"].startswith(("chỉ", "riêng", "only")):
-                return False
+                return None
             continue
         clause_channels = {first[0]}
         position = first.end()
@@ -203,21 +214,26 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
             following = names.match(clause, separator.end())
             if following is None:
                 if clause[separator.end():].strip(" ,.;?!"):
-                    return False
+                    return None
                 break
             clause_channels.add(following[0])
             position = following.end()
         if re.match(r"\s+(?:hoặc|or)\b", clause[position:]):
-            return False
+            return None
         if expected[polarity] and expected[polarity] != clause_channels:
-            return False
+            return None
         expected[polarity] = clause_channels
     mentioned = set(re.findall(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS))}", question))
-    return (
-        expected["include"] == included_keys
-        and expected["exclude"] == excluded_keys
-        and mentioned <= included_keys | excluded_keys
-    )
+    if not mentioned <= expected["include"] | expected["exclude"]:
+        return None
+    return expected["include"], expected["exclude"]
+
+
+def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
+    """Check both polarities against explicit, bounded channel clauses."""
+    included_keys = {name.casefold() for name in channels or []}
+    scope = _read_channel_scope(question, frozenset(included_keys))
+    return scope is not None and scope == (included_keys, set(excluded or []))
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
@@ -502,6 +518,12 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
     excluded = normalize_channels(filters.exclude_channels)
+    if channels is None and excluded is None:
+        # The LLM may drop an explicit channel clause ("không tính TikTok"); recover it
+        # only when the question states it unambiguously, otherwise the scope check asks.
+        if scope := _read_channel_scope(ticket.question):
+            channels = normalize_channels(sorted(scope[0]))
+            excluded = normalize_channels(sorted(scope[1]))
     for channel in [*(channels or []), *(excluded or [])]:
         if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
             raise ValueError("unmentioned_channel")
@@ -612,6 +634,48 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     )
 
 
+_FILTER_FIELDS = ("channels", "exclude_channels")
+
+
+def _relocate_misplaced_fields(content: str) -> str:
+    """Move fields the LLM put at the wrong level before strict schema parsing.
+
+    The model often understands the request but places channel filters next to
+    ``threshold`` instead of inside ``filters``, or adds ``metric_scope`` to a
+    non-query intent. Both are rejected by the strict schema (``extra_forbidden`` /
+    ``metric_scope_requires_query_metric``) and surfaced as a 502. Output that is
+    not a JSON object is returned unchanged so the normal validation error applies.
+
+    Args:
+        content: Raw JSON text returned by the LLM.
+
+    Returns:
+        JSON text with top-level ``channels`` / ``exclude_channels`` moved into
+        ``filters`` (a non-null value already in ``filters`` wins) and
+        ``metric_scope`` dropped when ``intent`` is not ``query_metric``.
+    """
+    try:
+        data = json.loads(content)
+    except (TypeError, ValueError):
+        return content
+    if not isinstance(data, dict):
+        return content
+    misplaced = {name: data.pop(name) for name in _FILTER_FIELDS if name in data}
+    if misplaced:
+        filters = data.get("filters")
+        if filters is None:
+            filters = data["filters"] = {}
+        if isinstance(filters, dict):
+            for name, value in misplaced.items():
+                if filters.get(name) is None:
+                    filters[name] = value
+        else:
+            data.update(misplaced)  # unexpected filters shape: keep the original error
+    if "metric_scope" in data and data.get("intent") != PlannerIntent.QUERY_METRIC:
+        del data["metric_scope"]
+    return json.dumps(data, ensure_ascii=False)
+
+
 async def analyze_ticket(
     ticket: PlannerTicket,
     *,
@@ -629,7 +693,7 @@ async def analyze_ticket(
     ]
 
     def decode(content: str) -> PlannerAnalysis:
-        return _validate_analysis(PlannerAnalysis.model_validate_json(content), ticket)
+        return _validate_analysis(PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content)), ticket)
 
     analysis, attempts, errors = await _run_classifier(messages, llm, decode, observe_response=observe_response)
     return PlannerRun(analysis, attempts, errors)
