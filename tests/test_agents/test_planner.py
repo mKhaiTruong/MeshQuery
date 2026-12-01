@@ -48,6 +48,35 @@ async def test_valid_json_hands_analysis_to_selector(ticket, ready, monkeypatch)
     factory.return_value.bind.assert_called_once_with(response_format={"type": "json_object"})
 
 
+async def test_english_named_month_uses_ticket_dates_and_checks_hint(ready):
+    ticket = PlannerTicket(question="Which campaigns have high Reported ROAS but low Reconciled ROAS in December 2027?")
+    run = await analyze_ticket(ticket, llm=provider(ready))
+    assert run.analysis.status == "ready"
+    filters = run.analysis.model_dump(mode="json")["filters"]
+    assert (filters["period_start"], filters["period_end"]) == ("2027-12-01", "2028-01-01")
+
+    conflicting = ticket.model_copy(update={"period_hint": "2027-11"})
+    run = await analyze_ticket(conflicting, llm=provider(ready))
+    assert run.analysis.status == "needs_clarification"
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Compare Reported ROAS for target January 2026 and base March 2026.", "2026-03-01"),
+        ("Compare Reported ROAS for January 2026 and March.", None),
+    ],
+)
+async def test_english_named_month_comparison_requires_two_grounded_periods(question, expected, ready):
+    ready.update(intent="compare_period", domains=["marketing"], metrics=["reported_roas"])
+    ready["filters"].update(compare_start="2026-03-01", compare_end="2026-04-01")
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+    assert run.analysis.status == ("ready" if expected else "needs_clarification")
+    filters = run.analysis.model_dump(mode="json")["filters"]
+    assert filters["period_start"] == "2026-01-01"
+    assert filters["compare_start"] == expected
+
+
 @pytest.mark.parametrize(
     ("phrase", "included", "excluded", "status", "expected"),
     [

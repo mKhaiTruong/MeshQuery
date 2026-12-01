@@ -46,11 +46,18 @@ from src.services.llm import get_llm, llm_budget
 
 Grain = Literal["week", "month"]
 Period = tuple[date, date]
+_ENGLISH_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        "january february march april may june july august september october november december".split(), start=1,
+    )
+}
 _DATE_TOKEN = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
 _PERIOD_TOKEN = re.compile(
     rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:đến|tới|to|[-–—])\s*{_DATE_TOKEN}\b)"
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
+    rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
     re.IGNORECASE,
@@ -360,6 +367,10 @@ def _ticket_periods(
             periods.append(window)
         elif match["iso_year"]:
             window = _iso_window(match["iso_year"], match["iso_period"])
+            periods.append(window)
+        elif match["english_month"]:
+            month = _ENGLISH_MONTHS[match["english_month"].casefold()]
+            window = _calendar_window(int(match["english_year"]), "tháng", month)
             periods.append(window)
         else:
             kind, number = match["kind"].casefold(), int(match["number"])
