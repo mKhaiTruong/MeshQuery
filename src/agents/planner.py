@@ -72,6 +72,10 @@ _CHANNEL_SCOPE = re.compile(
 _SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
+# After a real channel, a non-channel item is an unknown channel only when it is joined by "và"
+# ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
+_JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
+_CHANNEL_LABEL = re.compile(r"(?:các\s+)?(?:kênh|channels?)\b")
 _ROAS_GAP_LABEL = re.compile(r"(?:(?:phân\s+tích|đối\s+soát|kiểm\s+tra)\s+)?roas\s+gap", re.IGNORECASE)
 _QUERY_METRIC_LABELS = {
     "ad_spend": r"ad[_ ]spend|chi phí quảng cáo|chi tiêu quảng cáo",
@@ -189,8 +193,11 @@ def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()
         ``(include, exclude)`` as casefolded name sets, e.g. ``(set(), {"tiktok"})``
         for "không tính TikTok"; both empty when the question has no channel clause.
         None when the scope is uncertain: hedged wording, a clause without a known
-        channel, "hoặc", two clauses of the same polarity that disagree, or a catalog
-        channel mentioned outside any clause.
+        channel, an unknown name joined to a channel by "và" or labelled "kênh",
+        "hoặc", two clauses of the same polarity that disagree, or a catalog channel
+        mentioned outside any clause. A bare "trừ" without a channel ("trừ đơn hoàn
+        hủy") is not a channel clause, and other text after a channel ends the list
+        ("chỉ TikTok, ngưỡng 65%").
     """
     question = question.casefold()
     if _UNCERTAIN_SCOPE.search(question):
@@ -204,7 +211,10 @@ def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()
         clause = question[scope.end():end]
         first = names.match(clause)
         if first is None:
-            # General words such as "cho" also introduce non-channel clauses.
+            # General words such as "cho" also introduce non-channel clauses, and so does a
+            # bare "trừ" used as arithmetic ("doanh thu đã trừ đơn hoàn hủy").
+            if scope["exclude"] == "trừ" and not scope["label"]:
+                continue
             if polarity == "exclude" or scope["label"] or scope["include"].startswith(("chỉ", "riêng", "only")):
                 return None
             continue
@@ -213,7 +223,8 @@ def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()
         while separator := _CHANNEL_LIST_SEPARATOR.match(clause, position):
             following = names.match(clause, separator.end())
             if following is None:
-                if clause[separator.end():].strip(" ,.;?!"):
+                # An unknown channel joined by "và" or labelled "kênh" is uncertain; other text ends the list.
+                if _JOINED_BY_AND.search(separator[0]) or _CHANNEL_LABEL.match(clause, separator.end()):
                     return None
                 break
             clause_channels.add(following[0])
