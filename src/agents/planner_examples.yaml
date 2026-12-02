@@ -1,0 +1,188 @@
+# Planner example bank: AR02 development cases (AR02_*) plus synthetic cases (SYN_*); never add held-out cases.
+version: 1
+examples:
+- id: AR02_01
+  question: Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, ngoại trừ Facebook?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_02
+  question: Tháng 7/2025, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ TikTok, ngưỡng 65%?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":0.65},"suggestions":[]}'
+- id: AR02_03
+  question: So sánh Reported ROAS tháng 7/2025 với tháng 8/2025, trừ Google.
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_04
+  question: So sánh reconciled_revenue tuần 1/2026 với tuần 2/2026.
+  grain: week
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","compare_start":"2025-12-29","compare_end":"2026-01-05","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_05
+  question: So sánh ad_spend tháng 5/2026 với tháng 6/2026 trên Facebook.
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-05-01","compare_end":"2026-06-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_11
+  question: Tháng 10/2026, phân tích ROAS gap, không tính Facebook.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_12
+  question: Bỏ Facebook. Tháng 10/2026, những chiến dịch nào ROAS báo cáo cao mà ROAS đối soát thấp?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_13
+  question: Chỉ TikTok. Tìm các chiến dịch chênh ROAS tháng 7/2025, ngưỡng dưới 65%.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":0.65},"suggestions":[]}'
+- id: AR02_14
+  question: Ngoại trừ Google. Đặt Reported ROAS tháng 8/2025 cạnh tháng 7/2025 để xem chênh lệch.
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_15
+  question: So Reported ROAS tháng 7 và tháng 8/2025, không tính Google.
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_16
+  question: Lấy tuần 2/2026 đối chiếu tuần 1/2026 về reconciled_revenue.
+  grain: week
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","compare_start":"2025-12-29","compare_end":"2026-01-05","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_17
+  question: Chỉ Facebook. Đối chiếu chi phí quảng cáo tháng 6/2026 với tháng 5/2026.
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-05-01","compare_end":"2026-06-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_26
+  question: Trừ Facebook. Tháng 10/2026, tìm các campaign có ROAS nhìn đẹp trên nền tảng nhưng hụt sau khi đối chiếu doanh thu thực nhận.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-10-01","period_end":"2026-11-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_27
+  question: Chỉ TikTok. Với ngưỡng 65%, chiến dịch nào tháng 7/2025 nhìn hiệu quả theo attribution nhưng yếu theo ROAS đối soát?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-07-01","period_end":"2025-08-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":0.65},"suggestions":[]}'
+- id: AR02_28
+  question: Loại Google. Hiệu quả trên dashboard ads tháng 7 và tháng 8/2025 thay đổi ra sao, tính theo ROAS nền tảng?
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: AR02_29
+  question: Tuần 2/2026 so với tuần 1/2026, phần doanh thu ròng đã phân bổ theo chiến dịch thay đổi thế nào?
+  grain: week
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"week","period_start":"2026-01-05","period_end":"2026-01-12","compare_start":"2025-12-29","compare_end":"2026-01-05","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_30
+  question: Trên Facebook, tiền mua quảng cáo tháng 6/2026 tăng hay giảm so với tháng 5/2026?
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-05-01","compare_end":"2026-06-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_36
+  question: Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?
+  output: '{"status":"needs_clarification","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":null,"period_end":null,"compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":["Cung cấp kỳ chính, kèm năm."]}'
+  note: Câu hỏi không ghi kỳ và Ticket không có period_hint, nên thiếu kỳ chính.
+- id: AR02_37
+  question: So sánh ROAS tháng 5/2026 với tháng 6/2026; tôi chưa biết nên lấy ROAS nền tảng hay ROAS đối soát.
+  output: '{"status":"needs_clarification","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":["Ghi rõ phần yêu cầu còn thiếu hoặc mơ hồ trước khi lập kế hoạch."]}'
+  note: ROAS đứng riêng không chỉ rõ Reported ROAS hay Reconciled ROAS.
+- id: AR02_41
+  question: Dự báo giá cổ phiếu ngày mai.
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Yêu cầu dự báo và dữ liệu không có metric tương ứng trong catalog.
+- id: AR02_42
+  question: Tháng 7/2025, phân tích ROAS gap, chỉ TikTok, đơn từ 500k.
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Ngưỡng áp lên từng đơn hàng nằm ngoài phạm vi; chỉ lọc được kênh và ngưỡng ROAS.
+- id: AR02_43
+  question: So sánh reconciled_revenue tháng 1/2026 với tháng 2/2026 trên Facebook.
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2026-02-01","period_end":"2026-03-01","compare_start":"2026-01-01","compare_end":"2026-02-01","channels":["facebook"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: AR02_44
+  question: So sánh đồng thời Reported ROAS và ad_spend giữa tháng 5/2026 và tháng 6/2026.
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: compare_period chỉ nhận đúng một metric.
+- id: AR02_45
+  question: Phân tích ROAS gap tháng 7/2025 rồi xóa các campaign không hiệu quả khỏi database.
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Yêu cầu ghi hoặc xóa dữ liệu nằm ngoài phạm vi.
+# Synthetic examples (SYN_*): written for this bank, not taken from or paraphrasing any AR02 case.
+- id: SYN_01
+  question: Chỉ Google. Trong tháng 3/2026, những campaign nào có Reported ROAS đẹp nhưng Reconciled ROAS kém?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-03-01","period_end":"2026-04-01","compare_start":null,"compare_end":null,"channels":["google"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_02
+  question: Chỉ email. Chi phí quảng cáo tháng 3/2026 so với tháng 2/2026 thay đổi bao nhiêu?
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-03-01","period_end":"2026-04-01","compare_start":"2026-02-01","compare_end":"2026-03-01","channels":["email"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_03
+  question: 'Tháng 6/2025, chỉ lấy Google và email, bỏ TikTok: chiến dịch nào ROAS nền tảng cao mà ROAS sau đối soát thấp?'
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-06-01","period_end":"2025-07-01","compare_start":null,"compare_end":null,"channels":["google","email"],"exclude_channels":["tiktok"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_04
+  question: So sánh ad_spend tháng 8/2026 với tháng 9/2026, chỉ Facebook và Google, trừ email.
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-09-01","period_end":"2026-10-01","compare_start":"2026-08-01","compare_end":"2026-09-01","channels":["facebook","google"],"exclude_channels":["email"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_05
+  question: Chỉ Google. Tháng 4/2026, ngưỡng 80%, chiến dịch nào có ROAS nền tảng vượt trội nhưng ROAS sau đối soát lại hụt?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-05-01","compare_start":null,"compare_end":null,"channels":["google"],"exclude_channels":null,"low_ratio":0.8},"suggestions":[]}'
+- id: SYN_06
+  question: Ngưỡng 50%. Tìm chiến dịch tháng 1/2026 có ROAS nền tảng cao nhưng ROAS đối soát thấp, không tính Facebook.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-01-01","period_end":"2026-02-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["facebook"],"low_ratio":0.5},"suggestions":[]}'
+- id: SYN_07
+  question: Chi phí quảng cáo lấy kỳ chính tháng 3/2026, kỳ gốc tháng 1/2026, chênh bao nhiêu?
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-03-01","period_end":"2026-04-01","compare_start":"2026-01-01","compare_end":"2026-02-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_08
+  question: 'Kỳ gốc là tháng 7/2026, kỳ chính là tháng 6/2026: Reconciled ROAS thay đổi ra sao, chỉ Google?'
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":"2026-07-01","compare_end":"2026-08-01","channels":["google"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_09
+  question: Tháng 10/2025 làm kỳ gốc, tháng 9/2025 làm kỳ chính; Reported ROAS chênh thế nào, trừ Facebook?
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-09-01","period_end":"2025-10-01","compare_start":"2025-10-01","compare_end":"2025-11-01","channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_10
+  question: Campaign nào lệch ROAS giữa nền tảng và đối soát trong giai đoạn 20/05/2026 - 06/06/2026?
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-05-20","period_end":"2026-06-07","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_11
+  question: So sánh chi phí quảng cáo từ 2026-04-10 đến 2026-05-05 với tháng 3/2026.
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-10","period_end":"2026-05-06","compare_start":"2026-03-01","compare_end":"2026-04-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_12
+  question: Chỉ TikTok. Từ 03/08/2026 đến 17/08/2026, liệt kê campaign có ROAS báo cáo tốt mà ROAS đối soát yếu.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-08-03","period_end":"2026-08-18","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_13
+  question: Tháng 3/2025 so với tháng 2/2025, doanh thu thực nhận bên Sales tăng hay giảm?
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2025-03-01","period_end":"2025-04-01","compare_start":"2025-02-01","compare_end":"2025-03-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_14
+  question: Tháng 8/2025 so với tháng 7/2025, cứ chi 1 đồng chạy ads thì thu về bao nhiêu tiền từ đơn hàng đã chốt sổ?
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_15
+  question: Đợt tháng 5/2026, campaign nào trên trang quảng cáo trông lãi nhưng tính bằng tiền đơn thật thì lỗ? Bỏ qua Google.
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-05-01","period_end":"2026-06-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_16
+  question: CAC tháng 4/2026 cao hơn hay thấp hơn tháng 3/2026?
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Metric không có trong catalog.
+- id: SYN_17
+  question: Tháng 6/2026, chỉ TikTok. CTR trung bình đạt bao nhiêu?
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Metric không có trong catalog.
+- id: SYN_18
+  question: Biên lợi nhuận gộp tháng 9/2025 là bao nhiêu, trừ email?
+  output: '{"status":"unsupported","intent":null,"domains":[],"metrics":[],"filters":null,"suggestions":[]}'
+  note: Metric không có trong catalog.
+# Contrast pairs for SYN_17 / SYN_18: same "từng chiến dịch / campaign" wording, catalog metric -> ready.
+- id: SYN_19
+  question: Chi phí quảng cáo theo từng chiến dịch tháng 9/2025, trừ email.
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-09-01","period_end":"2025-10-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["email"],"low_ratio":null},"metric_scope":"campaign","suggestions":[]}'
+- id: SYN_20
+  question: Tháng 6/2026, chỉ TikTok. Doanh thu quy gán của từng campaign là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"campaign","suggestions":[]}'
+# period_hint contrast for AR02_36: no period in the question, but the hint supplies the target period.
+- id: SYN_21
+  question: Campaign nào đang có ROAS báo cáo cao nhưng ROAS đối soát thấp, trừ TikTok?
+  period_hint: 2026-04
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-05-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["tiktok"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_22
+  question: Chi phí quảng cáo thay đổi ra sao nếu lấy tháng 1/2026 làm kỳ gốc? Chỉ Google.
+  period_hint: 2026-02
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-02-01","period_end":"2026-03-01","compare_start":"2026-01-01","compare_end":"2026-02-01","channels":["google"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+# Same forms as the dev-extra measurement set (different questions): include + exclude channels,
+# everyday reconciled_* wording, kỳ chính / kỳ gốc standard form.
+- id: SYN_23
+  question: "Tháng 4/2026, lọc campaign có ROAS nền tảng cao mà ROAS sau đối soát thấp; chỉ email và TikTok, bỏ Google."
+  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-05-01","compare_start":null,"compare_end":null,"channels":["email","tiktok"],"exclude_channels":["google"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_24
+  question: "Chỉ lấy Facebook và email, loại TikTok. Chi phí quảng cáo tháng 11/2025 so với tháng 10/2025."
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-11-01","period_end":"2025-12-01","compare_start":"2025-10-01","compare_end":"2025-11-01","channels":["facebook","email"],"exclude_channels":["tiktok"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_25
+  question: "Reconciled ROAS tháng 3/2025 so với tháng 2/2025, riêng Google và TikTok, trừ Facebook."
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-03-01","period_end":"2025-04-01","compare_start":"2025-02-01","compare_end":"2025-03-01","channels":["google","tiktok"],"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
+- id: SYN_26
+  question: "Doanh thu Sales xác nhận sau khi khớp đơn, phân bổ theo campaign: tháng 6/2025 so với tháng 5/2025?"
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2025-06-01","period_end":"2025-07-01","compare_start":"2025-05-01","compare_end":"2025-06-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_27
+  question: "Tháng 11/2025 so với tháng 10/2025, đồng tiền quảng cáo mang về bao nhiêu doanh thu thực sau đối soát?"
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2025-11-01","period_end":"2025-12-01","compare_start":"2025-10-01","compare_end":"2025-11-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_28
+  question: "Doanh thu thực thu đã gán về chiến dịch của tuần 3/2026 so với tuần 2/2026 ra sao?"
+  grain: week
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"week","period_start":"2026-01-12","period_end":"2026-01-19","compare_start":"2026-01-05","compare_end":"2026-01-12","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_29
+  question: "Đối chiếu reconciled_roas: kỳ chính tháng 8/2026, kỳ gốc tháng 7/2026, chỉ Google."
+  output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-08-01","period_end":"2026-09-01","compare_start":"2026-07-01","compare_end":"2026-08-01","channels":["google"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_30
+  question: "ad_spend: kỳ gốc tháng 2/2025, kỳ chính tháng 4/2025, chênh lệch bao nhiêu?"
+  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-04-01","period_end":"2025-05-01","compare_start":"2025-02-01","compare_end":"2025-03-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+- id: SYN_31
+  question: "Với reported_roas, đặt kỳ chính tháng 10/2025 và kỳ gốc tháng 12/2025; trừ TikTok."
+  output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-10-01","period_end":"2025-11-01","compare_start":"2025-12-01","compare_end":"2026-01-01","channels":null,"exclude_channels":["tiktok"],"low_ratio":null},"suggestions":[]}'
