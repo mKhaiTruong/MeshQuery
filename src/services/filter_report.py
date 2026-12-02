@@ -10,7 +10,7 @@ table or the plan's threshold, so the only valid edit is the exact rendered text
 from decimal import Decimal
 
 from src.models.schemas import MetricTable
-from src.services.metric_report import METRIC_LABELS
+from src.services.metric_report import METRIC_LABELS, format_value
 from src.services.rank_report import UNIT_LABELS, campaign_label
 from src.services.report_grounding import GroundingResult
 
@@ -39,11 +39,11 @@ def render_filter_summary(table: MetricTable, *, operator: str, threshold: Decim
     """
     label = METRIC_LABELS[table.metric]
     unit = UNIT_LABELS[table.unit]
-    condition = CONDITION_TEMPLATES[operator].format(v=f"{threshold:f} {unit}")
+    condition = CONDITION_TEMPLATES[operator].format(v=f"{format_value(threshold, unit)} {unit}")
     if not table.rows:
         return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị {condition}."
     lines = [f"{label} kỳ {table.period}, {len(table.rows)} chiến dịch có giá trị {condition}:"]
-    lines += [f"- {campaign_label(row)}: {row.value:f} {unit}" for row in table.rows]
+    lines += [f"- {campaign_label(row)}: {format_value(row.value, unit)} {unit}" for row in table.rows]
     return "\n".join(lines)
 
 

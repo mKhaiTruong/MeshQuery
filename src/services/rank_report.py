@@ -10,7 +10,7 @@ so the only valid edit is the exact rendered text.
 from typing import Literal
 
 from src.models.schemas import MetricRow, MetricTable, TrendRow
-from src.services.metric_report import METRIC_LABELS
+from src.services.metric_report import METRIC_LABELS, format_value
 from src.services.report_grounding import GroundingResult
 
 RankDirection = Literal["asc", "desc"]
@@ -35,14 +35,14 @@ def render_rank_summary(table: MetricTable, *, limit: int, direction: RankDirect
         One header line and one numbered line per campaign, plus a note when
         fewer than `limit` campaigns have a value. Example:
         "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\\n"
-        "1. GG Search (gg_2031): 200 VND\\n2. FB Q4 (fb_1024): 100.10 VND"
+        "1. GG Search (gg_2031): 200 VND\\n2. FB Q4 (fb_1024): 1.200.100 VND"
     """
     label = METRIC_LABELS[table.metric]
     if not table.rows:
         return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị để xếp hạng."
     unit = UNIT_LABELS[table.unit]
     lines = [f"{label} kỳ {table.period}, {limit} chiến dịch {_DIRECTION_LABELS[direction]}:"]
-    lines += [f"{rank}. {campaign_label(row)}: {row.value:f} {unit}" for rank, row in enumerate(table.rows, 1)]
+    lines += [f"{rank}. {campaign_label(row)}: {format_value(row.value, unit)} {unit}" for rank, row in enumerate(table.rows, 1)]
     if len(table.rows) < limit:
         lines.append(f"Chỉ {len(table.rows)} chiến dịch có giá trị để xếp hạng.")
     return "\n".join(lines)

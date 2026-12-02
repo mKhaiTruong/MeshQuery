@@ -204,7 +204,7 @@ def test_query_metric_renders_deterministic_draft(metric_plan, metric_results, m
 
     expected = render_metric_summary(build_metric_evidence(metric_plan, metric_results))
     assert draft.summary_text == expected
-    assert "300.10 VND" in draft.summary_text
+    assert "300,1 VND" in draft.summary_text
     assert draft.report_id.startswith("rp_")
     assert draft.evidence.plan_revision == metric_plan.revision
     assert draft.evidence.domain_results == list(metric_results)

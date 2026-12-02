@@ -10,7 +10,7 @@ whether a series goes up or down: that reading is left to the Analyst / Manager.
 from decimal import Decimal
 
 from src.models.schemas import TrendTable
-from src.services.metric_report import METRIC_LABELS
+from src.services.metric_report import METRIC_LABELS, format_value
 from src.services.rank_report import UNIT_LABELS, campaign_label
 from src.services.report_grounding import GroundingResult
 
@@ -19,7 +19,7 @@ MISSING = "–"  # en dash: kỳ không có giá trị (không có dòng, hoặc
 
 def _series(values: list[Decimal | None], unit: str) -> str:
     """Join one series in period order, e.g. "100 → – → 90 VND"."""
-    return " → ".join(MISSING if value is None else f"{value:f}" for value in values) + f" {unit}"
+    return " → ".join(MISSING if value is None else format_value(value, unit) for value in values) + f" {unit}"
 
 
 def render_trend_summary(table: TrendTable) -> str:

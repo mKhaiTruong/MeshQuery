@@ -101,7 +101,7 @@ def test_render_condition_wording(operator, condition):
 
 def test_render_no_match():
     _, text = _render("ad_spend", "gt", "1000", "VND")
-    assert text == "Chi phí quảng cáo kỳ 2026-10: không có chiến dịch nào có giá trị lớn hơn 1000 VND."
+    assert text == "Chi phí quảng cáo kỳ 2026-10: không có chiến dịch nào có giá trị lớn hơn 1.000 VND."
 
 
 def test_validate_accepts_exact_render_and_rejects_changed_number_or_condition():
