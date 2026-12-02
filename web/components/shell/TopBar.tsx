@@ -19,7 +19,9 @@ export function TopBar() {
       <nav aria-label="Breadcrumb" className="flex items-center gap-3 text-sm">
         <span className="text-fg-muted">Workspace</span>
         <span className="text-fg-muted">/</span>
-        <span className="font-semibold text-fg">{title}</span>
+        <span aria-current="page" className="font-semibold text-fg">
+          {title}
+        </span>
       </nav>
       <div className="flex-1" />
       {user && (

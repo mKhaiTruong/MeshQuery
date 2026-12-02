@@ -1,5 +1,6 @@
 "use client";
-import { useToasts } from "@/lib/toast";
+import { X } from "lucide-react";
+import { dismissToast, useToasts } from "@/lib/toast";
 import { cn } from "@/lib/cn";
 
 export function Toaster() {
@@ -10,13 +11,24 @@ export function Toaster() {
         <div
           key={t.id}
           className={cn(
-            "animate-fade-in rounded-[var(--radius-md)] border px-4 py-3 text-sm shadow-[var(--shadow-card)]",
-            t.tone === "danger" && "border-danger/30 bg-danger-soft text-danger",
+            "flex animate-fade-in items-start gap-2 rounded-[var(--radius-md)] border px-4 py-3 text-sm shadow-[var(--shadow-card)]",
+            t.tone === "danger" && "pointer-events-auto border-danger/30 bg-danger-soft text-danger",
             t.tone === "success" && "border-success/30 bg-success-soft text-success",
             t.tone === "info" && "border-border bg-surface text-fg",
           )}
         >
-          {t.message}
+          <span className="min-w-0 flex-1">{t.message}</span>
+          {/* Toast lỗi không tự tắt → cần nút đóng. Không tự lấy focus (toast-accessibility). */}
+          {t.tone === "danger" && (
+            <button
+              type="button"
+              aria-label="Đóng thông báo lỗi"
+              onClick={() => dismissToast(t.id)}
+              className="-mt-0.5 -mr-1.5 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-danger/10"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          )}
         </div>
       ))}
     </div>

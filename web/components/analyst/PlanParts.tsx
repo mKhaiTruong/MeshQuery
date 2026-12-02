@@ -107,12 +107,12 @@ function OperationChain({ ops }: { ops: Operation[] }) {
 
 export function KindBadge({ kind }: { kind: PreparedQuery["kind"] }) {
   return kind === "variant" ? (
-    <span className="inline-flex items-center gap-1 rounded-md bg-kind-variant-soft px-2 py-0.5 text-[11px] font-semibold text-kind-variant">
+    <span className="inline-flex items-center gap-1 rounded-md bg-kind-variant-soft px-2 py-0.5 text-xs font-semibold text-kind-variant">
       <GitBranch className="size-3" aria-hidden />
       Biến thể
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-md bg-kind-template-soft px-2 py-0.5 text-[11px] font-semibold text-kind-template">
+    <span className="inline-flex items-center gap-1 rounded-md bg-kind-template-soft px-2 py-0.5 text-xs font-semibold text-kind-template">
       <FileCode2 className="size-3" aria-hidden />
       Mẫu
     </span>

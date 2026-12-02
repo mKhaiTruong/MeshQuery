@@ -6,6 +6,7 @@ import { formatMoneyFull, formatMoneyM, formatRoas } from "@/lib/format";
 import { MISSING, decimalNumber, formatMetricValue, formatThreshold, metricLabel } from "@/lib/metric";
 import { cn } from "@/lib/cn";
 import { EmptyState } from "@/components/ui";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
  * Kết quả báo cáo INT-02 (PR #63–#66): `metric_table` (query / rank / filter) hoặc `trend_table` (trend).
@@ -102,18 +103,26 @@ function MetricBarChart({ t }: { t: MetricTable }) {
   const data = t.rows
     .map((r) => ({ name: r.campaign_name ?? r.campaign_id, value: decimalNumber(r.value) }))
     .filter((d) => d.value !== null);
+  const reduceMotion = useReducedMotion();
+  const omitted = t.rows.length - data.length;
+  const summary =
+    `Biểu đồ cột ngang ${metricLabel(t.metric)} kỳ ${t.period} của ${data.length} chiến dịch, cùng thứ tự với bảng bên dưới.` +
+    (omitted > 0 ? ` ${omitted} chiến dịch không tính được nên không vẽ.` : "");
   return (
-    <div style={{ height: Math.max(140, data.length * 40 + 48) }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-          <CartesianGrid horizontal={false} stroke="#eef0f3" />
-          <XAxis type="number" tickFormatter={(v: number) => axisTick(v, t.unit)} fontSize={12} stroke="#788298" />
-          <YAxis type="category" dataKey="name" width={170} fontSize={12} stroke="#5b6478" />
-          <Tooltip formatter={(v) => [tooltipValue(v, t.unit), metricLabel(t.metric)]} cursor={{ fill: "#f3f5f8" }} />
-          <Bar dataKey="value" name={metricLabel(t.metric)} fill="#172846" radius={[0, 4, 4, 0]} maxBarSize={22} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+    <figure>
+      <figcaption className="sr-only">{summary}</figcaption>
+      <div style={{ height: Math.max(140, data.length * 40 + 48) }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
+            <CartesianGrid horizontal={false} stroke="var(--color-chart-grid)" />
+            <XAxis type="number" tickFormatter={(v: number) => axisTick(v, t.unit)} fontSize={12} stroke="var(--color-chart-axis)" />
+            <YAxis type="category" dataKey="name" width={170} fontSize={12} stroke="var(--color-chart-label)" />
+            <Tooltip formatter={(v) => [tooltipValue(v, t.unit), metricLabel(t.metric)]} cursor={{ fill: "var(--color-chart-cursor)" }} isAnimationActive={!reduceMotion} />
+            <Bar dataKey="value" name={metricLabel(t.metric)} fill="var(--color-primary)" radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={!reduceMotion} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </figure>
   );
 }
 
@@ -195,20 +204,26 @@ function TrendResult({ t, chart }: { t: TrendTable; chart: boolean }) {
 function TrendChart({ t }: { t: TrendTable }) {
   // Màu theo campaign (thứ tự campaign_id của backend), không theo hạng. Quá 8 campaign → chỉ vẽ 8 đầu, bảng vẫn đủ.
   const series = t.rows.slice(0, MAX_LINES);
+  const reduceMotion = useReducedMotion();
   const data = t.periods.map((p, i) => {
     const point: Record<string, string | number | null> = { period: p };
     series.forEach((r) => (point[r.campaign_id] = decimalNumber(r.values[i])));
     return point;
   });
+  const summary =
+    `Biểu đồ đường xu hướng ${metricLabel(t.metric)} qua ${t.periods.length} kỳ, từ ${t.periods[0]} đến ${t.periods[t.periods.length - 1]}, ` +
+    (t.rows.length > MAX_LINES ? `vẽ ${MAX_LINES} chiến dịch đầu trong tổng số ${t.rows.length}.` : `${series.length} chiến dịch.`) +
+    " Số liệu từng kỳ ở bảng bên dưới.";
   return (
-    <div className="space-y-1">
+    <figure className="space-y-1">
+      <figcaption className="sr-only">{summary}</figcaption>
       <div style={{ height: 280 }}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-            <CartesianGrid vertical={false} stroke="#eef0f3" />
-            <XAxis dataKey="period" fontSize={12} stroke="#788298" />
-            <YAxis tickFormatter={(v: number) => axisTick(v, t.unit)} fontSize={12} stroke="#788298" width={64} />
-            <Tooltip formatter={(v, name) => [tooltipValue(v, t.unit), String(name)]} />
+            <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+            <XAxis dataKey="period" fontSize={12} stroke="var(--color-chart-axis)" />
+            <YAxis tickFormatter={(v: number) => axisTick(v, t.unit)} fontSize={12} stroke="var(--color-chart-axis)" width={64} />
+            <Tooltip formatter={(v, name) => [tooltipValue(v, t.unit), String(name)]} isAnimationActive={!reduceMotion} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             {series.map((r, i) => (
               <Line
@@ -227,11 +242,12 @@ function TrendChart({ t }: { t: TrendTable }) {
         </ResponsiveContainer>
       </div>
       {t.rows.length > MAX_LINES && (
-        <p className="text-xs text-fg-muted">
+        // Câu này đã có trong figcaption → ẩn khỏi screen reader để không đọc 2 lần.
+        <p className="text-xs text-fg-muted" aria-hidden>
           Biểu đồ vẽ {MAX_LINES}/{t.rows.length} campaign đầu; bảng bên dưới có đủ.
         </p>
       )}
-    </div>
+    </figure>
   );
 }
 
