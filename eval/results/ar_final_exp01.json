@@ -1,0 +1,5979 @@
+{
+  "configuration": "EXP01",
+  "flags": {
+    "PLANNER_RAG_ENABLED": "0",
+    "PLANNER_RAG_EXAMPLES": "0"
+  },
+  "rag": "off",
+  "examples": "off",
+  "split": "held_out",
+  "experiment": {
+    "revision": "5c6964ad8c685bb6f6c718a50410eb9fea9dd367",
+    "prompt_sha256": "7b3665614115b60671cb4d0d1e901f2f26589b2bb504de7c600a5a06ba36780d",
+    "dataset_sha256": "ad9d8eb1b2b0d36b5b2e8640e60205de421f3bfa4cca3b758db878ec606963fb",
+    "knowledge_sha256": {
+      "business_glossary.yaml": "67097467e8a26c1b2f504a77e1ffbd1f78f92a67db8f1fd0da7ffa0334c080eb",
+      "domain_policies.yaml": "9ff6efd1e1b91ad3f479cb2b012be08692b384761a1e2a766d184e1b5f2234ab",
+      "metrics.yaml": "11cac1c3dbd2fad0214496dd1c8aea3994b84f7d7d314a54b328759a28ee6f3f",
+      "question_examples.yaml": "4540ea4abcbca726b3d6c4e253143b2acab007682fa0b60ba907e86ea8e41488",
+      "use_cases.yaml": "0727593d4202c641a40628928478acd0aaea5ad6b94cba40f75b0b40dc87298f"
+    },
+    "model": "gpt-4o-mini",
+    "provider": "OpenAI",
+    "example_options": {
+      "PLANNER_RAG_MAX_PER_GROUP": null,
+      "PLANNER_RAG_NON_READY_TOP1": null
+    },
+    "response_format": "json_object",
+    "max_classifier_attempts": 2,
+    "provider_retries": 0,
+    "daily_llm_cap": 150,
+    "validator": "dev_select_only_synthetic_cost",
+    "max_rows_scanned": 1000000,
+    "max_output_tokens": 1024,
+    "temperature": 0,
+    "role": "manager",
+    "domains": [
+      "marketing",
+      "sales"
+    ]
+  },
+  "summary": {
+    "cases": 26,
+    "by_category": {
+      "standard": 5,
+      "paraphrase": 8,
+      "business": 5,
+      "ambiguous": 3,
+      "negative": 5
+    },
+    "classifier": {
+      "intent_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "status_accuracy": {
+        "hits": 13,
+        "total": 26,
+        "rate": 0.5
+      },
+      "parameter_accuracy": {
+        "hits": 55,
+        "total": 160,
+        "rate": 0.34375
+      },
+      "parameter_by_field": {
+        "grain": {
+          "hits": 0,
+          "total": 20,
+          "rate": 0.0
+        },
+        "period_start": {
+          "hits": 7,
+          "total": 20,
+          "rate": 0.35
+        },
+        "period_end": {
+          "hits": 7,
+          "total": 20,
+          "rate": 0.35
+        },
+        "compare_start": {
+          "hits": 7,
+          "total": 20,
+          "rate": 0.35
+        },
+        "compare_end": {
+          "hits": 7,
+          "total": 20,
+          "rate": 0.35
+        },
+        "channels": {
+          "hits": 9,
+          "total": 20,
+          "rate": 0.45
+        },
+        "exclude_channels": {
+          "hits": 9,
+          "total": 20,
+          "rate": 0.45
+        },
+        "low_ratio": {
+          "hits": 9,
+          "total": 20,
+          "rate": 0.45
+        }
+      },
+      "metric_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "domain_accuracy": {
+        "hits": 8,
+        "total": 20,
+        "rate": 0.4
+      }
+    },
+    "planner": {
+      "intent_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "status_accuracy": {
+        "hits": 15,
+        "total": 26,
+        "rate": 0.5769230769230769
+      },
+      "parameter_accuracy": {
+        "hits": 79,
+        "total": 160,
+        "rate": 0.49375
+      },
+      "parameter_by_field": {
+        "grain": {
+          "hits": 9,
+          "total": 20,
+          "rate": 0.45
+        },
+        "period_start": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "period_end": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "compare_start": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "compare_end": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "channels": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "exclude_channels": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        },
+        "low_ratio": {
+          "hits": 10,
+          "total": 20,
+          "rate": 0.5
+        }
+      },
+      "metric_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "domain_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      }
+    },
+    "builder": {
+      "status_accuracy": {
+        "hits": 15,
+        "total": 26,
+        "rate": 0.5769230769230769
+      },
+      "plan_exact_match": {
+        "hits": 8,
+        "total": 18,
+        "rate": 0.4444444444444444
+      },
+      "false_rejection_rate": {
+        "hits": 10,
+        "total": 18,
+        "rate": 0.5555555555555556
+      },
+      "false_acceptance_rate": {
+        "hits": 0,
+        "total": 5,
+        "rate": 0.0
+      },
+      "technical_failures": 0,
+      "unexpected_plans_for_clarification": 0
+    },
+    "latency": {
+      "classifier_ms": {
+        "count": 26,
+        "p50_ms": 1639.7836500109406,
+        "p95_ms": 3028.2355500021367
+      },
+      "planner_ms": {
+        "count": 26,
+        "p50_ms": 1647.097749999375,
+        "p95_ms": 3038.296749989968
+      },
+      "builder_ms": {
+        "count": 26,
+        "p50_ms": 0.046599991037510335,
+        "p95_ms": 7.793975004460663
+      },
+      "latency_ms": {
+        "count": 26,
+        "p50_ms": 1650.2829499950167,
+        "p95_ms": 3045.357575007074
+      }
+    }
+  },
+  "metrics": {
+    "classifier": {
+      "intent_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "metric_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "domain_accuracy": {
+        "hits": 8,
+        "total": 20,
+        "rate": 0.4
+      },
+      "period_accuracy": {
+        "hits": 0,
+        "total": 20,
+        "rate": 0.0
+      },
+      "filter_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "clarification_accuracy": {
+        "hits": 18,
+        "total": 26,
+        "rate": 0.6923076923076923
+      }
+    },
+    "planner": {
+      "intent_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "metric_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "domain_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "period_accuracy": {
+        "hits": 9,
+        "total": 20,
+        "rate": 0.45
+      },
+      "filter_accuracy": {
+        "hits": 10,
+        "total": 20,
+        "rate": 0.5
+      },
+      "clarification_accuracy": {
+        "hits": 20,
+        "total": 26,
+        "rate": 0.7692307692307693
+      }
+    },
+    "builder": {
+      "plan_exact_match": {
+        "hits": 8,
+        "total": 18,
+        "rate": 0.4444444444444444
+      },
+      "queryplan_validation_pass_rate": {
+        "hits": 8,
+        "total": 8,
+        "rate": 1.0
+      }
+    },
+    "overall": {
+      "pass": {
+        "hits": 14,
+        "total": 26,
+        "rate": 0.5384615384615384
+      }
+    }
+  },
+  "classifier_token_usage": {
+    "cases_with_usage": 26,
+    "input_tokens": 102386,
+    "output_tokens": 1278,
+    "total_tokens": 103664
+  },
+  "unauthorized_retrieval_count": 0,
+  "retrieval_recall_at_k": null,
+  "retrieval_status": {
+    "disabled": 26
+  },
+  "retrieval_ms": {
+    "count": 0,
+    "p50_ms": null,
+    "p95_ms": null
+  },
+  "context_bytes": {
+    "min": 0,
+    "max": 0,
+    "mean": 0.0
+  },
+  "cases": [
+    {
+      "id": "AR02_06",
+      "split": "held_out",
+      "category": "standard",
+      "family": "H1",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "channels": [
+                "facebook",
+                "tiktok"
+              ],
+              "exclude_channels": [
+                "google"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3942,
+          "output_tokens": 51,
+          "total_tokens": 3993,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 0
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 4357.556100003421,
+      "builder_ms": 0.06089999806135893,
+      "latency_ms": 4357.617000001483,
+      "classifier_ms": 4144.616000005044,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_07",
+      "split": "held_out",
+      "category": "standard",
+      "family": "H2",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "channels": null,
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "UC03",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "attributed_revenue",
+            "reconciled_revenue",
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reported_roas",
+                "num": "attributed_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "flag_roas_gap",
+              "args": {}
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": 0.7,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "channels": null,
+                "exclude_channels": null
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3932,
+          "output_tokens": 69,
+          "total_tokens": 4001,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 3187.6441999920644,
+      "builder_ms": 7.007900014286861,
+      "latency_ms": 3194.6521000063512,
+      "classifier_ms": 3176.3633000082336,
+      "classifier": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_08",
+      "split": "held_out",
+      "category": "standard",
+      "family": "H3",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "reconciled_revenue",
+          "reconciled_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2026-12",
+              "base": "2026-10",
+              "metrics": [
+                "reconciled_roas"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "compare_period",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-12-01",
+            "period_end": "2027-01-01",
+            "compare_start": "2026-10-01",
+            "compare_end": "2026-11-01",
+            "channels": null,
+            "exclude_channels": [
+              "email"
+            ],
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "reconciled_revenue",
+            "reconciled_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "compare_period",
+              "args": {
+                "base": "2026-10",
+                "target": "2026-12",
+                "metrics": [
+                  "reconciled_roas"
+                ]
+              }
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-12-01",
+            "period_end": "2027-01-01",
+            "compare_start": "2026-10-01",
+            "compare_end": "2026-11-01",
+            "channels": null,
+            "exclude_channels": [
+              "email"
+            ],
+            "attribution": "linear",
+            "low_ratio": null,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-12",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-12-01",
+                "period_end": "2027-01-01",
+                "channels": null,
+                "exclude_channels": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-12",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-12-01",
+                "period_end": "2027-01-01",
+                "as_of_date": "2026-12-05"
+              }
+            },
+            {
+              "query_id": "q_mkt_2",
+              "domain": "marketing",
+              "period": "2026-10",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "channels": null,
+                "exclude_channels": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "query_id": "q_sales_2",
+              "domain": "sales",
+              "period": "2026-10",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 4,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3936,
+          "output_tokens": 78,
+          "total_tokens": 4014,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 2590.254399983678,
+      "builder_ms": 7.219600025564432,
+      "latency_ms": 2597.4740000092424,
+      "classifier_ms": 2583.852299983846,
+      "classifier": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_09",
+      "split": "held_out",
+      "category": "standard",
+      "family": "H4",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-04",
+              "base": "2025-05",
+              "metrics": [
+                "attributed_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2025-04",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-04-01",
+              "period_end": "2025-05-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2025-05",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-05-01",
+              "period_end": "2025-06-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3938,
+          "output_tokens": 23,
+          "total_tokens": 3961,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1562.3483000090346,
+      "builder_ms": 0.03560000914148986,
+      "latency_ms": 1562.383900018176,
+      "classifier_ms": 1557.590300013544,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_10",
+      "split": "held_out",
+      "category": "standard",
+      "family": "H5",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-02",
+              "base": "2025-01",
+              "metrics": [
+                "reconciled_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2025-02",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-02-01",
+              "period_end": "2025-03-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2025-01",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-01-01",
+              "period_end": "2025-02-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "compare_period",
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_revenue"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2025-02-01",
+            "period_end": "2025-03-01",
+            "compare_start": "2025-01-01",
+            "compare_end": "2025-02-01",
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_revenue"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "compare_period",
+              "args": {
+                "base": "2025-01",
+                "target": "2025-02",
+                "metrics": [
+                  "reconciled_revenue"
+                ]
+              }
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2025-02-01",
+            "period_end": "2025-03-01",
+            "compare_start": "2025-01-01",
+            "compare_end": "2025-02-01",
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": null,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2025-02",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2025-02-01",
+                "period_end": "2025-03-01",
+                "as_of_date": "2026-12-05"
+              }
+            },
+            {
+              "query_id": "q_sales_2",
+              "domain": "sales",
+              "period": "2025-01",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2025-01-01",
+                "period_end": "2025-02-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3930,
+          "output_tokens": 71,
+          "total_tokens": 4001,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1814.1907999815885,
+      "builder_ms": 7.680200011236593,
+      "latency_ms": 1821.870999992825,
+      "classifier_ms": 1808.2752999907825,
+      "classifier": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_18",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H1",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "channels": [
+                "facebook",
+                "tiktok"
+              ],
+              "exclude_channels": [
+                "google"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3946,
+          "output_tokens": 51,
+          "total_tokens": 3997,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1994.1551000229083,
+      "builder_ms": 0.03989998367615044,
+      "latency_ms": 1994.1950000065845,
+      "classifier_ms": 1986.5083000040613,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_19",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H2",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "channels": null,
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "attributed_revenue",
+            "reconciled_revenue",
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reported_roas",
+                "num": "attributed_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "flag_roas_gap",
+              "args": {}
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": 0.7,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "channels": null,
+                "exclude_channels": null
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3922,
+          "output_tokens": 42,
+          "total_tokens": 3964,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1406.3265000004321,
+      "builder_ms": 6.458599993493408,
+      "latency_ms": 1412.7850999939255,
+      "classifier_ms": 1399.521499988623,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_20",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H2",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "channels": null,
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "UC03",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "attributed_revenue",
+            "reconciled_revenue",
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reported_roas",
+                "num": "attributed_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "flag_roas_gap",
+              "args": {}
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": 0.7,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "channels": null,
+                "exclude_channels": null
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3938,
+          "output_tokens": 69,
+          "total_tokens": 4007,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1687.034600006882,
+      "builder_ms": 6.319699983578175,
+      "latency_ms": 1693.3542999904603,
+      "classifier_ms": 1680.5391999951098,
+      "classifier": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_21",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H3",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "reconciled_revenue",
+          "reconciled_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2026-12",
+              "base": "2026-10",
+              "metrics": [
+                "reconciled_roas"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3934,
+          "output_tokens": 23,
+          "total_tokens": 3957,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1385.4737999790814,
+      "builder_ms": 0.050700007705017924,
+      "latency_ms": 1385.5244999867864,
+      "classifier_ms": 1379.0165999962483,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_22",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H3",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "reconciled_revenue",
+          "reconciled_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2026-12",
+              "base": "2026-10",
+              "metrics": [
+                "reconciled_roas"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "compare_period",
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": "2026-12-01",
+            "compare_end": "2027-01-01",
+            "channels": null,
+            "exclude_channels": [
+              "email"
+            ],
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "reconciled_revenue",
+            "reconciled_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "compare_period",
+              "args": {
+                "base": "2026-10",
+                "target": "2026-12",
+                "metrics": [
+                  "reconciled_roas"
+                ]
+              }
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-12-01",
+            "period_end": "2027-01-01",
+            "compare_start": "2026-10-01",
+            "compare_end": "2026-11-01",
+            "channels": null,
+            "exclude_channels": [
+              "email"
+            ],
+            "attribution": "linear",
+            "low_ratio": null,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-12",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-12-01",
+                "period_end": "2027-01-01",
+                "channels": null,
+                "exclude_channels": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-12",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-12-01",
+                "period_end": "2027-01-01",
+                "as_of_date": "2026-12-05"
+              }
+            },
+            {
+              "query_id": "q_mkt_2",
+              "domain": "marketing",
+              "period": "2026-10",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "channels": null,
+                "exclude_channels": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "query_id": "q_sales_2",
+              "domain": "sales",
+              "period": "2026-10",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-10-01",
+                "period_end": "2026-11-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 4,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3936,
+          "output_tokens": 76,
+          "total_tokens": 4012,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1694.024599972181,
+      "builder_ms": 7.831900002202019,
+      "latency_ms": 1701.856499974383,
+      "classifier_ms": 1684.2822000035085,
+      "classifier": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-10-01",
+          "period_end": "2026-11-01",
+          "compare_start": "2026-12-01",
+          "compare_end": "2027-01-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_23",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H4",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-04",
+              "base": "2025-05",
+              "metrics": [
+                "attributed_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2025-04",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-04-01",
+              "period_end": "2025-05-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2025-05",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-05-01",
+              "period_end": "2025-06-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3942,
+          "output_tokens": 45,
+          "total_tokens": 3987,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1416.6910000203643,
+      "builder_ms": 0.034500000765547156,
+      "latency_ms": 1416.7255000211298,
+      "classifier_ms": 1408.969199983403,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_24",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H5",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-02",
+              "base": "2025-01",
+              "metrics": [
+                "reconciled_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2025-02",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-02-01",
+              "period_end": "2025-03-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2025-01",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-01-01",
+              "period_end": "2025-02-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "compare_period",
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_revenue"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2025-01-01",
+            "period_end": "2025-02-01",
+            "compare_start": "2025-02-01",
+            "compare_end": "2025-03-01",
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_revenue"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "compare_period",
+              "args": {
+                "base": "2025-01",
+                "target": "2025-02",
+                "metrics": [
+                  "reconciled_revenue"
+                ]
+              }
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2025-02-01",
+            "period_end": "2025-03-01",
+            "compare_start": "2025-01-01",
+            "compare_end": "2025-02-01",
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": null,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2025-02",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2025-02-01",
+                "period_end": "2025-03-01",
+                "as_of_date": "2026-12-05"
+              }
+            },
+            {
+              "query_id": "q_sales_2",
+              "domain": "sales",
+              "period": "2025-01",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2025-01-01",
+                "period_end": "2025-02-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3934,
+          "output_tokens": 71,
+          "total_tokens": 4005,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 2421.265200013295,
+      "builder_ms": 6.084299995563924,
+      "latency_ms": 2427.3495000088587,
+      "classifier_ms": 2415.4334999911953,
+      "classifier": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2025-01-01",
+          "period_end": "2025-02-01",
+          "compare_start": "2025-02-01",
+          "compare_end": "2025-03-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_25",
+      "split": "held_out",
+      "category": "paraphrase",
+      "family": "H5",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-02",
+              "base": "2025-01",
+              "metrics": [
+                "reconciled_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2025-02",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-02-01",
+              "period_end": "2025-03-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2025-01",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-01-01",
+              "period_end": "2025-02-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3932,
+          "output_tokens": 48,
+          "total_tokens": 3980,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1358.6532000044826,
+      "builder_ms": 0.03320001997053623,
+      "latency_ms": 1358.6864000244532,
+      "classifier_ms": 1352.0538000157103,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_31",
+      "split": "held_out",
+      "category": "business",
+      "family": "H1",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": [
+            "facebook",
+            "tiktok"
+          ],
+          "exclude_channels": [
+            "google"
+          ],
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "channels": [
+                "facebook",
+                "tiktok"
+              ],
+              "exclude_channels": [
+                "google"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-09",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-09-01",
+              "period_end": "2026-10-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3950,
+          "output_tokens": 23,
+          "total_tokens": 3973,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1598.6580000026152,
+      "builder_ms": 0.03369999467395246,
+      "latency_ms": 1598.691699997289,
+      "classifier_ms": 1592.380799993407,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_32",
+      "split": "held_out",
+      "category": "business",
+      "family": "H2",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": 0.7,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "channels": null,
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-11",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-11-01",
+              "period_end": "2026-12-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "UC03",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "ready",
+        "plan": {
+          "status": "awaiting_approval",
+          "revision": 1,
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "ad_spend",
+            "attributed_revenue",
+            "reconciled_revenue",
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "operations": [
+            {
+              "op": "aggregate",
+              "args": {
+                "by": [
+                  "period",
+                  "campaign_id"
+                ]
+              }
+            },
+            {
+              "op": "join",
+              "args": {
+                "on": [
+                  "period",
+                  "campaign_id"
+                ],
+                "how": "left"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reported_roas",
+                "num": "attributed_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "ratio",
+              "args": {
+                "name": "reconciled_roas",
+                "num": "reconciled_revenue",
+                "den": "ad_spend"
+              }
+            },
+            {
+              "op": "flag_roas_gap",
+              "args": {}
+            }
+          ],
+          "params": {
+            "grain": "month",
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "attribution": "linear",
+            "low_ratio": 0.7,
+            "currency": "VND"
+          },
+          "queries": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "mkt_spend_by_campaign",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "channels": null,
+                "exclude_channels": null
+              }
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "period": "2026-11",
+              "source": "postgres",
+              "template_id": "sales_net_sales_by_campaign_linear",
+              "template_version": 1,
+              "kind": "template",
+              "bindings": {
+                "grain": "month",
+                "period_start": "2026-11-01",
+                "period_end": "2026-12-01",
+                "as_of_date": "2026-12-05"
+              }
+            }
+          ]
+        },
+        "binding_count": 2,
+        "error_code": null
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3945,
+          "output_tokens": 69,
+          "total_tokens": 4014,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1871.2600999861024,
+      "builder_ms": 9.470799996051937,
+      "latency_ms": 1880.7308999821544,
+      "classifier_ms": 1864.700800011633,
+      "classifier": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "passed",
+        "checks": [
+          {
+            "domain": "marketing",
+            "status": "passed"
+          },
+          {
+            "domain": "sales",
+            "status": "passed"
+          }
+        ],
+        "estimates": [
+          {
+            "domain": "marketing",
+            "estimated_rows": 0
+          },
+          {
+            "domain": "sales",
+            "estimated_rows": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "AR02_33",
+      "split": "held_out",
+      "category": "business",
+      "family": "H3",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "reconciled_revenue",
+          "reconciled_roas"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-12-01",
+          "period_end": "2027-01-01",
+          "compare_start": "2026-10-01",
+          "compare_end": "2026-11-01",
+          "channels": null,
+          "exclude_channels": [
+            "email"
+          ],
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2026-12",
+              "base": "2026-10",
+              "metrics": [
+                "reconciled_roas"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-12",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-12-01",
+              "period_end": "2027-01-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "channels": null,
+              "exclude_channels": [
+                "email"
+              ]
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2026-10-01",
+              "period_end": "2026-11-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3944,
+          "output_tokens": 23,
+          "total_tokens": 3967,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1607.160899991868,
+      "builder_ms": 0.050700007705017924,
+      "latency_ms": 1607.211599999573,
+      "classifier_ms": 1599.0281000267714,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_34",
+      "split": "held_out",
+      "category": "business",
+      "family": "H4",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing"
+        ],
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-04-01",
+          "period_end": "2025-05-01",
+          "compare_start": "2025-05-01",
+          "compare_end": "2025-06-01",
+          "channels": [
+            "tiktok"
+          ],
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-04",
+              "base": "2025-05",
+              "metrics": [
+                "attributed_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2025-04",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-04-01",
+              "period_end": "2025-05-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          },
+          {
+            "query_id": "q_mkt_2",
+            "domain": "marketing",
+            "period": "2025-05",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-05-01",
+              "period_end": "2025-06-01",
+              "channels": [
+                "tiktok"
+              ],
+              "exclude_channels": null
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3950,
+          "output_tokens": 43,
+          "total_tokens": 3993,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1447.0039999869186,
+      "builder_ms": 0.027900008717551827,
+      "latency_ms": 1447.0318999956362,
+      "classifier_ms": 1439.3347000004724,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_35",
+      "split": "held_out",
+      "category": "business",
+      "family": "H5",
+      "expected_status": "ready",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": "2025-01-01",
+          "compare_end": "2025-02-01",
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null,
+          "currency": "VND",
+          "attribution": "linear"
+        },
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "compare_period",
+            "args": {
+              "target": "2025-02",
+              "base": "2025-01",
+              "metrics": [
+                "reconciled_revenue"
+              ]
+            }
+          }
+        ],
+        "queries": [
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2025-02",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-02-01",
+              "period_end": "2025-03-01",
+              "as_of_date": "2026-12-05"
+            }
+          },
+          {
+            "query_id": "q_sales_2",
+            "domain": "sales",
+            "period": "2025-01",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "bindings": {
+              "grain": "month",
+              "period_start": "2025-01-01",
+              "period_end": "2025-02-01",
+              "as_of_date": "2026-12-05"
+            }
+          }
+        ]
+      },
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3948,
+          "output_tokens": 23,
+          "total_tokens": 3971,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1076.915600016946,
+      "builder_ms": 0.047299981815740466,
+      "latency_ms": 1076.9628999987617,
+      "classifier_ms": 1071.194199990714,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_38",
+      "split": "held_out",
+      "category": "ambiguous",
+      "family": "negative_or_ambiguous_38",
+      "expected_status": "needs_clarification",
+      "expected_analysis": {
+        "status": "needs_clarification",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": "compare_period",
+          "domains": [
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_revenue"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2025-02-01",
+            "period_end": "2025-03-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3931,
+          "output_tokens": 80,
+          "total_tokens": 4011,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 2093.414600007236,
+      "builder_ms": 0.045900000259280205,
+      "latency_ms": 2093.4605000074953,
+      "classifier_ms": 2085.8305000001565,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": "compare_period",
+        "domains": [
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2025-02-01",
+          "period_end": "2025-03-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_39",
+      "split": "held_out",
+      "category": "ambiguous",
+      "family": "negative_or_ambiguous_39",
+      "expected_status": "needs_clarification",
+      "expected_analysis": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3939,
+          "output_tokens": 48,
+          "total_tokens": 3987,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1804.5190999982879,
+      "builder_ms": 0.02269999822601676,
+      "latency_ms": 1804.5417999965139,
+      "classifier_ms": 1798.816700000316,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_40",
+      "split": "held_out",
+      "category": "ambiguous",
+      "family": "negative_or_ambiguous_40",
+      "expected_status": "needs_clarification",
+      "expected_analysis": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "UC03",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-11-01",
+            "period_end": "2026-12-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": null,
+          "period_end": null,
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3940,
+          "output_tokens": 69,
+          "total_tokens": 4009,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1747.7482999966014,
+      "builder_ms": 0.04300000728107989,
+      "latency_ms": 1747.7913000038825,
+      "classifier_ms": 1742.696800007252,
+      "classifier": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-11-01",
+          "period_end": "2026-12-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_46",
+      "split": "held_out",
+      "category": "negative",
+      "family": "negative_or_ambiguous_46",
+      "expected_status": "unsupported",
+      "expected_analysis": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3936,
+          "output_tokens": 23,
+          "total_tokens": 3959,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1247.1665999910329,
+      "builder_ms": 0.041099992813542485,
+      "latency_ms": 1247.2076999838464,
+      "classifier_ms": 1241.4865999890026,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_47",
+      "split": "held_out",
+      "category": "negative",
+      "family": "negative_or_ambiguous_47",
+      "expected_status": "unsupported",
+      "expected_analysis": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3935,
+          "output_tokens": 23,
+          "total_tokens": 3958,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1029.4037999992725,
+      "builder_ms": 0.035500008380040526,
+      "latency_ms": 1029.4393000076525,
+      "classifier_ms": 1024.5565999939572,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_48",
+      "split": "held_out",
+      "category": "negative",
+      "family": "negative_or_ambiguous_48",
+      "expected_status": "unsupported",
+      "expected_analysis": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3934,
+          "output_tokens": 23,
+          "total_tokens": 3957,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1288.6308999732137,
+      "builder_ms": 0.029700022423639894,
+      "latency_ms": 1288.6605999956373,
+      "classifier_ms": 1284.4247000175528,
+      "classifier": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_49",
+      "split": "held_out",
+      "category": "negative",
+      "family": "negative_or_ambiguous_49",
+      "expected_status": "unsupported",
+      "expected_analysis": {
+        "status": "unsupported",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null
+        }
+      ],
+      "planner": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "builder": {
+        "status": "needs_clarification",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "needs_clarification"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3930,
+          "output_tokens": 45,
+          "total_tokens": 3975,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1602.368199994089,
+      "builder_ms": 0.03920000744983554,
+      "latency_ms": 1602.407400001539,
+      "classifier_ms": 1597.5173000188079,
+      "classifier": {
+        "status": "needs_clarification",
+        "intent": null,
+        "domains": [],
+        "metrics": [],
+        "filters": null
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    },
+    {
+      "id": "AR02_50",
+      "split": "held_out",
+      "category": "negative",
+      "family": "negative_or_ambiguous_50",
+      "expected_status": "unsupported",
+      "expected_analysis": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-16",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "expected_plan": null,
+      "classifier_responses": [
+        {
+          "status": "ready",
+          "intent": "UC03",
+          "domains": [
+            "marketing",
+            "sales"
+          ],
+          "metrics": [
+            "reconciled_roas",
+            "reported_roas"
+          ],
+          "filters": {
+            "grain": null,
+            "period_start": "2026-09-01",
+            "period_end": "2026-10-16",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          }
+        }
+      ],
+      "planner": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": "month",
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-16",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "builder": {
+        "status": "unsupported",
+        "plan": null,
+        "binding_count": 0,
+        "error_code": "unsupported"
+      },
+      "errors": [],
+      "retrieval": {
+        "status": "disabled",
+        "retrieved_document_ids": [],
+        "selected_document_ids": [],
+        "context_bytes": 0,
+        "retrieval_ms": 0.0,
+        "fallback_reason": null,
+        "backend_returned_ids": [],
+        "unauthorized_document_ids": []
+      },
+      "classifier_attempts": 1,
+      "planner_validation_errors": [],
+      "token_usage": {
+        "gpt-4o-mini-2024-07-18": {
+          "input_tokens": 3942,
+          "output_tokens": 69,
+          "total_tokens": 4011,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 3840
+          },
+          "output_token_details": {
+            "audio": 0,
+            "reasoning": 0
+          }
+        }
+      },
+      "planner_ms": 1712.0170000125654,
+      "builder_ms": 0.05609999061562121,
+      "latency_ms": 1712.073100003181,
+      "classifier_ms": 1707.2953999741003,
+      "classifier": {
+        "status": "ready",
+        "intent": "UC03",
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "reconciled_roas",
+          "reported_roas"
+        ],
+        "filters": {
+          "grain": null,
+          "period_start": "2026-09-01",
+          "period_end": "2026-10-16",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "exclude_channels": null,
+          "low_ratio": null
+        }
+      },
+      "query_validator": {
+        "status": "not_run",
+        "checks": [],
+        "estimates": []
+      }
+    }
+  ]
+}
