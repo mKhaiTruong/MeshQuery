@@ -116,20 +116,7 @@ def test_bank_only_uses_ar02_development_split():
     assert not copied, copied
 
 
-_CHANNEL_SCOPE_BUG = pytest.mark.xfail(
-    strict=True,
-    reason="_read_channel_scope rejects a channel clause followed by ', <non-channel text>' (pending fix)",
-)
-_KNOWN_VALIDATOR_FAILURES = {"AR02_02", "AR02_30"}
-
-
-@pytest.mark.parametrize(
-    "example",
-    [
-        pytest.param(example, id=example.id, marks=_CHANNEL_SCOPE_BUG if example.id in _KNOWN_VALIDATOR_FAILURES else ())
-        for example in load_examples()
-    ],
-)
+@pytest.mark.parametrize("example", load_examples(), ids=lambda example: example.id)
 def test_example_output_survives_planner_validation(example):
     # A few-shot answer the validator would rewrite teaches the LLM a plan the Planner never returns.
     expected = json.loads(example.output)
