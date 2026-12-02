@@ -1,5 +1,6 @@
 """Planner unit tests using an injected provider."""
 
+import asyncio
 import json
 from unittest.mock import AsyncMock, Mock
 
@@ -812,6 +813,50 @@ async def test_rag_embedder_error_falls_back_to_base_prompt(ticket, ready, monke
     assert (run.analysis.status, run.attempts) == ("ready", 1)
     assert _system_content(client) == _prompt()
     assert "planner_rag_retrieval_failed" in caplog.text
+
+
+async def test_rag_slow_embedder_times_out_to_base_prompt(ticket, ready, monkeypatch, caplog):
+    # A hung embedding call must not hold the ticket: past the timeout the Planner runs with the base prompt.
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+    monkeypatch.setattr("src.agents.planner._RAG_EXAMPLES_TIMEOUT_SECONDS", 0.01)
+
+    async def hanging_embed(texts):
+        await asyncio.sleep(10)
+
+    client = provider(ready)
+
+    run = await analyze_ticket(ticket, llm=client, retriever=ExampleRetriever(_RAG_BANK, hanging_embed))
+
+    assert (run.analysis.status, run.attempts) == ("ready", 1)
+    assert _system_content(client) == _prompt()
+    assert "planner_rag_retrieval_timeout" in caplog.text
+
+
+async def test_rag_timed_out_bank_embedding_still_warms_next_ticket(ticket, ready, monkeypatch):
+    # A cold bank embedding slower than the timeout keeps running in the background,
+    # so the next ticket finds the bank cached instead of timing out again.
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+    monkeypatch.setenv("PLANNER_RAG_MAX_PER_GROUP", "0")
+    monkeypatch.setattr("src.agents.planner._RAG_EXAMPLES_TIMEOUT_SECONDS", 0.05)
+    bank_calls = []
+
+    async def slow_bank_embed(texts):
+        if len(texts) > 1:  # bank embedding (cold path) is slow, the single-question query is fast
+            bank_calls.append(len(texts))
+            await asyncio.sleep(0.2)
+        return await _keyword_embed(texts)
+
+    retriever = ExampleRetriever(_RAG_BANK, slow_bank_embed)
+    first, second = provider(ready), provider(ready)
+
+    await analyze_ticket(ticket, llm=first, retriever=retriever)
+    await asyncio.sleep(0.3)  # background search finishes and caches the bank
+    await analyze_ticket(ticket, llm=second, retriever=retriever)
+
+    assert _system_content(first) == _prompt()
+    expected = await retriever.search(ticket.question, k=4)
+    assert _system_content(second) == f"{_prompt()}\n\nVí dụ gần nhất với Ticket này:\n\n{format_examples(expected)}"
+    assert bank_calls == [len(_RAG_BANK)]  # the bank was embedded once, not re-done after the timeout
 
 
 # --- PLANNER_RAG_ENABLED (business context) x PLANNER_RAG_EXAMPLES (few-shot): independent layers ---
