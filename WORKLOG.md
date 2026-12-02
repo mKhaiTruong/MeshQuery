@@ -206,7 +206,7 @@
 | A Khuê | Planner: few-shot cho 4 intent INT-02, toán tử ngưỡng tiếng Việt và giới hạn xếp hạng | ✅ Done | [PR #68](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/68) | 6 |
 | A Khuê | Planner: sửa lọc kênh (trường kênh đặt sai chỗ, thiếu phạm vi kênh) | 🔄 WIP | Merge ở [PR #69](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/69) ngày 01/12 | 3 |
 
-**Tổng kết ngày:** 4 intent metric INT-02 chạy end to end (bảng tính bằng code, tóm tắt render tất định) và trần LLM lưu bền ở Postgres.
+**Tổng kết ngày:** 4 intent metric INT-02 chạy end to end (bảng tính bằng code, tóm tắt render tất định), D hiển thị bảng metric / trend trên UI ([PR #67](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/67)), và trần LLM lưu bền ở Postgres.
 
 ---
 
@@ -232,7 +232,7 @@
 | A Khuê | Redeploy `0ff9f6cd` lên Railway, bật `PLANNER_RAG_ENABLED` + `PLANNER_RAG_EXAMPLES` | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
 | A Khuê | Kiến trúc RAG 2 tầng, báo cáo ablation, journal tuần, README / worklog; timeout few-shot; lời nhắn lỗi INT-02 và format số VND | 🔄 WIP | [PR #74](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/74) (đang mở) | 6 |
 
-**Tổng kết ngày:** RAG 2 tầng cho Planner (tài liệu + few-shot) vào `develop` và bật trên live; status đúng trên AR02 held-out 53.8% → 96.2%.
+**Tổng kết ngày:** RAG 2 tầng cho Planner vào `develop` và bật trên live: B làm RAG tài liệu ([PR #72](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/72)), A làm RAG few-shot (PR #73); status đúng trên AR02 held-out 53.8% → 96.2%.
 
 ---
 

@@ -17,7 +17,7 @@ Trong demo, mỗi domain được biểu diễn như một **sản phẩm dữ l
 | `query_metric` (INT-02) | "Chi phí quảng cáo tháng 10/2026 là bao nhiêu?" | Bảng metric theo campaign + tổng, tính bằng code |
 | `rank_metric` (INT-02) | "Top 3 campaign chi phí cao nhất tháng 10/2026" | Bảng metric xếp hạng, cắt theo `limit` |
 | `filter_metric` (INT-02) | "Campaign nào chi phí trên 20 triệu tháng 10/2026?" | Bảng metric chỉ giữ dòng qua ngưỡng |
-| `trend_analysis` (INT-02) | "Chi phí quảng cáo từ tháng 8 đến tháng 10/2026" | Bảng campaign × kỳ, chỉ liệt kê số, không nhận xét tăng / giảm |
+| `trend_analysis` (INT-02) | "Chi phí quảng cáo từ tháng 8 đến tháng 10/2026" | Bảng campaign × kỳ, chỉ liệt kê số, không nhận xét tăng / giảm. Lưu ý: cần seed tháng 8–11, hiện dữ liệu chủ yếu tháng 10/2026 |
 
 - Cả 5 loại đều đi qua Gate 1 (duyệt QueryPlan) và Gate 2 (duyệt báo cáo). Với 4 intent INT-02, tóm tắt được **render tất định bằng code** (không gọi Writer LLM), nên Gate 2 chỉ nhận `edited_summary` đúng bản render.
 - Câu thiếu kỳ / mơ hồ → `needs_clarification`; yêu cầu ghi dữ liệu hoặc ngoài phạm vi → `unsupported`. Trần `LLM_DAILY_CAP` lượt gọi LLM thật mỗi ngày, hết lượt → `429`.
