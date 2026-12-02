@@ -1,11 +1,13 @@
 """Analyze a Ticket before SQL template selection."""
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import cache
 from os import getenv
 from time import perf_counter
 from typing import Literal, Self, TypeVar
@@ -31,6 +33,7 @@ from src.agents.capability_parameters import (
     trend_windows,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS, MetricScope
+from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
@@ -43,6 +46,8 @@ from src.agents.query_registry import (
 )
 from src.models.schemas import PlannerStatus
 from src.services.llm import get_llm, llm_budget
+
+logger = logging.getLogger("ai20k.planner")
 
 Grain = Literal["week", "month"]
 Period = tuple[date, date]
@@ -332,6 +337,81 @@ def _prompt() -> str:
         .replace("{{catalog}}", json.dumps(catalog))
         .replace("{{schema}}", json.dumps(PlannerAnalysis.model_json_schema()))
     )
+
+
+_RAG_EXAMPLES_K = 4
+_RAG_HEADING = "Ví dụ gần nhất với Ticket này:"
+
+
+def _rag_enabled() -> bool:
+    """Return True when the experimental few-shot retrieval flag ``PLANNER_RAG_EXAMPLES=1`` is set."""
+    return getenv("PLANNER_RAG_EXAMPLES") == "1"
+
+
+_RAG_MAX_PER_GROUP_DEFAULT = 2
+
+
+def _rag_max_per_group() -> int:
+    """Return the per-``(intent, status)`` example cap from ``PLANNER_RAG_MAX_PER_GROUP``.
+
+    Returns:
+        The env value as an int (``0`` = plain top-k), or 2 when unset or invalid.
+    """
+    raw = getenv("PLANNER_RAG_MAX_PER_GROUP")
+    if raw is None:
+        return _RAG_MAX_PER_GROUP_DEFAULT
+    try:
+        return int(raw)
+    except ValueError:
+        logger.warning("invalid PLANNER_RAG_MAX_PER_GROUP=%r; using %d", raw, _RAG_MAX_PER_GROUP_DEFAULT)
+        return _RAG_MAX_PER_GROUP_DEFAULT
+
+
+def _rag_non_ready_top_only() -> bool:
+    """Return False only when ``PLANNER_RAG_NON_READY_TOP1=0``; non-ready examples then rank freely."""
+    return getenv("PLANNER_RAG_NON_READY_TOP1") != "0"
+
+
+@cache
+def _default_retriever() -> ExampleRetriever:
+    """Build the shared retriever once: bundled example bank + OpenAI embedder."""
+    return ExampleRetriever(load_examples(), default_embedder())
+
+
+async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> str:
+    """Build the Planner system prompt, optionally ending with retrieved few-shot examples.
+
+    With ``PLANNER_RAG_EXAMPLES`` off this is exactly ``_prompt()``. With it on, the top
+    ``_RAG_EXAMPLES_K`` examples closest to ``question`` are appended at the end,
+    at most ``PLANNER_RAG_MAX_PER_GROUP`` (default 2) per ``(intent, status)``;
+    a non-ready example is kept only when it ranks first, unless
+    ``PLANNER_RAG_NON_READY_TOP1=0``.
+    Retrieval is best effort: any error is logged and the base prompt is used, so
+    an embedding outage never turns into a 502.
+
+    Args:
+        question: Ticket question used as the retrieval query.
+        retriever: Retriever to use; None falls back to the shared default one.
+
+    Returns:
+        The system prompt text.
+    """
+    base = _prompt()
+    if not _rag_enabled():
+        return base
+    try:
+        examples = await (retriever or _default_retriever()).search(
+            question,
+            k=_RAG_EXAMPLES_K,
+            max_per_group=_rag_max_per_group(),
+            non_ready_top_only=_rag_non_ready_top_only(),
+        )
+    except Exception:  # noqa: BLE001 - retrieval must never fail the request
+        logger.warning("planner_rag_retrieval_failed; using base prompt", exc_info=True)
+        return base
+    if not examples:
+        return base
+    return f"{base}\n\n{_RAG_HEADING}\n\n{format_examples(examples)}"
 
 
 def _calendar_window(year: int, kind: str, number: int) -> Period:
@@ -738,10 +818,13 @@ async def analyze_ticket(
     knowledge_scope: RetrievalScope | None = None,
     knowledge_retriever: KnowledgeRetriever | None = None,
     observe_retrieval: Callable[[RetrievalTrace], None] | None = None,
+    retriever: ExampleRetriever | None = None,
 ) -> PlannerRun:
     """Call the classify provider at most twice and validate its JSON.
 
     The optional observer receives each raw response and provider duration in seconds.
+    When ``PLANNER_RAG_EXAMPLES=1``, few-shot examples from ``retriever`` (or the shared
+    default retriever) are appended to the system prompt; otherwise it is ignored.
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     context = None
@@ -752,7 +835,7 @@ async def analyze_ticket(
     if observe_retrieval is not None:
         observe_retrieval(trace)
 
-    system_prompt = _prompt()
+    system_prompt = await _system_prompt(ticket.question, retriever)
     ticket_payload = ticket.model_dump_json(exclude_none=True)
     if context is not None:
         system_prompt = f"{system_prompt}\n\n{CONTEXT_INSTRUCTIONS}"
