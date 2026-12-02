@@ -103,14 +103,15 @@ export function QueuePanel() {
                   <Link
                     href={`/queue/${t.ticket_id}`}
                     className={cn(
-                      "block border-b border-l-[3px] border-b-divider px-4 py-3 hover:bg-canvas",
+                      // Vòng focus vẽ vào trong (-offset) vì danh sách nằm trong vùng cuộn, vẽ ra ngoài sẽ bị cắt.
+                      "block border-b border-l-[3px] border-b-divider px-4 py-3 hover:bg-canvas focus-visible:bg-canvas focus-visible:-outline-offset-2",
                       active ? "border-l-brand-400 bg-canvas" : "border-l-transparent",
                     )}
                   >
                     <p className="line-clamp-2 text-sm font-medium">{t.question}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <TicketStatusBadge status={t.status} role="analyst" priority={t.priority} locked={forbidden.includes(t.ticket_id)} />
-                      <span className="text-[11px] text-fg-muted">
+                      <span className="text-xs text-fg-muted">
                         {t.created_by} · {formatDateTime(t.created_at)}
                       </span>
                     </div>

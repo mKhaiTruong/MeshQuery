@@ -40,10 +40,10 @@ function Hero() {
   useEffect(() => setHello(greeting(new Date().getHours())), []);
   return (
     <div className="flex flex-col items-center text-center">
-      <span className="inline-flex size-16 items-center justify-center rounded-2xl border border-brand-400/40 bg-gradient-to-br from-brand-50 to-[#c9f5ee] text-brand-600 shadow-[0_8px_24px_rgb(42_157_143/0.18)]">
+      <span className="inline-flex size-16 items-center justify-center rounded-2xl border border-brand-400/40 bg-gradient-to-br from-brand-50 to-brand-400/35 text-brand-600 shadow-[0_8px_24px_rgb(42_157_143/0.18)]">
         <Sparkles className="size-7" aria-hidden />
       </span>
-      <p className="mt-6 text-xs font-semibold tracking-[0.15em] text-brand-600 uppercase">Trợ lý dữ liệu doanh nghiệp</p>
+      <p className="mt-6 text-xs font-semibold tracking-[0.15em] text-brand-700 uppercase">Trợ lý dữ liệu doanh nghiệp</p>
       <h1 className="mt-3 text-4xl leading-tight font-bold tracking-tight text-fg sm:text-5xl">
         {hello}, {user?.label ?? "bạn"}.
         <span className="block text-fg-muted">Bạn muốn tìm hiểu điều gì?</span>
@@ -88,10 +88,14 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
   };
 
   const pill = "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-canvas px-2.5 text-[13px] text-fg-subtle";
+  // Ô chọn / ô nhập nằm trong <label> dạng pill: vòng focus vẽ lên cả pill (control bên trong để outline-none).
+  const pillFocus = "focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/30";
+  const btnFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
   return (
     <div>
-      <div className="rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] focus-within:border-brand-400">
+      {/* Vòng focus của khung chỉ bật khi ô câu hỏi được focus (không bật khi focus pill / nút bên dưới). */}
+      <div className="rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] has-[textarea:focus]:border-brand-600 has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-brand-600/30">
         <label htmlFor="question" className="sr-only">
           Câu hỏi cho đội Analyst
         </label>
@@ -109,7 +113,7 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
           className="block w-full resize-none rounded-t-[var(--radius-lg)] bg-transparent px-5 pt-4 pb-2 text-[15px] leading-6 text-fg outline-none placeholder:text-fg-muted disabled:opacity-60"
         />
         <div className="flex flex-wrap items-center gap-2 px-4 pb-4">
-          <label className={pill}>
+          <label className={`${pill} ${pillFocus}`}>
             <Database className="size-3.5" aria-hidden />
             <span className="sr-only">Theo</span>
             <select value={grain} disabled={create.isPending} onChange={(e) => setGrain(e.target.value as Grain)} className="bg-transparent outline-none">
@@ -117,7 +121,7 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
               <option value="week">Theo tuần</option>
             </select>
           </label>
-          <label className={`${pill} ${periodErr ? "border-danger" : ""}`}>
+          <label className={`${pill} ${pillFocus} ${periodErr ? "border-danger focus-within:border-danger focus-within:ring-danger/30" : ""}`}>
             <CalendarDays className="size-3.5" aria-hidden />
             <span className="sr-only">Kỳ (tùy chọn)</span>
             <input
@@ -126,6 +130,7 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
               onChange={(e) => setPeriod(e.target.value.trim())}
               placeholder={grain === "month" ? "Kỳ: 2026-10" : "Kỳ: 2026-W43"}
               aria-invalid={!!periodErr}
+              aria-describedby={periodErr ? "period-error" : undefined}
               className="w-24 bg-transparent outline-none placeholder:text-fg-muted"
             />
           </label>
@@ -134,13 +139,13 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
             aria-pressed={priority === "high"}
             disabled={create.isPending}
             onClick={() => setPriority(priority === "high" ? "normal" : "high")}
-            className={`${pill} ${priority === "high" ? "border-danger/40 bg-danger-soft text-danger" : "hover:bg-divider"}`}
+            className={`${pill} ${btnFocus} ${priority === "high" ? "border-danger/40 bg-danger-soft text-danger" : "hover:bg-divider"}`}
           >
             <Flag className="size-3.5" aria-hidden />
             Ưu tiên cao
           </button>
           <div className="flex-1" />
-          <span className="text-[11px] text-fg-muted tabular-nums">
+          <span className="text-xs text-fg-muted tabular-nums">
             {question.length} / {QUESTION_MAX}
           </span>
           <button
@@ -149,13 +154,17 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
             title="Gửi ticket (Ctrl+Enter)"
             onClick={submit}
             disabled={!canSend}
-            className="inline-flex size-10 items-center justify-center rounded-[var(--radius-md)] bg-primary text-primary-fg hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`inline-flex size-10 items-center justify-center rounded-[var(--radius-md)] bg-primary text-primary-fg hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 ${btnFocus}`}
           >
             {create.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SendHorizontal className="size-4" aria-hidden />}
           </button>
         </div>
       </div>
-      {periodErr && <p className="mt-2 text-xs text-danger">{periodErr}</p>}
+      {periodErr && (
+        <p id="period-error" className="mt-2 text-xs text-danger">
+          {periodErr}
+        </p>
+      )}
       {formError && (
         <div className="mt-3">
           <Banner tone="danger" title={formError.code === "rate_limited" ? "Đã hết lượt gọi AI hôm nay" : "Câu hỏi chưa hợp lệ"}>
@@ -193,7 +202,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
           aria-label="Lọc trạng thái"
           value={filter}
           onChange={(e) => setFilter(e.target.value as TicketStatus | "all")}
-          className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+          className="h-8 rounded-md border border-border bg-surface px-2 text-sm outline-none focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/30"
         >
           <option value="all">Tất cả trạng thái</option>
           {(["needs_clarification", "awaiting_plan_approval", "awaiting_report_review", "published", "rejected", "unsupported", "failed"] as TicketStatus[]).map(
@@ -218,7 +227,11 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
         <Card>
           <EmptyState icon={<Inbox className="size-8" />} title={filter === "all" ? "Bạn chưa gửi câu hỏi nào." : "Không có ticket ở trạng thái này."}>
             {filter === "all" && (
-              <button type="button" className="text-brand-600 underline" onClick={() => onSuggest(UC03)}>
+              <button
+                type="button"
+                className="rounded-sm text-brand-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                onClick={() => onSuggest(UC03)}
+              >
                 Thử: {UC03}
               </button>
             )}
@@ -250,7 +263,10 @@ function MyTicketRow({ view }: { view: TicketView }) {
   return (
     <li className="animate-fade-in">
       {t.status === "published" ? (
-        <Link href={`/tickets/${t.ticket_id}`} className="block px-4 py-3 hover:bg-canvas">
+        <Link
+          href={`/tickets/${t.ticket_id}`}
+          className="block px-4 py-3 hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
+        >
           {head}
         </Link>
       ) : (

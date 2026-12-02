@@ -49,13 +49,14 @@ export function Sidebar() {
         </div>
       )}
 
-      <nav className="mt-4 space-y-1 px-4">
+      <nav aria-label="Điều hướng chính" className="mt-4 space-y-1 px-4">
         {nav.map(({ href, label, icon: Icon }) => {
           const active = path.startsWith(href);
           return (
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-[var(--radius-md)] border-l-2 px-3 py-2.5 text-sm",
                 active ? "border-brand-400 bg-white/10 font-medium text-white" : "border-transparent text-topbar-muted hover:bg-white/5 hover:text-topbar-fg",
@@ -72,7 +73,7 @@ export function Sidebar() {
       {isManager ? <RecentTickets /> : <div className="flex-1" />}
 
       <div className="border-t border-white/10 px-4 py-3">
-        <p className="mb-3 flex items-center gap-2 text-[11px] text-topbar-muted">
+        <p className="mb-3 flex items-center gap-2 text-xs text-topbar-muted">
           <span className="size-2 rounded-full bg-success" aria-hidden />
           Nguồn dữ liệu: Marketing, Sales
         </p>
@@ -84,6 +85,7 @@ export function Sidebar() {
 
 function RecentTickets() {
   const q = useTickets();
+  const path = usePathname();
   const items = sortMine(q.data ?? []).slice(0, 8);
   return (
     <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -92,17 +94,26 @@ function RecentTickets() {
         <p className="mt-3 px-2 text-xs text-topbar-muted">Chưa có câu hỏi nào.</p>
       ) : (
         <ul className="mt-2 space-y-0.5">
-          {items.map((v) => (
-            <li key={v.ticket.ticket_id}>
-              <Link
-                href={v.ticket.status === "published" ? `/tickets/${v.ticket.ticket_id}` : "/tickets"}
-                title={v.ticket.question}
-                className="block truncate rounded-md px-2 py-1.5 text-[13px] text-topbar-fg/85 hover:bg-white/5 hover:text-white"
-              >
-                {v.ticket.question}
-              </Link>
-            </li>
-          ))}
+          {items.map((v) => {
+            const href = v.ticket.status === "published" ? `/tickets/${v.ticket.ticket_id}` : "/tickets";
+            // Chỉ đánh dấu báo cáo đang mở; ticket chưa publish đều trỏ về /tickets nên không coi là "trang hiện tại".
+            const current = v.ticket.status === "published" && path === href;
+            return (
+              <li key={v.ticket.ticket_id}>
+                <Link
+                  href={href}
+                  title={v.ticket.question}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "block truncate rounded-md px-2 py-1.5 text-[13px] hover:bg-white/5 hover:text-white",
+                    current ? "bg-white/10 font-medium text-white" : "text-topbar-fg/85",
+                  )}
+                >
+                  {v.ticket.question}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -140,7 +151,7 @@ function UserMenu() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{user?.id ?? "Chọn user"}</span>
-          <span className="block truncate text-[11px] text-topbar-muted">{user?.label ?? "Đăng nhập demo"}</span>
+          <span className="block truncate text-xs text-topbar-muted">{user?.label ?? "Đăng nhập demo"}</span>
         </span>
         <ChevronRight className="size-4 text-topbar-muted" aria-hidden />
       </button>

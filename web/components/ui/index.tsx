@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ChevronRight, Loader2, AlertTriangle, Info, ShieldX } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { DomainId } from "@/lib/contract";
@@ -66,7 +66,7 @@ export function Badge({ children, tone, className }: { children: ReactNode; tone
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap",
         tone && TONE_CLASS[tone],
         className,
       )}
@@ -92,7 +92,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       disabled={disabled || loading}
-      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-sm text-fg transition-colors hover:border-brand-400 hover:bg-brand-50 disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-sm text-fg transition-colors hover:border-brand-400 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {loading && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
       {children}
@@ -180,7 +180,7 @@ export function Collapsible({
             if (!open) onOpen?.();
             setOpen((v) => !v);
           }}
-          className="inline-flex items-center gap-1 text-sm font-medium text-fg-subtle hover:text-fg"
+          className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-fg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
           <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} aria-hidden />
           {title}
@@ -223,15 +223,17 @@ export function Textarea({
         disabled={disabled}
         maxLength={max}
         placeholder={placeholder}
+        aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "w-full resize-y rounded-[var(--radius-md)] border bg-surface px-3 py-2.5 text-sm leading-6 text-fg outline-none placeholder:text-fg-muted focus:border-brand-600 disabled:opacity-60",
-          invalid ? "border-danger" : "border-border",
+          // Vòng focus 2px thay cho việc chỉ đổi màu viền (khó thấy khi dùng bàn phím).
+          "w-full resize-y rounded-[var(--radius-md)] border bg-surface px-3 py-2.5 text-sm leading-6 text-fg outline-none placeholder:text-fg-muted focus:ring-2 disabled:opacity-60",
+          invalid ? "border-danger focus:ring-danger/30" : "border-border focus:border-brand-600 focus:ring-brand-600/30",
           !!max && "pb-6",
         )}
       />
       {max && (
-        <span className="pointer-events-none absolute right-3 bottom-2 text-[11px] text-fg-muted tabular-nums">
+        <span className="pointer-events-none absolute right-3 bottom-2 text-xs text-fg-muted tabular-nums">
           {value.length} / {max}
         </span>
       )}
@@ -251,21 +253,82 @@ export function Dialog({
   onClose(): void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Nhớ phần tử đã mở dialog NGAY lúc render (trước khi `autoFocus` của con chiếm focus) để trả focus khi đóng.
+  const openerRef = useRef<HTMLElement | null>(null);
+  if (open && openerRef.current === null && typeof document !== "undefined") {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    const box = ref.current;
+    // Đưa focus vào dialog (giữ nguyên nếu con đã autoFocus).
+    if (box && !box.contains(document.activeElement)) (focusableIn(box)[0] ?? box).focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !box) return;
+      // Giữ Tab / Shift+Tab chạy vòng bên trong dialog.
+      const items = focusableIn(box);
+      if (items.length === 0) {
+        e.preventDefault();
+        box.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !box.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !box.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fg/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" className="w-full max-w-lg animate-fade-in rounded-[var(--radius-lg)] bg-surface p-5 shadow-xl">
-        <h2 className="mb-3 text-base font-semibold text-fg">{title}</h2>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="w-full max-w-lg animate-fade-in rounded-[var(--radius-lg)] bg-surface p-5 shadow-xl outline-none"
+      >
+        <h2 id={titleId} className="mb-3 text-base font-semibold text-fg">{title}</h2>
         {children}
       </div>
     </div>
   );
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Phần tử nhận focus được bằng Tab bên trong `root`, theo thứ tự DOM. */
+function focusableIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
 }
 
 export function Skeleton({ className }: { className?: string }) {

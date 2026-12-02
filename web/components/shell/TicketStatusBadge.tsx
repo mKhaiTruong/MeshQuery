@@ -19,7 +19,7 @@ export function TicketStatusBadge({
     <span className="inline-flex items-center gap-1.5">
       <Badge tone={b.tone}>{b.label}</Badge>
       {priority === "high" && (
-        <span className="inline-flex items-center text-[11px] font-medium text-danger">
+        <span className="inline-flex items-center text-xs font-medium text-danger">
           <ChevronsUp className="size-3.5" aria-hidden />
           Cao
         </span>
