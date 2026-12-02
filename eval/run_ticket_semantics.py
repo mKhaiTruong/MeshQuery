@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 from collections import Counter
+from dataclasses import asdict
 from pathlib import Path
 from statistics import median, quantiles
 from time import perf_counter
@@ -15,6 +16,7 @@ from langchain_core.runnables import RunnableLambda
 from langsmith import tracing_context
 from pydantic import ValidationError
 
+from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.plan_builder import PlanBuildError, build_query_plan
 from src.agents.planner import PlannerAnalysis, PlannerError, PlannerTicket, analyze_ticket
 from src.agents.template_selector import TemplateError
@@ -85,7 +87,7 @@ def plan_snapshot(plan: QueryPlan, bindings: dict) -> dict:
     return value
 
 
-async def run_case(case: dict, mode: str) -> dict:
+async def run_case(case: dict, mode: str, *, knowledge_scope: RetrievalScope | None = None) -> dict:
     if mode not in {"mock", "live"}:
         raise ValueError("Mode must be mock or live")
     expected = case["expected_analysis"]
@@ -129,9 +131,16 @@ async def run_case(case: dict, mode: str) -> dict:
         "errors": [],
     }
     started = perf_counter()
+    knowledge = {} if knowledge_scope is None else {
+        "knowledge_scope": knowledge_scope,
+        "observe_retrieval": lambda trace: row.update(retrieval=asdict(trace)),
+    }
     try:
         with tracing_context(enabled=False):
-            run = await analyze_ticket(PlannerTicket.model_validate(case["ticket"]), llm=llm, observe_response=observe)
+            run = await analyze_ticket(
+                PlannerTicket.model_validate(case["ticket"]), llm=llm, observe_response=observe,
+                **knowledge,
+            )
     except (PlannerError, LLMBudgetExceededError) as exc:
         row["errors"].append(type(exc).__name__ + (f":{exc}" if isinstance(exc, PlannerError) else ""))
         if isinstance(exc, PlannerError):

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from os import getenv
 from time import perf_counter
 from typing import Literal, Self, TypeVar
 
@@ -14,6 +15,14 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from src.agents.agentic_rag.planner_context import (
+    CONTEXT_INSTRUCTIONS,
+    KnowledgeRetriever,
+    RetrievalScope,
+    RetrievalTrace,
+    log_retrieval,
+    retrieve_business_context,
+)
 from src.agents.capability_parameters import (
     RankingParameters,
     ThresholdParameters,
@@ -37,11 +46,18 @@ from src.services.llm import get_llm, llm_budget
 
 Grain = Literal["week", "month"]
 Period = tuple[date, date]
+_ENGLISH_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        "january february march april may june july august september october november december".split(), start=1,
+    )
+}
 _DATE_TOKEN = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
 _PERIOD_TOKEN = re.compile(
     rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:đến|tới|to|[-–—])\s*{_DATE_TOKEN}\b)"
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
+    rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
     re.IGNORECASE,
@@ -368,6 +384,10 @@ def _ticket_periods(
         elif match["iso_year"]:
             window = _iso_window(match["iso_year"], match["iso_period"])
             periods.append(window)
+        elif match["english_month"]:
+            month = _ENGLISH_MONTHS[match["english_month"].casefold()]
+            window = _calendar_window(int(match["english_year"]), "tháng", month)
+            periods.append(window)
         else:
             kind, number = match["kind"].casefold(), int(match["number"])
             year = match["year"]
@@ -681,16 +701,31 @@ async def analyze_ticket(
     *,
     llm: Runnable | None = None,
     observe_response: Callable[[object, float], None] | None = None,
+    knowledge_scope: RetrievalScope | None = None,
+    knowledge_retriever: KnowledgeRetriever | None = None,
+    observe_retrieval: Callable[[RetrievalTrace], None] | None = None,
 ) -> PlannerRun:
     """Call the classify provider at most twice and validate its JSON.
 
     The optional observer receives each raw response and provider duration in seconds.
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
-    messages = [
-        SystemMessage(content=_prompt()),
-        HumanMessage(content=ticket.model_dump_json(exclude_none=True)),
-    ]
+    context = None
+    trace = RetrievalTrace("disabled")
+    if getenv("PLANNER_RAG_ENABLED") == "1":
+        context, trace = await retrieve_business_context(ticket.question, knowledge_scope, knowledge_retriever)
+        log_retrieval(trace)
+    if observe_retrieval is not None:
+        observe_retrieval(trace)
+
+    system_prompt = _prompt()
+    ticket_payload = ticket.model_dump_json(exclude_none=True)
+    if context is not None:
+        system_prompt = f"{system_prompt}\n\n{CONTEXT_INSTRUCTIONS}"
+        ticket_payload = json.dumps(
+            {"ticket": json.loads(ticket_payload), **json.loads(context)}, ensure_ascii=False, separators=(",", ":"),
+        )
+    messages = [SystemMessage(content=system_prompt), HumanMessage(content=ticket_payload)]
 
     def decode(content: str) -> PlannerAnalysis:
         return _validate_analysis(PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content)), ticket)

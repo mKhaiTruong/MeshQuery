@@ -30,6 +30,7 @@ from uuid import uuid4
 
 from langchain_core.runnables import Runnable
 
+from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import PlannerTicket, analyze_ticket
@@ -155,10 +156,16 @@ class Viewer(Protocol):
     def domains(self) -> frozenset[str]: ...
 
 
+def _knowledge_scope(viewer: Viewer) -> RetrievalScope | None:
+    return RetrievalScope.from_permissions(viewer.role, getattr(viewer, "knowledge_domains", frozenset()))
+
+
 class Planner(Protocol):
     """Chạy Planner + build plan cho 1 ticket (test thay bằng planner giả trả `PlanBuildResult`)."""
 
-    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+    async def plan(
+        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
+    ) -> PlanBuildResult:
         """Phân tích câu hỏi rồi build `QueryPlan` (SQL mẫu đã bind) + `bindings`.
 
         Raises:
@@ -238,9 +245,11 @@ class LlmPlanner:
         self._summary_label = summary_label
         self._stub_revise = stub_revise
 
-    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+    async def plan(
+        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
+    ) -> PlanBuildResult:
         """Chạy LLM classify rồi build plan với `revision` cho trước."""
-        run = await analyze_ticket(ticket, llm=self._llm)
+        run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
         built = build_query_plan(
             run.analysis,
             validator=self._validator,
@@ -505,7 +514,8 @@ class TicketService:
             PlannerError | PlanBuildError: Lỗi kỹ thuật của Planner, ticket không được lưu.
         """
         built = await self._planner.plan(
-            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint)
+            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
+            knowledge_scope=_knowledge_scope(viewer),
         )
         now = self._now()
         ticket = Ticket(
@@ -545,7 +555,8 @@ class TicketService:
             if len(question) > PLANNER_QUESTION_MAX:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
             built = await self._planner.plan(
-                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
+                knowledge_scope=_knowledge_scope(viewer),
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
