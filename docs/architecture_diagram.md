@@ -124,13 +124,17 @@ flowchart TD
     G1 -->|approve| X["Executor<br/>read-only, song song theo domain × kỳ"]
 
     X -->|"DB lỗi"| F1(["failed: source_error"])
-    X --> GC{"Grain check (code)<br/>1 dòng = 1 period × 1 campaign_id?"}
+    X -->|"INT-02: op cuối là query / rank / filter / trend"| MT["Bảng metric (code)<br/>metric_table hoặc trend_table"]
+    MT -->|"dữ liệu lệch (duplicate_row / period_mismatch / negative_spend)"| F3(["failed: grain_error"])
+    MT --> RD["summary_text render tất định (code)<br/>không qua Writer LLM · number = pass"]
+    RD --> G2
+    X -->|UC03| GC{"Grain check (code)<br/>1 dòng = 1 period × 1 campaign_id?"}
     GC -->|fail| F2(["failed: grain_error"])
     GC -->|pass| AG["Aggregator (DuckDB, code)<br/>left join period × campaign_id từ Marketing<br/>COALESCE reconciled_revenue → reported_roas / reconciled_roas<br/>→ flag_roas_gap → compare_period"]
     AG --> W["Writer (LLM)<br/>summary_text từ EvidenceBundle"]
     W --> N{"Number check (code)<br/>số trong summary khớp rows / comparisons?"}
     N -->|"fail → summary_text = null"| G2
-    N -->|pass| G2{"Gate 2 — Analyst<br/>RBAC theo X-User (thiếu → 403, ở lại hàng đợi)<br/>duyệt DraftReport<br/>(sửa lời được, không sửa số)"}
+    N -->|pass| G2{"Gate 2 — Analyst<br/>RBAC theo X-User (thiếu → 403, ở lại hàng đợi)<br/>duyệt DraftReport<br/>(sửa lời được, không sửa số)<br/>INT-02: edited_summary phải đúng bản render"}
     G2 -->|"revise → plan mới, qua Gate 1 lại"| P
     G2 -->|reject| Rej
     G2 -->|approve| Pub(["PublishedReport → Manager"])
@@ -162,6 +166,30 @@ flowchart TD
 > **Linear attribution nằm ở SQL mẫu Sales**, không ở aggregator: `reconciled_revenue = SUM(net_sales × order_attribution.credit_weight)`,
 > Net Sales theo v2.2 = đơn `completed`, gross − discount − refund trong 30 ngày (tên cột chờ C chốt);
 > refund cộng dồn theo `order_id` trước khi join (tránh nhân dòng). `attributed_revenue` lấy thẳng từ Marketing. Aggregator chỉ join + tính tỷ lệ + đánh cờ.
+
+**Nhánh INT-02 (4 intent metric, PR #62–#66):** `ReportBuilderAdapter` xem op cuối của plan. Nếu là 1 trong 4 op dưới đây, adapter dựng `DraftReport` bằng code và **không** gọi Writer LLM.
+
+| Op | Code tính bảng | Summary | Gate 2 |
+|----|----------------|---------|--------|
+| `query_metric` | Tổng + bảng theo campaign → `metric_table` | Render tất định bằng code: số trong lời lấy thẳng từ bảng, nên Number check `pass` | Analyst chỉ được gửi `edited_summary` **giống hệt** bản render |
+| `rank_metric` | `metric_table` theo thứ tự hạng | 〃 | 〃 |
+| `filter_metric` | `metric_table` chỉ gồm dòng qua ngưỡng | 〃 | 〃 |
+| `trend_analysis` | `trend_table` campaign × kỳ | 〃, chỉ liệt kê số, không nhận xét tăng / giảm | 〃 |
+
+Args, luật sắp xếp / làm tròn và module render của từng op: [api_contract.md dòng 253–260](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/2e72a5f6d0457d2b9e45dd0c96c689bd2c445601/docs/api_contract.md?plain=1#L253-L260).
+
+**Trần LLM (PR #61):** tối đa `LLM_DAILY_CAP` lượt gọi LLM thật / ngày, mặc định 150, đếm chung mọi user. Hết lượt → `429 rate_limited`, không gọi provider. Khi có `TICKET_DB_URL`, bộ đếm lưu ở bảng Postgres `llm_daily_usage`, nên restart không reset và các instance dùng chung. Không có biến này thì vẫn đếm in-memory như cũ.
+
+**RAG 2 tầng cho Planner (PR #72, #73):** trước khi gọi LLM, `analyze_ticket` có thể bổ sung 2 loại ngữ cảnh. Mỗi tầng có cờ riêng, mặc định tắt (`.env.example`), nên đo / bật được từng tầng hoặc cả hai. Đang bật cả hai trên live từ 02/12.
+
+| Tầng | Cờ | Lấy gì | Đưa vào đâu | Khi lỗi |
+|------|----|--------|-------------|---------|
+| Tài liệu nghiệp vụ (#72) | `PLANNER_RAG_ENABLED=1` | Tài liệu `approved` trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role + domain, tối đa 2400 byte | HumanMessage `{"ticket": …, "retrieved_business_context": …}` + `CONTEXT_INSTRUCTIONS` cuối system prompt | Timeout 0.5 s, lỗi hoặc thiếu scope → trace `fallback`, chạy như không có RAG |
+| Few-shot (#73) | `PLANNER_RAG_EXAMPLES=1` | Top-4 ví dụ gần nhất theo embedding từ `src/agents/planner_examples.yaml` (chỉ AR02 development + câu tự soạn) | Cuối system prompt, trước `CONTEXT_INSTRUCTIONS` | Lỗi embedding → log `planner_rag_retrieval_failed`, dùng prompt gốc, không trả 502 |
+
+- **Quyền đọc tài liệu tách khỏi quyền truy vấn DB:** scope của RAG lấy từ `knowledge_domains` của user (`RetrievalScope.from_permissions`), không dùng quyền domain dữ liệu. Ví dụ Manager `mgr_01` đọc được tài liệu Marketing + Sales nhưng vẫn không có quyền truy vấn DB. Tài liệu `analyst_only` chỉ Analyst đọc được.
+- RAG chỉ ảnh hưởng bước hiểu câu hỏi. Validate domain / metric (code), Gate 1 và SQL mẫu đã duyệt giữ nguyên, nên RAG không cấp thêm quyền truy vấn.
+- Kết quả đo trên AR02 held-out: [`eval/results/planner_rag_ablation.md`](../eval/results/planner_rag_ablation.md).
 
 ---
 
@@ -305,8 +333,8 @@ graph LR
 | Component | Technology | Vai trò | Mức |
 |-----------|-----------|---------|-----|
 | Frontend | Next.js | Manager: gửi ticket, trả lời clarification, đọc report · Analyst: hàng đợi, Gate 1, Gate 2 | Cơ bản |
-| Backend | FastAPI | API `/tickets*`, auth mock, RBAC ở Gate 1 | Cơ bản |
-| Agent orchestration | LangGraph | Retrieval → Planner → Validator → (Gate 1) → Executor → Aggregator → Writer → (Gate 2) | Cơ bản |
+| Backend | FastAPI | API `/tickets*`, auth mock, RBAC ở Gate 1; trần `LLM_DAILY_CAP` (mặc định 150 lượt / ngày, hết → `429`), có `TICKET_DB_URL` thì đếm bền ở bảng Postgres `llm_daily_usage` (PR #61) | Cơ bản |
+| Agent orchestration | LangGraph | UC03: Retrieval → Planner → Validator → (Gate 1) → Executor → Aggregator → Writer → (Gate 2). INT-02 (`query_metric` / `rank_metric` / `filter_metric` / `trend_analysis`): Executor → bảng metric (code) → summary render tất định, không qua Writer → (Gate 2) | Cơ bản |
 | Ngân hàng SQL + Selector | Manifest + Selector (demo, B03: rule / LLM / NumPy cosine, B chọn; embedding tùy chọn) · Chroma (target) | Chọn SQL mẫu đã duyệt theo `template_id` | Cơ bản |
 | Planner | LLM + code | Phân 4 nhánh, điền tham số, tạo biến thể khi cần | Cơ bản |
 | Semantic layer | YAML theo domain | Nguồn chuẩn định nghĩa metric + policy | Cơ bản |
@@ -360,6 +388,7 @@ graph LR
 | N | Quy trình đưa mẫu vào ngân hàng SQL | Chưa chốt: ai duyệt mẫu mới (Analyst hay Domain Owner), biến thể được duyệt nhiều lần có thành mẫu mới không. |
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
 | P | Mốc cho phần v2.2 chưa nêu | Writer + Number Check ở MVP3 (B10, B11). Planner trả `needs_clarification` và `unsupported` từ MVP1 (B01). Luồng Manager trả lời clarification ở MVP2 (A05, D07). Cấu hình deploy thực tế ở mục 6. "SQL Guard" trong v2.2 là Validator ở mục 2. |
+| Q | INT-02: 4 intent metric | ✅ **Đã chốt 30/11 (PR #62–#66):** `query_metric`, `rank_metric`, `filter_metric`, `trend_analysis` tính bảng bằng code, render summary tất định, Gate 2 chỉ nhận `edited_summary` đúng bản render (mục 2). **Còn chờ B:** làm tròn ROAS; chặn Gate 2 Revise cho intent metric. Chi tiết: [api_contract.md dòng 253–260](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/2e72a5f6d0457d2b9e45dd0c96c689bd2c445601/docs/api_contract.md?plain=1#L253-L260). |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |
 
 ---
