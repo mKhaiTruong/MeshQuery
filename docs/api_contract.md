@@ -258,6 +258,7 @@ Manager ──POST /tickets──▶ Ticket
 - `{"op": "rank_metric", "args": {"metric": "ad_spend", "limit": 1–100, "direction": "desc" | "asc"}}` → **code** (`build_rank_table`): lấy `metric_table`, bỏ dòng `value = null`, sắp theo `value` theo `direction` (bằng nhau thì `campaign_id` tăng dần), cắt `limit` dòng → `EvidenceBundle.metric_table` theo **thứ tự hạng**; `summary_text` render tất định (`src/services/rank_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render
 - `{"op": "filter_metric", "args": {"metric": "ad_spend", "operator": "gt" | "gte" | "lt" | "lte" | "eq", "value": "20000000", "unit": "VND" | "ratio"}}` → **code** (`build_filter_table`): lấy `metric_table`, bỏ dòng `value = null`, giữ dòng có `value <operator> value` (ROAS so trên giá trị **đã làm tròn** 2 chữ số, đúng số hiện trong bảng và lời tóm tắt), sắp `value` giảm dần (bằng nhau thì `campaign_id` tăng dần) → `EvidenceBundle.metric_table`; `summary_text` render tất định (`src/services/filter_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render. `value` là **chuỗi Decimal** (không mũ) để không mất chữ số; `unit` phải khớp metric (`ratio` cho ROAS, `VND` cho metric tiền)
 - `{"op": "trend_analysis", "args": {"metric": "ad_spend", "periods": ["2026-08", "2026-09", "2026-10"]}}` → **code** (`build_trend_table`): plan có 1 query / domain / kỳ (3–12 kỳ liên tiếp, `periods` tăng dần, khớp `query.period`); **mỗi kỳ tính riêng bằng đúng luật của `metric_table`** (join `period × campaign_id`, Marketing thiếu dòng Sales → doanh thu đối soát 0, ROAS làm tròn theo campaign) → `EvidenceBundle.trend_table`; `summary_text` render tất định (`src/services/trend_report.py`) chỉ liệt kê số theo thứ tự kỳ, **không** nhận xét tăng / giảm; Gate 2 chỉ nhận `edited_summary` đúng bản render
+- **Format số trong `summary_text` của 4 intent INT-02** (✅ B chốt 02/12): tiền VND dùng `.` ngăn nghìn, `,` thập phân, bỏ số 0 thừa, vd `400.000.000 VND`, `1.234,5 VND` (áp cho cả ngưỡng của `filter_metric`); ROAS / tỷ lệ (`lần`) giữ nguyên, vd `2.50 lần`. Chỉ đổi lời tóm tắt: `value` / `values` / `totals` trong JSON `MetricTable` / `TrendTable` vẫn là **chuỗi Decimal**, không đổi. Gate 2 vẫn chỉ nhận `edited_summary` đúng bản render (`src/services/metric_report.py` → `format_value`)
 
 **`PlanParams`**
 
@@ -341,7 +342,7 @@ Manager ──POST /tickets──▶ Ticket
 - `rows`: mọi campaign xuất hiện ở **ít nhất 1 kỳ**, sắp theo `campaign_id`; kỳ campaign không có dòng (ở nguồn nền: Marketing khi metric dùng Marketing, ngược lại Sales) → `null`; ROAS có `ad_spend = 0` → `null`
 - `totals[i]`: metric trên các campaign của kỳ đó (metric thô = tổng; ROAS = Σ doanh thu / Σ `ad_spend`, làm tròn 2 chữ số); kỳ không có campaign hoặc ROAS có Σ spend = 0 → `null`
 - `campaign_name`, `channel`: từ kết quả Marketing, lấy kỳ mới nhất có tên; metric chỉ Sales → `null`
-- Số là **chuỗi Decimal** trong JSON như `MetricTable.value`; `summary_text` hiện `null` thành `–`, vd `"100 → 120 → – VND"`
+- Số là **chuỗi Decimal** trong JSON như `MetricTable.value`; `summary_text` hiện `null` thành `–`, vd `"100 → 120 → – VND"`; tiền ≥ 1000 trong `summary_text` có dấu ngăn nghìn theo rule format số ở mục `Operation` (✅ B chốt 02/12), vd `"1.200.000 → 980.500 → – VND"`
 
 ### `DraftReport` (chờ Gate 2)
 

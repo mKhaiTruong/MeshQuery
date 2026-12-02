@@ -612,6 +612,60 @@ def _metric_service():
     return _service(metric_ready(), report_builder=ReportBuilderAdapter(Mock()))
 
 
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        (
+            [{"period": "2026-10", "campaign_id": "tt_3007", "ad_spend": 100, "attributed_revenue": 650}] * 2,
+            "campaign bị lặp trong cùng kỳ",
+        ),
+        (
+            [{"period": "2026-09", "campaign_id": "tt_3007", "ad_spend": 100, "attributed_revenue": 650}],
+            "không thuộc kỳ của kế hoạch",
+        ),
+        (
+            [{"period": "2026-10", "campaign_id": "tt_3007", "ad_spend": -5, "attributed_revenue": 650}],
+            "chi phí quảng cáo âm",
+        ),
+    ],
+    ids=["duplicate_row", "period_mismatch", "negative_spend"],
+)
+async def test_query_metric_data_error_names_the_real_cause(rows, expected):
+    """Kiểm tra lỗi dữ liệu INT-02 (1 domain): vẫn failed + grain_error, nhưng lời nhắn nêu đúng lý do."""
+    service = _metric_service()
+    columns = ["period", "campaign_id", "ad_spend", "attributed_revenue"]
+    connector = FakeConnector({"marketing": QueryResult("marketing", columns, rows, len(rows), 4.2)})
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    record = await service.decide_plan(ticket_id, APPROVE, ANA, connector)
+
+    assert (record.ticket.status, record.error.code, record.draft_report) == ("failed", "grain_error", None)
+    assert expected in record.error.message
+    assert "2 domain" not in record.error.message
+
+
+async def test_gate2_query_metric_large_vnd_total_uses_grouped_format():
+    """Kiểm tra tổng 400 triệu: draft ghi "400.000.000 VND", Number check pass; Gate 2 nhận đúng bản đó, chặn format cũ."""
+    service = _metric_service()
+    rows = [{"period": "2026-10", "campaign_id": "tt_3007", "ad_spend": "400000000.00", "attributed_revenue": 650}]
+    columns = ["period", "campaign_id", "ad_spend", "attributed_revenue"]
+    connector = FakeConnector({"marketing": QueryResult("marketing", columns, rows, 1, 4.2)})
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    await service.decide_plan(ticket_id, APPROVE, ANA, connector)
+
+    draft = service.get(ticket_id, ANA).draft_report
+    assert draft.summary_text.endswith("Giá trị tổng hợp là 400.000.000 VND.")
+    assert draft.evidence.checks.number == "pass"
+
+    old_format = draft.summary_text.replace("400.000.000", "400000000.00")
+    with pytest.raises(InvalidTicketRequestError, match="does not match"):
+        await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=old_format), ANA)
+    record = await service.decide_report(
+        ticket_id, ReportDecision(action="approve", revision=1, edited_summary=draft.summary_text), ANA
+    )
+    assert record.ticket.status == "published"
+
+
 async def test_gate2_query_metric_edited_summary_matching_render_publishes():
     """Kiểm tra query_metric: edited_summary đúng lời render (kể cả thừa khoảng trắng) → publish."""
     service = _metric_service()

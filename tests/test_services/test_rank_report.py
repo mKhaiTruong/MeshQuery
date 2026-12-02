@@ -103,7 +103,7 @@ def test_render_roas_notes_fewer_campaigns_than_limit():
 
 def test_render_without_marketing_name_uses_campaign_id():
     _, text = _render("reconciled_revenue", 1, "desc", [sales_result(SALES_ROWS)])
-    assert text.endswith("1. fb_1024: 400.25 VND")
+    assert text.endswith("1. fb_1024: 400,25 VND")
 
 
 def test_render_empty_period():

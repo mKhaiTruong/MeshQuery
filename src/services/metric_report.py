@@ -23,6 +23,30 @@ COVERAGE_LABELS = {
 }
 
 
+def format_value(value: Decimal, unit: str) -> str:
+    """Format one summary number; VND amounts get Vietnamese thousand separators, ratios stay as is.
+
+    Proposal pending B's sign-off. Only money changes: "." groups thousands, "," marks
+    decimals and trailing zero decimals are dropped. Ratios ("lần") keep ``f"{value:f}"``.
+
+    Args:
+        value: Number from the evidence (never float).
+        unit: Unit label shown after the number, e.g. "VND" or "lần".
+
+    Returns:
+        The number text without the unit, e.g. ``Decimal("400000000.00")`` with "VND"
+        → "400.000.000", ``Decimal("1234.50")`` → "1.234,5", ``Decimal("2.50")`` with "lần" → "2.50".
+    """
+    if unit != "VND":
+        return f"{value:f}"
+    text = f"{value.normalize() if value == value.to_integral_value() else value:f}"
+    sign, text = ("-", text[1:]) if text.startswith("-") else ("", text)
+    whole, _, fraction = text.partition(".")
+    fraction = fraction.rstrip("0")
+    grouped = f"{int(whole):,}".replace(",", ".")
+    return f"{sign}{grouped},{fraction}" if fraction else f"{sign}{grouped}"
+
+
 class MetricReportInput(BaseModel):
     """Input proposed for C/A. The writer consumes evidence and performs no aggregation."""
 
@@ -68,7 +92,7 @@ def render_metric_summary(evidence: MetricReportInput) -> str:
     if evidence.total_value is None:
         return f"{prefix} Không xác định được giá trị tổng hợp."
     unit = "lần" if METRIC_REGISTRY[evidence.metric].inputs else "VND"
-    return f"{prefix} Giá trị tổng hợp là {evidence.total_value:f} {unit}."
+    return f"{prefix} Giá trị tổng hợp là {format_value(evidence.total_value, unit)} {unit}."
 
 
 def validate_metric_summary(summary: str, evidence: MetricReportInput) -> GroundingResult:

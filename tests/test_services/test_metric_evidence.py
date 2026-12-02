@@ -5,7 +5,7 @@ import pytest
 from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.schemas import DomainResult, QueryPlan
 from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_metric_table
-from src.services.metric_report import render_metric_summary, validate_metric_summary
+from src.services.metric_report import format_value, render_metric_summary, validate_metric_summary
 
 MKT_COLUMNS = ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"]
 SALES_COLUMNS = ["period", "campaign_id", "reconciled_revenue"]
@@ -101,7 +101,7 @@ def test_empty_period_has_zero_campaigns_and_no_total(scope):
 def test_rendered_summary_validates_against_evidence():
     evidence = build_metric_evidence(make_plan("ad_spend"), [marketing_result(MKT_ROWS)])
     text = render_metric_summary(evidence)
-    assert "300.10 VND" in text
+    assert "300,1 VND" in text
     assert validate_metric_summary(text, evidence).passed
 
 
@@ -277,3 +277,33 @@ def test_table_json_keeps_decimal_as_string():
 def test_table_rejects_same_rows_as_evidence(rows, message):
     with pytest.raises(MetricEvidenceError, match=message):
         build_metric_table(make_plan("ad_spend"), [marketing_result(rows)])
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        ("400000000.00", "VND", "400.000.000"),  # tiền: nhóm nghìn bằng ".", bỏ ",00"
+        ("1000", "VND", "1.000"),
+        ("999", "VND", "999"),
+        ("0.00", "VND", "0"),
+        ("1234.50", "VND", "1.234,5"),  # phần lẻ dùng ",", bỏ số 0 cuối
+        ("-1500000", "VND", "-1.500.000"),
+        ("2.50", "lần", "2.50"),  # ROAS / tỷ lệ giữ nguyên format cũ
+        ("1234.5", "lần", "1234.5"),
+    ],
+)
+def test_format_value_groups_only_vnd_amounts(value, unit, expected):
+    assert format_value(Decimal(value), unit) == expected
+
+
+def test_large_vnd_total_renders_grouped_and_still_validates():
+    # Tổng tiền lớn hiển thị "400.000.000 VND"; validator Gate 2 chấp nhận đúng bản đó, chặn format cũ.
+    rows = [["2026-10", "fb_1", "Facebook A", "facebook", "250000000.00", "0"],
+            ["2026-10", "gg_1", "Google B", "google", "150000000.00", "0"]]
+    evidence = build_metric_evidence(make_plan("ad_spend"), [marketing_result(rows)])
+
+    text = render_metric_summary(evidence)
+
+    assert text.endswith("Giá trị tổng hợp là 400.000.000 VND.")
+    assert validate_metric_summary(text, evidence).passed
+    assert not validate_metric_summary(text.replace("400.000.000", "400000000.00"), evidence).passed

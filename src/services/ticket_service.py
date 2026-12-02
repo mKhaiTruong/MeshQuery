@@ -407,6 +407,15 @@ def _labels(domains: Iterable[Domain]) -> str:
     return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
 
 
+_GRAIN_ERROR_MESSAGE = "Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch."
+# Lý do lỗi dữ liệu của nhánh INT-02 (MetricEvidenceError trong metric_evidence.py) → lời nhắn đúng nguyên nhân.
+_METRIC_DATA_ERRORS = {
+    "duplicate_row": "Dữ liệu trả về có campaign bị lặp trong cùng kỳ. Analyst cần sửa kế hoạch.",
+    "period_mismatch": "Dữ liệu trả về có dòng không thuộc kỳ của kế hoạch. Analyst cần sửa kế hoạch.",
+    "negative_spend": "Dữ liệu trả về có chi phí quảng cáo âm. Analyst cần kiểm tra nguồn hoặc sửa kế hoạch.",
+}
+
+
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
@@ -818,15 +827,15 @@ class TicketService:
                 message=f"Không lấy được dữ liệu {_labels(failed_domains)}. Analyst có thể sửa hoặc từ chối kế hoạch.",
             )
         else:
+            reason = None
             try:
                 draft = self._report_builder.build(plan, results)
             except InvalidEvidenceError as exc:
+                reason = str(exc)
                 logger.warning("invalid report evidence ticket=%s reason=%s", record.ticket.ticket_id, exc)
             if draft is None or draft.evidence.checks.grain == "fail":
-                error = Error(
-                    code="grain_error",
-                    message="Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch.",
-                )
+                # Mã lỗi giữ `grain_error` (contract); chỉ lời nhắn đổi theo lý do của nhánh INT-02.
+                error = Error(code="grain_error", message=_METRIC_DATA_ERRORS.get(reason, _GRAIN_ERROR_MESSAGE))
                 draft = None
 
         status: TicketStatus = "awaiting_report_review" if draft is not None else "failed"

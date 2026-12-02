@@ -1,5 +1,6 @@
 """Analyze a Ticket before SQL template selection."""
 
+import asyncio
 import json
 import logging
 import re
@@ -340,6 +341,24 @@ def _prompt() -> str:
 
 
 _RAG_EXAMPLES_K = 4
+_RAG_EXAMPLES_TIMEOUT_SECONDS = 1.5
+_background_searches: set[asyncio.Task] = set()
+
+
+def _finish_in_background(task: asyncio.Task) -> None:
+    """Keep a timed-out example search running so the bank embedding still gets cached.
+
+    The task is referenced until it ends (so it is not garbage-collected) and its
+    exception, if any, is consumed so asyncio does not warn about it.
+    """
+    _background_searches.add(task)
+
+    def done(finished: asyncio.Task) -> None:
+        _background_searches.discard(finished)
+        if not finished.cancelled() and finished.exception() is not None:
+            logger.warning("planner_rag_background_search_failed: %r", finished.exception())
+
+    task.add_done_callback(done)
 _RAG_HEADING = "Ví dụ gần nhất với Ticket này:"
 
 
@@ -386,8 +405,11 @@ async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> s
     at most ``PLANNER_RAG_MAX_PER_GROUP`` (default 2) per ``(intent, status)``;
     a non-ready example is kept only when it ranks first, unless
     ``PLANNER_RAG_NON_READY_TOP1=0``.
-    Retrieval is best effort: any error is logged and the base prompt is used, so
-    an embedding outage never turns into a 502.
+    Retrieval is best effort: an error, or a search slower than
+    ``_RAG_EXAMPLES_TIMEOUT_SECONDS``, is logged and the base prompt is used, so
+    an embedding outage or a slow provider never turns into a 502. A timed-out
+    search keeps running in the background, so the first (cold) bank embedding
+    is still cached for the next ticket instead of being cancelled every time.
 
     Args:
         question: Ticket question used as the retrieval query.
@@ -399,13 +421,20 @@ async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> s
     base = _prompt()
     if not _rag_enabled():
         return base
-    try:
-        examples = await (retriever or _default_retriever()).search(
+    search = asyncio.ensure_future(
+        (retriever or _default_retriever()).search(
             question,
             k=_RAG_EXAMPLES_K,
             max_per_group=_rag_max_per_group(),
             non_ready_top_only=_rag_non_ready_top_only(),
         )
+    )
+    try:
+        examples = await asyncio.wait_for(asyncio.shield(search), timeout=_RAG_EXAMPLES_TIMEOUT_SECONDS)
+    except TimeoutError:
+        _finish_in_background(search)
+        logger.warning("planner_rag_retrieval_timeout after %.1fs; using base prompt", _RAG_EXAMPLES_TIMEOUT_SECONDS)
+        return base
     except Exception:  # noqa: BLE001 - retrieval must never fail the request
         logger.warning("planner_rag_retrieval_failed; using base prompt", exc_info=True)
         return base
