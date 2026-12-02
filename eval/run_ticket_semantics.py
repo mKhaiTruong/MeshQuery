@@ -11,13 +11,14 @@ from statistics import median, quantiles
 from time import perf_counter
 
 import yaml
+from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from langsmith import tracing_context
 from pydantic import ValidationError
 
-from src.agents.agentic_rag.planner_context import RetrievalScope
-from src.agents.plan_builder import PlanBuildError, build_query_plan
+from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope
+from src.agents.plan_builder import PlanBuildError, QueryValidator, build_query_plan
 from src.agents.planner import PlannerAnalysis, PlannerError, PlannerTicket, analyze_ticket
 from src.agents.template_selector import TemplateError
 from src.config import get_settings
@@ -87,7 +88,14 @@ def plan_snapshot(plan: QueryPlan, bindings: dict) -> dict:
     return value
 
 
-async def run_case(case: dict, mode: str, *, knowledge_scope: RetrievalScope | None = None) -> dict:
+async def run_case(
+    case: dict,
+    mode: str,
+    *,
+    knowledge_scope: RetrievalScope | None = None,
+    knowledge_retriever: KnowledgeRetriever | None = None,
+    validator: QueryValidator | None = None,
+) -> dict:
     if mode not in {"mock", "live"}:
         raise ValueError("Mode must be mock or live")
     expected = case["expected_analysis"]
@@ -133,10 +141,11 @@ async def run_case(case: dict, mode: str, *, knowledge_scope: RetrievalScope | N
     started = perf_counter()
     knowledge = {} if knowledge_scope is None else {
         "knowledge_scope": knowledge_scope,
+        "knowledge_retriever": knowledge_retriever,
         "observe_retrieval": lambda trace: row.update(retrieval=asdict(trace)),
     }
     try:
-        with tracing_context(enabled=False):
+        with tracing_context(enabled=False), get_usage_metadata_callback() as usage:
             run = await analyze_ticket(
                 PlannerTicket.model_validate(case["ticket"]), llm=llm, observe_response=observe,
                 **knowledge,
@@ -150,11 +159,16 @@ async def run_case(case: dict, mode: str, *, knowledge_scope: RetrievalScope | N
         row["classifier_attempts"] = run.attempts
         row["planner"] = analysis_snapshot(run.analysis)
         row["planner_validation_errors"] = list(run.validation_errors)
+    row["token_usage"] = usage.usage_metadata or None
     planned = perf_counter()
     row["planner_ms"] = (planned - started) * 1000
     if row["planner"] is not None:
         try:
-            result = build_query_plan(run.analysis, validator=DevQueryValidator(), max_rows_scanned=DEV_MAX_ROWS_SCANNED)
+            result = build_query_plan(
+                run.analysis,
+                validator=validator if validator is not None else DevQueryValidator(),
+                max_rows_scanned=DEV_MAX_ROWS_SCANNED,
+            )
         except (PlanBuildError, TemplateError, ValidationError) as exc:
             row["errors"].append(type(exc).__name__)
         else:
