@@ -7,6 +7,32 @@ DATA-08 (MeshQuery AI) hỗ trợ Manager đặt câu hỏi phân tích trong b�
 
 Trong demo, mỗi domain được biểu diễn như một **sản phẩm dữ liệu** với hợp đồng mô tả schema, độ chi tiết, định nghĩa chỉ số và quyền đọc. Hai domain chia sẻ quy ước ghép theo kỳ và chiến dịch, dùng VND. Hệ thống tổng hợp tại từng nguồn rồi ghép kết quả ở tầng ứng dụng, theo hợp đồng chung. Đây là phần Data Mesh được thể hiện trong demo. [Danh mục sản phẩm dữ liệu](catalog/data_products.yaml) · [Hợp đồng Marketing](catalog/marketing_contract.md) · [Hợp đồng Sales](catalog/sales_contract.md)
 
+**Bản live:** <https://web-production-242c229d.up.railway.app> (Railway, nhánh `develop`).
+
+## Tính năng
+
+| Loại câu hỏi | Ví dụ | Cách tạo báo cáo |
+|---|---|---|
+| **UC03** — ROAS báo cáo cao nhưng ROAS đối soát thấp (2 domain) | "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" | Đối soát Marketing × Sales theo `period × campaign_id`, gắn cờ, Writer viết tóm tắt, Number Check đối chiếu số trước Gate 2 |
+| `query_metric` (INT-02) | "Chi phí quảng cáo tháng 10/2026 là bao nhiêu?" | Bảng metric theo campaign + tổng, tính bằng code |
+| `rank_metric` (INT-02) | "Top 3 campaign chi phí cao nhất tháng 10/2026" | Bảng metric xếp hạng, cắt theo `limit` |
+| `filter_metric` (INT-02) | "Campaign nào chi phí trên 20 triệu tháng 10/2026?" | Bảng metric chỉ giữ dòng qua ngưỡng |
+| `trend_analysis` (INT-02) | "Chi phí quảng cáo từ tháng 8 đến tháng 10/2026" | Bảng campaign × kỳ, chỉ liệt kê số, không nhận xét tăng / giảm |
+
+- Cả 5 loại đều đi qua Gate 1 (duyệt QueryPlan) và Gate 2 (duyệt báo cáo). Với 4 intent INT-02, tóm tắt được **render tất định bằng code** (không gọi Writer LLM), nên Gate 2 chỉ nhận `edited_summary` đúng bản render.
+- Câu thiếu kỳ / mơ hồ → `needs_clarification`; yêu cầu ghi dữ liệu hoặc ngoài phạm vi → `unsupported`. Trần `LLM_DAILY_CAP` lượt gọi LLM thật mỗi ngày, hết lượt → `429`.
+
+## RAG 2 tầng cho Planner
+
+Trước khi gọi LLM, Planner có thể bổ sung 2 loại ngữ cảnh. Mỗi tầng có cờ riêng, **mặc định tắt trong code**, **đang bật cả hai trên bản live từ 02/12/2026**.
+
+| Tầng | Cờ | Nội dung | Khi lỗi |
+|---|---|---|---|
+| Tài liệu nghiệp vụ | `PLANNER_RAG_ENABLED=1` | Tài liệu đã duyệt trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role và quyền đọc tài liệu của người hỏi (tách khỏi quyền truy vấn DB) | Timeout / lỗi → chạy như không có RAG |
+| Few-shot | `PLANNER_RAG_EXAMPLES=1` | Top-4 câu ví dụ gần nhất (embedding) từ `src/agents/planner_examples.yaml` | Lỗi hoặc quá 1.5 s → dùng prompt gốc |
+
+Trên 26 câu AR02 held-out (5 lượt, status cuối sau Builder), status đúng tăng **53.8% → 96.2%** khi bật cả hai tầng. Chi tiết và hạn chế: [báo cáo ablation](eval/results/planner_rag_ablation.md) · [kiến trúc mục 2](docs/architecture_diagram.md).
+
 ## Kiến trúc và công nghệ
 
 | Thành phần | Triển khai trong checkout |
@@ -15,7 +41,7 @@ Trong demo, mỗi domain được biểu diễn như một **sản phẩm dữ l
 | Backend | FastAPI, Uvicorn, Pydantic Settings. API ticket điều phối Planner, hai bước duyệt, Executor, Reconciliation và Report Generator. |
 | AI | LangChain và OpenAI. Planner mặc định dùng `gpt-4o-mini` để phân loại yêu cầu và trích tham số có cấu trúc. Selector chọn mẫu từ manifest. Repository cũng có luồng chat LangGraph riêng; demo dưới đây dùng luồng ticket. |
 | Dữ liệu | Hai PostgreSQL 16, mỗi domain có tài khoản reader riêng. SQLAlchemy và psycopg2 kết nối từng nguồn với giao dịch mặc định read-only. |
-| Báo cáo | Reconciliation ghép kết quả tổng hợp theo `period × campaign_id`, tính ROAS và gắn cờ. Report Generator dựng tóm tắt UC03 từ dữ liệu đối soát. |
+| Báo cáo | Reconciliation ghép kết quả tổng hợp theo `period × campaign_id`, tính ROAS và gắn cờ. Report Generator dựng tóm tắt UC03 từ dữ liệu đối soát. 4 intent INT-02 dựng bảng metric / trend và render tóm tắt bằng code. |
 
 ```mermaid
 flowchart LR
@@ -109,7 +135,7 @@ PostgreSQL tự chạy schema, dữ liệu mẫu và script tạo reader trong `
 .\.venv\Scripts\python.exe -m uvicorn src.main:app --host 127.0.0.1 --port 8000
 ```
 
-Giữ một tiến trình FastAPI xuyên suốt demo và tránh `--reload`. Ticket lưu trong RAM của tiến trình và mất khi tiến trình được thay thế.
+Giữ một tiến trình FastAPI xuyên suốt demo và tránh `--reload`. Khi `TICKET_DB_URL` rỗng, ticket lưu trong RAM của tiến trình và mất khi tiến trình được thay thế; đặt `TICKET_DB_URL` để lưu ticket và bộ đếm `LLM_DAILY_CAP` vào Postgres.
 
 ### 6. Khởi động Next.js
 
@@ -165,6 +191,10 @@ File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PU
 | `MARKETING_DB_NAME`, `SALES_DB_NAME` | `.env` | Tên hai database | Tùy chọn | `marketing`, `sales` |
 | `DB_QUERY_TIMEOUT_SECONDS`, `DB_MAX_ROWS` | `.env` | Timeout và giới hạn dòng tại connector | Tùy chọn | `10`, `1000` |
 | `APP_ENV`, `CORS_ORIGINS` | `.env` | Môi trường backend và origin được phép gọi trực tiếp | Tùy chọn | `development`, `http://localhost:3000` |
+| `LLM_DAILY_CAP` | `.env` | Trần số lượt gọi LLM thật mỗi ngày, đếm chung mọi user; hết → `429 rate_limited` | Tùy chọn, mặc định `150` | `150` |
+| `TICKET_DB_URL` | `.env` | Postgres lưu ticket (JSONB) và bộ đếm `LLM_DAILY_CAP`; rỗng → lưu RAM | Tùy chọn; nên đặt trên môi trường deploy | `postgresql://tickets_app:<mật-khẩu>@127.0.0.1:5435/tickets` |
+| `PLANNER_RAG_ENABLED` | `.env` | Bật RAG tài liệu nghiệp vụ cho Planner | Tùy chọn, mặc định `0` (live đang `1`) | `0` |
+| `PLANNER_RAG_EXAMPLES` | `.env` | Bật RAG few-shot (top-4 ví dụ) cho Planner; cần `OPENAI_API_KEY` để embed | Tùy chọn, mặc định `0` (live đang `1`) | `0` |
 | `LANGCHAIN_TRACING_V2` | `.env` | Bật tracing nếu đã cấu hình LangSmith | Tùy chọn | `false` |
 | `NEXT_PUBLIC_USE_MOCK` | `web/.env.local` | Chọn API thật hay mock ở giao diện | Đặt `0` cho demo thật | `0` |
 | `BACKEND_URL` | `web/.env.local` | URL FastAPI cho proxy phía máy chủ | Đặt rõ trong cài đặt local | `http://127.0.0.1:8000` |
@@ -248,7 +278,7 @@ P-168/
 
 - **Đã xác minh trên checkout này:** luồng UC03 hai domain, Planner thật, chọn mẫu SQL, RBAC demo, Gate 1 Approve/Reject, đối soát, tóm tắt tự động, Gate 2 và Manager đọc báo cáo. Các nhánh yêu cầu làm rõ và từ chối yêu cầu ghi cũng có evidence riêng.
 - **Tích hợp một phần:** API có route trả lời clarification, nhưng chất lượng gợi ý và việc chạy lại Planner còn phụ thuộc câu hỏi. So sánh kỳ có mã lập plan và đối soát, song chưa có xác nhận Manual E2E ở đây. Luồng UC03 chuẩn dùng hai SQL template read-only; Number Check đối chiếu lời sinh ra với evidence và trả `pass` hoặc `fail`. Plan đơn domain vẫn `skipped`.
-- **Phần tiếp theo theo roadmap MVP2:** nối kiểm tra AST PostgreSQL và `EXPLAIN` với ngưỡng vào đường chạy API, hoàn thiện luồng clarification và sửa kế hoạch tại Gate 1. API hiện dùng `DevQueryValidator` với guard SELECT-only và estimate bằng 0; validator PostgreSQL thực nằm trong công cụ eval riêng. `revise` hiện trả HTTP 501.
-- **Giới hạn khi demo:** trạng thái lưu RAM, phân quyền dùng danh tính demo, và dữ liệu seed có phạm vi thời gian hẹp. Dùng một tiến trình backend và câu hỏi UC03 tháng 10/2026 để tái lập demo đã kiểm chứng. Các mốc trong tài liệu kiến trúc là kế hoạch, còn trạng thái xác minh ở đây dựa trên checkout và evidence của dự án.
+- **Phần tiếp theo theo roadmap MVP2:** nối kiểm tra AST PostgreSQL và `EXPLAIN` với ngưỡng vào đường chạy API, hoàn thiện luồng clarification. API hiện dùng `DevQueryValidator` với guard SELECT-only và estimate bằng 0; validator PostgreSQL thực nằm trong công cụ eval riêng. Revise ở cả hai Gate đã chạy được (PR #29, #32).
+- **Giới hạn khi demo:** trạng thái lưu RAM nếu không đặt `TICKET_DB_URL` (bản live đã đặt), phân quyền dùng danh tính demo, và dữ liệu seed có phạm vi thời gian hẹp. Dùng một tiến trình backend và câu hỏi UC03 tháng 10/2026 để tái lập demo đã kiểm chứng. Các mốc trong tài liệu kiến trúc là kế hoạch, còn trạng thái xác minh ở đây dựa trên checkout và evidence của dự án.
 
 [Kiến trúc và roadmap](docs/architecture_diagram.md) · [Đặc tả UC03](docs/uc03_specification.md) · [Runbook demo](docs/runbook-mvp1.md) · [Giấy phép MIT](LICENSE)

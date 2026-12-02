@@ -193,4 +193,47 @@
 
 ---
 
+## 2026-11-30
+
+| Member | Task | Status | Output | Commits |
+|--------|------|--------|--------|------|
+| A Khuê | INT-02: bật `query_metric` ở runtime | ✅ Done | [PR #62](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/62) | 2 |
+| A Khuê | INT-02: bảng metric theo campaign cho evidence `query_metric` | ✅ Done | [PR #63](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/63) | 1 |
+| A Khuê | INT-02: xếp hạng campaign theo metric (`rank_metric`) end to end | ✅ Done | [PR #64](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/64) | 3 |
+| A Khuê | INT-02: lọc campaign theo ngưỡng metric (`filter_metric`) end to end | ✅ Done | [PR #65](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/65) | 1 |
+| A Khuê | INT-02: xu hướng metric qua nhiều kỳ (`trend_analysis`) end to end | ✅ Done | [PR #66](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/66) | 1 |
+| A Khuê | Lưu bộ đếm `LLM_DAILY_CAP` vào Postgres | ✅ Done | [PR #61](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/61) | 1 |
+| A Khuê | Planner: few-shot cho 4 intent INT-02, toán tử ngưỡng tiếng Việt và giới hạn xếp hạng | ✅ Done | [PR #68](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/68) | 6 |
+| A Khuê | Planner: sửa lọc kênh (trường kênh đặt sai chỗ, thiếu phạm vi kênh) | 🔄 WIP | Merge ở [PR #69](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/69) ngày 01/12 | 3 |
+
+**Tổng kết ngày:** 4 intent metric INT-02 chạy end to end (bảng tính bằng code, tóm tắt render tất định) và trần LLM lưu bền ở Postgres.
+
+---
+
+## 2026-12-01
+
+| Member | Task | Status | Output | Commits |
+|--------|------|--------|--------|------|
+| A Khuê | Planner: sửa lọc kênh, hết 502 | ✅ Done | [PR #69](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/69) | 3 |
+| A Khuê | Planner: điền domain còn thiếu theo registry trước khi validate | 🔄 WIP | Merge ở [PR #70](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/70) ngày 02/12 | 1 |
+
+**Tổng kết ngày:** Planner ổn định hơn ở lọc kênh và domain của metric.
+
+---
+
+## 2026-12-02
+
+| Member | Task | Status | Output | Commits |
+|--------|------|--------|--------|------|
+| A Khuê | Planner: điền domain còn thiếu theo registry trước khi validate | ✅ Done | [PR #70](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/70) | 1 |
+| A Khuê | Planner: không đọc "trừ" trong phép tính và phần chữ phía sau như mệnh đề loại kênh | ✅ Done | [PR #71](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/71) | 1 |
+| A Khuê | Planner: RAG few-shot sau cờ `PLANNER_RAG_EXAMPLES`, đo 5 cấu hình trên AR02 held-out | ✅ Done | [PR #73](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/73) | 4 |
+| A Khuê | Thay OpenAI key trên Railway và `.env` (key cũ bị `401`) | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
+| A Khuê | Redeploy `0ff9f6cd` lên Railway, bật `PLANNER_RAG_ENABLED` + `PLANNER_RAG_EXAMPLES` | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
+| A Khuê | Kiến trúc RAG 2 tầng, báo cáo ablation, journal tuần, README / worklog; timeout few-shot; lời nhắn lỗi INT-02 và format số VND | 🔄 WIP | [PR #74](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/74) (đang mở) | 6 |
+
+**Tổng kết ngày:** RAG 2 tầng cho Planner (tài liệu + few-shot) vào `develop` và bật trên live; status đúng trên AR02 held-out 53.8% → 96.2%.
+
+---
+
 <!-- Format: copy block trên cho mỗi ngày làm việc -->
