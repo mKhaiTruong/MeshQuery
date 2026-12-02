@@ -737,22 +737,44 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
 _FILTER_FIELDS = ("channels", "exclude_channels")
 
 
+def _fill_metric_domains(data: dict) -> None:
+    """Append the registry domains of every known metric that ``domains`` omits.
+
+    Existing entries keep their order (duplicates and unknown values are left for
+    validation); missing domains are appended in ``Domain`` declaration order.
+    """
+    domains, metrics = data.get("domains"), data.get("metrics")
+    if not isinstance(domains, list) or not isinstance(metrics, list):
+        return
+    required = {
+        domain
+        for name in metrics
+        if isinstance(name, str) and name in METRIC_REGISTRY
+        for domain in METRIC_REGISTRY[name].domains
+    }
+    domains.extend(domain.value for domain in Domain if domain in required and domain.value not in domains)
+
+
 def _relocate_misplaced_fields(content: str) -> str:
     """Move fields the LLM put at the wrong level before strict schema parsing.
 
     The model often understands the request but places channel filters next to
-    ``threshold`` instead of inside ``filters``, or adds ``metric_scope`` to a
-    non-query intent. Both are rejected by the strict schema (``extra_forbidden`` /
-    ``metric_scope_requires_query_metric``) and surfaced as a 502. Output that is
-    not a JSON object is returned unchanged so the normal validation error applies.
+    ``threshold`` instead of inside ``filters``, adds ``metric_scope`` to a
+    non-query intent, or lists only part of a metric's domains (``["sales"]`` for
+    ``reconciled_roas``). These are rejected by the strict schema / validation
+    (``extra_forbidden`` / ``metric_scope_requires_query_metric`` /
+    ``missing_metric_domains``) and surfaced as a 502. Output that is not a JSON
+    object is returned unchanged so the normal validation error applies.
 
     Args:
         content: Raw JSON text returned by the LLM.
 
     Returns:
         JSON text with top-level ``channels`` / ``exclude_channels`` moved into
-        ``filters`` (a non-null value already in ``filters`` wins) and
-        ``metric_scope`` dropped when ``intent`` is not ``query_metric``.
+        ``filters`` (a non-null value already in ``filters`` wins),
+        ``metric_scope`` dropped when ``intent`` is not ``query_metric``, and
+        ``domains`` extended with each known metric's registry domains, e.g.
+        ``["sales"]`` + ``reconciled_roas`` → ``["sales", "marketing"]``.
     """
     try:
         data = json.loads(content)
@@ -773,6 +795,7 @@ def _relocate_misplaced_fields(content: str) -> str:
             data.update(misplaced)  # unexpected filters shape: keep the original error
     if "metric_scope" in data and data.get("intent") != PlannerIntent.QUERY_METRIC:
         del data["metric_scope"]
+    _fill_metric_domains(data)
     return json.dumps(data, ensure_ascii=False)
 
 
