@@ -185,7 +185,7 @@ Args, luật sắp xếp / làm tròn và module render của từng op: [api_co
 | Tầng | Cờ | Lấy gì | Đưa vào đâu | Khi lỗi |
 |------|----|--------|-------------|---------|
 | Tài liệu nghiệp vụ (#72) | `PLANNER_RAG_ENABLED=1` | Tài liệu `approved` trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role + domain, tối đa 2400 byte | HumanMessage `{"ticket": …, "retrieved_business_context": …}` + `CONTEXT_INSTRUCTIONS` cuối system prompt | Timeout 0.5 s, lỗi hoặc thiếu scope → trace `fallback`, chạy như không có RAG |
-| Few-shot (#73) | `PLANNER_RAG_EXAMPLES=1` | Top-4 ví dụ gần nhất theo embedding từ `src/agents/planner_examples.yaml` (chỉ AR02 development + câu tự soạn) | Cuối system prompt, trước `CONTEXT_INSTRUCTIONS` | Lỗi embedding → log `planner_rag_retrieval_failed`, dùng prompt gốc, không trả 502 |
+| Few-shot (#73) | `PLANNER_RAG_EXAMPLES=1` | Top-4 ví dụ gần nhất theo embedding từ `src/agents/planner_examples.yaml` (chỉ AR02 development + câu tự soạn) | Cuối system prompt, trước `CONTEXT_INSTRUCTIONS` | Lỗi embedding → log `planner_rag_retrieval_failed`; quá **1.5 s** → log `planner_rag_retrieval_timeout` (lần quá hạn vẫn chạy nốt ở nền để cache embedding của kho). Cả hai trường hợp dùng prompt gốc, không trả 502 |
 
 - **Quyền đọc tài liệu tách khỏi quyền truy vấn DB:** scope của RAG lấy từ `knowledge_domains` của user (`RetrievalScope.from_permissions`), không dùng quyền domain dữ liệu. Ví dụ Manager `mgr_01` đọc được tài liệu Marketing + Sales nhưng vẫn không có quyền truy vấn DB. Tài liệu `analyst_only` chỉ Analyst đọc được.
 - RAG chỉ ảnh hưởng bước hiểu câu hỏi. Validate domain / metric (code), Gate 1 và SQL mẫu đã duyệt giữ nguyên, nên RAG không cấp thêm quyền truy vấn.
