@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage
 
 from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, RetrievalTrace
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
-from src.agents.planner import PlannerError, PlannerTicket, _prompt, analyze_ticket
+from src.agents.planner import PlannerError, PlannerTicket, _prompt, _read_channel_scope, analyze_ticket
 
 
 @pytest.fixture
@@ -100,7 +100,10 @@ async def test_english_named_month_comparison_requires_two_grounded_periods(ques
         ("loại trừ Facebook", ["Facebook"], None, "needs_clarification", None),
         ("chỉ Facebook nhưng loại trừ Facebook", None, ["Facebook"], "needs_clarification", None),
         ("loại trừ MySpace", None, None, "needs_clarification", None),
-        ("loại trừ Facebook, MySpace", None, ["Facebook"], "needs_clarification", None),
+        # A comma-listed name without "kênh" is plain text; "kênh MySpace" stays an unknown channel.
+        ("loại trừ Facebook, MySpace", None, ["Facebook"], "ready", ["facebook"]),
+        ("loại trừ Facebook, kênh MySpace", None, ["Facebook"], "needs_clarification", None),
+        ("loại trừ Facebook và MySpace", None, ["Facebook"], "needs_clarification", None),
     ],
 )
 async def test_channel_scope(ticket, ready, phrase, included, excluded, status, expected):
@@ -128,6 +131,79 @@ async def test_roas_gap_with_explicit_channel_scope(ready, scope, channels, excl
     assert run.analysis.status == "ready"
     assert run.analysis.filters.channels == channels
     assert run.analysis.filters.exclude_channels == excluded
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # A bare "trừ" with no channel or name after it is arithmetic, not a channel clause.
+        ("Doanh thu đối soát đã trừ đơn hoàn hủy, tháng 3/2026 so với tháng 2/2026.", (set(), set())),
+        ("Doanh thu Sales đã trừ đơn hoàn hủy tháng 3/2026, chỉ TikTok.", ({"tiktok"}, set())),
+        ("Doanh thu đã trừ đơn hủy, tháng 3/2026 so với tháng 2/2026.", (set(), set())),
+        ("Doanh thu đối soát tháng 3/2026 đã trừ hoàn tiền.", (set(), set())),
+        ("Tháng 4/2026, ROAS gap, trừ MySpace.", (set(), set())),  # no "kênh" label: plain text
+        # Other text after a channel ends the list instead of making it uncertain.
+        ("Tháng 3/2026, ROAS gap, chỉ Google, ngưỡng 70%?", ({"google"}, set())),
+        ("Trên Facebook, chi phí quảng cáo tháng 6/2026 tăng hay giảm so với tháng 5/2026?", ({"facebook"}, set())),
+        ("Tháng 3/2026, chỉ TikTok, ROAS gap?", ({"tiktok"}, set())),
+        ("Tháng 3/2026, chỉ TikTok, chi phí?", ({"tiktok"}, set())),
+        ("Tháng 4/2026, ROAS gap, loại trừ Facebook, MySpace.", (set(), {"facebook"})),  # comma, no "kênh"
+        # Real exclusions are unchanged.
+        ("So sánh ad_spend tháng 3/2026 với tháng 4/2026, trừ Google.", (set(), {"google"})),
+        ("Chỉ Facebook và TikTok, trừ Google. Tháng 4/2026, ROAS gap.", ({"facebook", "tiktok"}, {"google"})),
+        ("Tháng 4/2026, ROAS gap, tất cả các kênh trừ Email.", (set(), {"email"})),
+        # Unknown channels ("và" with a real channel, or a "kênh" label) and hedges stay uncertain.
+        ("Tháng 4/2026, ROAS gap, trừ kênh Zalo.", None),
+        ("Tháng 4/2026, ROAS gap, chỉ TikTok và Zalo.", None),
+        ("Tháng 4/2026, ROAS gap, chỉ TikTok, và Zalo.", None),
+        ("Tháng 4/2026, ROAS gap, loại trừ Facebook, kênh MySpace.", None),
+        ("Tháng 4/2026, ROAS gap, chỉ Facebook hoặc TikTok.", None),
+        ("Tháng 4/2026, ROAS gap, chỉ TikTok hoặc Zalo.", None),
+    ],
+)
+def test_read_channel_scope(question, expected):
+    assert _read_channel_scope(question) == expected
+
+
+async def test_channel_clause_followed_by_threshold_is_ready(ready):
+    # Was needs_clarification: ", ngưỡng 70%" after the channel made the scope "uncertain".
+    ready["filters"].update(channels=["Google"])
+    run = await analyze_ticket(
+        PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ Google, ngưỡng 70%?"),
+        llm=provider(ready),
+    )
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels == ["google"]
+    assert run.analysis.filters.low_ratio == 0.7
+
+
+async def test_leading_channel_clause_followed_by_text_is_ready():
+    # Was needs_clarification: "Trên Facebook, <rest of the question>".
+    analysis = {
+        "status": "ready", "intent": "compare_period", "domains": ["marketing"], "metrics": ["ad_spend"],
+        "filters": {"channels": ["Facebook"]},
+    }
+    run = await analyze_ticket(
+        PlannerTicket(question="Trên Facebook, chi phí quảng cáo tháng 6/2026 tăng hay giảm so với tháng 5/2026?"),
+        llm=provider(analysis),
+    )
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels == ["facebook"]
+    assert (run.analysis.filters.period_start.isoformat(), run.analysis.filters.compare_start.isoformat()) == (
+        "2026-06-01", "2026-05-01",
+    )
+
+
+async def test_arithmetic_tru_is_not_a_channel_clause():
+    # Was needs_clarification: "trừ đơn hoàn hủy" read as an exclusion without a known channel.
+    analysis = {"status": "ready", "intent": "compare_period", "domains": ["sales"], "metrics": ["reconciled_revenue"]}
+    run = await analyze_ticket(
+        PlannerTicket(question="Doanh thu đối soát đã trừ đơn hoàn hủy, tháng 3/2026 so với tháng 2/2026."),
+        llm=provider(analysis),
+    )
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels is None
+    assert run.analysis.filters.exclude_channels is None
 
 
 @pytest.mark.parametrize(
