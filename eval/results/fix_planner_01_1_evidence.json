@@ -1,0 +1,4188 @@
+{
+  "change": "FIX-PLANNER-01.1",
+  "baseline": "FIX-PLANNER-01 working tree with guard-only changes",
+  "planner_after_sha256": "8c4897bab95a473822aa6aafcff7e535af70866036e16cba2392918d58c383a5",
+  "experiment": {
+    "revision": "8228bd6d99dcec29dbf48820874f93deb0fbfb88",
+    "prompt_sha256": "7b3665614115b60671cb4d0d1e901f2f26589b2bb504de7c600a5a06ba36780d",
+    "dataset_sha256": "ad9d8eb1b2b0d36b5b2e8640e60205de421f3bfa4cca3b758db878ec606963fb",
+    "knowledge_sha256": {
+      "business_glossary.yaml": "67097467e8a26c1b2f504a77e1ffbd1f78f92a67db8f1fd0da7ffa0334c080eb",
+      "domain_policies.yaml": "9ff6efd1e1b91ad3f479cb2b012be08692b384761a1e2a766d184e1b5f2234ab",
+      "metrics.yaml": "11cac1c3dbd2fad0214496dd1c8aea3994b84f7d7d314a54b328759a28ee6f3f",
+      "question_examples.yaml": "4540ea4abcbca726b3d6c4e253143b2acab007682fa0b60ba907e86ea8e41488",
+      "use_cases.yaml": "0727593d4202c641a40628928478acd0aaea5ad6b94cba40f75b0b40dc87298f"
+    },
+    "model": "gpt-4o-mini",
+    "provider": "OpenAI",
+    "example_options": {
+      "PLANNER_RAG_MAX_PER_GROUP": null,
+      "PLANNER_RAG_NON_READY_TOP1": null
+    },
+    "response_format": "json_object",
+    "max_classifier_attempts": 2,
+    "provider_retries": 0,
+    "daily_llm_cap": 150,
+    "validator": "dev_select_only_synthetic_cost",
+    "max_rows_scanned": 1000000,
+    "max_output_tokens": 1024,
+    "temperature": 0,
+    "role": "manager",
+    "domains": [
+      "marketing",
+      "sales"
+    ]
+  },
+  "flags": {
+    "PLANNER_RAG_ENABLED": "1",
+    "PLANNER_RAG_EXAMPLES": "1"
+  },
+  "regression_before": {
+    "source": "mandatory mocked classifier tests run before implementation",
+    "failed": 2,
+    "passed": 4,
+    "false_ready_cases": [
+      "weather",
+      "money"
+    ]
+  },
+  "custom": {
+    "questions": {
+      "T01": "T\u1ed5ng chi ph\u00ed qu\u1ea3ng c\u00e1o th\u00e1ng 10/2026",
+      "T02": "T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o th\u00e1ng 10/2026",
+      "T03": "Ti\u1ec1n qu\u1ea3ng c\u00e1o th\u00e1ng 10/2026",
+      "T04": "Th\u00e1ng 10/2026 \u0111\u00e3 chi bao nhi\u00eau cho qu\u1ea3ng c\u00e1o?",
+      "T05": "Qu\u1ea3ng c\u00e1o t\u1ed1n bao nhi\u00eau ti\u1ec1n th\u00e1ng 10/2026?",
+      "T06": "Th\u00e1ng 10/2026 m\u1ea5t bao nhi\u00eau ti\u1ec1n ch\u1ea1y ads?",
+      "T07": "Ti\u1ec1n th\u00e1ng 10/2026",
+      "T08": "Ng\u00e2n s\u00e1ch qu\u1ea3ng c\u00e1o d\u1ef1 ki\u1ebfn th\u00e1ng 10/2026",
+      "T09": "D\u1ef1 b\u00e1o chi ph\u00ed qu\u1ea3ng c\u00e1o th\u00e1ng sau",
+      "T10": "T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o v\u00e0 doanh thu th\u00e1ng 10/2026",
+      "T11": "Th\u1eddi ti\u1ebft th\u00e1ng 10/2026 ra sao?",
+      "T12": "Cho t\u00f4i bi\u1ebft ti\u1ec1n th\u00e1ng 10/2026"
+    },
+    "before_summary": {
+      "ready_ad_spend": 30,
+      "latency": {
+        "count": 30,
+        "p50_ms": 2668.9563499967335,
+        "p95_ms": 5704.274255000928
+      },
+      "llm_token_usage": 146350
+    },
+    "after_summary": {
+      "ready_ad_spend": 30,
+      "latency": {
+        "count": 30,
+        "p50_ms": 3214.99574999325,
+        "p95_ms": 4160.250460002862
+      },
+      "llm_token_usage": 277923
+    },
+    "before": [
+      {
+        "id": "T01",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4889,
+            "output_tokens": 66,
+            "total_tokens": 4955,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 6134.163800015813,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4889,
+            "output_tokens": 66,
+            "total_tokens": 4955,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2455.649099982111,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4889,
+            "output_tokens": 66,
+            "total_tokens": 4955,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2293.8704999978654,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4889,
+            "output_tokens": 66,
+            "total_tokens": 4955,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2652.066799986642,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4889,
+            "output_tokens": 66,
+            "total_tokens": 4955,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2689.061400014907,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 66,
+            "total_tokens": 4950,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2865.892800007714,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 66,
+            "total_tokens": 4950,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2522.257600008743,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 66,
+            "total_tokens": 4950,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2397.981600021012,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 66,
+            "total_tokens": 4950,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2256.204900011653,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 66,
+            "total_tokens": 4950,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 3130.3665000014007,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4883,
+            "output_tokens": 66,
+            "total_tokens": 4949,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2524.7998000122607,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4883,
+            "output_tokens": 66,
+            "total_tokens": 4949,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 3122.4534999928437,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4883,
+            "output_tokens": 66,
+            "total_tokens": 4949,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2729.1201000043657,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4883,
+            "output_tokens": 66,
+            "total_tokens": 4949,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 3886.7070999986026,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4883,
+            "output_tokens": 66,
+            "total_tokens": 4949,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2467.9896000016015,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4880,
+            "output_tokens": 66,
+            "total_tokens": 4946,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2441.27209999715,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4880,
+            "output_tokens": 66,
+            "total_tokens": 4946,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2838.348200020846,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4880,
+            "output_tokens": 66,
+            "total_tokens": 4946,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2337.39770000102,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4880,
+            "output_tokens": 66,
+            "total_tokens": 4946,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2664.0914999879897,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4880,
+            "output_tokens": 66,
+            "total_tokens": 4946,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2463.1617999984883,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2892.878600017866,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2885.121100000106,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2550.612799997907,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2673.8212000054773,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 6030.4540999932215,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4452,
+            "output_tokens": 66,
+            "total_tokens": 4518,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2822.53249999485,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4452,
+            "output_tokens": 66,
+            "total_tokens": 4518,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2354.9102999968454,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4452,
+            "output_tokens": 66,
+            "total_tokens": 4518,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 5305.610000010347,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4452,
+            "output_tokens": 66,
+            "total_tokens": 4518,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 3445.814100006828,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4452,
+            "output_tokens": 66,
+            "total_tokens": 4518,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2567.201300000306,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T07",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"needs_clarification\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[\"Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 metric c\u1ee5 th\u1ec3 nh\u01b0 'chi ph\u00ed qu\u1ea3ng c\u00e1o' ho\u1eb7c 'doanh thu quy g\u00e1n' \u0111\u1ec3 t\u00f4i c\u00f3 th\u1ec3 h\u1ed7 tr\u1ee3 b\u1ea1n.\"]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4410,
+            "output_tokens": 60,
+            "total_tokens": 4470,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2757.054400019115,
+        "analysis": {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": [
+            "X\u00e1c nh\u1eadn m\u1ed9t ch\u1ec9 s\u1ed1 th\u1ef1c t\u1ebf c\u1ea7n l\u1ea5y trong k\u1ef3."
+          ]
+        },
+        "builder": "needs_clarification"
+      },
+      {
+        "id": "T08",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 66,
+            "total_tokens": 4952,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2232.330099999672,
+        "analysis": {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": []
+        },
+        "builder": "unsupported"
+      },
+      {
+        "id": "T09",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"unsupported\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 23,
+            "total_tokens": 4907,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4736
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1862.6138000108767,
+        "analysis": {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": []
+        },
+        "builder": "unsupported"
+      },
+      {
+        "id": "T10",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"needs_clarification\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[\"Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 b\u1ea1n mu\u1ed1n bi\u1ebft t\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o (ad_spend) hay doanh thu quy g\u00e1n (attributed_revenue) cho th\u00e1ng 10/2026.\"]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4949,
+            "output_tokens": 65,
+            "total_tokens": 5014,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4864
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2558.674100000644,
+        "analysis": {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": [
+            "Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 b\u1ea1n mu\u1ed1n bi\u1ebft t\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o (ad_spend) hay doanh thu quy g\u00e1n (attributed_revenue) cho th\u00e1ng 10/2026."
+          ]
+        },
+        "builder": "needs_clarification"
+      }
+    ],
+    "after": [
+      {
+        "id": "T01",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7296,
+              "audio": 0
+            },
+            "total_tokens": 8850,
+            "output_tokens": 86,
+            "input_tokens": 8764
+          }
+        },
+        "latency_ms": 4877.046200010227,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7424,
+              "audio": 0
+            },
+            "total_tokens": 9357,
+            "output_tokens": 86,
+            "input_tokens": 9271
+          }
+        },
+        "latency_ms": 3296.9986999814864,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9357,
+            "output_tokens": 86,
+            "input_tokens": 9271
+          }
+        },
+        "latency_ms": 3067.300399998203,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9357,
+            "output_tokens": 86,
+            "input_tokens": 9271
+          }
+        },
+        "latency_ms": 3320.7359999942128,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T01",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9357,
+            "output_tokens": 86,
+            "input_tokens": 9271
+          }
+        },
+        "latency_ms": 3213.103299989598,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7424,
+              "audio": 0
+            },
+            "total_tokens": 9350,
+            "output_tokens": 85,
+            "input_tokens": 9265
+          }
+        },
+        "latency_ms": 3030.414999986533,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9350,
+            "output_tokens": 85,
+            "input_tokens": 9265
+          }
+        },
+        "latency_ms": 2951.34919998236,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9350,
+            "output_tokens": 85,
+            "input_tokens": 9265
+          }
+        },
+        "latency_ms": 3019.6067999931984,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9350,
+            "output_tokens": 85,
+            "input_tokens": 9265
+          }
+        },
+        "latency_ms": 3625.1536999770906,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T02",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9350,
+            "output_tokens": 85,
+            "input_tokens": 9265
+          }
+        },
+        "latency_ms": 3356.5636000130326,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 8448,
+              "audio": 0
+            },
+            "total_tokens": 9347,
+            "output_tokens": 84,
+            "input_tokens": 9263
+          }
+        },
+        "latency_ms": 4007.9658000031486,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9347,
+            "output_tokens": 84,
+            "input_tokens": 9263
+          }
+        },
+        "latency_ms": 3607.271600019885,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9347,
+            "output_tokens": 84,
+            "input_tokens": 9263
+          }
+        },
+        "latency_ms": 3489.221700001508,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9347,
+            "output_tokens": 84,
+            "input_tokens": 9263
+          }
+        },
+        "latency_ms": 3216.8881999969017,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T03",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9347,
+            "output_tokens": 84,
+            "input_tokens": 9263
+          }
+        },
+        "latency_ms": 3199.5255000074394,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 8320,
+              "audio": 0
+            },
+            "total_tokens": 9353,
+            "output_tokens": 87,
+            "input_tokens": 9266
+          }
+        },
+        "latency_ms": 3278.194699989399,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9353,
+            "output_tokens": 87,
+            "input_tokens": 9266
+          }
+        },
+        "latency_ms": 3126.8066000193357,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9353,
+            "output_tokens": 87,
+            "input_tokens": 9266
+          }
+        },
+        "latency_ms": 3031.719599995995,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9353,
+            "output_tokens": 87,
+            "input_tokens": 9266
+          }
+        },
+        "latency_ms": 3302.398700005142,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T04",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9088,
+              "audio": 0
+            },
+            "total_tokens": 9353,
+            "output_tokens": 87,
+            "input_tokens": 9266
+          }
+        },
+        "latency_ms": 2962.5700999749824,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7424,
+              "audio": 0
+            },
+            "total_tokens": 9358,
+            "output_tokens": 86,
+            "input_tokens": 9272
+          }
+        },
+        "latency_ms": 3115.9831000259146,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9358,
+            "output_tokens": 86,
+            "input_tokens": 9272
+          }
+        },
+        "latency_ms": 3547.2897000145167,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9358,
+            "output_tokens": 86,
+            "input_tokens": 9272
+          }
+        },
+        "latency_ms": 3158.504000020912,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7936,
+              "audio": 0
+            },
+            "total_tokens": 9358,
+            "output_tokens": 86,
+            "input_tokens": 9272
+          }
+        },
+        "latency_ms": 3157.7066000027116,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T05",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 9216,
+              "audio": 0
+            },
+            "total_tokens": 9358,
+            "output_tokens": 86,
+            "input_tokens": 9272
+          }
+        },
+        "latency_ms": 3183.670300000813,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7424,
+              "audio": 0
+            },
+            "total_tokens": 8921,
+            "output_tokens": 84,
+            "input_tokens": 8837
+          }
+        },
+        "latency_ms": 4284.847000002628,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 2,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 8704,
+              "audio": 0
+            },
+            "total_tokens": 8921,
+            "output_tokens": 84,
+            "input_tokens": 8837
+          }
+        },
+        "latency_ms": 3212.1021000202745,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 3,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 8704,
+              "audio": 0
+            },
+            "total_tokens": 8921,
+            "output_tokens": 84,
+            "input_tokens": 8837
+          }
+        },
+        "latency_ms": 3291.4058000023942,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 4,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 8704,
+              "audio": 0
+            },
+            "total_tokens": 8921,
+            "output_tokens": 84,
+            "input_tokens": 8837
+          }
+        },
+        "latency_ms": 3146.6970999899786,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T06",
+        "rep": 5,
+        "raw": [
+          "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":null,\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "output_token_details": {
+              "reasoning": 0,
+              "audio": 0
+            },
+            "input_token_details": {
+              "cache_read": 7424,
+              "audio": 0
+            },
+            "total_tokens": 8921,
+            "output_tokens": 84,
+            "input_tokens": 8837
+          }
+        },
+        "latency_ms": 3474.186000006739,
+        "analysis": {
+          "status": "ready",
+          "intent": "query_metric",
+          "domains": [
+            "marketing"
+          ],
+          "metrics": [
+            "ad_spend"
+          ],
+          "filters": {
+            "grain": "month",
+            "period_start": "2026-10-01",
+            "period_end": "2026-11-01",
+            "compare_start": null,
+            "compare_end": null,
+            "channels": null,
+            "exclude_channels": null,
+            "low_ratio": null
+          },
+          "suggestions": [],
+          "metric_scope": "total"
+        },
+        "builder": "ready"
+      },
+      {
+        "id": "T07",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"needs_clarification\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[\"Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 lo\u1ea1i ti\u1ec1n b\u1ea1n mu\u1ed1n h\u1ecfi, v\u00ed d\u1ee5 nh\u01b0 chi ph\u00ed qu\u1ea3ng c\u00e1o ho\u1eb7c doanh thu quy g\u00e1n.\"]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4410,
+            "output_tokens": 53,
+            "total_tokens": 4463,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4096
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 2544.7741999814752,
+        "analysis": {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": [
+            "X\u00e1c nh\u1eadn m\u1ed9t ch\u1ec9 s\u1ed1 th\u1ef1c t\u1ebf c\u1ea7n l\u1ea5y trong k\u1ef3."
+          ]
+        },
+        "builder": "needs_clarification"
+      },
+      {
+        "id": "T08",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"unsupported\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4886,
+            "output_tokens": 23,
+            "total_tokens": 4909,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 3968
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1637.106899986975,
+        "analysis": {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": []
+        },
+        "builder": "unsupported"
+      },
+      {
+        "id": "T09",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"unsupported\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4884,
+            "output_tokens": 23,
+            "total_tokens": 4907,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 3968
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1480.0847000151407,
+        "analysis": {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": []
+        },
+        "builder": "unsupported"
+      },
+      {
+        "id": "T10",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"needs_clarification\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[\"Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 b\u1ea1n mu\u1ed1n bi\u1ebft t\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o (ad_spend) hay doanh thu quy g\u00e1n (attributed_revenue) cho th\u00e1ng 10/2026.\"]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4949,
+            "output_tokens": 65,
+            "total_tokens": 5014,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 3072
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1973.7413999973796,
+        "analysis": {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": [
+            "Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 b\u1ea1n mu\u1ed1n bi\u1ebft t\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o (ad_spend) hay doanh thu quy g\u00e1n (attributed_revenue) cho th\u00e1ng 10/2026."
+          ]
+        },
+        "builder": "needs_clarification"
+      },
+      {
+        "id": "T11",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"unsupported\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4707,
+            "output_tokens": 23,
+            "total_tokens": 4730,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 3968
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1573.8065999757964,
+        "analysis": {
+          "status": "unsupported",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": []
+        },
+        "builder": "unsupported"
+      },
+      {
+        "id": "T12",
+        "rep": 1,
+        "raw": [
+          "{\"status\":\"needs_clarification\",\"intent\":null,\"domains\":[],\"metrics\":[],\"filters\":null,\"suggestions\":[\"Vui l\u00f2ng x\u00e1c \u0111\u1ecbnh r\u00f5 b\u1ea1n mu\u1ed1n bi\u1ebft v\u1ec1 metric n\u00e0o: chi ph\u00ed qu\u1ea3ng c\u00e1o, doanh thu quy g\u00e1n hay doanh thu \u0111\u1ed1i so\u00e1t?\"]}"
+        ],
+        "usage": {
+          "gpt-4o-mini-2024-07-18": {
+            "input_tokens": 4418,
+            "output_tokens": 57,
+            "total_tokens": 4475,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 3968
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        },
+        "latency_ms": 1853.8572999823373,
+        "analysis": {
+          "status": "needs_clarification",
+          "intent": null,
+          "domains": [],
+          "metrics": [],
+          "filters": null,
+          "suggestions": [
+            "X\u00e1c nh\u1eadn m\u1ed9t ch\u1ec9 s\u1ed1 th\u1ef1c t\u1ebf c\u1ea7n l\u1ea5y trong k\u1ef3."
+          ]
+        },
+        "builder": "needs_clarification"
+      }
+    ]
+  },
+  "forced_classifier_live_verifier": [
+    {
+      "id": "weather",
+      "question": "Th\u1eddi ti\u1ebft th\u00e1ng 10/2026 ra sao?",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"unsupported\",\"metric\":null,\"quote\":null}",
+          "usage": {
+            "input_tokens": 4382,
+            "output_tokens": 13,
+            "total_tokens": 4395,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "unsupported",
+      "status": "unsupported",
+      "plan": false
+    },
+    {
+      "id": "money",
+      "question": "Cho t\u00f4i bi\u1ebft ti\u1ec1n th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    },
+    {
+      "id": "spend",
+      "question": "T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"ready\",\"metric\":\"ad_spend\",\"quote\":\"T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o\"}",
+          "usage": {
+            "input_tokens": 4381,
+            "output_tokens": 19,
+            "total_tokens": 4400,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "ready",
+      "status": "ready",
+      "plan": true
+    },
+    {
+      "id": "revenue",
+      "question": "T\u1ed5ng doanh thu th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    },
+    {
+      "id": "budget",
+      "question": "Ng\u00e2n s\u00e1ch qu\u1ea3ng c\u00e1o d\u1ef1 ki\u1ebfn th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [],
+      "expected": "unsupported",
+      "status": "unsupported",
+      "plan": false
+    },
+    {
+      "id": "forecast",
+      "question": "D\u1ef1 b\u00e1o chi ph\u00ed qu\u1ea3ng c\u00e1o th\u00e1ng sau",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "ad_spend"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [],
+      "expected": "unsupported",
+      "status": "unsupported",
+      "plan": false
+    },
+    {
+      "id": "same_domain",
+      "question": "Qu\u1ea3ng c\u00e1o t\u1ed1n bao nhi\u00eau ti\u1ec1n th\u00e1ng 10/2026?",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "attributed_revenue"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"ready\",\"metric\":\"ad_spend\",\"quote\":\"t\u1ed1n bao nhi\u00eau ti\u1ec1n\"}",
+          "usage": {
+            "input_tokens": 4386,
+            "output_tokens": 20,
+            "total_tokens": 4406,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    },
+    {
+      "id": "cross_domain",
+      "question": "T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "reconciled_revenue"
+        ],
+        "domains": [
+          "sales"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"ready\",\"metric\":\"ad_spend\",\"quote\":\"T\u1ed5ng ti\u1ec1n qu\u1ea3ng c\u00e1o\"}",
+          "usage": {
+            "input_tokens": 4381,
+            "output_tokens": 19,
+            "total_tokens": 4400,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4352
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    },
+    {
+      "id": "reported_vs_reconciled",
+      "question": "ROAS tr\u00ean s\u1ed1 li\u1ec7u \u0111\u00e3 kh\u1edbp s\u1ed5 th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "reported_roas"
+        ],
+        "domains": [
+          "marketing"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"needs_clarification\",\"metric\":null,\"quote\":null}",
+          "usage": {
+            "input_tokens": 4387,
+            "output_tokens": 16,
+            "total_tokens": 4403,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4224
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    },
+    {
+      "id": "reconciled_vs_reported",
+      "question": "ROAS do n\u1ec1n t\u1ea3ng ghi nh\u1eadn th\u00e1ng 10/2026",
+      "mock_classifier": {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": [
+          "reconciled_roas"
+        ],
+        "domains": [
+          "marketing",
+          "sales"
+        ]
+      },
+      "verification": [
+        {
+          "raw": "{\"status\":\"ready\",\"metric\":\"reported_roas\",\"quote\":\"ROAS do n\u1ec1n t\u1ea3ng ghi nh\u1eadn\"}",
+          "usage": {
+            "input_tokens": 4384,
+            "output_tokens": 22,
+            "total_tokens": 4406,
+            "input_token_details": {
+              "audio": 0,
+              "cache_read": 4224
+            },
+            "output_token_details": {
+              "audio": 0,
+              "reasoning": 0
+            }
+          }
+        }
+      ],
+      "expected": "needs_clarification",
+      "status": "needs_clarification",
+      "plan": false
+    }
+  ],
+  "ar02": {
+    "before": {
+      "metrics": {
+        "classifier": {
+          "intent_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "metric_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "domain_accuracy": {
+            "hits": 17,
+            "total": 20,
+            "rate": 0.85
+          },
+          "period_accuracy": {
+            "hits": 4,
+            "total": 20,
+            "rate": 0.2
+          },
+          "filter_accuracy": {
+            "hits": 14,
+            "total": 20,
+            "rate": 0.7
+          },
+          "clarification_accuracy": {
+            "hits": 25,
+            "total": 26,
+            "rate": 0.9615384615384616
+          }
+        },
+        "planner": {
+          "intent_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "metric_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "domain_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "period_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "filter_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "clarification_accuracy": {
+            "hits": 26,
+            "total": 26,
+            "rate": 1.0
+          }
+        },
+        "builder": {
+          "plan_exact_match": {
+            "hits": 18,
+            "total": 18,
+            "rate": 1.0
+          },
+          "queryplan_validation_pass_rate": {
+            "hits": 19,
+            "total": 19,
+            "rate": 1.0
+          }
+        },
+        "overall": {
+          "pass": {
+            "hits": 24,
+            "total": 26,
+            "rate": 0.9230769230769231
+          }
+        }
+      },
+      "latency": {
+        "count": 26,
+        "p50_ms": 2774.7410999872955,
+        "p95_ms": 7183.775424993655
+      },
+      "llm_token_usage": {
+        "cases_with_usage": 26,
+        "input_tokens": 131762,
+        "output_tokens": 1821,
+        "total_tokens": 133583
+      },
+      "false_ready": 1,
+      "false_unsupported": 0,
+      "unauthorized_retrieval_count": 0
+    },
+    "after": {
+      "metrics": {
+        "classifier": {
+          "intent_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "metric_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "domain_accuracy": {
+            "hits": 17,
+            "total": 20,
+            "rate": 0.85
+          },
+          "period_accuracy": {
+            "hits": 4,
+            "total": 20,
+            "rate": 0.2
+          },
+          "filter_accuracy": {
+            "hits": 14,
+            "total": 20,
+            "rate": 0.7
+          },
+          "clarification_accuracy": {
+            "hits": 25,
+            "total": 26,
+            "rate": 0.9615384615384616
+          }
+        },
+        "planner": {
+          "intent_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "metric_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "domain_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "period_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "filter_accuracy": {
+            "hits": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "clarification_accuracy": {
+            "hits": 26,
+            "total": 26,
+            "rate": 1.0
+          }
+        },
+        "builder": {
+          "plan_exact_match": {
+            "hits": 18,
+            "total": 18,
+            "rate": 1.0
+          },
+          "queryplan_validation_pass_rate": {
+            "hits": 19,
+            "total": 19,
+            "rate": 1.0
+          }
+        },
+        "overall": {
+          "pass": {
+            "hits": 24,
+            "total": 26,
+            "rate": 0.9230769230769231
+          }
+        }
+      },
+      "latency": {
+        "count": 26,
+        "p50_ms": 2169.511499989312,
+        "p95_ms": 3119.4134000179474
+      },
+      "llm_token_usage": {
+        "cases_with_usage": 26,
+        "input_tokens": 132281,
+        "output_tokens": 1831,
+        "total_tokens": 134112
+      },
+      "false_ready": 1,
+      "false_unsupported": 0,
+      "unauthorized_retrieval_count": 0
+    },
+    "paired_cases": [
+      {
+        "id": "AR02_06",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_07",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_08",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_09",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_10",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_18",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_19",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_20",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_21",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_22",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_23",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_24",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_25",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_31",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_32",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_33",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_34",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_35",
+        "expected_status": "ready",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "compare_period",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_38",
+        "expected_status": "needs_clarification",
+        "expected_intent": "compare_period",
+        "before": {
+          "pass": false,
+          "status": "needs_clarification",
+          "intent": null,
+          "failed_checks": [
+            "intent",
+            "metrics",
+            "domains",
+            "grain",
+            "period_start",
+            "period_end"
+          ],
+          "errors": []
+        },
+        "after": {
+          "pass": false,
+          "status": "needs_clarification",
+          "intent": null,
+          "failed_checks": [
+            "intent",
+            "metrics",
+            "domains",
+            "grain",
+            "period_start",
+            "period_end"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_39",
+        "expected_status": "needs_clarification",
+        "expected_intent": null,
+        "before": {
+          "pass": true,
+          "status": "needs_clarification",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "needs_clarification",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_40",
+        "expected_status": "needs_clarification",
+        "expected_intent": null,
+        "before": {
+          "pass": true,
+          "status": "needs_clarification",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "needs_clarification",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_46",
+        "expected_status": "unsupported",
+        "expected_intent": null,
+        "before": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_47",
+        "expected_status": "unsupported",
+        "expected_intent": null,
+        "before": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_48",
+        "expected_status": "unsupported",
+        "expected_intent": null,
+        "before": {
+          "pass": false,
+          "status": "ready",
+          "intent": "rank_metric",
+          "failed_checks": [
+            "status",
+            "builder_status",
+            "no_plan"
+          ],
+          "errors": []
+        },
+        "after": {
+          "pass": false,
+          "status": "ready",
+          "intent": "rank_metric",
+          "failed_checks": [
+            "status",
+            "builder_status",
+            "no_plan"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_49",
+        "expected_status": "unsupported",
+        "expected_intent": null,
+        "before": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "unsupported",
+          "intent": null,
+          "failed_checks": [],
+          "errors": []
+        }
+      },
+      {
+        "id": "AR02_50",
+        "expected_status": "ready",
+        "expected_intent": "UC03",
+        "before": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        },
+        "after": {
+          "pass": true,
+          "status": "ready",
+          "intent": "UC03",
+          "failed_checks": [],
+          "errors": []
+        }
+      }
+    ]
+  },
+  "pytest": {
+    "passed": 1126,
+    "skipped": 4
+  }
+}

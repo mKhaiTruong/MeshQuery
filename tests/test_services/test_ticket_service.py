@@ -710,13 +710,15 @@ async def test_gate2_uc03_edited_summary_keeps_final_grounding(monkeypatch):
     metric_check.assert_not_called()
 
 
-def _classifier_llm(analysis: dict):
-    """LLM classify giả: luôn trả JSON cố định; phần còn lại của Planner (registry, SQL mẫu) chạy thật."""
+def _classifier_llm(analysis: dict, *, metric_quote: str | None = None):
+    """Trả fixture classifier và, khi có, fixture xác minh metric."""
     from langchain_core.messages import AIMessage
     from langchain_core.runnables import RunnableLambda
 
-    content = json.dumps(analysis)
-    return RunnableLambda(lambda _messages: AIMessage(content=content))
+    if metric_quote is None:
+        return RunnableLambda(lambda _: AIMessage(content=json.dumps(analysis)))
+    mock_responses = iter([analysis, {"status": "ready", "metric": analysis["metrics"][0], "quote": metric_quote}])
+    return RunnableLambda(lambda _: AIMessage(content=json.dumps(next(mock_responses))))
 
 
 @pytest.mark.parametrize(
@@ -743,7 +745,7 @@ async def test_query_metric_runtime_end_to_end_with_real_registry(question, anal
     from src.services.ticket_service import LlmPlanner
 
     service = TicketService(
-        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis)),
+        InMemoryTicketRepository(), LlmPlanner(_classifier_llm(analysis, metric_quote=question)),
         report_reviser=FakeReviser(), now=_clock(),
     )
     record = await service.create(TicketCreate(question=question), MGR)

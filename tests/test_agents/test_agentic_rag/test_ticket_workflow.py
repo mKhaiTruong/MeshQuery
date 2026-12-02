@@ -96,6 +96,31 @@ def test_invalid_role_cannot_create_ticket(monkeypatch):
     assert response.status_code == 401
 
 
+def test_semantic_metric_match_does_not_grant_analyst_domain_access(monkeypatch):
+    repository = InMemoryTicketRepository()
+    phrase = "Số tiền bán hàng đã khớp sổ"
+    responses = iter([
+        {"status": "ready", "intent": "query_metric", "domains": ["sales"], "metrics": ["reconciled_revenue"]},
+        {"status": "ready", "metric": "reconciled_revenue", "quote": phrase},
+    ])
+    classifier = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(responses))))
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: Settings(_env_file=None))
+    monkeypatch.setitem(app.dependency_overrides, routes.get_ticket_repository, lambda: repository)
+    monkeypatch.setitem(app.dependency_overrides, routes.get_planner_llm, lambda: classifier)
+    client = TestClient(app)
+    created = client.post("/api/v1/tickets", headers=HEADERS, json={"question": f"{phrase} tháng 10/2026?"})
+    assert created.status_code == 200
+    ticket = created.json()["ticket"]
+    assert ticket["status"] == "awaiting_plan_approval"
+    response = client.get(
+        f"/api/v1/tickets/{ticket['ticket_id']}/plan",
+        headers={"X-Role": "analyst", "X-User": "ana_mkt"},
+    )
+    assert response.status_code == 403
+    assert response.json()["denied_domains"] == ["sales"]
+
+
 def test_clarification_uses_current_viewer_permissions(monkeypatch):
     monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
     viewer = routes.MOCK_USERS["mgr_01"]

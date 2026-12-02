@@ -34,8 +34,14 @@ async def run_suite(dataset: Path = DATASET, mode: str = "mock") -> dict:
     cases = yaml.safe_load(dataset.read_text(encoding="utf-8"))["cases"]
     rows = []
     for case in cases:
-        mock_content = json.dumps(case["mock_classifier"])
-        llm = RunnableLambda(lambda _, content=mock_content: AIMessage(content=content)) if mode == "mock" else None
+        mock_classifier = case["mock_classifier"]
+        responses = [mock_classifier]
+        if mock_classifier.get("intent") == "query_metric":
+            responses.append({
+                "status": "ready", "metric": mock_classifier["metrics"][0], "quote": case["question"],
+            })
+        mock_responses = iter(responses)
+        llm = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(mock_responses)))) if mode == "mock" else None
         outputs = []
 
         def observe(content, _seconds):
