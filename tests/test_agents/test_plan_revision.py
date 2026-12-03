@@ -302,19 +302,20 @@ METRIC_INTENT_PARAMS = {
 }
 
 
-def metric_plan(guard, intent):
+def metric_plan(guard, intent, metric="ad_spend", **params):
+    """Build a revision-3 plan for a metric intent; ``params`` override METRIC_INTENT_PARAMS."""
     trend = intent == PlannerIntent.TREND_ANALYSIS
     analysis = PlannerAnalysis(
         status=PlannerStatus.READY,
         intent=intent,
         domains=[Domain.MARKETING],
-        metrics=["ad_spend"],
+        metrics=[metric],
         filters=AnalysisFilters(
             grain="month",
             period_start=_TREND_START if trend else date(2026, 10, 1),
             period_end=_TREND_END if trend else date(2026, 11, 1),
         ),
-        **METRIC_INTENT_PARAMS[intent],
+        **(METRIC_INTENT_PARAMS[intent] | params),
     )
     plan = build_query_plan(analysis, validator=guard, max_rows_scanned=100, revision=3).plan
     guard.reset_mock()
@@ -471,6 +472,79 @@ async def test_low_ratio_fast_path_uc03_skips_llm(guard, caplog):
     ],
 )
 async def test_single_edit_fast_paths_fall_back_to_llm(guard, plan_factory, feedback):
+    llm = classifier("needs_clarification")
+    built = await revise(guard, plan_factory(guard), feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
+@pytest.mark.parametrize(
+    ("baseline_direction", "feedback", "expected"),
+    [
+        ("asc", "Lấy top 5", {"limit": 5, "direction": "asc"}),  # "top" không phải từ hướng → giữ tăng dần
+        ("desc", "Xếp tăng dần", {"limit": 3, "direction": "asc"}),  # chỉ đổi direction
+        ("desc", "Đổi thành 5 chiến dịch thấp nhất", {"limit": 5, "direction": "asc"}),
+    ],
+)
+async def test_ranking_fast_path_changes_only_mentioned_part(guard, baseline_direction, feedback, expected, caplog):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC, ranking=RankingParameters(limit=3, direction=baseline_direction))
+    llm = unused_llm()
+    with caplog.at_level("INFO", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.READY
+    assert built.plan.operations[-1].args == {"metric": "ad_spend", **expected}
+    assert built.plan.params.model_dump() == plan.params.model_dump()
+    assert "kind=ranking" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("metric", "threshold", "feedback", "expected"),
+    [
+        # Không có toán tử → giữ "gt" cũ, chỉ đổi giá trị.
+        ("ad_spend", None, "Ngưỡng 300 triệu", {"operator": "gt", "value": "300000000", "unit": "VND"}),
+        ("ad_spend", None, "Chỉ lấy trên 300 triệu", {"operator": "gt", "value": "300000000", "unit": "VND"}),
+        (
+            "reported_roas", ThresholdParameters(operator="lt", value=Decimal("2"), unit="ratio"),
+            "Ngưỡng 2.5", {"operator": "lt", "value": "2.5", "unit": "ratio"},
+        ),
+    ],
+)
+async def test_threshold_fast_path_skips_llm(guard, metric, threshold, feedback, expected):
+    params = {"threshold": threshold} if threshold else {}
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC, metric, **params)
+    llm = unused_llm()
+    built = await revise(guard, plan, feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.READY
+    assert built.plan.operations[-1].args == {"metric": metric, **expected}
+
+
+@pytest.mark.parametrize(("feedback", "expected"), [("Đổi tỷ lệ thấp thành 0.8", 0.8), ("Ngưỡng 80%.", 0.8)])
+async def test_low_ratio_fast_path_label_forms(guard, feedback, expected):
+    plan = initial_plan(guard)
+    llm = unused_llm()
+    built = await revise(guard, plan, feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"low_ratio": expected}
+
+
+@pytest.mark.parametrize(
+    ("plan_factory", "feedback"),
+    [
+        # Sót "theo doanh thu" → LLM.
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Lấy top 5 theo doanh thu"),
+        # Filter metric tỷ lệ nhưng góp ý ghi số tiền → khác đơn vị → LLM.
+        (
+            lambda guard: metric_plan(
+                guard, PlannerIntent.FILTER_METRIC, "reported_roas",
+                threshold=ThresholdParameters(operator="lt", value=Decimal("2"), unit="ratio"),
+            ),
+            "Ngưỡng 300 triệu",
+        ),
+    ],
+)
+async def test_capability_fast_paths_fall_back_to_llm(guard, plan_factory, feedback):
     llm = classifier("needs_clarification")
     built = await revise(guard, plan_factory(guard), feedback, llm)
     assert llm.ainvoke.await_count == 1

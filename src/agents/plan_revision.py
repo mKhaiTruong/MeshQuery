@@ -10,7 +10,17 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
+from src.agents.capability_parameters import (
+    _BARE_OPERATORS,
+    _MONEY_UNITS,
+    _RANK_LIMIT,
+    _THRESHOLD,
+    RankingParameters,
+    ThresholdParameters,
+    _normalize,
+    extract_threshold,
+    trend_windows,
+)
 from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityDefinition
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
@@ -54,6 +64,19 @@ _RATIO_NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%?")
 _FAST_RATIO_FILLER = re.compile(
     r"(?:\s+|[:=]|(?:ngưỡng|tỷ\s+lệ\s+thấp|low_ratio|đổi|thành|sang)(?!\w))*", re.IGNORECASE
 )
+_LOW_RATIO_LABEL = re.compile(r"tỷ\s+lệ\s+thấp", re.IGNORECASE)
+_RANK_DIRECTION = re.compile(r"\b(tăng dần|giảm dần|cao nhất|thấp nhất|lớn nhất|nhỏ nhất)\b")
+_RANK_DIRECTIONS = {
+    "tăng dần": "asc", "thấp nhất": "asc", "nhỏ nhất": "asc",
+    "giảm dần": "desc", "cao nhất": "desc", "lớn nhất": "desc",
+}
+_FAST_RANK_FILLER = re.compile(r"(?:\s+|[:=]|(?:lấy|xếp|đổi|thành|sang|chiến\s+dịch|campaign)(?!\w))*")
+# Phần số + đơn vị của _THRESHOLD (capability_parameters), không có toán tử.
+_THRESHOLD_VALUE = re.compile(
+    r"(?<![\w.,])(?P<number>\d{1,15}(?:[.,]\d{1,6})?)\s*"
+    r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
+)
+_FAST_THRESHOLD_FILLER = re.compile(r"(?:\s+|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -315,21 +338,34 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     return _merge_revision(baseline, revised_filters, metrics)
 
 
-def _merge_revision(baseline: PlannerAnalysis, revised_filters: AnalysisFilters, metrics: list[str]) -> PlannerAnalysis:
-    """Apply revised filters and metrics on top of ``baseline`` (Enrichment, Not Replacement).
+def _merge_revision(
+    baseline: PlannerAnalysis, revised_filters: AnalysisFilters, metrics: list[str], **parameters: Any
+) -> PlannerAnalysis:
+    """Apply revised filters, metrics and capability parameters on top of ``baseline``.
 
-    Shared by the LLM path and the period fast path so both run the same checks.
+    Enrichment, Not Replacement: shared by the LLM path and every fast path so all
+    run the same checks.
+
+    Args:
+        baseline: Analysis rebuilt from the current plan.
+        revised_filters: Filters after the edit.
+        metrics: Metrics after the edit.
+        **parameters: Changed capability parameters, e.g. ``ranking=...`` or ``threshold=...``.
 
     Returns:
         ``needs_clarification`` when nothing changed or a trend range no longer forms
-        3–12 buckets; otherwise a copy of ``baseline`` that keeps ranking, threshold
-        and scope untouched.
+        3–12 buckets; otherwise a copy of ``baseline`` where fields not edited
+        (ranking, threshold, scope) stay untouched.
     """
-    if revised_filters == baseline.filters and metrics == baseline.metrics:
+    if (
+        revised_filters == baseline.filters
+        and metrics == baseline.metrics
+        and all(getattr(baseline, name) == value for name, value in parameters.items())
+    ):
         return _clarification()
     capability = CAPABILITY_REGISTRY[baseline.intent]
     domains = set().union(*(METRIC_REGISTRY[metric].domains for metric in metrics))
-    update = {"domains": sorted(domains), "metrics": metrics, "filters": revised_filters}
+    update = {"domains": sorted(domains), "metrics": metrics, "filters": revised_filters, **parameters}
     if capability.max_periods is not None:
         trend_periods = _trend_periods(capability, revised_filters)
         if trend_periods is None:
@@ -409,6 +445,16 @@ def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
         low_ratio = _explicit_low_ratio(feedback)
     except ValueError:
         return None
+    numbers = list(_RATIO_NUMBER.finditer(feedback))
+    if low_ratio is None and len(numbers) == 1 and _LOW_RATIO_LABEL.search(feedback):
+        # "Đổi tỷ lệ thấp thành 0.8": _RATIO_TOKEN không đọc nhãn "tỷ lệ thấp".
+        number = numbers[0][0].replace(" ", "")
+        value = Decimal(number.rstrip("%").replace(",", "."))
+        if number.endswith("%"):
+            value /= 100
+        elif not 0 < value < 1:
+            return None
+        low_ratio = float(value)
     if low_ratio is None or not _FAST_RATIO_FILLER.fullmatch(_RATIO_NUMBER.sub(" ", feedback)):
         return None
     try:
@@ -418,10 +464,82 @@ def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     return _merge_revision(baseline, revised_filters, baseline.metrics)
 
 
+def _ranking_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Change top N and / or sort direction in code for a ``rank_metric`` plan.
+
+    Reads only what the feedback mentions, like ``extract_ranking`` but per part:
+    the limit when a count is given ("top 5", "5 chiến dịch"), the direction only
+    from a direction word (tăng dần / giảm dần / cao nhất / thấp nhất / lớn nhất /
+    nhỏ nhất). The other part stays from ``baseline``, so "Lấy top 5" keeps an
+    ascending sort. Returns None (caller falls back to the LLM) otherwise.
+    """
+    if baseline.intent != PlannerIntent.RANK_METRIC or baseline.ranking is None:
+        return None
+    text = _normalize(feedback)
+    if re.search(r"\bbottom\b", text):  # "bottom" ngầm là tăng dần → để LLM hiểu.
+        return None
+    limits = _RANK_LIMIT.findall(text)
+    directions = {_RANK_DIRECTIONS[word] for word in _RANK_DIRECTION.findall(text)}
+    if len(limits) > 1 or len(directions) > 1 or not (limits or directions):
+        return None
+    rest = _RANK_DIRECTION.sub(" ", _RANK_LIMIT.sub(" ", text))
+    if not _FAST_RANK_FILLER.fullmatch(rest):
+        return None
+    try:
+        ranking = RankingParameters(
+            limit=int(limits[0]) if limits else baseline.ranking.limit,
+            direction=directions.pop() if directions else baseline.ranking.direction,
+        )
+    except ValidationError:
+        return None
+    return _merge_revision(baseline, baseline.filters, baseline.metrics, ranking=ranking)
+
+
+def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Change the value filter in code for a ``filter_metric`` plan.
+
+    Uses ``extract_threshold`` ("Chỉ lấy trên 300 triệu" → operator + value). Without
+    an operator, "ngưỡng" plus exactly one number ("Ngưỡng 300 triệu", "Ngưỡng 2.5")
+    keeps the baseline operator and changes only the value. Returns None (caller falls
+    back to the LLM) when the unit differs from the baseline or other words remain.
+    """
+    if baseline.intent != PlannerIntent.FILTER_METRIC or baseline.threshold is None:
+        return None
+    text = _normalize(feedback)
+    metric = baseline.metrics[0]
+    threshold = extract_threshold(text, metric)
+    if threshold is not None:
+        matches = [
+            match for match in _THRESHOLD.finditer(text)
+            if match["operator"] not in _BARE_OPERATORS or match["unit"] in _MONEY_UNITS
+        ]
+        rest = text[:matches[0].start()] + " " + text[matches[0].end():]
+    else:
+        values = list(_THRESHOLD_VALUE.finditer(text))
+        if len(values) != 1 or not re.search(r"\bngưỡng\b", text):
+            return None
+        unit, number = values[0]["unit"], values[0]["number"]
+        ratio = bool(METRIC_REGISTRY[metric].inputs)
+        # Cùng luật đơn vị với extract_threshold: metric tỷ lệ không có đơn vị tiền, metric tiền bắt buộc có.
+        if (ratio and unit not in {None, "lần"}) or (not ratio and unit not in _MONEY_UNITS):
+            return None
+        threshold = ThresholdParameters(
+            operator=baseline.threshold.operator,
+            value=Decimal(number.replace(",", ".")) * _MONEY_UNITS.get(unit, 1),
+            unit="ratio" if ratio else "VND",
+        )
+        rest = text[:values[0].start()] + " " + text[values[0].end():]
+    if threshold.unit != baseline.threshold.unit or not _FAST_THRESHOLD_FILLER.fullmatch(rest):
+        return None
+    return _merge_revision(baseline, baseline.filters, baseline.metrics, threshold=threshold)
+
+
 _FAST_PATHS = (
     ("period", _period_fast_path),
     ("exclude_channels", _exclusion_fast_path),
     ("low_ratio", _low_ratio_fast_path),
+    ("ranking", _ranking_fast_path),
+    ("threshold", _threshold_fast_path),
 )
 
 
@@ -508,7 +626,9 @@ async def revise_query_plan(
         )
         # Đường tắt: góp ý chỉ làm đúng 1 việc (đổi kỳ / loại kênh / đổi ngưỡng) → xử lý bằng code.
         # Không khớp loại nào, hoặc khớp nhiều loại cùng lúc → gọi LLM như cũ.
-        matches = [(kind, result) for kind, path in _FAST_PATHS if (result := path(feedback, baseline)) is not None]
+        # Dấu câu cuối ("Ngưỡng 80%.") không phải chữ thừa: bỏ trước khi kiểm chữ đệm.
+        plain = feedback.strip().rstrip(" .?!")
+        matches = [(kind, result) for kind, path in _FAST_PATHS if (result := path(plain, baseline)) is not None]
         if len(matches) == 1:
             kind, analysis = matches[0]
             logger.info(
