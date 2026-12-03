@@ -188,6 +188,7 @@ async def run_benchmark(experiment: str, split: str) -> dict:
 
 async def _run_benchmark(experiment: str, split: str, flags: dict[str, str]) -> dict:
     rag, examples = EXPERIMENTS[experiment]
+    prompt_sha256 = hashlib.sha256((ROOT / "prompts/planner.md").read_bytes()).hexdigest()
     settings = get_settings()
     # Explicit synthetic evaluation principal, with Manager visibility and both fixture domains.
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
@@ -229,7 +230,7 @@ async def _run_benchmark(experiment: str, split: str, flags: dict[str, str]) -> 
         "split": split,
         "experiment": {
             "revision": check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-            "prompt_sha256": hashlib.sha256((ROOT / "prompts/planner.md").read_bytes()).hexdigest(),
+            "prompt_sha256": prompt_sha256,
             "dataset_sha256": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
             "knowledge_sha256": {
                 path.name: hashlib.sha256(path.read_bytes()).hexdigest()

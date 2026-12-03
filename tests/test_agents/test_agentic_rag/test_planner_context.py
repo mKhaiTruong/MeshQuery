@@ -39,6 +39,10 @@ async def _classify(question, payload, *, scope=ALL, retriever=None):
     messages, traces = [], []
 
     def classify(prompt):
+        if messages:
+            return AIMessage(content=json.dumps({
+                "status": "ready", "metric": payload["metrics"][0], "quote": question,
+            }))
         messages.extend(prompt)
         return AIMessage(content=json.dumps(payload))
 
