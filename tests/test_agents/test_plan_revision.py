@@ -371,6 +371,69 @@ async def test_llm_payload_hides_capability_parameters(guard, intent):
     assert built.status == PlannerStatus.READY
 
 
+def unused_llm():
+    """LLM mock để khẳng định đường tắt đổi kỳ không gọi LLM."""
+    return Mock(ainvoke=AsyncMock(side_effect=AssertionError("LLM must not be called")))
+
+
+@pytest.mark.parametrize("feedback", ["Đổi sang tháng 9/2026", "Kỳ: tháng 9/2026", "Đổi kỳ sang 2026-09"])
+async def test_period_fast_path_skips_llm_and_keeps_ranking(guard, feedback, caplog):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    llm = unused_llm()
+    with caplog.at_level("INFO", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.READY
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {
+        "period_start": date(2026, 9, 1), "period_end": date(2026, 10, 1),
+    }
+    assert built.plan.operations[-1].args == plan.operations[-1].args  # top 3 desc giữ nguyên
+    assert "plan_revision_fast_path intent=rank_metric status=ready" in caplog.text
+
+
+async def test_period_fast_path_uc03_keeps_low_ratio(guard):
+    plan = initial_plan(guard)
+    llm = unused_llm()
+    built = await revise(guard, plan, "Đổi sang tháng 9/2026", llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {
+        "period_start": date(2026, 9, 1), "period_end": date(2026, 10, 1),
+    }
+
+
+async def test_period_fast_path_trend_range(guard):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
+    llm = unused_llm()
+    built = await revise(guard, plan, "Đổi kỳ từ tháng 7/2026 đến tháng 9/2026", llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.READY
+    assert built.plan.operations[-1].args["periods"] == ["2026-07", "2026-08", "2026-09"]
+
+
+async def test_period_fast_path_trend_single_month_asks_back(guard):
+    llm = unused_llm()
+    built = await revise(guard, metric_plan(guard, PlannerIntent.TREND_ANALYSIS), "Đổi kỳ sang 2026-09", llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.plan is None and not guard.mock_calls
+
+
+@pytest.mark.parametrize(
+    ("plan_factory", "feedback"),
+    [
+        # Còn chữ khác ngoài kỳ → không đi đường tắt.
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi sang tháng 9/2026 và chỉ lấy TikTok"),
+        # Intent so sánh kỳ có 2 kỳ → luôn để LLM phân vai kỳ chính / kỳ đối chiếu.
+        (lambda guard: initial_plan(guard, comparing=True), "Đổi sang tháng 9/2026"),
+    ],
+)
+async def test_period_fast_path_falls_back_to_llm(guard, plan_factory, feedback):
+    llm = classifier("needs_clarification")
+    built = await revise(guard, plan_factory(guard), feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
 async def test_trend_revision_to_single_month_asks_back(guard):
     plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
     built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))

@@ -22,6 +22,8 @@ from src.agents.planner import (
     PlannerError,
     PlannerTicket,
     _explicit_low_ratio,
+    _resolve_periods,
+    _resolve_trend_range,
     _run_classifier,
     _ticket_periods,
     channel_filter_issue,
@@ -41,6 +43,11 @@ _CHANNEL_EDITS = {
     "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
     "clear": r"(?:bỏ|xóa|xoá)\s+(?:toàn\s+bộ|tất\s+cả)\s+(?:điều\s+kiện|bộ\s+lọc)\s+loại\s+trừ(?:\s+kênh)?",
 }
+# Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
+_FAST_PERIOD_FILLER = re.compile(
+    r"(?:\s+|[:=]|(?:đổi|chuyển|sửa|kỳ(?:\s+chính)?|thời\s+gian|sang|thành|về|từ|đến)(?!\w))*",
+    re.IGNORECASE,
+)
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -299,8 +306,22 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         revised_filters = AnalysisFilters.model_validate(filters)
     except ValidationError:
         raise ValueError("invalid_revision_filters") from None
+    return _merge_revision(baseline, revised_filters, metrics)
+
+
+def _merge_revision(baseline: PlannerAnalysis, revised_filters: AnalysisFilters, metrics: list[str]) -> PlannerAnalysis:
+    """Apply revised filters and metrics on top of ``baseline`` (Enrichment, Not Replacement).
+
+    Shared by the LLM path and the period fast path so both run the same checks.
+
+    Returns:
+        ``needs_clarification`` when nothing changed or a trend range no longer forms
+        3–12 buckets; otherwise a copy of ``baseline`` that keeps ranking, threshold
+        and scope untouched.
+    """
     if revised_filters == baseline.filters and metrics == baseline.metrics:
         return _clarification()
+    capability = CAPABILITY_REGISTRY[baseline.intent]
     domains = set().union(*(METRIC_REGISTRY[metric].domains for metric in metrics))
     update = {"domains": sorted(domains), "metrics": metrics, "filters": revised_filters}
     if capability.max_periods is not None:
@@ -310,6 +331,81 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         update["trend_periods"] = trend_periods
     # Delta update: ranking / ngưỡng / scope không có trong góp ý thì giữ nguyên từ baseline.
     return baseline.model_copy(update=update)
+
+
+def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Revise the main period in code when ``feedback`` only names a new period.
+
+    Only for intents with a single period. Returns None (caller falls back to the LLM)
+    when the feedback has any word besides period tokens and filler, or when the
+    period cannot be read as one period or one contiguous range.
+    """
+    capability = CAPABILITY_REGISTRY[baseline.intent]
+    if capability.periods == 2 or not _PERIOD_TOKEN.search(feedback):
+        return None
+    if not _FAST_PERIOD_FILLER.fullmatch(_PERIOD_TOKEN.sub(" ", feedback)):
+        return None
+    try:
+        ticket = PlannerTicket(question=feedback)
+        # Trend đọc thêm dạng "từ tháng 7/2026 đến tháng 9/2026" như lúc tạo ticket.
+        if capability.max_periods is not None:
+            target = _resolve_trend_range(ticket)
+        else:
+            target, _ = _resolve_periods(ticket, False)
+    except (ValueError, OverflowError):
+        return None
+    if target is None:
+        return None
+    filters = baseline.filters.model_dump() | {"period_start": target[0], "period_end": target[1]}
+    try:
+        revised_filters = AnalysisFilters.model_validate(filters)
+    except ValidationError:
+        return None
+    return _merge_revision(baseline, revised_filters, baseline.metrics)
+
+
+async def _llm_revision(
+    ticket: PlannerTicket, feedback: str, baseline: PlannerAnalysis, llm: Runnable | None, *, comparing: bool
+) -> PlannerAnalysis:
+    """Ask the LLM for the requested changes and apply them on top of ``baseline``."""
+    prompt = (
+        load_prompt("plan_revision.md")
+        .replace("{{metrics}}", ", ".join(METRIC_REGISTRY))
+        .replace("{{schema}}", json.dumps(_RevisionResponse.model_json_schema()))
+    )
+    messages = [
+        SystemMessage(content=prompt),
+        HumanMessage(
+            content=json.dumps(
+                {
+                    "original_ticket": ticket.model_dump(mode="json"),
+                    # Ẩn tham số capability: LLM thấy field nào thường trả lại field đó → extra_forbidden.
+                    # Các field này vẫn được giữ qua baseline.model_copy trong _merge_revision.
+                    "current_analysis": baseline.model_dump(
+                        mode="json", exclude={"ranking", "threshold", "metric_scope", "trend_periods"}
+                    ),
+                    "analyst_feedback": feedback,
+                },
+                ensure_ascii=False,
+            )
+        ),
+    ]
+    try:
+        analysis, _, _ = await _run_classifier(
+            messages, llm, lambda content: _apply_changes(content, feedback, baseline, comparing=comparing)
+        )
+    except PlannerError as exc:
+        # Output sai sau retry (ungrounded_revision_value, extra_forbidden...) là lỗi nghiệp vụ:
+        # hỏi lại kèm chip mẫu (422) thay vì 502. Lỗi provider_* vẫn raise như cũ.
+        if str(exc) != "invalid_planner_output":
+            raise
+        logger.warning(
+            "plan_revision_invalid_output attempts=%d validation_errors=%s",
+            exc.attempts,
+            ",".join(exc.validation_errors),
+        )
+        return _clarification()
+    return analysis
 
 
 async def revise_query_plan(
@@ -349,43 +445,13 @@ async def revise_query_plan(
         baseline = _baseline_analysis(
             intent, operations[OperationType(capability.operation)].args, current_plan
         )
-        prompt = (
-            load_prompt("plan_revision.md")
-            .replace("{{metrics}}", ", ".join(METRIC_REGISTRY))
-            .replace("{{schema}}", json.dumps(_RevisionResponse.model_json_schema()))
-        )
-        messages = [
-            SystemMessage(content=prompt),
-            HumanMessage(
-                content=json.dumps(
-                    {
-                        "original_ticket": ticket.model_dump(mode="json"),
-                        # Ẩn tham số capability: LLM thấy field nào thường trả lại field đó → extra_forbidden.
-                        # Các field này vẫn được giữ qua baseline.model_copy trong _apply_changes.
-                        "current_analysis": baseline.model_dump(
-                            mode="json", exclude={"ranking", "threshold", "metric_scope", "trend_periods"}
-                        ),
-                        "analyst_feedback": feedback,
-                    },
-                    ensure_ascii=False,
-                )
-            ),
-        ]
-        try:
-            analysis, _, _ = await _run_classifier(
-                messages, llm, lambda content: _apply_changes(content, feedback, baseline, comparing=comparing)
-            )
-        except PlannerError as exc:
-            # Output sai sau retry (ungrounded_revision_value, extra_forbidden...) là lỗi nghiệp vụ:
-            # hỏi lại kèm chip mẫu (422) thay vì 502. Lỗi provider_* vẫn raise như cũ.
-            if str(exc) != "invalid_planner_output":
-                raise
-            logger.warning(
-                "plan_revision_invalid_output attempts=%d validation_errors=%s",
-                exc.attempts,
-                ",".join(exc.validation_errors),
-            )
-            analysis = _clarification()
+        # Đường tắt: góp ý chỉ đổi kỳ chính → xử lý bằng code, không gọi LLM.
+        fast = _period_fast_path(feedback, baseline)
+        if fast is not None:
+            logger.info("plan_revision_fast_path intent=%s status=%s", intent.value, fast.status.value)
+            analysis = fast
+        else:
+            analysis = await _llm_revision(ticket, feedback, baseline, llm, comparing=comparing)
     return build_query_plan(
         analysis, validator=validator, max_rows_scanned=max_rows_scanned, revision=revision, selector=selector
     )
