@@ -865,6 +865,61 @@ async def test_review6_trailing_thoi_is_not_include(guard):
     assert built.plan.params.channels is None
 
 
+# ----- Guard cuối: LLM bỏ sót việc trong góp ý → không được READY -----
+
+
+@pytest.mark.parametrize(
+    ("plan_factory", "feedback", "changes"),
+    [
+        # Bỏ sót kỳ: LLM chỉ trả limit.
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Lấy top 5 tháng 11/2026",
+         {"ranking": {"limit": "5"}}),
+        # Bỏ sót threshold: LLM chỉ trả period.
+        (lambda guard: metric_plan(guard, PlannerIntent.FILTER_METRIC, "reported_roas", threshold=RATIO_THRESHOLD),
+         "Chỉ lấy dưới 1.8, kỳ chính 2026-11", {"period": "2026-11"}),
+        # Bỏ sót low_ratio (UC03): LLM chỉ trả period.
+        (initial_plan, "Đổi ngưỡng 80% và kỳ chính 2026-11", {"period": "2026-11"}),
+        # Số lấy từ ngày tháng: LLM thêm limit "7" từ "tháng 7/2026".
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi sang tháng 7/2026 nhé",
+         {"period": "tháng 7/2026", "ranking": {"limit": "7"}}),
+    ],
+)
+async def test_signal_guard_omitted_or_ungrounded_edit_asks_back(guard, plan_factory, feedback, changes):
+    llm = classifier(**changes)
+    built = await revise(guard, plan_factory(guard), feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+    assert not guard.mock_calls
+
+
+async def test_signal_guard_unknown_channel_is_unsupported(guard):
+    llm = classifier(period="2026-11")
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Chỉ lấy Zalo, kỳ chính 2026-11", llm)
+    assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
+
+
+async def test_signal_guard_ignores_old_value_before_thanh(guard):
+    # "từ 250 triệu" là giá trị cũ (trước "thành") → không phải tín hiệu; toán tử gte cũ được giữ.
+    plan = metric_plan(
+        guard, PlannerIntent.FILTER_METRIC,
+        threshold=ThresholdParameters(operator="gte", value=Decimal("250000000"), unit="VND"),
+    )
+    llm = classifier(threshold={"value": "450tr"})
+    built = await revise(guard, plan, "Đổi ngưỡng từ 250 triệu thành 450tr", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == {"metric": "ad_spend", "operator": "gte", "value": "450000000", "unit": "VND"}
+
+
+async def test_signal_guard_passes_when_llm_returns_both_edits(guard):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)  # top 3 desc, tháng 10/2026
+    llm = classifier(period="2026-11", ranking={"limit": "5"})
+    built = await revise(guard, plan, "Lấy top 5 tháng 11/2026", llm)
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert built.plan.operations[-1].args == {"metric": "ad_spend", "limit": 5, "direction": "desc"}
+
+
 # ----- ReDoS: chữ đệm của đường tắt phải chạy tuyến tính -----
 
 

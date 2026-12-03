@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -104,6 +105,13 @@ _OPERATOR_WORDS = re.compile(
 _ROLE_BEFORE = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:từ\s+)?$", re.IGNORECASE)
 _TARGET_LABELS = {"kỳ chính", "kỳ mục tiêu", "target"}
 _RATIO_WORDS = re.compile(r"tỷ\s+lệ|tỉ\s+lệ|ngưỡng|low_ratio|%", re.IGNORECASE)
+# Tên ngay sau từ khóa phạm vi kênh, cho guard kênh ngoài catalog ("Chỉ lấy Zalo").
+_CHANNEL_NAME_AFTER_SCOPE = re.compile(
+    r"(?<!\w)(?:chỉ(?:\s+(?:lấy|tính|dùng))?|riêng|loại(?:\s+(?:trừ|thêm))?|không\s+tính|ngoại\s+trừ|bỏ(?:\s+qua)?)"
+    r"\s+(?P<label>kênh\s+)?(?P<name>[^\s,.;:!?]+)",
+    re.IGNORECASE,
+)
+_NOT_CHANNEL_WORDS = frozenset({"top", "bottom", "roas", "metric"})
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -509,6 +517,119 @@ def _revised_threshold(
     return ThresholdParameters(operator=operator, value=value, unit=current.unit)
 
 
+def _unknown_channel(feedback: str, known: set[str]) -> bool:
+    """Return whether ``feedback`` scopes a channel that code cannot check ("Chỉ lấy Zalo").
+
+    A name right after an include / exclude keyword counts as a channel when it is
+    labelled "kênh" or capitalised. Names in the catalog, in ``known`` (channels the LLM
+    returned or the plan already has, casefolded) and metric words are not unknown.
+    """
+    for match in _CHANNEL_NAME_AFTER_SCOPE.finditer(feedback):
+        name = match["name"].strip(",.;:!?")
+        if not name or not (match["label"] or name[0].isupper()):
+            continue
+        folded = name.casefold()
+        if folded in EXCLUSION_CHANNELS or folded in _NOT_CHANNEL_WORDS or folded in METRIC_REGISTRY:
+            continue
+        if not any(folded == channel or channel.startswith(folded + " ") for channel in known):
+            return True
+    return False
+
+
+def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: PlannerAnalysis) -> bool:
+    """Check that every signal stated in ``feedback`` is reflected in ``final``.
+
+    Guards the LLM path against omissions: a field the LLM left out keeps its baseline
+    value, so each signal is read by code and compared with the final analysis, whatever
+    the LLM returned. Clauses that keep a value ("giữ …") are ignored. Like periods,
+    value / operator / limit / direction / low_ratio are read only after the last
+    "sang / thành" (``_signal_text``), so an old value stated before it does not count;
+    numbers are read after removing period tokens.
+
+    Returns:
+        False (caller asks back) when a stated period, low_ratio, limit, direction,
+        operator / value, metric code or channel scope differs from ``final``, or a
+        changed limit / value has no number in the feedback.
+    """
+    capability = CAPABILITY_REGISTRY[baseline.intent]
+    filters = final.filters
+    kept = " ; ".join(
+        clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not re.match(r"\s*giữ\b", clause, re.IGNORECASE)
+    )
+    numbers_text = _PERIOD_TOKEN.sub(" ", kept)
+    # "Đổi ngưỡng từ 250 triệu thành 450tr": chỉ phần sau "thành" là giá trị mới.
+    normalized = _signal_text(numbers_text)
+    # Kỳ: kỳ đầy đủ trong góp ý phải là kỳ cuối.
+    try:
+        windows, _, _, _ = _ticket_periods(PlannerTicket(question=kept), False) if kept.strip() else ([], [], None, {})
+    except (ValueError, OverflowError):
+        return False
+    final_window = (filters.period_start, filters.period_end)
+    if capability.periods == 2:
+        for role, window in (("target", final_window), ("base", (filters.compare_start, filters.compare_end))):
+            labelled = _labelled_period(kept, role)
+            if labelled is not None and labelled != window:
+                return False
+        if any(window not in (final_window, (filters.compare_start, filters.compare_end)) for window in windows):
+            return False
+    elif windows:
+        # Đưa kỳ cuối vào như "giá trị LLM": cùng luật chọn kỳ với đường LLM (1 kỳ / sau "sang" / khớp giá trị).
+        label = f"{filters.period_start.isoformat()} đến {(filters.period_end - timedelta(days=1)).isoformat()}"
+        expected = _feedback_period(
+            feedback, label, comparing=False, trend=capability.max_periods is not None, role="target"
+        )
+        if expected != final_window:
+            return False
+    # low_ratio (UC03).
+    if capability.allows_low_ratio:
+        try:
+            ratio = _explicit_low_ratio(normalized)
+        except ValueError:
+            return False
+        if ratio is not None and Decimal(str(ratio)) != Decimal(str(filters.low_ratio)):
+            return False
+    numbers = {match["number"].replace(",", ".") for match in _THRESHOLD_VALUE.finditer(normalized)}
+    # Ranking: top N / N chiến dịch và từ hướng.
+    if final.ranking is not None:
+        limits = _RANK_LIMIT.findall(normalized)
+        if len(limits) > 1 or (limits and int(limits[0]) != final.ranking.limit):
+            return False
+        if final.ranking.limit != baseline.ranking.limit and str(final.ranking.limit) not in numbers:
+            return False
+        directions = _direction_signals(numbers_text)
+        if len(directions) > 1 or (directions and directions != {final.ranking.direction}):
+            return False
+    # Threshold: từ toán tử và giá trị.
+    if final.threshold is not None:
+        operators = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_signal_text(numbers_text))}
+        if len(operators) > 1 or (operators and operators != {final.threshold.operator}):
+            return False
+        stated = extract_threshold(normalized, final.metrics[0])
+        if stated is not None and stated.value != final.threshold.value:
+            return False
+        if final.threshold.value != baseline.threshold.value:
+            candidates = {
+                _threshold_value(match[0], final.threshold.unit)
+                for match in _THRESHOLD_VALUE.finditer(re.sub(r"(?<=\d)\s*tr\b", " triệu", normalized))
+            }
+            if final.threshold.value not in candidates:
+                return False
+    # Metric: mã metric nêu trong góp ý phải nằm trong metric cuối.
+    folded = kept.casefold()
+    mentioned = {metric for metric in METRIC_REGISTRY if re.search(rf"(?<!\w){metric}(?!\w)", folded)}
+    if not mentioned <= set(final.metrics):
+        return False
+    # Kênh: phạm vi kênh đọc được bằng code phải khớp channels / exclude_channels cuối.
+    final_channels = {channel.casefold() for channel in filters.channels or []}
+    final_excluded = {channel.casefold() for channel in filters.exclude_channels or []}
+    scope = _read_channel_scope(kept, frozenset(final_channels | final_excluded))
+    if scope is not None:
+        include, exclude = scope
+        if (include and include != final_channels) or not exclude <= final_excluded:
+            return False
+    return True
+
+
 def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, comparing: bool) -> PlannerAnalysis:
     result = _RevisionResponse.model_validate_json(content)
     if (result.status == "ready") != (result.changes is not None):
@@ -609,7 +730,20 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         revised_filters = AnalysisFilters.model_validate(filters)
     except ValidationError:
         raise ValueError("invalid_revision_filters") from None
-    return _merge_revision(baseline, revised_filters, metrics, **parameters)
+    final = _merge_revision(baseline, revised_filters, metrics, **parameters)
+    if final.status != PlannerStatus.READY:
+        return final
+    # Guard cuối (đường LLM): LLM bỏ sót việc nào trong góp ý thì không được ra READY.
+    known = {
+        channel.casefold()
+        for channel in [*(revised_filters.channels or []), *(revised_filters.exclude_channels or []),
+                        *(baseline.filters.channels or []), *(baseline.filters.exclude_channels or [])]
+    }
+    if _unknown_channel(feedback, known):
+        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    if not _feedback_signals_agree(feedback, baseline, final):
+        return _clarification()
+    return final
 
 
 def _merge_revision(
