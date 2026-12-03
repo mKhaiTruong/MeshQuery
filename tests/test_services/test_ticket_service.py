@@ -19,6 +19,7 @@ from src.models.schemas import (
     Error,
     EvidenceBundle,
     EvidenceRow,
+    OperationType,
     PlanDecision,
     PlannerStatus,
     QueryPlan,
@@ -34,7 +35,9 @@ from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError, build_draft
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
+    PLAN_REVISE_EXAMPLES,
     REPORT_REVISE_SUGGESTIONS,
+    UC03_REVISE_EXAMPLES,
     InMemoryTicketRepository,
     InvalidTicketRequestError,
     PlanRevisionError,
@@ -1081,10 +1084,16 @@ async def test_gate1_revise_from_failed_clears_old_run():
 
 @pytest.mark.parametrize(
     ("outcome", "code", "suggestions"),
-    [(needs_clarification, "needs_clarification", SUGGESTIONS), (unsupported, "unsupported", None)],
+    [
+        (needs_clarification, "needs_clarification", [*SUGGESTIONS, *PLAN_REVISE_EXAMPLES]),
+        (unsupported, "unsupported", PLAN_REVISE_EXAMPLES),
+    ],
 )
 async def test_gate1_revise_refused_keeps_current_plan(outcome, code, suggestions):
-    """Kiểm tra feedback mơ hồ / ngoài phạm vi → PlanRevisionError (route 422) kèm lý do, ticket không đổi gì."""
+    """Kiểm tra feedback mơ hồ / ngoài phạm vi → PlanRevisionError (route 422) kèm lý do + mẫu, ticket không đổi gì.
+
+    Chip của Planner giữ trước, mẫu feedback theo sau; `unsupported` cũng có mẫu để UI hiện chip.
+    """
     service = _service(ready(), outcome())
     ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
     before = service.store[ticket_id]
@@ -1211,6 +1220,7 @@ async def test_gate2_revise_requires_replan_refused_keeps_draft(outcome, code):
     with pytest.raises(PlanRevisionError) as exc:
         await service.decide_report(ticket_id, REVISE_REPORT, ANA)
     assert exc.value.error.code == code
+    assert not set(PLAN_REVISE_EXAMPLES) & set(exc.value.error.suggestions or [])  # mẫu chỉ ở Gate 1
     record = service.store[ticket_id]
     assert (record.ticket.status, record.draft_report, record.plan.revision, record.plan_history) == (
         "awaiting_report_review", draft, 1, [],
@@ -1234,6 +1244,67 @@ async def test_gate2_revise_failures_keep_draft(failure, raised):
         await service.decide_report(ticket_id, REVISE_REPORT, ANA)
     record = service.store[ticket_id]
     assert (record.ticket.status, record.draft_report) == ("awaiting_report_review", draft)
+
+
+def _set_last_op(service, ticket_id, op):
+    """Đổi op cuối của plan đang lưu (đủ để service nhận diện loại plan, không cần dựng plan thật)."""
+    record = service.store[ticket_id]
+    operations = [*record.plan.operations[:-1], record.plan.operations[-1].model_copy(update={"op": op})]
+    record.plan = record.plan.model_copy(update={"operations": operations})
+    service.store.save(record)
+
+
+@pytest.mark.parametrize(
+    ("last_op", "expect_uc03"),
+    [(OperationType.FLAG_ROAS_GAP, True), (OperationType.QUERY_METRIC, False)],
+    ids=["uc03", "metric"],
+)
+async def test_gate1_revise_refused_adds_low_ratio_example_only_for_uc03(last_op, expect_uc03):
+    """Kiểm tra mẫu `low_ratio = 0.8` chỉ có khi plan là UC03 (flag_roas_gap), không trùng chip."""
+    service = _service(ready(), needs_clarification())
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    _set_last_op(service, ticket_id, last_op)
+
+    with pytest.raises(PlanRevisionError) as exc:
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    suggestions = exc.value.error.suggestions
+    assert (UC03_REVISE_EXAMPLES[0] in suggestions) is expect_uc03
+    assert len(suggestions) == len(set(suggestions))  # UI dùng chip làm key
+
+
+async def test_gate1_revise_keeps_planner_chip_without_duplicate():
+    """Kiểm tra Planner đã gợi ý trùng 1 mẫu → chip chỉ xuất hiện 1 lần, ở vị trí của Planner."""
+    error = Error(code="needs_clarification", message="Kênh nào?", suggestions=["Chỉ lấy TikTok", "Chỉ lấy Shopee"])
+    service = _service(ready(), PlanBuildResult(status=PlannerStatus.NEEDS_CLARIFICATION, error=error))
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    with pytest.raises(PlanRevisionError) as exc:
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+    assert exc.value.error.suggestions == ["Chỉ lấy TikTok", "Chỉ lấy Shopee", *PLAN_REVISE_EXAMPLES[1:]]
+
+
+@pytest.mark.parametrize(
+    ("last_op", "mentions_edited_summary"),
+    [
+        (OperationType.QUERY_METRIC, False),
+        (OperationType.RANK_METRIC, False),
+        (OperationType.FILTER_METRIC, False),
+        (OperationType.TREND_ANALYSIS, False),
+        (OperationType.FLAG_ROAS_GAP, True),
+    ],
+)
+async def test_gate2_revise_not_regenerable_message_by_plan_type(last_op, mentions_edited_summary):
+    """Kiểm tra 409 "không tạo lại được": 4 intent lời khóa chỉ gợi ý từ chối; UC03 vẫn gợi ý edited_summary."""
+    failure = InvalidEvidenceError("Report regeneration requires usable evidence")
+    service = _service(ready(), reviser=FakeReviser(failure))
+    ticket_id = await _at_gate2(service)
+    _set_last_op(service, ticket_id, last_op)
+
+    with pytest.raises(TicketConflictError) as exc:
+        await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    message = str(exc.value)
+    assert "không tạo lại được" in message and "từ chối" in message
+    assert ("edited_summary" in message) is mentions_edited_summary
 
 
 async def test_gate2_revise_stale_report_revision_conflicts_before_reviser():
