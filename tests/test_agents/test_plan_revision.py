@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import date
 from decimal import Decimal
 from unittest.mock import AsyncMock, Mock
@@ -7,8 +8,17 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
-from src.agents.plan_revision import revise_query_plan
+from src.agents.plan_revision import (
+    _baseline_analysis,
+    _exclusion_fast_path,
+    _low_ratio_fast_path,
+    _period_fast_path,
+    _ranking_fast_path,
+    _threshold_fast_path,
+    revise_query_plan,
+)
 from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
 from src.agents.query_registry import Domain, PlannerIntent
 from src.models.schemas import PlannerStatus, QueryPlanStatus
@@ -720,6 +730,30 @@ async def test_conflicting_channel_actions_ask_back(guard):
     llm = classifier(channels=["Facebook"], exclude_channels={"action": "add", "channels": ["TikTok"]})
     built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Chỉ lấy Facebook bỏ TikTok", llm)
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+
+
+# ----- ReDoS: chữ đệm của đường tắt phải chạy tuyến tính -----
+
+
+@pytest.mark.parametrize(
+    ("path", "plan_factory", "feedback"),
+    [
+        (_period_fast_path, lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi kỳ sang 2026-09"),
+        (_exclusion_fast_path, lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Bỏ Facebook ra"),
+        (_low_ratio_fast_path, initial_plan, "Ngưỡng 80%"),
+        (_ranking_fast_path, lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Lấy top 5"),
+        (_threshold_fast_path, lambda guard: metric_plan(guard, PlannerIntent.FILTER_METRIC), "Ngưỡng 300 triệu"),
+    ],
+)
+def test_fast_path_filler_is_linear_on_long_whitespace(guard, path, plan_factory, feedback):
+    plan = plan_factory(guard)
+    intent = next(intent for intent, rule in CAPABILITY_REGISTRY.items() if rule.operation == plan.operations[-1].op)
+    baseline = _baseline_analysis(intent, plan.operations[-1].args, plan)
+    assert path(feedback, baseline) is not None  # feedback hợp lệ đi được đường tắt
+    padded = feedback + " \n" * 1000 + "x"  # 2000 ký tự khoảng trắng / xuống dòng + 1 chữ lạ
+    started = time.perf_counter()
+    assert path(padded, baseline) is None
+    assert time.perf_counter() - started < 0.1
 
 
 async def test_trend_revision_to_single_month_asks_back(guard):

@@ -59,13 +59,13 @@ _CHANNEL_EDITS = {
 }
 # Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
 _FAST_PERIOD_FILLER = re.compile(
-    r"(?:\s+|[:=]|(?:đổi|chuyển|sửa|kỳ(?:\s+chính)?|thời\s+gian|sang|thành|về|từ|đến)(?!\w))*",
+    r"(?:\s|[:=]|(?:đổi|chuyển|sửa|kỳ(?:\s+chính)?|thời\s+gian|sang|thành|về|từ|đến)(?!\w))*",
     re.IGNORECASE,
 )
-_FAST_EXCLUDE_FILLER = re.compile(r"(?:\s+|(?:bỏ(?:\s+qua)?|loại|không\s+tính|ra|kênh)(?!\w))*")
+_FAST_EXCLUDE_FILLER = re.compile(r"(?:\s|(?:bỏ(?:\s+qua)?|loại|không\s+tính|ra|kênh)(?!\w))*")
 _RATIO_NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%?")
 _FAST_RATIO_FILLER = re.compile(
-    r"(?:\s+|[:=]|(?:ngưỡng|tỷ\s+lệ\s+thấp|low_ratio|đổi|thành|sang)(?!\w))*", re.IGNORECASE
+    r"(?:\s|[:=]|(?:ngưỡng|tỷ\s+lệ\s+thấp|low_ratio|đổi|thành|sang)(?!\w))*", re.IGNORECASE
 )
 _LOW_RATIO_LABEL = re.compile(r"tỷ\s+lệ\s+thấp", re.IGNORECASE)
 _RANK_DIRECTION = re.compile(r"\b(tăng dần|giảm dần|cao nhất|thấp nhất|lớn nhất|nhỏ nhất)\b")
@@ -73,13 +73,13 @@ _RANK_DIRECTIONS = {
     "tăng dần": "asc", "thấp nhất": "asc", "nhỏ nhất": "asc",
     "giảm dần": "desc", "cao nhất": "desc", "lớn nhất": "desc",
 }
-_FAST_RANK_FILLER = re.compile(r"(?:\s+|[:=]|(?:lấy|xếp|đổi|thành|sang|chiến\s+dịch|campaign)(?!\w))*")
+_FAST_RANK_FILLER = re.compile(r"(?:\s|[:=]|(?:lấy|xếp|đổi|thành|sang|chiến\s+dịch|campaign)(?!\w))*")
 # Phần số + đơn vị của _THRESHOLD (capability_parameters), không có toán tử.
 _THRESHOLD_VALUE = re.compile(
     r"(?<![\w.,])(?P<number>\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
-_FAST_THRESHOLD_FILLER = re.compile(r"(?:\s+|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
+_FAST_THRESHOLD_FILLER = re.compile(r"(?:\s|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
 # Grounding cho ranking / threshold do LLM trả: từ hướng / từ toán tử phải có trong góp ý.
 _ASC_WORDS = re.compile(r"\b(?:ít|thấp|nhỏ)(?:\s+\w+){0,2}?\s+nhất\b|\btăng\s+dần\b")
 _DESC_WORDS = re.compile(r"\b(?:nhiều|cao|lớn)(?:\s+\w+){0,2}?\s+nhất\b|\bgiảm\s+dần\b")
@@ -555,6 +555,16 @@ def _merge_revision(
     return baseline.model_copy(update=update)
 
 
+def _only_filler(filler: re.Pattern[str], text: str) -> bool:
+    """Return whether ``text`` is only filler words, after collapsing whitespace.
+
+    Each filler regex matches ONE whitespace per repetition; collapsing runs of spaces /
+    newlines first keeps fullmatch linear (a nested ``(?:\\s+|...)*`` backtracks
+    exponentially on long whitespace followed by a stray word, blocking the event loop).
+    """
+    return filler.fullmatch(" ".join(text.split())) is not None
+
+
 def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
     """Revise the main period in code when ``feedback`` only names a new period.
 
@@ -565,7 +575,7 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
     capability = CAPABILITY_REGISTRY[baseline.intent]
     if capability.periods == 2 or not _PERIOD_TOKEN.search(feedback):
         return None
-    if not _FAST_PERIOD_FILLER.fullmatch(_PERIOD_TOKEN.sub(" ", feedback)):
+    if not _only_filler(_FAST_PERIOD_FILLER, _PERIOD_TOKEN.sub(" ", feedback)):
         return None
     try:
         ticket = PlannerTicket(question=feedback)
@@ -597,7 +607,7 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     if scope is None or scope[0] or not scope[1]:
         return None
     text = re.sub(channel_names_pattern(scope[1]), " ", feedback.casefold())
-    if not _FAST_EXCLUDE_FILLER.fullmatch(text):
+    if not _only_filler(_FAST_EXCLUDE_FILLER, text):
         return None
     requested = normalize_channels(sorted(scope[1])) or []
     if issue := channel_filter_issue(None, requested):
@@ -635,7 +645,7 @@ def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
         elif not 0 < value < 1:
             return None
         low_ratio = float(value)
-    if low_ratio is None or not _FAST_RATIO_FILLER.fullmatch(_RATIO_NUMBER.sub(" ", feedback)):
+    if low_ratio is None or not _only_filler(_FAST_RATIO_FILLER, _RATIO_NUMBER.sub(" ", feedback)):
         return None
     try:
         revised_filters = AnalysisFilters.model_validate(baseline.filters.model_dump() | {"low_ratio": low_ratio})
@@ -663,7 +673,7 @@ def _ranking_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnaly
     if len(limits) > 1 or len(directions) > 1 or not (limits or directions):
         return None
     rest = _RANK_DIRECTION.sub(" ", _RANK_LIMIT.sub(" ", text))
-    if not _FAST_RANK_FILLER.fullmatch(rest):
+    if not _only_filler(_FAST_RANK_FILLER, rest):
         return None
     try:
         ranking = RankingParameters(
@@ -709,7 +719,7 @@ def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
             unit="ratio" if ratio else "VND",
         )
         rest = text[:values[0].start()] + " " + text[values[0].end():]
-    if threshold.unit != baseline.threshold.unit or not _FAST_THRESHOLD_FILLER.fullmatch(rest):
+    if threshold.unit != baseline.threshold.unit or not _only_filler(_FAST_THRESHOLD_FILLER, rest):
         return None
     return _merge_revision(baseline, baseline.filters, baseline.metrics, threshold=threshold)
 
