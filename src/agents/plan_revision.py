@@ -355,7 +355,11 @@ async def revise_query_plan(
                 content=json.dumps(
                     {
                         "original_ticket": ticket.model_dump(mode="json"),
-                        "current_analysis": baseline.model_dump(mode="json"),
+                        # Ẩn tham số capability: LLM thấy field nào thường trả lại field đó → extra_forbidden.
+                        # Các field này vẫn được giữ qua baseline.model_copy trong _apply_changes.
+                        "current_analysis": baseline.model_dump(
+                            mode="json", exclude={"ranking", "threshold", "metric_scope", "trend_periods"}
+                        ),
                         "analyst_feedback": feedback,
                     },
                     ensure_ascii=False,

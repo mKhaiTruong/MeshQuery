@@ -338,6 +338,18 @@ async def test_metric_intent_revision_keeps_capability_parameters(guard, intent,
         assert after.args["periods"] == ["2026-07", "2026-08", "2026-09"]
 
 
+@pytest.mark.parametrize("intent", list(METRIC_INTENT_PARAMS))
+async def test_llm_payload_hides_capability_parameters(guard, intent):
+    llm = classifier(channels=["Google Ads"])
+    built = await revise(guard, metric_plan(guard, intent), "Chỉ lấy kênh Google Ads", llm)
+    context = json.loads(llm.ainvoke.call_args.args[0][1].content)
+    hidden = {"ranking", "threshold", "metric_scope", "trend_periods"}
+    assert hidden.isdisjoint(context["current_analysis"])
+    assert context["current_analysis"]["metrics"] == ["ad_spend"]
+    # Ẩn khỏi LLM nhưng plan vẫn giữ tham số.
+    assert built.status == PlannerStatus.READY
+
+
 async def test_trend_revision_to_single_month_asks_back(guard):
     plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
     built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))
