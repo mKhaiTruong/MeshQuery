@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from src.agents.capability_parameters import (
     _BARE_OPERATORS,
     _MONEY_UNITS,
+    _OPERATORS,
     _RANK_LIMIT,
     _THRESHOLD,
     RankingParameters,
@@ -25,6 +26,7 @@ from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityDefini
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
+    _PERIOD_ROLE,
     _PERIOD_TOKEN,
     _RATIO_TOKEN,
     AnalysisFilters,
@@ -32,6 +34,7 @@ from src.agents.planner import (
     PlannerError,
     PlannerTicket,
     _explicit_low_ratio,
+    _explicit_period_roles,
     _read_channel_scope,
     _resolve_periods,
     _resolve_trend_range,
@@ -53,9 +56,9 @@ logger = logging.getLogger("ai20k.plan_revision")
 _CHANNEL_EDITS = {
     "clear": r"(?:bỏ|xóa|xoá)\s+(?:toàn\s+bộ|tất\s+cả)\s+(?:điều\s+kiện|bộ\s+lọc)\s+loại\s+trừ(?:\s+kênh)?",
     "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
-    "remove": r"(?:không|đừng|thôi)\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
+    "remove": r"(?:không|đừng|thôi|bỏ|gỡ|hủy|huỷ)\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
     "add": r"loại(?:\s+trừ)?|bỏ(?:\s+qua)?|không\s+tính|ngoại\s+trừ|trừ",
-    "include": r"chỉ(?!\s+số)|thôi|riêng|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
+    "include": r"chỉ(?!\s+số)|riêng|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
 }
 # Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
 _FAST_PERIOD_FILLER = re.compile(
@@ -80,15 +83,27 @@ _THRESHOLD_VALUE = re.compile(
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
 _FAST_THRESHOLD_FILLER = re.compile(r"(?:\s|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
-# Grounding cho ranking / threshold do LLM trả: từ hướng / từ toán tử phải có trong góp ý.
+# Tín hiệu trong góp ý cho ranking / threshold: kết quả cuối phải khớp tín hiệu, kể cả phần LLM không trả.
 _ASC_WORDS = re.compile(r"\b(?:ít|thấp|nhỏ)(?:\s+\w+){0,2}?\s+nhất\b|\btăng\s+dần\b")
 _DESC_WORDS = re.compile(r"\b(?:nhiều|cao|lớn)(?:\s+\w+){0,2}?\s+nhất\b|\bgiảm\s+dần\b")
-# Cụm dài đứng trước để "nhỏ hơn hoặc bằng" không bị đọc thành "nhỏ hơn".
-_OPERATOR_WORDS = re.compile(r"\b(nhỏ hơn hoặc bằng|không quá|lớn hơn|nhỏ hơn|ít nhất|trên|dưới|từ)\b")
+# "ít nhất 10" / "tối đa 10" là số lượng, không phải hướng sắp xếp.
+_QUANTITY_BOUND = re.compile(r"\b(?:ít nhất|tối thiểu|nhiều nhất|tối đa)\s*\d")
+# Từ vựng toán tử của extract_threshold (bỏ "bằng" / "=" vì hay là từ nối, bỏ "hơn" / "vượt" đứng trơ),
+# thêm dạng "… hoặc bằng" và ký hiệu ≥ ≤.
 _OPERATOR_OF = {
-    "trên": "gt", "lớn hơn": "gt", "từ": "gte", "ít nhất": "gte",
-    "dưới": "lt", "nhỏ hơn": "lt", "không quá": "lte", "nhỏ hơn hoặc bằng": "lte",
+    word: operator for word, operator in _OPERATORS.items() if operator != "eq" and word not in _BARE_OPERATORS
+} | {
+    "lớn hơn hoặc bằng": "gte", "cao hơn hoặc bằng": "gte", "≥": "gte",
+    "nhỏ hơn hoặc bằng": "lte", "thấp hơn hoặc bằng": "lte", "≤": "lte",
 }
+# Cụm dài khớp trước; chỉ tính khi ngay sau là một số ("trên Facebook", "từ tháng 9" không phải toán tử).
+_OPERATOR_WORDS = re.compile(
+    r"(?<!\w)(" + "|".join(re.escape(word) for word in sorted(_OPERATOR_OF, key=len, reverse=True)) + r")\s*(?=-?\d)"
+)
+# Nhãn vai trò kỳ ngay trước token kỳ, cho cả "kỳ gốc sang 2026-08" (planner chỉ nhận "là / : / =").
+_ROLE_BEFORE = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:từ\s+)?$", re.IGNORECASE)
+_TARGET_LABELS = {"kỳ chính", "kỳ mục tiêu", "target"}
+_RATIO_WORDS = re.compile(r"tỷ\s+lệ|tỉ\s+lệ|ngưỡng|low_ratio|%", re.IGNORECASE)
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -244,6 +259,9 @@ def _channel_actions(clause: str) -> set[str]:
         if keyword.search(clause):
             actions.add(action)
             clause = keyword.sub(" ", clause)
+    # "TikTok thôi" = chỉ lấy TikTok; "Loại TikTok thôi" chỉ là 1 hành động loại.
+    if not actions and re.search(r"(?<!\w)thôi(?!\w)", clause):
+        actions.add("include")
     return actions
 
 
@@ -300,7 +318,7 @@ def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
     )
 
 
-def _feedback_period(feedback: str, value: str, *, comparing: bool, role: str) -> tuple | None:
+def _feedback_period(feedback: str, value: str, *, comparing: bool, trend: bool, role: str) -> tuple | None:
     """Return the period an LLM ``value`` refers to, read from ``feedback`` itself.
 
     The LLM string is never trusted as the period ("2026-11-01" would be a single day).
@@ -316,13 +334,29 @@ def _feedback_period(feedback: str, value: str, *, comparing: bool, role: str) -
         clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not re.match(r"\s*giữ\b", clause, re.IGNORECASE)
     )
     try:
-        windows, _, _, roles = _ticket_periods(PlannerTicket(question=text), comparing)
+        windows, _, _, _ = _ticket_periods(PlannerTicket(question=text), comparing)
     except (ValueError, OverflowError):
         return None
-    if roles.get(role) is not None:
-        return roles[role]
+    if comparing:
+        return _labelled_period(text, role)
+    # "đổi từ X sang / thành Y": kỳ sau chữ nối cuối là kỳ mới, kỳ trước đó là kỳ cũ.
+    after = re.split(r"(?<!\w)(?:sang|thành)(?!\w)", text, flags=re.IGNORECASE)[-1]
+    if trend:
+        # Trend đọc khoảng như lúc tạo ticket ("tháng 7/2026 đến tháng 9/2026" = 1 khoảng 3 tháng).
+        source = after if _PERIOD_TOKEN.search(after) else text
+        try:
+            return _resolve_trend_range(PlannerTicket(question=source))
+        except (ValueError, OverflowError):
+            return None
     if len(windows) == 1:
         return windows[0]
+    if len(windows) >= 2 and after != text:
+        try:
+            later, _, _, _ = _ticket_periods(PlannerTicket(question=after), False)
+        except (ValueError, OverflowError):
+            later = []
+        if len(later) == 1:
+            return later[0]
     try:
         normalized, partial, _, _ = _ticket_periods(PlannerTicket(question=value), False)
     except (ValueError, OverflowError):
@@ -330,6 +364,37 @@ def _feedback_period(feedback: str, value: str, *, comparing: bool, role: str) -
     if len(normalized) != 1 or partial or normalized[0] not in windows:
         return None
     return normalized[0]
+
+
+def _labelled_period(text: str, role: str) -> tuple | None:
+    """Return the one complete period labelled with ``role`` ("target" / "base") in ``text``.
+
+    For a comparison the field the LLM filled must match the role label in the feedback
+    ("kỳ gốc / đối chiếu" ↔ compare_period). Tokens without a year are skipped.
+
+    Returns:
+        ``(start, end)``, or None when that role has no labelled period, several, or the
+        same period also carries the other role.
+    """
+    labelled: dict[str, set] = {"target": set(), "base": set()}
+    for match in _PERIOD_TOKEN.finditer(text):
+        before = _ROLE_BEFORE.search(text[: match.start()])
+        roles = set(_explicit_period_roles(text, match))
+        if before:
+            roles.add("target" if " ".join(before["role"].casefold().split()) in _TARGET_LABELS else "base")
+        try:
+            windows, partial, _, _ = _ticket_periods(PlannerTicket(question=match[0]), False)
+        except (ValueError, OverflowError):
+            return None
+        if len(windows) != 1 or partial:
+            continue
+        for found in roles:
+            labelled[found].add(windows[0])
+    mine = labelled[role]
+    other = labelled["base" if role == "target" else "target"]
+    if len(mine) != 1 or mine & other:
+        return None
+    return next(iter(mine))
 
 
 def _feedback_low_ratio(feedback: str, value: str) -> float | None:
@@ -352,8 +417,11 @@ def _feedback_low_ratio(feedback: str, value: str) -> float | None:
         ratio = float(number / 100 if match[2] else number)
     if not 0 < ratio <= 1:
         return None
+    if not _RATIO_WORDS.search(feedback):
+        return None
     stated = set()
-    for number, percent in re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%)?", feedback):
+    # Bỏ token kỳ trước: "1" trong "tháng 1/2026" không phải ngưỡng.
+    for number, percent in re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%)?", _PERIOD_TOKEN.sub(" ", feedback)):
         number = Decimal(number.replace(",", "."))
         stated.add(number / 100 if percent else number)
     return ratio if Decimal(str(ratio)) in stated else None
@@ -378,6 +446,21 @@ def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None
     return Decimal(match["number"].replace(",", ".")) * _MONEY_UNITS.get(word, 1)
 
 
+def _signal_text(feedback: str) -> str:
+    """Return the normalized part of ``feedback`` that states the new value.
+
+    In "đổi từ X sang / thành Y" only Y is the request, so signals are read after the
+    last "sang" / "thành".
+    """
+    return re.split(r"(?<!\w)(?:sang|thành)(?!\w)", _normalize(feedback))[-1]
+
+
+def _direction_signals(feedback: str) -> set[str]:
+    """Return the sort directions stated in ``feedback`` ("asc" / "desc"), ignoring quantity bounds."""
+    text = _QUANTITY_BOUND.sub(" ", _signal_text(feedback))
+    return {direction for direction, words in (("asc", _ASC_WORDS), ("desc", _DESC_WORDS)) if words.search(text)}
+
+
 def _revised_ranking(change: _RankingChange, feedback: str, current: RankingParameters) -> RankingParameters | None:
     """Merge an LLM ranking edit into ``current``; None when it is not grounded in ``feedback``."""
     limit = current.limit
@@ -386,13 +469,17 @@ def _revised_ranking(change: _RankingChange, feedback: str, current: RankingPara
             return None
         limit = int(change.limit)
     direction = current.direction
+    signals = _direction_signals(feedback)
+    if len(signals) > 1:
+        return None
     if change.direction is not None:
-        text = _normalize(feedback)
-        asc, desc = bool(_ASC_WORDS.search(text)), bool(_DESC_WORDS.search(text))
-        # Chỉ nhận khi góp ý có từ hướng khớp và không có từ hướng ngược lại.
-        if (asc, desc) != ((True, False) if change.direction == "asc" else (False, True)):
+        # Chỉ nhận khi góp ý có đúng từ hướng đó.
+        if signals != {change.direction}:
             return None
         direction = change.direction
+    elif signals:
+        # LLM không trả direction nhưng góp ý có từ hướng → theo từ hướng, không giữ baseline ngược.
+        direction = signals.pop()
     try:
         return RankingParameters(limit=limit, direction=direction)
     except ValidationError:
@@ -404,11 +491,16 @@ def _revised_threshold(
 ) -> ThresholdParameters | None:
     """Merge an LLM threshold edit into ``current``; None when it is not grounded or cannot be parsed."""
     operator = current.operator
+    found = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_signal_text(feedback))}
+    if len(found) > 1:
+        return None
     if change.operator is not None:
-        found = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_normalize(feedback))}
         if found != {change.operator}:
             return None
         operator = change.operator
+    elif found:
+        # LLM chỉ trả value nhưng góp ý có từ toán tử → toán tử cuối theo từ đó.
+        operator = found.pop()
     value = current.value
     if change.value is not None:
         value = _threshold_value(change.value, current.unit)
@@ -485,7 +577,9 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     for value, prefix, role in ((changes.period, "period", "target"), (changes.compare_period, "compare", "base")):
         if value is None:
             continue
-        window = _feedback_period(feedback, value, comparing=comparing, role=role)
+        window = _feedback_period(
+            feedback, value, comparing=comparing, trend=capability.max_periods is not None, role=role
+        )
         if window is None or window in chosen:  # thiếu kỳ, mơ hồ, hoặc 2 vai trò cùng 1 kỳ
             return _clarification()
         chosen.append(window)
@@ -576,6 +670,12 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
     if capability.periods == 2 or not _PERIOD_TOKEN.search(feedback):
         return None
     if not _only_filler(_FAST_PERIOD_FILLER, _PERIOD_TOKEN.sub(" ", feedback)):
+        return None
+    # 1 token kỳ, hoặc 2 token dạng khoảng "X đến / tới Y". "từ X sang / thành Y" là đổi cũ → mới: để LLM.
+    tokens = list(_PERIOD_TOKEN.finditer(feedback))
+    if len(tokens) > 2 or (
+        len(tokens) == 2 and not re.fullmatch(r"\s*(?:đến|tới)\s*", feedback[tokens[0].end():tokens[1].start()])
+    ):
         return None
     try:
         ticket = PlannerTicket(question=feedback)

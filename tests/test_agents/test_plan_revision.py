@@ -732,6 +732,139 @@ async def test_conflicting_channel_actions_ask_back(guard):
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
 
 
+# ----- Code-review: tín hiệu trong góp ý quyết định kết quả cuối -----
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({"period": "tháng 8/2026"}, PlannerStatus.NEEDS_CLARIFICATION),  # nhãn "kỳ gốc" nhưng LLM gán kỳ chính
+        ({"compare_period": "tháng 8/2026"}, PlannerStatus.READY),
+    ],
+)
+async def test_review1_compare_period_role_label_must_match_field(guard, changes, status):
+    plan = initial_plan(guard, comparing=True)  # kỳ chính 10/2026, kỳ gốc 9/2026
+    built = await revise(guard, plan, "Đổi kỳ gốc sang tháng 8/2026", classifier(**changes))
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.compare_start == date(2026, 8, 1)
+        assert built.plan.params.period_start == plan.params.period_start
+
+
+async def test_review2_period_from_x_to_y_goes_to_llm_not_range(guard):
+    plan = metric_plan(guard, PlannerIntent.QUERY_METRIC)  # baseline tháng 10/2026
+    llm = classifier(period="tháng 11/2026")
+    built = await revise(guard, plan, "Đổi từ tháng 10/2026 sang tháng 11/2026", llm)
+    assert llm.ainvoke.await_count == 1  # không đi đường tắt gộp thành khoảng 10–11
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+
+
+@pytest.mark.parametrize(
+    ("plan_factory", "feedback", "changes", "expected"),
+    [
+        # Baseline gt 2, LLM chỉ trả value nhưng góp ý nói "dưới" → lt.
+        (
+            lambda guard: metric_plan(guard, PlannerIntent.FILTER_METRIC, "reported_roas", threshold=RATIO_THRESHOLD),
+            "Giờ lấy mấy cái dưới 1.8 thôi", {"threshold": {"value": "1.8"}},
+            {"metric": "reported_roas", "operator": "lt", "value": "1.8", "unit": "ratio"},
+        ),
+        # Baseline desc, LLM chỉ trả limit nhưng góp ý nói "thấp nhất" → asc.
+        (
+            lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC),
+            "Lấy 5 chiến dịch chi thấp nhất", {"ranking": {"limit": "5"}},
+            {"metric": "ad_spend", "limit": 5, "direction": "asc"},
+        ),
+    ],
+)
+async def test_review3_unreturned_operator_or_direction_follows_feedback(guard, plan_factory, feedback, changes, expected):
+    built = await revise(guard, plan_factory(guard), feedback, classifier(**changes))
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == expected
+
+
+@pytest.mark.parametrize(
+    ("operator", "status"),
+    [("gte", PlannerStatus.READY), ("gt", PlannerStatus.NEEDS_CLARIFICATION)],
+)
+async def test_review4_greater_or_equal_is_gte(guard, operator, status):
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC, "reported_roas", threshold=RATIO_THRESHOLD)
+    llm = classifier(threshold={"operator": operator, "value": "1.8"})
+    built = await revise(guard, plan, "Lấy mấy cái lớn hơn hoặc bằng 1.8", llm)
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.operations[-1].args["operator"] == "gte"
+
+
+@pytest.mark.parametrize(
+    ("changes", "status", "direction"),
+    [
+        ({"limit": "10", "direction": "asc"}, PlannerStatus.NEEDS_CLARIFICATION, None),  # "ít nhất 10" không phải hướng
+        ({"limit": "10"}, PlannerStatus.READY, "desc"),  # giữ hướng cũ
+    ],
+)
+async def test_review7_at_least_n_is_quantity_not_direction(guard, changes, status, direction):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)  # top 3 desc
+    built = await revise(guard, plan, "Lấy ít nhất 10 chiến dịch", classifier(ranking=changes))
+    assert built.status == status
+    if direction:
+        assert built.plan.operations[-1].args == {"metric": "ad_spend", "limit": 10, "direction": direction}
+
+
+async def test_review8_low_ratio_not_grounded_by_period_number(guard):
+    # LLM thêm nhầm low_ratio "1" lấy từ "tháng 1/2026"; góp ý không có từ tỷ lệ → hỏi lại.
+    llm = classifier(period="tháng 1/2026", low_ratio="1")
+    built = await revise(guard, initial_plan(guard), "Đổi sang tháng 1/2026 nhé", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+
+
+# ----- Code-review: bớt hỏi lại thừa (#5, kỳ cũ → mới, #6) -----
+
+
+async def test_period_after_last_sang_is_the_new_one(guard):
+    # 2 kỳ đầy đủ, không phải khoảng: kỳ sau "sang" là kỳ mới; chuỗi LLM "2026-11-01" không được tin.
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    llm = classifier(period="2026-11-01")
+    built = await revise(guard, plan, "Đổi từ tháng 10/2026 sang tháng 11/2026", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+
+
+async def test_review5_trend_range_via_llm(guard):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)  # baseline 8–10/2026
+    llm = classifier(period="2026-07-01 to 2026-09-30")
+    built = await revise(guard, plan, "Đổi khoảng sang tháng 7/2026 đến tháng 9/2026", llm)
+    assert llm.ainvoke.await_count == 1  # "khoảng" không phải chữ đệm → đi LLM
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 7, 1), date(2026, 10, 1))
+    assert built.plan.operations[-1].args["periods"] == ["2026-07", "2026-08", "2026-09"]
+
+
+@pytest.mark.parametrize(
+    ("action", "status"),
+    [("remove", PlannerStatus.READY), ("add", PlannerStatus.NEEDS_CLARIFICATION)],
+)
+async def test_review6_stop_excluding_is_remove(guard, action, status):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    plan.params.exclude_channels = ["tiktok"]
+    llm = classifier(exclude_channels={"action": action, "channels": ["TikTok"]})
+    built = await revise(guard, plan, "Bỏ loại trừ TikTok", llm)
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.exclude_channels is None
+
+
+async def test_review6_trailing_thoi_is_not_include(guard):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    llm = classifier(exclude_channels={"action": "add", "channels": ["TikTok"]})
+    built = await revise(guard, plan, "Loại TikTok thôi", llm)
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.params.exclude_channels == ["tiktok"]
+    assert built.plan.params.channels is None
+
+
 # ----- ReDoS: chữ đệm của đường tắt phải chạy tuyến tính -----
 
 
