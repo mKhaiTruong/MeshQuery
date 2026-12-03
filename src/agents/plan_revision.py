@@ -2,13 +2,15 @@
 
 import json
 import re
-from typing import Literal
+from decimal import Decimal
+from typing import Any, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
+from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
+from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityDefinition
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
@@ -24,7 +26,7 @@ from src.agents.planner import (
     channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import METRIC_REGISTRY, normalize_channels
+from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
 
@@ -79,6 +81,75 @@ def _clarification() -> PlannerAnalysis:
             "Nêu rõ trường cần sửa và giá trị mới. Với kỳ phân tích, ghi rõ năm và kỳ chính hay kỳ đối chiếu."
         ],
     )
+
+
+def _trend_periods(capability: CapabilityDefinition, filters: AnalysisFilters) -> list | None:
+    """Return the trend buckets of ``filters``, or None when the capability has no series or the range is invalid."""
+    if capability.max_periods is None or None in (filters.period_start, filters.period_end, filters.grain):
+        return None
+    return trend_windows(
+        filters.period_start, filters.period_end, filters.grain,
+        minimum=capability.periods, maximum=capability.max_periods,
+    ) or None
+
+
+def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan: QueryPlan) -> PlannerAnalysis:
+    """Rebuild the approved analysis from the plan's capability operation.
+
+    Revise only applies a delta on top of this baseline, so metric, ranking,
+    threshold, scope and trend series survive edits that do not touch them.
+
+    Args:
+        intent: The single capability intent found in the plan.
+        args: Arguments of that capability's operation (the plan's last op).
+        current_plan: The plan awaiting Gate 1 approval.
+
+    Returns:
+        A READY analysis equivalent to the one that built ``current_plan``.
+
+    Raises:
+        PlanBuildError: ``invalid_plan_metrics`` or ``invalid_capability_parameters``
+            when the stored operation is malformed.
+    """
+    capability = CAPABILITY_REGISTRY[intent]
+    if capability.required_metrics:
+        metrics = [metric for metric in METRIC_REGISTRY if metric in capability.required_metrics]
+    else:
+        metrics = args.get("metrics") if capability.periods == 2 else [args.get("metric")]
+        if (
+            not isinstance(metrics, list)
+            or len(metrics) != 1
+            or not isinstance(metrics[0], str)
+            or metrics[0] not in METRIC_REGISTRY
+        ):
+            raise PlanBuildError("invalid_plan_metrics")
+    filters = AnalysisFilters.model_validate(
+        current_plan.params.model_dump(include=set(AnalysisFilters.model_fields))
+    )
+    try:
+        parameters: dict[str, Any] = {}
+        if intent == PlannerIntent.QUERY_METRIC:
+            parameters["metric_scope"] = args["scope"]
+        elif intent == PlannerIntent.RANK_METRIC:
+            parameters["ranking"] = RankingParameters(limit=args["limit"], direction=args["direction"])
+        elif intent == PlannerIntent.FILTER_METRIC:
+            if not isinstance(args["value"], str):
+                raise TypeError("threshold_value_must_be_string")
+            parameters["threshold"] = ThresholdParameters(
+                operator=args["operator"], value=Decimal(args["value"]), unit=args["unit"]
+            )
+        if capability.max_periods is not None:
+            parameters["trend_periods"] = _trend_periods(capability, filters)
+        return PlannerAnalysis(
+            status=PlannerStatus.READY,
+            intent=intent,
+            domains=current_plan.domains,
+            metrics=metrics,
+            filters=filters,
+            **parameters,
+        )
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        raise PlanBuildError("invalid_capability_parameters") from None
 
 
 def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
@@ -215,6 +286,10 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         metric = changes.metric.casefold()
         if metric not in METRIC_REGISTRY:
             return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+        # Ngưỡng giữ nguyên đơn vị: đổi giữa metric VND và metric tỷ lệ thì ngưỡng cũ vô nghĩa.
+        unit = "ratio" if METRIC_REGISTRY[metric].inputs else "VND"
+        if baseline.threshold is not None and baseline.threshold.unit != unit:
+            return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
         metrics = [metric]
     try:
         revised_filters = AnalysisFilters.model_validate(filters)
@@ -223,13 +298,14 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     if revised_filters == baseline.filters and metrics == baseline.metrics:
         return _clarification()
     domains = set().union(*(METRIC_REGISTRY[metric].domains for metric in metrics))
-    return PlannerAnalysis(
-        status=PlannerStatus.READY,
-        intent=baseline.intent,
-        domains=sorted(domains),
-        metrics=metrics,
-        filters=revised_filters,
-    )
+    update = {"domains": sorted(domains), "metrics": metrics, "filters": revised_filters}
+    if capability.max_periods is not None:
+        trend_periods = _trend_periods(capability, revised_filters)
+        if trend_periods is None:
+            return _clarification()
+        update["trend_periods"] = trend_periods
+    # Delta update: ranking / ngưỡng / scope không có trong góp ý thì giữ nguyên từ baseline.
+    return baseline.model_copy(update=update)
 
 
 async def revise_query_plan(
@@ -262,28 +338,11 @@ async def revise_query_plan(
         analysis = _clarification()
     else:
         intent = intents[0]
-        comparing = CAPABILITY_REGISTRY[intent].periods == 2
+        capability = CAPABILITY_REGISTRY[intent]
+        comparing = capability.periods == 2
         guardrails.log_injection_markers(feedback, source="plan_revision")  # chỉ log, không chặn
-        if comparing:
-            metrics = operations[OperationType.COMPARE_PERIOD].args.get("metrics")
-            if (
-                not isinstance(metrics, list)
-                or len(metrics) != 1
-                or not isinstance(metrics[0], str)
-                or metrics[0] not in METRIC_REGISTRY
-            ):
-                raise PlanBuildError("invalid_plan_metrics")
-        else:
-            metrics = [metric for metric in METRIC_REGISTRY if metric in ROAS_METRICS]
-        filters = AnalysisFilters.model_validate(
-            current_plan.params.model_dump(include=set(AnalysisFilters.model_fields))
-        )
-        baseline = PlannerAnalysis(
-            status=PlannerStatus.READY,
-            intent=intent,
-            domains=current_plan.domains,
-            metrics=metrics,
-            filters=filters,
+        baseline = _baseline_analysis(
+            intent, operations[OperationType(capability.operation)].args, current_plan
         )
         prompt = (
             load_prompt("plan_revision.md")

@@ -1,10 +1,12 @@
 import json
 from datetime import date
+from decimal import Decimal
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_core.messages import AIMessage
 
+from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
 from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
@@ -263,3 +265,88 @@ async def test_compare_revision_preserves_single_domain_runtime(guard, compare_m
 async def test_uc03_low_ratio_can_change(guard):
     built = await revise(guard, initial_plan(guard), "Dùng ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
     assert built.plan.params.low_ratio == 0.8
+
+
+# Issue #82 P1: 4 intent metric phải giữ ranking / ngưỡng / scope khi Revise (Enrichment, Not Replacement).
+_TREND_START, _TREND_END = date(2026, 8, 1), date(2026, 11, 1)
+METRIC_INTENT_PARAMS = {
+    PlannerIntent.QUERY_METRIC: {"metric_scope": "total"},
+    PlannerIntent.RANK_METRIC: {"ranking": RankingParameters(limit=3, direction="desc")},
+    PlannerIntent.FILTER_METRIC: {
+        "threshold": ThresholdParameters(operator="gt", value=Decimal("1000000"), unit="VND"),
+    },
+    PlannerIntent.TREND_ANALYSIS: {
+        "trend_periods": trend_windows(_TREND_START, _TREND_END, "month", minimum=3, maximum=12),
+    },
+}
+
+
+def metric_plan(guard, intent):
+    trend = intent == PlannerIntent.TREND_ANALYSIS
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=intent,
+        domains=[Domain.MARKETING],
+        metrics=["ad_spend"],
+        filters=AnalysisFilters(
+            grain="month",
+            period_start=_TREND_START if trend else date(2026, 10, 1),
+            period_end=_TREND_END if trend else date(2026, 11, 1),
+        ),
+        **METRIC_INTENT_PARAMS[intent],
+    )
+    plan = build_query_plan(analysis, validator=guard, max_rows_scanned=100, revision=3).plan
+    guard.reset_mock()
+    return plan
+
+
+@pytest.mark.parametrize("intent", list(METRIC_INTENT_PARAMS))
+@pytest.mark.parametrize(
+    ("edit", "changes", "params_update"),
+    [
+        ("period", {}, {}),  # điền theo intent trong test
+        ("include", {"channels": ["Google Ads"]}, {"channels": ["Google Ads"]}),
+        ("exclude", {"exclude_channels": {"action": "add", "channels": ["Facebook"]}}, {"exclude_channels": ["facebook"]}),
+    ],
+)
+async def test_metric_intent_revision_keeps_capability_parameters(guard, intent, edit, changes, params_update):
+    plan = metric_plan(guard, intent)
+    feedback = {"include": "Chỉ lấy kênh Google Ads", "exclude": "Loại thêm Facebook"}.get(edit)
+    if edit == "period":
+        trend = intent == PlannerIntent.TREND_ANALYSIS
+        # Trend cần ≥ 3 kỳ nên đổi sang cả quý; intent còn lại đổi sang 1 tháng như repro trong issue.
+        value = "quý 3/2026" if trend else "2026-09"
+        feedback, changes = f"Đổi kỳ sang {value}", {"period": value}
+        params_update = {
+            "period_start": date(2026, 7, 1) if trend else date(2026, 9, 1),
+            "period_end": date(2026, 10, 1),
+        }
+
+    built = await revise(guard, plan, feedback, classifier(**changes))
+
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.revision == 4 and built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.metrics == plan.metrics and built.plan.domains == plan.domains
+    assert built.plan.params.model_dump() == plan.params.model_dump() | params_update
+    before, after = plan.operations[-1], built.plan.operations[-1]
+    assert after.op == before.op
+    # metric / scope / limit / direction / ngưỡng giữ nguyên; chỉ nhãn kỳ của trend được tính lại.
+    assert {k: v for k, v in after.args.items() if k != "periods"} == {
+        k: v for k, v in before.args.items() if k != "periods"
+    }
+    if intent == PlannerIntent.TREND_ANALYSIS and edit == "period":
+        assert after.args["periods"] == ["2026-07", "2026-08", "2026-09"]
+
+
+async def test_trend_revision_to_single_month_asks_back(guard):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
+    built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.plan is None and not guard.mock_calls
+
+
+async def test_filter_revision_metric_with_other_unit_is_unsupported(guard):
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC)
+    built = await revise(guard, plan, "Đổi metric sang reported_roas", classifier(metric="reported_roas"))
+    assert built.status == PlannerStatus.UNSUPPORTED
+    assert built.plan is None and not guard.mock_calls
