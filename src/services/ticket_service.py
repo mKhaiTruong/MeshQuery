@@ -257,7 +257,8 @@ class LlmPlanner:
         max_rows_scanned: Ngưỡng `too_broad` cho mỗi query.
         summary_label: Chuỗi gắn trước `QueryPlan.summary`, vd nhãn MOCK khi dùng stub LLM.
         stub_revise: `True` khi `PLANNER_LLM=stub`: revise bỏ qua LLM, trả lại plan cũ với
-            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` → 502).
+            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` sẽ luôn ra
+            422 hỏi lại (output không bám góp ý)).
     """
 
     def __init__(

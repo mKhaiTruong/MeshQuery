@@ -233,12 +233,33 @@ async def test_guard_rejection_stops_before_cost_estimation(guard):
         '{"status":"ready","changes":{"channels":["TikTok"]}}',
     ],
 )
-async def test_invalid_llm_output_is_retried_then_raised(guard, content):
+async def test_invalid_llm_output_is_retried_then_asks_back(guard, content, caplog):
     plan = initial_plan(guard)
     llm = Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=content), AIMessage(content=content)]))
-    with pytest.raises(PlannerError, match="invalid_planner_output") as exc:
-        await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
-    assert exc.value.attempts == llm.ainvoke.await_count == 2
+    with caplog.at_level("WARNING", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
+    assert llm.ainvoke.await_count == 2
+    assert built.status == built.error.code == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.error.suggestions and built.plan is None
+    assert not guard.mock_calls
+    assert "plan_revision_invalid_output attempts=2 validation_errors=" in caplog.text
+
+
+async def test_ungrounded_llm_value_asks_back_with_validation_errors(guard, caplog):
+    # LLM luôn trả kênh không có trong góp ý → ungrounded_revision_value cả 2 lượt.
+    llm = classifier(channels=["TikTok"])
+    with caplog.at_level("WARNING", logger="ai20k.plan_revision"):
+        built = await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm)
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+    assert llm.ainvoke.await_count == 2
+    assert "validation_errors=ungrounded_revision_value,ungrounded_revision_value" in caplog.text
+
+
+async def test_provider_failure_still_raises(guard):
+    llm = Mock(ainvoke=AsyncMock(side_effect=RuntimeError("boom")))
+    with pytest.raises(PlannerError, match="provider_request_failed"):
+        await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm)
+    assert llm.ainvoke.await_count == 1
     assert not guard.mock_calls
 
 

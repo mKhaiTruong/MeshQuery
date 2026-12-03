@@ -1,6 +1,7 @@
 """Apply a Data Analyst's requested changes before Gate 1 approval."""
 
 import json
+import logging
 import re
 from decimal import Decimal
 from typing import Any, Literal
@@ -18,6 +19,7 @@ from src.agents.planner import (
     _RATIO_TOKEN,
     AnalysisFilters,
     PlannerAnalysis,
+    PlannerError,
     PlannerTicket,
     _explicit_low_ratio,
     _run_classifier,
@@ -29,6 +31,8 @@ from src.agents.prompts import load_prompt
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
+
+logger = logging.getLogger("ai20k.plan_revision")
 
 _CHANNEL_EDITS = {
     "include": r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
@@ -321,8 +325,9 @@ async def revise_query_plan(
 ) -> PlanBuildResult:
     """Build the workflow's next revision with fresh SQL validation and bound cost estimates.
 
-    Business outcomes use PlanBuildResult. Invalid workflow revision, provider failures,
-    and guard or template failures propagate as in the initial planning path.
+    Business outcomes use PlanBuildResult. LLM output that is still invalid after the
+    retry also becomes ``needs_clarification``. Invalid workflow revision, provider
+    failures, and guard or template failures propagate as in the initial planning path.
     """
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
@@ -366,9 +371,21 @@ async def revise_query_plan(
                 )
             ),
         ]
-        analysis, _, _ = await _run_classifier(
-            messages, llm, lambda content: _apply_changes(content, feedback, baseline, comparing=comparing)
-        )
+        try:
+            analysis, _, _ = await _run_classifier(
+                messages, llm, lambda content: _apply_changes(content, feedback, baseline, comparing=comparing)
+            )
+        except PlannerError as exc:
+            # Output sai sau retry (ungrounded_revision_value, extra_forbidden...) là lỗi nghiệp vụ:
+            # hỏi lại kèm chip mẫu (422) thay vì 502. Lỗi provider_* vẫn raise như cũ.
+            if str(exc) != "invalid_planner_output":
+                raise
+            logger.warning(
+                "plan_revision_invalid_output attempts=%d validation_errors=%s",
+                exc.attempts,
+                ",".join(exc.validation_errors),
+            )
+            analysis = _clarification()
     return build_query_plan(
         analysis, validator=validator, max_rows_scanned=max_rows_scanned, revision=revision, selector=selector
     )
