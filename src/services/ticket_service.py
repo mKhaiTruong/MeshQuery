@@ -137,6 +137,38 @@ REPORT_REVISE_SUGGESTIONS = [
     "Trình bày dạng bảng",
 ]
 
+# Mẫu feedback Gate 1 đã chạy được trên live (#76 mục 4); UI bấm chip = điền nguyên văn vào ô góp ý.
+PLAN_REVISE_EXAMPLES = [
+    "Chỉ lấy TikTok",
+    "Loại thêm Facebook",
+    "Không loại Facebook nữa",
+    "Đổi kỳ sang 2026-09",
+]
+UC03_REVISE_EXAMPLES = ["low_ratio = 0.8"]
+
+# Lời tóm tắt của các loại plan này phải đúng bản render tất định (`_ground_edited_summary`) → không sửa tay được.
+LOCKED_SUMMARY_OPS = frozenset({
+    OperationType.QUERY_METRIC,
+    OperationType.RANK_METRIC,
+    OperationType.FILTER_METRIC,
+    OperationType.TREND_ANALYSIS,
+})
+
+
+def _is_uc03(plan: QueryPlan) -> bool:
+    return any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
+
+
+def _plan_revise_suggestions(plan: QueryPlan, planner_suggestions: Sequence[str] | None) -> list[str]:
+    """Gộp chip của Planner (giữ trước) với mẫu feedback Gate 1, bỏ trùng.
+
+    Returns:
+        Danh sách chip theo thứ tự hiện, vd `["Dùng Reported ROAS.", "Chỉ lấy TikTok", ..., "low_ratio = 0.8"]`
+        (mẫu `low_ratio` chỉ khi plan UC03).
+    """
+    examples = [*PLAN_REVISE_EXAMPLES, *(UC03_REVISE_EXAMPLES if _is_uc03(plan) else [])]
+    return list(dict.fromkeys([*(planner_suggestions or []), *examples]))
+
 
 # ---------------------------------------------------------------------------
 # Phụ thuộc inject
@@ -608,7 +640,7 @@ class TicketService:
             self._check_revision(decision.revision, plan.revision)
 
             if decision.action == "revise":
-                await self._revise(record, plan, decision.feedback or "")
+                await self._revise(record, plan, decision.feedback or "", with_examples=True)
                 self.store.save(record)
                 return record
             if decision.action == "reject":
@@ -725,11 +757,20 @@ class TicketService:
                 else "Kế hoạch không có query biến thể để xác nhận"
             )
 
-    async def _revise(self, record: TicketRecord, plan: QueryPlan, feedback: str) -> None:
+    async def _revise(
+        self, record: TicketRecord, plan: QueryPlan, feedback: str, *, with_examples: bool = False
+    ) -> None:
         """Gate 1 revise: plan `revision + 1` thay plan cũ, hoặc raise mà không đổi gì trên record.
 
         Feedback mơ hồ / ngoài phạm vi không được làm mất plan đang có → chỉ ghi record khi
         Planner trả `ready` / `too_broad`.
+
+        Args:
+            record: Ticket đang revise.
+            plan: Plan hiện tại.
+            feedback: Góp ý của Analyst.
+            with_examples: Thêm mẫu feedback vào `suggestions` của lỗi (chỉ Gate 1; Gate 2
+                `requires_replan` chưa kiểm mẫu trên live).
 
         Raises:
             PlanRevisionError: Planner trả `needs_clarification` / `unsupported`.
@@ -743,7 +784,10 @@ class TicketService:
             logger.info(
                 "plan revise refused id=%s revision=%s code=%s", record.ticket.ticket_id, plan.revision, built.error.code
             )
-            raise PlanRevisionError(built.error)
+            error = built.error
+            if with_examples:
+                error = error.model_copy(update={"suggestions": _plan_revise_suggestions(plan, error.suggestions)})
+            raise PlanRevisionError(error)
 
         self._apply_plan(record, built, self._now())  # ready / too_broad → awaiting_plan_approval
         record.plan_history.append(plan.model_copy(update={"status": QueryPlanStatus.SUPERSEDED}))
@@ -768,9 +812,12 @@ class TicketService:
             )
         except InvalidEvidenceError as exc:
             logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)
-            raise TicketConflictError(
-                "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
-            ) from None
+            last_op = plan.operations[-1].op if plan.operations else None
+            if last_op in LOCKED_SUMMARY_OPS:
+                message = "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
+            else:
+                message = "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
+            raise TicketConflictError(message) from None
 
         if result.status == "requires_replan":
             # Đang ở awaiting_report_review nên không bắt Analyst sang Gate 1 (sẽ 409): revise plan luôn.
