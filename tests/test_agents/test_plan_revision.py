@@ -434,6 +434,49 @@ async def test_period_fast_path_falls_back_to_llm(guard, plan_factory, feedback)
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION
 
 
+@pytest.mark.parametrize("feedback", ["Bỏ Facebook ra", "Không tính Facebook"])
+async def test_exclusion_fast_path_skips_llm(guard, feedback, caplog):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    plan.params.exclude_channels = ["google"]
+    llm = unused_llm()
+    with caplog.at_level("INFO", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.status == PlannerStatus.READY
+    # Như action add: giữ kênh đã loại, thêm kênh mới; ranking giữ nguyên.
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"exclude_channels": ["google", "facebook"]}
+    assert built.plan.operations[-1].args == plan.operations[-1].args
+    assert "kind=exclude_channels" in caplog.text
+
+
+async def test_low_ratio_fast_path_uc03_skips_llm(guard, caplog):
+    plan = initial_plan(guard)
+    llm = unused_llm()
+    with caplog.at_level("INFO", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, "Ngưỡng 80%", llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"low_ratio": 0.8}
+    assert "kind=low_ratio" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("plan_factory", "feedback"),
+    [
+        # Loại kênh + chỉ lấy kênh: 2 việc → LLM.
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Bỏ Facebook ra, chỉ lấy TikTok"),
+        # Ngưỡng kèm phạm vi kênh: sót "cho TikTok" → LLM.
+        (initial_plan, "Ngưỡng 80% cho TikTok"),
+        # Rank không có low_ratio → không đi đường tắt ngưỡng.
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Ngưỡng 80%"),
+    ],
+)
+async def test_single_edit_fast_paths_fall_back_to_llm(guard, plan_factory, feedback):
+    llm = classifier("needs_clarification")
+    built = await revise(guard, plan_factory(guard), feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
 async def test_trend_revision_to_single_month_asks_back(guard):
     plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
     built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))

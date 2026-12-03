@@ -22,6 +22,7 @@ from src.agents.planner import (
     PlannerError,
     PlannerTicket,
     _explicit_low_ratio,
+    _read_channel_scope,
     _resolve_periods,
     _resolve_trend_range,
     _run_classifier,
@@ -47,6 +48,11 @@ _CHANNEL_EDITS = {
 _FAST_PERIOD_FILLER = re.compile(
     r"(?:\s+|[:=]|(?:đổi|chuyển|sửa|kỳ(?:\s+chính)?|thời\s+gian|sang|thành|về|từ|đến)(?!\w))*",
     re.IGNORECASE,
+)
+_FAST_EXCLUDE_FILLER = re.compile(r"(?:\s+|(?:bỏ(?:\s+qua)?|loại|không\s+tính|ra|kênh)(?!\w))*")
+_RATIO_NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%?")
+_FAST_RATIO_FILLER = re.compile(
+    r"(?:\s+|[:=]|(?:ngưỡng|tỷ\s+lệ\s+thấp|low_ratio|đổi|thành|sang)(?!\w))*", re.IGNORECASE
 )
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
@@ -364,6 +370,61 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
     return _merge_revision(baseline, revised_filters, baseline.metrics)
 
 
+def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Add channels to ``exclude_channels`` in code when ``feedback`` only excludes channels.
+
+    Same as an LLM ``exclude_channels`` change with action ``add``. Returns None (caller
+    falls back to the LLM) unless the feedback has exactly one exclude scope, no include
+    scope, and only exclusion filler around the channel names.
+    """
+    scope = _read_channel_scope(feedback)
+    if scope is None or scope[0] or not scope[1]:
+        return None
+    text = re.sub(channel_names_pattern(scope[1]), " ", feedback.casefold())
+    if not _FAST_EXCLUDE_FILLER.fullmatch(text):
+        return None
+    requested = normalize_channels(sorted(scope[1])) or []
+    if issue := channel_filter_issue(None, requested):
+        return issue
+    filters = baseline.filters.model_dump()
+    excluded = normalize_channels((normalize_channels(filters["exclude_channels"]) or []) + requested)
+    if issue := channel_filter_issue(normalize_channels(filters["channels"]), excluded):
+        return issue
+    try:
+        revised_filters = AnalysisFilters.model_validate(filters | {"exclude_channels": excluded})
+    except ValidationError:
+        return None
+    return _merge_revision(baseline, revised_filters, baseline.metrics)
+
+
+def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Change ``low_ratio`` in code when ``feedback`` only states a new ROAS threshold.
+
+    Only for intents that allow ``low_ratio`` (UC03). Returns None (caller falls back to
+    the LLM) when no single valid ratio is found or other words remain.
+    """
+    if not CAPABILITY_REGISTRY[baseline.intent].allows_low_ratio:
+        return None
+    try:
+        low_ratio = _explicit_low_ratio(feedback)
+    except ValueError:
+        return None
+    if low_ratio is None or not _FAST_RATIO_FILLER.fullmatch(_RATIO_NUMBER.sub(" ", feedback)):
+        return None
+    try:
+        revised_filters = AnalysisFilters.model_validate(baseline.filters.model_dump() | {"low_ratio": low_ratio})
+    except ValidationError:
+        return None
+    return _merge_revision(baseline, revised_filters, baseline.metrics)
+
+
+_FAST_PATHS = (
+    ("period", _period_fast_path),
+    ("exclude_channels", _exclusion_fast_path),
+    ("low_ratio", _low_ratio_fast_path),
+)
+
+
 async def _llm_revision(
     ticket: PlannerTicket, feedback: str, baseline: PlannerAnalysis, llm: Runnable | None, *, comparing: bool
 ) -> PlannerAnalysis:
@@ -445,11 +506,14 @@ async def revise_query_plan(
         baseline = _baseline_analysis(
             intent, operations[OperationType(capability.operation)].args, current_plan
         )
-        # Đường tắt: góp ý chỉ đổi kỳ chính → xử lý bằng code, không gọi LLM.
-        fast = _period_fast_path(feedback, baseline)
-        if fast is not None:
-            logger.info("plan_revision_fast_path intent=%s status=%s", intent.value, fast.status.value)
-            analysis = fast
+        # Đường tắt: góp ý chỉ làm đúng 1 việc (đổi kỳ / loại kênh / đổi ngưỡng) → xử lý bằng code.
+        # Không khớp loại nào, hoặc khớp nhiều loại cùng lúc → gọi LLM như cũ.
+        matches = [(kind, result) for kind, path in _FAST_PATHS if (result := path(feedback, baseline)) is not None]
+        if len(matches) == 1:
+            kind, analysis = matches[0]
+            logger.info(
+                "plan_revision_fast_path intent=%s status=%s kind=%s", intent.value, analysis.status.value, kind
+            )
         else:
             analysis = await _llm_revision(ticket, feedback, baseline, llm, comparing=comparing)
     return build_query_plan(
