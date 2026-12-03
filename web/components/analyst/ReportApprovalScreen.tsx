@@ -181,14 +181,15 @@ function ReportBody({ view }: { view: TicketView }) {
         {cannotRegenerate && (
           <Banner
             tone="warning"
-            title={cannotRegenerate}
+            // Message 409 của backend bảo "sửa lời qua edited_summary" — sai với báo cáo INT-02 (ô lời bị khóa) → dùng câu riêng (issue #77).
+            title={locked ? "Báo cáo này không trình bày lại được." : cannotRegenerate}
             action={
               <Button size="sm" onClick={() => setCannotRegenerate(null)}>
                 Đã hiểu
               </Button>
             }
           >
-            <p className="text-xs text-fg-subtle">Bản nháp hiện tại giữ nguyên. Hãy tự sửa lời diễn giải rồi Approve, hoặc Reject.</p>
+            <p className="text-xs text-fg-subtle">{cannotRegenerateHint(locked)}</p>
           </Banner>
         )}
 
@@ -299,7 +300,8 @@ function ReportBody({ view }: { view: TicketView }) {
               {!regenerable && (
                 <Banner tone="warning" title="Bản nháp này có thể không trình bày lại tự động được.">
                   <p className="text-xs">
-                    {ev.checks.number === "fail" ? "Number check" : "Grain check"} không đạt nên hệ thống có thể từ chối Revise. Khi đó hãy tự sửa lời rồi Approve, hoặc Reject.
+                    {ev.checks.number === "fail" ? "Number check" : "Grain check"} không đạt nên hệ thống có thể từ chối Revise.{" "}
+                    {cannotRegenerateHint(locked)}
                   </p>
                 </Banner>
               )}
@@ -368,6 +370,16 @@ function RawResult({ r }: { r: DomainResult }) {
       </div>
     </Collapsible>
   );
+}
+
+/**
+ * Hướng dẫn khi draft không trình bày lại được (409). Báo cáo INT-02 khóa ô lời (backend chỉ nhận đúng bản render)
+ * → không bảo Analyst tự sửa lời mà bảo Approve luôn (issue #77).
+ */
+function cannotRegenerateHint(locked: boolean): string {
+  return locked
+    ? "Bản nháp hiện tại giữ nguyên. Lời diễn giải do hệ thống viết từ bảng số và đã khớp số liệu nên không cần sửa: bấm Approve để gửi Manager, hoặc Reject."
+    : "Bản nháp hiện tại giữ nguyên. Hãy tự sửa lời diễn giải rồi Approve, hoặc Reject.";
 }
 
 /**
