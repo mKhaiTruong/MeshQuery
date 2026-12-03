@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
 import { toast } from "@/lib/toast";
-import { canApproveReport } from "@/lib/ticket-selectors";
+import { canApproveReport, canRegenerateReport, reportSummaryMode, type SummaryMode } from "@/lib/ticket-selectors";
 import { cellNumber, formatCell } from "@/lib/format";
 import { domainLabel } from "@/lib/copy";
 import { cn } from "@/lib/cn";
@@ -71,8 +71,15 @@ function ReportBody({ view }: { view: TicketView }) {
   };
   // Báo cáo INT-02 (query / rank / filter / trend): bảng metric_table / trend_table thay cho rows ROAS,
   // lời render tất định, backend chỉ nhận edited_summary đúng y bản render → khóa ô sửa (vẫn Revise / Reject được).
+  // INT-02 chưa có lời → không có bản render nào để gửi → ẩn ô, tắt Approve (issue #77).
   const deterministic = isDeterministicReport(ev);
-  const locked = deterministic && original !== null;
+  const mode = reportSummaryMode(draft);
+  const locked = mode === "locked";
+  const unavailable = mode === "unavailable";
+  // Analyst được gõ lời (UC03 / plan khác) — có lời sẵn hoặc bắt buộc tự viết.
+  const typeable = mode === "editable" || mode === "required";
+  // Lời cố định theo số liệu (INT-02): 409 của backend không bảo sửa lời → UI dùng câu riêng.
+  const fixedSummary = locked || unavailable;
   const metricOp = view.plan ? metricOperation(view.plan.operations) : null;
   // rows = []: plan 2 domain → "đối soát chưa chạy"; plan 1 domain (PR #52, vd so sánh kỳ chỉ Marketing) → câu riêng.
   const empty = emptyResultCopy({
@@ -81,12 +88,17 @@ function ReportBody({ view }: { view: TicketView }) {
     periods: view.plan?.queries.map((q) => q.period),
     compare: !!view.plan?.operations.some((o) => o.op === "compare_period"),
   });
-  const dirty = !locked && original !== null && summary.trim() !== original.trim();
+  const dirty = mode === "editable" && summary.trim() !== (original ?? "").trim();
   // Backend trước PR #31 không có DraftReport.revision và từ chối field lạ `report_revision` (422 extra_forbidden)
   // → chỉ gửi / hiện khi draft có `revision` (backend mới luôn trả, mặc định 1).
   const draftRevision: number | undefined = draft.revision ?? undefined;
-  // Backend chỉ trình bày lại khi evidence dùng được (report_regeneration.py); không thì revise → 409.
-  const regenerable = ev.checks.grain === "pass" && ev.checks.number !== "fail";
+  const regenerable = canRegenerateReport(ev.checks);
+  const failedCheck = ev.checks.number === "fail" ? "Number check" : "Grain check";
+  const approveNote = dirty
+    ? "Lời diễn giải đã sửa — sẽ gửi kèm edited_summary"
+    : unavailable
+      ? "Không Approve được: báo cáo chưa có lời tự động"
+      : null;
 
   /** 409 sau revise: ticket không đổi → draft không tạo lại được; đã đổi → người khác vừa xử lý (stale). */
   const handleReviseConflict = async (e: ApiRequestError) => {
@@ -181,20 +193,27 @@ function ReportBody({ view }: { view: TicketView }) {
         {cannotRegenerate && (
           <Banner
             tone="warning"
-            // Message 409 của backend bảo "sửa lời qua edited_summary" — sai với báo cáo INT-02 (ô lời bị khóa) → dùng câu riêng (issue #77).
-            title={locked ? "Báo cáo này không trình bày lại được." : cannotRegenerate}
+            // Báo cáo INT-02 không sửa lời được → không hiện message 409 gốc, dùng câu riêng theo mode (issue #77).
+            title={fixedSummary ? "Báo cáo này không trình bày lại được." : cannotRegenerate}
             action={
               <Button size="sm" onClick={() => setCannotRegenerate(null)}>
                 Đã hiểu
               </Button>
             }
           >
-            <p className="text-xs text-fg-subtle">{cannotRegenerateHint(locked)}</p>
+            <p className="text-xs text-fg-subtle">{cannotRegenerateHint(mode)}</p>
           </Banner>
         )}
 
         <div>
-          {original === null && (
+          {unavailable && (
+            <div className="mb-2">
+              <Banner tone="warning" title="Báo cáo chỉ số / xếp hạng / lọc / xu hướng chưa có lời tự động nên không duyệt được.">
+                <p className="text-xs text-fg-subtle">{unavailableHint(regenerable, failedCheck)}</p>
+              </Banner>
+            </div>
+          )}
+          {mode === "required" && (
             <div className="mb-2">
               {ev.checks.number === "fail" ? (
                 <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
@@ -226,24 +245,26 @@ function ReportBody({ view }: { view: TicketView }) {
               )
             }
           >
-            Lời diễn giải {locked ? "(tự động, khóa)" : original === null ? "(bắt buộc)" : "(sửa được)"}
+            Lời diễn giải {SUMMARY_LABEL[mode]}
           </SectionTitle>
-          <Textarea
-            id="edited-summary"
-            value={summary}
-            onChange={editSummary}
-            max={EDITED_SUMMARY_MAX}
-            rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
-            disabled={locked}
-            invalid={summaryError !== null || (original === null && !summary.trim())}
-          />
+          {!unavailable && (
+            <Textarea
+              id="edited-summary"
+              value={summary}
+              onChange={editSummary}
+              max={EDITED_SUMMARY_MAX}
+              rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
+              disabled={locked}
+              invalid={summaryError !== null || (mode === "required" && !summary.trim())}
+            />
+          )}
           {summaryError && (
             <div role="alert" className="mt-1 space-y-0.5 text-xs">
               <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
               <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng số bên dưới{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Approve lại.</p>
             </div>
           )}
-          {!locked && <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>}
+          {typeable && <p className="mt-1 text-xs text-warning">⚠ Chỉ sửa lời. Số liệu bên dưới bị khóa và không đổi được.</p>}
         </div>
 
         {deterministic ? (
@@ -271,11 +292,11 @@ function ReportBody({ view }: { view: TicketView }) {
         canApprove={canApproveReport(view, summary) && !stale}
         disabled={stale}
         pending={pending}
-        counter={dirty ? "Lời diễn giải đã sửa — sẽ gửi kèm edited_summary" : null}
+        counter={approveNote}
         onApprove={() =>
           send({
             action: "approve",
-            ...(original === null || dirty ? { edited_summary: summary.trim() } : {}),
+            ...(mode === "required" || dirty ? { edited_summary: summary.trim() } : {}),
           })
         }
         onRevise={() => {
@@ -300,8 +321,7 @@ function ReportBody({ view }: { view: TicketView }) {
               {!regenerable && (
                 <Banner tone="warning" title="Bản nháp này có thể không trình bày lại tự động được.">
                   <p className="text-xs">
-                    {ev.checks.number === "fail" ? "Number check" : "Grain check"} không đạt nên hệ thống có thể từ chối Revise.{" "}
-                    {cannotRegenerateHint(locked)}
+                    {failedCheck} không đạt nên hệ thống có thể từ chối Revise. {cannotRegenerateHint(mode)}
                   </p>
                 </Banner>
               )}
@@ -372,14 +392,31 @@ function RawResult({ r }: { r: DomainResult }) {
   );
 }
 
+const SUMMARY_LABEL: Record<SummaryMode, string> = {
+  editable: "(sửa được)",
+  required: "(bắt buộc)",
+  locked: "(tự động, khóa)",
+  unavailable: "(chưa có)",
+};
+
 /**
- * Hướng dẫn khi draft không trình bày lại được (409). Báo cáo INT-02 khóa ô lời (backend chỉ nhận đúng bản render)
- * → không bảo Analyst tự sửa lời mà bảo Approve luôn (issue #77).
+ * Hướng dẫn khi draft không trình bày lại được (409), chỉ gợi ý việc UI + backend cho làm (issue #77):
+ * INT-02 có lời → Approve bản hiện tại hoặc Reject; INT-02 chưa có lời → chỉ còn Reject; còn lại → tự sửa lời.
  */
-function cannotRegenerateHint(locked: boolean): string {
-  return locked
-    ? "Bản nháp hiện tại giữ nguyên. Lời diễn giải do hệ thống viết từ bảng số và đã khớp số liệu nên không cần sửa: bấm Approve để gửi Manager, hoặc Reject."
-    : "Bản nháp hiện tại giữ nguyên. Hãy tự sửa lời diễn giải rồi Approve, hoặc Reject.";
+function cannotRegenerateHint(mode: SummaryMode): string {
+  if (mode === "locked")
+    return "Bản nháp hiện tại giữ nguyên. Lời diễn giải do hệ thống viết từ bảng số và đã khớp số liệu nên không cần sửa: bấm Approve để gửi Manager, hoặc Reject.";
+  if (mode === "unavailable")
+    return "Bản nháp hiện tại giữ nguyên nhưng chưa có lời diễn giải và không nhập tay được, nên chỉ còn Reject.";
+  return "Bản nháp hiện tại giữ nguyên. Hãy tự sửa lời diễn giải rồi Approve, hoặc Reject.";
+}
+
+/** INT-02 chưa có lời: backend từ chối mọi lời nhập tay → Revise nếu còn trình bày lại được, không thì Reject (issue #77). */
+function unavailableHint(regenerable: boolean, failedCheck: string): string {
+  const why = "Lời của loại báo cáo này chỉ do hệ thống viết từ bảng số, không nhập tay được.";
+  return regenerable
+    ? `${why} Bấm Revise để hệ thống trình bày lại, hoặc Reject.`
+    : `${why} ${failedCheck} không đạt nên bản nháp cũng không trình bày lại được: chỉ còn Reject.`;
 }
 
 /**
