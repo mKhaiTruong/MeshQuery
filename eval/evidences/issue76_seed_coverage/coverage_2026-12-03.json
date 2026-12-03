@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-12-03T08:06:14.204545+00:00",
+  "coverage_kind": "observed_rows_not_ingestion_completeness",
+  "domains": {
+    "marketing": {
+      "date_basis": "ad_spend.spend_date",
+      "row_scope": "all spend rows",
+      "first_date": "2026-08-05",
+      "last_date": "2026-11-08",
+      "nonempty_months": [
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "missing_months_between_bounds": [],
+      "months": [
+        {
+          "period": "2026-08",
+          "first_date": "2026-08-05",
+          "last_date": "2026-08-07",
+          "source_row_count": 3,
+          "campaign_count": 3
+        },
+        {
+          "period": "2026-09",
+          "first_date": "2026-09-05",
+          "last_date": "2026-09-14",
+          "source_row_count": 5,
+          "campaign_count": 5
+        },
+        {
+          "period": "2026-10",
+          "first_date": "2026-10-05",
+          "last_date": "2026-10-08",
+          "source_row_count": 4,
+          "campaign_count": 4
+        },
+        {
+          "period": "2026-11",
+          "first_date": "2026-11-05",
+          "last_date": "2026-11-08",
+          "source_row_count": 4,
+          "campaign_count": 4
+        }
+      ]
+    },
+    "sales": {
+      "date_basis": "orders.order_date",
+      "row_scope": "completed orders with attribution",
+      "first_date": "2026-08-04",
+      "last_date": "2026-11-09",
+      "nonempty_months": [
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "missing_months_between_bounds": [],
+      "months": [
+        {
+          "period": "2026-08",
+          "first_date": "2026-08-04",
+          "last_date": "2026-08-12",
+          "source_row_count": 4,
+          "campaign_count": 3
+        },
+        {
+          "period": "2026-09",
+          "first_date": "2026-09-03",
+          "last_date": "2026-09-09",
+          "source_row_count": 5,
+          "campaign_count": 4
+        },
+        {
+          "period": "2026-10",
+          "first_date": "2026-10-04",
+          "last_date": "2026-10-16",
+          "source_row_count": 6,
+          "campaign_count": 4
+        },
+        {
+          "period": "2026-11",
+          "first_date": "2026-11-03",
+          "last_date": "2026-11-09",
+          "source_row_count": 5,
+          "campaign_count": 4
+        }
+      ]
+    }
+  }
+}

@@ -19,6 +19,7 @@ from src.main import app
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
 from src.services.report_builder import METRIC_DEFINITIONS
+from src.services.ticket_service import PLAN_REVISE_EXAMPLES
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
 ANALYST = {"X-Role": "analyst", "X-User": "ana_all"}
@@ -346,7 +347,8 @@ def test_gate1_revise_refused_returns_422_error_and_keeps_plan(api, connector, r
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == code and body["message"]
-    assert bool(body.get("suggestions")) == (code == "needs_clarification")  # UI hiện chip gợi ý
+    # Cả 2 code đều có chip: mẫu feedback Gate 1 (UC03 thêm low_ratio), UI bấm chip = điền vào ô góp ý.
+    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
 
     view = api.get(_url(ticket_id), headers=ANALYST).json()
     assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)

@@ -1,0 +1,1475 @@
+{
+  "checked_at": "2026-12-03T08:06:14.201882+00:00",
+  "base_commit": "8228bd6",
+  "environment": "local_postgresql",
+  "data_source": "deterministic_synthetic",
+  "reports": {
+    "original_october": {
+      "passed": true,
+      "cases": [
+        {
+          "id": "UC03_OCT_2026",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 43.986,
+            "sales": 5.347
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  100000000,
+                  500000000
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  300000000,
+                  1800000000
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  400000000,
+                  1400000000
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  200000000,
+                  1300000000
+                ]
+              ],
+              "elapsed_ms": 44
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "email_organic",
+                  150000000
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  1400000000
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  1190000000
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  520000000
+                ]
+              ],
+              "elapsed_ms": 5
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 100000000,
+                "attributed_revenue": 500000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 300000000,
+                "attributed_revenue": 1800000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 400000000,
+                "attributed_revenue": 1400000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 200000000,
+                "attributed_revenue": 1300000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-10",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 150000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1400000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1190000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 520000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 100000000,
+              "attributed_revenue": 500000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 300000000,
+              "attributed_revenue": 1800000000,
+              "reconciled_revenue": 1400000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 400000000,
+              "attributed_revenue": 1400000000,
+              "reconciled_revenue": 1190000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 200000000,
+              "attributed_revenue": 1300000000,
+              "reconciled_revenue": 520000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-10",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 150000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_OCT_2026_FACEBOOK",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 4.446,
+            "sales": 3.339
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  100000000,
+                  500000000
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  300000000,
+                  1800000000
+                ]
+              ],
+              "elapsed_ms": 4
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "email_organic",
+                  150000000
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  1400000000
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  1190000000
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  520000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 100000000,
+                "attributed_revenue": 500000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 300000000,
+                "attributed_revenue": 1800000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-10",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 150000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1400000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1190000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 520000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 100000000,
+              "attributed_revenue": 500000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 300000000,
+              "attributed_revenue": 1800000000,
+              "reconciled_revenue": 1400000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-10",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 150000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "gg_brand",
+              "reconciled_revenue": 1190000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "tt_awareness",
+              "reconciled_revenue": 520000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_OCT_2026_EXCLUDE_FACEBOOK",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 2.75,
+            "sales": 3.256
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  400000000,
+                  1400000000
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  200000000,
+                  1300000000
+                ]
+              ],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-10",
+                  "email_organic",
+                  150000000
+                ],
+                [
+                  "2026-10",
+                  "fb_ret",
+                  1400000000
+                ],
+                [
+                  "2026-10",
+                  "gg_brand",
+                  1190000000
+                ],
+                [
+                  "2026-10",
+                  "tt_awareness",
+                  520000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-10",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 400000000,
+                "attributed_revenue": 1400000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 200000000,
+                "attributed_revenue": 1300000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-10",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 150000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1400000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1190000000
+              },
+              {
+                "period": "2026-10",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 520000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-10",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 400000000,
+              "attributed_revenue": 1400000000,
+              "reconciled_revenue": 1190000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 200000000,
+              "attributed_revenue": 1300000000,
+              "reconciled_revenue": 520000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-10",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 150000000
+            },
+            {
+              "period": "2026-10",
+              "campaign_id": "fb_ret",
+              "reconciled_revenue": 1400000000
+            }
+          ]
+        }
+      ],
+      "linear_attribution_issues": []
+    },
+    "aug_nov_extension": {
+      "passed": true,
+      "cases": [
+        {
+          "id": "UC03_AUG_2026",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 21.244,
+            "sales": 4.593
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-08",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  50000000,
+                  250000000
+                ],
+                [
+                  "2026-08",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  200000000,
+                  1000000000
+                ],
+                [
+                  "2026-08",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  300000000,
+                  900000000
+                ]
+              ],
+              "elapsed_ms": 21
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-08",
+                  "email_organic",
+                  100000000
+                ],
+                [
+                  "2026-08",
+                  "fb_ret",
+                  700000000
+                ],
+                [
+                  "2026-08",
+                  "gg_brand",
+                  800000000
+                ]
+              ],
+              "elapsed_ms": 5
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-08",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 50000000,
+                "attributed_revenue": 250000000
+              },
+              {
+                "period": "2026-08",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 200000000,
+                "attributed_revenue": 1000000000
+              },
+              {
+                "period": "2026-08",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 300000000,
+                "attributed_revenue": 900000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-08",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 100000000
+              },
+              {
+                "period": "2026-08",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 700000000
+              },
+              {
+                "period": "2026-08",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 800000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-08",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 50000000,
+              "attributed_revenue": 250000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-08",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 200000000,
+              "attributed_revenue": 1000000000,
+              "reconciled_revenue": 700000000
+            },
+            {
+              "period": "2026-08",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 300000000,
+              "attributed_revenue": 900000000,
+              "reconciled_revenue": 800000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-08",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 100000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_SEP_2026",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 3.213,
+            "sales": 2.93
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-09",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  75000000,
+                  375000000
+                ],
+                [
+                  "2026-09",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  250000000,
+                  1250000000
+                ],
+                [
+                  "2026-09",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  350000000,
+                  1050000000
+                ],
+                [
+                  "2026-09",
+                  "sept_only",
+                  "September Campaign",
+                  "google",
+                  50000000,
+                  200000000
+                ],
+                [
+                  "2026-09",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  150000000,
+                  900000000
+                ]
+              ],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-09",
+                  "email_organic",
+                  120000000
+                ],
+                [
+                  "2026-09",
+                  "fb_ret",
+                  1050000000
+                ],
+                [
+                  "2026-09",
+                  "gg_brand",
+                  1050000000
+                ],
+                [
+                  "2026-09",
+                  "tt_awareness",
+                  450000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-09",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 75000000,
+                "attributed_revenue": 375000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 250000000,
+                "attributed_revenue": 1250000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 350000000,
+                "attributed_revenue": 1050000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "sept_only",
+                "campaign_name": "September Campaign",
+                "channel": "google",
+                "ad_spend": 50000000,
+                "attributed_revenue": 200000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 150000000,
+                "attributed_revenue": 900000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-09",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 120000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1050000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1050000000
+              },
+              {
+                "period": "2026-09",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 450000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-09",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 75000000,
+              "attributed_revenue": 375000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-09",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 250000000,
+              "attributed_revenue": 1250000000,
+              "reconciled_revenue": 1050000000
+            },
+            {
+              "period": "2026-09",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 350000000,
+              "attributed_revenue": 1050000000,
+              "reconciled_revenue": 1050000000
+            },
+            {
+              "period": "2026-09",
+              "campaign_id": "sept_only",
+              "campaign_name": "September Campaign",
+              "channel": "google",
+              "ad_spend": 50000000,
+              "attributed_revenue": 200000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-09",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 150000000,
+              "attributed_revenue": 900000000,
+              "reconciled_revenue": 450000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-09",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 120000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_NOV_2026",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 2.9,
+            "sales": 3.167
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  0,
+                  100000000
+                ],
+                [
+                  "2026-11",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  350000000,
+                  2100000000
+                ],
+                [
+                  "2026-11",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  450000000,
+                  1575000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  250000000,
+                  1750000000
+                ]
+              ],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "email_organic",
+                  180000000
+                ],
+                [
+                  "2026-11",
+                  "fb_ret",
+                  1150000000
+                ],
+                [
+                  "2026-11",
+                  "gg_brand",
+                  1200000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  750000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 0,
+                "attributed_revenue": 100000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 350000000,
+                "attributed_revenue": 2100000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 450000000,
+                "attributed_revenue": 1575000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 250000000,
+                "attributed_revenue": 1750000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-11",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 180000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1150000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1200000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 750000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-11",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 0,
+              "attributed_revenue": 100000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 350000000,
+              "attributed_revenue": 2100000000,
+              "reconciled_revenue": 1150000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 450000000,
+              "attributed_revenue": 1575000000,
+              "reconciled_revenue": 1200000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 250000000,
+              "attributed_revenue": 1750000000,
+              "reconciled_revenue": 750000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-11",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 180000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_NOV_2026_AS_OF_DEC_07",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 2.916,
+            "sales": 3.422
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "fb_prospect",
+                  "FB Prospecting",
+                  "facebook",
+                  0,
+                  100000000
+                ],
+                [
+                  "2026-11",
+                  "fb_ret",
+                  "FB Q4 Retarget",
+                  "facebook",
+                  350000000,
+                  2100000000
+                ],
+                [
+                  "2026-11",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  450000000,
+                  1575000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  250000000,
+                  1750000000
+                ]
+              ],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "email_organic",
+                  180000000
+                ],
+                [
+                  "2026-11",
+                  "fb_ret",
+                  1150000000
+                ],
+                [
+                  "2026-11",
+                  "gg_brand",
+                  1200000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  725000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_prospect",
+                "campaign_name": "FB Prospecting",
+                "channel": "facebook",
+                "ad_spend": 0,
+                "attributed_revenue": 100000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_ret",
+                "campaign_name": "FB Q4 Retarget",
+                "channel": "facebook",
+                "ad_spend": 350000000,
+                "attributed_revenue": 2100000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 450000000,
+                "attributed_revenue": 1575000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 250000000,
+                "attributed_revenue": 1750000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-11",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 180000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1150000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1200000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 725000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-11",
+              "campaign_id": "fb_prospect",
+              "campaign_name": "FB Prospecting",
+              "channel": "facebook",
+              "ad_spend": 0,
+              "attributed_revenue": 100000000,
+              "reconciled_revenue": 0
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "fb_ret",
+              "campaign_name": "FB Q4 Retarget",
+              "channel": "facebook",
+              "ad_spend": 350000000,
+              "attributed_revenue": 2100000000,
+              "reconciled_revenue": 1150000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 450000000,
+              "attributed_revenue": 1575000000,
+              "reconciled_revenue": 1200000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 250000000,
+              "attributed_revenue": 1750000000,
+              "reconciled_revenue": 725000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-11",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 180000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_NOV_2026_EXCLUDE_FACEBOOK",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 2.989,
+            "sales": 2.999
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "gg_brand",
+                  "Google Search Brand",
+                  "google",
+                  450000000,
+                  1575000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  "TikTok Awareness",
+                  "tiktok",
+                  250000000,
+                  1750000000
+                ]
+              ],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [
+                [
+                  "2026-11",
+                  "email_organic",
+                  180000000
+                ],
+                [
+                  "2026-11",
+                  "fb_ret",
+                  1150000000
+                ],
+                [
+                  "2026-11",
+                  "gg_brand",
+                  1200000000
+                ],
+                [
+                  "2026-11",
+                  "tt_awareness",
+                  750000000
+                ]
+              ],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "campaign_name": "Google Search Brand",
+                "channel": "google",
+                "ad_spend": 450000000,
+                "attributed_revenue": 1575000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "campaign_name": "TikTok Awareness",
+                "channel": "tiktok",
+                "ad_spend": 250000000,
+                "attributed_revenue": 1750000000
+              }
+            ],
+            "sales": [
+              {
+                "period": "2026-11",
+                "campaign_id": "email_organic",
+                "reconciled_revenue": 180000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "fb_ret",
+                "reconciled_revenue": 1150000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "gg_brand",
+                "reconciled_revenue": 1200000000
+              },
+              {
+                "period": "2026-11",
+                "campaign_id": "tt_awareness",
+                "reconciled_revenue": 750000000
+              }
+            ]
+          },
+          "actual_joined": [
+            {
+              "period": "2026-11",
+              "campaign_id": "gg_brand",
+              "campaign_name": "Google Search Brand",
+              "channel": "google",
+              "ad_spend": 450000000,
+              "attributed_revenue": 1575000000,
+              "reconciled_revenue": 1200000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "tt_awareness",
+              "campaign_name": "TikTok Awareness",
+              "channel": "tiktok",
+              "ad_spend": 250000000,
+              "attributed_revenue": 1750000000,
+              "reconciled_revenue": 750000000
+            }
+          ],
+          "unmatched_sales": [
+            {
+              "period": "2026-11",
+              "campaign_id": "email_organic",
+              "reconciled_revenue": 180000000
+            },
+            {
+              "period": "2026-11",
+              "campaign_id": "fb_ret",
+              "reconciled_revenue": 1150000000
+            }
+          ]
+        },
+        {
+          "id": "UC03_JUL_2026_EMPTY",
+          "passed": true,
+          "timings_ms": {
+            "marketing": 2.637,
+            "sales": 2.931
+          },
+          "domain_results": [
+            {
+              "query_id": "q_mkt_1",
+              "domain": "marketing",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "campaign_name",
+                "channel",
+                "ad_spend",
+                "attributed_revenue"
+              ],
+              "rows": [],
+              "elapsed_ms": 3
+            },
+            {
+              "query_id": "q_sales_1",
+              "domain": "sales",
+              "status": "ok",
+              "columns": [
+                "period",
+                "campaign_id",
+                "reconciled_revenue"
+              ],
+              "rows": [],
+              "elapsed_ms": 3
+            }
+          ],
+          "actual_by_domain": {
+            "marketing": [],
+            "sales": []
+          },
+          "actual_joined": [],
+          "unmatched_sales": []
+        }
+      ],
+      "linear_attribution_issues": []
+    }
+  }
+}
