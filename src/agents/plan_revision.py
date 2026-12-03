@@ -47,12 +47,15 @@ from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPla
 
 logger = logging.getLogger("ai20k.plan_revision")
 
+# Từ khóa hành động trên kênh, tìm (search) trong mệnh đề chứa tên kênh. Thứ tự quan trọng:
+# cụm cụ thể được xét trước rồi che đi, để "chỉ loại" không bị đếm thành "chỉ" + "loại"
+# và "không loại … nữa" (gỡ khỏi danh sách loại) không bị đếm thành "loại".
 _CHANNEL_EDITS = {
-    "include": r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
-    "add": r"loại(?:\s+trừ)?\s+thêm|thêm\s+(?:kênh\s+)?vào\s+danh\s+sách\s+loại(?:\s+trừ)?",
-    "remove": r"không\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
-    "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
     "clear": r"(?:bỏ|xóa|xoá)\s+(?:toàn\s+bộ|tất\s+cả)\s+(?:điều\s+kiện|bộ\s+lọc)\s+loại\s+trừ(?:\s+kênh)?",
+    "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
+    "remove": r"(?:không|đừng|thôi)\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
+    "add": r"loại(?:\s+trừ)?|bỏ(?:\s+qua)?|không\s+tính|ngoại\s+trừ|trừ",
+    "include": r"chỉ(?!\s+số)|thôi|riêng|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
 }
 # Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
 _FAST_PERIOD_FILLER = re.compile(
@@ -233,65 +236,127 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
         raise PlanBuildError("invalid_capability_parameters") from None
 
 
-def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
-    capability_edit = changes.ranking is not None or changes.threshold is not None
-    catalog_channel = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS)))
+def _channel_actions(clause: str) -> set[str]:
+    """Return the channel actions whose keywords appear in ``clause`` (casefolded)."""
+    actions = set()
+    for action, pattern in _CHANNEL_EDITS.items():
+        keyword = re.compile(rf"(?<!\w)(?:{pattern})(?!\w)")
+        if keyword.search(clause):
+            actions.add(action)
+            clause = keyword.sub(" ", clause)
+    return actions
+
+
+def _channel_edits_match(feedback: str, changes: _RevisionChanges) -> bool:
+    """Check each channel edit against the action keywords around that channel in ``feedback``.
+
+    Every mention of a catalog channel, or of a channel the LLM returned, is looked up in
+    its clause: a clause with one action keyword must match the LLM action for that
+    channel; a clause with conflicting keywords asks back; a clause with no keyword is a
+    plain reference ("giữ nguyên kênh Facebook") and must not be edited.
+
+    Returns:
+        False (caller asks back) when an LLM edit is not backed by a matching keyword,
+        a mentioned channel is edited by a different action, or the actions conflict.
+    """
     exclusion = changes.exclude_channels
-    expected = {}
+    expected: dict[str, set[str]] = {}
     if changes.channels is not None:
         expected["include"] = {name.casefold() for name in normalize_channels(changes.channels) or []}
     if exclusion is not None:
         expected[exclusion.action] = {name.casefold() for name in normalize_channels(exclusion.channels) or []}
-    seen = set()
+    folded = feedback.casefold()
+    clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(folded)]
+    if "clear" in expected and not any("clear" in _channel_actions(clause) for clause in clauses):
+        return False
+    names = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS).union(*expected.values())))
+    seen: dict[str, set[str]] = {action: set() for action in expected}
     for clause in clauses:
-        # Prefer specific operators, such as "chỉ loại", to "chỉ".
-        for action in ("clear", "add", "remove", "replace", "include"):
-            marker = re.match(rf"(?:{_CHANNEL_EDITS[action]})\b", clause)
-            if not marker:
+        mentioned = set(names.findall(clause))
+        if not mentioned:
+            continue
+        actions = _channel_actions(clause) - {"clear"}
+        if len(actions) > 1:
+            return False
+        for name in mentioned:
+            edited = {action for action, channels in expected.items() if name in channels}
+            if not actions:
+                if edited:
+                    return False
                 continue
-            tail = clause[marker.end():].strip()
-            if action == "include" and action not in expected and not tail.startswith("kênh "):
-                # "Chỉ đổi ngưỡng" can start a non-channel edit.
-                if re.match(r"(?:đổi|sửa|thay|dùng)?\s*(?:ngưỡng|low_ratio|kỳ|metric)\b", tail):
-                    break
-                # "Chỉ lấy 7 chiến dịch" / "Chỉ lấy trên 450tr" sửa ranking / threshold, không phải kênh.
-                if capability_edit and not catalog_channel.search(tail):
-                    break
-            if action not in expected or action in seen:
+            action = next(iter(actions))
+            if edited != {action}:
                 return False
-            names = expected[action]
-            if action == "clear":
-                if tail:
-                    return False
-            else:
-                if action == "remove":
-                    tail = re.sub(r"\s+nữa$", "", tail)
-                tail = re.sub(r"^(?:kênh|các\s+kênh)\s+", "", tail)
-                name = channel_names_pattern(names)
-                if not re.fullmatch(rf"{name}(?:\s*(?:,\s*(?:(?:và|and)\s+)?|(?:và|and)\s+){name})*", tail):
-                    return False
-                if set(re.findall(rf"(?<!\w){name}", tail)) != names:
-                    return False
-            seen.add(action)
-            break
-    return seen == expected.keys()
+            seen[action].add(name)
+    return all(seen[action] == channels for action, channels in expected.items() if action != "clear")
 
 
-def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges, *, comparing: bool) -> bool:
+def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
     prefix = r"(?:(?:chỉ\s+)?(?:đổi|sửa|thay|dùng|đặt|chọn)\s+)?"
     connector = r"(?:\s+|\s*[:=]\s*)(?:(?:sang|thành|bằng)\s+)?"
-    period_label = r"kỳ\s+(?:chính|mục\s+tiêu)|target" if comparing else r"kỳ(?:\s+chính)?"
-    fields = (
-        (changes.period, prefix + rf"(?:{period_label})" + connector),
-        (changes.compare_period, prefix + r"(?:kỳ\s+(?:gốc|đối\s+chiếu)|base)" + connector),
-        (changes.metric, prefix + r"(?:metric|chỉ\s+số)" + connector),
-        (changes.low_ratio, prefix),
-    )
-    return all(
-        value is None or any(re.fullmatch(pattern + re.escape(value.casefold()), clause) for clause in clauses)
-        for value, pattern in fields
+    pattern = prefix + r"(?:metric|chỉ\s+số)" + connector
+    return changes.metric is None or any(
+        re.fullmatch(pattern + re.escape(changes.metric.casefold()), clause) for clause in clauses
     )
 
+
+def _feedback_period(feedback: str, value: str, *, comparing: bool, role: str) -> tuple | None:
+    """Return the period an LLM ``value`` refers to, read from ``feedback`` itself.
+
+    The LLM string is never trusted as the period ("2026-11-01" would be a single day).
+    Clauses that keep a value ("giữ kỳ …") and tokens without a year ("thay vì tháng 10")
+    are ignored. One complete period in the feedback → that period; several → only the
+    one equal to the normalized ``value``. For a comparison, an explicit role label
+    ("kỳ gốc", "kỳ chính") must agree.
+
+    Returns:
+        ``(start, end)``, or None when the period is missing or ambiguous.
+    """
+    text = " ; ".join(
+        clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not re.match(r"\s*giữ\b", clause, re.IGNORECASE)
+    )
+    try:
+        windows, _, _, roles = _ticket_periods(PlannerTicket(question=text), comparing)
+    except (ValueError, OverflowError):
+        return None
+    if roles.get(role) is not None:
+        return roles[role]
+    if len(windows) == 1:
+        return windows[0]
+    try:
+        normalized, partial, _, _ = _ticket_periods(PlannerTicket(question=value), False)
+    except (ValueError, OverflowError):
+        return None
+    if len(normalized) != 1 or partial or normalized[0] not in windows:
+        return None
+    return normalized[0]
+
+
+def _feedback_low_ratio(feedback: str, value: str) -> float | None:
+    """Parse the LLM ``low_ratio`` and keep it only when ``feedback`` states that number.
+
+    Accepts the value as a decimal or a percentage on either side ("0.65" ↔ "65%").
+
+    Returns:
+        The ratio in (0, 1], or None when it cannot be parsed or is not in the feedback.
+    """
+    try:
+        ratio = _explicit_low_ratio(value) if _RATIO_TOKEN.search(value) else None
+    except ValueError:
+        return None
+    if ratio is None:
+        match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(%)?\s*", value)
+        if match is None:
+            return None
+        number = Decimal(match[1].replace(",", "."))
+        ratio = float(number / 100 if match[2] else number)
+    if not 0 < ratio <= 1:
+        return None
+    stated = set()
+    for number, percent in re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%)?", feedback):
+        number = Decimal(number.replace(",", "."))
+        stated.add(number / 100 if percent else number)
+    return ratio if Decimal(str(ratio)) in stated else None
 
 def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None:
     """Parse a threshold value copied from feedback, e.g. "450tr" or "1.8".
@@ -372,8 +437,12 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         value for value in (changes.ranking and changes.ranking.limit, changes.threshold and changes.threshold.value)
         if value is not None
     ]
-    for value in [*(changes.channels or []), *(v for v in values.values() if isinstance(v, str)), *copied]:
+    # Kỳ và low_ratio được grounding theo giá trị chuẩn hóa (bên dưới), không theo chuỗi nguyên văn.
+    for value in [*(v for v in (changes.metric,) if v is not None), *copied]:
         if not value.strip() or not re.search(rf"(?<!\w){re.escape(value)}(?!\w)", feedback):
+            raise ValueError("ungrounded_revision_value")
+    for channel in changes.channels or []:
+        if not channel.strip() or not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", feedback.casefold()):
             raise ValueError("ungrounded_revision_value")
     if changes.channels and len({channel.casefold() for channel in changes.channels}) != len(changes.channels):
         raise ValueError("duplicate_revision_channels")
@@ -387,7 +456,7 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
-    if not _channel_edits_match(clauses, changes) or not _scalar_edits_match(clauses, changes, comparing=comparing):
+    if not _channel_edits_match(feedback, changes) or not _scalar_edits_match(clauses, changes):
         return _clarification()
 
     filters = baseline.filters.model_dump()
@@ -412,27 +481,19 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         filters["exclude_channels"] = excluded or None
     if issue := channel_filter_issue(normalize_channels(filters["channels"]), filters["exclude_channels"]):
         return issue
-    for value, prefix in ((changes.period, "period"), (changes.compare_period, "compare")):
+    chosen = []
+    for value, prefix, role in ((changes.period, "period", "target"), (changes.compare_period, "compare", "base")):
         if value is None:
             continue
-        if not _PERIOD_TOKEN.fullmatch(value):
+        window = _feedback_period(feedback, value, comparing=comparing, role=role)
+        if window is None or window in chosen:  # thiếu kỳ, mơ hồ, hoặc 2 vai trò cùng 1 kỳ
             return _clarification()
-        try:
-            windows, partial, _, _ = _ticket_periods(PlannerTicket(question=value), False)
-        except (ValueError, OverflowError):
-            return _clarification()
-        if len(windows) != 1 or partial:
-            return _clarification()
-        filters[f"{prefix}_start"], filters[f"{prefix}_end"] = windows[0]
+        chosen.append(window)
+        filters[f"{prefix}_start"], filters[f"{prefix}_end"] = window
     if changes.low_ratio is not None:
-        if not _RATIO_TOKEN.fullmatch(changes.low_ratio):
-            return _clarification()
-        try:
-            filters["low_ratio"] = _explicit_low_ratio(changes.low_ratio)
-        except ValueError:
-            return _clarification()
+        filters["low_ratio"] = _feedback_low_ratio(feedback, changes.low_ratio)
         if filters["low_ratio"] is None:
-            raise ValueError("invalid_revision_ratio")
+            return _clarification()
     metrics = baseline.metrics
     if changes.metric is not None:
         metric = changes.metric.casefold()

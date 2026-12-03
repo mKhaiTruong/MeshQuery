@@ -633,6 +633,95 @@ async def test_llm_capability_value_must_be_copied_from_feedback(guard):
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION
 
 
+# ----- Grounding theo giá trị chuẩn hóa (kỳ, low_ratio, kênh) -----
+
+
+async def test_period_read_from_feedback_not_llm_string(guard):
+    # LLM trả "2026-11-01" (1 ngày) nhưng code đọc kỳ từ góp ý; "tháng 10" thiếu năm bị bỏ qua.
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    llm = classifier(period="2026-11-01")
+    built = await revise(guard, plan, "Đổi sang tháng 11/2026 thay vì tháng 10", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+
+
+async def test_period_without_any_period_in_feedback_asks_back(guard):
+    llm = classifier(period="2026-11-01")
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi qua kỳ mới nhé", llm)
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+
+
+@pytest.mark.parametrize(
+    ("feedback", "value", "expected"),
+    [
+        ("Đổi kỳ sang tháng 11/2026 thay vì tháng 10/2026", "tháng 11/2026", (date(2026, 11, 1), date(2026, 12, 1))),
+        # 2 kỳ đầy đủ mà giá trị LLM không trùng kỳ nào → hỏi lại.
+        ("Đổi kỳ sang tháng 11/2026 thay vì tháng 10/2026", "2026-11-01", None),
+    ],
+)
+async def test_period_with_two_full_periods_must_match_llm_value(guard, feedback, value, expected):
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), feedback, classifier(period=value))
+    if expected is None:
+        assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    else:
+        assert (built.plan.params.period_start, built.plan.params.period_end) == expected
+
+
+@pytest.mark.parametrize(
+    ("feedback", "value", "expected"),
+    [
+        ("Nâng ngưỡng lên 70%", "0.7", 0.7),
+        ("Dùng ngưỡng 0.7 nhé", "70%", 0.7),
+        ("Nâng ngưỡng lên 70%", "ngưỡng 70%", 0.7),
+        ("Nâng ngưỡng lên 70%", "0.75", None),  # số không có trong góp ý → hỏi lại
+    ],
+)
+async def test_low_ratio_grounded_by_normalized_value(guard, feedback, value, expected):
+    plan = initial_plan(guard)  # baseline low_ratio 0.65
+    llm = classifier(low_ratio=value)
+    built = await revise(guard, plan, feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    if expected is None:
+        assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    else:
+        assert built.plan.params.low_ratio == expected
+
+
+async def test_channel_action_keyword_search_excludes_email(guard):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    llm = classifier(exclude_channels={"action": "add", "channels": ["email"]})
+    built = await revise(guard, plan, "Bỏ email khỏi thống kê", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.params.exclude_channels == ["email"]
+
+
+@pytest.mark.parametrize(
+    ("action", "status", "excluded"),
+    [
+        ("add", PlannerStatus.NEEDS_CLARIFICATION, None),  # LLM hiểu ngược phủ định → hỏi lại
+        ("remove", PlannerStatus.READY, None),
+    ],
+)
+async def test_negated_exclusion_is_not_read_as_exclude(guard, action, status, excluded):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    plan.params.exclude_channels = ["email"]
+    llm = classifier(exclude_channels={"action": action, "channels": ["email"]})
+    built = await revise(guard, plan, "Không loại email nữa", llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.exclude_channels == excluded
+
+
+async def test_conflicting_channel_actions_ask_back(guard):
+    # Một mệnh đề vừa "chỉ" vừa "bỏ" → mâu thuẫn.
+    llm = classifier(channels=["Facebook"], exclude_channels={"action": "add", "channels": ["TikTok"]})
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Chỉ lấy Facebook bỏ TikTok", llm)
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+
+
 async def test_trend_revision_to_single_month_asks_back(guard):
     plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
     built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))
