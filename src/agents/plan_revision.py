@@ -41,7 +41,7 @@ from src.agents.planner import (
     channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
+from src.agents.query_registry import EXCLUSION_CHANNELS, METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
 
@@ -77,6 +77,15 @@ _THRESHOLD_VALUE = re.compile(
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
 _FAST_THRESHOLD_FILLER = re.compile(r"(?:\s+|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
+# Grounding cho ranking / threshold do LLM trả: từ hướng / từ toán tử phải có trong góp ý.
+_ASC_WORDS = re.compile(r"\b(?:ít|thấp|nhỏ)(?:\s+\w+){0,2}?\s+nhất\b|\btăng\s+dần\b")
+_DESC_WORDS = re.compile(r"\b(?:nhiều|cao|lớn)(?:\s+\w+){0,2}?\s+nhất\b|\bgiảm\s+dần\b")
+# Cụm dài đứng trước để "nhỏ hơn hoặc bằng" không bị đọc thành "nhỏ hơn".
+_OPERATOR_WORDS = re.compile(r"\b(nhỏ hơn hoặc bằng|không quá|lớn hơn|nhỏ hơn|ít nhất|trên|dưới|từ)\b")
+_OPERATOR_OF = {
+    "trên": "gt", "lớn hơn": "gt", "từ": "gte", "ít nhất": "gte",
+    "dưới": "lt", "nhỏ hơn": "lt", "không quá": "lte", "nhỏ hơn hoặc bằng": "lte",
+}
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -96,6 +105,36 @@ class _ExclusionChange(BaseModel):
         return self
 
 
+class _RankingChange(BaseModel):
+    """Top N / sort edit for ``rank_metric``; a part left as None keeps the baseline."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    limit: str | None = None
+    direction: Literal["asc", "desc"] | None = None
+
+    @model_validator(mode="after")
+    def check_not_empty(self):
+        if self.limit is None and self.direction is None:
+            raise ValueError("empty_ranking_change")
+        return self
+
+
+class _ThresholdChange(BaseModel):
+    """Value filter edit for ``filter_metric``; a part left as None keeps the baseline."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    operator: Literal["gt", "gte", "lt", "lte"] | None = None
+    value: str | None = None
+
+    @model_validator(mode="after")
+    def check_not_empty(self):
+        if self.operator is None and self.value is None:
+            raise ValueError("empty_threshold_change")
+        return self
+
+
 class _RevisionChanges(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -105,6 +144,8 @@ class _RevisionChanges(BaseModel):
     compare_period: str | None = None
     metric: str | None = None
     low_ratio: str | None = None
+    ranking: _RankingChange | None = None
+    threshold: _ThresholdChange | None = None
 
 
 class _RevisionResponse(BaseModel):
@@ -193,6 +234,8 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
 
 
 def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
+    capability_edit = changes.ranking is not None or changes.threshold is not None
+    catalog_channel = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS)))
     exclusion = changes.exclude_channels
     expected = {}
     if changes.channels is not None:
@@ -210,6 +253,9 @@ def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
             if action == "include" and action not in expected and not tail.startswith("kênh "):
                 # "Chỉ đổi ngưỡng" can start a non-channel edit.
                 if re.match(r"(?:đổi|sửa|thay|dùng)?\s*(?:ngưỡng|low_ratio|kỳ|metric)\b", tail):
+                    break
+                # "Chỉ lấy 7 chiến dịch" / "Chỉ lấy trên 450tr" sửa ranking / threshold, không phải kênh.
+                if capability_edit and not catalog_channel.search(tail):
                     break
             if action not in expected or action in seen:
                 return False
@@ -247,6 +293,65 @@ def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges, *, compar
     )
 
 
+def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None:
+    """Parse a threshold value copied from feedback, e.g. "450tr" or "1.8".
+
+    Reuses the number + unit reading of ``capability_parameters`` (``_MONEY_UNITS``),
+    plus the spoken alias "tr" for "triệu".
+
+    Returns:
+        The value in VND or as a ratio, or None when the text is not exactly one number
+        whose unit fits ``unit`` (a money unit for VND; none or "lần" for ratio).
+    """
+    text = re.sub(r"(?<=\d)\s*tr$", " triệu", _normalize(text))
+    match = _THRESHOLD_VALUE.fullmatch(text)
+    if match is None:
+        return None
+    word = match["unit"]
+    if (unit == "ratio" and word not in {None, "lần"}) or (unit == "VND" and word not in _MONEY_UNITS):
+        return None
+    return Decimal(match["number"].replace(",", ".")) * _MONEY_UNITS.get(word, 1)
+
+
+def _revised_ranking(change: _RankingChange, feedback: str, current: RankingParameters) -> RankingParameters | None:
+    """Merge an LLM ranking edit into ``current``; None when it is not grounded in ``feedback``."""
+    limit = current.limit
+    if change.limit is not None:
+        if not re.fullmatch(r"\d{1,3}", change.limit.strip()):
+            return None
+        limit = int(change.limit)
+    direction = current.direction
+    if change.direction is not None:
+        text = _normalize(feedback)
+        asc, desc = bool(_ASC_WORDS.search(text)), bool(_DESC_WORDS.search(text))
+        # Chỉ nhận khi góp ý có từ hướng khớp và không có từ hướng ngược lại.
+        if (asc, desc) != ((True, False) if change.direction == "asc" else (False, True)):
+            return None
+        direction = change.direction
+    try:
+        return RankingParameters(limit=limit, direction=direction)
+    except ValidationError:
+        return None
+
+
+def _revised_threshold(
+    change: _ThresholdChange, feedback: str, current: ThresholdParameters
+) -> ThresholdParameters | None:
+    """Merge an LLM threshold edit into ``current``; None when it is not grounded or cannot be parsed."""
+    operator = current.operator
+    if change.operator is not None:
+        found = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_normalize(feedback))}
+        if found != {change.operator}:
+            return None
+        operator = change.operator
+    value = current.value
+    if change.value is not None:
+        value = _threshold_value(change.value, current.unit)
+        if value is None:
+            return None
+    return ThresholdParameters(operator=operator, value=value, unit=current.unit)
+
+
 def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, comparing: bool) -> PlannerAnalysis:
     result = _RevisionResponse.model_validate_json(content)
     if (result.status == "ready") != (result.changes is not None):
@@ -262,7 +367,12 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     values = changes.model_dump(exclude_none=True)
     if not values:
         raise ValueError("empty_revision_changes")
-    for value in [*(changes.channels or []), *(v for v in values.values() if isinstance(v, str))]:
+    # limit / value của ranking, threshold cũng phải là đoạn chép nguyên văn từ góp ý.
+    copied = [
+        value for value in (changes.ranking and changes.ranking.limit, changes.threshold and changes.threshold.value)
+        if value is not None
+    ]
+    for value in [*(changes.channels or []), *(v for v in values.values() if isinstance(v, str)), *copied]:
         if not value.strip() or not re.search(rf"(?<!\w){re.escape(value)}(?!\w)", feedback):
             raise ValueError("ungrounded_revision_value")
     if changes.channels and len({channel.casefold() for channel in changes.channels}) != len(changes.channels):
@@ -272,6 +382,8 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         (not capability.allows_low_ratio and changes.low_ratio is not None)
         or (not comparing and changes.compare_period is not None)
         or (capability.required_metrics and changes.metric is not None)
+        or (changes.ranking is not None and baseline.ranking is None)
+        or (changes.threshold is not None and baseline.threshold is None)
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
@@ -331,11 +443,18 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         if baseline.threshold is not None and baseline.threshold.unit != unit:
             return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
         metrics = [metric]
+    parameters: dict[str, Any] = {}
+    if changes.ranking is not None:
+        parameters["ranking"] = _revised_ranking(changes.ranking, feedback, baseline.ranking)
+    if changes.threshold is not None:
+        parameters["threshold"] = _revised_threshold(changes.threshold, feedback, baseline.threshold)
+    if None in parameters.values():
+        return _clarification()
     try:
         revised_filters = AnalysisFilters.model_validate(filters)
     except ValidationError:
         raise ValueError("invalid_revision_filters") from None
-    return _merge_revision(baseline, revised_filters, metrics)
+    return _merge_revision(baseline, revised_filters, metrics, **parameters)
 
 
 def _merge_revision(

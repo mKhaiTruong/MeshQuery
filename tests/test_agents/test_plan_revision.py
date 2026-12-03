@@ -551,6 +551,88 @@ async def test_capability_fast_paths_fall_back_to_llm(guard, plan_factory, feedb
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION
 
 
+RATIO_THRESHOLD = ThresholdParameters(operator="gt", value=Decimal("2"), unit="ratio")
+
+
+@pytest.mark.parametrize(
+    ("feedback", "change", "expected"),
+    [
+        ("Cho mình xem 7 cái thôi", {"limit": "7"}, {"limit": 7, "direction": "desc"}),
+        ("Đảo lại, xem mấy chiến dịch chi ít nhất", {"direction": "asc"}, {"limit": 3, "direction": "asc"}),
+        ("Chỉ lấy 7 chiến dịch tăng dần", {"limit": "7", "direction": "asc"}, {"limit": 7, "direction": "asc"}),
+    ],
+)
+async def test_llm_ranking_change_keeps_unmentioned_part(guard, feedback, change, expected):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)  # baseline top 3 desc
+    llm = classifier(ranking=change)
+    built = await revise(guard, plan, feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == {"metric": "ad_spend", **expected}
+
+
+@pytest.mark.parametrize(
+    ("metric", "threshold", "feedback", "change", "expected"),
+    [
+        # Không có từ toán tử → giữ "gt" cũ; "450tr" đọc thành 450 triệu.
+        ("ad_spend", None, "Hạ mốc xuống 450tr", {"value": "450tr"},
+         {"operator": "gt", "value": "450000000", "unit": "VND"}),
+        ("reported_roas", RATIO_THRESHOLD, "Giờ lấy mấy cái dưới 1.8 thôi", {"operator": "lt", "value": "1.8"},
+         {"operator": "lt", "value": "1.8", "unit": "ratio"}),
+        # "mấy cái" là chữ thừa → không đi đường tắt, phải qua LLM.
+        ("ad_spend", None, "Chỉ lấy mấy cái không quá 200 triệu", {"operator": "lte", "value": "200 triệu"},
+         {"operator": "lte", "value": "200000000", "unit": "VND"}),
+    ],
+)
+async def test_llm_threshold_change_parses_value_by_baseline_unit(guard, metric, threshold, feedback, change, expected):
+    params = {"threshold": threshold} if threshold else {}
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC, metric, **params)
+    llm = classifier(threshold=change)
+    built = await revise(guard, plan, feedback, llm)
+    assert llm.ainvoke.await_count == 1
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == {"metric": metric, **expected}
+
+
+@pytest.mark.parametrize(
+    ("intent", "changes", "feedback"),
+    [
+        (PlannerIntent.QUERY_METRIC, {"ranking": {"limit": "7"}}, "Cho mình xem 7 cái thôi"),
+        (PlannerIntent.RANK_METRIC, {"threshold": {"value": "450tr"}}, "Hạ mốc xuống 450tr"),
+    ],
+)
+async def test_capability_change_on_wrong_intent_is_unsupported(guard, intent, changes, feedback):
+    built = await revise(guard, metric_plan(guard, intent), feedback, classifier(**changes))
+    assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
+
+
+@pytest.mark.parametrize(
+    ("plan_intent", "feedback", "changes"),
+    [
+        # LLM trả asc nhưng góp ý nói "cao nhất" → hỏi lại.
+        (PlannerIntent.RANK_METRIC, "Xem mấy chiến dịch chi cao nhất", {"ranking": {"direction": "asc"}}),
+        # "top" không phải từ hướng.
+        (PlannerIntent.RANK_METRIC, "Lấy bottom 5 chiến dịch", {"ranking": {"limit": "5", "direction": "asc"}}),
+        # LLM trả gt nhưng góp ý nói "dưới".
+        (PlannerIntent.FILTER_METRIC, "Lấy dưới 450tr", {"threshold": {"operator": "gt", "value": "450tr"}}),
+        # Giá trị không đọc được theo đơn vị VND → hỏi lại.
+        (PlannerIntent.FILTER_METRIC, "Hạ mốc xuống 1.8", {"threshold": {"value": "1.8"}}),
+    ],
+)
+async def test_ungrounded_capability_change_asks_back(guard, plan_intent, feedback, changes):
+    built = await revise(guard, metric_plan(guard, plan_intent), feedback, classifier(**changes))
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+    assert not guard.mock_calls
+
+
+async def test_llm_capability_value_must_be_copied_from_feedback(guard):
+    # "8" không có trong góp ý → ungrounded cả 2 lượt → hỏi lại (không 502).
+    llm = classifier(ranking={"limit": "8"})
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Cho mình xem 7 cái thôi", llm)
+    assert llm.ainvoke.await_count == 2
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
 async def test_trend_revision_to_single_month_asks_back(guard):
     plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
     built = await revise(guard, plan, "Đổi kỳ sang 2026-09", classifier(period="2026-09"))
