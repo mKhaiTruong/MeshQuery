@@ -179,6 +179,94 @@ async def test_query_metric_rejects_ambiguous_unsupported_or_conflicting_request
 
 
 @pytest.mark.parametrize(
+    ("question", "metric", "domains", "options"),
+    [
+        ("Tổng doanh thu tháng 10/2026", "attributed_revenue", ["marketing"], ("quy gán", "đối soát")),
+        ("Tổng doanh thu của tháng 10/2026", "reconciled_revenue", ["sales"], ("quy gán", "đối soát")),
+        ("Trong tháng 10/2026, doanh thu là bao nhiêu?", "reconciled_revenue", ["sales"], ("quy gán", "đối soát")),
+        ("Cho mình xem revenue tháng 10/2026", "attributed_revenue", ["marketing"], ("quy gán", "đối soát")),
+        ("ROAS của tháng 10/2026 là bao nhiêu?", "reported_roas", ["marketing"], ("báo cáo", "đối soát")),
+    ],
+)
+@pytest.mark.parametrize("classifier_status", ["unsupported", "ready"])
+async def test_unqualified_metric_paraphrases_do_not_inherit_a_guessed_metric(
+    question, metric, domains, options, classifier_status,
+):
+    candidate = {"status": classifier_status}
+    if classifier_status == "ready":
+        candidate.update(intent="query_metric", domains=domains, metrics=[metric])
+    client = provider(candidate)
+    run = await analyze_ticket(PlannerTicket(question=question, grain="month"), llm=client)
+    assert run.analysis.status == "needs_clarification"
+    assert len(run.analysis.suggestions) == 2
+    assert all(any(option in text for text in run.analysis.suggestions) for option in options)
+    assert run.analysis.intent is None and run.analysis.metrics == []
+    assert client.ainvoke.await_count == 1
+    assert build_query_plan(run.analysis, validator=DevQueryValidator(), max_rows_scanned=100).plan is None
+
+
+@pytest.mark.parametrize("question", [
+    "Dự báo doanh thu tháng 10/2026",
+    "Tổng doanh thu toàn công ty tháng 10/2026",
+    "Xóa dữ liệu ROAS tháng 10/2026",
+    "Thời tiết và doanh thu tháng 10/2026",
+    "Doanh thu theo sản phẩm tháng 10/2026",
+    "Tổng doanh thu đối soát tháng 10/2026, loại trừ MySpace",
+])
+async def test_non_metric_requests_do_not_use_ambiguity_recovery(question):
+    client = provider({"status": "unsupported"})
+    run = await analyze_ticket(PlannerTicket(question=question, grain="month"), llm=client)
+    assert run.analysis.status == "unsupported"
+    assert client.ainvoke.await_count == 1
+
+
+async def test_approved_metric_alias_can_disagree_with_classifier(monkeypatch):
+    from dataclasses import replace
+
+    from src.agents import planner
+    from src.agents.agentic_rag.schemas import KnowledgeAlias
+
+    knowledge = planner.load_knowledge_base()
+    documents = tuple(
+        doc.model_copy(update={"aliases": (KnowledgeAlias(text="thu nhập truyền thông", ambiguous=False),)})
+        if doc.document_id == "metric.attributed_revenue" else doc
+        for doc in knowledge.documents
+    )
+    monkeypatch.setattr(planner, "load_knowledge_base", lambda: replace(knowledge, documents=documents))
+    monkeypatch.setattr(planner, "_approved_metric_vocabulary", planner._approved_metric_vocabulary.__wrapped__)
+    client = provider({
+        "status": "ready", "intent": "query_metric", "metrics": ["reconciled_revenue"], "domains": ["sales"],
+    })
+    run = await analyze_ticket(PlannerTicket(question="Thu nhập truyền thông tháng 10/2026"), llm=client)
+    assert run.analysis.status == "needs_clarification"
+    assert not run.analysis.metrics
+    assert client.ainvoke.await_count == 1
+
+
+async def test_ambiguity_does_not_list_metric_names_from_outside_knowledge_scope():
+    from src.agents.agentic_rag.planner_context import RetrievalScope
+    from src.agents.query_registry import Domain
+
+    run = await analyze_ticket(
+        PlannerTicket(question="Doanh thu của tháng 10/2026"),
+        llm=provider({"status": "unsupported"}),
+        knowledge_scope=RetrievalScope("manager", frozenset({Domain.MARKETING})),
+    )
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."]
+
+
+async def test_named_metric_plus_unqualified_family_does_not_build_single_metric_plan():
+    client = provider({
+        "status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"],
+    })
+    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo và ROAS tháng 10/2026"), llm=client)
+    assert run.analysis.status == "needs_clarification"
+    assert not run.analysis.metrics
+    assert client.ainvoke.await_count == 1
+
+
+@pytest.mark.parametrize(
     ("overrides", "expected_error"),
     [
         ({"metrics": ["estimated_ad_spend"]}, "unknown_metric"),
