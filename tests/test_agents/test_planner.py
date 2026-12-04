@@ -12,6 +12,7 @@ from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, Retriev
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
+    PlannerAnalysis,
     PlannerError,
     PlannerTicket,
     _prompt,
@@ -416,6 +417,66 @@ async def test_malformed_json_is_retried_with_normalized_error(ticket, ready):
     retry_message = client.ainvoke.await_args.args[0][-1].content
     assert "json_invalid" in retry_message
     assert "malformed private response" not in retry_message
+
+
+def test_query_metric_schema_describes_time_grain_and_aggregation_scope():
+    schema = PlannerAnalysis.model_json_schema()
+    assert "Độ phân giải thời gian" in schema["$defs"]["AnalysisFilters"]["properties"]["grain"]["description"]
+    assert "Phạm vi tổng hợp" in schema["properties"]["metric_scope"]["description"]
+
+
+@pytest.mark.parametrize(("scope", "suffix"), [("campaign", " theo campaign"), ("total", "")])
+async def test_query_metric_retries_scope_in_grain_and_builds_plan(scope, suffix):
+    question = f"Tổng doanh thu sau đối soát tháng 10/2026{suffix}"
+    candidate = {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": ["reconciled_revenue"],
+        "domains": ["sales"],
+        "metric_scope": scope,
+    }
+    client = provider(
+        candidate | {"filters": {"grain": scope}},
+        candidate | {"filters": {"grain": "month"}},
+        {"status": "ready", "metric": "reconciled_revenue", "quote": "doanh thu sau đối soát"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    assert run.attempts == 2
+    assert run.validation_errors == ("literal_error",)
+    retry = client.ainvoke.await_args_list[1].args[0][-1].content
+    assert f'filters.grain: Giá trị "{scope}" không hợp lệ' in retry
+    assert '"week", "month" hoặc null' in retry
+    assert client.ainvoke.await_count == 3
+
+    built = build_query_plan(run.analysis, validator=DevQueryValidator(), max_rows_scanned=100)
+    assert built.status == "ready"
+    assert built.plan.params.grain == "month"
+    assert built.plan.params.period_start == date(2026, 10, 1)
+    assert built.plan.params.period_end == date(2026, 11, 1)
+    assert built.plan.operations[-1].args == {"metric": "reconciled_revenue", "scope": scope}
+
+
+@pytest.mark.parametrize("invalid_scope", ["week", "untrusted response text"])
+async def test_query_metric_rejects_invalid_scope_with_safe_retry_feedback(invalid_scope):
+    candidate = {
+        "status": "ready",
+        "intent": "query_metric",
+        "metrics": ["reconciled_revenue"],
+        "domains": ["sales"],
+        "metric_scope": invalid_scope,
+    }
+    client = provider(candidate, candidate)
+    with pytest.raises(PlannerError, match="^invalid_planner_output$") as exc:
+        await analyze_ticket(PlannerTicket(question="Doanh thu đối soát theo campaign"), llm=client)
+    assert exc.value.attempts == client.ainvoke.await_count == 2
+    assert exc.value.validation_errors == ("literal_error", "literal_error")
+    retry = client.ainvoke.await_args_list[1].args[0][-1].content
+    assert "metric_scope:" in retry
+    assert '"campaign", "total" hoặc null' in retry
+    if invalid_scope == "week":
+        assert 'Giá trị "week" không hợp lệ' in retry
+    else:
+        assert invalid_scope not in retry
 
 
 @pytest.mark.parametrize(
