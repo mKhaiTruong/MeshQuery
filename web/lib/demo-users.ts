@@ -8,6 +8,25 @@ export function findUser(id: string | null | undefined): DemoUser | null {
   return DEMO_USERS.find((u) => u.id === id) ?? null;
 }
 
+/** Màn mặc định theo vai. */
+export const homePath = (u: DemoUser) => (u.role === "manager" ? "/ask" : "/queue");
+
+/**
+ * Mã nhân viên (màn đăng nhập demo) → id user demo. Id giữ nguyên vì backend phân quyền theo id
+ * qua cookie `demo_user`; không sửa users.json.
+ */
+export const EMPLOYEE_CODES: Readonly<Record<string, string>> = {
+  "1111": "mgr_01", // Manager
+  "2222": "ana_all", // Analyst · Marketing, Sales
+  "3333": "ana_mkt", // Analyst · chỉ Marketing
+};
+
+/** Mã đã dán / gõ (cho phép khoảng trắng thừa) → user demo, sai mã → null. */
+export function userForEmployeeCode(code: string): DemoUser | null {
+  const id = EMPLOYEE_CODES[code.replace(/\s+/g, "")];
+  return id ? findUser(id) : null;
+}
+
 /** User hiện tại: sessionStorage (mỗi tab 1 user) → cookie (BFF đọc được). */
 export function getDemoUserId(): string | null {
   if (typeof window === "undefined") return null;

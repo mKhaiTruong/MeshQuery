@@ -11,7 +11,8 @@ const font = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "MeshQuery AI",
+  // Tên màn đặt ở từng trang (metadata.title) → "Hàng đợi duyệt · MeshQuery AI".
+  title: { default: "MeshQuery AI", template: "%s · MeshQuery AI" },
   description: "AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh",
 };
 

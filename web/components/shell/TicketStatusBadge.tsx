@@ -17,7 +17,10 @@ export function TicketStatusBadge({
   const b = ticketBadge(status, role);
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Badge tone={b.tone}>{b.label}</Badge>
+      <Badge tone={b.tone} className="gap-1.5 rounded-full border border-current/25">
+        <span className="size-1.5 rounded-full bg-current" aria-hidden />
+        {b.label}
+      </Badge>
       {priority === "high" && (
         <span className="inline-flex items-center text-xs font-medium text-danger">
           <ChevronsUp className="size-3.5" aria-hidden />

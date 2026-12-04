@@ -40,7 +40,7 @@ export interface TicketCreate {
 }
 
 export interface ClarificationAnswer {
-  choice: string; // phải thuộc error.suggestions lần trước, sai → 422
+  choice: string; // chip trong error.suggestions hoặc câu Manager tự gõ (1–2000 ký tự, không ký tự ẩn → sai 422)
 }
 
 export type DecisionAction = "approve" | "revise" | "reject";
@@ -48,7 +48,7 @@ export type DecisionAction = "approve" | "revise" | "reject";
 /**
  * Gate 1 — POST /tickets/{id}/plan/decision
  * `revise`: 200 → plan `revision + 1` (cũ `superseded`), ticket về awaiting_plan_approval;
- * 422 → body ApiError{code: needs_clarification (kèm suggestions) | unsupported}, plan cũ giữ nguyên.
+ * 422 → body ApiError{code: needs_clarification | unsupported, suggestions}, plan cũ giữ nguyên.
  */
 export interface PlanDecision {
   action: DecisionAction;
@@ -312,7 +312,7 @@ export type ErrorCode =
 export interface ApiError {
   code: ErrorCode | string; // string: FastAPI có thể trả mã khác cho 401/404/409/422/500
   message: string; // tiếng Việt, hiện thẳng lên UI
-  suggestions?: string[]; // needs_clarification, too_broad (cả body 422 khi revise)
+  suggestions?: string[]; // needs_clarification, too_broad; body 422 khi revise Gate 1: cả needs_clarification lẫn unsupported
   denied_domains?: DomainId[]; // chỉ forbidden (HTTP 403)
 }
 

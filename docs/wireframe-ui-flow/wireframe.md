@@ -121,7 +121,7 @@ Dùng chung ở danh sách M1 và hàng đợi Analyst. Chữ theo vai (ui-flow 
 │  │ Tháng 10, campaign nào Reported ROAS cao nhưng...   09:12 21/11  [Chờ duyệt kế hoạch] │ │
 │  ├──────────────────────────────────────────────────────────────────────────────────────┤ │
 │  │ ROAS dạo này thế nào?                               09:05 21/11  [Cần bạn trả lời]   │ │
-│  │   Bạn muốn xem kỳ nào?   ( Tháng 10/2026 )  ( Quý 3/2026 )                           │ │
+│  │   Bạn muốn xem kỳ nào?   ( Tháng 10/2026 )  ( Quý 3/2026 )  ( Khác… )                │ │
 │  ├──────────────────────────────────────────────────────────────────────────────────────┤ │
 │  │ ROAS tháng 9 theo campaign                          16:40 20/11  [Đã có kết quả]   › │ │
 │  ├──────────────────────────────────────────────────────────────────────────────────────┤ │
@@ -164,11 +164,11 @@ Dòng phụ dưới ticket tùy status:
 │  │ ROAS dạo này thế nào?                               09:05 21/11  [Cần bạn trả lời]   │ │
 │  │ ┌──────────────────────────────────────────────────────────────────────────────────┐ │ │
 │  │ │ ? Bạn muốn xem kỳ nào?                                                          │ │ │
-│  │ │   ( Tháng 10/2026 )  ( Quý 3/2026 )                                             │ │ │
+│  │ │   ( Tháng 10/2026 )  ( Quý 3/2026 )  ( Khác… )                                  │ │ │
 │  │ └──────────────────────────────────────────────────────────────────────────────────┘ │ │
 ```
 
-- Chỉ chọn chip, **không** có ô gõ tự do (`choice` ngoài `error.suggestions` → `422`).
+- Chọn 1 chip, hoặc bấm chip **"Khác…"** → ô nhập 1 dòng + nút Gửi ngay trong khối để tự gõ câu trả lời (`choice` không bắt buộc thuộc `error.suggestions`). Enter gửi, Esc huỷ, rỗng không gửi; `422` (rỗng / > 2000 ký tự / ký tự ẩn) → lỗi hiện dưới ô, giữ nguyên chữ đã gõ.
 - Bấm chip → `POST /clarification {choice}` → chip thành spinner, khóa các chip còn lại.
   Kết quả: badge đổi sang `Chờ duyệt kế hoạch`, hoặc vẫn `Cần bạn trả lời` với câu hỏi + chip **mới** (Planner hỏi tiếp).
 - `409` (ticket không còn ở `needs_clarification`) → toast "Ticket đã được cập nhật" + tải lại danh sách.
