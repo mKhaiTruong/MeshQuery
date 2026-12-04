@@ -14,11 +14,11 @@ from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
     PlannerError,
     PlannerTicket,
-    _explicit_low_ratio,
     _prompt,
-    _read_channel_scope,
-    _ticket_periods,
     analyze_ticket,
+    explicit_low_ratio,
+    read_channel_scope,
+    ticket_periods,
 )
 from src.agents.query_registry import canonical_channel
 from src.services.executor import DevQueryValidator
@@ -328,7 +328,7 @@ async def test_roas_gap_with_explicit_channel_scope(ready, scope, channels, excl
     ],
 )
 def test_read_channel_scope(question, expected):
-    assert _read_channel_scope(question) == expected
+    assert read_channel_scope(question) == expected
 
 
 async def test_channel_clause_followed_by_threshold_is_ready(ready):
@@ -1087,14 +1087,14 @@ async def test_both_layers_on_stack_examples_then_context(ticket, ready, monkeyp
     ],
 )
 def test_ticket_periods_reads_quarter_and_year(text, window):
-    windows, partial, _, _ = _ticket_periods(PlannerTicket(question=f"Xem chi phí {text}"), False)
+    windows, partial, _, _ = ticket_periods(PlannerTicket(question=f"Xem chi phí {text}"), False)
     assert (windows, partial) == ([window], [])
 
 
 @pytest.mark.parametrize("label", ["mốc đối chiếu", "kỳ tham chiếu", "baseline", "kỳ gốc"])
 def test_comparison_base_role_labels(label):
     question = f"So sánh kỳ chính 2026-10 với {label} 2026-08"
-    _, _, _, roles = _ticket_periods(PlannerTicket(question=question), True)
+    _, _, _, roles = ticket_periods(PlannerTicket(question=question), True)
     assert roles == {"target": (date(2026, 10, 1), date(2026, 11, 1)), "base": (date(2026, 8, 1), date(2026, 9, 1))}
 
 
@@ -1102,7 +1102,7 @@ def test_comparison_base_role_labels(label):
     "text", ["low ratio 70%", "low_ratio 0.7", "tiêu chí thấp 70%", "tỷ lệ thấp 70%", "ngưỡng 70%"],
 )
 def test_explicit_low_ratio_labels(text):
-    assert _explicit_low_ratio(f"Đổi {text}") == 0.7
+    assert explicit_low_ratio(f"Đổi {text}") == 0.7
 
 
 @pytest.mark.parametrize(
@@ -1126,7 +1126,7 @@ def test_canonical_channel_aliases(name, canonical):
     ],
 )
 def test_ticket_periods_modified_year(text, window, partial):
-    windows, found_partial, _, _ = _ticket_periods(PlannerTicket(question=f"Chi phí {text}"), False)
+    windows, found_partial, _, _ = ticket_periods(PlannerTicket(question=f"Chi phí {text}"), False)
     assert (windows, found_partial) == ([window] if window else [], partial)
 
 

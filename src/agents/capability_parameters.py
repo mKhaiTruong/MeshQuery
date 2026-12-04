@@ -16,13 +16,13 @@ ThresholdOperator = Literal["gt", "gte", "lt", "lte", "eq"]
 # follows "/" or a digit (dates like "31/10"), a period word ("tháng 10") or a set
 # word ("trong 3 chiến dịch" = among 3, not top 3). Whitespace is normalised to one
 # space before matching because lookbehinds must have a fixed width.
-_RANK_LIMIT = re.compile(
+RANK_LIMIT = re.compile(
     r"(?:\b(?:top|bottom|xếp hạng)\s+"
     r"|\b(?<![/\d])(?<!tháng )(?<!tuần )(?<!quý )(?<!năm )(?<!ngày )(?<!kỳ )(?<!trong )(?<!giữa )"
     r"(?=\d{1,3} (?:chiến dịch|campaign)\b))"
     r"(\d{1,3})(?!\w)"
 )
-_THRESHOLD = re.compile(
+THRESHOLD = re.compile(
     # Multi-word phrases come first: the leftmost match wins, so "ít hơn", "không hơn"
     # and "không vượt quá" must be listed or "hơn" / "vượt quá" would match inside them.
     r"(?P<operator>>=|<=|>|<|=|\b(?:không vượt quá|không dưới|không quá|không hơn|ít nhất|ít hơn|"
@@ -30,7 +30,7 @@ _THRESHOLD = re.compile(
     r"(?P<number>-?\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
-_OPERATORS = {
+OPERATORS = {
     ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt", "vượt quá": "gt", "vượt": "gt", "hơn": "gt",
     ">=": "gte", "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte", "không dưới": "gte",
     "<": "lt", "nhỏ hơn": "lt", "thấp hơn": "lt", "dưới": "lt", "ít hơn": "lt",
@@ -45,9 +45,9 @@ _RANGE_UPPER_BOUND = re.compile(r"\s*(?:đến|tới|-|–|~)\s*-?\d")
 _NEGATION_BEFORE = re.compile(r"\bkhông\s*$")
 # Bare "hơn" / "vượt" also appear in durations and counts ("hơn 3 tuần"); they only
 # count as an operator when followed by a money unit.
-_BARE_OPERATORS = frozenset({"hơn", "vượt"})
-_MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
-# Văn nói về tiền, viết lại thành dạng _THRESHOLD đọc được (chạy trên chuỗi đã _normalize).
+BARE_OPERATORS = frozenset({"hơn", "vượt"})
+MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
+# Văn nói về tiền, viết lại thành dạng THRESHOLD đọc được (chạy trên chuỗi đã normalize_text).
 _SPOKEN_MONEY = (
     # "1 tỷ rưỡi" → "1.5 tỷ"
     (re.compile(r"(?<![\w.,])(\d{1,15})\s*(tỷ|triệu)\s+rưỡi(?!\w)"), r"\1.5 \2"),
@@ -67,10 +67,10 @@ _INCLUSIVE_HINT = re.compile(
     # Dấu câu chỉ chặn khi là ranh giới câu (theo sau là khoảng trắng / hết chuỗi), không chặn "1.8".
     r"\bbằng\b(?:(?![.;!?](?:\s|$)).){0,40}?\bcũng\s+(?:(?:phải|được|vẫn)\s+)?(?:lấy|xuất\s+hiện|tính)\b|\bkể\s+cả\s+bằng\b"
 )
-_INCLUSIVE_OF = {"lt": "lte", "gt": "gte"}
+INCLUSIVE_OF = {"lt": "lte", "gt": "gte"}
 
 
-def _normalize(question: str) -> str:
+def normalize_text(question: str) -> str:
     """Return the question in NFC, casefolded, with single spaces."""
     return " ".join(unicodedata.normalize("NFC", question).casefold().split())
 
@@ -87,10 +87,18 @@ def normalize_money(text: str) -> str:
     Returns:
         The normalized text with spoken amounts rewritten, e.g. "trên 1.2 tỷ" for "Trên 1 tỷ 2".
     """
-    text = _normalize(text)
+    text = normalize_text(text)
     for pattern, replacement in _SPOKEN_MONEY:
         text = pattern.sub(replacement, text)
     return text
+
+
+def unit_fits(unit: str | None, *, ratio: bool) -> bool:
+    """Return whether a threshold unit word fits the metric kind.
+
+    Ratio metrics take no unit or "lần"; money metrics need a ``MONEY_UNITS`` word.
+    """
+    return unit in {None, "lần"} if ratio else unit in MONEY_UNITS
 
 
 def scaled_value(number: str, unit: str | None) -> Decimal:
@@ -98,9 +106,9 @@ def scaled_value(number: str, unit: str | None) -> Decimal:
 
     Args:
         number: Digits with an optional "." / "," decimal part.
-        unit: A ``_MONEY_UNITS`` key, "lần", or None (multiplier 1).
+        unit: A ``MONEY_UNITS`` key, "lần", or None (multiplier 1).
     """
-    value = Decimal(number.replace(",", ".")) * _MONEY_UNITS.get(unit, 1)
+    value = Decimal(number.replace(",", ".")) * MONEY_UNITS.get(unit, 1)
     return value.quantize(Decimal(1)) if value == value.to_integral_value() else value
 
 
@@ -140,8 +148,8 @@ def extract_ranking(question: str) -> RankingParameters | None:
         "3 chiến dịch có chi phí thấp nhất", or None when there is not exactly one
         limit in 1..100 and one direction.
     """
-    question = _normalize(question)
-    limits = _RANK_LIMIT.findall(question)
+    question = normalize_text(question)
+    limits = RANK_LIMIT.findall(question)
     ascending = bool(re.search(r"\b(?:bottom|thấp nhất|tăng dần)\b", question))
     descending = bool(re.search(r"\b(?:top|cao nhất|giảm dần)\b", question))
     if len(limits) != 1 or not 1 <= int(limits[0]) <= 100 or ascending == descending:
@@ -175,8 +183,8 @@ def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
         # Bỏ cụm "bằng … cũng lấy" để chữ "bằng" trong đó không bị đọc thành toán tử eq thứ hai.
         question = question[:inclusive.start()] + " " + question[inclusive.end():]
     matches = [
-        match for match in _THRESHOLD.finditer(question)
-        if match["operator"] not in _BARE_OPERATORS or match["unit"] in _MONEY_UNITS
+        match for match in THRESHOLD.finditer(question)
+        if match["operator"] not in BARE_OPERATORS or match["unit"] in MONEY_UNITS
     ]
     if len(matches) != 1:
         return None
@@ -185,11 +193,11 @@ def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
         return None
     unit, number, operator = match["unit"], match["number"], match["operator"]
     ratio = bool(METRIC_REGISTRY[metric].inputs)
-    if (ratio and unit not in {None, "lần"}) or (not ratio and unit not in _MONEY_UNITS):
+    if not unit_fits(unit, ratio=ratio):
         return None
-    operator = _OPERATORS[operator]
+    operator = OPERATORS[operator]
     if inclusive:
-        operator = _INCLUSIVE_OF.get(operator, operator)
+        operator = INCLUSIVE_OF.get(operator, operator)
     return ThresholdParameters(
         operator=operator, value=scaled_value(number, unit),
         unit="ratio" if ratio else "VND",

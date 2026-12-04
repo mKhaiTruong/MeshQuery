@@ -60,7 +60,7 @@ _ENGLISH_MONTHS = {
     )
 }
 _DATE_TOKEN = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
-_PERIOD_TOKEN = re.compile(
+PERIOD_TOKEN = re.compile(
     rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:đến|tới|to|[-–—])\s*{_DATE_TOKEN}\b)"
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
@@ -79,11 +79,11 @@ _PERIOD_TOKEN = re.compile(
     re.IGNORECASE,
 )
 _HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
-_PERIOD_ROLE = (
+PERIOD_ROLE = (
     r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|tham\s+chiếu|chính|mục\s+tiêu)|mốc\s+đối\s+chiếu|baseline|base|target)"
 )
-_PERIOD_ROLE_PREFIX = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=)\s*)?(?:từ\s+)?$", re.IGNORECASE)
-_PERIOD_ROLE_SUFFIX = re.compile(rf"^\s+(?:làm|là)\s+{_PERIOD_ROLE}\b", re.IGNORECASE)
+_PERIOD_ROLE_PREFIX = re.compile(rf"\b{PERIOD_ROLE}\s*(?:(?:là|:|=)\s*)?(?:từ\s+)?$", re.IGNORECASE)
+_PERIOD_ROLE_SUFFIX = re.compile(rf"^\s+(?:làm|là)\s+{PERIOD_ROLE}\b", re.IGNORECASE)
 _PERIOD_CLARIFICATION = re.compile(
     r"\b(?:kỳ(?:\s+chính)?|tháng(?:\s+và\s+năm)?|năm|khoảng\s+thời\s+gian)\b", re.IGNORECASE
 )
@@ -91,7 +91,7 @@ _OTHER_CLARIFICATION = re.compile(
     r"\b(?:ngưỡng|kênh|chiến\s+dịch|campaign|metric|chỉ\s+số|roas|đối\s+chiếu|so\s+sánh|grain|mâu\s+thuẫn)\b",
     re.IGNORECASE,
 )
-_RATIO_TOKEN = re.compile(
+RATIO_TOKEN = re.compile(
     r"\b(?:low[_ ]ratio|ngưỡng|reconciled\s+roas|tiêu\s+chí\s+thấp|t[ỷỉ]\s+lệ\s+thấp)"
     r"\s*(?:thấp\s+hơn|dưới|bằng|là|[:=<])?\s*(\d+(?:[.,]\d+)?)\s*(%)?",
     re.IGNORECASE,
@@ -200,7 +200,7 @@ def _query_metric_issue(ticket: PlannerTicket, result: PlannerAnalysis, *, singl
     if single_value and result.metrics and not matches:
         # A known label can contradict the classifier. Its absence alone says
         # nothing about which metric the user requests.
-        subject = " ".join(_PERIOD_TOKEN.sub(" ", question).strip(" ,.!?").split())
+        subject = " ".join(PERIOD_TOKEN.sub(" ", question).strip(" ,.!?").split())
         metric = result.metrics[0]
         if (
             subject and not _BARE_METRIC_QUESTION.fullmatch(subject)
@@ -234,7 +234,7 @@ def channel_names_pattern(names: set[str]) -> str:
     return r"(?:" + "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name))) + r")(?!\w)"
 
 
-def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str]] | None:
+def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str]] | None:
     """Read the include / exclude channel sets stated by explicit, bounded clauses.
 
     Args:
@@ -296,7 +296,7 @@ def _read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses."""
     included_keys = {name.casefold() for name in channels or []}
-    scope = _read_channel_scope(question, frozenset(included_keys))
+    scope = read_channel_scope(question, frozenset(included_keys))
     return scope is not None and scope == (included_keys, set(excluded or []))
 
 
@@ -305,7 +305,7 @@ def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
     question = ticket.question.casefold().strip(" ,.;?!")
     scope = _CHANNEL_SCOPE.search(question)
     intent_text = question[:scope.start()] if scope else question
-    periods = list(_PERIOD_TOKEN.finditer(intent_text))
+    periods = list(PERIOD_TOKEN.finditer(intent_text))
     if len(periods) != 1:
         return None
     period = periods[0]
@@ -315,7 +315,7 @@ def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
     if (before and after) or not _ROAS_GAP_LABEL.fullmatch(before or after):
         return None
     try:
-        target, _ = _resolve_periods(ticket, comparing=False)
+        target, _ = resolve_periods(ticket, comparing=False)
     except (ValueError, OverflowError):
         return None
     if target is None:
@@ -504,15 +504,17 @@ def _parse_date(token: str) -> date:
     return date.fromisoformat(token)
 
 
-def _explicit_period_roles(question: str, match: re.Match[str]) -> set[str]:
+TARGET_LABELS = frozenset({"kỳ chính", "kỳ mục tiêu", "target"})
+
+
+def explicit_period_roles(question: str, match: re.Match[str]) -> set[str]:
     prefix = _PERIOD_ROLE_PREFIX.search(question[: match.start()])
     suffix = _PERIOD_ROLE_SUFFIX.match(question[match.end() :])
-    target_labels = {"kỳ chính", "kỳ mục tiêu", "target"}
     labels = (" ".join(label["role"].casefold().split()) for label in (prefix, suffix) if label)
-    return {"target" if label in target_labels else "base" for label in labels}
+    return {"target" if label in TARGET_LABELS else "base" for label in labels}
 
 
-def _ticket_periods(
+def ticket_periods(
     ticket: PlannerTicket, comparing: bool
 ) -> tuple[list[Period], list[tuple[str, int]], Period | None, dict[str, Period]]:
     periods: list[Period] = []
@@ -523,7 +525,7 @@ def _ticket_periods(
     if ticket.period_hint and hint_match is None:
         raise ValueError("invalid_period_hint")
     hint = _iso_window(*hint_match.groups()) if hint_match else None
-    for match in _PERIOD_TOKEN.finditer(ticket.question):
+    for match in PERIOD_TOKEN.finditer(ticket.question):
         if match["date_range"]:
             start, last_day = map(_parse_date, re.findall(_DATE_TOKEN, match["date_range"]))
             if start > last_day:
@@ -575,7 +577,7 @@ def _ticket_periods(
                 continue
             periods.append(window)
         if comparing:
-            for role in _explicit_period_roles(ticket.question, match):
+            for role in explicit_period_roles(ticket.question, match):
                 if role in roles and roles[role] != window:
                     raise ValueError("conflicting_comparison_roles")
                 roles[role] = window
@@ -588,8 +590,8 @@ def _ticket_periods(
     return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
 
 
-def _resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:
-    windows, partial, hint, roles = _ticket_periods(ticket, comparing)
+def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:
+    windows, partial, hint, roles = ticket_periods(ticket, comparing)
     if not comparing:
         if partial:
             if hint is not None:
@@ -634,11 +636,11 @@ def _resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | N
     return target, base
 
 
-def _resolve_trend_range(ticket: PlannerTicket) -> Period | None:
+def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
     question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
     normalized = ticket.model_copy(update={"question": question})
-    tokens = list(_PERIOD_TOKEN.finditer(question))
-    windows, partial, hint, _ = _ticket_periods(normalized, False)
+    tokens = list(PERIOD_TOKEN.finditer(question))
+    windows, partial, hint, _ = ticket_periods(normalized, False)
     if partial:
         return None
     if len(tokens) == len(windows) == 2 and _RANGE_SEPARATOR.fullmatch(question[tokens[0].end():tokens[1].start()]):
@@ -646,12 +648,12 @@ def _resolve_trend_range(ticket: PlannerTicket) -> Period | None:
         if first[0] >= last[0] or (hint is not None and hint != last):
             raise ValueError("ambiguous_trend_range")
         return first[0], last[1]
-    return _resolve_periods(normalized, False)[0]
+    return resolve_periods(normalized, False)[0]
 
 
-def _explicit_low_ratio(question: str) -> float | None:
+def explicit_low_ratio(question: str) -> float | None:
     ratios = set()
-    for number, percent in _RATIO_TOKEN.findall(question):
+    for number, percent in RATIO_TOKEN.findall(question):
         value = Decimal(number.replace(",", "."))
         if percent:
             value /= 100
@@ -668,7 +670,7 @@ def _explicit_low_ratio(question: str) -> float | None:
 
 def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> PlannerAnalysis:
     if result.status != PlannerStatus.READY:
-        bare_question = " ".join(_PERIOD_TOKEN.sub(" ", ticket.question.casefold()).strip(" ,.!?").split())
+        bare_question = " ".join(PERIOD_TOKEN.sub(" ", ticket.question.casefold()).strip(" ,.!?").split())
         if _BARE_METRIC_QUESTION.fullmatch(bare_question):
             return _query_metric_issue(ticket, PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION))
     domains = set(result.domains)
@@ -707,7 +709,7 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     if channels is None and excluded is None:
         # The LLM may drop an explicit channel clause ("không tính TikTok"); recover it
         # only when the question states it unambiguously, otherwise the scope check asks.
-        if scope := _read_channel_scope(ticket.question):
+        if scope := read_channel_scope(ticket.question):
             channels = normalize_channels(sorted(scope[0]))
             excluded = normalize_channels(sorted(scope[1]))
     for channel in [*(channels or []), *(excluded or [])]:
@@ -771,14 +773,14 @@ def _validate_analysis(result: PlannerAnalysis, ticket: PlannerTicket) -> Planne
     low_ratio = None
     if capability.allows_low_ratio:
         try:
-            low_ratio = _explicit_low_ratio(ticket.question)
+            low_ratio = explicit_low_ratio(ticket.question)
         except ValueError:
             suggestions.append("Xác nhận một ngưỡng ROAS lớn hơn 0 và không vượt quá 100%.")
     try:
         if capability.max_periods is not None:
-            target, base = _resolve_trend_range(ticket), None
+            target, base = resolve_trend_range(ticket), None
         else:
-            target, base = _resolve_periods(ticket, comparing)
+            target, base = resolve_periods(ticket, comparing)
         if target is not None and capability.max_periods is not None:
             series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
             if not series or (result.trend_periods is not None and result.trend_periods != series):
@@ -948,7 +950,7 @@ async def _verify_query_metric(
         HumanMessage(content=json.dumps({"question": question_text}, ensure_ascii=False)),
     ]
     try:
-        decision, _, _ = await _run_classifier(messages, llm, MetricVerification.model_validate_json, max_attempts=1)
+        decision, _, _ = await run_classifier(messages, llm, MetricVerification.model_validate_json, max_attempts=1)
     except PlannerError:
         logger.warning("planner_metric_verification_unavailable")
         return clarification
@@ -960,7 +962,7 @@ async def _verify_query_metric(
     if (
         decision.status == PlannerStatus.READY
         and decision.metric == metric
-        and any(character.isalpha() for character in _PERIOD_TOKEN.sub("", quote))
+        and any(character.isalpha() for character in PERIOD_TOKEN.sub("", quote))
         and not _BARE_METRIC_QUESTION.fullmatch(quote)
         and re.search(rf"(?<!\w){re.escape(quote)}(?!\w)", question)
     ):
@@ -1005,7 +1007,7 @@ async def analyze_ticket(
     def decode(content: str) -> PlannerAnalysis:
         return _validate_analysis(PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content)), ticket)
 
-    analysis, attempts, errors = await _run_classifier(messages, llm, decode, observe_response=observe_response)
+    analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(ticket, analysis, llm, knowledge_scope)
     return PlannerRun(analysis, attempts, errors)
@@ -1014,7 +1016,7 @@ async def analyze_ticket(
 _Classification = TypeVar("_Classification")
 
 
-async def _run_classifier(
+async def run_classifier(
     messages: list[SystemMessage | HumanMessage],
     llm: Runnable | None,
     decode: Callable[[str], _Classification],

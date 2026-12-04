@@ -12,40 +12,42 @@ from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from src.agents.capability_parameters import (
-    _BARE_OPERATORS,
-    _MONEY_UNITS,
-    _OPERATORS,
-    _RANK_LIMIT,
-    _THRESHOLD,
+    BARE_OPERATORS,
+    INCLUSIVE_OF,
+    MONEY_UNITS,
+    OPERATORS,
+    RANK_LIMIT,
+    THRESHOLD,
     RankingParameters,
     ThresholdParameters,
-    _normalize,
     extract_threshold,
     inclusive_operator_hint,
     normalize_money,
+    normalize_text,
     scaled_value,
     trend_windows,
+    unit_fits,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityDefinition
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
-    _PERIOD_ROLE,
-    _PERIOD_TOKEN,
-    _RATIO_TOKEN,
+    PERIOD_ROLE,
+    PERIOD_TOKEN,
+    TARGET_LABELS,
     AnalysisFilters,
     PlannerAnalysis,
     PlannerError,
     PlannerTicket,
-    _explicit_low_ratio,
-    _explicit_period_roles,
-    _read_channel_scope,
-    _resolve_periods,
-    _resolve_trend_range,
-    _run_classifier,
-    _ticket_periods,
     channel_filter_issue,
     channel_names_pattern,
+    explicit_low_ratio,
+    explicit_period_roles,
+    read_channel_scope,
+    resolve_periods,
+    resolve_trend_range,
+    run_classifier,
+    ticket_periods,
 )
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
@@ -75,30 +77,39 @@ _CHANNEL_EDITS = {
     ),
     "include": r"chỉ(?!\s+số)|riêng|giới\s+hạn\s+(?:ở|trong|vào)|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
 }
-# Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
-_FAST_PERIOD_FILLER = re.compile(
-    r"(?:\s|[:=]|(?:đổi|chuyển|sửa|kỳ(?:\s+chính)?|thời\s+gian|sang|thành|về|từ|đến)(?!\w))*",
-    re.IGNORECASE,
+
+
+def _filler(*words: str, punct: bool = True) -> re.Pattern[str]:
+    """Build a fast-path filler regex: whitespace, optional ``:`` / ``=`` and the given words.
+
+    Each repetition eats ONE whitespace or one word, so after ``_only_filler`` collapses
+    whitespace the fullmatch stays linear (no nested ``\\s+`` inside ``*`` → no ReDoS).
+    """
+    punctuation = r"|[:=]" if punct else ""
+    return re.compile(rf"(?:\s{punctuation}|(?:{'|'.join(words)})(?!\w))*", re.IGNORECASE)
+
+
+# Phần còn lại của góp ý sau khi bỏ phần đã nhận diện: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
+_EDIT_VERBS = ("đổi", "thành", "sang")
+_FAST_PERIOD_FILLER = _filler(*_EDIT_VERBS, "chuyển", "sửa", r"kỳ(?:\s+chính)?", r"thời\s+gian", "về", "từ", "đến")
+_FAST_EXCLUDE_FILLER = _filler(r"bỏ(?:\s+qua)?", "loại", r"không\s+tính", "ra", "kênh", punct=False)
+_FAST_RATIO_FILLER = _filler(
+    *_EDIT_VERBS, "ngưỡng", r"t[ỷỉ]\s+lệ\s+thấp", r"tiêu\s+chí\s+thấp", r"low[_ ]ratio"
 )
-_FAST_EXCLUDE_FILLER = re.compile(r"(?:\s|(?:bỏ(?:\s+qua)?|loại|không\s+tính|ra|kênh)(?!\w))*")
+_FAST_RANK_FILLER = _filler(*_EDIT_VERBS, "lấy", "xếp", r"chiến\s+dịch", "campaign")
+_FAST_THRESHOLD_FILLER = _filler(*_EDIT_VERBS, "ngưỡng", "chỉ", "lấy")
 _RATIO_NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%?")
-_FAST_RATIO_FILLER = re.compile(
-    r"(?:\s|[:=]|(?:ngưỡng|t[ỷỉ]\s+lệ\s+thấp|tiêu\s+chí\s+thấp|low[_ ]ratio|đổi|thành|sang)(?!\w))*",
-    re.IGNORECASE
-)
 _LOW_RATIO_LABEL = re.compile(r"tỷ\s+lệ\s+thấp", re.IGNORECASE)
-_RANK_DIRECTION = re.compile(r"\b(tăng dần|giảm dần|cao nhất|thấp nhất|lớn nhất|nhỏ nhất)\b")
 _RANK_DIRECTIONS = {
     "tăng dần": "asc", "thấp nhất": "asc", "nhỏ nhất": "asc",
     "giảm dần": "desc", "cao nhất": "desc", "lớn nhất": "desc",
 }
-_FAST_RANK_FILLER = re.compile(r"(?:\s|[:=]|(?:lấy|xếp|đổi|thành|sang|chiến\s+dịch|campaign)(?!\w))*")
-# Phần số + đơn vị của _THRESHOLD (capability_parameters), không có toán tử.
+_RANK_DIRECTION = re.compile(r"\b(" + "|".join(_RANK_DIRECTIONS) + r")\b")
+# Phần số + đơn vị của THRESHOLD (capability_parameters), không có toán tử.
 _THRESHOLD_VALUE = re.compile(
     r"(?<![\w.,])(?P<number>\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
-_FAST_THRESHOLD_FILLER = re.compile(r"(?:\s|[:=]|(?:ngưỡng|chỉ|lấy|đổi|thành|sang)(?!\w))*")
 # Tín hiệu trong góp ý cho ranking / threshold: kết quả cuối phải khớp tín hiệu, kể cả phần LLM không trả.
 _ASC_WORDS = re.compile(r"\b(?:ít|thấp|nhỏ)(?:\s+\w+){0,2}?\s+nhất\b|\btăng\s+dần\b")
 _DESC_WORDS = re.compile(r"\b(?:nhiều|cao|lớn)(?:\s+\w+){0,2}?\s+nhất\b|\bgiảm\s+dần\b")
@@ -107,7 +118,7 @@ _QUANTITY_BOUND = re.compile(r"\b(?:ít nhất|tối thiểu|nhiều nhất|tố
 # Từ vựng toán tử của extract_threshold (bỏ "bằng" / "=" vì hay là từ nối, bỏ "hơn" / "vượt" đứng trơ),
 # thêm dạng "… hoặc bằng" và ký hiệu ≥ ≤.
 _OPERATOR_OF = {
-    word: operator for word, operator in _OPERATORS.items() if operator != "eq" and word not in _BARE_OPERATORS
+    word: operator for word, operator in OPERATORS.items() if operator != "eq" and word not in BARE_OPERATORS
 } | {
     "lớn hơn hoặc bằng": "gte", "cao hơn hoặc bằng": "gte", "≥": "gte",
     "nhỏ hơn hoặc bằng": "lte", "thấp hơn hoặc bằng": "lte", "≤": "lte",
@@ -118,10 +129,8 @@ _OPERATOR_WORDS = re.compile(
 )
 # Nhãn vai trò kỳ ngay trước token kỳ, cho cả "kỳ gốc sang 2026-08" (planner chỉ nhận "là / : / =").
 _ROLE_BEFORE = re.compile(
-    rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:(?:toàn\s+bộ|cả)\s+)?(?:từ\s+)?$", re.IGNORECASE
+    rf"\b{PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:(?:toàn\s+bộ|cả)\s+)?(?:từ\s+)?$", re.IGNORECASE
 )
-_TARGET_LABELS = {"kỳ chính", "kỳ mục tiêu", "target"}
-_INCLUSIVE_OPERATOR = {"lt": "lte", "gt": "gte"}
 _RATIO_WORDS = re.compile(r"t[ỷỉ]\s+lệ|ngưỡng|low[_ ]ratio|tiêu\s+chí\s+thấp|%", re.IGNORECASE)
 # Tên ngay sau từ khóa phạm vi kênh, cho guard kênh ngoài catalog ("Chỉ lấy Zalo").
 _CHANNEL_NAME_AFTER_SCOPE = re.compile(
@@ -129,7 +138,15 @@ _CHANNEL_NAME_AFTER_SCOPE = re.compile(
     r"\s+(?P<label>kênh\s+)?(?P<name>[^\s,.;:!?]+)",
     re.IGNORECASE,
 )
+_METRIC_EDIT_PREFIX = (
+    r"(?:(?:chỉ\s+)?(?:đổi|sửa|thay|dùng|đặt|chọn)\s+)?(?:metric|chỉ\s+số)(?:\s+|\s*[:=]\s*)(?:(?:sang|thành|bằng)\s+)?"
+)
 _NOT_CHANNEL_WORDS = frozenset({"top", "bottom", "roas", "metric"})
+_CHANNEL_EDIT_PATTERNS = {action: re.compile(rf"(?<!\w)(?:{pattern})(?!\w)") for action, pattern in _CHANNEL_EDITS.items()}
+_TRAILING_THOI = re.compile(r"(?<!\w)thôi(?!\w)")
+_KEEP_CLAUSE = re.compile(r"\s*giữ\b", re.IGNORECASE)
+# "đổi từ X sang / thành Y": phần sau chữ nối cuối là giá trị mới.
+_NEW_VALUE_SPLIT = re.compile(r"(?<!\w)(?:sang|thành)(?!\w)", re.IGNORECASE)
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|\s+nhưng\s+|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
@@ -197,6 +214,9 @@ class _RevisionResponse(BaseModel):
 
     status: Literal["ready", "needs_clarification", "unsupported"]
     changes: _RevisionChanges | None = None
+
+
+_REVISION_SCHEMA = json.dumps(_RevisionResponse.model_json_schema())
 
 
 def _clarification() -> PlannerAnalysis:
@@ -299,19 +319,18 @@ def _llm_channel_names(changes: _RevisionChanges) -> list[str]:
 def _channel_actions(clause: str) -> set[str]:
     """Return the channel actions whose keywords appear in ``clause`` (casefolded)."""
     actions = set()
-    for action, pattern in _CHANNEL_EDITS.items():
-        keyword = re.compile(rf"(?<!\w)(?:{pattern})(?!\w)")
+    for action, keyword in _CHANNEL_EDIT_PATTERNS.items():
         if keyword.search(clause):
             actions.add(action)
             clause = keyword.sub(" ", clause)
     # "TikTok thôi" = chỉ lấy TikTok; "Loại TikTok thôi" chỉ là 1 hành động loại.
-    if not actions and re.search(r"(?<!\w)thôi(?!\w)", clause):
+    if not actions and _TRAILING_THOI.search(clause):
         actions.add("include")
     return actions
 
 
-def _channel_edits_match(feedback: str, changes: _RevisionChanges) -> bool:
-    """Check each channel edit against the action keywords around that channel in ``feedback``.
+def _channel_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
+    """Check each channel edit against the action keywords around that channel in the feedback ``clauses``.
 
     Every mention of a catalog channel, or of a channel the LLM returned, is looked up in
     its clause: a clause with one action keyword must match the LLM action for that
@@ -328,8 +347,6 @@ def _channel_edits_match(feedback: str, changes: _RevisionChanges) -> bool:
         expected["include"] = {canonical_channel(name) for name in normalize_channels(changes.channels) or []}
     if exclusion is not None:
         expected[exclusion.action] = {canonical_channel(name) for name in normalize_channels(exclusion.channels) or []}
-    folded = feedback.casefold()
-    clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(folded)]
     if "clear" in expected and not any("clear" in _channel_actions(clause) for clause in clauses):
         return False
     names = re.compile(channel_names_pattern(
@@ -356,16 +373,26 @@ def _channel_edits_match(feedback: str, changes: _RevisionChanges) -> bool:
     return all(seen[action] == channels for action, channels in expected.items() if action != "clear")
 
 
-def _scalar_edits_match(clauses: list[str], changes: _RevisionChanges) -> bool:
-    prefix = r"(?:(?:chỉ\s+)?(?:đổi|sửa|thay|dùng|đặt|chọn)\s+)?"
-    connector = r"(?:\s+|\s*[:=]\s*)(?:(?:sang|thành|bằng)\s+)?"
-    pattern = prefix + r"(?:metric|chỉ\s+số)" + connector
+def _metric_edit_matches(clauses: list[str], changes: _RevisionChanges) -> bool:
+    """Return whether a metric edit is stated as its own clause ("đổi metric sang ad_spend")."""
     return changes.metric is None or any(
-        re.fullmatch(pattern + re.escape(changes.metric.casefold()), clause) for clause in clauses
+        re.fullmatch(_METRIC_EDIT_PREFIX + re.escape(changes.metric.casefold()), clause) for clause in clauses
     )
 
 
-def _feedback_period(feedback: str, value: str, *, comparing: bool, trend: bool, role: str) -> tuple | None:
+def _drop_kept_clauses(feedback: str) -> str:
+    """Return ``feedback`` without clauses that keep a value ("giữ kỳ …"), joined by " ; "."""
+    return " ; ".join(clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not _KEEP_CLAUSE.match(clause))
+
+
+def _after_last_connector(text: str) -> str:
+    """Return the part of ``text`` after the last "sang" / "thành" (the whole text if none)."""
+    return _NEW_VALUE_SPLIT.split(text)[-1]
+
+
+def _feedback_period(
+    feedback: str, value: str, *, comparing: bool, trend: bool, role: str = "target"
+) -> tuple | None:
     """Return the period an LLM ``value`` refers to, read from ``feedback`` itself.
 
     The LLM string is never trusted as the period ("2026-11-01" would be a single day).
@@ -377,35 +404,33 @@ def _feedback_period(feedback: str, value: str, *, comparing: bool, trend: bool,
     Returns:
         ``(start, end)``, or None when the period is missing or ambiguous.
     """
-    text = " ; ".join(
-        clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not re.match(r"\s*giữ\b", clause, re.IGNORECASE)
-    )
+    text = _drop_kept_clauses(feedback)
     try:
-        windows, _, _, _ = _ticket_periods(PlannerTicket(question=text), comparing)
+        windows, _, _, _ = ticket_periods(PlannerTicket(question=text), comparing)
     except (ValueError, OverflowError):
         return None
     if comparing:
         return _labelled_period(text, role)
     # "đổi từ X sang / thành Y": kỳ sau chữ nối cuối là kỳ mới, kỳ trước đó là kỳ cũ.
-    after = re.split(r"(?<!\w)(?:sang|thành)(?!\w)", text, flags=re.IGNORECASE)[-1]
+    after = _after_last_connector(text)
     if trend:
         # Trend đọc khoảng như lúc tạo ticket ("tháng 7/2026 đến tháng 9/2026" = 1 khoảng 3 tháng).
-        source = after if _PERIOD_TOKEN.search(after) else text
+        source = after if PERIOD_TOKEN.search(after) else text
         try:
-            return _resolve_trend_range(PlannerTicket(question=source))
+            return resolve_trend_range(PlannerTicket(question=source))
         except (ValueError, OverflowError):
             return None
     if len(windows) == 1:
         return windows[0]
     if len(windows) >= 2 and after != text:
         try:
-            later, _, _, _ = _ticket_periods(PlannerTicket(question=after), False)
+            later, _, _, _ = ticket_periods(PlannerTicket(question=after), False)
         except (ValueError, OverflowError):
             later = []
         if len(later) == 1:
             return later[0]
     try:
-        normalized, partial, _, _ = _ticket_periods(PlannerTicket(question=value), False)
+        normalized, partial, _, _ = ticket_periods(PlannerTicket(question=value), False)
     except (ValueError, OverflowError):
         return None
     if len(normalized) != 1 or partial or normalized[0] not in windows:
@@ -424,13 +449,13 @@ def _labelled_period(text: str, role: str) -> tuple | None:
         same period also carries the other role.
     """
     labelled: dict[str, set] = {"target": set(), "base": set()}
-    for match in _PERIOD_TOKEN.finditer(text):
+    for match in PERIOD_TOKEN.finditer(text):
         before = _ROLE_BEFORE.search(text[: match.start()])
-        roles = set(_explicit_period_roles(text, match))
+        roles = set(explicit_period_roles(text, match))
         if before:
-            roles.add("target" if " ".join(before["role"].casefold().split()) in _TARGET_LABELS else "base")
+            roles.add("target" if " ".join(before["role"].casefold().split()) in TARGET_LABELS else "base")
         try:
-            windows, partial, _, _ = _ticket_periods(PlannerTicket(question=match[0]), False)
+            windows, partial, _, _ = ticket_periods(PlannerTicket(question=match[0]), False)
         except (ValueError, OverflowError):
             return None
         if len(windows) != 1 or partial:
@@ -444,6 +469,12 @@ def _labelled_period(text: str, role: str) -> tuple | None:
     return next(iter(mine))
 
 
+def _ratio_number(number: str, *, percent: bool) -> Decimal:
+    """Parse "0,65" / "65" (with ``percent``) into a Decimal ratio; range checks stay with the caller."""
+    value = Decimal(number.replace(",", "."))
+    return value / 100 if percent else value
+
+
 def _feedback_low_ratio(feedback: str, value: str) -> float | None:
     """Parse the LLM ``low_ratio`` and keep it only when ``feedback`` states that number.
 
@@ -453,31 +484,29 @@ def _feedback_low_ratio(feedback: str, value: str) -> float | None:
         The ratio in (0, 1], or None when it cannot be parsed or is not in the feedback.
     """
     try:
-        ratio = _explicit_low_ratio(value) if _RATIO_TOKEN.search(value) else None
+        ratio = explicit_low_ratio(value)
     except ValueError:
         return None
     if ratio is None:
         match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(%)?\s*", value)
         if match is None:
             return None
-        number = Decimal(match[1].replace(",", "."))
-        ratio = float(number / 100 if match[2] else number)
+        ratio = float(_ratio_number(match[1], percent=bool(match[2])))
     if not 0 < ratio <= 1:
         return None
     if not _RATIO_WORDS.search(feedback):
         return None
     stated = set()
     # Bỏ token kỳ trước: "1" trong "tháng 1/2026" không phải ngưỡng.
-    for number, percent in re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%)?", _PERIOD_TOKEN.sub(" ", feedback)):
-        number = Decimal(number.replace(",", "."))
-        stated.add(number / 100 if percent else number)
+    for number, percent in re.findall(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%)?", PERIOD_TOKEN.sub(" ", feedback)):
+        stated.add(_ratio_number(number, percent=bool(percent)))
     return ratio if Decimal(str(ratio)) in stated else None
+
 
 def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None:
     """Parse a threshold value copied from feedback, e.g. "450tr" or "1.8".
 
-    Reuses the number + unit reading of ``capability_parameters`` (``_MONEY_UNITS``),
-    plus the spoken alias "tr" for "triệu".
+    Spoken amounts ("450tr", "1 tỷ 2") are rewritten by ``normalize_money`` first.
 
     Returns:
         The value in VND or as a ratio, or None when the text is not exactly one number
@@ -488,7 +517,7 @@ def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None
     if match is None:
         return None
     word = match["unit"]
-    if (unit == "ratio" and word not in {None, "lần"}) or (unit == "VND" and word not in _MONEY_UNITS):
+    if not unit_fits(word, ratio=unit == "ratio"):
         return None
     return scaled_value(match["number"], word)
 
@@ -499,7 +528,7 @@ def _signal_text(feedback: str) -> str:
     In "đổi từ X sang / thành Y" only Y is the request, so signals are read after the
     last "sang" / "thành".
     """
-    return re.split(r"(?<!\w)(?:sang|thành)(?!\w)", normalize_money(feedback))[-1]
+    return _after_last_connector(normalize_money(feedback))
 
 
 def _operator_signals(feedback: str, current: str | None = None) -> set[str]:
@@ -514,7 +543,7 @@ def _operator_signals(feedback: str, current: str | None = None) -> set[str]:
     if inclusive_operator_hint(text):
         if not found and current is not None:
             found = {current}
-        found = {_INCLUSIVE_OPERATOR.get(operator, operator) for operator in found}
+        found = {INCLUSIVE_OF.get(operator, operator) for operator in found}
     return found
 
 
@@ -524,6 +553,22 @@ def _direction_signals(feedback: str) -> set[str]:
     return {direction for direction, words in (("asc", _ASC_WORDS), ("desc", _DESC_WORDS)) if words.search(text)}
 
 
+def _pick(llm: str | None, signals: set[str], current: str) -> str | None:
+    """Resolve one field from the LLM value, the feedback signals and the baseline.
+
+    Several signals, or an LLM value the feedback does not state → None (ask back). No
+    LLM value → the single signal if any (a signal beats a stale baseline), else ``current``.
+    """
+    if len(signals) > 1 or (llm is not None and signals != {llm}):
+        return None
+    return llm if llm is not None else next(iter(signals), current)
+
+
+def _agrees(signals: set[str], value: str) -> bool:
+    """Return whether the feedback signals allow ``value``: at most one signal, and it is ``value``."""
+    return signals <= {value}
+
+
 def _revised_ranking(change: _RankingChange, feedback: str, current: RankingParameters) -> RankingParameters | None:
     """Merge an LLM ranking edit into ``current``; None when it is not grounded in ``feedback``."""
     limit = current.limit
@@ -531,18 +576,9 @@ def _revised_ranking(change: _RankingChange, feedback: str, current: RankingPara
         if not re.fullmatch(r"\d{1,3}", change.limit.strip()):
             return None
         limit = int(change.limit)
-    direction = current.direction
-    signals = _direction_signals(feedback)
-    if len(signals) > 1:
+    direction = _pick(change.direction, _direction_signals(feedback), current.direction)
+    if direction is None:
         return None
-    if change.direction is not None:
-        # Chỉ nhận khi góp ý có đúng từ hướng đó.
-        if signals != {change.direction}:
-            return None
-        direction = change.direction
-    elif signals:
-        # LLM không trả direction nhưng góp ý có từ hướng → theo từ hướng, không giữ baseline ngược.
-        direction = signals.pop()
     try:
         return RankingParameters(limit=limit, direction=direction)
     except ValidationError:
@@ -553,17 +589,9 @@ def _revised_threshold(
     change: _ThresholdChange, feedback: str, current: ThresholdParameters
 ) -> ThresholdParameters | None:
     """Merge an LLM threshold edit into ``current``; None when it is not grounded or cannot be parsed."""
-    operator = current.operator
-    found = _operator_signals(feedback, current.operator)
-    if len(found) > 1:
+    operator = _pick(change.operator, _operator_signals(feedback, current.operator), current.operator)
+    if operator is None:
         return None
-    if change.operator is not None:
-        if found != {change.operator}:
-            return None
-        operator = change.operator
-    elif found:
-        # LLM chỉ trả value nhưng góp ý có từ toán tử → toán tử cuối theo từ đó.
-        operator = found.pop()
     value = current.value
     if change.value is not None:
         value = _threshold_value(change.value, current.unit)
@@ -608,15 +636,13 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     """
     capability = CAPABILITY_REGISTRY[baseline.intent]
     filters = final.filters
-    kept = " ; ".join(
-        clause for clause in _EDIT_CLAUSE_SPLIT.split(feedback) if not re.match(r"\s*giữ\b", clause, re.IGNORECASE)
-    )
-    numbers_text = _PERIOD_TOKEN.sub(" ", kept)
+    kept = _drop_kept_clauses(feedback)
+    numbers_text = PERIOD_TOKEN.sub(" ", kept)
     # "Đổi ngưỡng từ 250 triệu thành 450tr": chỉ phần sau "thành" là giá trị mới.
     normalized = _signal_text(numbers_text)
     # Kỳ: kỳ đầy đủ trong góp ý phải là kỳ cuối.
     try:
-        windows, _, _, _ = _ticket_periods(PlannerTicket(question=kept), False) if kept.strip() else ([], [], None, {})
+        windows, _, _, _ = ticket_periods(PlannerTicket(question=kept), False) if kept.strip() else ([], [], None, {})
     except (ValueError, OverflowError):
         return False
     final_window = (filters.period_start, filters.period_end)
@@ -630,15 +656,13 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     elif windows:
         # Đưa kỳ cuối vào như "giá trị LLM": cùng luật chọn kỳ với đường LLM (1 kỳ / sau "sang" / khớp giá trị).
         label = f"{filters.period_start.isoformat()} đến {(filters.period_end - timedelta(days=1)).isoformat()}"
-        expected = _feedback_period(
-            feedback, label, comparing=False, trend=capability.max_periods is not None, role="target"
-        )
+        expected = _feedback_period(feedback, label, comparing=False, trend=capability.max_periods is not None)
         if expected != final_window:
             return False
     # low_ratio (UC03).
     if capability.allows_low_ratio:
         try:
-            ratio = _explicit_low_ratio(normalized)
+            ratio = explicit_low_ratio(normalized)
         except ValueError:
             return False
         if ratio is not None and Decimal(str(ratio)) != Decimal(str(filters.low_ratio)):
@@ -646,18 +670,16 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     numbers = {match["number"].replace(",", ".") for match in _THRESHOLD_VALUE.finditer(normalized)}
     # Ranking: top N / N chiến dịch và từ hướng.
     if final.ranking is not None:
-        limits = _RANK_LIMIT.findall(normalized)
+        limits = RANK_LIMIT.findall(normalized)
         if len(limits) > 1 or (limits and int(limits[0]) != final.ranking.limit):
             return False
         if final.ranking.limit != baseline.ranking.limit and str(final.ranking.limit) not in numbers:
             return False
-        directions = _direction_signals(numbers_text)
-        if len(directions) > 1 or (directions and directions != {final.ranking.direction}):
+        if not _agrees(_direction_signals(numbers_text), final.ranking.direction):
             return False
     # Threshold: từ toán tử và giá trị.
     if final.threshold is not None:
-        operators = _operator_signals(numbers_text, baseline.threshold.operator)
-        if len(operators) > 1 or (operators and operators != {final.threshold.operator}):
+        if not _agrees(_operator_signals(numbers_text, baseline.threshold.operator), final.threshold.operator):
             return False
         stated = extract_threshold(normalized, final.metrics[0])
         if stated is not None and stated.value != final.threshold.value:
@@ -678,7 +700,7 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     raw_names = {channel.casefold() for channel in [*(filters.channels or []), *(filters.exclude_channels or [])]}
     final_channels = {canonical_channel(channel) for channel in filters.channels or []}
     final_excluded = {canonical_channel(channel) for channel in filters.exclude_channels or []}
-    scope = _read_channel_scope(kept, frozenset(raw_names | set(CHANNEL_ALIASES)))
+    scope = read_channel_scope(kept, frozenset(raw_names | set(CHANNEL_ALIASES)))
     if scope is not None:
         include, exclude = ({canonical_channel(name) for name in names} for names in scope)
         if (include and include != final_channels) or not exclude <= final_excluded:
@@ -698,16 +720,12 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         )
 
     changes = result.changes
-    values = changes.model_dump(exclude_none=True)
-    if not values:
+    if not changes.model_dump(exclude_none=True):
         raise ValueError("empty_revision_changes")
-    # limit / value của ranking, threshold cũng phải là đoạn chép nguyên văn từ góp ý.
-    copied = [
-        value for value in (changes.ranking and changes.ranking.limit, changes.threshold and changes.threshold.value)
-        if value is not None
-    ]
+    # metric và limit / value của ranking, threshold phải là đoạn chép nguyên văn từ góp ý.
     # Kỳ và low_ratio được grounding theo giá trị chuẩn hóa (bên dưới), không theo chuỗi nguyên văn.
-    for value in [*(v for v in (changes.metric,) if v is not None), *copied]:
+    copied = (changes.metric, changes.ranking and changes.ranking.limit, changes.threshold and changes.threshold.value)
+    for value in (value for value in copied if value is not None):
         if not value.strip() or not re.search(rf"(?<!\w){re.escape(value)}(?!\w)", feedback):
             raise ValueError("ungrounded_revision_value")
     for channel in changes.channels or []:
@@ -725,7 +743,7 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
-    if not _channel_edits_match(feedback, changes) or not _scalar_edits_match(clauses, changes):
+    if not _channel_edits_match(clauses, changes) or not _metric_edit_matches(clauses, changes):
         return _clarification()
 
     filters = baseline.filters.model_dump()
@@ -850,6 +868,15 @@ def _only_filler(filler: re.Pattern[str], text: str) -> bool:
     return filler.fullmatch(" ".join(text.split())) is not None
 
 
+def _with_filters(baseline: PlannerAnalysis, **changes: Any) -> PlannerAnalysis | None:
+    """Merge filter ``changes`` into ``baseline``; None (fall back to the LLM) if they are invalid."""
+    try:
+        revised_filters = AnalysisFilters.model_validate(baseline.filters.model_dump() | changes)
+    except ValidationError:
+        return None
+    return _merge_revision(baseline, revised_filters, baseline.metrics)
+
+
 def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
     """Revise the main period in code when ``feedback`` only names a new period.
 
@@ -858,12 +885,12 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
     period cannot be read as one period or one contiguous range.
     """
     capability = CAPABILITY_REGISTRY[baseline.intent]
-    if capability.periods == 2 or not _PERIOD_TOKEN.search(feedback):
+    if capability.periods == 2 or not PERIOD_TOKEN.search(feedback):
         return None
-    if not _only_filler(_FAST_PERIOD_FILLER, _PERIOD_TOKEN.sub(" ", feedback)):
+    if not _only_filler(_FAST_PERIOD_FILLER, PERIOD_TOKEN.sub(" ", feedback)):
         return None
     # 1 token kỳ, hoặc 2 token dạng khoảng "X đến / tới Y". "từ X sang / thành Y" là đổi cũ → mới: để LLM.
-    tokens = list(_PERIOD_TOKEN.finditer(feedback))
+    tokens = list(PERIOD_TOKEN.finditer(feedback))
     if len(tokens) > 2 or (
         len(tokens) == 2 and not re.fullmatch(r"\s*(?:đến|tới)\s*", feedback[tokens[0].end():tokens[1].start()])
     ):
@@ -872,19 +899,14 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
         ticket = PlannerTicket(question=feedback)
         # Trend đọc thêm dạng "từ tháng 7/2026 đến tháng 9/2026" như lúc tạo ticket.
         if capability.max_periods is not None:
-            target = _resolve_trend_range(ticket)
+            target = resolve_trend_range(ticket)
         else:
-            target, _ = _resolve_periods(ticket, False)
+            target, _ = resolve_periods(ticket, False)
     except (ValueError, OverflowError):
         return None
     if target is None:
         return None
-    filters = baseline.filters.model_dump() | {"period_start": target[0], "period_end": target[1]}
-    try:
-        revised_filters = AnalysisFilters.model_validate(filters)
-    except ValidationError:
-        return None
-    return _merge_revision(baseline, revised_filters, baseline.metrics)
+    return _with_filters(baseline, period_start=target[0], period_end=target[1])
 
 
 def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
@@ -894,7 +916,7 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     falls back to the LLM) unless the feedback has exactly one exclude scope, no include
     scope, and only exclusion filler around the channel names.
     """
-    scope = _read_channel_scope(feedback, frozenset(CHANNEL_ALIASES))
+    scope = read_channel_scope(feedback, frozenset(CHANNEL_ALIASES))
     if scope is None or scope[0] or not scope[1]:
         return None
     text = re.sub(channel_names_pattern(scope[1]), " ", feedback.casefold())
@@ -907,11 +929,7 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     excluded = normalize_channels((normalize_channels(filters["exclude_channels"]) or []) + requested)
     if issue := channel_filter_issue(normalize_channels(filters["channels"]), excluded):
         return issue
-    try:
-        revised_filters = AnalysisFilters.model_validate(filters | {"exclude_channels": excluded})
-    except ValidationError:
-        return None
-    return _merge_revision(baseline, revised_filters, baseline.metrics)
+    return _with_filters(baseline, exclude_channels=excluded)
 
 
 def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
@@ -923,26 +941,20 @@ def _low_ratio_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     if not CAPABILITY_REGISTRY[baseline.intent].allows_low_ratio:
         return None
     try:
-        low_ratio = _explicit_low_ratio(feedback)
+        low_ratio = explicit_low_ratio(feedback)
     except ValueError:
         return None
     numbers = list(_RATIO_NUMBER.finditer(feedback))
     if low_ratio is None and len(numbers) == 1 and _LOW_RATIO_LABEL.search(feedback):
-        # "Đổi tỷ lệ thấp thành 0.8": _RATIO_TOKEN không đọc nhãn "tỷ lệ thấp".
+        # "Đổi tỷ lệ thấp thành 0.8": RATIO_TOKEN đọc nhãn nhưng không nhận chữ nối "thành".
         number = numbers[0][0].replace(" ", "")
-        value = Decimal(number.rstrip("%").replace(",", "."))
-        if number.endswith("%"):
-            value /= 100
-        elif not 0 < value < 1:
+        value = _ratio_number(number.rstrip("%"), percent=number.endswith("%"))
+        if not number.endswith("%") and not 0 < value < 1:
             return None
         low_ratio = float(value)
     if low_ratio is None or not _only_filler(_FAST_RATIO_FILLER, _RATIO_NUMBER.sub(" ", feedback)):
         return None
-    try:
-        revised_filters = AnalysisFilters.model_validate(baseline.filters.model_dump() | {"low_ratio": low_ratio})
-    except ValidationError:
-        return None
-    return _merge_revision(baseline, revised_filters, baseline.metrics)
+    return _with_filters(baseline, low_ratio=low_ratio)
 
 
 def _ranking_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:
@@ -956,14 +968,14 @@ def _ranking_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnaly
     """
     if baseline.intent != PlannerIntent.RANK_METRIC or baseline.ranking is None:
         return None
-    text = _normalize(feedback)
+    text = normalize_text(feedback)
     if re.search(r"\bbottom\b", text):  # "bottom" ngầm là tăng dần → để LLM hiểu.
         return None
-    limits = _RANK_LIMIT.findall(text)
+    limits = RANK_LIMIT.findall(text)
     directions = {_RANK_DIRECTIONS[word] for word in _RANK_DIRECTION.findall(text)}
     if len(limits) > 1 or len(directions) > 1 or not (limits or directions):
         return None
-    rest = _RANK_DIRECTION.sub(" ", _RANK_LIMIT.sub(" ", text))
+    rest = _RANK_DIRECTION.sub(" ", RANK_LIMIT.sub(" ", text))
     if not _only_filler(_FAST_RANK_FILLER, rest):
         return None
     try:
@@ -991,8 +1003,8 @@ def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     threshold = extract_threshold(text, metric)
     if threshold is not None:
         matches = [
-            match for match in _THRESHOLD.finditer(text)
-            if match["operator"] not in _BARE_OPERATORS or match["unit"] in _MONEY_UNITS
+            match for match in THRESHOLD.finditer(text)
+            if match["operator"] not in BARE_OPERATORS or match["unit"] in MONEY_UNITS
         ]
         rest = text[:matches[0].start()] + " " + text[matches[0].end():]
     else:
@@ -1001,8 +1013,7 @@ def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
             return None
         unit, number = values[0]["unit"], values[0]["number"]
         ratio = bool(METRIC_REGISTRY[metric].inputs)
-        # Cùng luật đơn vị với extract_threshold: metric tỷ lệ không có đơn vị tiền, metric tiền bắt buộc có.
-        if (ratio and unit not in {None, "lần"}) or (not ratio and unit not in _MONEY_UNITS):
+        if not unit_fits(unit, ratio=ratio):  # cùng luật đơn vị với extract_threshold
             return None
         threshold = ThresholdParameters(
             operator=baseline.threshold.operator,
@@ -1031,7 +1042,7 @@ async def _llm_revision(
     prompt = (
         load_prompt("plan_revision.md")
         .replace("{{metrics}}", ", ".join(METRIC_REGISTRY))
-        .replace("{{schema}}", json.dumps(_RevisionResponse.model_json_schema()))
+        .replace("{{schema}}", _REVISION_SCHEMA)
     )
     messages = [
         SystemMessage(content=prompt),
@@ -1051,7 +1062,7 @@ async def _llm_revision(
         ),
     ]
     try:
-        analysis, _, _ = await _run_classifier(
+        analysis, _, _ = await run_classifier(
             messages, llm, lambda content: _apply_changes(content, feedback, baseline, comparing=comparing)
         )
     except PlannerError as exc:
