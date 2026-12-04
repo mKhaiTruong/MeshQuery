@@ -737,7 +737,7 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     if (
         (not capability.allows_low_ratio and changes.low_ratio is not None)
         or (not comparing and changes.compare_period is not None)
-        or (capability.required_metrics and changes.metric is not None)
+        or (not comparing and changes.metric is not None)  # #85: chỉ compare được đổi metric
         or (changes.ranking is not None and baseline.ranking is None)
         or (changes.threshold is not None and baseline.threshold is None)
     ):
