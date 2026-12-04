@@ -343,6 +343,28 @@ async def test_channel_clause_followed_by_threshold_is_ready(ready):
     assert run.analysis.filters.low_ratio == 0.7
 
 
+@pytest.mark.parametrize(("alias", "written"), [("gg", "gg"), ("Meta", "Meta"), ("GG Ads", "GG Ads")])
+async def test_include_channel_alias_becomes_catalog_name(ready, alias, written):
+    # Was channels=["gg"]: SQL lọc chuỗi "gg" nên ra 0 dòng.
+    ready["filters"].update(channels=[written])
+    run = await analyze_ticket(
+        PlannerTicket(question=f"Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ lấy {alias}?"),
+        llm=provider(ready),
+    )
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels == [canonical_channel(alias)]
+
+
+async def test_include_alias_and_excluded_same_channel_asks_back(ready):
+    # "gg" và "google" là cùng một kênh: sau khi đổi alias, hai danh sách trùng nhau.
+    ready["filters"].update(channels=["gg"], exclude_channels=["google"])
+    run = await analyze_ticket(
+        PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp, chỉ gg, trừ Google?"),
+        llm=provider(ready),
+    )
+    assert run.analysis.status == "needs_clarification"
+
+
 async def test_leading_channel_clause_followed_by_text_is_ready():
     # Was needs_clarification: "Trên Facebook, <rest of the question>".
     analysis = {

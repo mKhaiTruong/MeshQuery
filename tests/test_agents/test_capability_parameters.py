@@ -307,6 +307,23 @@ def test_extract_threshold_operator_vocabulary(question, operator):
     assert extract_threshold(question, "ad_spend").operator == operator
 
 
+@pytest.mark.parametrize(
+    ("question", "operator"),
+    [
+        ("roas lớn hơn hoặc bằng 2", "gte"),
+        ("roas cao hơn hoặc bằng 2", "gte"),
+        ("roas nhỏ hơn hoặc bằng 2", "lte"),
+        ("roas thấp hơn hoặc bằng 2", "lte"),
+        ("roas ít hơn hoặc bằng 2", "lte"),
+        ("roas lớn hơn 2", "gt"),  # cụm ngắn vẫn là toán tử nghiêm
+    ],
+)
+def test_extract_threshold_or_equal_phrases(question, operator):
+    # Was eq 2: chỉ "bằng 2" khớp vì "lớn hơn" không đứng ngay trước số.
+    threshold = extract_threshold(question, "reported_roas")
+    assert (threshold.operator, threshold.value) == (operator, Decimal("2"))
+
+
 def test_inclusive_hint_needs_cung_or_ke_ca():
     assert inclusive_operator_hint("dưới 2, bằng 2 cũng xuất hiện")
     assert inclusive_operator_hint("đổi ngưỡng bằng 2") is None
