@@ -522,10 +522,10 @@ CheckResult = Literal["pass", "fail"]
 
 
 class ClarificationAnswer(BaseModel):
-    """Nhận body của `POST /tickets/{id}/clarification` (Manager chọn 1 chip).
+    """Nhận body của `POST /tickets/{id}/clarification`.
 
-    Việc `choice` có thuộc `error.suggestions` lần trước hay không cần state của ticket,
-    nên route/service check (sai → `422`), không check ở đây.
+    `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc
+    danh sách gợi ý. Chặn ở đây: 1–2000 ký tự, có ký tự khác khoảng trắng, không ký tự ẩn / điều khiển.
     """
 
     model_config = ConfigDict(extra="forbid")

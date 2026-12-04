@@ -368,11 +368,12 @@ async def get_ticket(ticket_id: str, user: AnyUser, service: Service) -> TicketV
 async def clarify_ticket(
     ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service
 ) -> TicketView | JSONResponse:
-    """Manager chọn 1 gợi ý khi ticket `needs_clarification` → Planner chạy lại (đồng bộ).
+    """Manager trả lời khi ticket `needs_clarification` (chọn chip hoặc tự gõ) → Planner chạy lại (đồng bộ).
 
     Returns:
         `TicketView` sau khi chạy lại Planner; `404` (không phải ticket của mình), `409` (ticket
-        không cần làm rõ), `422` (`choice` ngoài `error.suggestions`), `502` / `500` (Planner lỗi).
+        không cần làm rõ), `422` (body sai schema: rỗng, > 2000 ký tự, ký tự ẩn; hoặc câu ghép
+        quá dài), `502` / `500` (Planner lỗi).
     """
     try:
         return service.view(await service.clarify(ticket_id, answer, user), user)
