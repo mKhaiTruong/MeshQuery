@@ -102,7 +102,9 @@ async def run_case(
         },
         error=result.error.model_dump(mode="json", exclude_none=True) if result.error is not None else None,
     )
-    return report, int(result.status not in {PlannerStatus.READY, PlannerStatus.NEEDS_CLARIFICATION, PlannerStatus.UNSUPPORTED})
+    if run is not None and run.analysis.status != PlannerStatus.READY:
+        return report, 0
+    return report, int(result.status != PlannerStatus.READY or result.plan is None)
 
 
 class FailingEvalRetriever:

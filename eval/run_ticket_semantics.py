@@ -261,15 +261,18 @@ async def run_suite(cases: list[dict], mode: str, *, runtime_reference: dict | N
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("mock", "live"), default="live", help="live follows runtime and may incur charges")
-    parser.add_argument("--split", choices=(*SPLITS, "all"), default="all")
+    parser.add_argument("--mode", choices=("mock", "live"), default="mock", help="live follows runtime and may incur charges")
+    parser.add_argument("--split", choices=(*SPLITS, "all"), help="Defaults to all in mock mode; required in live mode")
     parser.add_argument("--dataset", type=Path, default=DATASET)
     parser.add_argument("--output", type=Path, help="Write UTF-8 JSON results to this path")
     parser.add_argument("--runtime-snapshot", type=Path, help="Fail before requests if this runtime snapshot differs")
     args = parser.parse_args()
+    if args.mode == "live" and args.split is None:
+        parser.error("--mode live requires an explicit --split")
     if args.mode == "live" and get_settings().planner_llm == "openai" and not get_settings().openai_api_key:
         parser.error("Live mode requires OPENAI_API_KEY")
-    cases = [case for case in load_cases(args.dataset) if args.split in ("all", case["split"])]
+    split = args.split or "all"
+    cases = [case for case in load_cases(args.dataset) if split in ("all", case["split"])]
     if not cases:
         parser.error("Dataset has no cases for the requested split")
     reference = json.loads(args.runtime_snapshot.read_text(encoding="utf-8")) if args.runtime_snapshot else None
