@@ -1,6 +1,6 @@
 # Architecture Diagram — DATA-08
 
-> Luồng UC03 và cấu hình deploy cập nhật ngày 28/11/2026. Các mốc MVP và đề xuất nâng cao theo kế hoạch v2.2. [API contract](api_contract.md)
+> Cập nhật Gate 3 ngày 04/12/2026, đối chiếu code `develop@2295b51`. Mục 10 mô tả runtime hiện có; phần Production ghi riêng bản A xác nhận đang deploy. Các mốc MVP và thiết kế nâng cao dưới đây là kế hoạch v2.2, không phải bảng trạng thái nghiệm thu. [API contract](api_contract.md)
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
@@ -8,8 +8,8 @@
 `Executor → DomainResult[] → ReconciliationEngine (DuckDB) → EvidenceBundle → Writer → Number Check → DraftReport`.
 Engine tính 2 ROAS, median/cờ và comparisons theo contract; Linear vẫn nằm trong SQL Sales.
 Number Check đối chiếu lời Writer với evidence bằng code: khớp → `pass`; sai → `fail` và `summary_text=null`.
-Plan đơn domain qua `RawReportBuilder` vẫn `skipped`. Chi tiết: [reconciliation.md](reconciliation.md).
-Các sơ đồ dưới đây mô tả target; không phải mọi thành phần đều đã triển khai.
+INT-02 (`query_metric`, `rank_metric`, `filter_metric`, `trend_analysis`) đi nhánh render bằng code riêng, Number Check `pass` theo cách dựng báo cáo. Fallback đơn domain qua `RawReportBuilder` (ví dụ `compare_period`) vẫn `skipped`; không áp trạng thái này cho mọi plan đơn domain. Chi tiết: [reconciliation.md](reconciliation.md), [trạng thái runtime](#10-trạng-thái-runtime-đối-chiếu-ngày-04122026).
+Các sơ đồ thiết kế v2.2 và phần nâng cao mô tả target; không phải mọi thành phần đều đã triển khai. Luồng ticket hiện được điều phối bởi `TicketService`; graph LangGraph của API agent là luồng riêng. Xem mục 10 để phân biệt code hiện có với target.
 
 **Hướng tiếp cận (đổi hướng 19/11):** Manager gửi **ticket** hỏi về hiệu quả quảng cáo (**Reported ROAS** do nền tảng ads tự báo vs **Reconciled ROAS** đối soát với doanh thu Sales) trên 2 domain
 **Marketing** (chi phí quảng cáo) và **Sales** (doanh thu), cả 2 đều **Postgres**, mỗi domain là một data product có owner riêng.
@@ -301,7 +301,7 @@ graph LR
         dBE["backend (FastAPI)"]
         dMK[("postgres<br/>Marketing")]
         dSL[("postgres<br/>Sales")]
-        dTK[("postgres<br/>Tickets")]
+        dTK[("postgres<br/>Tickets + llm_daily_usage")]
         dFE --> dBE --> dMK
         dBE --> dSL
         dBE --> dTK
@@ -312,19 +312,24 @@ graph LR
         rBE["backend (FastAPI)"]
         rMK[("postgres<br/>Marketing")]
         rSL[("postgres<br/>Sales")]
-        rTK[("postgres<br/>Tickets")]
+        rTK[("postgres<br/>Tickets + llm_daily_usage")]
         rFE -->|mạng nội bộ| rBE
         rBE --> rMK
         rBE --> rSL
         rBE -->|TICKET_DB_URL| rTK
     end
 
-    rBE --> LLM["LLM API"]
+    dBE --> Budget["LLM service<br/>trần lượt/ngày + max_tokens"]
+    rBE --> Budget
+    Budget --> LLM["LLM API"]
 ```
 
 - Bản Railway có web công khai, backend gọi qua mạng nội bộ và ba PostgreSQL cho Marketing, Sales và Tickets. [Live URL](https://web-production-242c229d.up.railway.app)
 - PR #42 lưu ticket dạng JSONB qua `PostgresTicketRepository` khi có `TICKET_DB_URL`. A đã bật cấu hình này trên Railway và xác nhận ticket còn sau khi redeploy ngày 27/11. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)
 - Docker Compose trên `develop` có service `tickets_db` riêng cho local. Khi chạy backend với `TICKET_DB_URL` để trống, ứng dụng lưu ticket trong bộ nhớ của tiến trình.
+- Khi có `TICKET_DB_URL`, `llm_daily_usage` dùng cùng PostgreSQL với ticket để lưu bộ đếm LLM qua restart và giữa các instance (PR #61). Mặc định `LLM_DAILY_CAP=150`, `LLM_MAX_TOKENS=1024`; hết trần lượt gọi trả `429 rate_limited` trước provider. Đây là trần số lượt gọi, không phải ngân sách tiền cho cả LLM và embedding.
+- **Bản production gần nhất A xác nhận trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83): `30b5947`.** Code đang đối chiếu trong tài liệu là `2295b51`; không suy ra production đã có #79/#85/#86 chỉ từ việc chúng được merge. Xem [Production ở mục 10](#production-trên-railway) để biết phạm vi kiểm chứng.
+- Seed T8–11 từ #80 tự chạy khi khởi tạo DB mới, nhưng cập nhật image backend không tự nạp vào DB đã có volume. [Hướng dẫn seed/coverage](data_seed_coverage.md) và [bằng chứng local](../eval/evidences/issue76_seed_coverage/README.md) là phần bàn giao cho A; cần xác nhận riêng dữ liệu đã nạp trên production.
 
 ---
 
@@ -334,16 +339,16 @@ graph LR
 |-----------|-----------|---------|-----|
 | Frontend | Next.js | Manager: gửi ticket, trả lời clarification, đọc report · Analyst: hàng đợi, Gate 1, Gate 2 | Cơ bản |
 | Backend | FastAPI | API `/tickets*`, auth mock, RBAC ở Gate 1; trần `LLM_DAILY_CAP` (mặc định 150 lượt / ngày, hết → `429`), có `TICKET_DB_URL` thì đếm bền ở bảng Postgres `llm_daily_usage` (PR #61) | Cơ bản |
-| Agent orchestration | LangGraph | UC03: Retrieval → Planner → Validator → (Gate 1) → Executor → Aggregator → Writer → (Gate 2). INT-02 (`query_metric` / `rank_metric` / `filter_metric` / `trend_analysis`): Executor → bảng metric (code) → summary render tất định, không qua Writer → (Gate 2) | Cơ bản |
+| Điều phối ticket | `TicketService` | Planner → Validator → Gate 1 → Executor → `ReportBuilderAdapter` → Gate 2; nhánh UC03 và INT-02 ở mục 10. Graph LangGraph của API agent là luồng riêng. | Cơ bản |
 | Ngân hàng SQL + Selector | Manifest + Selector (demo, B03: rule / LLM / NumPy cosine, B chọn; embedding tùy chọn) · Chroma (target) | Chọn SQL mẫu đã duyệt theo `template_id` | Cơ bản |
 | Planner | LLM + code | Phân 4 nhánh, điền tham số, tạo biến thể khi cần | Cơ bản |
 | Semantic layer | YAML theo domain | Nguồn chuẩn định nghĩa metric + policy | Cơ bản |
 | Connectors | Postgres (Marketing), Postgres (Sales) | Chạy SQL read-only từng nguồn | Cơ bản |
-| Validator | sqlglot + `EXPLAIN` | Kiểm tra cú pháp + cost trước Gate 1 | Cơ bản |
+| Validator | `DevQueryValidator` trong runtime mặc định | Guard SELECT-only, estimate tổng hợp bằng 0; AST + `EXPLAIN` thật là target, không phải năng lực production đã xác nhận | Demo / target |
 | RBAC | Python (code) | Check theo `X-User` ở `GET /plan`, `/plan/decision`, `/report/decision` | Cơ bản |
 | Grain check | Python + DuckDB (code) | Kết quả từng domain đúng grain `period × campaign_id` | Cơ bản |
 | Aggregator | DuckDB in-memory | Left join, `COALESCE`, `reported_roas` / `reconciled_roas`, `flag_roas_gap`, `compare_period` | Cơ bản |
-| Writer + Number check | LLM + Python (code) | Viết `summary_text`, đối chiếu mọi con số | Cơ bản |
+| Báo cáo + Number Check | Template Python + grounding UC03; render tất định INT-02 | UC03 kiểm lời với evidence, sai → `fail`/`summary_text=null`. INT-02 lấy số trực tiếp từ bảng, kiểm `edited_summary` bằng đúng bản render. LLM tham gia phân loại yêu cầu sửa lời UC03. | Cơ bản |
 | Ticket store | `PostgresTicketRepository` qua `TICKET_DB_URL` (PR #42) | Lưu ticket và trạng thái để đọc lại sau khi backend khởi động lại | Cơ bản |
 | Cache | In-memory (MVP) | Giảm số query & chi phí LLM | Nâng cao |
 | Data quality / drift | Kiểm định thống kê + sqlglot lineage | Phát hiện drift, giải thích biến động ROAS | Nâng cao |
@@ -388,40 +393,87 @@ graph LR
 | N | Quy trình đưa mẫu vào ngân hàng SQL | Chưa chốt: ai duyệt mẫu mới (Analyst hay Domain Owner), biến thể được duyệt nhiều lần có thành mẫu mới không. |
 | O | Gate 2 có check RBAC không | ✅ **Đã chốt 19/11:** có, check ở `/report/decision` (contract mục 1 #15). Lý do: `DraftReport` chứa số liệu mọi domain trong plan; không check thì Analyst thiếu quyền vẫn duyệt được. |
 | P | Mốc cho phần v2.2 chưa nêu | Writer + Number Check ở MVP3 (B10, B11). Planner trả `needs_clarification` và `unsupported` từ MVP1 (B01). Luồng Manager trả lời clarification ở MVP2 (A05, D07). Cấu hình deploy thực tế ở mục 6. "SQL Guard" trong v2.2 là Validator ở mục 2. |
-| Q | INT-02: 4 intent metric | ✅ **Đã chốt 30/11 (PR #62–#66):** `query_metric`, `rank_metric`, `filter_metric`, `trend_analysis` tính bảng bằng code, render summary tất định, Gate 2 chỉ nhận `edited_summary` đúng bản render (mục 2). **Còn chờ B:** làm tròn ROAS; chặn Gate 2 Revise cho intent metric. Chi tiết: [api_contract.md dòng 253–260](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/2e72a5f6d0457d2b9e45dd0c96c689bd2c445601/docs/api_contract.md?plain=1#L253-L260). |
+| Q | INT-02: 4 intent metric | ✅ **Đã tích hợp (PR #62–#66):** tính bảng bằng code, render summary tất định, Gate 2 chỉ nhận `edited_summary` đúng bản render. ROAS hiện làm tròn half-up 2 chữ số trong code. Từ #81, Revise không tái tạo được báo cáo metric trả `409` hướng dẫn Reject, không yêu cầu sửa vào ô lời bị khóa. [API contract](api_contract.md), [runtime mục 10](#10-trạng-thái-runtime-đối-chiếu-ngày-04122026). |
 | — | Giá trị k (retry biến thể), ngưỡng `EXPLAIN`, TTL cache | Chưa có số, chốt khi implement. |
 
 ---
 
-## 10. Trạng thái triển khai được kiểm chứng ngày 26/11/2026
+## 10. Trạng thái runtime đối chiếu ngày 04/12/2026
 
-Sơ đồ và bảng dưới đây ghi lại luồng UC03 đã được kiểm chứng trên `develop` tại commit `bb7476b` ngày 26/11. Number Check (PR #41) được merge sau mốc kiểm tra này.
+Phần này thay snapshot UC03 ngày 26/11 bằng đối chiếu code đã merge trên
+`develop@2295b51` (04/12). Đây là mô tả runtime và bằng chứng được dẫn bên dưới,
+không phải tuyên bố đã kiểm thử E2E mọi chức năng trên production. Luồng ticket
+được điều phối bởi `TicketService`; không đi qua graph LangGraph của API agent riêng.
 
 ```mermaid
-flowchart LR
-    Manager --> API[FastAPI Ticket API]
-    API --> Planner[Planner OpenAI + Selector]
-    Planner --> Gate1[Gate 1: Analyst duyệt plan]
-    Gate1 --> SQL[Executor: SQL mẫu chỉ đọc]
-    SQL --> MK[(Marketing PostgreSQL)]
-    SQL --> SL[(Sales PostgreSQL)]
-    MK --> R[Reconciliation DuckDB]
-    SL --> R
-    R --> Writer[Writer template + grounding]
-    Writer --> Gate2[Gate 2: Analyst duyệt draft]
-    Gate2 --> Published[PublishedReport cho Manager]
+flowchart TD
+    Manager["Manager qua Next.js"] --> API["FastAPI / TicketService"]
+    API --> Planner["Planner: intent, metric, kỳ, bộ lọc"]
+    KB["RAG tài liệu nghiệp vụ<br/>PLANNER_RAG_ENABLED"] -.-> Planner
+    EX["RAG few-shot top-4<br/>PLANNER_RAG_EXAMPLES"] -.-> Planner
+    Planner --> Selector["Selector: SQL mẫu từ manifest<br/>bind tham số + SELECT-only validator"]
+    Selector --> Gate1["Gate 1: Analyst duyệt plan và SQL"]
+    Gate1 --> SQL["Executor + reader connectors"]
+    SQL --> MK[("Marketing PostgreSQL")]
+    SQL --> SL[("Sales PostgreSQL")]
+    MK --> Results["DomainResult[]"]
+    SL --> Results
+    Results --> Adapter["ReportBuilderAdapter"]
+    Adapter -->|"UC03"| R["ReconciliationEngine / DuckDB<br/>join period x campaign_id, ROAS, cờ"]
+    R --> UC["Template UC03 + grounding<br/>Number Check pass/fail"]
+    Adapter -->|"4 intent INT-02"| MT["Metric / trend table bằng code<br/>summary tất định, number = pass"]
+    Adapter -->|"compare_period / plan khác"| FB["Fallback report builder<br/>không mặc định coi là summary INT-02"]
+    UC --> Gate2["Gate 2: Analyst duyệt báo cáo"]
+    MT --> Gate2
+    FB --> Gate2
+    Gate2 --> Published["PublishedReport cho Manager"]
+    API --> Store[("PostgreSQL Tickets<br/>ticket + llm_daily_usage khi có TICKET_DB_URL")]
 ```
 
-| Thành phần | Trạng thái trên commit này | Bằng chứng |
+### Các thành phần đã có trong code
+
+| Thành phần | Trạng thái trên `2295b51` | Nguồn đối chiếu |
 |---|---|---|
-| Hai data product | Marketing và Sales là hai PostgreSQL có reader riêng; semantic contract và lineage ở [`catalog`](../catalog/marketing_contract.md), [`data lineage`](data_lineage_contract.md). | [`golden SQL local`](../eval/evidences/gate3_c_local/README.md): ba case PASS trên DB seed. |
-| Planner và SQL mẫu | Planner thật phân tích ticket, Selector chọn mẫu trong manifest. `exclude_channels` đã có trong SQL/contract sau PR #40; Planner hiểu câu N5 đầy đủ còn cần kiểm E2E riêng. | `src/agents/planner.py`, `src/agents/template_selector.py`, `catalog/template_manifest.yaml`. |
-| Duyệt và phân quyền | Gate 1 trước query, Gate 2 trước publish; RBAC dựa trên `X-User` demo. | `tests/test_api/test_ticket_gates.py`, [`Guardrails & Safety`](guardrails_safety_report.md). |
-| Đối soát và báo cáo | `ReconciliationEngine` ghép theo `period × campaign_id`, tính ROAS và cờ. Writer template sinh lời, grounding đối chiếu lời với evidence. | `src/services/reconciliation.py`, `src/services/report_generator.py`. Trên `develop`, Number Check UC03 trả `pass` hoặc `fail` từ PR #41. |
-| Performance | Mười lượt pipeline local với OpenAI và hai DB seed đã đo. | [`Cost & Performance local`](../eval/evidences/gate3_c_local/README.md). |
+| Nguồn dữ liệu | Marketing và Sales là hai PostgreSQL, mỗi nguồn có reader; ghép sau aggregate theo `period × campaign_id`. | [Marketing contract](../catalog/marketing_contract.md), [Sales contract](../catalog/sales_contract.md), [lineage](data_lineage_contract.md). |
+| Planner / SQL mẫu | Các intent UC03, compare_period và 4 intent INT-02 đều đã có runtime. Selector lấy template trong manifest, bind kỳ/kênh; `exclude_channels` ở Marketing, Sales đối soát qua phép join. | [Capability registry](../src/agents/capability_registry.py), [Planner](../src/agents/planner.py), [Selector](../src/agents/template_selector.py), [manifest](../catalog/template_manifest.yaml). |
+| RAG tài liệu nghiệp vụ (#72) | `PLANNER_RAG_ENABLED=1` bổ sung tài liệu `approved` trong `catalog/knowledge/`, lọc theo role và `knowledge_domains`; timeout 0.5 s hoặc thiếu scope thì fallback. Quyền đọc tài liệu không cấp quyền query DB. | [Planner context](../src/agents/agentic_rag/planner_context.py), [Knowledge Base](../src/agents/agentic_rag/knowledge_base.py). |
+| RAG few-shot (#73/#74) | `PLANNER_RAG_EXAMPLES=1` lấy top-4 ví dụ từ bank riêng bằng embedding, nối vào system prompt. Hai cờ RAG độc lập và mặc định tắt. Search quá 1.5 s dùng prompt gốc, giữ search nền để làm ấm cache. | [Example retriever](../src/agents/example_retriever.py), [Planner](../src/agents/planner.py). |
+| Hai Gate / RBAC | Gate 1 duyệt trước query, Gate 2 trước publish; quyền dựa trên `X-User` demo. Backend kiểm lại quyền theo domain của plan. Auth header là cơ chế demo, không phải hệ thống đăng nhập production đầy đủ. | [TicketService](../src/services/ticket_service.py), [gate tests](../tests/test_api/test_ticket_gates.py), [Guardrails & Safety](guardrails_safety_report.md). |
+| UC03 / Number Check | Engine tính ROAS/cờ bằng code. `build_draft` render template UC03, kiểm grounding độc lập; khớp → `pass`, sai → `fail` và `summary_text=null`. Không mô tả đây là LLM tự tính số hay tự viết toàn bộ draft. | [Reconciliation](../src/services/reconciliation.py), [report generator](../src/services/report_generator.py), [grounding](../src/services/report_grounding.py). |
+| INT-02 (#62–#66) | Nhánh cuối `query_metric` / `rank_metric` / `filter_metric` dựng `metric_table`; `trend_analysis` dựng `trend_table`. Summary render bằng code từ bảng, không qua Writer LLM; Number Check `pass` theo cách dựng. Gate 2 chỉ nhận lời sửa khớp đúng bản render. | [Adapter](../src/services/report_builder_adapter.py), [metric evidence](../src/services/metric_evidence.py), [API contract](api_contract.md). |
+| Ticket / trần LLM (#42/#61) | Khi có `TICKET_DB_URL`, ticket và bộ đếm lượt LLM được lưu PostgreSQL. Mặc định 150 lượt/ngày dùng chung user, output tối đa 1024 token/lượt; vượt trần lượt gọi → `429`, không gọi provider. | [App startup](../src/main.py), [LLM budget](../src/services/llm.py), [Postgres stores](../src/services/ticket_repository.py). |
+| Seed T8–11 / coverage (#80) | Code đã có file seed bổ sung, loader chạy lại không nhân dữ liệu, truy vấn coverage theo tháng. Bằng chứng local: 3 golden tháng 10 cũ + 6 case mới PASS; coverage theo `spend_date` và completed `order_date` có attribution. | [Seed/coverage handoff](data_seed_coverage.md), [bằng chứng local](../eval/evidences/issue76_seed_coverage/README.md), [coverage script](../scripts/report_data_coverage.py). |
+| Phần đã merge sau bản live A nêu | #79 thêm semantic verifier độc lập cho `query_metric`; #85/#86 cập nhật Gate 1 Revise và chuẩn hóa tham số/cách nói. Có trong code đang đối chiếu, chưa suy ra đã deploy. | [Planner](../src/agents/planner.py), [plan revision](../src/agents/plan_revision.py). |
+
+### Giới hạn cần giữ rõ khi nghiệm thu
+
+- SQL Guard mặc định vẫn là `DevQueryValidator`: SELECT-only, estimate bằng 0.
+  AST/`EXPLAIN` thật, Chroma, Trino/BigQuery, cache query, drift và UI Domain Owner
+  trong các sơ đồ target không được coi là đã triển khai chỉ vì xuất hiện trong thiết kế.
+- `compare_period` đã dựng được plan, nhưng đi fallback của adapter; không gán
+  chung cam kết summary/Number Check của INT-02 cho mọi plan so sánh kỳ.
+- Coverage là tháng có dòng quan sát, không xác nhận đã nạp đủ mọi ngày/campaign.
+  C đã bàn giao query; cảnh báo coverage trong API/UI của A/D là việc tiếp theo.
+- Số đo 10 lượt trong [Cost & Performance local](../eval/evidences/gate3_c_local/README.md)
+  là bằng chứng pipeline local ngày 26/11, không phải benchmark production của
+  phiên bản mới có RAG/verifier. Cần đo lại cùng workload trên bản live được chốt.
+- PR #87 bàn giao held-out AR11 còn đang review ở thời điểm đối chiếu; không mô
+  tả AR11 đã merge hoặc đã có accuracy live. Không đưa câu held-out vào RAG/prompt.
 
 ### Production trên Railway
 
-Nhóm đã đưa MeshQuery AI lên Railway. Ngày 28/11, endpoint kiểm tra trả `status=ok` và `env=production`. [Live URL](https://web-production-242c229d.up.railway.app) · [Health check](https://web-production-242c229d.up.railway.app/api/health)
+[Live URL](https://web-production-242c229d.up.railway.app) ·
+[Health check](https://web-production-242c229d.up.railway.app/api/health).
 
-Worklog ghi lần deploy ngày 27/11 dùng commit `9d5ecc4` và đã kiểm tra ticket còn sau khi redeploy. Commit đó đã có `exclude_channels` ở SQL và đối soát từ PR #40. Planner/Revise (PR #46) và hiển thị bộ lọc ở Gate 1 (PR #45) được merge vào `develop` sau commit này. A xác nhận commit đang chạy trước khi C kiểm thử luồng N5 và đo hiệu năng production. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)
+| Thông tin | Bằng chứng và giới hạn |
+|---|---|
+| Bản deploy A xác nhận | [Issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83) ghi live `30b5947`. Đây là xác nhận của A, không phải suy từ HEAD của `develop`. |
+| Phạm vi code của bản đó | `30b5947` đã chứa 4 intent INT-02, RAG 2 tầng, lưu ticket/trần LLM bền và các file seed T8–11 (#80). Việc có file seed không tự chứng minh DB production đã được nạp. |
+| Cờ RAG trên live | [Worklog 02/12](../WORKLOG.md#2026-12-02) ghi A đã bật `PLANNER_RAG_ENABLED` và `PLANNER_RAG_EXAMPLES` trên Railway. Đây là cấu hình vận hành được ghi nhận; mặc định trong repo vẫn tắt. |
+| Kiểm tra dịch vụ ngày 04/12 | C gọi `/api/health`, nhận `status=ok`, `env=production`. Payload không có mã commit, nên health không xác minh độc lập live đang chạy SHA nào hoặc cờ RAG hiện tại. |
+| Lưu ticket | PostgreSQL qua `TICKET_DB_URL`; A đã ghi nhận ticket còn sau restart ở [worklog 27/11](../WORKLOG.md#2026-11-27). |
+| Chưa có bằng chứng production trong hồ sơ C | Nạp bộ seed mới, chạy lại golden/coverage và benchmark 3–5 ticket trên live. Bằng chứng local #80 không thay cho các bước này. |
+
+Khi A xác nhận hoặc redeploy phiên bản mới hơn, cập nhật SHA cùng nguồn xác nhận,
+rồi kiểm tra seed/coverage và đo lại hiệu năng trên đúng bản đó. Không ghi rằng
+#79/#85/#86 hoặc PR chưa merge đã chạy live chỉ dựa vào trạng thái code trên GitHub.
