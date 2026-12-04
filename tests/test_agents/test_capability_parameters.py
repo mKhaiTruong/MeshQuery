@@ -12,6 +12,8 @@ from src.agents.capability_parameters import (
     ThresholdParameters,
     extract_ranking,
     extract_threshold,
+    inclusive_operator_hint,
+    normalize_money,
     trend_windows,
 )
 
@@ -258,3 +260,53 @@ def test_trend_windows_rolls_over_december():
 def test_trend_windows_rejects_short_or_misaligned_ranges(start, end, grain):
     # Ranges that are too short or do not align to complete buckets return no windows.
     assert trend_windows(start, end, grain, minimum=3, maximum=12) == []
+
+
+# --------------------------------------------------------------------------- spoken VND + inclusive operators
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Trên 1 tỷ 2", "trên 1.2 tỷ"),
+        ("trên 1 tỷ rưỡi", "trên 1.5 tỷ"),
+        ("dưới 90 củ", "dưới 90 triệu"),
+        ("dưới 450tr", "dưới 450 triệu"),
+        ("trên 1 tỷ 200 triệu", "trên 1 tỷ 200 triệu"),  # có đơn vị sau → không gộp thành 1.200 tỷ
+    ],
+)
+def test_normalize_money_rewrites_spoken_amounts(text, expected):
+    assert normalize_money(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [
+        ("chi tiêu trên 1 tỷ 2", Decimal("1200000000")),
+        ("chi tiêu trên 1 tỷ rưỡi", Decimal("1500000000")),
+        ("chi tiêu trên 90 củ", Decimal("90000000")),
+        ("chi tiêu trên 450tr", Decimal("450000000")),
+    ],
+)
+def test_extract_threshold_reads_spoken_vnd(question, value):
+    assert extract_threshold(question, "ad_spend") == ThresholdParameters(operator="gt", value=value, unit="VND")
+
+
+@pytest.mark.parametrize(
+    ("question", "operator"),
+    [
+        ("chi tiêu tối đa 300 triệu", "lte"),
+        ("chi tiêu không quá 300 triệu", "lte"),
+        ("chi tiêu tối thiểu 300 triệu", "gte"),
+        ("chi tiêu dưới 300 triệu, bằng 300 triệu cũng lấy", "lte"),
+        ("chi tiêu trên 300 triệu kể cả bằng", "gte"),
+        ("chi tiêu trên 300 triệu", "gt"),  # không có cụm bao gồm → giữ toán tử nghiêm
+    ],
+)
+def test_extract_threshold_operator_vocabulary(question, operator):
+    assert extract_threshold(question, "ad_spend").operator == operator
+
+
+def test_inclusive_hint_needs_cung_or_ke_ca():
+    assert inclusive_operator_hint("dưới 2, bằng 2 cũng xuất hiện")
+    assert inclusive_operator_hint("đổi ngưỡng bằng 2") is None

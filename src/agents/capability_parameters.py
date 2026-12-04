@@ -47,11 +47,70 @@ _NEGATION_BEFORE = re.compile(r"\bkhông\s*$")
 # count as an operator when followed by a money unit.
 _BARE_OPERATORS = frozenset({"hơn", "vượt"})
 _MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
+# Văn nói về tiền, viết lại thành dạng _THRESHOLD đọc được (chạy trên chuỗi đã _normalize).
+_SPOKEN_MONEY = (
+    # "1 tỷ rưỡi" → "1.5 tỷ"
+    (re.compile(r"(?<![\w.,])(\d{1,15})\s*(tỷ|triệu)\s+rưỡi(?!\w)"), r"\1.5 \2"),
+    # "1 tỷ 2" → "1.2 tỷ" (chữ số lẻ ngay sau đơn vị, không kèm đơn vị khác)
+    (
+        re.compile(
+            r"(?<![\w.,])(\d{1,15})\s*(tỷ|triệu)\s+(\d{1,3})"
+            r"(?![\w%/:-]|[.,]\d|\s*(?:triệu|tỷ|nghìn|ngàn|k|tr|củ|vnd|đồng)(?!\w))"
+        ),
+        r"\1.\3 \2",
+    ),
+    # "90 củ" / "450tr" → "90 triệu" / "450 triệu"
+    (re.compile(r"(?<![\w.,])(\d{1,15}(?:[.,]\d{1,6})?)\s*(?:củ|tr)(?!\w)"), r"\1 triệu"),
+)
+# "dưới 2, bằng 2 cũng lấy" / "kể cả bằng": toán tử nghiêm thành toán tử bao gồm.
+_INCLUSIVE_HINT = re.compile(
+    # Dấu câu chỉ chặn khi là ranh giới câu (theo sau là khoảng trắng / hết chuỗi), không chặn "1.8".
+    r"\bbằng\b(?:(?![.;!?](?:\s|$)).){0,40}?\bcũng\s+(?:(?:phải|được|vẫn)\s+)?(?:lấy|xuất\s+hiện|tính)\b|\bkể\s+cả\s+bằng\b"
+)
+_INCLUSIVE_OF = {"lt": "lte", "gt": "gte"}
 
 
 def _normalize(question: str) -> str:
     """Return the question in NFC, casefolded, with single spaces."""
     return " ".join(unicodedata.normalize("NFC", question).casefold().split())
+
+
+def normalize_money(text: str) -> str:
+    """Rewrite spoken VND amounts into the "<number> <unit>" form ``extract_threshold`` reads.
+
+    Handles "1 tỷ 2" (1.2 tỷ), "1 tỷ rưỡi" (1.5 tỷ), "90 củ" (90 triệu) and "450tr"
+    (450 triệu). Other text is returned normalized (NFC, casefolded, single spaces).
+
+    Args:
+        text: Raw feedback or question text.
+
+    Returns:
+        The normalized text with spoken amounts rewritten, e.g. "trên 1.2 tỷ" for "Trên 1 tỷ 2".
+    """
+    text = _normalize(text)
+    for pattern, replacement in _SPOKEN_MONEY:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def scaled_value(number: str, unit: str | None) -> Decimal:
+    """Return ``number`` times its unit ("1.2", "tỷ" → 1200000000), without a trailing ".0".
+
+    Args:
+        number: Digits with an optional "." / "," decimal part.
+        unit: A ``_MONEY_UNITS`` key, "lần", or None (multiplier 1).
+    """
+    value = Decimal(number.replace(",", ".")) * _MONEY_UNITS.get(unit, 1)
+    return value.quantize(Decimal(1)) if value == value.to_integral_value() else value
+
+
+def inclusive_operator_hint(text: str) -> re.Match[str] | None:
+    """Return the phrase saying the boundary value is included, if any.
+
+    "bằng … cũng lấy / xuất hiện / tính" and "kể cả bằng" turn a strict operator into
+    an inclusive one (lt → lte, gt → gte). ``text`` must already be normalized.
+    """
+    return _INCLUSIVE_HINT.search(text)
 
 
 class RankingParameters(BaseModel):
@@ -110,7 +169,11 @@ def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
     Raises:
         KeyError: If ``metric`` is not in METRIC_REGISTRY.
     """
-    question = _normalize(question)
+    question = normalize_money(question)
+    inclusive = inclusive_operator_hint(question)
+    if inclusive:
+        # Bỏ cụm "bằng … cũng lấy" để chữ "bằng" trong đó không bị đọc thành toán tử eq thứ hai.
+        question = question[:inclusive.start()] + " " + question[inclusive.end():]
     matches = [
         match for match in _THRESHOLD.finditer(question)
         if match["operator"] not in _BARE_OPERATORS or match["unit"] in _MONEY_UNITS
@@ -124,8 +187,11 @@ def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
     ratio = bool(METRIC_REGISTRY[metric].inputs)
     if (ratio and unit not in {None, "lần"}) or (not ratio and unit not in _MONEY_UNITS):
         return None
+    operator = _OPERATORS[operator]
+    if inclusive:
+        operator = _INCLUSIVE_OF.get(operator, operator)
     return ThresholdParameters(
-        operator=_OPERATORS[operator], value=Decimal(number.replace(",", ".")) * _MONEY_UNITS.get(unit, 1),
+        operator=operator, value=scaled_value(number, unit),
         unit="ratio" if ratio else "VND",
     )
 

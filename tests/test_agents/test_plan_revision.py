@@ -11,6 +11,7 @@ from src.agents.capability_parameters import RankingParameters, ThresholdParamet
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
 from src.agents.plan_revision import (
+    _apply_changes,
     _baseline_analysis,
     _exclusion_fast_path,
     _low_ratio_fast_path,
@@ -623,8 +624,8 @@ async def test_capability_change_on_wrong_intent_is_unsupported(guard, intent, c
         (PlannerIntent.RANK_METRIC, "Xem mấy chiến dịch chi cao nhất", {"ranking": {"direction": "asc"}}),
         # "top" không phải từ hướng.
         (PlannerIntent.RANK_METRIC, "Lấy bottom 5 chiến dịch", {"ranking": {"limit": "5", "direction": "asc"}}),
-        # LLM trả gt nhưng góp ý nói "dưới".
-        (PlannerIntent.FILTER_METRIC, "Lấy dưới 450tr", {"threshold": {"operator": "gt", "value": "450tr"}}),
+        # LLM trả gt nhưng góp ý nói "dưới" ("mấy cái" là chữ thừa → không đi đường tắt).
+        (PlannerIntent.FILTER_METRIC, "Lấy mấy cái dưới 450tr", {"threshold": {"operator": "gt", "value": "450tr"}}),
         # Giá trị không đọc được theo đơn vị VND → hỏi lại.
         (PlannerIntent.FILTER_METRIC, "Hạ mốc xuống 1.8", {"threshold": {"value": "1.8"}}),
     ],
@@ -918,6 +919,179 @@ async def test_signal_guard_passes_when_llm_returns_both_edits(guard):
     assert built.status == PlannerStatus.READY, built.error
     assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
     assert built.plan.operations[-1].args == {"metric": "ad_spend", "limit": 5, "direction": "desc"}
+
+
+# ----- Từ vựng miền dùng chung: guard Revise đọc được văn nói -----
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({"period": "năm 2026", "exclude_channels": {"action": "add", "channels": ["Facebook"]}}, PlannerStatus.READY),
+        # LLM bỏ sót kỳ "cả năm 2026" → guard đọc được kỳ năm → hỏi lại.
+        ({"exclude_channels": {"action": "add", "channels": ["Facebook"]}}, PlannerStatus.NEEDS_CLARIFICATION),
+    ],
+)
+async def test_vocab_whole_year_period(guard, changes, status):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
+    built = await revise(guard, plan, "Xem cả năm 2026, bỏ Facebook", classifier(**changes))
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 1, 1), date(2027, 1, 1))
+        assert len(built.plan.operations[-1].args["periods"]) == 12
+
+
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [("1 tỷ 2", PlannerStatus.READY), ("1 tỷ", PlannerStatus.NEEDS_CLARIFICATION)],  # "1 tỷ" lệch tín hiệu 1.2 tỷ
+)
+async def test_vocab_spoken_vnd_value(guard, value, status):
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC)  # gt 1 triệu VND
+    llm = classifier(threshold={"operator": "gt", "value": value})
+    built = await revise(guard, plan, "Lấy mấy cái trên 1 tỷ 2", llm)
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.operations[-1].args["value"] == "1200000000"
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({"exclude_channels": {"action": "add", "channels": ["fb"]}}, PlannerStatus.READY),
+        ({"channels": ["Facebook"]}, PlannerStatus.NEEDS_CLARIFICATION),  # "bỏ fb" là loại, không phải chỉ lấy
+    ],
+)
+async def test_vocab_channel_alias(guard, changes, status):
+    plan = metric_plan(guard, PlannerIntent.RANK_METRIC)
+    built = await revise(guard, plan, "Bỏ fb khỏi báo cáo nha", classifier(**changes))
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.exclude_channels == ["facebook"]  # alias → tên trong catalog
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [({"compare_period": "tháng 8/2026"}, PlannerStatus.READY), ({"period": "tháng 8/2026"}, PlannerStatus.NEEDS_CLARIFICATION)],
+)
+async def test_vocab_base_role_label(guard, changes, status):
+    plan = initial_plan(guard, comparing=True)
+    built = await revise(guard, plan, "Đổi mốc đối chiếu sang tháng 8/2026", classifier(**changes))
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.compare_start == date(2026, 8, 1)
+
+
+@pytest.mark.parametrize(("value", "status"), [("70%", PlannerStatus.READY), ("0.8", PlannerStatus.NEEDS_CLARIFICATION)])
+async def test_vocab_low_ratio_label(guard, value, status):
+    built = await revise(guard, initial_plan(guard), "Tiêu chí thấp 70% nha", classifier(low_ratio=value))
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.params.low_ratio == 0.7
+
+
+@pytest.mark.parametrize(("operator", "status"), [("lte", PlannerStatus.READY), ("lt", PlannerStatus.NEEDS_CLARIFICATION)])
+async def test_vocab_inclusive_operator(guard, operator, status):
+    plan = metric_plan(guard, PlannerIntent.FILTER_METRIC, "reported_roas", threshold=RATIO_THRESHOLD)
+    llm = classifier(threshold={"operator": operator, "value": "1.8"})
+    built = await revise(guard, plan, "Lấy mấy cái dưới 1.8, bằng 1.8 cũng lấy", llm)
+    assert built.status == status
+    if status == PlannerStatus.READY:
+        assert built.plan.operations[-1].args["operator"] == "lte"
+
+
+# ----- 6 ca văn nói: JSON LLM đúng phải ra READY (hoặc chặn có lý do thiết kế) -----
+
+
+async def test_case1_inclusive_phrase_alone_makes_current_operator_inclusive(guard):
+    plan = metric_plan(
+        guard, PlannerIntent.FILTER_METRIC, "reported_roas",
+        threshold=ThresholdParameters(operator="lt", value=Decimal("3"), unit="ratio"),
+    )
+    llm = classifier(threshold={"operator": "lte", "value": "3"})
+    built = await revise(guard, plan, "ROAS đúng bằng 3 cũng phải xuất hiện trong kết quả nhé", llm)
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == {"metric": "reported_roas", "operator": "lte", "value": "3", "unit": "ratio"}
+
+
+async def test_case2_keep_clause_before_nhung_does_not_hide_new_base(guard):
+    plan = initial_plan(guard, comparing=True)  # kỳ chính T10, gốc T9
+    llm = classifier(compare_period="2026-03")
+    built = await revise(guard, plan, "Giữ tháng đang phân tích nhưng lấy tháng 3 năm 2026 làm mốc đối chiếu", llm)
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.compare_start, built.plan.params.compare_end) == (date(2026, 3, 1), date(2026, 4, 1))
+    assert built.plan.params.period_start == plan.params.period_start
+
+
+async def test_case3_quarter_vs_month_comparison_is_unsupported_by_design(guard):
+    # Revise đọc đúng kỳ chính Q4/2026, nhưng compare_period so 1 bucket với 1 bucket cùng grain (tháng):
+    # quý 3 tháng không phải 1 kỳ tháng → plan builder trả unsupported (grain chỉ có week / month).
+    plan = initial_plan(guard, comparing=True)
+    feedback = "Thay kỳ chính bằng toàn bộ Q4/2026, baseline giữ nguyên"
+    content = json.dumps({"status": "ready", "changes": {"period": "toàn bộ Q4/2026"}})
+    baseline = _baseline_analysis(PlannerIntent.COMPARE_PERIOD, plan.operations[-1].args, plan)
+    analysis = _apply_changes(content, feedback, baseline, comparing=True)
+    assert analysis.status == PlannerStatus.READY
+    assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 10, 1), date(2027, 1, 1))
+    built = await revise(guard, plan, feedback, classifier(period="toàn bộ Q4/2026"))
+    assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
+    assert "kỳ riêng theo grain" in built.error.message
+
+
+async def test_case4_low_ratio_and_spoken_exclusion_together(guard):
+    llm = classifier(low_ratio="40%", exclude_channels={"action": "add", "channels": ["Email"]})
+    built = await revise(
+        guard, initial_plan(guard),
+        "Siết tiêu chí thấp xuống 40%, phần email không cần xét vì team khác đang xử lý rồi", llm,
+    )
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.params.low_ratio == 0.4
+    assert built.plan.params.exclude_channels == ["email"]
+
+
+async def test_case5_trend_whole_year_limited_to_two_channels(guard):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)  # T8–T10
+    llm = classifier(period="2026", channels=["Facebook", "Google"])
+    built = await revise(
+        guard, plan, "Cho mình chuỗi số liệu xuyên suốt năm 2026 nhưng giới hạn ở hai nguồn Facebook và Google", llm,
+    )
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 1, 1), date(2027, 1, 1))
+    assert len(built.plan.operations[-1].args["periods"]) == 12
+    assert built.plan.params.channels == ["facebook", "google"]
+
+
+async def test_case6_unaccented_exclusion_with_alias(guard):
+    plan = metric_plan(guard, PlannerIntent.QUERY_METRIC)
+    llm = classifier(exclude_channels={"action": "add", "channels": ["gg ads"]})
+    built = await revise(guard, plan, "ko tinh gg ads", llm)
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.params.exclude_channels == ["google"]
+
+
+# ----- "năm YYYY" có từ bổ nghĩa: không bao giờ đọc thành cả năm -----
+
+
+@pytest.mark.parametrize(
+    ("feedback", "changes", "window"),
+    [
+        # LLM trả "2026" (cả năm) nhưng code đọc "nửa đầu năm 2026" = T1–T6.
+        ("Xem cả nửa đầu năm 2026 thôi, ko tính google",
+         {"period": "2026", "exclude_channels": {"action": "add", "channels": ["google"]}},
+         (date(2026, 1, 1), date(2026, 7, 1))),
+        ("Nửa cuối năm 2026 nhé", {"period": "2026"}, (date(2026, 7, 1), date(2027, 1, 1))),
+        # "đầu năm 2026" chưa hiểu được → không phải kỳ → hỏi lại.
+        ("Cho mình số đầu năm 2026", {"period": "2026"}, None),
+    ],
+)
+async def test_modified_year_is_never_whole_year_in_revise(guard, feedback, changes, window):
+    plan = metric_plan(guard, PlannerIntent.TREND_ANALYSIS)
+    built = await revise(guard, plan, feedback, classifier(**changes))
+    if window is None:
+        assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+        return
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == window
+    assert len(built.plan.operations[-1].args["periods"]) == 6
 
 
 # ----- ReDoS: chữ đệm của đường tắt phải chạy tuyến tính -----

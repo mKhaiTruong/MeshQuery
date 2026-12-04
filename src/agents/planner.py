@@ -65,12 +65,23 @@ _PERIOD_TOKEN = re.compile(
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
     rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
+    r"|\bq(?P<q_number>[1-4])\s*/\s*(?P<q_year>[0-9]{4})\b"
+    # Nửa năm: "nửa đầu / 6 tháng đầu năm 2026" = T1–T6, "nửa cuối / 6 tháng cuối" = T7–T12.
+    r"|\b(?P<half>nửa\s+(?:đầu|cuối)|(?:6|sáu)\s+tháng\s+(?:đầu|cuối))\s+năm\s+(?P<half_year>[0-9]{4})\b"
+    # Từ bổ nghĩa chưa hiểu trước "năm YYYY" ("đầu năm", "3 tháng năm"…): gom vào token để KHÔNG
+    # bị đọc thành cả năm; token này là kỳ chưa đầy đủ (partial) như "tháng 10" thiếu năm.
+    r"|\b(?P<modified_year>(?:đầu|cuối|giữa|nửa|mấy\s+tháng|vài\s+tháng|[0-9]{1,2}\s+tháng)"
+    r"\s+(?:đầu\s+|cuối\s+)?năm\s+(?P<modified_year_value>[0-9]{4}))\b"
+    # "năm 2026" / "cả năm 2026" không có từ bổ nghĩa = cả năm.
+    r"|\b(?:cả\s+)?năm\s+(?P<whole_year>[0-9]{4})\b"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
     re.IGNORECASE,
 )
 _HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
-_PERIOD_ROLE = r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|chính|mục\s+tiêu)|base|target)"
+_PERIOD_ROLE = (
+    r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|tham\s+chiếu|chính|mục\s+tiêu)|mốc\s+đối\s+chiếu|baseline|base|target)"
+)
 _PERIOD_ROLE_PREFIX = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=)\s*)?(?:từ\s+)?$", re.IGNORECASE)
 _PERIOD_ROLE_SUFFIX = re.compile(rf"^\s+(?:làm|là)\s+{_PERIOD_ROLE}\b", re.IGNORECASE)
 _PERIOD_CLARIFICATION = re.compile(
@@ -81,7 +92,7 @@ _OTHER_CLARIFICATION = re.compile(
     re.IGNORECASE,
 )
 _RATIO_TOKEN = re.compile(
-    r"\b(?:low_ratio|ngưỡng|reconciled\s+roas)"
+    r"\b(?:low[_ ]ratio|ngưỡng|reconciled\s+roas|tiêu\s+chí\s+thấp|t[ỷỉ]\s+lệ\s+thấp)"
     r"\s*(?:thấp\s+hơn|dưới|bằng|là|[:=<])?\s*(\d+(?:[.,]\d+)?)\s*(%)?",
     re.IGNORECASE,
 )
@@ -471,6 +482,8 @@ def _calendar_window(year: int, kind: str, number: int) -> Period:
         if not 1 <= number <= 4:
             raise ValueError("invalid_quarter")
         month, length = (number - 1) * 3 + 1, 3
+    elif kind == "năm":
+        month, length = 1, 12
     else:
         month, length = number, 1
     start = date(year, month, 1)
@@ -527,6 +540,19 @@ def _ticket_periods(
         elif match["english_month"]:
             month = _ENGLISH_MONTHS[match["english_month"].casefold()]
             window = _calendar_window(int(match["english_year"]), "tháng", month)
+            periods.append(window)
+        elif match["q_number"]:
+            window = _calendar_window(int(match["q_year"]), "quý", int(match["q_number"]))
+            periods.append(window)
+        elif match["half"]:
+            year, first_half = int(match["half_year"]), "đầu" in match["half"].casefold()
+            window = (date(year, 1, 1), date(year, 7, 1)) if first_half else (date(year, 7, 1), date(year + 1, 1, 1))
+            periods.append(window)
+        elif match["modified_year"]:
+            partial.append(("năm", int(match["modified_year_value"])))
+            continue
+        elif match["whole_year"]:
+            window = _calendar_window(int(match["whole_year"]), "năm", 1)
             periods.append(window)
         else:
             kind, number = match["kind"].casefold(), int(match["number"])

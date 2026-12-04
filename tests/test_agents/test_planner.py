@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import date
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -10,7 +11,16 @@ from langchain_core.messages import AIMessage
 from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, RetrievalTrace
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
-from src.agents.planner import PlannerError, PlannerTicket, _prompt, _read_channel_scope, analyze_ticket
+from src.agents.planner import (
+    PlannerError,
+    PlannerTicket,
+    _explicit_low_ratio,
+    _prompt,
+    _read_channel_scope,
+    _ticket_periods,
+    analyze_ticket,
+)
+from src.agents.query_registry import canonical_channel
 from src.services.executor import DevQueryValidator
 
 
@@ -1061,3 +1071,83 @@ async def test_both_layers_on_stack_examples_then_context(ticket, ready, monkeyp
     )
     payload = json.loads(client.ainvoke.await_args_list[0].args[0][1].content)
     assert payload["retrieved_business_context"] == [{"document_id": "metric.fake"}]
+
+
+# ----- Từ vựng miền dùng chung: kỳ, nhãn vai trò, low_ratio, alias kênh -----
+
+
+@pytest.mark.parametrize(
+    ("text", "window"),
+    [
+        ("quý 3 năm 2026", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("quý 3/2026", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("Q4/2026", (date(2026, 10, 1), date(2027, 1, 1))),
+        ("năm 2026", (date(2026, 1, 1), date(2027, 1, 1))),
+        ("cả năm 2025", (date(2025, 1, 1), date(2026, 1, 1))),
+    ],
+)
+def test_ticket_periods_reads_quarter_and_year(text, window):
+    windows, partial, _, _ = _ticket_periods(PlannerTicket(question=f"Xem chi phí {text}"), False)
+    assert (windows, partial) == ([window], [])
+
+
+@pytest.mark.parametrize("label", ["mốc đối chiếu", "kỳ tham chiếu", "baseline", "kỳ gốc"])
+def test_comparison_base_role_labels(label):
+    question = f"So sánh kỳ chính 2026-10 với {label} 2026-08"
+    _, _, _, roles = _ticket_periods(PlannerTicket(question=question), True)
+    assert roles == {"target": (date(2026, 10, 1), date(2026, 11, 1)), "base": (date(2026, 8, 1), date(2026, 9, 1))}
+
+
+@pytest.mark.parametrize(
+    "text", ["low ratio 70%", "low_ratio 0.7", "tiêu chí thấp 70%", "tỷ lệ thấp 70%", "ngưỡng 70%"],
+)
+def test_explicit_low_ratio_labels(text):
+    assert _explicit_low_ratio(f"Đổi {text}") == 0.7
+
+
+@pytest.mark.parametrize(
+    ("name", "canonical"),
+    [("gg", "google"), ("GG Ads", "google"), ("Google Ads", "google"), ("fb", "facebook"),
+     ("Meta", "facebook"), ("tt", "tiktok"), ("Zalo", "zalo")],
+)
+def test_canonical_channel_aliases(name, canonical):
+    assert canonical_channel(name) == canonical
+
+
+@pytest.mark.parametrize(
+    ("text", "window", "partial"),
+    [
+        ("nửa đầu năm 2026", (date(2026, 1, 1), date(2026, 7, 1)), []),
+        ("6 tháng cuối năm 2026", (date(2026, 7, 1), date(2027, 1, 1)), []),
+        ("đầu năm 2026", None, [("năm", 2026)]),
+        ("cuối năm 2026", None, [("năm", 2026)]),
+        ("giữa năm 2026", None, [("năm", 2026)]),
+        ("3 tháng đầu năm 2026", None, [("năm", 2026)]),
+    ],
+)
+def test_ticket_periods_modified_year(text, window, partial):
+    windows, found_partial, _, _ = _ticket_periods(PlannerTicket(question=f"Chi phí {text}"), False)
+    assert (windows, found_partial) == ([window] if window else [], partial)
+
+
+@pytest.mark.parametrize(
+    ("question", "window"),
+    [
+        ("Chi phí quảng cáo nửa đầu năm 2026", (date(2026, 1, 1), date(2026, 7, 1))),
+        ("Chi phí quảng cáo đầu năm 2026", None),  # như trước bước 9: thiếu kỳ → hỏi kỳ
+    ],
+)
+async def test_analyze_ticket_modified_year_is_not_whole_year(question, window):
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+        {"status": "ready", "metric": "ad_spend", "quote": "Chi phí quảng cáo"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    filters = run.analysis.filters
+    assert (filters.period_start, filters.period_end) != (date(2026, 1, 1), date(2027, 1, 1))
+    if window is None:
+        assert run.analysis.status == "needs_clarification"
+        assert filters.period_start is None
+        assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
+    else:
+        assert (filters.period_start, filters.period_end) == window

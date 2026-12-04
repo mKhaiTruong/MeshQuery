@@ -21,6 +21,9 @@ from src.agents.capability_parameters import (
     ThresholdParameters,
     _normalize,
     extract_threshold,
+    inclusive_operator_hint,
+    normalize_money,
+    scaled_value,
     trend_windows,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, CapabilityDefinition
@@ -45,7 +48,14 @@ from src.agents.planner import (
     channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import EXCLUSION_CHANNELS, METRIC_REGISTRY, PlannerIntent, normalize_channels
+from src.agents.query_registry import (
+    CHANNEL_ALIASES,
+    EXCLUSION_CHANNELS,
+    METRIC_REGISTRY,
+    PlannerIntent,
+    canonical_channel,
+    normalize_channels,
+)
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
 
@@ -58,8 +68,12 @@ _CHANNEL_EDITS = {
     "clear": r"(?:bỏ|xóa|xoá)\s+(?:toàn\s+bộ|tất\s+cả)\s+(?:điều\s+kiện|bộ\s+lọc)\s+loại\s+trừ(?:\s+kênh)?",
     "replace": r"chỉ\s+loại(?:\s+trừ)?|(?:đổi|thay)\s+danh\s+sách\s+loại\s+trừ\s+(?:thành|sang|bằng)",
     "remove": r"(?:không|đừng|thôi|bỏ|gỡ|hủy|huỷ)\s+loại(?:\s+trừ)?|gỡ(?:\s+kênh)?",
-    "add": r"loại(?:\s+trừ)?|bỏ(?:\s+qua)?|không\s+tính|ngoại\s+trừ|trừ",
-    "include": r"chỉ(?!\s+số)|riêng|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
+    "add": (
+        r"loại(?:\s+trừ)?|bỏ(?:\s+qua)?|ngoại\s+trừ|trừ"
+        # "không tính", "không cần xét", văn nói không dấu "ko tinh"
+        r"|(?:không|khong|ko|k)\s+(?:cần\s+|can\s+)?(?:tính|tinh|xét|xet)"
+    ),
+    "include": r"chỉ(?!\s+số)|riêng|giới\s+hạn\s+(?:ở|trong|vào)|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
 }
 # Phần còn lại của góp ý sau khi bỏ token kỳ: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
 _FAST_PERIOD_FILLER = re.compile(
@@ -69,7 +83,8 @@ _FAST_PERIOD_FILLER = re.compile(
 _FAST_EXCLUDE_FILLER = re.compile(r"(?:\s|(?:bỏ(?:\s+qua)?|loại|không\s+tính|ra|kênh)(?!\w))*")
 _RATIO_NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s*%?")
 _FAST_RATIO_FILLER = re.compile(
-    r"(?:\s|[:=]|(?:ngưỡng|tỷ\s+lệ\s+thấp|low_ratio|đổi|thành|sang)(?!\w))*", re.IGNORECASE
+    r"(?:\s|[:=]|(?:ngưỡng|t[ỷỉ]\s+lệ\s+thấp|tiêu\s+chí\s+thấp|low[_ ]ratio|đổi|thành|sang)(?!\w))*",
+    re.IGNORECASE
 )
 _LOW_RATIO_LABEL = re.compile(r"tỷ\s+lệ\s+thấp", re.IGNORECASE)
 _RANK_DIRECTION = re.compile(r"\b(tăng dần|giảm dần|cao nhất|thấp nhất|lớn nhất|nhỏ nhất)\b")
@@ -102,9 +117,12 @@ _OPERATOR_WORDS = re.compile(
     r"(?<!\w)(" + "|".join(re.escape(word) for word in sorted(_OPERATOR_OF, key=len, reverse=True)) + r")\s*(?=-?\d)"
 )
 # Nhãn vai trò kỳ ngay trước token kỳ, cho cả "kỳ gốc sang 2026-08" (planner chỉ nhận "là / : / =").
-_ROLE_BEFORE = re.compile(rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:từ\s+)?$", re.IGNORECASE)
+_ROLE_BEFORE = re.compile(
+    rf"\b{_PERIOD_ROLE}\s*(?:(?:là|:|=|sang|thành|về|bằng)\s*)?(?:(?:toàn\s+bộ|cả)\s+)?(?:từ\s+)?$", re.IGNORECASE
+)
 _TARGET_LABELS = {"kỳ chính", "kỳ mục tiêu", "target"}
-_RATIO_WORDS = re.compile(r"tỷ\s+lệ|tỉ\s+lệ|ngưỡng|low_ratio|%", re.IGNORECASE)
+_INCLUSIVE_OPERATOR = {"lt": "lte", "gt": "gte"}
+_RATIO_WORDS = re.compile(r"t[ỷỉ]\s+lệ|ngưỡng|low[_ ]ratio|tiêu\s+chí\s+thấp|%", re.IGNORECASE)
 # Tên ngay sau từ khóa phạm vi kênh, cho guard kênh ngoài catalog ("Chỉ lấy Zalo").
 _CHANNEL_NAME_AFTER_SCOPE = re.compile(
     r"(?<!\w)(?:chỉ(?:\s+(?:lấy|tính|dùng))?|riêng|loại(?:\s+(?:trừ|thêm))?|không\s+tính|ngoại\s+trừ|bỏ(?:\s+qua)?)"
@@ -113,7 +131,7 @@ _CHANNEL_NAME_AFTER_SCOPE = re.compile(
 )
 _NOT_CHANNEL_WORDS = frozenset({"top", "bottom", "roas", "metric"})
 _EDIT_CLAUSE_SPLIT = re.compile(
-    r"[;\n]|(?:,\s*|\s+và\s+)"
+    r"[;\n]|\s+nhưng\s+|(?:,\s*|\s+và\s+)"
     r"(?=(?:chỉ|đổi|giữ|không|loại|bỏ|xóa|xoá|thay|gỡ|kỳ|metric|ngưỡng)\b)"
 )
 
@@ -259,6 +277,25 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
         raise PlanBuildError("invalid_capability_parameters") from None
 
 
+def _catalog_name(name: str) -> str:
+    """Return the catalog channel for an alias ("fb" → "facebook"); other names unchanged."""
+    canonical = canonical_channel(name)
+    return canonical if canonical in EXCLUSION_CHANNELS else name
+
+
+def _channel_in_feedback(name: str, feedback: str) -> bool:
+    """Return whether ``feedback`` names this channel, directly or by an alias of the same channel."""
+    canonical = canonical_channel(name)
+    spellings = {name.casefold(), canonical} | {alias for alias, target in CHANNEL_ALIASES.items() if target == canonical}
+    folded = " ".join(feedback.casefold().split())
+    return any(re.search(rf"(?<!\w){re.escape(spelling)}(?!\w)", folded) for spelling in spellings)
+
+
+def _llm_channel_names(changes: _RevisionChanges) -> list[str]:
+    exclusion = changes.exclude_channels
+    return [*(changes.channels or []), *((exclusion and exclusion.channels) or [])]
+
+
 def _channel_actions(clause: str) -> set[str]:
     """Return the channel actions whose keywords appear in ``clause`` (casefolded)."""
     actions = set()
@@ -288,17 +325,19 @@ def _channel_edits_match(feedback: str, changes: _RevisionChanges) -> bool:
     exclusion = changes.exclude_channels
     expected: dict[str, set[str]] = {}
     if changes.channels is not None:
-        expected["include"] = {name.casefold() for name in normalize_channels(changes.channels) or []}
+        expected["include"] = {canonical_channel(name) for name in normalize_channels(changes.channels) or []}
     if exclusion is not None:
-        expected[exclusion.action] = {name.casefold() for name in normalize_channels(exclusion.channels) or []}
+        expected[exclusion.action] = {canonical_channel(name) for name in normalize_channels(exclusion.channels) or []}
     folded = feedback.casefold()
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(folded)]
     if "clear" in expected and not any("clear" in _channel_actions(clause) for clause in clauses):
         return False
-    names = re.compile(channel_names_pattern(set(EXCLUSION_CHANNELS).union(*expected.values())))
+    names = re.compile(channel_names_pattern(
+        set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES) | {name.casefold() for name in _llm_channel_names(changes)}
+    ))
     seen: dict[str, set[str]] = {action: set() for action in expected}
     for clause in clauses:
-        mentioned = set(names.findall(clause))
+        mentioned = {canonical_channel(name) for name in names.findall(clause)}
         if not mentioned:
             continue
         actions = _channel_actions(clause) - {"clear"}
@@ -444,14 +483,14 @@ def _threshold_value(text: str, unit: Literal["VND", "ratio"]) -> Decimal | None
         The value in VND or as a ratio, or None when the text is not exactly one number
         whose unit fits ``unit`` (a money unit for VND; none or "lần" for ratio).
     """
-    text = re.sub(r"(?<=\d)\s*tr$", " triệu", _normalize(text))
+    text = normalize_money(text)
     match = _THRESHOLD_VALUE.fullmatch(text)
     if match is None:
         return None
     word = match["unit"]
     if (unit == "ratio" and word not in {None, "lần"}) or (unit == "VND" and word not in _MONEY_UNITS):
         return None
-    return Decimal(match["number"].replace(",", ".")) * _MONEY_UNITS.get(word, 1)
+    return scaled_value(match["number"], word)
 
 
 def _signal_text(feedback: str) -> str:
@@ -460,7 +499,23 @@ def _signal_text(feedback: str) -> str:
     In "đổi từ X sang / thành Y" only Y is the request, so signals are read after the
     last "sang" / "thành".
     """
-    return re.split(r"(?<!\w)(?:sang|thành)(?!\w)", _normalize(feedback))[-1]
+    return re.split(r"(?<!\w)(?:sang|thành)(?!\w)", normalize_money(feedback))[-1]
+
+
+def _operator_signals(feedback: str, current: str | None = None) -> set[str]:
+    """Return the threshold operators stated in ``feedback`` (after the last "sang / thành").
+
+    "bằng … cũng lấy" / "kể cả bằng" turns strict operators inclusive (lt → lte, gt → gte),
+    so an LLM strict operator then disagrees and the caller asks back. When that phrase is
+    the only signal ("bằng 3 cũng phải xuất hiện"), it makes the ``current`` operator inclusive.
+    """
+    text = _signal_text(feedback)
+    found = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(text)}
+    if inclusive_operator_hint(text):
+        if not found and current is not None:
+            found = {current}
+        found = {_INCLUSIVE_OPERATOR.get(operator, operator) for operator in found}
+    return found
 
 
 def _direction_signals(feedback: str) -> set[str]:
@@ -499,7 +554,7 @@ def _revised_threshold(
 ) -> ThresholdParameters | None:
     """Merge an LLM threshold edit into ``current``; None when it is not grounded or cannot be parsed."""
     operator = current.operator
-    found = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_signal_text(feedback))}
+    found = _operator_signals(feedback, current.operator)
     if len(found) > 1:
         return None
     if change.operator is not None:
@@ -529,7 +584,7 @@ def _unknown_channel(feedback: str, known: set[str]) -> bool:
         if not name or not (match["label"] or name[0].isupper()):
             continue
         folded = name.casefold()
-        if folded in EXCLUSION_CHANNELS or folded in _NOT_CHANNEL_WORDS or folded in METRIC_REGISTRY:
+        if canonical_channel(folded) in EXCLUSION_CHANNELS or folded in _NOT_CHANNEL_WORDS or folded in METRIC_REGISTRY:
             continue
         if not any(folded == channel or channel.startswith(folded + " ") for channel in known):
             return True
@@ -601,7 +656,7 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
             return False
     # Threshold: từ toán tử và giá trị.
     if final.threshold is not None:
-        operators = {_OPERATOR_OF[word] for word in _OPERATOR_WORDS.findall(_signal_text(numbers_text))}
+        operators = _operator_signals(numbers_text, baseline.threshold.operator)
         if len(operators) > 1 or (operators and operators != {final.threshold.operator}):
             return False
         stated = extract_threshold(normalized, final.metrics[0])
@@ -610,7 +665,7 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
         if final.threshold.value != baseline.threshold.value:
             candidates = {
                 _threshold_value(match[0], final.threshold.unit)
-                for match in _THRESHOLD_VALUE.finditer(re.sub(r"(?<=\d)\s*tr\b", " triệu", normalized))
+                for match in _THRESHOLD_VALUE.finditer(normalized)
             }
             if final.threshold.value not in candidates:
                 return False
@@ -620,11 +675,12 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     if not mentioned <= set(final.metrics):
         return False
     # Kênh: phạm vi kênh đọc được bằng code phải khớp channels / exclude_channels cuối.
-    final_channels = {channel.casefold() for channel in filters.channels or []}
-    final_excluded = {channel.casefold() for channel in filters.exclude_channels or []}
-    scope = _read_channel_scope(kept, frozenset(final_channels | final_excluded))
+    raw_names = {channel.casefold() for channel in [*(filters.channels or []), *(filters.exclude_channels or [])]}
+    final_channels = {canonical_channel(channel) for channel in filters.channels or []}
+    final_excluded = {canonical_channel(channel) for channel in filters.exclude_channels or []}
+    scope = _read_channel_scope(kept, frozenset(raw_names | set(CHANNEL_ALIASES)))
     if scope is not None:
-        include, exclude = scope
+        include, exclude = ({canonical_channel(name) for name in names} for names in scope)
         if (include and include != final_channels) or not exclude <= final_excluded:
             return False
     return True
@@ -655,7 +711,7 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         if not value.strip() or not re.search(rf"(?<!\w){re.escape(value)}(?!\w)", feedback):
             raise ValueError("ungrounded_revision_value")
     for channel in changes.channels or []:
-        if not channel.strip() or not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", feedback.casefold()):
+        if not channel.strip() or not _channel_in_feedback(channel, feedback):
             raise ValueError("ungrounded_revision_value")
     if changes.channels and len({channel.casefold() for channel in changes.channels}) != len(changes.channels):
         raise ValueError("duplicate_revision_channels")
@@ -677,10 +733,11 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         filters["channels"] = changes.channels
     exclusion = changes.exclude_channels
     if exclusion is not None:
-        requested = normalize_channels(exclusion.channels) or []
-        for channel in requested:
-            if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", feedback.casefold()):
+        for channel in exclusion.channels or []:
+            if not _channel_in_feedback(channel, feedback):
                 raise ValueError("ungrounded_revision_value")
+        # Danh sách loại chỉ có nghĩa với tên trong catalog: "fb" / "Meta" → "facebook".
+        requested = normalize_channels([_catalog_name(channel) for channel in exclusion.channels or []]) or []
         current = normalize_channels(filters["exclude_channels"]) or []
         if exclusion.action == "add":
             excluded = normalize_channels(current + requested)
@@ -837,13 +894,13 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     falls back to the LLM) unless the feedback has exactly one exclude scope, no include
     scope, and only exclusion filler around the channel names.
     """
-    scope = _read_channel_scope(feedback)
+    scope = _read_channel_scope(feedback, frozenset(CHANNEL_ALIASES))
     if scope is None or scope[0] or not scope[1]:
         return None
     text = re.sub(channel_names_pattern(scope[1]), " ", feedback.casefold())
     if not _only_filler(_FAST_EXCLUDE_FILLER, text):
         return None
-    requested = normalize_channels(sorted(scope[1])) or []
+    requested = normalize_channels(sorted({_catalog_name(name) for name in scope[1]})) or []
     if issue := channel_filter_issue(None, requested):
         return issue
     filters = baseline.filters.model_dump()
@@ -929,7 +986,7 @@ def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     """
     if baseline.intent != PlannerIntent.FILTER_METRIC or baseline.threshold is None:
         return None
-    text = _normalize(feedback)
+    text = normalize_money(feedback)
     metric = baseline.metrics[0]
     threshold = extract_threshold(text, metric)
     if threshold is not None:
@@ -949,7 +1006,7 @@ def _threshold_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
             return None
         threshold = ThresholdParameters(
             operator=baseline.threshold.operator,
-            value=Decimal(number.replace(",", ".")) * _MONEY_UNITS.get(unit, 1),
+            value=scaled_value(number, unit),
             unit="ratio" if ratio else "VND",
         )
         rest = text[:values[0].start()] + " " + text[values[0].end():]
