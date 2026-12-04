@@ -101,7 +101,7 @@ Manager ──POST /tickets──▶ Ticket
 | `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
-| `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification`, `revise` 2 cổng; LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi) |
+| `502` | LLM của Planner lỗi kết nối / HTTP / cấu hình ở `POST /tickets`, `/clarification`, `revise` 2 cổng (`POST /tickets`, `/clarification` còn gồm output JSON sai sau retry); LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi). Output Planner sai sau retry khi `revise` (giá trị không bám `feedback`, field lạ...) **không** ra `502` mà ra `422 needs_clarification` (dòng `422` ở trên) |
 
 ### Body lỗi tầng API
 
@@ -120,7 +120,7 @@ Manager ──POST /tickets──▶ Ticket
 | `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM); `question` / `feedback` / `choice` chứa ký tự ẩn / điều khiển (Unicode `Cf` / `Cc` trừ tab, xuống dòng — vd zero-width `U+200B`, bidi `U+202E`), message nêu mã `U+XXXX` (chống giấu chỉ thị — LLM01; không gọi LLM) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
-| `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
+| `502` | `planner_error` | LLM của Planner lỗi kết nối / HTTP / cấu hình (`provider_*`); `POST /tickets`, `/clarification` thêm output JSON sai sau retry. `revise` 2 cổng: output sai sau retry → `422 needs_clarification` + chip (dòng `422` ở trên), lý do (`validation_errors`) chỉ ghi log. Lý do kỹ thuật chỉ ghi log |
 | `502` | `report_regeneration_error` | Gate 2 `revise`: LLM phân loại feedback lỗi / trả JSON sai; draft không đổi |
 
 > **Thứ tự kiểm** ở `/plan` + 2 decision: `404` → `409` (chưa có plan) → `403` RBAC → `409` (sai trạng thái / `revision`) → `422`.

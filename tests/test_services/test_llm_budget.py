@@ -128,7 +128,7 @@ def test_max_tokens_read_from_env(monkeypatch):
     assert get_llm("generate").max_tokens == 321
 
 
-# ----- Planner (dùng chung cho Gate 1 revise qua _run_classifier) -----
+# ----- Planner (dùng chung cho Gate 1 revise qua run_classifier) -----
 
 
 async def test_planner_over_cap_raises_and_never_calls_llm(monkeypatch):

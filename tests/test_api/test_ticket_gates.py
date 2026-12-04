@@ -355,6 +355,22 @@ def test_gate1_revise_refused_returns_422_error_and_keeps_plan(api, connector, r
     assert _approve_gate1(api, ticket_id)["ticket"]["status"] == "awaiting_report_review"
 
 
+def test_gate1_revise_invalid_llm_output_returns_422_not_502(api, connector):
+    """Kiểm tra LLM revise luôn trả kênh không bám góp ý (sai sau retry) → 422 needs_clarification kèm chip, không 502."""
+    ungrounded = {"status": "ready", "changes": {"channels": ["Facebook"]}}  # góp ý chỉ nói tiktok
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(ungrounded)
+    ticket_id = _create(api)
+
+    resp = api.post(_url(ticket_id, "/plan/decision"), json=REVISE, headers=ANALYST)
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == "needs_clarification"
+    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
+
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
+
+
 def test_clarification_over_http(api):
     """Kiểm tra /clarification: choice ngoài gợi ý → 422; chip hợp lệ → 200 chạy lại Planner; ticket đã rõ → 409."""
     vague = _create(api, {"question": "Campaign nào ROAS lệch?"})
