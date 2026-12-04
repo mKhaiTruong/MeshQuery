@@ -623,8 +623,9 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
 
     Returns:
         False (caller asks back) when a stated period, low_ratio, limit, direction,
-        operator / value, metric code or channel scope differs from ``final``, or a
-        changed limit / value has no number in the feedback.
+        operator / value, metric code or channel scope differs from ``final``, a
+        changed limit / value has no number in the feedback, or a channel named in the
+        feedback (alias included) is in neither the final channels nor exclusions.
     """
     capability = CAPABILITY_REGISTRY[baseline.intent]
     filters = final.filters
@@ -696,6 +697,18 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
     if scope is not None:
         include, exclude = ({canonical_channel(name) for name in names} for names in scope)
         if (include and include != final_channels) or not exclude <= final_excluded:
+            return False
+    # Mọi kênh (kể cả alias) nhắc trong góp ý phải có trong channels / exclude_channels cuối. Chặn ca
+    # "top 4 ben Email": không có từ khóa phạm vi nên read_channel_scope bỏ qua, LLM bỏ luôn Email vẫn lọt.
+    # Bỏ qua mệnh đề gỡ / xóa loại trừ (kênh biến mất là đúng) và phần trước "sang / thành" (giá trị cũ).
+    named = re.compile(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}")
+    for clause in _EDIT_CLAUSE_SPLIT.split(kept.casefold()):
+        if _channel_actions(clause) & {"remove", "clear"}:
+            continue
+        if any(
+            canonical_channel(name) not in final_channels | final_excluded
+            for name in named.findall(_after_last_connector(clause))
+        ):
             return False
     return True
 

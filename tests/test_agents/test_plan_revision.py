@@ -1215,3 +1215,13 @@ async def test_revise_metric_capability_preserves_unedited_parameters(guard, int
     assert plan.model_dump() == original
     # #86: "Đổi kỳ sang ..." đi fast path bằng code, không gọi LLM; include / exclude vẫn qua LLM.
     assert llm.ainvoke.await_count == (0 if edit == "period" else 1)
+
+
+# "top 4 ben Email": không có từ khóa phạm vi nên read_channel_scope bỏ qua; LLM bỏ luôn kênh từng ra READY sai.
+@pytest.mark.parametrize("feedback", ["top 4 ben Email", "top 4 bên GG", "Lấy top 4 phía tiktok"])
+async def test_mentioned_channel_dropped_by_llm_asks_back(guard, feedback):
+    built = await revise(
+        guard, metric_plan(guard, PlannerIntent.RANK_METRIC), feedback, classifier(ranking={"limit": "4"})
+    )
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.plan is None
