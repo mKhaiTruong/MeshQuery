@@ -8,18 +8,17 @@ Usage (from repo root, raw JSON goes to a folder OUTSIDE the repo):
 import argparse
 import asyncio
 import json
-import os
 import sys
 from pathlib import Path
 from statistics import mean, pstdev
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, so `python eval/<this>.py` works
 
 from eval.run_planner_rag import _checks  # noqa: E402
+from eval.planner_runtime import override_rag_flags, runtime_snapshot  # noqa: E402
 from eval.run_ticket_semantics import DATASET, load_cases, run_case, summarize  # noqa: E402
-from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.example_retriever import ExampleRetriever  # noqa: E402
-from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 from src.config import get_settings  # noqa: E402
 
 _REPORT_METRICS = {
@@ -32,7 +31,7 @@ _REPORT_METRICS = {
 }
 
 
-def _record_example_ids(seen: list[list[str]]) -> None:
+def _record_example_ids(seen: list[list[str]]):
     """Wrap ``ExampleRetriever.search`` so each call appends the retrieved example ids to ``seen``."""
     original_search = ExampleRetriever.search
 
@@ -41,7 +40,7 @@ def _record_example_ids(seen: list[list[str]]) -> None:
         seen.append([example.id for example in examples])
         return examples
 
-    ExampleRetriever.search = logged_search
+    return patch.object(ExampleRetriever, "search", logged_search)
 
 
 def run(cfg: str, enabled: str, examples: str, repeats: int, out_dir: Path) -> Path:
@@ -61,12 +60,9 @@ def run(cfg: str, enabled: str, examples: str, repeats: int, out_dir: Path) -> P
         ``run_ticket_semantics.summarize``) and ``cases`` (one row per case, plus
         ``example_ids`` = retrieved few-shot ids and ``checks`` = per-field pass/fail).
     """
-    os.environ["PLANNER_RAG_ENABLED"] = enabled
-    os.environ["PLANNER_RAG_EXAMPLES"] = examples
-    scope = RetrievalScope("manager", DOMAIN_REGISTRY)  # same principal as run_planner_rag.py
+    flags = {"PLANNER_RAG_ENABLED": enabled, "PLANNER_RAG_EXAMPLES": examples}
     cases = [case for case in load_cases(DATASET) if case["split"] == "held_out"]
     seen: list[list[str]] = []
-    _record_example_ids(seen)
 
     async def all_passes() -> list[dict]:
         passes = []
@@ -74,7 +70,7 @@ def run(cfg: str, enabled: str, examples: str, repeats: int, out_dir: Path) -> P
             rows = []
             for case in cases:
                 seen.clear()
-                row = await run_case(case, "live", knowledge_scope=scope)
+                row = await run_case(case, "live")
                 row["example_ids"] = seen[-1] if seen else None
                 row["checks"] = _checks(row)
                 rows.append(row)
@@ -82,12 +78,15 @@ def run(cfg: str, enabled: str, examples: str, repeats: int, out_dir: Path) -> P
             print(f"{cfg} pass {i + 1}/{repeats} done", flush=True)
         return passes
 
-    passes = asyncio.run(all_passes())
+    with override_rag_flags(flags) as overrides, _record_example_ids(seen):
+        snapshot = runtime_snapshot(flag_overrides=overrides)
+        passes = asyncio.run(all_passes())
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"cfg{cfg}.json"
     result = {
         "cfg": cfg, "PLANNER_RAG_ENABLED": enabled, "PLANNER_RAG_EXAMPLES": examples, "split": "held_out",
         "repeats": repeats, "model": get_settings().model_classify, "passes": passes,
+        "configuration_snapshot": snapshot,
     }
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
     return out
@@ -126,7 +125,7 @@ def main() -> int:
         return 0
     if args.cfg is None or args.enabled is None or args.examples is None:
         parser.error("--cfg, --enabled and --examples are required unless --report is given")
-    if not get_settings().openai_api_key:
+    if get_settings().planner_llm == "openai" and not get_settings().openai_api_key:
         parser.error("Live mode requires OPENAI_API_KEY")
     out = run(args.cfg, args.enabled, args.examples, args.repeats, args.out)
     print(f"Results: {out}")

@@ -1,4 +1,4 @@
-"""Run B02 with OpenAI and B03 with fake or PostgreSQL validation."""
+"""Run the ticket Planner with runtime validation or an explicit validator override."""
 
 import argparse
 import asyncio
@@ -6,11 +6,9 @@ import json
 import sys
 from collections.abc import Mapping
 from contextlib import ExitStack
-from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from langsmith import tracing_context
 from pydantic import ValidationError
 
 # Support both python -m eval.run_planner_plan_live and direct script execution.
@@ -18,14 +16,14 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope  # noqa: E402
-from src.agents.plan_builder import PlanBuildError, QueryValidator, build_query_plan  # noqa: E402
-from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket  # noqa: E402
+from eval.planner_runtime import run_runtime_case, runtime_snapshot  # noqa: E402
+from src.agents.plan_builder import QueryValidator  # noqa: E402
+from src.agents.planner import PlannerError  # noqa: E402
 from src.agents.query_registry import Domain  # noqa: E402
-from src.agents.template_selector import BindValue, TemplateError  # noqa: E402
-from src.models.schemas import PlannerStatus  # noqa: E402
+from src.agents.template_selector import BindValue  # noqa: E402
+from src.models.schemas import PlannerStatus, TicketCreate  # noqa: E402
 
 FAKE_ROWS_SCANNED = 0
-DEFAULT_MAX_ROWS_SCANNED = 100_000
 
 
 class FakeQueryValidator(QueryValidator):
@@ -39,99 +37,64 @@ class FakeQueryValidator(QueryValidator):
 
 
 async def run_case(
-    ticket: PlannerTicket, *, validator_mode: str = "fake", max_rows_scanned: int = DEFAULT_MAX_ROWS_SCANNED,
+    ticket: TicketCreate, *, validator_mode: str = "runtime", max_rows_scanned: int | None = None,
     knowledge_scope: RetrievalScope | None = None, knowledge_retriever: KnowledgeRetriever | None = None,
 ) -> tuple[dict, int]:
+    snapshot = runtime_snapshot()
     report = {
         "ticket": ticket.model_dump(mode="json"),
-        "b02": {"mode": "openai_live"},
-        "b03": {
-            "status": "not_run",
-            "validator": validator_mode,
-            "postgresql_validation": "not_run",
-        },
+        "configuration_snapshot": snapshot,
+        "b02": {"mode": snapshot["planner_llm"]},
+        "b03": {"status": "not_run", "validator": validator_mode, "postgresql_validation": "not_run"},
     }
-    b02 = report["b02"]
-    b03 = report["b03"]
-    try:
-        with tracing_context(enabled=False):
-            run = await analyze_ticket(
-                ticket, knowledge_scope=knowledge_scope, knowledge_retriever=knowledge_retriever,
-                observe_retrieval=lambda trace: report.update(retrieval=asdict(trace)),
-            )
-    except PlannerError as exc:
-        b02.update(
-            validation="failed" if str(exc) == "invalid_planner_output" else "not_completed",
-            attempts=exc.attempts,
-            validation_errors=list(exc.validation_errors),
-            error=str(exc),
+    b02, b03 = report["b02"], report["b03"]
+    with ExitStack() as cleanup:
+        validator = None
+        if validator_mode == "fake":
+            validator = FakeQueryValidator()
+        elif validator_mode == "postgres":
+            try:
+                from eval.postgres_plan_validator import PostgresQueryValidator
+                from src.services.db_connectors import ConnectorRegistry
+            except ImportError:
+                b03.update(status="failed", error="PostgreSQL validation dependencies unavailable.")
+                return report, 1
+            validator = PostgresQueryValidator(cleanup.enter_context(ConnectorRegistry()))
+            b03["validation"] = {
+                "sql_ast": validator.ast_checks, "explain": validator.explain_checks,
+                "rows_scanned_source": "sum_of_plan_rows_for_relation_scans",
+            }
+        trace = await run_runtime_case(
+            ticket.model_dump(mode="json"), knowledge_scope=knowledge_scope,
+            knowledge_retriever=knowledge_retriever, validator=validator, max_rows_scanned=max_rows_scanned,
         )
-        return report, 1
-
-    analysis = run.analysis
-    b02.update(
-        analysis=analysis.model_dump(mode="json"),
-        validation="passed",
-        attempts=run.attempts,
-        validation_errors=list(run.validation_errors),
-    )
-    if analysis.status != PlannerStatus.READY:
-        b03["reason"] = {
-            PlannerStatus.NEEDS_CLARIFICATION: "The planner needs clarification. See b02.analysis.suggestions.",
-            PlannerStatus.UNSUPPORTED: "The planner classified the request as unsupported.",
-        }[analysis.status]
-        return report, 0
-
-    try:
-        with ExitStack() as cleanup:
-            validator: QueryValidator
-            if validator_mode == "postgres":
-                try:
-                    from eval.postgres_plan_validator import PostgresQueryValidator, PostgresValidationError
-                    from src.services.db_connectors import ConnectorRegistry
-                except ImportError:
-                    b03.update(
-                        status="failed",
-                        error="PostgreSQL validation requires pglast, sqlalchemy and psycopg2-binary.",
-                    )
-                    return report, 1
-                postgres = PostgresQueryValidator(cleanup.enter_context(ConnectorRegistry()))
-                validator = postgres
-                b03["postgresql_validation"] = "started"
-                b03["validation"] = {
-                    "sql_ast": postgres.ast_checks,
-                    "explain": postgres.explain_checks,
-                    "rows_scanned_source": "sum_of_plan_rows_for_relation_scans",
-                }
-            else:
-                validator = FakeQueryValidator()
-                b03["validation"] = {
-                    "sql_ast": "skipped_by_fake",
-                    "explain": "skipped_by_fake",
-                    "rows_scanned_source": "synthetic",
-                }
-            result = build_query_plan(analysis, validator=validator, max_rows_scanned=max_rows_scanned)
-    except (PlanBuildError, TemplateError, ValidationError) as exc:
-        b03.update(status="failed", error=str(exc))
-        if b03["postgresql_validation"] == "started":
+    run, result, errors = (trace.pop(key) for key in ("planner_run", "builder_result", "errors"))
+    report["runtime"] = trace
+    report["retrieval"] = trace["retrieval"]
+    if run is not None:
+        b02.update(analysis=run.analysis.model_dump(mode="json"), validation="passed",
+                   attempts=run.attempts, validation_errors=list(run.validation_errors))
+    if errors:
+        exc = errors[0]
+        if isinstance(exc, PlannerError):
+            b02.update(validation="failed" if str(exc) == "invalid_planner_output" else "not_completed",
+                       attempts=exc.attempts, validation_errors=list(exc.validation_errors), error=str(exc))
+        else:
+            b03.update(status="failed", error=str(exc))
+        if validator_mode == "postgres" and validator.ast_checks:
             b03["postgresql_validation"] = "failed"
-            cause = exc.__cause__
-            if isinstance(cause, ImportError):
-                b03["detail"] = "PostgreSQL driver unavailable. Install psycopg2-binary."
-            elif isinstance(cause, PostgresValidationError):
-                b03["detail"] = str(cause)
         return report, 1
-
-    if validator_mode == "postgres":
-        b03["postgresql_validation"] = "passed" if result.plan is not None else (
-            "failed" if postgres.ast_checks else "not_run"
-        )
+    if result is None:
+        b03["error"] = f"HTTP:{trace['http_status']}"
+        return report, 1
+    if validator_mode == "postgres" and validator.ast_checks:
+        b03["postgresql_validation"] = "passed" if result.plan is not None else "failed"
         if result.plan is not None:
-            for check, query in zip(postgres.explain_checks, result.plan.queries, strict=True):
+            for check, query in zip(validator.explain_checks, result.plan.queries, strict=True):
                 check["query_id"] = query.query_id
     b03.update(
         status=result.status,
-        max_rows_scanned=max_rows_scanned,
+        max_rows_scanned=trace["max_rows_scanned"],
         query_plan=result.plan.model_dump(mode="json") if result.plan is not None else None,
         bindings={
             query_id: {name: value.isoformat() if isinstance(value, date) else value for name, value in params.items()}
@@ -139,7 +102,7 @@ async def run_case(
         },
         error=result.error.model_dump(mode="json", exclude_none=True) if result.error is not None else None,
     )
-    return report, int(result.status != PlannerStatus.READY)
+    return report, int(result.status not in {PlannerStatus.READY, PlannerStatus.NEEDS_CLARIFICATION, PlannerStatus.UNSUPPORTED})
 
 
 class FailingEvalRetriever:
@@ -151,17 +114,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--question", required=True)
     parser.add_argument("--period-hint")
-    parser.add_argument("--validator", choices=["fake", "postgres"], default="fake")
-    parser.add_argument("--max-rows-scanned", type=int, default=DEFAULT_MAX_ROWS_SCANNED)
+    parser.add_argument("--grain", choices=("week", "month"))
+    parser.add_argument("--validator", choices=["runtime", "fake", "postgres"], default="runtime")
+    parser.add_argument("--max-rows-scanned", type=int)
     parser.add_argument("--output", type=Path, help="Also write the JSON trace to this file.")
     parser.add_argument("--knowledge-role", choices=("manager", "analyst"), help="Synthetic evaluation scope.")
     parser.add_argument("--knowledge-domain", choices=tuple(Domain), action="append", default=[])
     parser.add_argument("--simulate-retrieval-error", action="store_true", help="Inject a failure into the evaluation backend.")
     args = parser.parse_args()
-    if args.max_rows_scanned <= 0:
+    if args.max_rows_scanned is not None and args.max_rows_scanned <= 0:
         parser.error("--max-rows-scanned must be positive")
     try:
-        ticket = PlannerTicket(question=args.question, period_hint=args.period_hint)
+        fields = {"grain": args.grain} if args.grain is not None else {}
+        ticket = TicketCreate(question=args.question, period_hint=args.period_hint, **fields)
     except ValidationError as exc:
         parser.error(str(exc))
     if (args.knowledge_domain or args.simulate_retrieval_error) and not args.knowledge_role:
