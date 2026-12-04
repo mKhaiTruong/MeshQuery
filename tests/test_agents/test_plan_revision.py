@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
+from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
 from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
@@ -263,3 +264,60 @@ async def test_compare_revision_preserves_single_domain_runtime(guard, compare_m
 async def test_uc03_low_ratio_can_change(guard):
     built = await revise(guard, initial_plan(guard), "Dùng ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
     assert built.plan.params.low_ratio == 0.8
+
+
+@pytest.mark.parametrize(
+    ("intent", "metric", "parameters"),
+    [
+        (PlannerIntent.QUERY_METRIC, "reconciled_roas", {"metric_scope": "total"}),
+        (PlannerIntent.RANK_METRIC, "ad_spend", {"ranking": RankingParameters(limit=3, direction="desc")}),
+        (PlannerIntent.FILTER_METRIC, "ad_spend", {"threshold": ThresholdParameters(operator="gte", value="20000000.25", unit="VND")}),
+        (PlannerIntent.TREND_ANALYSIS, "reported_roas", {}),
+    ],
+)
+@pytest.mark.parametrize("edit", ["period", "include", "exclude"])
+async def test_revise_metric_capability_preserves_unedited_parameters(guard, intent, metric, parameters, edit):
+    trending = intent == PlannerIntent.TREND_ANALYSIS
+    start, end = (date(2026, 8, 1) if trending else date(2026, 10, 1)), date(2026, 11, 1)
+    domains = [Domain.MARKETING, Domain.SALES] if metric == "reconciled_roas" else [Domain.MARKETING]
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY, intent=intent, domains=domains, metrics=[metric],
+        filters=AnalysisFilters(period_start=start, period_end=end, channels=["Meta"], exclude_channels=["google"]),
+        trend_periods=trend_windows(start, end, "month", minimum=3, maximum=12) if trending else None,
+        **parameters,
+    )
+    plan = build_query_plan(analysis, validator=guard, max_rows_scanned=100, revision=3).plan
+    plan = type(plan).model_validate_json(plan.model_dump_json())
+    original = plan.model_dump()
+    expected_operations = plan.operations
+    expected_periods = {query.period for query in plan.queries}
+    if edit == "period":
+        period = "01/07/2026 đến 30/09/2026" if trending else "2026-09"
+        feedback, changes = f"Đổi kỳ sang {period}", {"period": period}
+        delta = {"period_start": date(2026, 7 if trending else 9, 1), "period_end": date(2026, 10, 1)}
+        expected_periods = {"2026-07", "2026-08", "2026-09"} if trending else {"2026-09"}
+        if trending:
+            operation = plan.operations[-1]
+            expected_operations = [*plan.operations[:-1], operation.model_copy(
+                update={"args": operation.args | {"periods": sorted(expected_periods)}}
+            )]
+    elif edit == "include":
+        feedback, changes = "Chỉ lấy TikTok", {"channels": ["TikTok"]}
+        delta = {"channels": ["tiktok"]}
+    else:
+        feedback = "Loại thêm TikTok"
+        changes = {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}
+        delta = {"exclude_channels": ["google", "tiktok"]}
+
+    llm = classifier(**changes)
+    built = await revise(guard, plan, feedback, llm)
+    assert built.status == PlannerStatus.READY
+    assert built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.revision == 4
+    assert built.plan.metrics == plan.metrics
+    assert built.plan.domains == plan.domains
+    assert built.plan.operations == expected_operations
+    assert built.plan.params.model_dump() == plan.params.model_dump() | delta
+    assert {query.period for query in built.plan.queries} == expected_periods
+    assert plan.model_dump() == original
+    llm.ainvoke.assert_awaited_once()

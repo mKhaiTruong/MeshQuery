@@ -8,7 +8,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
+from src.agents.capability_parameters import RankingParameters, ThresholdParameters, trend_windows
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.planner import (
@@ -24,9 +25,9 @@ from src.agents.planner import (
     channel_names_pattern,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import METRIC_REGISTRY, normalize_channels
+from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent, normalize_channels
 from src.agents.template_selector import TemplateSelector
-from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
+from src.models.schemas import PlannerStatus, QueryKind, QueryPlan
 
 _CHANNEL_EDITS = {
     "include": r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|đổi\s+kênh\s+sang|thay\s+kênh\s+bằng|only",
@@ -160,7 +161,7 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
     if (
         (not capability.allows_low_ratio and changes.low_ratio is not None)
         or (not comparing and changes.compare_period is not None)
-        or (capability.required_metrics and changes.metric is not None)
+        or (not comparing and changes.metric is not None)
     ):
         return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
     clauses = [text.strip(" .?!") for text in _EDIT_CLAUSE_SPLIT.split(feedback.casefold())]
@@ -222,14 +223,22 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
         raise ValueError("invalid_revision_filters") from None
     if revised_filters == baseline.filters and metrics == baseline.metrics:
         return _clarification()
-    domains = set().union(*(METRIC_REGISTRY[metric].domains for metric in metrics))
-    return PlannerAnalysis(
-        status=PlannerStatus.READY,
-        intent=baseline.intent,
-        domains=sorted(domains),
-        metrics=metrics,
-        filters=revised_filters,
-    )
+    update = {"filters": revised_filters}
+    if metrics != baseline.metrics:
+        update["metrics"] = metrics
+        update["domains"] = sorted(METRIC_REGISTRY[metrics[0]].domains)
+    if capability.max_periods is not None and changes.period is not None:
+        try:
+            windows = trend_windows(
+                revised_filters.period_start, revised_filters.period_end, revised_filters.grain,
+                minimum=capability.periods, maximum=capability.max_periods,
+            )
+        except OverflowError:
+            return _clarification()
+        if not windows:
+            return _clarification()
+        update["trend_periods"] = windows
+    return baseline.model_copy(update=update)
 
 
 async def revise_query_plan(
@@ -262,28 +271,49 @@ async def revise_query_plan(
         analysis = _clarification()
     else:
         intent = intents[0]
-        comparing = CAPABILITY_REGISTRY[intent].periods == 2
+        capability = CAPABILITY_REGISTRY[intent]
+        comparing = capability.periods == 2
+        args = operations[capability.operation].args
         guardrails.log_injection_markers(feedback, source="plan_revision")  # chỉ log, không chặn
         if comparing:
-            metrics = operations[OperationType.COMPARE_PERIOD].args.get("metrics")
-            if (
-                not isinstance(metrics, list)
-                or len(metrics) != 1
-                or not isinstance(metrics[0], str)
-                or metrics[0] not in METRIC_REGISTRY
-            ):
-                raise PlanBuildError("invalid_plan_metrics")
+            metrics = args.get("metrics")
+        elif capability.required_metrics:
+            metrics = [metric for metric in current_plan.metrics if metric in capability.required_metrics]
         else:
-            metrics = [metric for metric in METRIC_REGISTRY if metric in ROAS_METRICS]
+            metrics = [args.get("metric")]
+        if (
+            not isinstance(metrics, list)
+            or not all(isinstance(metric, str) for metric in metrics)
+            or not capability.accepts_metrics(metrics)
+        ):
+            raise PlanBuildError("invalid_plan_metrics")
         filters = AnalysisFilters.model_validate(
             current_plan.params.model_dump(include=set(AnalysisFilters.model_fields))
         )
+        parameters = {}
+        if intent == PlannerIntent.QUERY_METRIC:
+            parameters["metric_scope"] = args.get("scope")
+        elif intent == PlannerIntent.RANK_METRIC:
+            parameters["ranking"] = RankingParameters.model_validate(
+                {key: args.get(key) for key in ("limit", "direction")}
+            )
+        elif intent == PlannerIntent.FILTER_METRIC:
+            parameters["threshold"] = ThresholdParameters.model_validate({
+                key: args.get(key) for key in ("operator", "value", "unit")
+            })
+        elif capability.max_periods is not None:
+            params = current_plan.params
+            parameters["trend_periods"] = trend_windows(
+                params.period_start, params.period_end, params.grain,
+                minimum=capability.periods, maximum=capability.max_periods,
+            )
         baseline = PlannerAnalysis(
             status=PlannerStatus.READY,
             intent=intent,
             domains=current_plan.domains,
             metrics=metrics,
             filters=filters,
+            **parameters,
         )
         prompt = (
             load_prompt("plan_revision.md")
@@ -296,7 +326,7 @@ async def revise_query_plan(
                 content=json.dumps(
                     {
                         "original_ticket": ticket.model_dump(mode="json"),
-                        "current_analysis": baseline.model_dump(mode="json"),
+                        "current_analysis": baseline.model_dump(mode="json", exclude={"ranking", "threshold", "metric_scope", "trend_periods"}),
                         "analyst_feedback": feedback,
                     },
                     ensure_ascii=False,
