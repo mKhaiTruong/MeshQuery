@@ -184,10 +184,10 @@ export function SplitHandle({
       className={cn(
         "group pointer-events-none relative z-20 hidden outline-none",
         vertical
-          ? // Phủ đúng khe 16px giữa 2 cột (gap-x-4 của GateColumns).
-            "w-4 [container-type:size] @min-[900px]:col-start-2 @min-[900px]:row-start-1 @min-[900px]:-ml-4 @min-[900px]:block"
-          : // Lề âm → nằm đúng trong khe 6px, không làm khe rộng thêm. Chỉ hiện khi cả 2 bảng kề đang mở.
-            "-my-1.5 h-1.5 tall:[:has(h2>button[aria-expanded=true])+&:has(+*_h2>button[aria-expanded=true])]:block",
+          ? // Phủ đúng khe giữa 2 cột (--column-gap của GateFrame).
+            "w-(--column-gap) [container-type:size] @min-[900px]:col-start-2 @min-[900px]:row-start-1 @min-[900px]:-ml-(--column-gap) @min-[900px]:block"
+          : // Lề âm → nằm đúng trong khe 16px, không làm khe rộng thêm. Chỉ hiện khi cả 2 bảng kề đang mở.
+            "-my-4 h-4 tall:[:has(h2>button[aria-expanded=true])+&:has(+*_h2>button[aria-expanded=true])]:block",
       )}
     >
       {/* Vùng bắt chuột. Cột thấp có thanh cuộn nằm trong khe → vùng bắt của thanh dọc né sang phải thanh cuộn. */}
@@ -195,14 +195,14 @@ export function SplitHandle({
         title="Kéo để đổi kích thước · double-click về mặc định"
         className={cn(
           "pointer-events-auto absolute touch-none",
-          vertical ? "inset-y-0 right-0 left-1.5 cursor-col-resize tall:left-0" : "inset-x-0 -inset-y-0.5 cursor-row-resize",
+          vertical ? "inset-y-0 right-0 left-1.5 cursor-col-resize tall:left-0" : "inset-0 cursor-row-resize",
         )}
       />
       <span
         aria-hidden
         className={cn(
           "absolute rounded-full bg-brand-600 transition-opacity motion-reduce:transition-none",
-          vertical ? "inset-y-0 left-[7px] w-0.5" : "inset-x-0 top-0.5 h-0.5",
+          vertical ? "inset-y-0 left-[calc(50%-1px)] w-0.5" : "inset-x-0 top-[7px] h-0.5",
           dragging ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
         )}
       />

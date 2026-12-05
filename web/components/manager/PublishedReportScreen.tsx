@@ -61,8 +61,6 @@ export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
 const FIT = "flex min-h-0 flex-col has-[h2>button[aria-expanded=true]]:grow";
 const BODY = "min-h-0 overflow-y-auto";
 const CELL = "flex min-h-0 min-w-0 flex-col gap-1.5";
-/** Đường kẻ ngắn giữa các phần. */
-const RULE = "mx-auto my-[5px] w-1/2 shrink-0 border-slate-400";
 
 function Report({ view, report: r }: { view: TicketView; report: PublishedReport }) {
   // Phần đang xem, chọn ở sidebar.
@@ -116,14 +114,13 @@ function Report({ view, report: r }: { view: TicketView; report: PublishedReport
         >
           {flow && (
             <>
-              <section className={cn(BOX, "shrink-0 border-x-4 border-x-brand-600 px-[13px] pt-2.5 pb-3 text-[13px] leading-5")}>
+              <section className={cn(BOX, "mb-[23px] shrink-0 border-x-4 border-x-brand-600 px-[13px] pt-2.5 pb-3 text-[13px] leading-5")}>
                 <h2 className="mb-1 flex items-center gap-2 font-semibold text-primary">
                   <FileText className="size-[15px] shrink-0" aria-hidden />
                   Lời diễn giải
                 </h2>
                 <p className="whitespace-pre-line">{r.summary_text}</p>
               </section>
-              {cards.length > 0 && <hr className={RULE} />}
               <DashboardCards cards={cards} />
               {charts.length > 0 && <DashboardCharts charts={charts} />}
             </>
@@ -138,15 +135,14 @@ function Report({ view, report: r }: { view: TicketView; report: PublishedReport
             </div>
           )}
 
-          {/* Thẻ số / biểu đồ đã chừa 10px phía dưới cho bóng → bù lại để đường kẻ cách đều như các đường khác. */}
-          {part === "all" && (cards.length > 0 || charts.length > 0) && <hr className={cn(RULE, "-mt-[5px]!")} />}
-
           {/* Các bảng · so sánh kỳ · nguồn dữ liệu. Chỉ ẩn → giữ bộ lọc và bảng đang thu gọn. */}
           <div
             hidden={part === "dashboard"}
             className={cn(
-              "grid gap-1.5 @min-[900px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
-              flow ? "shrink-0" : "@min-[900px]:min-h-0 @min-[900px]:flex-1 @min-[900px]:content-start @min-[900px]:grid-rows-[minmax(0,max-content)_minmax(0,max-content)]",
+              "grid @min-[900px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+              // Các phần cách nhau 29px = khe 6px + lề; biểu đồ đã chừa sẵn 10px phía dưới, thẻ số 4px.
+              part === "all" && (charts.length > 0 ? "mt-[13px]" : cards.length > 0 ? "mt-[19px]" : noNumbers && "mt-[23px]"),
+              flow ? "shrink-0 gap-1.5" : "gap-4 @min-[900px]:min-h-0 @min-[900px]:flex-1 @min-[900px]:content-start @min-[900px]:grid-rows-[minmax(0,max-content)_minmax(0,max-content)]",
             )}
           >
             {!noNumbers && (
@@ -198,8 +194,7 @@ function Report({ view, report: r }: { view: TicketView; report: PublishedReport
                 ))}
               </div>
             )}
-            {part === "all" && !noNumbers && <hr className={cn(RULE, "@min-[900px]:col-span-2")} />}
-            <div className={cn(CELL, "@min-[900px]:col-span-2")}>
+            <div className={cn(CELL, "@min-[900px]:col-span-2", part === "all" && !noNumbers && "mt-[23px]")}>
               <GateBox title="Nguồn dữ liệu" icon={Database} className={FIT} bodyClassName={cn(BODY, "grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-x-6 gap-y-3 px-4 pt-2.5 pb-3")}>
                 {r.sources.map((s) => (
                   <div key={s.domain + s.template_id} className="space-y-1">

@@ -204,7 +204,7 @@ export function GateBox({
  * 4px chừa sẵn + 1px đệm = 5px lề âm → bảng không bị hẹp lại hay bị đè. Con trực tiếp là 1 div `contents` bọc các bảng.
  */
 const COLUMN =
-  "scrollbar-subtle flex min-w-0 flex-col gap-1.5 [&>div>*]:shrink-0 [&>div>:last-child]:grow @min-[900px]:-mr-[5px] @min-[900px]:min-h-0 @min-[900px]:overflow-y-auto @min-[900px]:pr-px @min-[900px]:[scrollbar-gutter:stable] [&::-webkit-scrollbar]:w-1!";
+  "scrollbar-subtle flex min-w-0 flex-col gap-4 [&>div>*]:shrink-0 [&>div>:last-child]:grow @min-[900px]:-mr-[5px] @min-[900px]:min-h-0 @min-[900px]:overflow-y-auto @min-[900px]:pr-px @min-[900px]:[scrollbar-gutter:stable] [&::-webkit-scrollbar]:w-1!";
 
 /** Cột đủ cao thì các bảng nằm trọn trong cột (biến thể `tall` của FIT_BOX); không có class này thì cột cuộn. */
 const FIT_COLUMN = "@min-[900px]:[container-type:size]";
@@ -264,9 +264,9 @@ export function GateColumns({
     <div
       hidden={hidden}
       className={cn(
-        "grid flex-1 gap-1.5 px-(--gate-x) pt-1.5 pb-3",
+        "grid flex-1 gap-4 px-(--gate-x) pt-1.5 pb-3",
         stacked ? "content-start @min-[900px]:grid-rows-[auto_minmax(200px,1fr)]" : "@min-[900px]:min-h-60 @min-[900px]:grid-rows-[minmax(0,1fr)]",
-        split && "@min-[900px]:gap-x-4 @min-[900px]:grid-cols-[minmax(260px,var(--left,34fr))_minmax(260px,var(--right,66fr))]",
+        split && "@min-[900px]:gap-x-(--column-gap) @min-[900px]:grid-cols-[minmax(260px,var(--left,34fr))_minmax(260px,var(--right,66fr))]",
       )}
       style={layout.columns && ({ "--left": `${layout.columns[0]}fr`, "--right": `${layout.columns[1]}fr` } as CSSProperties)}
     >

@@ -19,7 +19,7 @@ function format(v: number | null | undefined, unit: DashUnit, signed = false): s
 const tooltipText = (v: unknown, unit: DashUnit, signed?: boolean) =>
   typeof v !== "number" ? MISSING : unit === "VND" ? `${signed && v > 0 ? "+" : ""}${formatMoneyFull(v)}` : format(v, unit, signed);
 
-/** Khung thẻ số và biểu đồ: viền rất nhạt, bóng xám lệch xuống phải. Bóng lan tối đa 16px = khe giữa các khung (gap-4; mb-2.5 + khe 6px của trang). */
+/** Khung thẻ số và biểu đồ: viền rất nhạt, bóng xám lệch xuống phải. Khe ngang = dọc = 10px (gap-2.5; giữa thẻ số và biểu đồ: mb-1 + khe 6px của trang). */
 const CARD = "overflow-hidden rounded-[10px] border border-slate-200 bg-surface shadow-[4px_4px_12px_rgb(16_26_52/0.34)]";
 
 /** Không ngắt dòng giữa kỳ "2026-10". */
@@ -39,8 +39,8 @@ const cardBasis = (n: number) =>
 export function DashboardCards({ cards }: { cards: DashCard[] }) {
   if (!cards.length) return null;
   return (
-    <div className="@container mb-2.5 shrink-0">
-      <dl className="flex flex-wrap gap-4">
+    <div className="@container mb-1 shrink-0">
+      <dl className="flex flex-wrap gap-2.5">
         {cards.map((c) => (
           <div key={c.label} className={cn(CARD, "flex min-w-0 flex-wrap content-center items-center justify-between gap-x-2 px-4 py-2", cardBasis(cards.length))}>
             <dt className="text-xs text-fg-subtle">{keepPeriods(c.label)}</dt>
@@ -92,7 +92,7 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
   return (
     <div className="@container mb-2.5 flex min-w-0 shrink-0 grow flex-col">
       <div
-        className={cn("grid grow grid-flow-dense gap-4 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
+        className={cn("grid grow grid-flow-dense gap-2.5 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
         style={{ "--cols": charts.map((c) => `minmax(0, ${c.kind === "donut" ? 0.75 : 1}fr)`).join(" "), "--panel-min": `${PANEL.min}px`, "--panel-max": `${max}px` } as CSSProperties}
       >
         {charts.map((c, i) => (
