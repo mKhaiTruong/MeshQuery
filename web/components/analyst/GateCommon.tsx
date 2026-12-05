@@ -154,6 +154,12 @@ function refusalTitle(e: ApiError, kind: "revise" | "reject"): string {
   return kind === "revise" ? "Góp ý chưa hợp lệ" : "Lý do chưa hợp lệ";
 }
 
+/**
+ * Câu mẫu Revise Gate 1: chỉ những câu đã test chạy được trên live (comment issue #76, bản 8228bd6).
+ * Các dạng "tháng 9/2026", "ngưỡng 80%" hiện bị 422/502 → chờ B sửa Planner rồi mới đổi sang câu tự nhiên.
+ */
+const PLAN_REVISE_EXAMPLES = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa", "Đổi kỳ sang 2026-09"];
+
 export function DecisionDialog({
   kind,
   gate = 1,
@@ -201,15 +207,14 @@ export function DecisionDialog({
         <div className="mb-3">
           <Banner tone={refusalTone(refusal)} title={refusalTitle(refusal, kind)}>
             <p>{refusal.message}</p>
+            {/* suggestions của backend thường là câu hướng dẫn ("Nêu rõ trường cần sửa…"), không phải góp ý gửi được
+                → hiện dạng chữ, không cho bấm điền (issue #76 mục 4). */}
             {refusal.suggestions && refusal.suggestions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-fg-subtle">Gợi ý (bấm để điền):</span>
+              <ul className="list-disc space-y-0.5 pl-5 text-sm">
                 {refusal.suggestions.map((s) => (
-                  <Chip key={s} onClick={() => setText(s)}>
-                    {s}
-                  </Chip>
+                  <li key={s}>{s}</li>
                 ))}
-              </div>
+              </ul>
             )}
             <p className="text-xs text-fg-subtle">
               {!revise
@@ -224,6 +229,16 @@ export function DecisionDialog({
       {revise && notice && <div className="mb-3">{notice}</div>}
       <label className="mb-1.5 block text-sm text-fg-subtle">{label}</label>
       <Textarea value={text} onChange={setText} max={1000} rows={4} autoFocus />
+      {revise && gate === 1 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-fg-subtle">Câu mẫu (bấm để điền):</span>
+          {PLAN_REVISE_EXAMPLES.map((s) => (
+            <Chip key={s} onClick={() => setText(s)}>
+              {s}
+            </Chip>
+          ))}
+        </div>
+      )}
       <p className="mt-2 text-xs text-fg-muted">
         {!revise
           ? "Manager sẽ thấy lý do này. Ticket kết thúc."

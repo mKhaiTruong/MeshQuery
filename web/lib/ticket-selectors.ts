@@ -1,5 +1,6 @@
-import type { Operation, PlanParams, QueryPlan, Role, TicketView } from "./contract";
+import type { DraftReport, EvidenceBundle, Operation, PlanParams, QueryPlan, Role, TicketView } from "./contract";
 import { GATE_BY_STATUS } from "./contract";
+import { isDeterministicReport } from "./metric";
 
 export type Screen = "M1" | "M2" | "A1" | "A2" | "readonly";
 
@@ -22,8 +23,29 @@ export const canApprovePlan = (v: TicketView, plan: QueryPlan | null | undefined
   (plan.status === "awaiting_approval" ||
     (plan.status === "awaiting_variant_approval" && variantQueries(plan).every((q) => ticked.has(q.query_id))));
 
+/**
+ * Ô lời diễn giải Gate 2 theo loại báo cáo × có / không có `summary_text` (issue #77):
+ * - `editable`: UC03 / plan khác có lời → sửa được, Approve gửi `edited_summary` khi đã sửa.
+ * - `required`: UC03 / plan khác chưa có lời (vd Number check fail) → bắt buộc tự viết, backend kiểm grounding.
+ * - `locked`: INT-02 có lời → backend chỉ nhận đúng bản render tất định → khóa, Approve bản hiện tại.
+ * - `unavailable`: INT-02 chưa có lời → mọi lời nhập tay đều bị 422 → không cho gõ, không Approve được.
+ */
+export type SummaryMode = "editable" | "required" | "locked" | "unavailable";
+
+export function reportSummaryMode(d: Pick<DraftReport, "summary_text" | "evidence">): SummaryMode {
+  const hasSummary = d.summary_text !== null;
+  if (isDeterministicReport(d.evidence)) return hasSummary ? "locked" : "unavailable";
+  return hasSummary ? "editable" : "required";
+}
+
+/** Backend chỉ trình bày lại khi evidence dùng được (report_regeneration.py); không thì revise → 409. */
+export const canRegenerateReport = (checks: EvidenceBundle["checks"]) => checks.grain === "pass" && checks.number !== "fail";
+
 export const canApproveReport = (v: TicketView, summary: string) =>
-  v.ticket.status === "awaiting_report_review" && !!v.draft_report && summary.trim().length > 0;
+  v.ticket.status === "awaiting_report_review" &&
+  !!v.draft_report &&
+  reportSummaryMode(v.draft_report) !== "unavailable" &&
+  summary.trim().length > 0;
 
 const prio = (p?: string) => (p === "high" ? 1 : 0);
 

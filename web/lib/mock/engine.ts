@@ -35,6 +35,7 @@ import tooBroad from "./data/scenarios/too-broad.json";
 import sourceError from "./data/scenarios/source-error.json";
 import grainError from "./data/scenarios/grain-error.json";
 import numberFail from "./data/scenarios/number-check-failed.json";
+import metricNoSummary from "./data/scenarios/metric-no-summary.json";
 import metricQuery from "./data/scenarios/metric-query.json";
 import metricRank from "./data/scenarios/metric-rank.json";
 import metricFilter from "./data/scenarios/metric-filter.json";
@@ -74,6 +75,8 @@ const ORDERED: Scenario[] = [
   sourceError,
   grainError,
   numberFail,
+  // Trước INT-02: câu demo có thể chứa từ khóa của metric-query (issue #77).
+  metricNoSummary,
   // So sánh kỳ đơn domain (PR #52) trước INT-02: "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của metric-query.
   compareSingle,
   // INT-02 trước variant: câu lọc ngưỡng có thể chứa "trở lên" (từ khóa của variant-min-order).
@@ -342,12 +345,22 @@ function representSummary(d: DraftReport, feedback: string): string {
   return `${base} (Đã trình bày lại theo góp ý: "${feedback}")`;
 }
 
+/** Plan INT-02: lời tóm tắt phải đúng bản render tất định → không sửa tay được (backend `LOCKED_SUMMARY_OPS`, PR #81). */
+const LOCKED_SUMMARY_OPS = new Set(["query_metric", "rank_metric", "filter_metric", "trend_analysis"]);
+
+/** Message 409 khi draft không tạo lại được, khớp backend develop (PR #81): INT-02 chỉ gợi ý từ chối. */
+function cannotRegenerateMessage(plan: QueryPlan | null): string {
+  const lastOp = plan?.operations.at(-1)?.op;
+  return lastOp && LOCKED_SUMMARY_OPS.has(lastOp)
+    ? "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
+    : "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo";
+}
+
 /** Gate 2 revise: trình bày lại (draft revision + 1) · đổi dữ liệu → revise plan · mơ hồ → 422 + 3 chip cố định. */
 function reviseReport(mt: MockTicket, feedback: string) {
   const d = mt.draft!;
   const { grain, number } = d.evidence.checks;
-  if (grain !== "pass" || number === "fail")
-    err(409, "conflict", "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo");
+  if (grain !== "pass" || number === "fail") err(409, "conflict", cannotRegenerateMessage(mt.plan));
   spendLlmCall();
   if (has(feedback, PRESENTATION)) {
     mt.draft = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
@@ -692,6 +705,9 @@ const rawEngine = {
       err(409, "conflict", `Báo cáo đã đổi sang revision ${draftRev}, hãy tải lại trước khi duyệt`);
     const fb = (body.feedback ?? "").trim();
     if (body.action === "approve") {
+      // Draft chưa có lời mà không gửi edited_summary → 422 invalid_request như backend (contract mục 2, issue #77).
+      if (body.edited_summary == null && mt.draft.summary_text === null)
+        err(422, "invalid_request", "Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish");
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
       if (body.edited_summary?.trim()) checkEditedSummaryGrounding(mt.draft, body.edited_summary);
