@@ -386,6 +386,7 @@ def test_clarification_over_http(api):
     ok = api.post(_url(vague, "/clarification"), json={"choice": suggestions[0]}, headers=MANAGER)
     assert ok.status_code == 200
     assert ok.json()["plan"] is None  # response của Manager
+    assert ok.json()["clarifications"] == [suggestions[0]]  # Manager thấy câu mình đã trả lời
 
     free_text = "Tôi muốn xem tháng 10/2026"  # Manager tự gõ, không khớp chip nào
     assert free_text not in suggestions

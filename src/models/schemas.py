@@ -289,6 +289,9 @@ class TicketView(BaseModel):
     draft_report: "DraftReport | None" = Field(default=None, description="Chỉ analyst, khi awaiting_report_review")
     published_report: "PublishedReport | None" = Field(default=None, description="Khi published")
     error: Error | None = None
+    clarifications: list[str] = Field(
+        default_factory=list, description="Câu Manager đã trả lời ở /clarification, theo thứ tự (mọi role)"
+    )
 
     @model_validator(mode="after")
     def _check_reports(self) -> "TicketView":

@@ -84,6 +84,9 @@ from src.services.trend_report import validate_trend_summary
 logger = logging.getLogger("ai20k.tickets")
 
 PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
+# Số lượt /clarification tối đa mỗi ticket; lượt sau → 409, không gọi Planner (chặn vòng hỏi lại vô hạn — LLM10).
+MAX_CLARIFICATIONS = 3
+CLARIFICATION_LIMIT_MESSAGE = f"Đã làm rõ {MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ"
 
 
 # ---------------------------------------------------------------------------
@@ -508,12 +511,17 @@ class TicketService:
             khi `awaiting_report_review`.
         """
         published = record.published_report if record.ticket.status == "published" else None
+        # Câu làm rõ là chữ Manager gõ (không lộ SQL / số) → mọi role đều thấy, để Analyst hiểu vì sao plan lệch câu gốc.
+        clarifications = list(record.clarifications)
         full_access = viewer.role == "analyst" and (record.plan is None or not _denied_domains(viewer, record.plan))
         if not full_access:
-            return TicketView(ticket=record.ticket, published_report=published, error=record.error)
+            return TicketView(
+                ticket=record.ticket, published_report=published, error=record.error, clarifications=clarifications,
+            )
         draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
         return TicketView(
             ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
+            clarifications=clarifications,
         )
 
     def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
@@ -593,13 +601,17 @@ class TicketService:
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
-            TicketConflictError: Ticket không ở `needs_clarification`.
+            TicketConflictError: Ticket không ở `needs_clarification`, hoặc đã đủ
+                `MAX_CLARIFICATIONS` lượt (không gọi Planner / LLM).
             InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
             if record.ticket.status != "needs_clarification" or record.error is None:
                 raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, không cần làm rõ")
+            # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
+            if len(record.clarifications) >= MAX_CLARIFICATIONS:
+                raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:

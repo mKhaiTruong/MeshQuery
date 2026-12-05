@@ -25,16 +25,20 @@ RANK_LIMIT = re.compile(
 THRESHOLD = re.compile(
     # Multi-word phrases come first: the leftmost match wins, so "ít hơn", "không hơn"
     # and "không vượt quá" must be listed or "hơn" / "vượt quá" would match inside them.
-    r"(?P<operator>>=|<=|>|<|=|\b(?:không vượt quá|không dưới|không quá|không hơn|ít nhất|ít hơn|"
+    # Without the "... hoặc bằng" phrases, "lớn hơn hoặc bằng 2" would only match "bằng 2" (eq).
+    r"(?P<operator>>=|<=|>|<|=|\b(?:lớn hơn hoặc bằng|cao hơn hoặc bằng|"
+    r"nhỏ hơn hoặc bằng|thấp hơn hoặc bằng|ít hơn hoặc bằng|không vượt quá|không dưới|không quá|không hơn|ít nhất|ít hơn|"
     r"tối thiểu|tối đa|lớn hơn|nhỏ hơn|cao hơn|thấp hơn|vượt quá|vượt|hơn|từ|trên|dưới|bằng)\b)\s*"
     r"(?P<number>-?\d{1,15}(?:[.,]\d{1,6})?)\s*"
     r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
 )
 OPERATORS = {
     ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt", "vượt quá": "gt", "vượt": "gt", "hơn": "gt",
-    ">=": "gte", "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte", "không dưới": "gte",
+    ">=": "gte", "lớn hơn hoặc bằng": "gte", "cao hơn hoặc bằng": "gte",
+    "ít nhất": "gte", "tối thiểu": "gte", "từ": "gte", "không dưới": "gte",
     "<": "lt", "nhỏ hơn": "lt", "thấp hơn": "lt", "dưới": "lt", "ít hơn": "lt",
-    "<=": "lte", "tối đa": "lte", "không quá": "lte", "không vượt quá": "lte", "không hơn": "lte",
+    "<=": "lte", "nhỏ hơn hoặc bằng": "lte", "thấp hơn hoặc bằng": "lte", "ít hơn hoặc bằng": "lte",
+    "tối đa": "lte", "không quá": "lte", "không vượt quá": "lte", "không hơn": "lte",
     "=": "eq", "bằng": "eq",
 }
 # "từ 10 đến 50 triệu" / "5 triệu - 10 triệu" is a range, not a single threshold;
