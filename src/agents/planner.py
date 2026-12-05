@@ -40,6 +40,7 @@ from src.agents.example_retriever import ExampleRetriever, default_embedder, for
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
+    CHANNEL_ALIASES,
     DOMAIN_REGISTRY,
     EXCLUSION_CHANNELS,
     METRIC_REGISTRY,
@@ -1041,6 +1042,23 @@ _METRIC_VERIFICATION_INSTRUCTIONS = (
 )
 
 
+#98: verifier hay coi "kênh Google" là yêu cầu ngoài catalog → phủ quyết câu query_metric đúng.
+# Kênh đã được guard kênh ở _validate_analysis kiểm; verifier chỉ cần xét chỉ số → che tên kênh (kể cả alias)
+# cùng "kênh" / "chỉ" / "riêng" đứng ngay trước.
+_VERIFIER_CHANNEL_MASK = re.compile(
+    rf"(?<!\w)(?:(?:kênh|chỉ|riêng)\s+)*{channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}",
+    re.IGNORECASE,
+)
+
+
+def _mask_channels(question: str) -> str:
+    """Remove channel names (and a leading "kênh" / "chỉ" / "riêng") from the text sent to the verifier.
+
+    Example: "Tổng chi phí quảng cáo của kênh Google tháng 10/2026" → "Tổng chi phí quảng cáo của tháng 10/2026".
+    """
+    return " ".join(_VERIFIER_CHANNEL_MASK.sub(" ", question).split())
+
+
 class MetricVerification(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -1079,7 +1097,8 @@ async def _verify_query_metric(
         return clarification
     # Match sentence casing across the UI and evaluation inputs without
     # changing the original ticket or the case-insensitive quote check.
-    question_text = ticket.question.strip()
+    # Tên kênh bị che chỉ trong text gửi verifier; quote vẫn đối chiếu câu gốc ở dưới.
+    question_text = _mask_channels(ticket.question.strip())
     question_text = question_text[:1].upper() + question_text[1:]
     messages = [
         SystemMessage(content=(
