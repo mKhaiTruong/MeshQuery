@@ -35,11 +35,11 @@ export const GATE_PILL = "inline-flex h-6 items-center gap-1.5 rounded-full bord
 
 /**
  * Khung màn Gate 1 / Gate 2. Vùng nội dung ≥ 900px: vừa đúng 1 màn hình, các mảng cố định và tự cuộn. Hẹp hơn: 1 cột,
- * cuộn cả trang. `--gate-x`: lề trái / phải chung của thanh tiêu đề, các mảng và thanh nút. (absolute → nội dung dài không đẩy vùng này cao lên; màn quá thấp thì phần trong mới cuộn)
+ * cuộn cả trang. `--gate-x`: lề trái / phải chung của thanh tiêu đề, các mảng và thanh nút. `--column-gap`: khe giữa 2 cột. (absolute → nội dung dài không đẩy vùng này cao lên; màn quá thấp thì phần trong mới cuộn)
  */
 export function GateFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className="@container relative flex shrink-0 grow flex-col [--gate-x:1.5rem]">
+    <div className="@container relative flex shrink-0 grow flex-col [--column-gap:1.5rem] [--gate-x:1.5rem]">
       <div className={cn("flex flex-1 flex-col @min-[900px]:absolute @min-[900px]:inset-0 @min-[900px]:overflow-y-auto", className)}>{children}</div>
     </div>
   );

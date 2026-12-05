@@ -290,7 +290,7 @@ function ScopeMenu({ value, counts, onPick }: { value: Scope; counts: Record<Sco
                 onPick(o.id);
                 close();
               }}
-              className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left hover:bg-sidebar focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-checked:bg-sidebar-active"
+              className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left hover:bg-sidebar focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-checked:bg-sidebar-hover"
             >
               {title(o)}
               {value === o.id && <Check className="ml-auto size-3.5 shrink-0 text-sidebar-accent" aria-hidden />}
@@ -344,8 +344,8 @@ function QueueRow({
           }
         />
       </Link>
-      {/* key: sang Gate khác thì về "Toàn bộ". */}
-      {active && !locked && (screen === "A1" || screen === "A2") && <TicketParts key={screen} ticketId={t.ticket_id} parts={PARTS[screen]} />}
+      {/* key: sang Gate khác thì về phần đầu tiên ("Kế hoạch" / "Báo cáo"). */}
+      {active && !locked && (screen === "A1" || screen === "A2") && <TicketParts key={screen} ticketId={t.ticket_id} parts={PARTS[screen]} initial={PARTS[screen][0].id} />}
     </li>
   );
 }

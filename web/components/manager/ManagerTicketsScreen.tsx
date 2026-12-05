@@ -451,7 +451,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
             // Bảng hẹp → cuộn ngang trong thẻ, không vỡ bố cục trang.
             <div className="scrollbar-subtle overflow-x-auto">
               <table className="w-full min-w-[940px] table-fixed text-sm">
-                <thead className="border-b border-divider bg-canvas text-left text-xs text-fg-subtle">
+                <thead className="border-b border-slate-300 bg-canvas text-left text-xs text-fg-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 font-medium">
                       Câu hỏi / Ticket
@@ -480,7 +480,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-divider">
+                <tbody className="divide-y divide-slate-300">
                   {items.map((v) => (
                     <MyTicketRow key={v.ticket.ticket_id} view={v} />
                   ))}

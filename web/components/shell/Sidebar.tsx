@@ -264,7 +264,7 @@ function UserMenu() {
         aria-expanded={open}
         title={user ? `${user.id} · ${user.label}` : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-full items-center gap-2.5 rounded-full border border-sidebar-line-strong bg-sidebar-card px-3 text-left transition-colors hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-expanded:bg-sidebar-hover"
+        className="flex h-9 w-full items-center gap-2.5 rounded-full border border-sidebar-line-strong bg-sidebar-card pr-3 pl-1.5 text-left transition-colors hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-expanded:bg-sidebar-hover"
       >
         <span className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-sidebar-line-strong text-[11px] font-semibold text-white">
           {user ? initials(user.id) : "?"}
