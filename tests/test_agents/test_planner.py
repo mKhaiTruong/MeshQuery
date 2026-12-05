@@ -1322,3 +1322,28 @@ async def test_analyze_ticket_modified_year_is_not_whole_year(question, window):
         assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
     else:
         assert (filters.period_start, filters.period_end) == window
+
+
+# ----- Unicode NFD (gõ dấu tổ hợp): Planner phải đọc kỳ như câu NFC -----
+
+
+def test_planner_ticket_normalizes_question_to_nfc():
+    """Kiểm tra PlannerTicket đưa câu NFD về NFC (regex đọc kỳ chạy trên câu này)."""
+    from unicodedata import normalize
+
+    nfd = normalize("NFD", "Tổng chi phí quảng cáo tháng 10/2026")
+    assert nfd != normalize("NFC", nfd)
+
+    assert PlannerTicket(question=nfd).question == normalize("NFC", nfd)
+
+
+async def test_nfd_question_resolves_same_period_as_nfc(ready):
+    """Kiểm tra câu NFD ra ready đúng tháng 10/2026 như câu NFC (trước đây hỏi lại vì regex không khớp)."""
+    from unicodedata import normalize
+
+    question = normalize("NFD", "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))

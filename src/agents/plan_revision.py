@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -1104,6 +1105,8 @@ async def revise_query_plan(
     """
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
+    # Fast path / guard đọc góp ý bằng regex: góp ý NFD (dấu rời) phải về NFC trước, như câu hỏi ở Planner.
+    feedback = unicodedata.normalize("NFC", feedback)
     operations = {op.op: op for op in current_plan.operations}
     intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (

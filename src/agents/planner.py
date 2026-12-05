@@ -17,7 +17,7 @@ from unicodedata import normalize
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
@@ -150,6 +150,12 @@ class PlannerTicket(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     grain: Grain | None = None
     period_hint: str | None = None
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _question_to_nfc(cls, value: object) -> object:
+        # Regex đọc kỳ / kênh chạy trên câu gốc: câu NFD ("tháng" gõ dấu rời) không khớp → hỏi lại nhầm.
+        return normalize("NFC", value) if isinstance(value, str) else value
 
 
 class AnalysisFilters(BaseModel):

@@ -153,6 +153,22 @@ _STATUS_ERROR_RULES: dict[str, _ErrorRule] = {
 _ALLOWED_CONTROL_CHARS = frozenset("\t\n\r")
 
 
+def normalize_nfc(value: object) -> object:
+    """Đưa text người dùng về Unicode NFC trước mọi kiểm tra khác (dùng với `mode="before"`).
+
+    Tiếng Việt gõ kiểu tổ hợp (NFD: "a" + dấu rời) nhìn giống hệt NFC nhưng regex đọc kỳ /
+    kênh không khớp; chuẩn hóa ngay ở biên API để Planner, Revise và DB đều thấy NFC.
+    Chạy trước `max_length` nên độ dài đo trên bản NFC (ngắn hơn hoặc bằng NFD).
+
+    Args:
+        value: Giá trị thô từ body; không phải `str` thì trả nguyên để Pydantic báo lỗi kiểu.
+
+    Returns:
+        Chuỗi NFC, hoặc chính `value` nếu không phải chuỗi.
+    """
+    return unicodedata.normalize("NFC", value) if isinstance(value, str) else value
+
+
 def reject_hidden_chars(value: str | None) -> str | None:
     """Chặn ký tự ẩn / điều khiển trong text người dùng trước khi vào prompt LLM (LLM01).
 
@@ -203,6 +219,7 @@ class TicketCreate(BaseModel):
         _validate_period_hint(self.period_hint, self.grain)
         return self
 
+    _to_nfc = field_validator("question", mode="before")(normalize_nfc)
     _check_hidden_chars = field_validator("question")(reject_hidden_chars)
 
 
@@ -544,6 +561,7 @@ class ClarificationAnswer(BaseModel):
     # max_length đồng bộ với TicketCreate.question / feedback: chặn body dài vô hạn (LLM10).
     choice: str = Field(..., min_length=1, max_length=2000, pattern=r"\S", examples=["Tháng 10/2026"])
 
+    _to_nfc = field_validator("choice", mode="before")(normalize_nfc)
     _check_hidden_chars = field_validator("choice")(reject_hidden_chars)
 
 
@@ -558,6 +576,7 @@ class _Decision(BaseModel):
     # max_length như TicketCreate.question: feedback vào prompt LLM (revise) → chặn token đầu vào vô hạn (LLM10).
     feedback: str | None = Field(default=None, max_length=2000, description="Bắt buộc khi revise / reject")
 
+    _to_nfc = field_validator("feedback", mode="before")(normalize_nfc)
     _check_hidden_chars = field_validator("feedback")(reject_hidden_chars)
 
     @model_validator(mode="after")
@@ -594,6 +613,8 @@ class ReportDecision(_Decision):
         default=None, strict=True, ge=1,
         description="Optional: có gửi mà ≠ DraftReport.revision hiện tại → 409; không gửi thì bỏ qua",
     )
+
+    _summary_to_nfc = field_validator("edited_summary", mode="before")(normalize_nfc)
 
 
 class EvidenceRow(BaseModel):

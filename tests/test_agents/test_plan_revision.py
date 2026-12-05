@@ -1225,3 +1225,16 @@ async def test_mentioned_channel_dropped_by_llm_asks_back(guard, feedback):
     )
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION
     assert built.plan is None
+
+
+async def test_nfd_feedback_takes_period_fast_path(guard):
+    """Kiểm tra góp ý NFD "Đổi kỳ sang tháng 11/2026" vẫn đi fast path bằng code (không gọi LLM), đổi đúng kỳ."""
+    from unicodedata import normalize
+
+    llm = classifier()
+    feedback = normalize("NFD", "Đổi kỳ sang tháng 11/2026")
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), feedback, llm)
+
+    assert llm.ainvoke.await_count == 0
+    assert built.status == PlannerStatus.READY, built.error
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
