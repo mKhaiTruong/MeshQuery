@@ -100,7 +100,14 @@ RATIO_TOKEN = re.compile(
     re.IGNORECASE,
 )
 _EXCLUSION_PREFIX = r"ngoại\s+trừ|không\s+(?:tính|lấy)|bỏ(?:\s+qua)?|loại(?:\s+trừ)?|trừ|excluding|except"
-_INCLUSION_PREFIX = r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|riêng|trên|theo\s+kênh|cho|only"
+# "của kênh / ở kênh / kênh / bên Google" (#98): tên kênh đứng sau các từ này cũng là phạm vi lấy kênh.
+# Cụm dài trước cụm ngắn; "kênh" không kèm tên kênh catalog phía sau thì bị bỏ qua như "cho" (không phải mệnh đề kênh).
+# "kênh" / "bên" ngay sau ", " hoặc "và " là phần tiếp của danh sách trước ("loại trừ Facebook, kênh MySpace"):
+# không mở mệnh đề mới, để luật cũ (kênh lạ có nhãn "kênh" trong danh sách → mơ hồ) vẫn áp dụng.
+_INCLUSION_PREFIX = (
+    r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|riêng|trên|theo\s+kênh|của\s+kênh|ở\s+kênh"
+    r"|(?<!,\s)(?<!và\s)(?:kênh|bên)|cho|only"
+)
 _CHANNEL_SCOPE = re.compile(
     rf"\b(?:(?P<exclude>{_EXCLUSION_PREFIX})|(?P<include>{_INCLUSION_PREFIX}))"
     r"\s+(?P<label>(?:các\s+)?(?:kênh|channels?)\s+)?",
