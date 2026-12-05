@@ -12,7 +12,8 @@ và #9 (golden scenario must/must-not, team 008):
     deterministic (substring) và ghi rõ "OFFLINE" trong report.
   - Threshold: mặc định 0.8 — dưới ngưỡng là REGRESSION (exit code 1 khi
     --strict).
-  - Report: eval/results/report.md đúng 6 phần theo yêu cầu BTC.
+  - Report: eval/results/template_report.md đúng 6 phần theo yêu cầu BTC
+    (báo cáo thật của MeshQuery ở eval/results/report.md, viết tay từ số đo).
 
 Chạy: python eval/run_eval.py [--dataset ...] [--threshold 0.8] [--strict]
 """
@@ -45,7 +46,8 @@ logger = logging.getLogger("ai20k.eval")
 
 EVAL_DIR = Path(__file__).resolve().parent
 DATASET_DEFAULT = EVAL_DIR / "datasets" / "golden_sample.jsonl"
-REPORT_PATH = EVAL_DIR / "results" / "report.md"
+# Ghi ra file riêng để `make eval` (harness mẫu của template) không ghi đè báo cáo thật ở results/report.md.
+REPORT_PATH = EVAL_DIR / "results" / "template_report.md"
 
 
 # ---------------------------------------------------------------------------
