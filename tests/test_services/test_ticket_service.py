@@ -5,6 +5,7 @@ Planner + connector là bản giả (không LLM, không DB); ReportBuilder dùng
 
 import asyncio
 import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
@@ -300,6 +301,23 @@ async def test_clarification_errors():
     with pytest.raises(TicketConflictError):
         await service.clarify(clear, ClarificationAnswer(choice="Tháng 10/2026"), MGR)
     assert service.store[vague].ticket.status == "needs_clarification"
+
+
+async def test_gate_decisions_log_event_without_user_content(caplog):
+    """Kiểm tra Gate 1 revise + reject ghi log sự kiện (id, role, action, status) và không lộ câu hỏi / feedback."""
+    service = _service(ready(), ready(revision=2))
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    secret_feedback = "Chỉ lấy TikTok, đừng cho ai biết doanh thu 999 tỷ"
+
+    with caplog.at_level(logging.INFO, logger="ai20k"):
+        for action, revision in (("revise", 1), ("reject", 2)):
+            decision = PlanDecision(action=action, revision=revision, feedback=secret_feedback)
+            await service.decide_plan(ticket_id, decision, ANA, FakeConnector())
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=revise status=awaiting_plan_approval" in messages
+    assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=reject status=rejected" in messages
+    assert not any(secret_feedback in m or QUESTION in m or "999" in m for m in messages)
 
 
 async def test_view_exposes_clarifications_to_all_roles():
