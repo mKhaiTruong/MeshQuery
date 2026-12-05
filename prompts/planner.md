@@ -15,7 +15,7 @@ Danh mục cho phép:
 - “Reported ROAS” là tên hiển thị của reported_roas, có thể so sánh riêng với domain marketing. “Reconciled ROAS” là reconciled_roas, cần cả hai domain. Exclude trên Marketing vẫn được hỗ trợ khi so sánh, dùng cùng bộ lọc cho cả hai kỳ.
 - Hai tháng nối trực tiếp bằng “và” với một năm ở tháng sau có thể dùng chung năm, ví dụ “tháng 7 và tháng 8/2025”. Khi không có nhãn kỳ, dùng kỳ sớm hơn làm kỳ đối chiếu. Thiếu năm ở cả hai tháng thì hỏi lại.
 - Điền ngày đầu kỳ và ngày kết thúc loại trừ theo ISO YYYY-MM-DD khi Ticket xác định đủ kỳ. Dùng period_hint cho kỳ chính nếu câu hỏi chưa ghi đủ và hint phù hợp. Nếu kỳ ghi trong câu hỏi mâu thuẫn với period_hint, trả needs_clarification. Không mặc định năm hiện tại, không tự gán ngày cho kỳ tương đối.
-- grain là week hoặc month. Để null nếu Ticket không nêu, hệ thống dùng mặc định month. low_ratio chỉ cho UC03 và chỉ điền khi người hỏi nêu ngưỡng.
+- `filters.grain` biểu thị độ phân giải thời gian, dùng `week` hoặc `month` và để null nếu Ticket không nêu. Sau phân loại, hệ thống dùng mặc định month. `metric_scope` là trường cấp cao nhất của `query_metric`, dùng `campaign` cho tổng hợp riêng từng chiến dịch hoặc `total` cho một giá trị gộp trong kỳ. Để null nếu phạm vi chưa rõ hoặc không áp dụng. “Tổng theo từng chiến dịch” chỉ cách tổng hợp, vì vậy dùng `metric_scope="campaign"` và giữ grain theo kỳ. Không đặt `campaign` hay `total` trong `filters.grain`. low_ratio chỉ cho UC03 và chỉ điền khi người hỏi nêu ngưỡng.
 - Bộ lọc kênh gồm channels (kênh lấy) và exclude_channels (kênh loại). Chép tên kênh từ câu hỏi. Tất cả kênh: cả hai là null. Chỉ lấy các kênh được chỉ định: điền channels. Tất cả ngoại trừ một số kênh: channels là null, chỉ điền exclude_channels. Nếu có cả hai điều kiện thì điền riêng từng danh sách, không suy ra danh sách kênh lấy từ điều kiện loại.
 - Các cụm “ngoại trừ Facebook”, “không tính Facebook”, “bỏ Facebook”, “loại trừ Facebook và TikTok”, “tất cả các kênh trừ Facebook” và “excluding Facebook” là điều kiện loại. Không lặp tên kênh. Nếu một kênh xuất hiện ở cả hai điều kiện hoặc chưa rõ là lấy hay loại, trả needs_clarification. Khi so sánh kỳ, áp dụng cùng bộ lọc cho cả hai kỳ. Nếu yêu cầu hai kỳ dùng bộ lọc khác nhau, trả unsupported.
 - Cụm "Tháng 10/2026" đã xác định đủ kỳ: period_start là "2026-10-01", period_end là "2026-11-01". period_hint, grain, channels và low_ratio đều có thể để null nếu Ticket đã đủ kỳ và ý định rõ.
@@ -42,7 +42,13 @@ Ví dụ Ticket “So sánh ROAS nền tảng báo cáo (Reported ROAS) tháng 7
 `{"status":"ready","intent":"compare_period","domains":["marketing"],"metrics":["reported_roas"],"filters":{"period_start":"2025-08-01","period_end":"2025-09-01","compare_start":"2025-07-01","compare_end":"2025-08-01","exclude_channels":["Google"]},"suggestions":[]}`
 
 Ví dụ Ticket “Chi phí quảng cáo tháng 10/2026”:
-`{"status":"ready","intent":"query_metric","domains":["marketing"],"metrics":["ad_spend"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}`
+`{"status":"ready","intent":"query_metric","domains":["marketing"],"metrics":["ad_spend"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":"month","channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}`
+
+Ví dụ Ticket “Tháng 8/2025, tính tổng doanh thu sau đối soát của các chiến dịch”:
+`{"status":"ready","intent":"query_metric","domains":["sales"],"metrics":["reconciled_revenue"],"filters":{"period_start":"2025-08-01","period_end":"2025-09-01","grain":"month"},"metric_scope":"total","suggestions":[]}`
+
+Ví dụ Ticket “Tháng 8/2025, tính tổng doanh thu sau đối soát riêng cho từng chiến dịch”:
+`{"status":"ready","intent":"query_metric","domains":["sales"],"metrics":["reconciled_revenue"],"filters":{"period_start":"2025-08-01","period_end":"2025-09-01","grain":"month"},"metric_scope":"campaign","suggestions":[]}`
 
 Ví dụ Ticket “Top 5 chiến dịch có doanh thu quy gán cao nhất tháng 10/2026”:
 `{"status":"ready","intent":"rank_metric","domains":["marketing"],"metrics":["attributed_revenue"],"filters":{"period_start":"2026-10-01","period_end":"2026-11-01","grain":null,"channels":null,"low_ratio":null},"ranking":{"limit":5,"direction":"desc"},"suggestions":[]}`

@@ -102,8 +102,8 @@ interface DraftPatch {
    Dựng plan (áp `plan_ref` + `plan_patch`), tạo `Ticket` với status:
    `plan` → `awaiting_plan_approval` · `needs_clarification` → `needs_clarification` · `unsupported` → `unsupported`. Gắn `error` khi có.
    Trễ giả `NEXT_PUBLIC_MOCK_LATENCY_MS` (mặc định 800 ms) để thấy spinner.
-4. **`POST /tickets/{id}/clarification`** (manager): ticket không ở `needs_clarification` → `409`; `choice` ngoài `error.suggestions` → `422`.
-   Hợp lệ → chạy lại bước 3 với kịch bản `next_by_choice[choice]`.
+4. **`POST /tickets/{id}/clarification`** (manager): ticket không ở `needs_clarification` → `409`; `choice` rỗng / > 2000 ký tự / có ký tự ẩn → `422`. `choice` là chip trong `error.suggestions` **hoặc** câu Manager tự gõ.
+   Hợp lệ → chạy lại bước 3: chip → kịch bản `next_by_choice[choice]`; câu tự gõ → chọn kịch bản theo `match` như bước 3 (vd "dạo này" → lại `needs_clarification` với chip mới).
 5. **RBAC** ở `GET /plan`, `POST /plan/decision`, `POST /report/decision`: `denied = plan.domains − user.domains`.
    Khác rỗng → `403` + `ApiError{code: "forbidden", message: "Bạn chưa được cấp quyền domain …", denied_domains}`, **không đổi** ticket, ghi `audit[]` (mảng trong bộ nhớ).
    `GET /tickets`, `GET /tickets/{id}` với analyst thiếu quyền: vẫn trả `ticket`, nhưng `plan = draft_report = null`.
@@ -112,9 +112,9 @@ interface DraftPatch {
    - `approve`: ticket `failed` → `409`; plan `too_broad` → `409`; plan `awaiting_variant_approval` mà `confirmed_variants` thiếu `query_id` có `kind = variant` → `422`.
      Hợp lệ → plan `approved`, chạy `execution`: `ok` → `awaiting_report_review` + `draft_report` · `source_error` / `grain_error` → `failed` + `error`.
    - `revise` (cần `feedback`, rỗng → `422`). Mô phỏng Planner thật bằng từ khóa (khớp nguyên từ, giữ dấu):
-     - có từ ngoài phạm vi (`xóa`, `delete`, `update`, `thời tiết`, `lương`…) → `422` `Error{code: "unsupported", message}`;
-     - dưới 3 từ → `422` `Error{code: "needs_clarification", message, suggestions}` (3 chip gợi ý thu hẹp);
-     - hai trường hợp trên: ticket + plan **không đổi**.
+     - có từ ngoài phạm vi (`xóa`, `delete`, `update`, `thời tiết`, `lương`…) → `422` `Error{code: "unsupported", message, suggestions}`;
+     - dưới 3 từ và không có chữ số → `422` `Error{code: "needs_clarification", message, suggestions}`;
+     - hai trường hợp trên: ticket + plan **không đổi**; `suggestions` = 4 câu mẫu (plan UC03 thêm `low_ratio = 0.8`).
      - còn lại: plan cũ `superseded`, plan mới = plan của `revise_to` (hoặc plan hiện tại) với `revision + 1`, ticket về `awaiting_plan_approval`, xóa `error` + draft.
    - `reject` (cần `feedback`): ticket `rejected`, `ticket.feedback = feedback`, plan `rejected`.
 7. **`POST /report/decision`**: ticket không ở `awaiting_report_review` → `409`; `revision` ≠ `evidence.plan_revision` → `409`.

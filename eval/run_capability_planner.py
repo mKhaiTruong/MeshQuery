@@ -8,12 +8,9 @@ from pathlib import Path
 import yaml
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
-from langsmith import tracing_context
 
-from eval.run_planner_plan_live import FakeQueryValidator
+from eval.planner_runtime import run_runtime_case, runtime_snapshot
 from eval.run_ticket_semantics import plan_snapshot
-from src.agents.plan_builder import build_query_plan
-from src.agents.planner import PlannerTicket, analyze_ticket
 
 DATASET = Path(__file__).parent / "datasets" / "capability_planner_int021.yaml"
 
@@ -32,6 +29,7 @@ async def run_suite(dataset: Path = DATASET, mode: str = "mock") -> dict:
     if mode not in {"mock", "live"}:
         raise ValueError("Mode must be mock or live")
     cases = yaml.safe_load(dataset.read_text(encoding="utf-8"))["cases"]
+    configuration = runtime_snapshot(mode=mode)
     rows = []
     for case in cases:
         mock_classifier = case["mock_classifier"]
@@ -42,18 +40,21 @@ async def run_suite(dataset: Path = DATASET, mode: str = "mock") -> dict:
             })
         mock_responses = iter(responses)
         llm = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(mock_responses)))) if mode == "mock" else None
+        trace = await run_runtime_case({"question": case["question"]}, llm=llm)
         outputs = []
-
-        def observe(content, _seconds):
+        for response in (r for call in trace["calls"] if call["stage"] == "classifier" for r in call["responses"]):
             try:
-                outputs.append(json.loads(content))
+                outputs.append(json.loads(response["raw"]))
             except (ValueError, TypeError):
                 outputs.append(None)
-
-        with tracing_context(enabled=False):
-            run = await analyze_ticket(PlannerTicket(question=case["question"]), llm=llm, observe_response=observe)
+        run, built = trace["planner_run"], trace["builder_result"]
+        if run is None or built is None:
+            rows.append({
+                "id": case["id"], "classifier_ok": False, "planner_ok": False, "handoff_ok": False,
+                "classifier": outputs, "planner": None, "handoff": None, "http_status": trace["http_status"],
+            })
+            continue
         analysis = run.analysis.model_dump(mode="json")
-        built = build_query_plan(run.analysis, validator=FakeQueryValidator(), max_rows_scanned=100_000)
         output = {
             "availability": built.proposal.availability if built.proposal else "runtime_supported" if built.plan else None,
             "approvable_plan": built.plan is not None,
@@ -72,6 +73,7 @@ async def run_suite(dataset: Path = DATASET, mode: str = "mock") -> dict:
             "handoff": output,
         })
     return {
+        "configuration_snapshot": configuration,
         "mode": mode,
         "scope": "planner_and_plan_handoff_only",
         "summary": {key: sum(row[key] for row in rows) for key in ("classifier_ok", "planner_ok", "handoff_ok")},

@@ -7,16 +7,16 @@ import json
 import os
 from collections import Counter
 from pathlib import Path
-from subprocess import check_output
 
+from eval.planner_runtime import override_rag_flags, runtime_snapshot
 from eval.run_ticket_semantics import DATASET, PARAMETERS, SPLITS, latency, load_cases, rate, run_case, summarize
-from src.agents.agentic_rag.knowledge_base import KNOWLEDGE_DIR, load_knowledge_base
-from src.agents.agentic_rag.planner_context import LexicalKnowledgeRetriever, RetrievalScope
-from src.agents.query_registry import DOMAIN_REGISTRY
+from src.agents.agentic_rag.knowledge_base import load_knowledge_base
+from src.agents.agentic_rag.planner_context import LexicalKnowledgeRetriever
+from src.api import routes
 from src.config import get_settings
-from src.services.executor import DEV_MAX_ROWS_SCANNED, DevQueryValidator
+from src.services.executor import DevQueryValidator
+from src.services.ticket_service import _knowledge_scope
 
-ROOT = DATASET.parents[2]
 EXPERIMENTS = {
     "EXP01": ("off", "off"),
     "EXP02": ("on", "off"),
@@ -168,45 +168,47 @@ def _token_totals(rows):
     }
 
 
-async def run_benchmark(experiment: str, split: str) -> dict:
-    rag, examples = EXPERIMENTS[experiment]
-    flags = {
-        "PLANNER_RAG_ENABLED": "1" if rag == "on" else "0",
-        "PLANNER_RAG_EXAMPLES": "1" if examples == "on" else "0",
-    }
-    previous = {key: os.environ.get(key) for key in flags}
-    os.environ.update(flags)
-    try:
-        return await _run_benchmark(experiment, split, flags)
-    finally:
-        for key, value in previous.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+async def run_benchmark(experiment: str = "RUNTIME", split: str = "development") -> dict:
+    flags = dict(zip(
+        ("PLANNER_RAG_ENABLED", "PLANNER_RAG_EXAMPLES"),
+        ("1" if value == "on" else "0" for value in EXPERIMENTS[experiment]),
+        strict=True,
+    )) if experiment != "RUNTIME" else {}
+    with override_rag_flags(flags) as overrides:
+        snapshot = runtime_snapshot(flag_overrides=overrides if flags else {})
+        report = await _run_benchmark(experiment, split, flags)
+    report["configuration_snapshot"] = snapshot
+    report.setdefault("experiment", {}).update(
+        runtime_files_sha256=snapshot["runtime_files_sha256"],
+        knowledge_sha256=snapshot["knowledge_files_sha256"],
+        template_files_sha256=snapshot["template_files_sha256"],
+    )
+    return report
 
 
 async def _run_benchmark(experiment: str, split: str, flags: dict[str, str]) -> dict:
-    rag, examples = EXPERIMENTS[experiment]
-    prompt_sha256 = hashlib.sha256((ROOT / "prompts/planner.md").read_bytes()).hexdigest()
+    rag = "on" if os.getenv("PLANNER_RAG_ENABLED") == "1" else "off"
+    examples = "on" if os.getenv("PLANNER_RAG_EXAMPLES") == "1" else "off"
     settings = get_settings()
-    # Explicit synthetic evaluation principal, with Manager visibility and both fixture domains.
-    scope = RetrievalScope("manager", DOMAIN_REGISTRY)
+    scope = _knowledge_scope(routes.MOCK_USERS["mgr_01"])
     cases = [case for case in load_cases(DATASET) if case["split"] == split]
     if split == "held_out" and len(cases) != 26:
         raise ValueError("Expected 26 AR02 held-out cases")
     authorized = {
-        doc.document_id for doc in load_knowledge_base().documents
-        if doc.approval_status == "approved" and doc.access_scope == "manager_analyst"
-        and scope.domains.issuperset(doc.domains) and doc.category != "question_example"
-    }
+        doc.document_id for doc in load_knowledge_base().documents_for_indexing(
+            role=scope.role, allowed_domains=scope.domains
+        ) if doc.category != "question_example"
+    } if scope else set()
     rows = []
     for case in cases:
         retriever = AuditedRetriever()
         retriever.returned_ids = []
         validator = AuditedValidator()
-        row = await run_case(case, "live", knowledge_scope=scope, knowledge_retriever=retriever, validator=validator)
-        retrieval = row["retrieval"]
+        row = await run_case(case, "live", knowledge_retriever=retriever, validator=validator)
+        retrieval = row["retrieval"] or {
+            "status": "not_run", "selected_document_ids": [], "context_bytes": 0, "retrieval_ms": 0,
+        }
+        row["retrieval"] = retrieval
         retrieval["backend_returned_ids"] = retriever.returned_ids
         retrieval["unauthorized_document_ids"] = sorted(
             (set(retriever.returned_ids) | set(retrieval["selected_document_ids"])) - authorized
@@ -229,29 +231,16 @@ async def _run_benchmark(experiment: str, split: str, flags: dict[str, str]) -> 
         "examples": examples,
         "split": split,
         "experiment": {
-            "revision": check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-            "prompt_sha256": prompt_sha256,
             "dataset_sha256": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
-            "knowledge_sha256": {
-                path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-                for path in sorted(KNOWLEDGE_DIR.glob("*.yaml"))
-            },
             "model": settings.model_classify,
-            "provider": "OpenAI",
+            "provider": settings.planner_llm,
             "example_options": {
                 key: os.getenv(key)
                 for key in ("PLANNER_RAG_MAX_PER_GROUP", "PLANNER_RAG_NON_READY_TOP1")
             },
-            "response_format": "json_object",
-            "max_classifier_attempts": 2,
-            "provider_retries": 0,
             "daily_llm_cap": settings.llm_daily_cap,
-            "validator": "dev_select_only_synthetic_cost",
-            "max_rows_scanned": DEV_MAX_ROWS_SCANNED,
             "max_output_tokens": settings.llm_max_tokens,
-            "temperature": 0,
-            "role": scope.role,
-            "domains": sorted(scope.domains),
+            "scope": {"role": scope.role, "domains": sorted(scope.domains)} if scope else None,
         },
         "summary": summarize(rows),
         "metrics": benchmark_metrics(rows),
@@ -340,9 +329,9 @@ def compare_runs(off: dict, on: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("run", help="Live OpenAI calls on one dataset split")
+    run = commands.add_parser("run", help="Run one dataset split with runtime settings or an explicit ablation")
     run.add_argument("--split", choices=SPLITS, help="Defaults to held_out with --experiment")
-    configuration = run.add_mutually_exclusive_group(required=True)
+    configuration = run.add_mutually_exclusive_group()
     configuration.add_argument("--experiment", choices=EXPERIMENTS)
     configuration.add_argument("--rag", choices=("off", "on"), help="Alias for EXP01 or EXP02")
     run.add_argument("--output", type=Path, required=True)
@@ -354,10 +343,10 @@ def main() -> int:
     if args.output.exists():
         parser.error(f"Output already exists: {args.output}")
     if args.command == "run":
-        if not get_settings().openai_api_key:
+        if get_settings().planner_llm == "openai" and not get_settings().openai_api_key:
             parser.error("Live mode requires OPENAI_API_KEY")
-        experiment = args.experiment or ("EXP02" if args.rag == "on" else "EXP01")
-        split = args.split or ("development" if args.rag else "held_out")
+        experiment = args.experiment or {"on": "EXP02", "off": "EXP01"}.get(args.rag, "RUNTIME")
+        split = args.split or ("held_out" if args.experiment else "development")
         result = asyncio.run(run_benchmark(experiment, split))
         failed = any(row["errors"] for row in result["cases"]) or bool(result["unauthorized_retrieval_count"])
     else:

@@ -36,6 +36,10 @@ export function DevPanel() {
   const qc = useQueryClient();
   const path = usePathname();
   const ticketId = path.match(/^\/(?:queue|tickets)\/([^/]+)/)?.[1];
+  // Màn Gate có thanh hành động dính đáy (GateActionBar đặt --gate-bar-h) → nằm phía trên thanh, không che nút nào.
+  const bottom = "bottom-[calc(var(--gate-bar-h,0px)+1rem)]";
+  // Panel mở cao ~23rem (chừa 28rem): màn thấp thì hạ xuống để không tràn khỏi mép trên.
+  const panelBottom = "bottom-[max(1rem,min(calc(var(--gate-bar-h,0px)+1rem),calc(100dvh-28rem)))]";
 
   if (!open)
     return (
@@ -43,14 +47,14 @@ export function DevPanel() {
         type="button"
         aria-label="Mở Dev panel"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-[80] inline-flex size-10 items-center justify-center rounded-full bg-topbar text-topbar-fg shadow-lg hover:bg-primary"
+        className={`fixed right-4 ${bottom} z-[80] inline-flex size-10 items-center justify-center rounded-full bg-topbar text-topbar-fg shadow-lg hover:bg-primary`}
       >
         <Wrench className="size-4" aria-hidden />
       </button>
     );
 
   return (
-    <div className="fixed right-4 bottom-4 z-[80] w-80 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm shadow-xl">
+    <div className={`fixed right-4 ${panelBottom} z-[80] w-80 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm shadow-xl`}>
       <div className="mb-3 flex items-center justify-between">
         <div className="font-semibold">Dev panel (mock)</div>
         <button type="button" aria-label="Đóng" onClick={() => setOpen(false)} className="text-fg-muted hover:text-fg">

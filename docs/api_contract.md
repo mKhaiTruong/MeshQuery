@@ -97,8 +97,8 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
-| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi); `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
+| `422` | Body sai schema (Pydantic); `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
 | `502` | LLM của Planner lỗi kết nối / HTTP / cấu hình ở `POST /tickets`, `/clarification`, `revise` 2 cổng (`POST /tickets`, `/clarification` còn gồm output JSON sai sau retry); LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi). Output Planner sai sau retry khi `revise` (giá trị không bám `feedback`, field lạ...) **không** ra `502` mà ra `422 needs_clarification` (dòng `422` ở trên) |
@@ -114,8 +114,8 @@ Manager ──POST /tickets──▶ Ticket
 | `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
 | `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
 | `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |
-| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
-| `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
+| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision`; `/clarification` lượt thứ 4 (tối đa 3 lượt mỗi ticket): message "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", **không gọi LLM** |
+| `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (câu làm rõ ghép vượt 2000 ký tự, `confirmed_variants`, `edited_summary` ở bảng trên) |
 | `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (có `suggestions` → UI hiện chip, bấm chip = điền nguyên văn vào ô góp ý). Không tạo revision, ticket không ghi `error`. Gate 1 (cả `needs_clarification` lẫn `unsupported`): `suggestions` = chip của Planner (nếu có, giữ trước) + mẫu feedback đã chạy được (`PLAN_REVISE_EXAMPLES` ở `ticket_service.py`): `Chỉ lấy TikTok` · `Loại thêm Facebook` · `Không loại Facebook nữa` · `Đổi kỳ sang 2026-09`, plan UC03 thêm `low_ratio = 0.8`; bỏ trùng. Gate 2 `requires_replan` mà Planner không hiểu: chỉ chip của Planner, không thêm mẫu. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
 | `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM); `question` / `feedback` / `choice` chứa ký tự ẩn / điều khiển (Unicode `Cf` / `Cc` trừ tab, xuống dòng — vd zero-width `U+200B`, bidi `U+202E`), message nêu mã `U+XXXX` (chống giấu chỉ thị — LLM01; không gọi LLM) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
@@ -179,9 +179,10 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `choice` | `string` (1–2000) | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
+| `choice` | `string` (1–2000) | ✅ | Chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc danh sách gợi ý |
 
-> Planner ghép `question` gốc + `choice` rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+> Planner ghép `question` gốc + các `choice` trước đó + `choice` mới rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+> Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
 
 ### `PlanDecision` (Gate 1)
 
@@ -217,8 +218,9 @@ Manager ──POST /tickets──▶ Ticket
 | `draft_report` | `DraftReport \| null` | optional | **Chỉ analyst**, khi `awaiting_report_review` |
 | `published_report` | `PublishedReport \| null` | optional | Khi `published` |
 | `error` | `Error \| null` | optional | |
+| `clarifications` | `string[]` | ✅ (mặc định `[]`) | Các `choice` Manager đã gửi ở `/clarification`, theo thứ tự. **Mọi role** đều nhận (kể cả Analyst thiếu domain): Analyst ở Gate 1 thấy vì sao plan lệch câu gốc |
 
-> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
+> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error`, `clarifications` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
 > Ở `GET /tickets`, `manager` chỉ nhận ticket có `created_by = X-User` (lọc ở server, không phải UI); ticket người khác không có trong danh sách.
 > `analyst` không được cấp đủ domain của plan (mục 1 #15): `GET /tickets`, `GET /tickets/{id}` vẫn trả `ticket` (để thấy hàng đợi) nhưng `plan` = `draft_report` = `null` — không lộ SQL / số liệu qua đường này.
 

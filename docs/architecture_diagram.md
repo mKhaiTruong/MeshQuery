@@ -458,8 +458,8 @@ flowchart TD
   là bằng chứng pipeline local ngày 26/11, không phải benchmark production của
   phiên bản mới có RAG/verifier. Cần đo lại cùng workload trên bản live được chốt.
 - Bộ held-out AR11 và runner đã merge qua [PR #87](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/87)
-  vào `develop@dcf6ed0` ngày 05/12. A đã chạy 1 lượt trên 30 câu; [báo cáo PR #97](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/97)
-  đang chờ B review: đúng trạng thái 26/30, plan khớp 14/18 câu hợp lệ, false acceptance 0/6.
+  vào `develop@dcf6ed0` ngày 05/12. A đã chạy 1 lượt trên 30 câu; [báo cáo AR11](../eval/results/planner_ar11_v1.md)
+  đã merge qua PR #97: đúng trạng thái 26/30, plan khớp 14/18 câu hợp lệ, false acceptance 0/6.
   Phép đo chỉ đến plan trước Gate 1, không chạy SQL và không phải benchmark production.
   Không đưa AR11 vào RAG/prompt; sau khi dùng các lỗi này để sửa Planner, cần bộ held-out mới
   để đo độ chính xác trên câu chưa từng dùng.
@@ -479,10 +479,24 @@ flowchart TD
 | Kiểm tra chức năng trên live của A | Cùng cập nhật #83: trend chi phí T8–T11 **550 triệu / 875 triệu / 1 tỷ / 1,05 tỷ**, khớp tính tay; Revise Gate 1 đổi kỳ / chỉ lấy kênh / top N thành công. Đây là các phép thử được A ghi nhận, không thay cho toàn bộ golden suite hay benchmark hiệu năng. |
 | Kiểm tra dịch vụ ngày 04/12 | C gọi `/api/health`, nhận `status=ok`, `env=production`. Payload không có mã commit, nên health không xác minh độc lập live đang chạy SHA nào hoặc cờ RAG hiện tại. |
 | Lưu ticket | PostgreSQL qua `TICKET_DB_URL`; A đã ghi nhận ticket còn sau restart ở [worklog 27/11](../WORKLOG.md#2026-11-27). |
-| Giới hạn chức năng còn mở | [Issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98): verifier có thể trả `unsupported` nhầm cho `query_metric` chứa tên kênh, dù classifier hiểu đúng. Chưa ghi nhận lỗi này đã được sửa / deploy; việc có bản live không đồng nghĩa mọi cách diễn đạt đều chạy đúng. |
+| Giới hạn chức năng còn mở | [Issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98): verifier trả `unsupported` nhầm cho một số câu `query_metric` chứa tên kênh. [PR #100](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/100) đã merge vào `develop` tại commit `5b9431e` (NFC-normalize input và che tên kênh trước verifier), nhưng **chưa deploy** theo [xác nhận của A ở PR #88](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/88#issuecomment-7437938170). Không coi bản live đã nhận sửa lỗi chỉ từ trạng thái merge. |
 | Bằng chứng production còn thiếu trong hồ sơ C | Output toàn bộ golden suite / coverage production và benchmark 3–5 ticket UC03 trên cùng bản live được chốt. Seed đã nạp và test trend của A đã có xác nhận riêng; bằng chứng local #80 không thay cho các phép đo production còn lại. |
 
 Khi A xác nhận hoặc redeploy phiên bản mới hơn, cập nhật SHA cùng nguồn xác nhận,
 giữ ngày và phạm vi của các phép thử đã có, rồi lưu golden/coverage và đo lại hiệu năng
 trên đúng bản đó. Không coi trạng thái merge trên GitHub là bằng chứng deploy hoặc
 gộp kết quả AR11 trước Gate 1 với kiểm thử SQL/báo cáo trên production.
+---
+
+## 11. Patterns áp dụng (gợi ý mentor, #82)
+
+Đối chiếu trên `develop` tại commit `dcf6ed0` (05/12/2026).
+
+| Pattern | Áp dụng ở đâu | Bằng chứng / số đo |
+|---|---|---|
+| **Divide & Conquer** | LLM chỉ phân loại intent / metric / kênh / status. Code tự trích kỳ, top N, ngưỡng từ chính câu hỏi rồi ghi đè giá trị LLM trả: [`resolve_periods`, `resolve_trend_range`](../src/agents/planner.py), [`extract_ranking`, `extract_threshold`](../src/agents/capability_parameters.py), gom trong `_validate_analysis` (`planner.py`). | AR11 held-out (30 câu chưa dùng để chỉnh, 1 lượt): status 26/30, **0/6 câu ngoài phạm vi bị ra plan** (false acceptance). [Báo cáo AR11](../eval/results/planner_ar11_v1.md) đã merge qua PR #97. |
+| **Branch → Resolve → Merge** | RAG 2 tầng chạy nhánh riêng, có timeout và fallback về prompt gốc: tài liệu nghiệp vụ [`retrieve_business_context`](../src/agents/agentic_rag/planner_context.py) (`RETRIEVAL_TIMEOUT_SECONDS = 0.5`, lỗi / quá hạn → không chèn context); few-shot `_system_prompt` trong [`planner.py`](../src/agents/planner.py) (`_RAG_EXAMPLES_TIMEOUT_SECONDS = 1.5`, quá hạn → prompt gốc, tìm kiếm chạy tiếp ở nền để cache). Không nhánh nào làm request lỗi. | Ablation AR02 held-out (26 câu × 5 lượt): status đúng **53.8% → 96.2%** khi bật cả hai tầng + #70. [`Planner RAG ablation`](../eval/results/planner_rag_ablation.md) |
+| **Enrichment, Not Replacement** | Revise Gate 1 dựng `baseline` từ plan hiện tại; LLM chỉ trả phần thay đổi, code kiểm giá trị phải nằm trong góp ý rồi ghi đè lên `baseline` (`_apply_changes`, `_merge_revision` trong [`plan_revision.py`](../src/agents/plan_revision.py)). Góp ý chỉ làm 1 việc đi `_FAST_PATHS` bằng code, không gọi LLM. PR #85, #86. | Hết lỗi 500 khi Revise 4 intent metric (trước #86: 0/4 intent metric Revise được, luôn 500 khi LLM ra plan). Held-out 3 (câu mới): **0/15 → 5/15** câu cần sửa ra đúng; đo lại sau merge **WRONG 0** (không ra plan sai mà không báo), ERR 0. Nguồn: mô tả PR #86. |
+| **Reflection Loop** | Đã có vòng critic: `run_classifier` (`planner.py`) retry khi JSON sai (`max_attempts=2`); Semantic Verifier `_verify_query_metric` (#79) đối chiếu metric `query_metric` với lượt phân loại độc lập. Đã thử thêm vòng sửa ở guard Revise (exp reflection `exp/revise-reflection` `906f5e1`, local, không push). | Exp reflection, 8 ca bị hỏi lại: cứu **0/8**. Bài học: guard Revise đọc góp ý bằng từ khóa, nên reflection chỉ sửa được lỗi mà code vốn tự sửa được. Hướng tiếp: Reflection cho verifier (#82 P2) + UI góp ý có cấu trúc (chip / trường) thay vì văn tự do. |
+
+**Giới hạn đã biết:** Ở mốc đo AR11, Semantic Verifier (#79) phủ quyết nhầm một số câu `query_metric` có tên kênh, trả "ngoài phạm vi" dù classifier đã đúng (issue #98; AR11_08 là một ca). PR #100 đã merge commit `5b9431e` để sửa lỗi này nhưng chưa deploy theo xác nhận của A; xem [Production](#production-trên-railway). Verifier cũng tăng khoảng 546 ms p50 và phần lớn token LLM ở nhóm câu đã đo (PR #79).

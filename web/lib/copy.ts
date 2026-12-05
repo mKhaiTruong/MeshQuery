@@ -4,18 +4,20 @@ import { DOMAINS } from "./contract";
 export type Tone = "clarify" | "gate1" | "gate2" | "published" | "closed" | "failed";
 
 const BADGE: Record<TicketStatus, { manager: string; analyst: string; tone: Tone }> = {
-  needs_clarification: { manager: "Cần bạn trả lời", analyst: "Chờ Manager trả lời", tone: "clarify" },
-  awaiting_plan_approval: { manager: "Chờ duyệt kế hoạch", analyst: "Gate 1 · Chờ duyệt plan", tone: "gate1" },
-  awaiting_report_review: { manager: "Chờ duyệt kết quả", analyst: "Gate 2 · Chờ duyệt kết quả", tone: "gate2" },
+  // "" = không có nhãn: Manager xử lý ngay ở màn gửi, ticket không hiện trong danh sách của vai nào (reachedAnalyst).
+  needs_clarification: { manager: "", analyst: "", tone: "clarify" },
+  awaiting_plan_approval: { manager: "Chờ duyệt", analyst: "Gate 1 · Chờ duyệt plan", tone: "gate1" },
+  awaiting_report_review: { manager: "Chờ duyệt", analyst: "Gate 2 · Chờ duyệt kết quả", tone: "gate2" },
   published: { manager: "Đã có kết quả", analyst: "Đã publish", tone: "published" },
   rejected: { manager: "Bị từ chối", analyst: "Đã từ chối", tone: "closed" },
-  unsupported: { manager: "Chưa hỗ trợ", analyst: "Chưa hỗ trợ", tone: "closed" },
+  unsupported: { manager: "", analyst: "", tone: "closed" },
   failed: { manager: "Lỗi khi chạy", analyst: "Lỗi khi chạy", tone: "failed" },
 };
 
-export function ticketBadge(status: TicketStatus, role: Role) {
+export function ticketBadge(status: TicketStatus, role: Role): { label: string; tone: Tone } {
   const b = BADGE[status];
-  return { label: b[role], tone: b.tone };
+  // Manager không phân biệt Gate 1 / Gate 2: cùng nhãn "Chờ duyệt", cùng màu.
+  return { label: b[role], tone: role === "manager" && b.tone === "gate2" ? "gate1" : b.tone };
 }
 
 export const TONE_CLASS: Record<Tone, string> = {
@@ -27,9 +29,9 @@ export const TONE_CLASS: Record<Tone, string> = {
   failed: "bg-st-failed-soft text-st-failed",
 };
 
-export const DOMAIN_CLASS: Record<DomainId, { dot: string; chip: string }> = {
-  marketing: { dot: "bg-domain-marketing", chip: "bg-domain-marketing-soft text-domain-marketing" },
-  sales: { dot: "bg-domain-sales", chip: "bg-domain-sales-soft text-domain-sales" },
+export const DOMAIN_CLASS: Record<DomainId, { dot: string; text: string; chip: string; outline: string }> = {
+  marketing: { dot: "bg-domain-marketing", text: "text-domain-marketing", chip: "bg-domain-marketing-soft text-domain-marketing", outline: "outline-domain-marketing" },
+  sales: { dot: "bg-domain-sales", text: "text-domain-sales", chip: "bg-domain-sales-soft text-domain-sales", outline: "outline-domain-sales" },
 };
 
 export const domainLabel = (d: DomainId) => DOMAINS[d]?.label ?? d;

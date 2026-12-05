@@ -1,0 +1,31 @@
+/* Bố cục màn đăng nhập (CSS thuần cho chắc chắn, không phụ thuộc arbitrary variant của Tailwind). */
+
+/* Khung ngoài: đúng 1 màn hình. Thẻ vừa màn → nằm chính giữa (margin:auto); không vừa → mới cuộn.
+   Không dùng @media (max-height) vì laptop scale Windows 125–150% có viewport < 600px CSS → thẻ bị bám mép trên. */
+.shell {
+  display: flex;
+  height: 100dvh;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+/* Thẻ: rộng min(80vw, 1280px), cao min(88dvh, 860px), tối thiểu đủ chứa logo + form; 2 cột luôn cao bằng thẻ. */
+.card {
+  display: grid;
+  flex-shrink: 0;
+  margin: auto;
+  width: min(80vw, 1280px);
+  height: min(88dvh, 860px);
+  min-height: 480px;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .card {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 767px) {
+  .card {
+    width: 100%;
+  }
+}

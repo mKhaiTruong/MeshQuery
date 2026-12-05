@@ -84,6 +84,9 @@ from src.services.trend_report import validate_trend_summary
 logger = logging.getLogger("ai20k.tickets")
 
 PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
+# Số lượt /clarification tối đa mỗi ticket; lượt sau → 409, không gọi Planner (chặn vòng hỏi lại vô hạn — LLM10).
+MAX_CLARIFICATIONS = 3
+CLARIFICATION_LIMIT_MESSAGE = f"Đã làm rõ {MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ"
 
 
 # ---------------------------------------------------------------------------
@@ -108,7 +111,7 @@ class TicketConflictError(TicketServiceError):
 
 
 class InvalidTicketRequestError(TicketServiceError):
-    """Body đúng schema nhưng sai so với state, vd `choice` ngoài `suggestions` (→ 422)."""
+    """Body đúng schema nhưng sai so với state, vd câu làm rõ ghép vượt 2000 ký tự (→ 422)."""
 
 
 class RevisionRefusedError(TicketServiceError):
@@ -440,6 +443,14 @@ def _labels(domains: Iterable[Domain]) -> str:
     return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
 
 
+def _log_decision(gate: str, record: TicketRecord, action: str, viewer: Viewer) -> None:
+    # Sự kiện chấm pilot (#43 mục 4): chỉ id / role / action / status, KHÔNG feedback / câu hỏi / SQL / số.
+    logger.info(
+        "%s decision id=%s by=%s role=%s action=%s status=%s",
+        gate, record.ticket.ticket_id, viewer.user_id, viewer.role, action, record.ticket.status,
+    )
+
+
 _GRAIN_ERROR_MESSAGE = "Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch."
 # Lý do lỗi dữ liệu của nhánh INT-02 (MetricEvidenceError trong metric_evidence.py) → lời nhắn đúng nguyên nhân.
 _METRIC_DATA_ERRORS = {
@@ -500,12 +511,17 @@ class TicketService:
             khi `awaiting_report_review`.
         """
         published = record.published_report if record.ticket.status == "published" else None
+        # Câu làm rõ là chữ Manager gõ (không lộ SQL / số) → mọi role đều thấy, để Analyst hiểu vì sao plan lệch câu gốc.
+        clarifications = list(record.clarifications)
         full_access = viewer.role == "analyst" and (record.plan is None or not _denied_domains(viewer, record.plan))
         if not full_access:
-            return TicketView(ticket=record.ticket, published_report=published, error=record.error)
+            return TicketView(
+                ticket=record.ticket, published_report=published, error=record.error, clarifications=clarifications,
+            )
         draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
         return TicketView(
             ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
+            clarifications=clarifications,
         )
 
     def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
@@ -578,20 +594,24 @@ class TicketService:
         return record
 
     async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
-        """Ghép câu hỏi gốc + các lựa chọn của Manager rồi chạy lại Planner.
+        """Ghép câu hỏi gốc + các câu trả lời của Manager rồi chạy lại Planner.
+
+        `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ (độ dài / ký tự ẩn
+        đã chặn ở schema `ClarificationAnswer`). Vẫn mơ hồ → `needs_clarification` với lựa chọn mới.
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
-            TicketConflictError: Ticket không ở `needs_clarification`.
-            InvalidTicketRequestError: `choice` không thuộc `error.suggestions` lần trước,
-                hoặc câu ghép vượt 2000 ký tự.
+            TicketConflictError: Ticket không ở `needs_clarification`, hoặc đã đủ
+                `MAX_CLARIFICATIONS` lượt (không gọi Planner / LLM).
+            InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
             if record.ticket.status != "needs_clarification" or record.error is None:
                 raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, không cần làm rõ")
-            if answer.choice not in (record.error.suggestions or []):
-                raise InvalidTicketRequestError("Lựa chọn không nằm trong danh sách gợi ý")
+            # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
+            if len(record.clarifications) >= MAX_CLARIFICATIONS:
+                raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
@@ -643,10 +663,12 @@ class TicketService:
             if decision.action == "revise":
                 await self._revise(record, plan, decision.feedback or "", with_examples=True)
                 self.store.save(record)
+                _log_decision("gate1", record, decision.action, viewer)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                _log_decision("gate1", record, decision.action, viewer)
                 return record
 
             if status == "failed":
@@ -659,6 +681,7 @@ class TicketService:
             results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
             self._apply_results(record, plan, results, viewer)
             self.store.save(record)
+            _log_decision("gate1", record, decision.action, viewer)
             return record
 
     # ----- Gate 2 -----
@@ -697,10 +720,12 @@ class TicketService:
             if decision.action == "revise":
                 await self._revise_report(record, plan, draft, decision.feedback or "")
                 self.store.save(record)
+                _log_decision("gate2", record, decision.action, viewer)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                _log_decision("gate2", record, decision.action, viewer)
                 return record
 
             summary = decision.edited_summary or draft.summary_text
@@ -727,6 +752,7 @@ class TicketService:
             record.ticket = _with(record.ticket, status="published", updated_at=now)
             self.store.save(record)
             logger.info("ticket published id=%s report=%s by=%s", ticket_id, draft.report_id, viewer.user_id)
+            _log_decision("gate2", record, decision.action, viewer)
             return record
 
     # ----- nội bộ -----

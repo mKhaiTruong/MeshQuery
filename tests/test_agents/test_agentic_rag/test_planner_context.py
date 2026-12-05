@@ -9,7 +9,13 @@ from langchain_core.runnables import RunnableLambda
 from src.agents import plan_builder, planner
 from src.agents.agentic_rag import load_knowledge_base
 from src.agents.agentic_rag.knowledge_base import KnowledgeBase
-from src.agents.agentic_rag.planner_context import CONTEXT_BUDGET_BYTES, LexicalKnowledgeRetriever, RetrievalScope
+from src.agents.agentic_rag.planner_context import (
+    CONTEXT_BUDGET_BYTES,
+    LexicalKnowledgeRetriever,
+    RetrievalScope,
+    build_business_context,
+)
+from src.agents.agentic_rag.schemas import KnowledgeAlias
 from src.agents.query_registry import DOMAIN_REGISTRY, Domain, PlannerIntent
 from src.services.executor import DevQueryValidator
 
@@ -107,6 +113,67 @@ async def test_budget_skips_oversized_entries(documents):
     )
     assert trace.retrieved_document_ids == ("metric.oversized", "metric.ad_spend")
     assert trace.selected_document_ids == ("metric.ad_spend",)
+
+
+async def test_classifier_receives_metric_definitions_and_alias_ambiguity(documents):
+    metric = documents["metric.reconciled_roas"]
+    glossary = documents["glossary.roas"]
+    analysis, messages, trace = await _classify(
+        "ROAS tháng 10/2026",
+        {"status": "needs_clarification", "suggestions": ["Chọn ROAS báo cáo hay ROAS đối soát."]},
+        retriever=StaticRetriever(glossary, metric),
+    )
+    context = json.loads(messages[1].content)["retrieved_business_context"]
+    assert context[0]["content"] == metric.content
+    assert context[0]["aliases"] == [alias.model_dump() for alias in metric.aliases]
+    assert context[1]["aliases"] == [{"text": "ROAS", "ambiguous": True}]
+    assert trace.selected_document_ids == (metric.document_id, glossary.document_id)
+    assert "không bắt buộc khớp nguyên văn" in messages[0].content
+    assert analysis.status == "needs_clarification"
+
+
+@pytest.mark.parametrize("role", ["manager", "analyst"])
+async def test_aliases_inherit_document_approval_domain_and_role(documents, role):
+    spend = documents["metric.ad_spend"]
+    private = documents["metric.reported_roas"].model_copy(update={"access_scope": "analyst_only"})
+    pending = spend.model_copy(update={
+        "document_id": "metric.pending",
+        "approval_status": "pending_review",
+        "aliases": (KnowledgeAlias(text="pending-only alias", ambiguous=False),),
+    })
+    _, messages, trace = await _classify(
+        "Dự báo ngày mai", {"status": "unsupported"}, scope=RetrievalScope(role, MARKETING),
+        retriever=StaticRetriever(pending, documents["metric.reconciled_roas"], private, spend),
+    )
+    context = json.loads(messages[1].content)["retrieved_business_context"]
+    expected = (private, spend) if role == "analyst" else (spend,)
+    assert trace.selected_document_ids == tuple(doc.document_id for doc in expected)
+    assert [item["aliases"] for item in context] == [
+        [alias.model_dump() for alias in doc.aliases] for doc in expected
+    ]
+    assert "pending-only alias" not in messages[1].content
+
+
+def test_context_budget_prioritizes_complete_metric_definition_and_aliases(documents):
+    spend = documents["metric.ad_spend"]
+    glossary = documents["glossary.campaign"].model_copy(update={"content": "á" * 950})
+    glossary_context, _ = build_business_context((glossary,))
+    assert len(glossary_context.encode("utf-8")) <= CONTEXT_BUDGET_BYTES
+    context, selected = build_business_context((glossary, spend))
+    assert selected == (spend.document_id,)
+    assert len(context.encode("utf-8")) <= CONTEXT_BUDGET_BYTES
+    assert json.loads(context)["retrieved_business_context"][0]["aliases"] == [
+        alias.model_dump() for alias in spend.aliases
+    ]
+
+
+def test_context_budget_accounts_for_alias_bytes(documents):
+    spend = documents["metric.ad_spend"]
+    oversized = spend.model_copy(update={
+        "document_id": "metric.oversized",
+        "aliases": (KnowledgeAlias(text="á" * CONTEXT_BUDGET_BYTES, ambiguous=False),),
+    })
+    assert build_business_context((oversized,)) == (None, ())
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,7 @@ Planner + connector là bản giả (không LLM, không DB); ReportBuilder dùng
 
 import asyncio
 import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
@@ -274,19 +275,83 @@ async def test_clarification_still_vague_keeps_all_choices():
     assert service._planner.tickets[2].question == "ROAS?\nTháng 10/2026\nTháng 9/2026"
 
 
+async def test_clarification_accepts_free_text_outside_suggestions():
+    """Kiểm tra Manager tự gõ câu trả lời (không thuộc chip) → Planner chạy lại với câu gốc + câu gõ."""
+    service = _service(needs_clarification(), ready())
+    ticket_id = (await service.create(TicketCreate(question="ROAS dạo này thế nào?"), MGR)).ticket.ticket_id
+    free_text = "Tuần 43 năm 2026, chỉ kênh Facebook"
+    assert free_text not in SUGGESTIONS
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice=free_text), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert service._planner.tickets[1].question == f"ROAS dạo này thế nào?\n{free_text}"
+
+
 async def test_clarification_errors():
-    """Kiểm tra choice ngoài gợi ý → 422, manager khác → 404, ticket không cần làm rõ → 409."""
+    """Kiểm tra câu ghép quá dài → 422, manager khác → 404, ticket không cần làm rõ → 409."""
     service = _service(needs_clarification(), ready())
     vague = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
     clear = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
 
-    with pytest.raises(InvalidTicketRequestError):
-        await service.clarify(vague, ClarificationAnswer(choice="Năm 2020"), MGR)
+    with pytest.raises(InvalidTicketRequestError):  # "ROAS?" + "\n" + 2000 ký tự > 2000
+        await service.clarify(vague, ClarificationAnswer(choice="x" * 2000), MGR)
     with pytest.raises(TicketNotFoundError):
         await service.clarify(vague, ClarificationAnswer(choice="Tháng 10/2026"), MGR_2)
     with pytest.raises(TicketConflictError):
         await service.clarify(clear, ClarificationAnswer(choice="Tháng 10/2026"), MGR)
     assert service.store[vague].ticket.status == "needs_clarification"
+
+
+async def test_gate_decisions_log_event_without_user_content(caplog):
+    """Kiểm tra Gate 1 revise + reject ghi log sự kiện (id, role, action, status) và không lộ câu hỏi / feedback."""
+    service = _service(ready(), ready(revision=2))
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+    secret_feedback = "Chỉ lấy TikTok, đừng cho ai biết doanh thu 999 tỷ"
+
+    with caplog.at_level(logging.INFO, logger="ai20k"):
+        for action, revision in (("revise", 1), ("reject", 2)):
+            decision = PlanDecision(action=action, revision=revision, feedback=secret_feedback)
+            await service.decide_plan(ticket_id, decision, ANA, FakeConnector())
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=revise status=awaiting_plan_approval" in messages
+    assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=reject status=rejected" in messages
+    assert not any(secret_feedback in m or QUESTION in m or "999" in m for m in messages)
+
+
+async def test_view_exposes_clarifications_to_all_roles():
+    """Kiểm tra câu làm rõ (theo thứ tự) hiện cho Manager, Analyst đủ quyền và Analyst thiếu domain."""
+    service = _service(needs_clarification(), needs_clarification(), ready())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    assert service.view(service.get(ticket_id, MGR), MGR).clarifications == []
+
+    await service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 10/2026"), MGR)
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Chỉ kênh Facebook"), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    expected = ["Tháng 10/2026", "Chỉ kênh Facebook"]
+    for viewer in (MGR, ANA, ANA_MKT):
+        assert service.view(record, viewer).clarifications == expected
+    assert service.view(record, ANA_MKT).plan is None  # thiếu domain: vẫn không lộ plan
+
+
+async def test_fourth_clarification_conflicts_without_calling_planner():
+    """Kiểm tra lượt làm rõ thứ 4 → 409 đúng message, Planner không bị gọi, ticket giữ nguyên."""
+    service = _service(*(needs_clarification() for _ in range(1 + ticket_service.MAX_CLARIFICATIONS)))
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    for i in range(ticket_service.MAX_CLARIFICATIONS):
+        await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
+    planner_calls = len(service._planner.tickets)
+
+    with pytest.raises(TicketConflictError) as exc_info:
+        await service.clarify(ticket_id, ClarificationAnswer(choice="Lựa chọn thứ 4"), MGR)
+
+    assert exc_info.value.message == "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ"
+    assert len(service._planner.tickets) == planner_calls == 4  # create + 3 lượt, lượt 4 không gọi
+    record = service.store[ticket_id]
+    assert record.clarifications == ["Lựa chọn 0", "Lựa chọn 1", "Lựa chọn 2"]
+    assert record.ticket.status == "needs_clarification"
 
 
 async def test_planner_failure_stores_nothing():
@@ -1452,7 +1517,7 @@ async def test_gate2_approve_and_reject_save_once(action):
 
 
 async def test_failed_operations_never_save():
-    """Kiểm tra mọi đường lỗi (Planner lỗi, sai chip, lệch revision, revise bị từ chối, Gate 2 mơ hồ) save 0 lần."""
+    """Kiểm tra mọi đường lỗi (Planner lỗi, câu làm rõ quá dài, lệch revision, revise bị từ chối, Gate 2 mơ hồ) save 0 lần."""
     vague = ReportRegenerationResult(status="needs_clarification", message="Nêu rõ cách trình bày cần chỉnh.")
     service = _counting(
         RuntimeError("planner down"), needs_clarification(), ready(), needs_clarification(),
@@ -1464,8 +1529,8 @@ async def test_failed_operations_never_save():
 
     record = await service.create(TicketCreate(question=QUESTION), MGR)
     ticket_id = record.ticket.ticket_id
-    with pytest.raises(InvalidTicketRequestError):  # chip không có trong suggestions
-        await _saves_during(service, service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 1/2020"), MGR))
+    with pytest.raises(InvalidTicketRequestError):  # câu làm rõ ghép vượt 2000 ký tự
+        await _saves_during(service, service.clarify(ticket_id, ClarificationAnswer(choice="x" * 2000), MGR))
     await service.clarify(ticket_id, ClarificationAnswer(choice=SUGGESTIONS[0]), MGR)
     saves = service.store.saves
 

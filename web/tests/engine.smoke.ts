@@ -4,8 +4,8 @@
  */
 import { engine, pickScenario } from "../lib/mock/engine";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
-import type { DemoUser } from "../lib/contract";
-import { channelScope } from "../lib/ticket-selectors";
+import type { DemoUser, DraftReport } from "../lib/contract";
+import { canApproveReport, canRegenerateReport, channelScope, reportSummaryMode } from "../lib/ticket-selectors";
 import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
 import { formatMoneyFull } from "../lib/format";
 import { emptyResultCopy } from "../lib/evidence";
@@ -80,8 +80,30 @@ ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
 // Clarify
 const c = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
 ok(c.ticket.status === "needs_clarification" && c.error?.suggestions?.length === 2, "clarify → 2 chip");
-ok(status(() => engine.clarify(mgr, c.ticket.ticket_id, { choice: "abc" })) === 422, "choice ngoài danh sách → 422");
+const cFree = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
+ok(engine.clarify(mgr, cFree.ticket.ticket_id, { choice: "abc" }).ticket.status === "awaiting_plan_approval", "câu tự gõ ngoài danh sách gợi ý → vẫn nhận");
 ok(engine.clarify(mgr, c.ticket.ticket_id, { choice: "Tháng 10/2026" }).ticket.status === "awaiting_plan_approval", "chọn chip → awaiting_plan_approval");
+ok(c.clarifications?.length === 0, "ticket mới → clarifications = []");
+ok(engine.getTicket(all, c.ticket.ticket_id).clarifications?.join() === "Tháng 10/2026", "Analyst thấy câu Manager đã làm rõ");
+ok(engine.getTicket(mkt, c.ticket.ticket_id).clarifications?.join() === "Tháng 10/2026", "Analyst thiếu domain vẫn thấy clarifications");
+// Tối đa 3 lượt làm rõ: lượt 4 → 409 đúng message backend, không tốn LLM, ticket không đổi.
+{
+  const cl = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
+  const cid = cl.ticket.ticket_id;
+  for (const a of ["dạo này", "gần đây", "thế nào cũng được"]) engine.clarify(mgr, cid, { choice: a });
+  const before = engine.getTicket(mgr, cid);
+  ok(before.ticket.status === "needs_clarification" && before.clarifications?.join(" · ") === "dạo này · gần đây · thế nào cũng được", "3 lượt mơ hồ → vẫn needs_clarification, lưu đủ 3 câu theo thứ tự");
+  engine.devToggleRateLimited(); // hết lượt AI: lượt 4 vẫn phải ra 409 (kiểm trước spendLlmCall)
+  let fourth: ApiRequestError | null = null;
+  try {
+    engine.clarify(mgr, cid, { choice: "Tháng 10/2026" });
+  } catch (e) {
+    fourth = e as ApiRequestError;
+  }
+  engine.devToggleRateLimited();
+  ok(fourth?.status === 409 && fourth.message === "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", "lượt 4 → 409 đúng message, trước 429");
+  ok(JSON.stringify(engine.getTicket(mgr, cid)) === JSON.stringify(before), "lượt 4 không đổi ticket");
+}
 
 // Variant
 const va = engine.createTicket(mgr, { question: "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" });
@@ -232,6 +254,58 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   const pub = engine.getTicket(mgr, tid).published_report!;
   const m = emptyResultCopy({ audience: "manager", domains: pub.sources.map((s) => s.domain) });
   ok(pub.rows.length === 0 && m.hint.includes("Marketing") && m.hint.includes("diễn giải"), "1 domain: M2 câu trống theo sources");
+}
+
+// Gate 2 ô lời diễn giải theo loại báo cáo × có / không có summary_text (issue #77)
+{
+  const mkView = (q: string) => {
+    const tid = engine.createTicket(mgr, { question: q }).ticket.ticket_id;
+    return { tid, v: engine.planDecision(all, tid, { action: "approve", revision: 1 }) };
+  };
+  const draftOf = (summary_text: string | null, deterministic: boolean, checks = { grain: "pass", number: "pass" } as const) =>
+    ({
+      summary_text,
+      evidence: {
+        plan_revision: 1,
+        domain_results: [],
+        rows: [],
+        checks,
+        ...(deterministic ? { metric_table: { metric: "ad_spend", period: "2026-10", unit: "VND", rows: [] } } : {}),
+      },
+    }) as unknown as Pick<DraftReport, "summary_text" | "evidence">;
+  ok(reportSummaryMode(draftOf("lời", false)) === "editable", "mode: UC03 có lời → editable");
+  ok(reportSummaryMode(draftOf(null, false)) === "required", "mode: UC03 null → required");
+  ok(reportSummaryMode(draftOf("lời", true)) === "locked", "mode: INT-02 có lời → locked");
+  ok(reportSummaryMode(draftOf(null, true)) === "unavailable", "mode: INT-02 null → unavailable");
+  ok(canRegenerateReport({ grain: "pass", number: "skipped" }) && !canRegenerateReport({ grain: "pass", number: "fail" }) && !canRegenerateReport({ grain: "fail", number: "pass" }), "canRegenerateReport theo checks");
+
+  // UC03 Number check fail: ô bắt buộc, Revise 409 bảo sửa lời, nhập tay → Approve → Manager thấy lời đã nhập
+  const uc = mkView("ROAS [demo] number");
+  ok(reportSummaryMode(uc.v.draft_report!) === "required" && !canApproveReport(uc.v, "") && canApproveReport(uc.v, "Lời tự viết"), "UC03 null: bắt buộc nhập, nhập rồi mới Approve được");
+  const ucMissing = body(() => engine.reportDecision(all, uc.tid, { action: "approve", revision: 1 }));
+  ok(ucMissing?.status === 422 && ucMissing.body.code === "invalid_request", "UC03 null: approve thiếu edited_summary → 422 invalid_request (như backend)");
+  const ucRevise = body(() => engine.reportDecision(all, uc.tid, { action: "revise", revision: 1, report_revision: 1, feedback: "Viết ngắn gọn hơn" }));
+  ok(ucRevise?.status === 409 && ucRevise.message.includes("edited_summary"), "UC03 null: Revise → 409 gợi ý sửa lời");
+  const row = uc.v.draft_report!.evidence.rows.find((r) => r.flagged)!;
+  const manual = `Reconciled ROAS của ${row.campaign_name} là ${String(row.reconciled_roas).replace(".", ",")} lần`;
+  ok(status(() => engine.reportDecision(all, uc.tid, { action: "approve", revision: 1, report_revision: 1, edited_summary: manual })) === 200, "UC03 null: nhập lời tay → published");
+  ok(engine.getTicket(mgr, uc.tid).published_report?.summary_text === manual, "UC03 null: Manager thấy đúng lời đã nhập");
+
+  // INT-02 chưa có lời: không gõ / Approve được, Revise 409 chỉ gợi ý từ chối, Reject được
+  ok(pickScenario("Tổng chi phí quảng cáo tháng 10 [demo] metric null") === "metric-no-summary", "[demo] metric null → metric-no-summary");
+  const mn = mkView("Tổng chi phí quảng cáo tháng 10 [demo] metric null");
+  const md = mn.v.draft_report!;
+  ok(md.summary_text === null && isDeterministicReport(md.evidence) && reportSummaryMode(md) === "unavailable", "INT-02 null: draft có bảng, không lời → unavailable");
+  ok(!canApproveReport(mn.v, "Lời bất kỳ") && !canRegenerateReport(md.evidence.checks), "INT-02 null: Approve tắt, không trình bày lại được");
+  const mnEdited = body(() => engine.reportDecision(all, mn.tid, { action: "approve", revision: 1, edited_summary: "Chi phí quảng cáo kỳ 2026-10" }));
+  ok(mnEdited?.status === 422 && mnEdited.body.code === "invalid_request", "INT-02 null: gửi lời tay → 422 (backend từ chối)");
+  const mnRevise = body(() => engine.reportDecision(all, mn.tid, { action: "revise", revision: 1, report_revision: 1, feedback: "Viết ngắn gọn hơn" }));
+  ok(mnRevise?.status === 409 && mnRevise.message.includes("từ chối") && !mnRevise.message.includes("edited_summary"), "INT-02 null: Revise → 409 chỉ gợi ý từ chối (PR #81)");
+  ok(engine.reportDecision(all, mn.tid, { action: "reject", revision: 1, feedback: "Chưa có lời tự động" }).ticket.status === "rejected", "INT-02 null: Reject → rejected");
+
+  // INT-02 có lời: khóa, Approve bản hiện tại không kèm edited_summary
+  const mq = mkView("Tổng chi phí quảng cáo tháng 10/2026");
+  ok(reportSummaryMode(mq.v.draft_report!) === "locked" && canApproveReport(mq.v, mq.v.draft_report!.summary_text!), "INT-02 có lời: locked, Approve bật");
 }
 
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");

@@ -7,6 +7,7 @@ Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_t
 """
 
 import json
+import logging
 
 import pytest
 from fastapi.testclient import TestClient
@@ -372,19 +373,41 @@ def test_gate1_revise_invalid_llm_output_returns_422_not_502(api, connector):
 
 
 def test_clarification_over_http(api):
-    """Kiểm tra /clarification: choice ngoài gợi ý → 422; chip hợp lệ → 200 chạy lại Planner; ticket đã rõ → 409."""
+    """Kiểm tra /clarification: ký tự ẩn → 422; chip → 200; câu tự gõ ngoài gợi ý → 200; ticket đã rõ → 409."""
     vague = _create(api, {"question": "Campaign nào ROAS lệch?"})
+    vague_2 = _create(api, {"question": "Campaign nào ROAS lệch?"})
     clear = _create(api)
     suggestions = api.get(_url(vague), headers=MANAGER).json()["error"]["suggestions"]
 
-    bad = api.post(_url(vague, "/clarification"), json={"choice": "Năm 1999"}, headers=MANAGER)
-    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_request")
+    hidden = api.post(_url(vague, "/clarification"), json={"choice": "Tháng 10​/2026"}, headers=MANAGER)
+    assert hidden.status_code == 422  # Pydantic chặn ký tự ẩn, không gọi Planner
+    assert api.get(_url(vague), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"
 
     ok = api.post(_url(vague, "/clarification"), json={"choice": suggestions[0]}, headers=MANAGER)
     assert ok.status_code == 200
     assert ok.json()["plan"] is None  # response của Manager
+    assert ok.json()["clarifications"] == [suggestions[0]]  # Manager thấy câu mình đã trả lời
+
+    free_text = "Tôi muốn xem tháng 10/2026"  # Manager tự gõ, không khớp chip nào
+    assert free_text not in suggestions
+    free = api.post(_url(vague_2, "/clarification"), json={"choice": free_text}, headers=MANAGER)
+    assert free.status_code == 200
+    assert free.json()["ticket"]["status"] == "awaiting_plan_approval"  # câu gõ có kỳ → Planner dựng được plan
 
     assert api.post(_url(clear, "/clarification"), json={"choice": "x"}, headers=MANAGER).status_code == 409
+
+
+def test_api_error_logs_status_and_code_only(api, caplog):
+    """Kiểm tra lỗi service qua HTTP ghi 1 dòng log `api error` (ticket_id, status, code), không ghi message."""
+    clear = _create(api)
+
+    with caplog.at_level(logging.INFO, logger="ai20k.api"):
+        response = api.post(_url(clear, "/clarification"), json={"choice": "Tháng 10/2026"}, headers=MANAGER)
+
+    assert response.status_code == 409
+    messages = [record.getMessage() for record in caplog.records if record.name == "ai20k.api"]
+    assert messages == [f"api error ticket={clear} status=409 code=conflict"]
+    assert response.json()["message"] not in " ".join(messages)
 
 
 def test_source_error_fails_ticket_over_http(api, connector):
@@ -494,3 +517,44 @@ def test_gate2_revise_requires_replan_refused_by_planner_returns_422(api, connec
     view = api.get(_url(ticket_id), headers=ANALYST).json()
     assert (view["ticket"]["status"], view["plan"]["revision"]) == ("awaiting_report_review", 1)
     assert view["draft_report"] == old
+
+
+def test_nfd_text_is_stored_as_nfc_and_parsed_over_http(api):
+    """Kiểm tra câu hỏi + góp ý revise gõ NFD qua API: lưu NFC, Planner đọc đúng kỳ, Revise đổi đúng kỳ."""
+    from unicodedata import normalize
+
+    nfd_question = normalize("NFD", QUESTION)
+    ticket_id = _create(api, {"question": nfd_question})
+
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert view["ticket"]["question"] == QUESTION  # lưu NFC
+    assert view["ticket"]["status"] == "awaiting_plan_approval"
+    assert view["plan"]["params"]["period_start"] == "2026-10-01"
+
+    feedback = normalize("NFD", "Đổi kỳ sang tháng 9/2026")
+    resp = api.post(_url(ticket_id, "/plan/decision"), json={"action": "revise", "revision": 1, "feedback": feedback},
+                    headers=ANALYST)
+    assert resp.status_code == 200, resp.json()
+    assert (resp.json()["plan"]["revision"], resp.json()["plan"]["params"]["period_start"]) == (2, "2026-09-01")
+
+
+@pytest.mark.parametrize(
+    ("model", "field", "extra"),
+    [
+        ("TicketCreate", "question", {}),
+        ("ClarificationAnswer", "choice", {}),
+        ("PlanDecision", "feedback", {"action": "reject", "revision": 1}),
+        ("ReportDecision", "feedback", {"action": "reject", "revision": 1}),
+        ("ReportDecision", "edited_summary", {"action": "approve", "revision": 1}),
+    ],
+)
+def test_api_text_fields_normalize_to_nfc(model, field, extra):
+    """Kiểm tra mọi field chữ người dùng gõ ở API được đưa về NFC trước khi lưu."""
+    from unicodedata import normalize
+
+    from src.models import schemas
+
+    text = "Chỉ lấy kênh TikTok tháng 10/2026"
+    parsed = getattr(schemas, model).model_validate({**extra, field: normalize("NFD", text)})
+
+    assert getattr(parsed, field) == text

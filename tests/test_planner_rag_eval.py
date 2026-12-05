@@ -77,12 +77,32 @@ async def test_benchmark_sets_and_restores_runtime_flags(monkeypatch, experiment
         assert (config, split) == (experiment, "held_out")
         assert flags == {"PLANNER_RAG_ENABLED": business, "PLANNER_RAG_EXAMPLES": examples}
         assert all(os.environ[key] == value for key, value in flags.items())
+        return {}
 
     monkeypatch.setattr(run_planner_rag, "_run_benchmark", run)
-    await run_planner_rag.run_benchmark(experiment, "held_out")
+    report = await run_planner_rag.run_benchmark(experiment, "held_out")
+    assert report["configuration_snapshot"]["flag_overrides"] == {
+        "before": {"PLANNER_RAG_ENABLED": "original", "PLANNER_RAG_EXAMPLES": None},
+        "applied": {"PLANNER_RAG_ENABLED": business, "PLANNER_RAG_EXAMPLES": examples},
+    }
 
     assert os.environ["PLANNER_RAG_ENABLED"] == "original"
     assert "PLANNER_RAG_EXAMPLES" not in os.environ
+
+
+async def test_default_benchmark_inherits_runtime_flags(monkeypatch):
+    monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
+
+    async def run(config, split, flags):
+        assert (config, split, flags) == ("RUNTIME", "development", {})
+        return {}
+
+    monkeypatch.setattr(run_planner_rag, "_run_benchmark", run)
+    snapshot = (await run_planner_rag.run_benchmark())["configuration_snapshot"]
+    assert snapshot["flags"]["PLANNER_RAG_ENABLED"] == "1"
+    assert snapshot["flags"]["PLANNER_RAG_EXAMPLES"] == "0"
+    assert snapshot["flag_overrides"] == {}
 
 
 def test_technical_failure_scores_zero_without_reducing_denominators():

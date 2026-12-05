@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -56,6 +57,7 @@ from src.agents.query_registry import (
     METRIC_REGISTRY,
     PlannerIntent,
     canonical_channel,
+    catalog_channel,
     normalize_channels,
 )
 from src.agents.template_selector import TemplateSelector
@@ -116,13 +118,10 @@ _DESC_WORDS = re.compile(r"\b(?:nhiều|cao|lớn)(?:\s+\w+){0,2}?\s+nhất\b|\b
 # "ít nhất 10" / "tối đa 10" là số lượng, không phải hướng sắp xếp.
 _QUANTITY_BOUND = re.compile(r"\b(?:ít nhất|tối thiểu|nhiều nhất|tối đa)\s*\d")
 # Từ vựng toán tử của extract_threshold (bỏ "bằng" / "=" vì hay là từ nối, bỏ "hơn" / "vượt" đứng trơ),
-# thêm dạng "… hoặc bằng" và ký hiệu ≥ ≤.
+# thêm ký hiệu ≥ ≤ (dạng "… hoặc bằng" đã có sẵn trong OPERATORS).
 _OPERATOR_OF = {
     word: operator for word, operator in OPERATORS.items() if operator != "eq" and word not in BARE_OPERATORS
-} | {
-    "lớn hơn hoặc bằng": "gte", "cao hơn hoặc bằng": "gte", "≥": "gte",
-    "nhỏ hơn hoặc bằng": "lte", "thấp hơn hoặc bằng": "lte", "≤": "lte",
-}
+} | {"≥": "gte", "≤": "lte"}
 # Cụm dài khớp trước; chỉ tính khi ngay sau là một số ("trên Facebook", "từ tháng 9" không phải toán tử).
 _OPERATOR_WORDS = re.compile(
     r"(?<!\w)(" + "|".join(re.escape(word) for word in sorted(_OPERATOR_OF, key=len, reverse=True)) + r")\s*(?=-?\d)"
@@ -295,12 +294,6 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
         )
     except (KeyError, TypeError, ValueError, ArithmeticError):
         raise PlanBuildError("invalid_capability_parameters") from None
-
-
-def _catalog_name(name: str) -> str:
-    """Return the catalog channel for an alias ("fb" → "facebook"); other names unchanged."""
-    canonical = canonical_channel(name)
-    return canonical if canonical in EXCLUSION_CHANNELS else name
 
 
 def _channel_in_feedback(name: str, feedback: str) -> bool:
@@ -631,8 +624,9 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
 
     Returns:
         False (caller asks back) when a stated period, low_ratio, limit, direction,
-        operator / value, metric code or channel scope differs from ``final``, or a
-        changed limit / value has no number in the feedback.
+        operator / value, metric code or channel scope differs from ``final``, a
+        changed limit / value has no number in the feedback, or a channel named in the
+        feedback (alias included) is in neither the final channels nor exclusions.
     """
     capability = CAPABILITY_REGISTRY[baseline.intent]
     filters = final.filters
@@ -705,6 +699,18 @@ def _feedback_signals_agree(feedback: str, baseline: PlannerAnalysis, final: Pla
         include, exclude = ({canonical_channel(name) for name in names} for names in scope)
         if (include and include != final_channels) or not exclude <= final_excluded:
             return False
+    # Mọi kênh (kể cả alias) nhắc trong góp ý phải có trong channels / exclude_channels cuối. Chặn ca
+    # "top 4 ben Email": không có từ khóa phạm vi nên read_channel_scope bỏ qua, LLM bỏ luôn Email vẫn lọt.
+    # Bỏ qua mệnh đề gỡ / xóa loại trừ (kênh biến mất là đúng) và phần trước "sang / thành" (giá trị cũ).
+    named = re.compile(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}")
+    for clause in _EDIT_CLAUSE_SPLIT.split(kept.casefold()):
+        if _channel_actions(clause) & {"remove", "clear"}:
+            continue
+        if any(
+            canonical_channel(name) not in final_channels | final_excluded
+            for name in named.findall(_after_last_connector(clause))
+        ):
+            return False
     return True
 
 
@@ -748,14 +754,15 @@ def _apply_changes(content: str, feedback: str, baseline: PlannerAnalysis, *, co
 
     filters = baseline.filters.model_dump()
     if changes.channels is not None:
-        filters["channels"] = changes.channels
+        # Giống exclude_channels: "chỉ lấy gg" phải lọc "google", không lọc chuỗi "gg".
+        filters["channels"] = [catalog_channel(channel) for channel in changes.channels]
     exclusion = changes.exclude_channels
     if exclusion is not None:
         for channel in exclusion.channels or []:
             if not _channel_in_feedback(channel, feedback):
                 raise ValueError("ungrounded_revision_value")
         # Danh sách loại chỉ có nghĩa với tên trong catalog: "fb" / "Meta" → "facebook".
-        requested = normalize_channels([_catalog_name(channel) for channel in exclusion.channels or []]) or []
+        requested = normalize_channels([catalog_channel(channel) for channel in exclusion.channels or []]) or []
         current = normalize_channels(filters["exclude_channels"]) or []
         if exclusion.action == "add":
             excluded = normalize_channels(current + requested)
@@ -922,7 +929,7 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     text = re.sub(channel_names_pattern(scope[1]), " ", feedback.casefold())
     if not _only_filler(_FAST_EXCLUDE_FILLER, text):
         return None
-    requested = normalize_channels(sorted({_catalog_name(name) for name in scope[1]})) or []
+    requested = normalize_channels(sorted({catalog_channel(name) for name in scope[1]})) or []
     if issue := channel_filter_issue(None, requested):
         return issue
     filters = baseline.filters.model_dump()
@@ -1098,6 +1105,8 @@ async def revise_query_plan(
     """
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
+    # Fast path / guard đọc góp ý bằng regex: góp ý NFD (dấu rời) phải về NFC trước, như câu hỏi ở Planner.
+    feedback = unicodedata.normalize("NFC", feedback)
     operations = {op.op: op for op in current_plan.operations}
     intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (

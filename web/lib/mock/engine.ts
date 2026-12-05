@@ -35,6 +35,7 @@ import tooBroad from "./data/scenarios/too-broad.json";
 import sourceError from "./data/scenarios/source-error.json";
 import grainError from "./data/scenarios/grain-error.json";
 import numberFail from "./data/scenarios/number-check-failed.json";
+import metricNoSummary from "./data/scenarios/metric-no-summary.json";
 import metricQuery from "./data/scenarios/metric-query.json";
 import metricRank from "./data/scenarios/metric-rank.json";
 import metricFilter from "./data/scenarios/metric-filter.json";
@@ -74,6 +75,8 @@ const ORDERED: Scenario[] = [
   sourceError,
   grainError,
   numberFail,
+  // Trước INT-02: câu demo có thể chứa từ khóa của metric-query (issue #77).
+  metricNoSummary,
   // So sánh kỳ đơn domain (PR #52) trước INT-02: "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của metric-query.
   compareSingle,
   // INT-02 trước variant: câu lọc ngưỡng có thể chứa "trở lên" (từ khóa của variant-min-order).
@@ -202,6 +205,8 @@ interface MockTicket {
   draft: DraftReport | null;
   published: PublishedReport | null;
   error: ApiError | null;
+  /** Câu Manager đã gửi ở /clarification, theo thứ tự. Optional: store cũ trong localStorage chưa có field này. */
+  clarifications?: string[];
 }
 
 export interface AuditEntry {
@@ -223,6 +228,10 @@ const uuid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `t-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+/** Như backend (`MAX_CLARIFICATIONS`): lượt /clarification thứ 4 → 409, không gọi LLM. */
+const MAX_CLARIFICATIONS = 3;
+const CLARIFICATION_LIMIT_MESSAGE = `Đã làm rõ ${MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ`;
 
 function err(status: number, code: string, message: string, extra?: Partial<ApiError>): never {
   throw new ApiRequestError(status, { code, message, ...extra });
@@ -307,21 +316,24 @@ const OUT_OF_SCOPE = ["xóa", "xoá", "delete", "update", "insert", "drop", "ghi
 const PRESENTATION = ["ngắn gọn", "dễ hiểu", "thuật ngữ", "bảng", "trình bày", "viết lại", "diễn đạt", "giọng văn", "tóm tắt"];
 /** Gate 2: feedback đòi đổi dữ liệu → `requires_replan` (server tự revise plan như Gate 1). */
 const DATA_CHANGE = ["tháng", "quý", "tuần", "năm", "kỳ", "kênh", "campaign", "thêm", "bỏ", "so sánh", "ngưỡng", "chỉ số", "dữ liệu", "doanh thu"];
-const PLAN_REVISE_SUGGESTIONS = ["Thu hẹp về 1 tháng", "Chỉ lấy kênh Facebook và TikTok", "So sánh với tháng trước"];
+/** Chip của 422 khi revise Gate 1, khớp `PLAN_REVISE_EXAMPLES` / `UC03_REVISE_EXAMPLES` của backend. */
+const PLAN_REVISE_SUGGESTIONS = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa", "Đổi kỳ sang 2026-09"];
+const UC03_REVISE_SUGGESTIONS = ["low_ratio = 0.8"];
 
 /**
  * Gate 1 revise (cũng dùng cho Gate 2 `requires_replan`). Feedback mơ hồ / ngoài phạm vi → 422 body `Error`,
- * ticket + plan cũ KHÔNG đổi. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
+ * ticket + plan cũ KHÔNG đổi; chỉ Gate 1 kèm chip mẫu. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
  */
-function revise(mt: MockTicket, feedback: string) {
+function revise(mt: MockTicket, feedback: string, gate: 1 | 2) {
   spendLlmCall();
-  if (has(feedback, OUT_OF_SCOPE))
-    err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).");
-  if (feedback.split(/\s+/).filter(Boolean).length < 3)
-    err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", {
-      suggestions: PLAN_REVISE_SUGGESTIONS,
-    });
   const old = mt.plan!;
+  const uc03 = old.operations.some((o) => o.op === "flag_roas_gap");
+  const extra = gate === 1 ? { suggestions: [...PLAN_REVISE_SUGGESTIONS, ...(uc03 ? UC03_REVISE_SUGGESTIONS : [])] } : undefined;
+  if (has(feedback, OUT_OF_SCOPE))
+    err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).", extra);
+  // Có số thì đủ rõ dù ngắn, vd "Ngưỡng 80%".
+  if (feedback.split(/\s+/).filter(Boolean).length < 3 && !/\d/.test(feedback))
+    err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", extra);
   const next = sc(mt.scenario).revise_to ?? mt.scenario;
   runPlanner(mt, next, old.revision + 1);
   if (mt.plan) mt.plan.summary = `${mt.plan.summary} (Đã áp dụng góp ý: "${feedback}")`;
@@ -342,12 +354,22 @@ function representSummary(d: DraftReport, feedback: string): string {
   return `${base} (Đã trình bày lại theo góp ý: "${feedback}")`;
 }
 
+/** Plan INT-02: lời tóm tắt phải đúng bản render tất định → không sửa tay được (backend `LOCKED_SUMMARY_OPS`, PR #81). */
+const LOCKED_SUMMARY_OPS = new Set(["query_metric", "rank_metric", "filter_metric", "trend_analysis"]);
+
+/** Message 409 khi draft không tạo lại được, khớp backend develop (PR #81): INT-02 chỉ gợi ý từ chối. */
+function cannotRegenerateMessage(plan: QueryPlan | null): string {
+  const lastOp = plan?.operations.at(-1)?.op;
+  return lastOp && LOCKED_SUMMARY_OPS.has(lastOp)
+    ? "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
+    : "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo";
+}
+
 /** Gate 2 revise: trình bày lại (draft revision + 1) · đổi dữ liệu → revise plan · mơ hồ → 422 + 3 chip cố định. */
 function reviseReport(mt: MockTicket, feedback: string) {
   const d = mt.draft!;
   const { grain, number } = d.evidence.checks;
-  if (grain !== "pass" || number === "fail")
-    err(409, "conflict", "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo");
+  if (grain !== "pass" || number === "fail") err(409, "conflict", cannotRegenerateMessage(mt.plan));
   spendLlmCall();
   if (has(feedback, PRESENTATION)) {
     mt.draft = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
@@ -355,7 +377,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
     return;
   }
   if (has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE)) {
-    revise(mt, feedback); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
+    revise(mt, feedback, 2); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
     return;
   }
   err(422, "needs_clarification", "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh.", {
@@ -557,6 +579,8 @@ function checkRbac(user: DemoUser, mt: MockTicket, action: string) {
 /** Chỗ DUY NHẤT lọc field theo quyền xem (contract mục 5). */
 function viewFor(user: DemoUser, mt: MockTicket): TicketView {
   const ticket = clone(mt.ticket);
+  // Chữ Manager gõ, không lộ SQL / số → mọi role đều thấy (kể cả Analyst thiếu domain).
+  const clarifications = [...(mt.clarifications ?? [])];
   if (user.role === "manager") {
     const showError = ticket.status === "needs_clarification" || ticket.status === "unsupported";
     return {
@@ -565,6 +589,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
       draft_report: null,
       published_report: mt.published ? clone(mt.published) : null,
       error: showError && mt.error ? clone(mt.error) : null,
+      clarifications,
     };
   }
   const allowed = deniedDomains(user, mt).length === 0;
@@ -574,6 +599,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
     draft_report: allowed && mt.draft && ticket.status === "awaiting_report_review" ? clone(mt.draft) : null,
     published_report: mt.published ? clone(mt.published) : null,
     error: mt.error ? clone(mt.error) : null,
+    clarifications,
   };
 }
 
@@ -630,11 +656,15 @@ const rawEngine = {
     requireRole(user, "manager");
     const mt = getOwned(user, id);
     if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
-    const choices = mt.error?.suggestions ?? [];
-    if (!choices.includes(body.choice)) err(422, "invalid_choice", "Lựa chọn không thuộc danh sách gợi ý.");
+    // Kiểm trước spendLlmCall(): lượt 4 không tốn LLM, ticket không đổi.
+    if ((mt.clarifications ?? []).length >= MAX_CLARIFICATIONS) err(409, "conflict", CLARIFICATION_LIMIT_MESSAGE);
+    // `choice` = chip gợi ý hoặc câu Manager tự gõ (không bắt buộc thuộc error.suggestions).
     spendLlmCall();
-    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? DEFAULT_SCENARIO;
+    // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
+    // (vẫn mơ hồ, vd "dạo này" → lại needs_clarification với chip mới; không khớp → mặc định).
+    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? pickScenario(body.choice);
     runPlanner(mt, next);
+    mt.clarifications = [...(mt.clarifications ?? []), body.choice];
     return viewFor(user, mt);
   },
 
@@ -671,7 +701,7 @@ const rawEngine = {
       runExecution(mt);
     } else {
       if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
-      if (body.action === "revise") revise(mt, fb);
+      if (body.action === "revise") revise(mt, fb, 1);
       else reject(mt, fb);
       audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate1_${body.action}`, detail: fb });
     }
@@ -692,6 +722,9 @@ const rawEngine = {
       err(409, "conflict", `Báo cáo đã đổi sang revision ${draftRev}, hãy tải lại trước khi duyệt`);
     const fb = (body.feedback ?? "").trim();
     if (body.action === "approve") {
+      // Draft chưa có lời mà không gửi edited_summary → 422 invalid_request như backend (contract mục 2, issue #77).
+      if (body.edited_summary == null && mt.draft.summary_text === null)
+        err(422, "invalid_request", "Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish");
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
       if (body.edited_summary?.trim()) checkEditedSummaryGrounding(mt.draft, body.edited_summary);

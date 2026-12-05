@@ -1,48 +1,91 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { RefreshCw, ShieldX } from "lucide-react";
-import type { ApiError, PlanStatus, Ticket } from "@/lib/contract";
+import { ChevronsUp, Clock, Loader2, PenLine, Play, RefreshCw, ShieldX, Ticket as TicketIcon, UserRound, X } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { useBottomBarHeight } from "@/hooks/useBottomBarHeight";
+import type { ApiError, Ticket } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
-import { PLAN_STATUS_LABEL } from "@/lib/copy";
-import { formatDateTime } from "@/lib/format";
-import { Badge, Banner, Button, Chip, Dialog, DomainChip, Textarea } from "@/components/ui";
+import { formatDateTimeFull } from "@/lib/format";
+import { Banner, Button, Chip, Dialog, DomainChip, Textarea } from "@/components/ui";
 
+/** Dòng meta có nhãn: người gửi · thời gian · Ưu tiên Cao (nếu có). */
+function TicketMeta({ ticket }: { ticket: Ticket }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-fg-muted">
+      <span className="inline-flex items-center gap-1.5">
+        <UserRound className="size-4" aria-hidden />
+        Người gửi: <span className="font-mono text-fg">{ticket.created_by}</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Clock className="size-4" aria-hidden />
+        Thời gian: <span className="font-mono text-fg">{formatDateTimeFull(ticket.created_at).replace(" ", " · ")}</span>
+      </span>
+      {ticket.priority === "high" && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-danger/25 bg-danger-soft px-2.5 py-0.5 text-xs font-medium text-danger">
+          <ChevronsUp className="size-3.5" aria-hidden />
+          Ưu tiên Cao
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** Pill trạng thái ở góc trái thanh đáy: mọi pill cùng một cỡ. */
+export const GATE_PILL = "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap";
+
+/**
+ * Khung màn Gate 1 / Gate 2. Vùng nội dung ≥ 900px: vừa đúng 1 màn hình, các mảng cố định và tự cuộn. Hẹp hơn: 1 cột,
+ * cuộn cả trang. `--gate-x`: lề trái / phải chung của thanh tiêu đề, các mảng và thanh nút. `--column-gap`: khe giữa 2 cột. (absolute → nội dung dài không đẩy vùng này cao lên; màn quá thấp thì phần trong mới cuộn)
+ */
+export function GateFrame({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className="@container relative flex shrink-0 grow flex-col [--column-gap:1.5rem] [--gate-x:1.5rem]">
+      <div className={cn("flex flex-1 flex-col @min-[900px]:absolute @min-[900px]:inset-0 @min-[900px]:overflow-y-auto", className)}>{children}</div>
+    </div>
+  );
+}
+
+/** Thanh thông tin ticket, trải sát mép vùng nội dung (lề âm bù --gate-x và pt-2 của khối cha), 1 hàng: icon ticket + câu hỏi (tối đa 2 dòng, trỏ chuột thấy đủ) | số phiên bản (màn Manager: trạng thái + người duyệt). */
+export function GateTicketBar({ ticket, version, clarifications }: { ticket: Ticket; version?: ReactNode; clarifications?: string[] }) {
+  // Câu Manager đã làm rõ (theo thứ tự), 1 dòng dưới câu hỏi; trỏ chuột thấy đủ.
+  const clarified = clarifications?.filter((c) => c.trim()).join(" · ");
+  return (
+    <header className="-mx-(--gate-x) -mt-2 mb-3.5 flex min-h-14 flex-wrap items-center gap-x-6 gap-y-0.5 border-b border-[#d3deed] bg-[#eef3fd] px-(--gate-x) py-2">
+      <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
+        <TicketIcon className="size-6 shrink-0 text-brand-600" aria-hidden />
+        <div className="min-w-0">
+          <h1 title={ticket.question} className="line-clamp-2 text-lg leading-[23px] font-semibold tracking-tight break-words text-fg">
+            {ticket.question}
+          </h1>
+          {clarified && (
+            <p title={`Đã làm rõ: ${clarified}`} className="truncate text-xs leading-5 text-fg-subtle">
+              <span className="font-medium">Đã làm rõ:</span> {clarified}
+            </p>
+          )}
+        </div>
+      </div>
+      {version && <span className="shrink-0 py-1 text-xs whitespace-nowrap text-fg-subtle">{version}</span>}
+    </header>
+  );
+}
+
+/** Thẻ đầu trang ticket chỉ đọc (đã xong / chờ Manager): câu hỏi + meta · dải đáy. */
 export function GateHeader({
-  gate,
   ticket,
-  revision,
-  draftRevision,
-  planStatus,
-  extra,
+  footer,
 }: {
-  gate: 1 | 2;
   ticket: Ticket;
-  revision?: number;
-  /** Gate 2: DraftReport.revision (tăng mỗi lần trình bày lại). */
-  draftRevision?: number;
-  planStatus?: PlanStatus;
-  extra?: ReactNode;
+  /** Dải đáy thẻ, tự mang nền / padding. */
+  footer: ReactNode;
 }) {
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-semibold">
-          GATE {gate} · {gate === 1 ? "Duyệt kế hoạch truy vấn" : "Duyệt kết quả trước khi gửi Manager"}
-        </h1>
-        <div className="flex-1" />
-        {revision !== undefined && <span className="text-xs text-fg-muted">{gate === 1 ? "Revision" : "Plan revision"} {revision}</span>}
-        {draftRevision !== undefined && <span className="text-xs text-fg-muted">· Bản nháp {draftRevision}</span>}
-        {planStatus && (
-          <Badge tone={planStatus === "too_broad" ? "failed" : planStatus === "awaiting_variant_approval" ? "clarify" : "gate1"}>
-            {PLAN_STATUS_LABEL[planStatus] ?? planStatus}
-          </Badge>
-        )}
+    <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)]">
+      <div className="space-y-3 px-5 py-5">
+        {/* Câu hỏi làm tiêu đề lớn */}
+        <h1 className="text-2xl leading-snug font-semibold tracking-tight text-fg">{ticket.question}</h1>
+        <TicketMeta ticket={ticket} />
       </div>
-      <p className="text-base font-medium">❝ {ticket.question} ❞</p>
-      <p className="text-xs text-fg-muted">
-        {ticket.created_by} · {formatDateTime(ticket.created_at)} · Ưu tiên {ticket.priority === "high" ? "Cao" : "Thường"}
-      </p>
-      {extra}
+      {footer}
     </div>
   );
 }
@@ -94,9 +137,12 @@ export type Pending = "approve" | "revise" | "reject" | null;
 
 export function GateActionBar({
   approveLabel,
+  approveIcon,
+  approveHint,
   canApprove,
   showApprove = true,
-  counter,
+  checks,
+  notice,
   pending,
   disabled,
   onApprove,
@@ -104,31 +150,66 @@ export function GateActionBar({
   onReject,
 }: {
   approveLabel: string;
+  approveIcon?: ReactNode;
+  /** Tooltip khi chưa Approve được. */
+  approveHint?: string;
   canApprove: boolean;
   showApprove?: boolean;
-  counter?: ReactNode;
+  /** Nhãn ở góc trái: trạng thái plan (Gate 1), kết quả kiểm tra (Gate 2). */
+  checks: ReactNode;
+  /** Việc Analyst cần biết, hiện cạnh `checks`. */
+  notice?: string | null;
   pending: Pending;
   disabled?: boolean;
   onApprove(): void;
   onRevise(): void;
   onReject(): void;
 }) {
+  const barRef = useBottomBarHeight<HTMLDivElement>();
   const busy = pending !== null;
+  const approveOff = disabled || busy || !canApprove;
+  // 3 nút cùng cao 36px, bo tròn hai đầu, icon trước chữ.
+  const btn =
+    "inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed";
+  const spin = <Loader2 className="size-4 animate-spin" aria-hidden />;
   return (
-    <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t border-border bg-surface px-6 py-3">
-      <div className="text-xs text-fg-subtle">{counter}</div>
-      <div className="flex-1" />
-      <Button variant="danger" onClick={onReject} disabled={disabled || busy} loading={pending === "reject"}>
-        Reject
-      </Button>
-      <Button onClick={onRevise} disabled={disabled || busy} loading={pending === "revise"}>
-        Revise
-      </Button>
-      {showApprove && (
-        <Button variant="primary" onClick={onApprove} disabled={disabled || busy || !canApprove} loading={pending === "approve"}>
-          {pending === "approve" ? "Đang chạy…" : approveLabel}
-        </Button>
-      )}
+    // Dính đáy vùng nội dung: nền trắng, kẻ mảnh phía trên; hai mép thẳng với các mảng.
+    <div ref={barRef} className="sticky bottom-0 z-10 border-t border-border bg-surface">
+      {/* Vùng hẹp: nhãn một hàng, nút xuống hàng dưới. */}
+      <div className="flex w-full items-center gap-2 px-(--gate-x) py-1.5 @max-[720px]:flex-wrap @max-[720px]:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @max-[720px]:basis-full">
+          {checks}
+          <span className="text-sm text-fg-subtle" aria-live="polite">
+            {notice}
+          </span>
+        </div>
+        <div className="flex-1" />
+        <button type="button" onClick={onReject} disabled={disabled || busy} aria-busy={pending === "reject" || undefined}
+          className={cn(btn, "border-danger/30 bg-danger-soft text-danger hover:border-danger/50 disabled:opacity-50")}>
+          {pending === "reject" ? spin : <X className="size-4" aria-hidden />}
+          Reject
+        </button>
+        <button type="button" onClick={onRevise} disabled={disabled || busy} aria-busy={pending === "revise" || undefined}
+          className={cn(btn, "border-border bg-surface text-fg hover:bg-canvas disabled:opacity-50")}>
+          {pending === "revise" ? spin : <PenLine className="size-4" aria-hidden />}
+          Revise
+        </button>
+        {showApprove && (
+          // Bọc span để title hiện cả khi nút disabled (nút disabled không nhận hover ở một số trình duyệt).
+          <span title={!canApprove && !busy ? approveHint : undefined} className={cn(approveOff && "cursor-not-allowed")}>
+            <button type="button" onClick={onApprove} disabled={approveOff} aria-busy={pending === "approve" || undefined}
+              className={cn(
+                btn,
+                approveOff && pending !== "approve"
+                  ? "pointer-events-none border-info/20 bg-info-soft text-fg-muted"
+                  : "border-brand-700 bg-brand-700 text-white hover:bg-brand-700/90",
+              )}>
+              {pending === "approve" ? spin : (approveIcon ?? <Play className="size-4" aria-hidden />)}
+              {pending === "approve" ? "Đang chạy…" : approveLabel}
+            </button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -163,6 +244,7 @@ export function DecisionDialog({
   pending,
   refusal,
   notice,
+  examples,
   onSubmit,
   onClose,
 }: {
@@ -181,6 +263,8 @@ export function DecisionDialog({
   refusal?: ApiError | null;
   /** Cảnh báo thêm phía trên ô nhập (vd lời diễn giải đang sửa sẽ bị thay). */
   notice?: ReactNode;
+  /** Câu mẫu dưới ô nhập, bấm để điền. */
+  examples?: string[];
   onSubmit(feedback: string): void;
   onClose(): void;
 }) {
@@ -224,6 +308,17 @@ export function DecisionDialog({
       {revise && notice && <div className="mb-3">{notice}</div>}
       <label className="mb-1.5 block text-sm text-fg-subtle">{label}</label>
       <Textarea value={text} onChange={setText} max={1000} rows={4} autoFocus />
+      {/* Bị từ chối (422) → backend đã trả câu mẫu trong `suggestions`, không hiện 2 lần. */}
+      {examples && !refusal && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-fg-subtle">Gợi ý:</span>
+          {examples.map((s) => (
+            <Chip key={s} onClick={() => setText(s)}>
+              {s}
+            </Chip>
+          ))}
+        </div>
+      )}
       <p className="mt-2 text-xs text-fg-muted">
         {!revise
           ? "Manager sẽ thấy lý do này. Ticket kết thúc."
