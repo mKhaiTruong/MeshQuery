@@ -46,14 +46,23 @@ export function GateFrame({ className, children }: { className?: string; childre
 }
 
 /** Thanh thông tin ticket, trải sát mép vùng nội dung (lề âm bù --gate-x và pt-2 của khối cha), 1 hàng: icon ticket + câu hỏi (tối đa 2 dòng, trỏ chuột thấy đủ) | số phiên bản (màn Manager: trạng thái + người duyệt). */
-export function GateTicketBar({ ticket, version }: { ticket: Ticket; version?: ReactNode }) {
+export function GateTicketBar({ ticket, version, clarifications }: { ticket: Ticket; version?: ReactNode; clarifications?: string[] }) {
+  // Câu Manager đã làm rõ (theo thứ tự), 1 dòng dưới câu hỏi; trỏ chuột thấy đủ.
+  const clarified = clarifications?.filter((c) => c.trim()).join(" · ");
   return (
     <header className="-mx-(--gate-x) -mt-2 mb-3.5 flex min-h-14 flex-wrap items-center gap-x-6 gap-y-0.5 border-b border-[#d3deed] bg-[#eef3fd] px-(--gate-x) py-2">
       <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
         <TicketIcon className="size-6 shrink-0 text-brand-600" aria-hidden />
-        <h1 title={ticket.question} className="line-clamp-2 min-w-0 text-lg leading-[23px] font-semibold tracking-tight break-words text-fg">
-          {ticket.question}
-        </h1>
+        <div className="min-w-0">
+          <h1 title={ticket.question} className="line-clamp-2 text-lg leading-[23px] font-semibold tracking-tight break-words text-fg">
+            {ticket.question}
+          </h1>
+          {clarified && (
+            <p title={`Đã làm rõ: ${clarified}`} className="truncate text-xs leading-5 text-fg-subtle">
+              <span className="font-medium">Đã làm rõ:</span> {clarified}
+            </p>
+          )}
+        </div>
       </div>
       {version && <span className="shrink-0 py-1 text-xs whitespace-nowrap text-fg-subtle">{version}</span>}
     </header>

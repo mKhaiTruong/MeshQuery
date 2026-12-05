@@ -10,6 +10,7 @@ import { QUESTION_MAX } from "@/lib/contract";
 import { useTickets } from "@/hooks/tickets";
 import { useClarify, useCreateTicket } from "@/hooks/mutations";
 import { ApiRequestError } from "@/lib/api-error";
+import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst, sortMine } from "@/lib/ticket-selectors";
 import { TONE_CLASS, ticketBadge } from "@/lib/copy";
@@ -19,6 +20,8 @@ import { Banner, Button, EmptyState, Skeleton, Tooltip } from "@/components/ui";
 
 /** Khoảng tối đa giữa 2 lần Enter để tính là "Enter 2 lần" → gửi. */
 const DOUBLE_ENTER_MS = 500;
+/** Số lượt làm rõ tối đa mỗi ticket (backend `MAX_CLARIFICATIONS`): lượt sau → 409. */
+const MAX_CLARIFICATIONS = 3;
 const UC03 ="Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?";
 
 /**
@@ -99,6 +102,8 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
   const [formError, setFormError] = useState<ApiError | null>(null);
   // Câu vừa gửi chưa đủ rõ / không hỗ trợ → câu hỏi nằm thành khung riêng ở trên, bảng hỏi lại / lý do thay chỗ phần gõ chữ.
   const [asking, setAsking] = useState<TicketView | null>(null);
+  // Đã làm rõ đủ 3 lượt (409): message của backend, thay bảng chọn bằng lời nhắc tạo ticket mới.
+  const [limit, setLimit] = useState<string | null>(null);
   const asked = useRef(false);
   useEffect(() => {
     if (asked.current && !asking) document.getElementById("question")?.focus(); // ô nhập hiện lại
@@ -115,9 +120,24 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
   // Ticket đã sang Analyst → ô hỏi trống. Đóng bảng thì không gọi: câu hỏi còn nguyên để sửa, gửi lại.
   const reset = () => {
     setAsking(null);
+    setLimit(null);
     setQuestion("");
     setPeriod("");
     setPriority("normal");
+  };
+
+  // Hết lượt làm rõ: điền câu gốc + các câu đã trả lời vào ô hỏi để Manager sửa rồi gửi ticket mới (ticket cũ vẫn còn, không mất chữ đã gõ).
+  const startOver = () => {
+    if (!asking) return;
+    const text = [asking.ticket.question, ...(asking.clarifications ?? [])].join("\n");
+    setLimit(null);
+    setAsking(null);
+    setQuestion(text);
+    requestAnimationFrame(() => {
+      const el = document.getElementById("question") as HTMLTextAreaElement | null;
+      el?.focus();
+      el?.setSelectionRange(text.length, text.length);
+    });
   };
 
   // `text`: Enter 2 lần gửi câu đã bỏ dòng trống vừa thêm (state `question` chưa kịp cập nhật).
@@ -157,11 +177,17 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
       <div className="rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] has-[textarea:focus]:border-brand-600 has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-brand-600/30">
         {asking?.ticket.status === "unsupported" ? (
           <UnsupportedNotice error={asking.error} onClose={() => setAsking(null)} />
+        ) : asking && limit ? (
+          <ClarifyLimit message={limit} clarifications={asking.clarifications ?? []} onStartOver={startOver} />
         ) : asking ? (
           <ClarifyChoices
             view={asking}
             onClose={() => setAsking(null)}
             onConflict={reset}
+            onLimit={(message, v) => {
+              setAsking(v);
+              setLimit(message);
+            }}
             onAnswered={(v) => {
               if (!reachedAnalyst(v)) return setAsking(v);
               toast("Đã gửi ticket", "success");
@@ -277,7 +303,7 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
       )}
       <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-fg-muted">
         <Info className="size-3.5" aria-hidden />
-        {asking?.ticket.status === "unsupported" ? "Esc để sửa lại câu hỏi" : asking ? "Phím số hoặc ↑ ↓ + Enter để chọn · Esc để sửa lại câu hỏi" : create.isPending ? "Đang lập kế hoạch truy vấn…" : "Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn."}
+        {asking?.ticket.status === "unsupported" ? "Esc để sửa lại câu hỏi" : asking && limit ? "Enter hoặc Esc để tạo ticket mới" : asking ? "Phím số hoặc ↑ ↓ + Enter để chọn · Esc để sửa lại câu hỏi" : create.isPending ? "Đang lập kế hoạch truy vấn…" : "Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn."}
       </p>
     </div>
   );
@@ -725,6 +751,39 @@ function PanelHead({ id, title, busy, onClose }: { id: string; title: string; bu
   );
 }
 
+/** Đã làm rõ đủ lượt: message của backend + các câu đã trả lời; Enter / Esc / nút → điền sẵn vào ô hỏi để tạo ticket mới. */
+function ClarifyLimit({ message, clarifications, onStartOver }: { message: string; clarifications: string[]; onStartOver(): void }) {
+  const id = useId();
+  return (
+    <section
+      role="alert"
+      aria-labelledby={id}
+      onKeyDown={(e) => e.key === "Escape" && onStartOver()}
+      className="animate-fade-in px-2 py-3 outline-none"
+    >
+      <PanelHead id={id} title={message} onClose={onStartOver} />
+      <div className="space-y-3 px-3 pb-1 text-sm leading-6 text-fg-subtle">
+        {clarifications.length > 0 && (
+          <div>
+            <p>Bạn đã trả lời:</p>
+            <ol className="max-h-[30vh] list-decimal overflow-y-auto pl-5 break-words text-fg">
+              {clarifications.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button autoFocus variant="primary" size="sm" onClick={onStartOver}>
+            Tạo ticket mới
+          </Button>
+          <span className="text-xs">Câu hỏi gốc và các câu đã trả lời sẽ được điền sẵn để bạn sửa rồi gửi.</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Câu hỏi không hỗ trợ: lý do + gợi ý (nếu có), cùng chỗ và cùng kiểu với bảng hỏi lại. */
 function UnsupportedNotice({ error, onClose }: { error?: ApiError | null; onClose(): void }) {
   const root = useRef<HTMLElement>(null);
@@ -763,12 +822,15 @@ function ClarifyChoices({
   onAnswered,
   onClose,
   onConflict,
+  onLimit,
 }: {
   view: TicketView;
   onAnswered(v: TicketView): void;
   onClose(): void;
   /** Ticket đã được trả lời ở nơi khác. */
   onConflict(): void;
+  /** Đã làm rõ đủ lượt: `message` của backend + ticket mới nhất. */
+  onLimit(message: string, v: TicketView): void;
 }) {
   const message = view.error?.message ?? "Bạn có thể nói rõ hơn không?";
   const choices = view.error?.suggestions ?? [];
@@ -787,6 +849,19 @@ function ClarifyChoices({
     root.current?.querySelector<HTMLElement>("[data-row]")?.focus();
   }, [view]);
 
+  // 409: ticket vẫn chờ làm rõ và đã đủ lượt → hết lượt (giữ bảng, hiện message); khác → ticket đã đổi ở nơi khác.
+  const handleConflict = async (e: ApiRequestError) => {
+    let fresh = view;
+    try {
+      fresh = await api.getTicket(view.ticket.ticket_id);
+    } catch {
+      /* không tải được → xét theo bản đang có */
+    }
+    if (fresh.ticket.status === "needs_clarification" && (fresh.clarifications?.length ?? 0) >= MAX_CLARIFICATIONS) return onLimit(e.message, fresh);
+    onConflict();
+    toast("Ticket đã được cập nhật", "info");
+  };
+
   const send = (i: number) => {
     const choice = i < choices.length ? choices[i] : text.trim();
     if (!choice || busy) return;
@@ -801,10 +876,7 @@ function ClarifyChoices({
           onAnswered(v);
         },
         onError: (e) => {
-          if (e instanceof ApiRequestError && e.status === 409) {
-            onConflict();
-            return toast("Ticket đã được cập nhật", "info");
-          }
+          if (e instanceof ApiRequestError && e.status === 409) return void handleConflict(e);
           // 422 của câu tự gõ (rỗng / quá dài / ký tự ẩn / câu ghép quá dài) → hiện dưới ô, giữ nguyên chữ đã gõ.
           if (i === choices.length && e instanceof ApiRequestError && e.status === 422) return setInputError(e.message);
           toast(e instanceof ApiRequestError ? e.message : "Đã có lỗi hệ thống", "danger");
