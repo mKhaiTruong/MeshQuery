@@ -33,7 +33,8 @@ INTENT_REGISTRY = frozenset({PlannerIntent.ROAS_GAP, PlannerIntent.COMPARE_PERIO
 # Canonical channel IDs in the MVP2 Marketing seed. The data product's
 # channel column is open text, so this is the demo's exclusion scope.
 EXCLUSION_CHANNELS = frozenset({"facebook", "google", "tiktok", "email"})
-# Tên gọi tắt / văn nói của kênh, chỉ dùng khi đọc tín hiệu trong góp ý (không đổi giá trị lọc SQL).
+# Tên gọi tắt / văn nói của kênh. Planner / Revise đổi alias về tên catalog trước khi ghi
+# channels / exclude_channels (xem catalog_channel), vì cột channel chỉ chứa tên catalog.
 CHANNEL_ALIASES = MappingProxyType({
     "gg": "google", "gg ads": "google", "google ads": "google",
     "fb": "facebook", "meta": "facebook",
@@ -53,6 +54,20 @@ def canonical_channel(name: str) -> str:
     """
     folded = " ".join(name.casefold().split())
     return CHANNEL_ALIASES.get(folded, folded)
+
+
+def catalog_channel(name: str) -> str:
+    """Return the catalog channel for an alias ("fb" → "facebook"); other names unchanged.
+
+    Args:
+        name: Channel name as written, e.g. "GG" or "Zalo".
+
+    Returns:
+        "google" for "GG"; an unknown name such as "Zalo" keeps its original spelling,
+        because the channel column is open text.
+    """
+    canonical = canonical_channel(name)
+    return canonical if canonical in EXCLUSION_CHANNELS else name
 
 
 def normalize_channels(channels: list[str] | None) -> list[str] | None:

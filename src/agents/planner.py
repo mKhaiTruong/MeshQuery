@@ -45,6 +45,7 @@ from src.agents.query_registry import (
     METRIC_REGISTRY,
     Domain,
     PlannerIntent,
+    catalog_channel,
     normalize_channels,
 )
 from src.models.schemas import PlannerStatus
@@ -867,6 +868,11 @@ def _validate_analysis(
             status=PlannerStatus.NEEDS_CLARIFICATION,
             suggestions=["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
         )
+    # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
+    # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
+    channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
+    if channel_issue := channel_filter_issue(channels, excluded):
+        return channel_issue
     if result.intent is None or not result.metrics:
         raise ValueError("ready_requires_intent_and_metrics")
 

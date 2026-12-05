@@ -174,11 +174,11 @@ async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
     assert built.plan.revision == 4
     assert plan.revision == 3
     assert plan.params.channels == ["Meta"]
-    assert built.plan.params.model_dump() == plan.params.model_dump() | {"channels": ["Google Ads"]}
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"channels": ["google"]}
     assert built.plan.metrics == plan.metrics
     assert built.plan.domains == plan.domains
     assert built.plan.operations == plan.operations
-    assert built.bindings["q_mkt_1"]["channels"] == ["Google Ads"]
+    assert built.bindings["q_mkt_1"]["channels"] == ["google"]
     assert all("Google Ads" not in query.sql for query in built.plan.queries)
     assert [call[0] for call in guard.mock_calls] == ["validate_sql", "validate_sql", "estimate_rows", "estimate_rows"]
     messages = llm.ainvoke.call_args.args[0]
@@ -186,6 +186,19 @@ async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
     assert context["original_ticket"]["question"] == TICKET.question
     assert context["current_analysis"]["filters"]["channels"] == ["Meta"]
     assert context["analyst_feedback"] == "Đổi kênh sang Google Ads"
+
+
+@pytest.mark.parametrize(("feedback", "written", "expected"), [
+    ("Chỉ lấy gg", ["gg"], ["google"]),
+    ("Chỉ lấy fb và tt", ["fb", "tt"], ["facebook", "tiktok"]),
+    ("Chỉ lấy Zalo", ["Zalo"], ["Zalo"]),  # không phải alias → giữ nguyên cách viết
+])
+async def test_include_channel_alias_becomes_catalog_name(guard, feedback, written, expected):
+    # Was channels=["gg"]: SQL lọc chuỗi "gg" nên ra 0 dòng.
+    built = await revise(guard, initial_plan(guard), feedback, classifier(channels=written))
+    assert built.status == PlannerStatus.READY
+    assert built.plan.params.channels == expected
+    assert built.bindings["q_mkt_1"]["channels"] == expected
 
 
 async def test_period_replaces_old_ticket_hint_and_preserves_filters(guard):
@@ -338,7 +351,7 @@ def metric_plan(guard, intent, metric="ad_spend", **params):
     ("edit", "changes", "params_update"),
     [
         ("period", {}, {}),  # điền theo intent trong test
-        ("include", {"channels": ["Google Ads"]}, {"channels": ["Google Ads"]}),
+        ("include", {"channels": ["Google Ads"]}, {"channels": ["google"]}),
         ("exclude", {"exclude_channels": {"action": "add", "channels": ["Facebook"]}}, {"exclude_channels": ["facebook"]}),
     ],
 )
@@ -519,6 +532,11 @@ async def test_ranking_fast_path_changes_only_mentioned_part(guard, baseline_dir
             "reported_roas", ThresholdParameters(operator="lt", value=Decimal("2"), unit="ratio"),
             "Ngưỡng 2.5", {"operator": "lt", "value": "2.5", "unit": "ratio"},
         ),
+        # Was eq 2: chỉ "bằng 2" được đọc thành toán tử.
+        ("reported_roas", ThresholdParameters(operator="gt", value=Decimal("2"), unit="ratio"), "Chỉ lấy lớn hơn hoặc bằng 2",
+         {"operator": "gte", "value": "2", "unit": "ratio"}),
+        ("reported_roas", ThresholdParameters(operator="gt", value=Decimal("2"), unit="ratio"), "Chỉ lấy thấp hơn hoặc bằng 1.5",
+         {"operator": "lte", "value": "1.5", "unit": "ratio"}),
     ],
 )
 async def test_threshold_fast_path_skips_llm(guard, metric, threshold, feedback, expected):
@@ -1197,3 +1215,13 @@ async def test_revise_metric_capability_preserves_unedited_parameters(guard, int
     assert plan.model_dump() == original
     # #86: "Đổi kỳ sang ..." đi fast path bằng code, không gọi LLM; include / exclude vẫn qua LLM.
     assert llm.ainvoke.await_count == (0 if edit == "period" else 1)
+
+
+# "top 4 ben Email": không có từ khóa phạm vi nên read_channel_scope bỏ qua; LLM bỏ luôn kênh từng ra READY sai.
+@pytest.mark.parametrize("feedback", ["top 4 ben Email", "top 4 bên GG", "Lấy top 4 phía tiktok"])
+async def test_mentioned_channel_dropped_by_llm_asks_back(guard, feedback):
+    built = await revise(
+        guard, metric_plan(guard, PlannerIntent.RANK_METRIC), feedback, classifier(ranking={"limit": "4"})
+    )
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.plan is None
