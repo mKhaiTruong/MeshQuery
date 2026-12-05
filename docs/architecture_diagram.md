@@ -1,6 +1,6 @@
 # Architecture Diagram — DATA-08
 
-> Cập nhật Gate 3 ngày 04/12/2026, đối chiếu code `develop@2295b51`. Mục 10 mô tả runtime hiện có; phần Production ghi riêng bản A xác nhận đang deploy. Các mốc MVP và thiết kế nâng cao dưới đây là kế hoạch v2.2, không phải bảng trạng thái nghiệm thu. [API contract](api_contract.md)
+> Cập nhật bằng chứng Gate 3 đến ngày 05/12/2026; mô tả runtime đối chiếu code `develop@2295b51` ngày 04/12. Mục 10 ghi riêng các mốc production A xác nhận và trạng thái AR11 mới hơn. Các mốc MVP và thiết kế nâng cao dưới đây là kế hoạch v2.2, không phải bảng trạng thái nghiệm thu. [API contract](api_contract.md)
 
 **Đề tài:** AI Agent hỏi đáp dữ liệu đa nguồn theo mô hình Data Mesh.
 
@@ -328,8 +328,8 @@ graph LR
 - PR #42 lưu ticket dạng JSONB qua `PostgresTicketRepository` khi có `TICKET_DB_URL`. A đã bật cấu hình này trên Railway và xác nhận ticket còn sau khi redeploy ngày 27/11. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)
 - Docker Compose trên `develop` có service `tickets_db` riêng cho local. Khi chạy backend với `TICKET_DB_URL` để trống, ứng dụng lưu ticket trong bộ nhớ của tiến trình.
 - Khi có `TICKET_DB_URL`, `llm_daily_usage` dùng cùng PostgreSQL với ticket để lưu bộ đếm LLM qua restart và giữa các instance (PR #61). Mặc định `LLM_DAILY_CAP=150`, `LLM_MAX_TOKENS=1024`; hết trần lượt gọi trả `429 rate_limited` trước provider. Đây là trần số lượt gọi, không phải ngân sách tiền cho cả LLM và embedding.
-- **Bản production gần nhất A xác nhận trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83): `30b5947`.** Code đang đối chiếu trong tài liệu là `2295b51`; không suy ra production đã có #79/#85/#86 chỉ từ việc chúng được merge. Xem [Production ở mục 10](#production-trên-railway) để biết phạm vi kiểm chứng.
-- Seed T8–11 từ #80 tự chạy khi khởi tạo DB mới, nhưng cập nhật image backend không tự nạp vào DB đã có volume. [Hướng dẫn seed/coverage](data_seed_coverage.md) và [bằng chứng local](../eval/evidences/issue76_seed_coverage/README.md) là phần bàn giao cho A; cần xác nhận riêng dữ liệu đã nạp trên production.
+- **A xác nhận production `2295b51` ngày 04/12, đã gồm #79/#85/#86** trong [cập nhật issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). [Issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98) ghi nhận bản live mới hơn là `72068fe`. Xem [Production ở mục 10](#production-trên-railway) để biết bằng chứng của từng mốc; không đồng nhất HEAD của `develop` với bản deploy.
+- Seed T8–11 từ #80 tự chạy khi khởi tạo DB mới, nhưng cập nhật image backend không tự nạp vào DB đã có volume. **A đã xác nhận nạp seed lên production ngày 04/12 và kiểm tra trend khớp số** trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). [Hướng dẫn seed/coverage](data_seed_coverage.md) và [bằng chứng local](../eval/evidences/issue76_seed_coverage/README.md) vẫn ghi riêng phạm vi đo local.
 
 ---
 
@@ -443,7 +443,7 @@ flowchart TD
 | INT-02 (#62–#66) | Nhánh cuối `query_metric` / `rank_metric` / `filter_metric` dựng `metric_table`; `trend_analysis` dựng `trend_table`. Summary render bằng code từ bảng, không qua Writer LLM; Number Check `pass` theo cách dựng. Gate 2 chỉ nhận lời sửa khớp đúng bản render. | [Adapter](../src/services/report_builder_adapter.py), [metric evidence](../src/services/metric_evidence.py), [API contract](api_contract.md). |
 | Ticket / trần LLM (#42/#61) | Khi có `TICKET_DB_URL`, ticket và bộ đếm lượt LLM được lưu PostgreSQL. Mặc định 150 lượt/ngày dùng chung user, output tối đa 1024 token/lượt; vượt trần lượt gọi → `429`, không gọi provider. | [App startup](../src/main.py), [LLM budget](../src/services/llm.py), [Postgres stores](../src/services/ticket_repository.py). |
 | Seed T8–11 / coverage (#80) | Code đã có file seed bổ sung, loader chạy lại không nhân dữ liệu, truy vấn coverage theo tháng. Bằng chứng local: 3 golden tháng 10 cũ + 6 case mới PASS; coverage theo `spend_date` và completed `order_date` có attribution. | [Seed/coverage handoff](data_seed_coverage.md), [bằng chứng local](../eval/evidences/issue76_seed_coverage/README.md), [coverage script](../scripts/report_data_coverage.py). |
-| Phần đã merge sau bản live A nêu | #79 thêm semantic verifier độc lập cho `query_metric`; #85/#86 cập nhật Gate 1 Revise và chuẩn hóa tham số/cách nói. Có trong code đang đối chiếu, chưa suy ra đã deploy. | [Planner](../src/agents/planner.py), [plan revision](../src/agents/plan_revision.py). |
+| Verifier / Revise (#79/#85/#86) | #79 thêm semantic verifier độc lập cho `query_metric`; #85/#86 cập nhật Gate 1 Revise và chuẩn hóa tham số/cách nói. Có trên `2295b51`; A xác nhận bản này đã deploy ngày 04/12 và thử Revise đổi kỳ / chỉ lấy kênh / top N thành công. | [Planner](../src/agents/planner.py), [plan revision](../src/agents/plan_revision.py), [xác nhận production của A](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). |
 
 ### Giới hạn cần giữ rõ khi nghiệm thu
 
@@ -457,8 +457,12 @@ flowchart TD
 - Số đo 10 lượt trong [Cost & Performance local](../eval/evidences/gate3_c_local/README.md)
   là bằng chứng pipeline local ngày 26/11, không phải benchmark production của
   phiên bản mới có RAG/verifier. Cần đo lại cùng workload trên bản live được chốt.
-- PR #87 bàn giao held-out AR11 còn đang review ở thời điểm đối chiếu; không mô
-  tả AR11 đã merge hoặc đã có accuracy live. Không đưa câu held-out vào RAG/prompt.
+- Bộ held-out AR11 và runner đã merge qua [PR #87](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/87)
+  vào `develop@dcf6ed0` ngày 05/12. A đã chạy 1 lượt trên 30 câu; [báo cáo PR #97](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/97)
+  đang chờ B review: đúng trạng thái 26/30, plan khớp 14/18 câu hợp lệ, false acceptance 0/6.
+  Phép đo chỉ đến plan trước Gate 1, không chạy SQL và không phải benchmark production.
+  Không đưa AR11 vào RAG/prompt; sau khi dùng các lỗi này để sửa Planner, cần bộ held-out mới
+  để đo độ chính xác trên câu chưa từng dùng.
 
 ### Production trên Railway
 
@@ -467,13 +471,18 @@ flowchart TD
 
 | Thông tin | Bằng chứng và giới hạn |
 |---|---|
-| Bản deploy A xác nhận | [Issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83) ghi live `30b5947`. Đây là xác nhận của A, không phải suy từ HEAD của `develop`. |
-| Phạm vi code của bản đó | `30b5947` đã chứa 4 intent INT-02, RAG 2 tầng, lưu ticket/trần LLM bền và các file seed T8–11 (#80). Việc có file seed không tự chứng minh DB production đã được nạp. |
-| Cờ RAG trên live | [Worklog 02/12](../WORKLOG.md#2026-12-02) ghi A đã bật `PLANNER_RAG_ENABLED` và `PLANNER_RAG_EXAMPLES` trên Railway. Đây là cấu hình vận hành được ghi nhận; mặc định trong repo vẫn tắt. |
+| Mốc deploy A xác nhận ngày 04/12 | [Cập nhật issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732): live `2295b51`, deployment backend `a7aa302d`, redeploy lúc 11:34. Đã gồm #79/#85/#86; web giữ nguyên vì lần cập nhật này không đổi `web/`. |
+| Bản live được ghi nhận mới hơn | [Issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98) của A ghi lỗi verifier trên live `72068fe`. Đây là mốc live mới hơn được ghi nhận đến ngày 05/12; không suy ra production đã chạy `develop@dcf6ed0`. |
+| Phạm vi code và dữ liệu | Mốc `2295b51` đã gồm 4 intent INT-02, RAG 2 tầng, lưu ticket/trần LLM bền, #79/#85/#86 và seed T8–11 (#80). Việc nạp seed production có xác nhận riêng của A ở #83, không chỉ suy từ file trong repo. |
+| RAG trên live | [Worklog 02/12](../WORKLOG.md#2026-12-02) ghi A đã bật `PLANNER_RAG_ENABLED` và `PLANNER_RAG_EXAMPLES`. Ngày 04/12, A chạy `load_knowledge_base()` qua Railway SSH và ghi nhận **31 tài liệu KB** trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). Mặc định hai cờ trong repo vẫn tắt. |
+| Seed production T8–11 (#80) | A xác nhận đã nạp ngày 04/12 trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). Số dòng nguồn A ghi theo tháng 08 / 09 / 10 / 11: Marketing `ad_spend` **3 / 5 / 4 / 4**, Sales `orders` **5 / 5 / 7 / 6**. Không đồng nhất số dòng `orders` nguồn với coverage chỉ đếm đơn `completed` có attribution. |
+| Kiểm tra chức năng trên live của A | Cùng cập nhật #83: trend chi phí T8–T11 **550 triệu / 875 triệu / 1 tỷ / 1,05 tỷ**, khớp tính tay; Revise Gate 1 đổi kỳ / chỉ lấy kênh / top N thành công. Đây là các phép thử được A ghi nhận, không thay cho toàn bộ golden suite hay benchmark hiệu năng. |
 | Kiểm tra dịch vụ ngày 04/12 | C gọi `/api/health`, nhận `status=ok`, `env=production`. Payload không có mã commit, nên health không xác minh độc lập live đang chạy SHA nào hoặc cờ RAG hiện tại. |
 | Lưu ticket | PostgreSQL qua `TICKET_DB_URL`; A đã ghi nhận ticket còn sau restart ở [worklog 27/11](../WORKLOG.md#2026-11-27). |
-| Chưa có bằng chứng production trong hồ sơ C | Nạp bộ seed mới, chạy lại golden/coverage và benchmark 3–5 ticket trên live. Bằng chứng local #80 không thay cho các bước này. |
+| Giới hạn chức năng còn mở | [Issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98): verifier có thể trả `unsupported` nhầm cho `query_metric` chứa tên kênh, dù classifier hiểu đúng. Chưa ghi nhận lỗi này đã được sửa / deploy; việc có bản live không đồng nghĩa mọi cách diễn đạt đều chạy đúng. |
+| Bằng chứng production còn thiếu trong hồ sơ C | Output toàn bộ golden suite / coverage production và benchmark 3–5 ticket UC03 trên cùng bản live được chốt. Seed đã nạp và test trend của A đã có xác nhận riêng; bằng chứng local #80 không thay cho các phép đo production còn lại. |
 
 Khi A xác nhận hoặc redeploy phiên bản mới hơn, cập nhật SHA cùng nguồn xác nhận,
-rồi kiểm tra seed/coverage và đo lại hiệu năng trên đúng bản đó. Không ghi rằng
-#79/#85/#86 hoặc PR chưa merge đã chạy live chỉ dựa vào trạng thái code trên GitHub.
+giữ ngày và phạm vi của các phép thử đã có, rồi lưu golden/coverage và đo lại hiệu năng
+trên đúng bản đó. Không coi trạng thái merge trên GitHub là bằng chứng deploy hoặc
+gộp kết quả AR11 trước Gate 1 với kiểm thử SQL/báo cáo trên production.
