@@ -302,6 +302,40 @@ async def test_clarification_errors():
     assert service.store[vague].ticket.status == "needs_clarification"
 
 
+async def test_view_exposes_clarifications_to_all_roles():
+    """Kiểm tra câu làm rõ (theo thứ tự) hiện cho Manager, Analyst đủ quyền và Analyst thiếu domain."""
+    service = _service(needs_clarification(), needs_clarification(), ready())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    assert service.view(service.get(ticket_id, MGR), MGR).clarifications == []
+
+    await service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 10/2026"), MGR)
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Chỉ kênh Facebook"), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    expected = ["Tháng 10/2026", "Chỉ kênh Facebook"]
+    for viewer in (MGR, ANA, ANA_MKT):
+        assert service.view(record, viewer).clarifications == expected
+    assert service.view(record, ANA_MKT).plan is None  # thiếu domain: vẫn không lộ plan
+
+
+async def test_fourth_clarification_conflicts_without_calling_planner():
+    """Kiểm tra lượt làm rõ thứ 4 → 409 đúng message, Planner không bị gọi, ticket giữ nguyên."""
+    service = _service(*(needs_clarification() for _ in range(1 + ticket_service.MAX_CLARIFICATIONS)))
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    for i in range(ticket_service.MAX_CLARIFICATIONS):
+        await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
+    planner_calls = len(service._planner.tickets)
+
+    with pytest.raises(TicketConflictError) as exc_info:
+        await service.clarify(ticket_id, ClarificationAnswer(choice="Lựa chọn thứ 4"), MGR)
+
+    assert exc_info.value.message == "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ"
+    assert len(service._planner.tickets) == planner_calls == 4  # create + 3 lượt, lượt 4 không gọi
+    record = service.store[ticket_id]
+    assert record.clarifications == ["Lựa chọn 0", "Lựa chọn 1", "Lựa chọn 2"]
+    assert record.ticket.status == "needs_clarification"
+
+
 async def test_planner_failure_stores_nothing():
     """Kiểm tra Planner lỗi kỹ thuật → exception lan ra (route trả 500/502), store vẫn rỗng."""
     service = _service(PlanBuildError("invalid_plan_filters"))
