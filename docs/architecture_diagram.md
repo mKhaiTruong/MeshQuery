@@ -425,3 +425,18 @@ flowchart LR
 Nhóm đã đưa MeshQuery AI lên Railway. Ngày 28/11, endpoint kiểm tra trả `status=ok` và `env=production`. [Live URL](https://web-production-242c229d.up.railway.app) · [Health check](https://web-production-242c229d.up.railway.app/api/health)
 
 Worklog ghi lần deploy ngày 27/11 dùng commit `9d5ecc4` và đã kiểm tra ticket còn sau khi redeploy. Commit đó đã có `exclude_channels` ở SQL và đối soát từ PR #40. Planner/Revise (PR #46) và hiển thị bộ lọc ở Gate 1 (PR #45) được merge vào `develop` sau commit này. A xác nhận commit đang chạy trước khi C kiểm thử luồng N5 và đo hiệu năng production. [Worklog 27/11](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/blob/c0bca69f8ac7584dedc58388dd180e31b1a4814e/WORKLOG.md#L174)
+
+---
+
+## 11. Patterns áp dụng (gợi ý mentor, #82)
+
+Đối chiếu trên `develop` tại commit `dcf6ed0` (05/12/2026).
+
+| Pattern | Áp dụng ở đâu | Bằng chứng / số đo |
+|---|---|---|
+| **Divide & Conquer** | LLM chỉ phân loại intent / metric / kênh / status. Code tự trích kỳ, top N, ngưỡng từ chính câu hỏi rồi ghi đè giá trị LLM trả: [`resolve_periods`, `resolve_trend_range`](../src/agents/planner.py), [`extract_ranking`, `extract_threshold`](../src/agents/capability_parameters.py), gom trong `_validate_analysis` (`planner.py`). | AR11 held-out (30 câu chưa dùng để chỉnh, 1 lượt): status 26/30, **0/6 câu ngoài phạm vi bị ra plan** (false acceptance). Báo cáo chi tiết ở PR #97 (chờ merge). |
+| **Branch → Resolve → Merge** | RAG 2 tầng chạy nhánh riêng, có timeout và fallback về prompt gốc: tài liệu nghiệp vụ [`retrieve_business_context`](../src/agents/agentic_rag/planner_context.py) (`RETRIEVAL_TIMEOUT_SECONDS = 0.5`, lỗi / quá hạn → không chèn context); few-shot `_system_prompt` trong [`planner.py`](../src/agents/planner.py) (`_RAG_EXAMPLES_TIMEOUT_SECONDS = 1.5`, quá hạn → prompt gốc, tìm kiếm chạy tiếp ở nền để cache). Không nhánh nào làm request lỗi. | Ablation AR02 held-out (26 câu × 5 lượt): status đúng **53.8% → 96.2%** khi bật cả hai tầng + #70. [`Planner RAG ablation`](../eval/results/planner_rag_ablation.md) |
+| **Enrichment, Not Replacement** | Revise Gate 1 dựng `baseline` từ plan hiện tại; LLM chỉ trả phần thay đổi, code kiểm giá trị phải nằm trong góp ý rồi ghi đè lên `baseline` (`_apply_changes`, `_merge_revision` trong [`plan_revision.py`](../src/agents/plan_revision.py)). Góp ý chỉ làm 1 việc đi `_FAST_PATHS` bằng code, không gọi LLM. PR #85, #86. | Hết lỗi 500 khi Revise 4 intent metric (trước #86: 0/4 intent metric Revise được, luôn 500 khi LLM ra plan). Held-out 3 (câu mới): **0/15 → 5/15** câu cần sửa ra đúng; đo lại sau merge **WRONG 0** (không ra plan sai mà không báo), ERR 0. Nguồn: mô tả PR #86. |
+| **Reflection Loop** | Đã có vòng critic: `run_classifier` (`planner.py`) retry khi JSON sai (`max_attempts=2`); Semantic Verifier `_verify_query_metric` (#79) đối chiếu metric `query_metric` với lượt phân loại độc lập. Đã thử thêm vòng sửa ở guard Revise (exp reflection `exp/revise-reflection` `906f5e1`, local, không push). | Exp reflection, 8 ca bị hỏi lại: cứu **0/8**. Bài học: guard Revise đọc góp ý bằng từ khóa, nên reflection chỉ sửa được lỗi mà code vốn tự sửa được. Hướng tiếp: Reflection cho verifier (#82 P2) + UI góp ý có cấu trúc (chip / trường) thay vì văn tự do. |
+
+**Giới hạn đã biết:** Semantic Verifier (#79) đang phủ quyết nhầm một số câu `query_metric` có tên kênh, trả "ngoài phạm vi" dù classifier đã đúng (issue #98; AR11_08 là một ca). Verifier cũng tăng khoảng 546 ms p50 và phần lớn token LLM ở nhóm câu đã đo (PR #79).
