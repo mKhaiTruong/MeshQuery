@@ -49,9 +49,20 @@ def test_repository_bundle_covers_registered_knowledge():
     assert {intent for doc in kb.documents if doc.category == "question_example" for intent in doc.related_intents} == (
         supported
     )
-    assert all(doc.approval_status == "pending_review" for doc in kb.documents)
-    assert kb.documents_for_indexing(role="analyst", allowed_domains=DOMAIN_REGISTRY) == ()
-    assert kb.documents_for_indexing(role="analyst", allowed_domains=DOMAIN_REGISTRY, include_pending=True) == kb.documents
+    for doc in kb.documents:
+        if doc.integration_status is None:
+            continue
+        runtime_statuses = {
+            CAPABILITY_REGISTRY[intent].availability(set(doc.domains))
+            for intent in doc.related_intents
+        }
+        expected_status = "domain_dependent" if len(runtime_statuses) > 1 else next(iter(runtime_statuses))
+        assert doc.integration_status == expected_status, doc.document_id
+    assert all(doc.approval_status == "approved" for doc in kb.documents)
+    assert kb.documents_for_indexing(role="analyst", allowed_domains=DOMAIN_REGISTRY) == kb.documents
+    assert kb.documents_for_indexing(role="manager", allowed_domains=DOMAIN_REGISTRY) == tuple(
+        doc for doc in kb.documents if doc.access_scope == "manager_analyst"
+    )
     ambiguous = {alias.text for doc in kb.documents for alias in doc.aliases if alias.ambiguous}
     assert {"ROAS", "doanh thu"} <= ambiguous
 

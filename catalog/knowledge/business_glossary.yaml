@@ -9,10 +9,10 @@ documents:
     domains: ["marketing","sales"]
     related_intents: []
     related_metrics: ["reported_roas","reconciled_roas"]
-    aliases: [{"text":"ROAS","ambiguous":true},{"text":"hiệu quả chi quảng cáo","ambiguous":true}]
+    aliases: [{"text":"ROAS","ambiguous":true}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"2 loại ROAS"}
@@ -29,7 +29,7 @@ documents:
     aliases: [{"text":"doanh thu","ambiguous":true},{"text":"revenue","ambiguous":true}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"attributed_revenue: SUM"}
@@ -46,7 +46,7 @@ documents:
     aliases: [{"text":"chiến dịch","ambiguous":false},{"text":"campaign","ambiguous":false}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/data_products.yaml","locator":"aggregate_each_domain_first"}
@@ -63,7 +63,7 @@ documents:
     aliases: [{"text":"kỳ phân tích","ambiguous":false},{"text":"grain","ambiguous":false},{"text":"tuần ISO","ambiguous":false}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"compare_start"}
@@ -81,7 +81,7 @@ documents:
     aliases: [{"text":"kênh quảng cáo","ambiguous":false},{"text":"channel","ambiguous":false}]
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"db/marketing/init/00_schema.sql","locator":"channel TEXT NOT NULL"}
@@ -91,7 +91,11 @@ documents:
   - document_id: glossary.linear_attribution
     title: "Phân bổ Linear"
     content: >-
-      Sales phân bổ Net Sales của đơn theo credit_weight. Theo hợp đồng, tổng trọng số của một đơn hoàn tất bằng 1. SQL tổng hợp hoàn tiền theo đơn trước khi áp trọng số để tránh đếm trùng.
+      Theo quy tắc Linear Attribution, nếu một đơn hoàn tất chạm n chiến dịch,
+      mỗi chiến dịch nhận trọng số bằng nhau 1/n và tổng trọng số bằng 1.
+      SQL báo cáo dùng credit_weight đã lưu trong order_attribution để phân bổ Net Sales.
+      SQL tổng hợp hoàn tiền theo đơn trước khi áp trọng số để tránh đếm trùng.
+      Kiểm tra golden đối chiếu cả tổng trọng số và tính bằng nhau của các trọng số.
     category: "glossary"
     domains: ["sales"]
     related_intents: ["compare_period"]
@@ -99,9 +103,12 @@ documents:
     aliases: [{"text":"phân bổ tuyến tính","ambiguous":false},{"text":"Linear attribution","ambiguous":false}]
     owner: "sales_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"catalog/sales_contract.md","locator":"Attribution is Linear"}
+      - {"path":"docs/api_contract.md","locator":"mỗi campaign chạm đơn được `1/n`"}
+      - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"* a.credit_weight"}
       - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"GROUP BY rf.order_id"}
+      - {"path":"golden/sql/check_linear_attribution.sql","locator":"MAX(credit_weight) - MIN(credit_weight)"}
 

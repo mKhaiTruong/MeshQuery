@@ -17,7 +17,7 @@ import json
 import threading
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
-from typing import Literal
+from typing import Literal, Protocol
 
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -94,23 +94,49 @@ class LLMBudgetExceededError(RuntimeError):
     """Báo đã hết lượt gọi LLM trong ngày; route map sang HTTP 429 `rate_limited`."""
 
 
+class LLMUsageStore(Protocol):
+    """Nơi lưu bền số lượt LLM theo ngày (vd Postgres) để nhiều instance / restart dùng chung 1 bộ đếm."""
+
+    def consume(self, day: date, cap: int) -> int:
+        """Trừ 1 lượt của `day` nếu chưa đủ `cap`, trả số lượt đã dùng sau khi trừ.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt của `day`; không trừ thêm.
+        """
+        ...
+
+    def used(self, day: date) -> int:
+        """Trả số lượt đã dùng của `day` (0 nếu chưa có)."""
+        ...
+
+
 class LLMDailyBudget:
     """Đếm số lần gọi LLM thật trong ngày cho toàn app và chặn khi vượt trần (LLM10).
 
-    Đếm in-memory: chỉ đúng khi chạy 1 instance, restart là về 0. Trần dùng chung mọi user
-    (auth đang mock) → 1 người spam có thể làm hết lượt của người khác.
+    Không có `store`: đếm in-memory, chỉ đúng khi chạy 1 instance, restart là về 0.
+    Có `store` (vd `PostgresLLMUsageStore`): đếm bền theo ngày, mọi instance dùng chung.
+    Trần dùng chung mọi user (auth đang mock) → 1 người spam có thể làm hết lượt của người khác.
 
     Args:
         cap: Trần số lần gọi / ngày; None thì đọc `LLM_DAILY_CAP` từ settings mỗi lần kiểm.
         today: Hàm trả ngày hiện tại, inject để test chuyển ngày.
+        store: Store bền cho bộ đếm; None thì đếm in-memory như cũ.
     """
 
-    def __init__(self, cap: int | None = None, *, today: Callable[[], date] = _vn_today) -> None:
+    def __init__(
+        self, cap: int | None = None, *, today: Callable[[], date] = _vn_today, store: LLMUsageStore | None = None
+    ) -> None:
         self._cap = cap
         self._today = today
+        self._store = store
         self._lock = threading.Lock()
         self._day = today()
         self._used = 0
+
+    def attach_store(self, store: LLMUsageStore | None) -> None:
+        """Gắn (hoặc gỡ khi `None`) store bền, dùng lúc khởi động app cho singleton `llm_budget`."""
+        with self._lock:
+            self._store = store
 
     @property
     def cap(self) -> int:
@@ -120,6 +146,9 @@ class LLMDailyBudget:
     @property
     def used(self) -> int:
         """Số lần đã gọi trong ngày hiện tại."""
+        store = self._store
+        if store is not None:
+            return store.used(self._today())
         with self._lock:
             self._roll_day()
             return self._used
@@ -135,6 +164,10 @@ class LLMDailyBudget:
         Raises:
             LLMBudgetExceededError: Đã dùng đủ `cap` lượt trong ngày; không trừ thêm.
         """
+        store = self._store
+        if store is not None:
+            store.consume(self._today(), self.cap)
+            return
         with self._lock:
             self._roll_day()
             if self._used >= self.cap:
@@ -142,7 +175,7 @@ class LLMDailyBudget:
             self._used += 1
 
     def reset(self) -> None:
-        """Đưa bộ đếm về 0 (dùng cho test)."""
+        """Đưa bộ đếm in-memory về 0 (dùng cho test); không xóa số trong store bền."""
         with self._lock:
             self._day, self._used = self._today(), 0
 

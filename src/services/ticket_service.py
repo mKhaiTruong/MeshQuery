@@ -30,6 +30,7 @@ from uuid import uuid4
 
 from langchain_core.runnables import Runnable
 
+from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
 from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import PlannerTicket, analyze_ticket
@@ -60,19 +61,32 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence
+from src.services.filter_report import validate_filter_summary
+from src.services.metric_evidence import (
+    MetricEvidenceError,
+    build_filter_table,
+    build_metric_evidence,
+    build_rank_table,
+    build_trend_table,
+    filter_threshold,
+)
 from src.services.metric_report import validate_metric_summary
+from src.services.rank_report import validate_rank_summary
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
-from src.services.report_grounding import validate_final_report_grounding
+from src.services.report_grounding import GroundingResult, validate_final_report_grounding
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
+from src.services.trend_report import validate_trend_summary
 
 logger = logging.getLogger("ai20k.tickets")
 
 PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
+# Số lượt /clarification tối đa mỗi ticket; lượt sau → 409, không gọi Planner (chặn vòng hỏi lại vô hạn — LLM10).
+MAX_CLARIFICATIONS = 3
+CLARIFICATION_LIMIT_MESSAGE = f"Đã làm rõ {MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ"
 
 
 # ---------------------------------------------------------------------------
@@ -126,6 +140,38 @@ REPORT_REVISE_SUGGESTIONS = [
     "Trình bày dạng bảng",
 ]
 
+# Mẫu feedback Gate 1 đã chạy được trên live (#76 mục 4); UI bấm chip = điền nguyên văn vào ô góp ý.
+PLAN_REVISE_EXAMPLES = [
+    "Chỉ lấy TikTok",
+    "Loại thêm Facebook",
+    "Không loại Facebook nữa",
+    "Đổi kỳ sang 2026-09",
+]
+UC03_REVISE_EXAMPLES = ["low_ratio = 0.8"]
+
+# Lời tóm tắt của các loại plan này phải đúng bản render tất định (`_ground_edited_summary`) → không sửa tay được.
+LOCKED_SUMMARY_OPS = frozenset({
+    OperationType.QUERY_METRIC,
+    OperationType.RANK_METRIC,
+    OperationType.FILTER_METRIC,
+    OperationType.TREND_ANALYSIS,
+})
+
+
+def _is_uc03(plan: QueryPlan) -> bool:
+    return any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
+
+
+def _plan_revise_suggestions(plan: QueryPlan, planner_suggestions: Sequence[str] | None) -> list[str]:
+    """Gộp chip của Planner (giữ trước) với mẫu feedback Gate 1, bỏ trùng.
+
+    Returns:
+        Danh sách chip theo thứ tự hiện, vd `["Dùng Reported ROAS.", "Chỉ lấy TikTok", ..., "low_ratio = 0.8"]`
+        (mẫu `low_ratio` chỉ khi plan UC03).
+    """
+    examples = [*PLAN_REVISE_EXAMPLES, *(UC03_REVISE_EXAMPLES if _is_uc03(plan) else [])]
+    return list(dict.fromkeys([*(planner_suggestions or []), *examples]))
+
 
 # ---------------------------------------------------------------------------
 # Phụ thuộc inject
@@ -145,10 +191,16 @@ class Viewer(Protocol):
     def domains(self) -> frozenset[str]: ...
 
 
+def _knowledge_scope(viewer: Viewer) -> RetrievalScope | None:
+    return RetrievalScope.from_permissions(viewer.role, getattr(viewer, "knowledge_domains", frozenset()))
+
+
 class Planner(Protocol):
     """Chạy Planner + build plan cho 1 ticket (test thay bằng planner giả trả `PlanBuildResult`)."""
 
-    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+    async def plan(
+        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
+    ) -> PlanBuildResult:
         """Phân tích câu hỏi rồi build `QueryPlan` (SQL mẫu đã bind) + `bindings`.
 
         Raises:
@@ -169,6 +221,35 @@ class Planner(Protocol):
         ...
 
 
+def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
+    """Kiểm `edited_summary` ở Gate 2 theo loại plan.
+
+    query / rank / filter metric, trend_analysis: lời phải đúng bản render tất định, dựng lại evidence từ
+    `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
+
+    Raises:
+        InvalidTicketRequestError: Không dựng lại được evidence từ draft (vd dữ liệu draft hỏng).
+    """
+    last_op = plan.operations[-1].op if plan.operations else None
+    results = draft.evidence.domain_results
+    try:
+        if last_op == OperationType.QUERY_METRIC:
+            return validate_metric_summary(edited, build_metric_evidence(plan, results))
+        if last_op == OperationType.RANK_METRIC:
+            args = plan.operations[-1].args
+            ranked = build_rank_table(plan, results)
+            return validate_rank_summary(edited, ranked, limit=args["limit"], direction=args["direction"])
+        if last_op == OperationType.FILTER_METRIC:
+            operator, threshold = filter_threshold(plan)
+            filtered = build_filter_table(plan, results)
+            return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
+        if last_op == OperationType.TREND_ANALYSIS:
+            return validate_trend_summary(edited, build_trend_table(plan, results))
+    except MetricEvidenceError as exc:
+        raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
+    return validate_final_report_grounding(edited, draft, plan=plan)
+
+
 class LlmPlanner:
     """Planner thật: `analyze_ticket` (B02, LLM classify) → `build_query_plan` (B03).
 
@@ -179,7 +260,8 @@ class LlmPlanner:
         max_rows_scanned: Ngưỡng `too_broad` cho mỗi query.
         summary_label: Chuỗi gắn trước `QueryPlan.summary`, vd nhãn MOCK khi dùng stub LLM.
         stub_revise: `True` khi `PLANNER_LLM=stub`: revise bỏ qua LLM, trả lại plan cũ với
-            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` → 502).
+            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` sẽ luôn ra
+            422 hỏi lại (output không bám góp ý)).
     """
 
     def __init__(
@@ -199,9 +281,11 @@ class LlmPlanner:
         self._summary_label = summary_label
         self._stub_revise = stub_revise
 
-    async def plan(self, ticket: PlannerTicket, *, revision: int = 1) -> PlanBuildResult:
+    async def plan(
+        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
+    ) -> PlanBuildResult:
         """Chạy LLM classify rồi build plan với `revision` cho trước."""
-        run = await analyze_ticket(ticket, llm=self._llm)
+        run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
         built = build_query_plan(
             run.analysis,
             validator=self._validator,
@@ -359,6 +443,15 @@ def _labels(domains: Iterable[Domain]) -> str:
     return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
 
 
+_GRAIN_ERROR_MESSAGE = "Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch."
+# Lý do lỗi dữ liệu của nhánh INT-02 (MetricEvidenceError trong metric_evidence.py) → lời nhắn đúng nguyên nhân.
+_METRIC_DATA_ERRORS = {
+    "duplicate_row": "Dữ liệu trả về có campaign bị lặp trong cùng kỳ. Analyst cần sửa kế hoạch.",
+    "period_mismatch": "Dữ liệu trả về có dòng không thuộc kỳ của kế hoạch. Analyst cần sửa kế hoạch.",
+    "negative_spend": "Dữ liệu trả về có chi phí quảng cáo âm. Analyst cần kiểm tra nguồn hoặc sửa kế hoạch.",
+}
+
+
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
@@ -410,12 +503,17 @@ class TicketService:
             khi `awaiting_report_review`.
         """
         published = record.published_report if record.ticket.status == "published" else None
+        # Câu làm rõ là chữ Manager gõ (không lộ SQL / số) → mọi role đều thấy, để Analyst hiểu vì sao plan lệch câu gốc.
+        clarifications = list(record.clarifications)
         full_access = viewer.role == "analyst" and (record.plan is None or not _denied_domains(viewer, record.plan))
         if not full_access:
-            return TicketView(ticket=record.ticket, published_report=published, error=record.error)
+            return TicketView(
+                ticket=record.ticket, published_report=published, error=record.error, clarifications=clarifications,
+            )
         draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
         return TicketView(
             ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
+            clarifications=clarifications,
         )
 
     def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
@@ -466,7 +564,8 @@ class TicketService:
             PlannerError | PlanBuildError: Lỗi kỹ thuật của Planner, ticket không được lưu.
         """
         built = await self._planner.plan(
-            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint)
+            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
+            knowledge_scope=_knowledge_scope(viewer),
         )
         now = self._now()
         ticket = Ticket(
@@ -494,19 +593,24 @@ class TicketService:
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
-            TicketConflictError: Ticket không ở `needs_clarification`.
+            TicketConflictError: Ticket không ở `needs_clarification`, hoặc đã đủ
+                `MAX_CLARIFICATIONS` lượt (không gọi Planner / LLM).
             InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
             if record.ticket.status != "needs_clarification" or record.error is None:
                 raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, không cần làm rõ")
+            # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
+            if len(record.clarifications) >= MAX_CLARIFICATIONS:
+                raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
             built = await self._planner.plan(
-                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
+                knowledge_scope=_knowledge_scope(viewer),
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
@@ -549,7 +653,7 @@ class TicketService:
             self._check_revision(decision.revision, plan.revision)
 
             if decision.action == "revise":
-                await self._revise(record, plan, decision.feedback or "")
+                await self._revise(record, plan, decision.feedback or "", with_examples=True)
                 self.store.save(record)
                 return record
             if decision.action == "reject":
@@ -584,7 +688,8 @@ class TicketService:
                 hoặc `report_revision`; draft không tạo lại được (evidence không đủ điều kiện).
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`,
-                hoặc `edited_summary` không khớp số liệu (query_metric: phải đúng lời render từ evidence).
+                hoặc `edited_summary` không khớp số liệu (query / rank / filter / trend: phải đúng lời render
+                từ evidence).
             RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
                 nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.
             ReportRegenerationError | PlannerError | PlanBuildError: Lỗi kỹ thuật khi revise; ticket không đổi.
@@ -614,14 +719,7 @@ class TicketService:
             if summary is None:
                 raise InvalidTicketRequestError("Báo cáo chưa có lời tóm tắt; hãy nhập edited_summary trước khi publish")
             if decision.edited_summary:
-                if plan.operations and plan.operations[-1].op == OperationType.QUERY_METRIC:
-                    try:
-                        metric_evidence = build_metric_evidence(plan, draft.evidence.domain_results)
-                    except MetricEvidenceError as exc:
-                        raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
-                    grounding = validate_metric_summary(decision.edited_summary, metric_evidence)
-                else:
-                    grounding = validate_final_report_grounding(decision.edited_summary, draft, plan=plan)
+                grounding = _ground_edited_summary(decision.edited_summary, draft, plan)
                 if not grounding.passed:
                     raise InvalidTicketRequestError(grounding.detail or "Lời tóm tắt đã sửa không khớp số liệu báo cáo")
             now = self._now()
@@ -632,6 +730,8 @@ class TicketService:
                 rows=evidence.rows,
                 comparisons=evidence.comparisons,
                 thresholds=evidence.thresholds,
+                metric_table=evidence.metric_table,
+                trend_table=evidence.trend_table,
                 sources=self._report_builder.sources(plan),
                 approved_by=viewer.user_id,
                 published_at=now,
@@ -670,11 +770,20 @@ class TicketService:
                 else "Kế hoạch không có query biến thể để xác nhận"
             )
 
-    async def _revise(self, record: TicketRecord, plan: QueryPlan, feedback: str) -> None:
+    async def _revise(
+        self, record: TicketRecord, plan: QueryPlan, feedback: str, *, with_examples: bool = False
+    ) -> None:
         """Gate 1 revise: plan `revision + 1` thay plan cũ, hoặc raise mà không đổi gì trên record.
 
         Feedback mơ hồ / ngoài phạm vi không được làm mất plan đang có → chỉ ghi record khi
         Planner trả `ready` / `too_broad`.
+
+        Args:
+            record: Ticket đang revise.
+            plan: Plan hiện tại.
+            feedback: Góp ý của Analyst.
+            with_examples: Thêm mẫu feedback vào `suggestions` của lỗi (chỉ Gate 1; Gate 2
+                `requires_replan` chưa kiểm mẫu trên live).
 
         Raises:
             PlanRevisionError: Planner trả `needs_clarification` / `unsupported`.
@@ -688,7 +797,10 @@ class TicketService:
             logger.info(
                 "plan revise refused id=%s revision=%s code=%s", record.ticket.ticket_id, plan.revision, built.error.code
             )
-            raise PlanRevisionError(built.error)
+            error = built.error
+            if with_examples:
+                error = error.model_copy(update={"suggestions": _plan_revise_suggestions(plan, error.suggestions)})
+            raise PlanRevisionError(error)
 
         self._apply_plan(record, built, self._now())  # ready / too_broad → awaiting_plan_approval
         record.plan_history.append(plan.model_copy(update={"status": QueryPlanStatus.SUPERSEDED}))
@@ -713,9 +825,12 @@ class TicketService:
             )
         except InvalidEvidenceError as exc:
             logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)
-            raise TicketConflictError(
-                "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
-            ) from None
+            last_op = plan.operations[-1].op if plan.operations else None
+            if last_op in LOCKED_SUMMARY_OPS:
+                message = "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
+            else:
+                message = "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
+            raise TicketConflictError(message) from None
 
         if result.status == "requires_replan":
             # Đang ở awaiting_report_review nên không bắt Analyst sang Gate 1 (sẽ 409): revise plan luôn.
@@ -772,15 +887,15 @@ class TicketService:
                 message=f"Không lấy được dữ liệu {_labels(failed_domains)}. Analyst có thể sửa hoặc từ chối kế hoạch.",
             )
         else:
+            reason = None
             try:
                 draft = self._report_builder.build(plan, results)
             except InvalidEvidenceError as exc:
+                reason = str(exc)
                 logger.warning("invalid report evidence ticket=%s reason=%s", record.ticket.ticket_id, exc)
             if draft is None or draft.evidence.checks.grain == "fail":
-                error = Error(
-                    code="grain_error",
-                    message="Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch.",
-                )
+                # Mã lỗi giữ `grain_error` (contract); chỉ lời nhắn đổi theo lý do của nhánh INT-02.
+                error = Error(code="grain_error", message=_METRIC_DATA_ERRORS.get(reason, _GRAIN_ERROR_MESSAGE))
                 draft = None
 
         status: TicketStatus = "awaiting_report_review" if draft is not None else "failed"

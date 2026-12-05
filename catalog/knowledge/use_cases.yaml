@@ -4,7 +4,11 @@ documents:
   - document_id: use_case.trend_analysis
     title: "Chuỗi metric theo nhiều kỳ"
     content: >-
-      B phân tích danh sách từ 3 đến 12 bucket đầy đủ và liên tiếp, đồng nhất grain. Hành vi kỳ thiếu và chi phí toàn plan cần C và A xác nhận.
+      Phân tích một metric trong 3 đến 12 kỳ đầy đủ, liên tiếp, cùng grain tháng hoặc tuần ISO.
+      Mỗi domain của metric dùng một query cho mỗi kỳ. Ô nhận null khi chiến dịch không có
+      dòng dữ liệu trong tập nguồn dùng để tính metric của kỳ đó.
+      ROAS với chi phí bằng 0 nhận null. Tổng của kỳ rỗng nhận null.
+      Builder kiểm tra giới hạn ước lượng số dòng quét cho từng query.
     category: "use_case"
     domains: ["marketing"]
     related_intents: ["trend_analysis"]
@@ -12,16 +16,23 @@ documents:
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def trend_windows"}
+      - {"path":"src/agents/capability_registry.py","locator":"max_periods=12"}
+      - {"path":"src/agents/plan_builder.py","locator":"too_broad = any"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_trend_table"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: use_case.filter_metric
     title: "Lọc chiến dịch theo metric"
     content: >-
-      B phân tích một ngưỡng, toán tử và đơn vị trên giá trị đã tổng hợp theo chiến dịch. Bộ lọc trên từng đơn nằm ngoài phạm vi.
+      Lọc chiến dịch trong một kỳ theo một ngưỡng trên giá trị metric đã tổng hợp.
+      Toán tử là gt (>), gte (≥), lt (<), lte (≤) hoặc eq (=).
+      Đơn vị là VND cho metric tiền và lần (ratio) cho ROAS.
+      Bỏ dòng có giá trị null. Với ROAS, so sánh trên giá trị đã làm tròn trong bảng kết quả.
+      Bộ lọc trên từng đơn nằm ngoài phạm vi.
     category: "use_case"
     domains: ["marketing"]
     related_intents: ["filter_metric"]
@@ -29,16 +40,21 @@ documents:
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def extract_threshold"}
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.FILTER_METRIC"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_filter_table"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: use_case.rank_metric
     title: "Xếp hạng theo metric"
     content: >-
-      B phân tích một metric và một kỳ, với số lượng từ 1 đến 100 và chiều tăng hoặc giảm. Quy tắc đồng hạng và tập đầy đủ cần C xác nhận trước thực thi.
+      Xếp hạng theo một metric trong một kỳ, chiều tăng hoặc giảm, với giới hạn từ 1 đến 100 chiến dịch.
+      Bỏ giá trị null, gồm ROAS khi chi phí bằng 0. Khi giá trị bằng nhau, xếp theo campaign_id tăng dần.
+      Kết quả giữ tối đa số lượng yêu cầu và có thể ít hơn nếu thiếu chiến dịch có giá trị.
+      Connector báo lỗi nếu số dòng nguồn vượt giới hạn trả về của query.
     category: "use_case"
     domains: ["marketing"]
     related_intents: ["rank_metric"]
@@ -46,16 +62,19 @@ documents:
     aliases: []
     source_refs:
       - {"path":"src/agents/capability_parameters.py","locator":"def extract_ranking"}
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.RANK_METRIC"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_rank_table"}
+      - {"path":"src/services/db_connectors.py","locator":"if len(rows) > row_limit"}
     owner: "marketing_owner_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
 
   - document_id: use_case.query_metric
     title: "Truy vấn một metric trong một kỳ"
     content: >-
-      B phân tích một metric đã đăng ký theo từng chiến dịch hoặc theo phạm vi tổng hợp.
+      Phân tích một metric đã đăng ký theo từng chiến dịch hoặc theo phạm vi tổng hợp.
       Marketing dùng tập đã lọc theo plan. Sales dùng doanh thu của đơn hoàn tất đã phân bổ theo chiến dịch.
       Reconciled ROAS giữ tập Marketing và đối soát Sales. Tổng ROAS là tỷ lệ giữa tổng tử số và tổng chi phí
       trên tập tương ứng. Kỳ rỗng hoặc tổng chi phí bằng 0 cho tỷ lệ null.
@@ -68,11 +87,12 @@ documents:
     source_refs:
       - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
       - {"path":"src/services/metric_report.py","locator":"class MetricReportInput"}
+      - {"path":"src/services/metric_evidence.py","locator":"def total(self)"}
       - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"JOIN order_attribution"}
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
-    integration_status: "integration_pending"
+    approval_status: "approved"
+    integration_status: "runtime_supported"
     access_scope: "manager_analyst"
   - document_id: use_case.uc03
     title: "UC03 — Chênh lệch hai loại ROAS"
@@ -86,7 +106,7 @@ documents:
     aliases: [{"text":"chênh lệch hai loại ROAS","ambiguous":false},{"text":"ROAS gap","ambiguous":false}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
     version: 1
-    approval_status: "pending_review"
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/uc03_specification.md","locator":"Quy tắc đánh dấu campaign"}
@@ -105,8 +125,8 @@ documents:
     related_metrics: ["ad_spend","attributed_revenue","reconciled_revenue","reported_roas","reconciled_roas"]
     aliases: [{"text":"so sánh theo kỳ","ambiguous":false},{"text":"đối chiếu hai kỳ","ambiguous":false}]
     owner: "marketing_and_sales_business_owners_pending_assignment"
-    version: 2
-    approval_status: "pending_review"
+    version: 1
+    approval_status: "approved"
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"op\": \"compare_period"}

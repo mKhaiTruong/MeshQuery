@@ -19,6 +19,7 @@ from src.main import app
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.llm import STUB_PLANNER_LABEL, stub_planner_llm
 from src.services.report_builder import METRIC_DEFINITIONS
+from src.services.ticket_service import PLAN_REVISE_EXAMPLES
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
 ANALYST = {"X-Role": "analyst", "X-User": "ana_all"}
@@ -346,11 +347,28 @@ def test_gate1_revise_refused_returns_422_error_and_keeps_plan(api, connector, r
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == code and body["message"]
-    assert bool(body.get("suggestions")) == (code == "needs_clarification")  # UI hiện chip gợi ý
+    # Cả 2 code đều có chip: mẫu feedback Gate 1 (UC03 thêm low_ratio), UI bấm chip = điền vào ô góp ý.
+    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
 
     view = api.get(_url(ticket_id), headers=ANALYST).json()
     assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
     assert _approve_gate1(api, ticket_id)["ticket"]["status"] == "awaiting_report_review"
+
+
+def test_gate1_revise_invalid_llm_output_returns_422_not_502(api, connector):
+    """Kiểm tra LLM revise luôn trả kênh không bám góp ý (sai sau retry) → 422 needs_clarification kèm chip, không 502."""
+    ungrounded = {"status": "ready", "changes": {"channels": ["Facebook"]}}  # góp ý chỉ nói tiktok
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _revision_llm(ungrounded)
+    ticket_id = _create(api)
+
+    resp = api.post(_url(ticket_id, "/plan/decision"), json=REVISE, headers=ANALYST)
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == "needs_clarification"
+    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
+
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
 
 
 def test_clarification_over_http(api):
@@ -367,6 +385,7 @@ def test_clarification_over_http(api):
     ok = api.post(_url(vague, "/clarification"), json={"choice": suggestions[0]}, headers=MANAGER)
     assert ok.status_code == 200
     assert ok.json()["plan"] is None  # response của Manager
+    assert ok.json()["clarifications"] == [suggestions[0]]  # Manager thấy câu mình đã trả lời
 
     free_text = "Tôi muốn xem tháng 10/2026"  # Manager tự gõ, không khớp chip nào
     assert free_text not in suggestions

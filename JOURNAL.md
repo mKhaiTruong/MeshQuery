@@ -39,3 +39,48 @@
 - Number Check (PR #41) đã vào `develop`. Kiểm tra trạng thái trên bản deploy dùng để nghiệm thu.
 - Production đã có trên Railway và health check ngày 28/11 báo OK. A xác nhận commit đang chạy để C đo thêm 3–5 lượt UC03 cùng workload và so sánh với local. [Live URL](https://web-production-242c229d.up.railway.app)
 - A/B/D xác nhận phần kiến trúc và tiến độ thuộc phạm vi của mình; hoàn thiện hồ sơ Gate 3 chung.
+
+## Tuần 30/11–6/12/2026
+
+### Mục tiêu
+
+- Tăng độ chính xác của Planner trên câu diễn đạt lại và câu dùng thuật ngữ nghiệp vụ bằng RAG.
+- Đo riêng từng tầng RAG trên AR02 held-out trước khi bật trên live.
+
+### Đã xác minh đến 02/12
+
+| Ngày | Công việc / quyết định | Bằng chứng |
+|---|---|---|
+| 30/11 | PR #67 (D) đã vào `develop`: UI hiển thị bảng metric / trend của báo cáo INT-02 và so sánh kỳ đơn domain. | Merge `792aea9` |
+| 30/11 | PR #62–#66 đã vào `develop`: 4 intent metric INT-02 (`query_metric`, `rank_metric`, `filter_metric`, `trend_analysis`) chạy end to end, bảng tính bằng code, summary render tất định. | Merge `a072a9a`, `b682746`, `c83719e`, `8624cbf`, `a402208` |
+| 30/11 | PR #61 đã vào `develop`: trần `LLM_DAILY_CAP` lưu bền ở bảng Postgres `llm_daily_usage` khi có `TICKET_DB_URL`. | Merge `2e72a5f` |
+| 30/11 | PR #68 đã vào `develop`: few-shot cho 4 intent INT-02 và regex toán tử ngưỡng tiếng Việt. | Merge `30e6144` |
+| 01/12 | PR #69 đã vào `develop`: sửa lọc kênh trong Planner (đưa trường kênh về đúng chỗ, điền phạm vi kênh bị bỏ sót), hết 502. | Merge `8dd8c8d` |
+| 02/12 | PR #70 đã vào `develop`: Planner tự điền domain còn thiếu theo registry trước khi validate (hết lỗi `missing_metric_domains` khi model chỉ trả `["sales"]` cho `reconciled_roas`). | Merge `009df3d` |
+| 02/12 | PR #71 đã vào `develop`: Planner không còn đọc "trừ" trong phép tính hoặc phần chữ phía sau như mệnh đề loại kênh. | Merge `e2a9e5c` |
+| 02/12 | PR #72 (B) đã vào `develop`: RAG tài liệu nghiệp vụ sau cờ `PLANNER_RAG_ENABLED`; quyền đọc tài liệu tách khỏi quyền truy vấn DB. | Merge `20697fd`, [`Architecture` mục 2](docs/architecture_diagram.md) |
+| 02/12 | PR #73 đã vào `develop`: RAG few-shot (top-4 ví dụ) sau cờ `PLANNER_RAG_EXAMPLES`, độc lập với cờ của #72, mặc định tắt. | Merge `5c6964a` |
+| 02/12 | Key OpenAI cũ bị provider từ chối (`401` ở mọi lượt gọi). Đã thay key trên Railway và `.env`, chạy lại eval không còn `401`. | Lần đo C1 đầu tiên: 130/130 lỗi kỹ thuật |
+| 02/12 | Đo 5 cấu hình trên AR02 held-out (26 câu × 5 lượt, cùng buổi, status cuối sau Builder): không RAG 53.8% · chỉ tài liệu 74.6% · chỉ few-shot 68.5% · cả hai 85.4% · cả hai + #70 96.2%. | [`Planner RAG ablation`](eval/results/planner_rag_ablation.md) |
+| 02/12 | Bật cả hai cờ RAG trên live. | Railway backend deploy `0ff9f6cd` 02/12 12:20, `railway variables` xác nhận 2 cờ = 1 |
+
+### Khó khăn và quyết định
+
+| Vấn đề | Cách xử lý / giới hạn còn lại |
+|---|---|
+| Cần đo riêng từng tầng RAG và đo cả hai cùng bật | Để 2 cờ độc lập thay vì 1 cờ chung; few-shot không sửa file của B (`planner_context.py`, `catalog/knowledge/`). |
+| Bật cả hai tầng làm AR02_08, AR02_21 lỗi domain | Nguyên nhân ở tầng few-shot, không phải lệch format prompt. #70 điền domain bằng code nên sửa tất định, không cần chỉnh kho ví dụ. |
+| Runner eval cũ lỗi event loop ở câu chạy đầu mỗi lượt (AR02_06) | Sửa runner chạy cả 5 lượt trong một event loop; báo cáo thêm cột 25 câu bỏ AR02_06 để so công bằng. |
+| AR02_48 vẫn sai ở mọi cấu hình RAG | Nghi nhãn `unsupported` lỗi thời vì `rank_metric` đã có; chờ B xác nhận. |
+
+### Bài học
+
+- Đo từng tầng riêng giúp thấy hai tầng sửa hai nhóm câu khác nhau, và có câu chỉ đúng khi bật cả hai.
+- Lỗi do LLM (domain thiếu) nên chặn bằng code tất định thay vì thêm ví dụ vào prompt.
+- Kiểm tra số lỗi kỹ thuật trước khi đọc accuracy: lần đo đầu toàn `401` cho ra 0% vô nghĩa.
+
+### Việc tiếp theo
+
+- B xác nhận nhãn AR02_48.
+- Mở rộng bộ held-out mới chưa dùng để chọn cấu hình (kho few-shot đã được chỉnh có tham chiếu held-out).
+- Đo thêm độ chính xác tham số và kết quả end-to-end với RAG bật trên live.

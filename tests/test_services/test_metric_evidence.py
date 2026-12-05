@@ -4,8 +4,8 @@ import pytest
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.schemas import DomainResult, QueryPlan
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence
-from src.services.metric_report import render_metric_summary, validate_metric_summary
+from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_metric_table
+from src.services.metric_report import format_value, render_metric_summary, validate_metric_summary
 
 MKT_COLUMNS = ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"]
 SALES_COLUMNS = ["period", "campaign_id", "reconciled_revenue"]
@@ -101,7 +101,7 @@ def test_empty_period_has_zero_campaigns_and_no_total(scope):
 def test_rendered_summary_validates_against_evidence():
     evidence = build_metric_evidence(make_plan("ad_spend"), [marketing_result(MKT_ROWS)])
     text = render_metric_summary(evidence)
-    assert "300.10 VND" in text
+    assert "300,1 VND" in text
     assert validate_metric_summary(text, evidence).passed
 
 
@@ -191,3 +191,119 @@ def test_invalid_inputs_raise(plan, results, message):
 def test_rows_rejected_like_reconciliation_engine(rows, message):
     with pytest.raises(MetricEvidenceError, match=message):
         build_metric_evidence(make_plan("reported_roas"), [marketing_result(rows)])
+
+
+# ----- MetricTable: 1 dòng / campaign, cùng luật với phần tính tổng -----
+
+
+def _table(table):
+    return [(row.campaign_id, row.campaign_name, row.channel, row.value) for row in table.rows]
+
+
+@pytest.mark.parametrize("scope", ["total", "campaign"])
+def test_table_lists_raw_metric_per_campaign_whatever_the_scope(scope):
+    plan, results = make_plan("ad_spend", scope), [marketing_result(MKT_ROWS)]
+    table = build_metric_table(plan, results)
+    assert (table.metric, table.period, table.unit) == ("ad_spend", "2026-10", "VND")
+    assert _table(table) == [
+        ("fb_1024", "FB Q4 Retarget", "facebook", Decimal("100.10")),
+        ("gg_2031", "GG Search", "google", Decimal("200")),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("metric", "results"),
+    [
+        ("ad_spend", [marketing_result(MKT_ROWS)]),
+        ("attributed_revenue", [marketing_result(MKT_ROWS)]),
+        ("reconciled_revenue", [sales_result(SALES_ROWS)]),
+    ],
+)
+def test_table_sum_equals_total_for_raw_metrics(metric, results):
+    """Kiểm tra Σ value của bảng = total_value: bảng và lời tóm tắt đọc cùng 1 tập dòng, cùng Decimal."""
+    plan = make_plan(metric)
+    table = build_metric_table(plan, results)
+    assert sum(row.value for row in table.rows) == build_metric_evidence(plan, results).total_value
+
+
+def test_table_reported_roas_is_per_campaign_and_rounded():
+    table = build_metric_table(make_plan("reported_roas"), [marketing_result(MKT_ROWS)])
+    assert table.unit == "ratio"
+    # 450 / 100.10 = 4.4955 → 4.50; 620.5 / 200 = 3.1025 → 3.10
+    assert [(row.campaign_id, row.value) for row in table.rows] == [("fb_1024", Decimal("4.50")), ("gg_2031", Decimal("3.10"))]
+
+
+def test_table_reconciled_roas_left_joins_sales_per_campaign():
+    table = build_metric_table(make_plan("reconciled_roas"), [marketing_result(MKT_ROWS), sales_result(SALES_ROWS)])
+    # fb_1024: 400.25 / 100.10 → 4.00; gg_2031 không có dòng Sales → 0 / 200 = 0.00; tt_3007 chỉ có ở Sales → bỏ.
+    assert _table(table) == [
+        ("fb_1024", "FB Q4 Retarget", "facebook", Decimal("4.00")),
+        ("gg_2031", "GG Search", "google", Decimal("0.00")),
+    ]
+
+
+def test_table_sales_only_metric_has_no_marketing_labels():
+    table = build_metric_table(make_plan("reconciled_revenue"), [sales_result(SALES_ROWS)])
+    assert _table(table) == [("fb_1024", None, None, Decimal("400.25")), ("tt_3007", None, None, Decimal("100"))]
+
+
+def test_table_roas_with_zero_spend_has_no_value():
+    rows = [["2026-10", "fb_1", "x", "fb", "0", 450], ["2026-10", "gg_1", "y", "google", 8, 1]]
+    table = build_metric_table(make_plan("reported_roas"), [marketing_result(rows)])
+    assert [(row.campaign_id, row.value) for row in table.rows] == [("fb_1", None), ("gg_1", Decimal("0.13"))]
+
+
+def test_table_empty_period_has_no_rows():
+    assert build_metric_table(make_plan("ad_spend"), [marketing_result([])]).rows == []
+
+
+def test_table_json_keeps_decimal_as_string():
+    """Kiểm tra JSON trả FE giữ Decimal dạng chuỗi (không mất chữ số như float), value null khi spend = 0."""
+    rows = [["2026-10", "fb_1", "x", "fb", "100.10", 450], ["2026-10", "gg_1", "y", "google", 0, 1]]
+    data = build_metric_table(make_plan("reported_roas"), [marketing_result(rows)]).model_dump(mode="json")
+    assert data["rows"] == [
+        {"campaign_id": "fb_1", "campaign_name": "x", "channel": "fb", "value": "4.50"},
+        {"campaign_id": "gg_1", "campaign_name": "y", "channel": "google", "value": None},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([["2026-09", "fb_1", "x", "fb", 100, 200]], "period_mismatch"),
+        ([["2026-10", "fb_1", "x", "fb", -100, 200]], "negative_spend"),
+    ],
+)
+def test_table_rejects_same_rows_as_evidence(rows, message):
+    with pytest.raises(MetricEvidenceError, match=message):
+        build_metric_table(make_plan("ad_spend"), [marketing_result(rows)])
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [
+        ("400000000.00", "VND", "400.000.000"),  # tiền: nhóm nghìn bằng ".", bỏ ",00"
+        ("1000", "VND", "1.000"),
+        ("999", "VND", "999"),
+        ("0.00", "VND", "0"),
+        ("1234.50", "VND", "1.234,5"),  # phần lẻ dùng ",", bỏ số 0 cuối
+        ("-1500000", "VND", "-1.500.000"),
+        ("2.50", "lần", "2.50"),  # ROAS / tỷ lệ giữ nguyên format cũ
+        ("1234.5", "lần", "1234.5"),
+    ],
+)
+def test_format_value_groups_only_vnd_amounts(value, unit, expected):
+    assert format_value(Decimal(value), unit) == expected
+
+
+def test_large_vnd_total_renders_grouped_and_still_validates():
+    # Tổng tiền lớn hiển thị "400.000.000 VND"; validator Gate 2 chấp nhận đúng bản đó, chặn format cũ.
+    rows = [["2026-10", "fb_1", "Facebook A", "facebook", "250000000.00", "0"],
+            ["2026-10", "gg_1", "Google B", "google", "150000000.00", "0"]]
+    evidence = build_metric_evidence(make_plan("ad_spend"), [marketing_result(rows)])
+
+    text = render_metric_summary(evidence)
+
+    assert text.endswith("Giá trị tổng hợp là 400.000.000 VND.")
+    assert validate_metric_summary(text, evidence).passed
+    assert not validate_metric_summary(text.replace("400.000.000", "400000000.00"), evidence).passed

@@ -132,10 +132,11 @@ class MockUser:
     user_id: str
     role: Role
     domains: frozenset[str]
+    knowledge_domains: frozenset[str] = frozenset()
 
 
 MOCK_USERS: dict[str, MockUser] = {
-    "mgr_01": MockUser("mgr_01", "manager", frozenset()),
+    "mgr_01": MockUser("mgr_01", "manager", frozenset(), knowledge_domains=frozenset({"marketing", "sales"})),
     "ana_all": MockUser("ana_all", "analyst", frozenset({"marketing", "sales"})),
     "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
 }

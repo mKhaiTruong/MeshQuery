@@ -97,11 +97,11 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`) |
-| `422` | Body sai schema (Pydantic); `ClarificationAnswer.choice` không thuộc `error.suggestions`; `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported}`, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi); `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
+| `422` | Body sai schema (Pydantic); `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
-| `502` | LLM của Planner lỗi ở `POST /tickets`, `/clarification`, `revise` 2 cổng; LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi) |
+| `502` | LLM của Planner lỗi kết nối / HTTP / cấu hình ở `POST /tickets`, `/clarification`, `revise` 2 cổng (`POST /tickets`, `/clarification` còn gồm output JSON sai sau retry); LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi). Output Planner sai sau retry khi `revise` (giá trị không bám `feedback`, field lạ...) **không** ra `502` mà ra `422 needs_clarification` (dòng `422` ở trên) |
 
 ### Body lỗi tầng API
 
@@ -114,13 +114,13 @@ Manager ──POST /tickets──▶ Ticket
 | `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
 | `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
 | `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |
-| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision` |
-| `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (`choice`, `confirmed_variants`, `edited_summary` ở bảng trên) |
-| `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (`suggestions` chỉ có khi `needs_clarification` → UI hiện chip). Không tạo revision, ticket không ghi `error`. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
+| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision`; `/clarification` lượt thứ 4 (tối đa 3 lượt mỗi ticket): message "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", **không gọi LLM** |
+| `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (câu làm rõ ghép vượt 2000 ký tự, `confirmed_variants`, `edited_summary` ở bảng trên) |
+| `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (có `suggestions` → UI hiện chip, bấm chip = điền nguyên văn vào ô góp ý). Không tạo revision, ticket không ghi `error`. Gate 1 (cả `needs_clarification` lẫn `unsupported`): `suggestions` = chip của Planner (nếu có, giữ trước) + mẫu feedback đã chạy được (`PLAN_REVISE_EXAMPLES` ở `ticket_service.py`): `Chỉ lấy TikTok` · `Loại thêm Facebook` · `Không loại Facebook nữa` · `Đổi kỳ sang 2026-09`, plan UC03 thêm `low_ratio = 0.8`; bỏ trùng. Gate 2 `requires_replan` mà Planner không hiểu: chỉ chip của Planner, không thêm mẫu. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
 | `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM); `question` / `feedback` / `choice` chứa ký tự ẩn / điều khiển (Unicode `Cf` / `Cc` trừ tab, xuống dòng — vd zero-width `U+200B`, bidi `U+202E`), message nêu mã `U+XXXX` (chống giấu chỉ thị — LLM01; không gọi LLM) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
-| `502` | `planner_error` | LLM của Planner lỗi; lý do kỹ thuật chỉ ghi log |
+| `502` | `planner_error` | LLM của Planner lỗi kết nối / HTTP / cấu hình (`provider_*`); `POST /tickets`, `/clarification` thêm output JSON sai sau retry. `revise` 2 cổng: output sai sau retry → `422 needs_clarification` + chip (dòng `422` ở trên), lý do (`validation_errors`) chỉ ghi log. Lý do kỹ thuật chỉ ghi log |
 | `502` | `report_regeneration_error` | Gate 2 `revise`: LLM phân loại feedback lỗi / trả JSON sai; draft không đổi |
 
 > **Thứ tự kiểm** ở `/plan` + 2 decision: `404` → `409` (chưa có plan) → `403` RBAC → `409` (sai trạng thái / `revision`) → `422`.
@@ -179,9 +179,10 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `choice` | `string` (1–2000) | ✅ | Phải là 1 phần tử của `error.suggestions` lần trước, sai → `422` |
+| `choice` | `string` (1–2000) | ✅ | Chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc danh sách gợi ý |
 
-> Planner ghép `question` gốc + `choice` rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+> Planner ghép `question` gốc + các `choice` trước đó + `choice` mới rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+> Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
 
 ### `PlanDecision` (Gate 1)
 
@@ -217,8 +218,9 @@ Manager ──POST /tickets──▶ Ticket
 | `draft_report` | `DraftReport \| null` | optional | **Chỉ analyst**, khi `awaiting_report_review` |
 | `published_report` | `PublishedReport \| null` | optional | Khi `published` |
 | `error` | `Error \| null` | optional | |
+| `clarifications` | `string[]` | ✅ (mặc định `[]`) | Các `choice` Manager đã gửi ở `/clarification`, theo thứ tự. **Mọi role** đều nhận (kể cả Analyst thiếu domain): Analyst ở Gate 1 thấy vì sao plan lệch câu gốc |
 
-> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
+> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error`, `clarifications` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
 > Ở `GET /tickets`, `manager` chỉ nhận ticket có `created_by = X-User` (lọc ở server, không phải UI); ticket người khác không có trong danh sách.
 > `analyst` không được cấp đủ domain của plan (mục 1 #15): `GET /tickets`, `GET /tickets/{id}` vẫn trả `ticket` (để thấy hàng đợi) nhưng `plan` = `draft_report` = `null` — không lộ SQL / số liệu qua đường này.
 
@@ -250,10 +252,15 @@ Manager ──POST /tickets──▶ Ticket
 | `summary` | `string` | ✅ | B (template) | Tóm tắt plan bằng lời, hiện đầu màn Gate 1 |
 | `queries` | `PreparedQuery[]` | ✅ | B | 1 phần tử / domain × kỳ (thường 1 kỳ; có `compare_period` → 2 kỳ) |
 
-**`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period", "args": {…} }`
+**`Operation`**: `{ "op": "aggregate" | "join" | "ratio" | "flag_roas_gap" | "compare_period" | "query_metric" | "rank_metric" | "filter_metric" | "trend_analysis", "args": {…} }`
 - vd `{"op": "join", "args": {"on": ["period", "campaign_id"], "how": "left"}}` (left từ Marketing, mục 1 #16) · `{"op": "ratio", "args": {"name": "reconciled_roas", "num": "reconciled_revenue", "den": "ad_spend"}}`
 - `{"op": "flag_roas_gap", "args": {}}` → **code** đánh cờ theo quy tắc cố định ở mục 1 #18, chỉ đọc `params.low_ratio`; sinh `reported_high`, `reconciled_low`, `flagged` trên từng `EvidenceRow` + `EvidenceBundle.thresholds`
 - `{"op": "compare_period", "args": {"base": "2026-09", "target": "2026-10", "metrics": ["reconciled_roas"]}}` → **code xử lý**: Planner bind mẫu cho từng kỳ (mỗi kỳ 1 `PreparedQuery`, `kind = template`), executor chạy riêng, aggregator so sánh → `EvidenceBundle.comparisons`. **Không** tạo biến thể
+- `{"op": "query_metric", "args": {"metric": "ad_spend", "scope": "total" | "campaign"}}` → **code** tính tổng (`build_metric_evidence`) + bảng theo campaign (`EvidenceBundle.metric_table`); `summary_text` render tất định, Gate 2 chỉ nhận `edited_summary` đúng bản render
+- `{"op": "rank_metric", "args": {"metric": "ad_spend", "limit": 1–100, "direction": "desc" | "asc"}}` → **code** (`build_rank_table`): lấy `metric_table`, bỏ dòng `value = null`, sắp theo `value` theo `direction` (bằng nhau thì `campaign_id` tăng dần), cắt `limit` dòng → `EvidenceBundle.metric_table` theo **thứ tự hạng**; `summary_text` render tất định (`src/services/rank_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render
+- `{"op": "filter_metric", "args": {"metric": "ad_spend", "operator": "gt" | "gte" | "lt" | "lte" | "eq", "value": "20000000", "unit": "VND" | "ratio"}}` → **code** (`build_filter_table`): lấy `metric_table`, bỏ dòng `value = null`, giữ dòng có `value <operator> value` (ROAS so trên giá trị **đã làm tròn** 2 chữ số, đúng số hiện trong bảng và lời tóm tắt), sắp `value` giảm dần (bằng nhau thì `campaign_id` tăng dần) → `EvidenceBundle.metric_table`; `summary_text` render tất định (`src/services/filter_report.py`), Gate 2 chỉ nhận `edited_summary` đúng bản render. `value` là **chuỗi Decimal** (không mũ) để không mất chữ số; `unit` phải khớp metric (`ratio` cho ROAS, `VND` cho metric tiền)
+- `{"op": "trend_analysis", "args": {"metric": "ad_spend", "periods": ["2026-08", "2026-09", "2026-10"]}}` → **code** (`build_trend_table`): plan có 1 query / domain / kỳ (3–12 kỳ liên tiếp, `periods` tăng dần, khớp `query.period`); **mỗi kỳ tính riêng bằng đúng luật của `metric_table`** (join `period × campaign_id`, Marketing thiếu dòng Sales → doanh thu đối soát 0, ROAS làm tròn theo campaign) → `EvidenceBundle.trend_table`; `summary_text` render tất định (`src/services/trend_report.py`) chỉ liệt kê số theo thứ tự kỳ, **không** nhận xét tăng / giảm; Gate 2 chỉ nhận `edited_summary` đúng bản render
+- **Format số trong `summary_text` của 4 intent INT-02** (✅ B chốt 02/12): tiền VND dùng `.` ngăn nghìn, `,` thập phân, bỏ số 0 thừa, vd `400.000.000 VND`, `1.234,5 VND` (áp cho cả ngưỡng của `filter_metric`); ROAS / tỷ lệ (`lần`) giữ nguyên, vd `2.50 lần`. Chỉ đổi lời tóm tắt: `value` / `values` / `totals` trong JSON `MetricTable` / `TrendTable` vẫn là **chuỗi Decimal**, không đổi. Gate 2 vẫn chỉ nhận `edited_summary` đúng bản render (`src/services/metric_report.py` → `format_value`)
 
 **`PlanParams`**
 
@@ -306,6 +313,8 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B (DuckDB aggregator, **code**) | Sau `join` + `ratio`; `[]` khi `grain_error`. Có `compare_period` → gồm dòng của **cả 2 kỳ** |
 | `comparisons` | `Comparison[]` | optional | B (**code**, không phải LLM) | Chỉ khi plan có `compare_period` |
 | `thresholds` | `{<period>: {reported_roas_median: number, low_ratio: number, campaigns_with_spend: int}}` | optional | B (**code**) | Chỉ khi plan có `flag_roas_gap`; để Analyst kiểm vì sao campaign bị / không bị đánh cờ |
+| `metric_table` | `MetricTable \| null` | optional | A (**code**, `build_metric_table` / `build_rank_table`) | Khi plan `query_metric` (mọi campaign, theo `campaign_id`) hoặc `rank_metric` (top `limit`, theo hạng) hoặc `filter_metric` (dòng thỏa ngưỡng, `value` giảm dần); `null` / thiếu key với plan khác và ticket cũ |
+| `trend_table` | `TrendTable \| null` | optional | A (**code**, `build_trend_table`) | Chỉ khi plan `trend_analysis`; `null` / thiếu key với plan khác và ticket cũ |
 | `checks` | `{grain: "pass" \| "fail", number: "pass" \| "fail" \| "skipped"}` | ✅ | C + B | `number` = số trong lời diễn giải khớp `rows` |
 
 **`EvidenceRow`**: `{ "period": "2026-10", "campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "ad_spend": 100000000, "attributed_revenue": 650000000, "reconciled_revenue": 260000000, "reported_roas": 6.5, "reconciled_roas": 2.6, "reported_high": true, "reconciled_low": true, "flagged": true, "currency": "VND" }`
@@ -320,6 +329,22 @@ Manager ──POST /tickets──▶ Ticket
 **`Comparison`**: `{ "campaign_id": "fb_1024", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 4.0, "target_value": 4.5, "diff": 0.5 }`
 - `diff = target_value − base_value`, tính bằng **code**; `summary_text` chỉ diễn giải lại, số phải khớp (Number check)
 - Campaign không có dòng ở 1 kỳ (vd mới chạy tháng 10) → value kỳ đó = `null`, `diff = null`
+
+**`MetricTable`**: `{ "metric": "reconciled_roas", "period": "2026-10", "unit": "ratio", "rows": [{ "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget", "channel": "facebook", "value": "4.00" }, { "campaign_id": "gg_2031", "campaign_name": "GG Search", "channel": "google", "value": "0.00" }] }`
+- Bảng 1 metric × 1 kỳ, **1 dòng / campaign**, sắp theo `campaign_id`; có cả khi `scope = total` (lời tóm tắt nêu tổng, bảng nêu từng campaign)
+- Cùng luật với phần tính tổng (`build_metric_evidence`): campaign lấy từ Marketing khi metric dùng Marketing (left join), ngược lại từ Sales; campaign chỉ có ở Sales bị bỏ với `reconciled_roas`
+- Metric thô: giá trị của chính campaign · ROAS: doanh thu / `ad_spend` của campaign, làm tròn 2 chữ số (half-up); Marketing không có dòng Sales → doanh thu đối soát = 0; `ad_spend = 0` → `value = null`
+- `unit`: `"VND"` cho metric tiền, `"ratio"` cho ROAS (lần)
+- `campaign_name`, `channel`: từ kết quả Marketing; metric chỉ Sales (vd `reconciled_revenue`) → `null`
+- `value` là **chuỗi số thập phân** trong JSON (`Decimal`, không qua float để khớp đúng số trong lời tóm tắt), `null` khi không chia được
+- Không dùng `EvidenceRow`: model đó bắt đủ cột của cả 2 domain → phải điền 0 giả cho domain không được query
+
+**`TrendTable`**: `{ "metric": "ad_spend", "unit": "VND", "periods": ["2026-08", "2026-09", "2026-10"], "rows": [{ "campaign_id": "fb_1", "campaign_name": "FB A", "channel": "facebook", "values": ["100", "120", null] }, { "campaign_id": "gg_1", "campaign_name": "GG B", "channel": "google", "values": [null, "80", "90"] }], "totals": ["100", "200", "90"] }`
+- `values[i]` / `totals[i]` ứng với `periods[i]`; mọi dòng và `totals` có đúng `len(periods)` phần tử
+- `rows`: mọi campaign xuất hiện ở **ít nhất 1 kỳ**, sắp theo `campaign_id`; kỳ campaign không có dòng (ở nguồn nền: Marketing khi metric dùng Marketing, ngược lại Sales) → `null`; ROAS có `ad_spend = 0` → `null`
+- `totals[i]`: metric trên các campaign của kỳ đó (metric thô = tổng; ROAS = Σ doanh thu / Σ `ad_spend`, làm tròn 2 chữ số); kỳ không có campaign hoặc ROAS có Σ spend = 0 → `null`
+- `campaign_name`, `channel`: từ kết quả Marketing, lấy kỳ mới nhất có tên; metric chỉ Sales → `null`
+- Số là **chuỗi Decimal** trong JSON như `MetricTable.value`; `summary_text` hiện `null` thành `–`, vd `"100 → 120 → – VND"`; tiền ≥ 1000 trong `summary_text` có dấu ngăn nghìn theo rule format số ở mục `Operation` (✅ B chốt 02/12), vd `"1.200.000 → 980.500 → – VND"`
 
 ### `DraftReport` (chờ Gate 2)
 
@@ -339,6 +364,8 @@ Manager ──POST /tickets──▶ Ticket
 | `rows` | `EvidenceRow[]` | ✅ | B | Copy từ evidence, **đóng băng** |
 | `comparisons` | `Comparison[]` | optional | B | Copy từ evidence khi có `compare_period` |
 | `thresholds` | như `EvidenceBundle.thresholds` | optional | B | Copy từ evidence khi có `flag_roas_gap`, để Manager biết "cao" / "thấp" nghĩa là gì |
+| `metric_table` | `MetricTable \| null` | optional | A | Copy từ evidence khi plan `query_metric` / `rank_metric` / `filter_metric`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
+| `trend_table` | `TrendTable \| null` | optional | A | Copy từ evidence khi plan `trend_analysis`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
 | `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
 | `approved_by` / `published_at` | `string` | ✅ | A | Audit |
 

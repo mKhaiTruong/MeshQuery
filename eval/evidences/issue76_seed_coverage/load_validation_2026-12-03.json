@@ -1,0 +1,40 @@
+{
+  "checked_at": "2026-12-03T08:07:22.009301+00:00",
+  "environment": "local_postgresql",
+  "existing_database_before_two_reapplications": {
+    "marketing": {
+      "campaigns": 6,
+      "ad_spend": 16
+    },
+    "sales": {
+      "orders": 23,
+      "refunds": 17,
+      "order_attribution": 28
+    }
+  },
+  "existing_database_after_two_reapplications": {
+    "marketing": {
+      "campaigns": 6,
+      "ad_spend": 16
+    },
+    "sales": {
+      "orders": 23,
+      "refunds": 17,
+      "order_attribution": 28
+    }
+  },
+  "reapplication_changes_row_counts": false,
+  "fresh_schema_original_seed_extension_twice": {
+    "marketing": {
+      "campaigns": 6,
+      "ad_spend": 16
+    },
+    "sales": {
+      "orders": 23,
+      "refunds": 17,
+      "order_attribution": 28
+    }
+  },
+  "fresh_matches_existing": true,
+  "temporary_verification_databases_removed": true
+}

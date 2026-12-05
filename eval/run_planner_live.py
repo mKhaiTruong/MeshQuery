@@ -6,17 +6,20 @@ import json
 from pathlib import Path
 from time import perf_counter
 
-from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
-from src.config import get_settings
+from eval.planner_runtime import run_runtime_case, runtime_snapshot
+from src.agents.planner import PlannerError
+from src.models.schemas import TicketCreate
 
 
-async def run_case(uc_id: str, ticket: PlannerTicket) -> dict:
+async def run_case(uc_id: str, ticket: TicketCreate) -> dict:
+    configuration = runtime_snapshot()
     record = {
         "uc_id": uc_id,
         "question": ticket.question,
         "period_hint": ticket.period_hint,
-        "provider": "openai",
-        "model": get_settings().model_classify,
+        "provider": configuration["planner_llm"],
+        "model": configuration["model"],
+        "configuration_snapshot": configuration,
         "intent": None,
         "domains": [],
         "metrics": [],
@@ -29,22 +32,29 @@ async def run_case(uc_id: str, ticket: PlannerTicket) -> dict:
         "error": None,
     }
     start = perf_counter()
-    try:
-        run = await analyze_ticket(ticket)
-    except PlannerError as exc:
+    trace = await run_runtime_case(ticket.model_dump(mode="json"))
+    run = trace.pop("planner_run")
+    trace.pop("builder_result")
+    errors = trace.pop("errors")
+    record["runtime"] = trace
+    if errors and isinstance(exc := errors[0], PlannerError):
         record.update(
             error=str(exc),
             llm_attempts=exc.attempts,
             validation="failed" if str(exc) == "invalid_planner_output" else "not_completed",
             validation_errors=list(exc.validation_errors),
         )
-    else:
+    elif run is not None:
         record.update(run.analysis.model_dump(mode="json"))
         record.update(
             llm_attempts=run.attempts,
             validation="passed",
             validation_errors=list(run.validation_errors),
         )
+    if errors and record["error"] is None:
+        record["error"] = type(errors[0]).__name__
+    elif trace["http_status"] >= 400 and record["error"] is None:
+        record["error"] = f"HTTP:{trace['http_status']}"
     record["elapsed_ms"] = round((perf_counter() - start) * 1000)
     return record
 
@@ -54,10 +64,12 @@ def main() -> int:
     parser.add_argument("--uc-id", required=True)
     parser.add_argument("--question", required=True)
     parser.add_argument("--period-hint")
+    parser.add_argument("--grain", choices=("week", "month"))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    ticket = PlannerTicket(question=args.question, period_hint=args.period_hint)
+    fields = {"grain": args.grain} if args.grain is not None else {}
+    ticket = TicketCreate(question=args.question, period_hint=args.period_hint, **fields)
     record = asyncio.run(run_case(args.uc_id, ticket))
     line = json.dumps(record, ensure_ascii=False)
     with args.output.open("a", encoding="utf-8") as output:

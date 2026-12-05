@@ -100,6 +100,7 @@ export interface TicketView {
   draft_report?: DraftReport | null; // chỉ analyst (đủ quyền), khi awaiting_report_review
   published_report?: PublishedReport | null; // khi published
   error?: ApiError | null;
+  clarifications?: string[]; // câu Manager đã trả lời ở /clarification, theo thứ tự; mọi role (backend luôn gửi, [] nếu chưa có)
 }
 
 export interface Ticket {

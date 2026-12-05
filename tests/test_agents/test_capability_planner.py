@@ -1,14 +1,19 @@
 import json
+from dataclasses import replace
 from datetime import date
+from types import MappingProxyType
 from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
 
 from eval.run_capability_planner import run_suite
+from src.agents import plan_builder
 from src.agents.capability_parameters import extract_ranking, extract_threshold, trend_windows
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.plan_builder import QueryValidator, build_query_plan
 from src.agents.planner import PlannerAnalysis
+from src.agents.query_registry import PlannerIntent
 from src.services.metric_report import MetricReportInput, render_metric_summary, validate_metric_summary
 
 
@@ -17,16 +22,22 @@ async def test_independent_capability_benchmark():
     assert report["summary"] == dict.fromkeys(("classifier_ok", "planner_ok", "handoff_ok"), 17), report["cases"]
 
 
-def test_pending_never_requests_sql_validation():
+def test_pending_never_requests_sql_validation(monkeypatch):
+    # Mọi intent đều đã chạy runtime → giả lập 1 capability còn integration_pending (runtime_domains rỗng),
+    # để luồng proposal (capability mới sau này) vẫn được kiểm: không bind / validate SQL.
+    pending = replace(CAPABILITY_REGISTRY[PlannerIntent.TREND_ANALYSIS], runtime_domains=frozenset())
+    monkeypatch.setattr(
+        plan_builder, "CAPABILITY_REGISTRY", MappingProxyType({**CAPABILITY_REGISTRY, PlannerIntent.TREND_ANALYSIS: pending})
+    )
     validator = Mock(spec=QueryValidator)
     selector = Mock()
     analysis = PlannerAnalysis.model_validate_json(json.dumps({
         "status": "ready",
-        "intent": "query_metric",
+        "intent": "trend_analysis",
         "domains": ["marketing"],
         "metrics": ["ad_spend"],
-        "metric_scope": "total",
-        "filters": {"period_start": "2024-05-01", "period_end": "2024-06-01"},
+        "trend_periods": [["2024-05-01", "2024-06-01"], ["2024-06-01", "2024-07-01"], ["2024-07-01", "2024-08-01"]],
+        "filters": {"period_start": "2024-05-01", "period_end": "2024-08-01"},
     }))
     result = build_query_plan(analysis, validator=validator, max_rows_scanned=10, selector=selector)
     assert result.proposal.availability == "integration_pending"
@@ -41,9 +52,32 @@ def test_ranking_requires_limit_and_consistent_direction(text):
     assert extract_ranking(text) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "limit", "direction"),
+    [
+        ("3 chiến dịch có chi phí quảng cáo thấp nhất tháng 10/2026", 3, "asc"),
+        ("Top 3 chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026", 3, "desc"),
+    ],
+)
+def test_ranking_accepts_bare_campaign_count_once(text, limit, direction):
+    ranking = extract_ranking(text)
+    assert ranking is not None
+    assert (ranking.limit, ranking.direction) == (limit, direction)
+
+
 @pytest.mark.parametrize("text", ["ROAS từ 200 VND", "ROAS trên 30%", "ROAS < 2 và > 1", "ROAS dưới 2024-05"])
 def test_threshold_rejects_ambiguous_or_incompatible_units(text):
     assert extract_threshold(text, "reported_roas") is None
+
+
+@pytest.mark.parametrize(
+    ("phrase", "operator"),
+    [("không dưới", "gte"), ("hơn", "gt"), ("vượt", "gt"), ("ít hơn", "lt"), ("không vượt quá", "lte")],
+)
+def test_threshold_maps_vietnamese_operator_phrases(phrase, operator):
+    threshold = extract_threshold(f"Chi phí quảng cáo {phrase} 5 triệu tháng 10/2026", "ad_spend")
+    assert threshold is not None
+    assert (threshold.operator, threshold.value, threshold.unit) == (operator, 5_000_000, "VND")
 
 
 def test_complete_weeks_required_for_series():
