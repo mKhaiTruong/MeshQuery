@@ -83,6 +83,27 @@ ok(c.ticket.status === "needs_clarification" && c.error?.suggestions?.length ===
 const cFree = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
 ok(engine.clarify(mgr, cFree.ticket.ticket_id, { choice: "abc" }).ticket.status === "awaiting_plan_approval", "câu tự gõ ngoài danh sách gợi ý → vẫn nhận");
 ok(engine.clarify(mgr, c.ticket.ticket_id, { choice: "Tháng 10/2026" }).ticket.status === "awaiting_plan_approval", "chọn chip → awaiting_plan_approval");
+ok(c.clarifications?.length === 0, "ticket mới → clarifications = []");
+ok(engine.getTicket(all, c.ticket.ticket_id).clarifications?.join() === "Tháng 10/2026", "Analyst thấy câu Manager đã làm rõ");
+ok(engine.getTicket(mkt, c.ticket.ticket_id).clarifications?.join() === "Tháng 10/2026", "Analyst thiếu domain vẫn thấy clarifications");
+// Tối đa 3 lượt làm rõ: lượt 4 → 409 đúng message backend, không tốn LLM, ticket không đổi.
+{
+  const cl = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
+  const cid = cl.ticket.ticket_id;
+  for (const a of ["dạo này", "gần đây", "thế nào cũng được"]) engine.clarify(mgr, cid, { choice: a });
+  const before = engine.getTicket(mgr, cid);
+  ok(before.ticket.status === "needs_clarification" && before.clarifications?.join(" · ") === "dạo này · gần đây · thế nào cũng được", "3 lượt mơ hồ → vẫn needs_clarification, lưu đủ 3 câu theo thứ tự");
+  engine.devToggleRateLimited(); // hết lượt AI: lượt 4 vẫn phải ra 409 (kiểm trước spendLlmCall)
+  let fourth: ApiRequestError | null = null;
+  try {
+    engine.clarify(mgr, cid, { choice: "Tháng 10/2026" });
+  } catch (e) {
+    fourth = e as ApiRequestError;
+  }
+  engine.devToggleRateLimited();
+  ok(fourth?.status === 409 && fourth.message === "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", "lượt 4 → 409 đúng message, trước 429");
+  ok(JSON.stringify(engine.getTicket(mgr, cid)) === JSON.stringify(before), "lượt 4 không đổi ticket");
+}
 
 // Variant
 const va = engine.createTicket(mgr, { question: "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" });

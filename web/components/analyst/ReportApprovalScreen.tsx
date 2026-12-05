@@ -45,7 +45,7 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
     return (
       <GateFrame>
         <div className="space-y-3 px-(--gate-x) pt-2">
-          <GateTicketBar ticket={view.ticket} />
+          <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           {forbidden ? <ForbiddenPanel error={forbidden} /> : <Skeleton className="h-24 w-full" />}
         </div>
       </GateFrame>
@@ -306,7 +306,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
     return (
       <GateFrame>
         <div className="space-y-3 px-(--gate-x) pt-2">
-          <GateTicketBar ticket={view.ticket} />
+          <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           <ForbiddenPanel error={forbidden} />
         </div>
       </GateFrame>
@@ -317,6 +317,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
       <div ref={top} className="shrink-0 space-y-1.5 px-(--gate-x) pt-2">
         <GateTicketBar
           ticket={view.ticket}
+          clarifications={view.clarifications}
           version={`Plan revision ${ev.plan_revision}${draftRevision !== undefined ? ` · Bản nháp ${draftRevision}` : ""}`}
         />
         {stale && (

@@ -205,6 +205,8 @@ interface MockTicket {
   draft: DraftReport | null;
   published: PublishedReport | null;
   error: ApiError | null;
+  /** Câu Manager đã gửi ở /clarification, theo thứ tự. Optional: store cũ trong localStorage chưa có field này. */
+  clarifications?: string[];
 }
 
 export interface AuditEntry {
@@ -226,6 +228,10 @@ const uuid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `t-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+/** Như backend (`MAX_CLARIFICATIONS`): lượt /clarification thứ 4 → 409, không gọi LLM. */
+const MAX_CLARIFICATIONS = 3;
+const CLARIFICATION_LIMIT_MESSAGE = `Đã làm rõ ${MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ`;
 
 function err(status: number, code: string, message: string, extra?: Partial<ApiError>): never {
   throw new ApiRequestError(status, { code, message, ...extra });
@@ -573,6 +579,8 @@ function checkRbac(user: DemoUser, mt: MockTicket, action: string) {
 /** Chỗ DUY NHẤT lọc field theo quyền xem (contract mục 5). */
 function viewFor(user: DemoUser, mt: MockTicket): TicketView {
   const ticket = clone(mt.ticket);
+  // Chữ Manager gõ, không lộ SQL / số → mọi role đều thấy (kể cả Analyst thiếu domain).
+  const clarifications = [...(mt.clarifications ?? [])];
   if (user.role === "manager") {
     const showError = ticket.status === "needs_clarification" || ticket.status === "unsupported";
     return {
@@ -581,6 +589,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
       draft_report: null,
       published_report: mt.published ? clone(mt.published) : null,
       error: showError && mt.error ? clone(mt.error) : null,
+      clarifications,
     };
   }
   const allowed = deniedDomains(user, mt).length === 0;
@@ -590,6 +599,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
     draft_report: allowed && mt.draft && ticket.status === "awaiting_report_review" ? clone(mt.draft) : null,
     published_report: mt.published ? clone(mt.published) : null,
     error: mt.error ? clone(mt.error) : null,
+    clarifications,
   };
 }
 
@@ -646,12 +656,15 @@ const rawEngine = {
     requireRole(user, "manager");
     const mt = getOwned(user, id);
     if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
+    // Kiểm trước spendLlmCall(): lượt 4 không tốn LLM, ticket không đổi.
+    if ((mt.clarifications ?? []).length >= MAX_CLARIFICATIONS) err(409, "conflict", CLARIFICATION_LIMIT_MESSAGE);
     // `choice` = chip gợi ý hoặc câu Manager tự gõ (không bắt buộc thuộc error.suggestions).
     spendLlmCall();
     // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
     // (vẫn mơ hồ, vd "dạo này" → lại needs_clarification với chip mới; không khớp → mặc định).
     const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? pickScenario(body.choice);
     runPlanner(mt, next);
+    mt.clarifications = [...(mt.clarifications ?? []), body.choice];
     return viewFor(user, mt);
   },
 
