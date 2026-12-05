@@ -104,7 +104,7 @@ sequenceDiagram
 - **Form gửi ticket:** ô câu hỏi (1–2000 ký tự) · dropdown `grain` Tháng / Tuần (mặc định Tháng) · kỳ gợi ý (`period_hint`, format theo grain) · ưu tiên Thường / Cao.
 - **Danh sách ticket của tôi:** câu hỏi, thời gian, badge trạng thái (bảng dưới). Ticket `rejected` hiện thêm **lý do** (`ticket.feedback`).
 - **Chip trả lời** khi ticket `needs_clarification`: hiện `error.message` + chip từ `error.suggestions` → bấm chip gửi `POST /clarification {choice}`.
-  Chỉ chọn được chip, không gõ tự do (`choice` ngoài danh sách → `422`).
+  Chọn chip, hoặc bấm **Khác…** để tự gõ câu trả lời (`choice` không bắt buộc thuộc `error.suggestions`).
 
 | `Ticket.status` | Badge cho Manager | Manager làm gì |
 |---|---|---|

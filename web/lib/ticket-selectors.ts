@@ -47,12 +47,25 @@ export const canApproveReport = (v: TicketView, summary: string) =>
   reportSummaryMode(v.draft_report) !== "unavailable" &&
   summary.trim().length > 0;
 
+/** Câu hỏi đã thành việc cho Analyst. Chưa đủ rõ hoặc không hỗ trợ → Manager xử lý ngay ở màn gửi, ticket không hiện ở danh sách của cả hai vai. */
+export const reachedAnalyst = (v: TicketView) => v.ticket.status !== "needs_clarification" && v.ticket.status !== "unsupported";
+
 const prio = (p?: string) => (p === "high" ? 1 : 0);
 
-export const sortQueue = (xs: TicketView[]) =>
+/** Sidebar cả 2 vai: ưu tiên cao lên đầu, rồi mới nhất trước (theo giờ hiện trên khối ticket). */
+export const sortSidebar = (xs: TicketView[]) =>
   [...xs].sort(
-    (a, b) => prio(b.ticket.priority) - prio(a.ticket.priority) || a.ticket.created_at.localeCompare(b.ticket.created_at),
+    (a, b) => prio(b.ticket.priority) - prio(a.ticket.priority) || Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at),
   );
+
+/** "Gần đây" của Manager: ticket có kết quả trước (mới trả về nhất trên cùng), còn lại theo `sortSidebar`. */
+export const sortRecent = (xs: TicketView[]) => {
+  const done = (v: TicketView) => v.ticket.status === "published";
+  return [
+    ...xs.filter(done).sort((a, b) => Date.parse(b.ticket.updated_at) - Date.parse(a.ticket.updated_at)),
+    ...sortSidebar(xs.filter((v) => !done(v))),
+  ];
+};
 
 export const sortMine = (xs: TicketView[]) => [...xs].sort((a, b) => b.ticket.created_at.localeCompare(a.ticket.created_at));
 

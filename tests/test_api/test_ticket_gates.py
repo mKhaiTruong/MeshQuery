@@ -372,17 +372,25 @@ def test_gate1_revise_invalid_llm_output_returns_422_not_502(api, connector):
 
 
 def test_clarification_over_http(api):
-    """Kiểm tra /clarification: choice ngoài gợi ý → 422; chip hợp lệ → 200 chạy lại Planner; ticket đã rõ → 409."""
+    """Kiểm tra /clarification: ký tự ẩn → 422; chip → 200; câu tự gõ ngoài gợi ý → 200; ticket đã rõ → 409."""
     vague = _create(api, {"question": "Campaign nào ROAS lệch?"})
+    vague_2 = _create(api, {"question": "Campaign nào ROAS lệch?"})
     clear = _create(api)
     suggestions = api.get(_url(vague), headers=MANAGER).json()["error"]["suggestions"]
 
-    bad = api.post(_url(vague, "/clarification"), json={"choice": "Năm 1999"}, headers=MANAGER)
-    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_request")
+    hidden = api.post(_url(vague, "/clarification"), json={"choice": "Tháng 10​/2026"}, headers=MANAGER)
+    assert hidden.status_code == 422  # Pydantic chặn ký tự ẩn, không gọi Planner
+    assert api.get(_url(vague), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"
 
     ok = api.post(_url(vague, "/clarification"), json={"choice": suggestions[0]}, headers=MANAGER)
     assert ok.status_code == 200
     assert ok.json()["plan"] is None  # response của Manager
+
+    free_text = "Tôi muốn xem tháng 10/2026"  # Manager tự gõ, không khớp chip nào
+    assert free_text not in suggestions
+    free = api.post(_url(vague_2, "/clarification"), json={"choice": free_text}, headers=MANAGER)
+    assert free.status_code == 200
+    assert free.json()["ticket"]["status"] == "awaiting_plan_approval"  # câu gõ có kỳ → Planner dựng được plan
 
     assert api.post(_url(clear, "/clarification"), json={"choice": "x"}, headers=MANAGER).status_code == 409
 

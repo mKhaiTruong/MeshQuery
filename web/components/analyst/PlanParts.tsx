@@ -1,78 +1,119 @@
 "use client";
-import { useState } from "react";
-import { AlertTriangle, Copy, FileCode2, GitBranch } from "lucide-react";
-import type { Operation, PlanParams, PreparedQuery, QueryPlan } from "@/lib/contract";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import { AlertTriangle, Copy, Database, FileText, ListOrdered, Megaphone, ShoppingCart, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import type { DomainId, Operation, PreparedQuery, QueryPlan } from "@/lib/contract";
 import { channelScope, hasOp } from "@/lib/ticket-selectors";
 import { parseDiff, prettySql } from "@/lib/evidence";
+import { DOMAIN_CLASS, domainLabel } from "@/lib/copy";
 import { formatInt } from "@/lib/format";
 import { metricOpText, metricOperation } from "@/lib/metric";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/cn";
-import { Collapsible, DomainChip, SectionTitle } from "@/components/ui";
+import { Collapsible } from "@/components/ui";
+import { BOX, BOX_PILL, CLEAR_FAB_HEADER, FIT_BOX, FoldRow, GateBox, fitStyle } from "./GateBoxes";
 
-export function PlanDetails({ plan }: { plan: QueryPlan }) {
+/** Tham số hiển thị của plan (tham số chỉ có ở một số plan nằm cuối). */
+function planParamItems(plan: QueryPlan): [string, string][] {
+  const params = plan.params;
+  const m = metricOperation(plan.operations);
+  const analysis = m ? metricOpText(m) : null;
+  return [
+    ["Kỳ", `${params.period_start} → ${params.period_end}`],
+    ["Grain", params.grain === "month" ? "Tháng" : "Tuần"],
+    ["Kênh", channelScope(params)],
+    ["Attribution", params.attribution === "linear" ? "Linear" : params.attribution],
+    ["Tiền tệ", params.currency],
+    ...(hasOp(plan, "compare_period") && params.compare_start
+      ? ([["Kỳ so sánh", `${params.compare_start} → ${params.compare_end}`]] as [string, string][])
+      : []),
+    ...(hasOp(plan, "flag_roas_gap") && params.low_ratio !== undefined
+      ? ([["Low ratio", String(params.low_ratio).replace(".", ",")]] as [string, string][])
+      : []),
+    ...(analysis ? ([["Phân tích", analysis]] as [string, string][]) : []),
+  ];
+}
+
+/** Domain: chấm màu + chữ thường. */
+function DomainText({ domain }: { domain: DomainId }) {
   return (
-    <div className="space-y-4">
-      <div>
-        <SectionTitle>Tóm tắt kế hoạch</SectionTitle>
-        <p className="text-sm leading-6">{plan.summary}</p>
-      </div>
-      <ParamsGrid
-        params={plan.params}
-        hasFlag={hasOp(plan, "flag_roas_gap")}
-        hasCompare={hasOp(plan, "compare_period")}
-        analysis={(() => {
-          const m = metricOperation(plan.operations);
-          return m ? metricOpText(m) : null;
-        })()}
-      />
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Domain</span>
-        {plan.domains.map((d) => (
-          <DomainChip key={d} domain={d} />
-        ))}
-      </div>
-      <div>
-        <SectionTitle>Các bước xử lý (code)</SectionTitle>
-        <OperationChain ops={plan.operations} />
-      </div>
-    </div>
+    <span className="inline-flex items-center gap-1.5 text-xs font-normal whitespace-nowrap text-fg-subtle">
+      <span className={cn("size-1.5 shrink-0 rounded-full", DOMAIN_CLASS[domain]?.dot)} aria-hidden />
+      {domainLabel(domain)}
+    </span>
   );
 }
 
-function ParamsGrid({
-  params,
-  hasFlag,
-  hasCompare,
-  analysis,
-}: {
-  params: PlanParams;
-  hasFlag: boolean;
-  hasCompare: boolean;
-  /** Op INT-02 (query / rank / filter / trend), vd "Top 3 Reconciled ROAS · cao nhất". */
-  analysis: string | null;
-}) {
-  const items: [string, string][] = [
-    ...(analysis ? ([["Phân tích", analysis]] as [string, string][]) : []),
-    ["Grain", params.grain === "month" ? "Tháng" : "Tuần"],
-    ["Kỳ", `${params.period_start} → ${params.period_end}`],
-    ...(hasCompare && params.compare_start ? ([["Kỳ so sánh", `${params.compare_start} → ${params.compare_end}`]] as [string, string][]) : []),
-    ["Kênh", channelScope(params)],
-    ["Attribution", params.attribution === "linear" ? "Linear" : params.attribution],
-    ...(hasFlag && params.low_ratio !== undefined ? ([["Low ratio", String(params.low_ratio).replace(".", ",")]] as [string, string][]) : []),
-    ["Tiền tệ", params.currency],
-  ];
+/** Thêm cho bảng truy vấn. Bảng cuối chừa chỗ cho nút nổi Dev panel: đáy khi mở, bên phải tiêu đề khi thu gọn ở đáy cột. */
+const QUERY_BOX = [
+  "scrollbar-subtle tall:overflow-y-auto tall:pb-0! tall:[&_h2]:sticky tall:[&_h2]:top-0 tall:[&_h2]:z-10",
+  "tall:last:[&>section:only-child>div]:pb-12 tall:last:has-[section+section]:has-[h2>button[aria-expanded=true]]:after:h-12 tall:last:has-[section+section]:after:shrink-0 tall:last:has-[section+section]:after:content-['']",
+  CLEAR_FAB_HEADER,
+].join(" ");
+
+export const DOMAIN_ICON: Record<DomainId, LucideIcon> = { marketing: Megaphone, sales: ShoppingCart };
+
+/** Thẻ trong bảng "Plan đã chạy" (Gate 2, "Toàn bộ"): mỗi mục kế hoạch, mỗi truy vấn 1 thẻ. */
+const CARD = "overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface";
+
+/** Mục của kế hoạch: có `icon` → bảng riêng, không thì là thẻ. */
+function PlanSection({ title, icon, index, aside, children }: { title: string; icon?: LucideIcon; index?: number; aside?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const id = useId();
+  if (icon)
+    return (
+      <GateBox title={title} icon={icon} index={index} aside={aside}>
+        {children}
+      </GateBox>
+    );
   return (
-    <div className="rounded-[var(--radius-md)] border border-border bg-canvas px-4 py-3">
-      <SectionTitle>Tham số</SectionTitle>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm md:grid-cols-3">
-        {items.map(([k, v]) => (
-          <div key={k} className="flex gap-2">
-            <dt className="text-fg-muted">{k}:</dt>
-            <dd className="font-medium">{v}</dd>
-          </div>
+    <section className={CARD}>
+      <FoldRow open={open} onToggle={() => setOpen((v) => !v)} controls={id} className="py-2 hover:bg-canvas">
+        <span className="font-semibold">{title}</span>
+        {aside}
+      </FoldRow>
+      <div id={id} hidden={!open} className="px-4 pb-3 text-[13px] leading-5 text-fg">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Kế hoạch để đọc: Tóm tắt · Tham số · Các bước. `boxed`: 3 bảng riêng (Gate 1); mặc định 3 thẻ (Gate 2). `divider(i)`: thanh kéo sau bảng i. */
+export function PlanOverview({ plan, boxed, divider }: { plan: QueryPlan; boxed?: boolean; divider?(index: number): ReactNode }) {
+  return (
+    <div className={boxed ? "contents" : "space-y-2"}>
+      <PlanSection title="Tóm tắt" icon={boxed ? FileText : undefined}>
+        <p className="text-justify">{plan.summary}</p>
+      </PlanSection>
+      {divider?.(0)}
+      <PlanSection title="Tham số" icon={boxed ? SlidersHorizontal : undefined} index={1}>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
+          {planParamItems(plan).map(([k, v]) => (
+            <Fragment key={k}>
+              <dt className="text-fg-muted">{k}</dt>
+              <dd className="break-words">{v}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </PlanSection>
+      {divider?.(1)}
+      <PlanSection
+        title="Các bước"
+        index={2}
+        icon={boxed ? ListOrdered : undefined}
+        aside={plan.domains.map((d) => (
+          <DomainText key={d} domain={d} />
         ))}
-      </dl>
+      >
+        <ol className="space-y-1">
+          {plan.operations.map((o, i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="w-4 shrink-0 text-fg-muted tabular-nums">{i + 1}.</span>
+              <code className="min-w-0 font-mono text-xs leading-5 break-words">{opText(o)}</code>
+            </li>
+          ))}
+        </ol>
+      </PlanSection>
     </div>
   );
 }
@@ -92,37 +133,13 @@ function opText(o: Operation): string {
   }
 }
 
-function OperationChain({ ops }: { ops: Operation[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {ops.map((o, i) => (
-        <span key={i} className="inline-flex items-center gap-1.5">
-          {i > 0 && <span className="text-fg-muted">→</span>}
-          <code className="rounded bg-divider px-1.5 py-0.5">{opText(o)}</code>
-        </span>
-      ))}
-    </div>
-  );
-}
+/** Tiêu đề mục trong thẻ truy vấn: nhỏ, xám; nội dung mới là phần nổi. */
+const QUERY_LABEL = "text-xs leading-5 font-medium text-fg-subtle";
 
-export function KindBadge({ kind }: { kind: PreparedQuery["kind"] }) {
-  return kind === "variant" ? (
-    <span className="inline-flex items-center gap-1 rounded-md bg-kind-variant-soft px-2 py-0.5 text-xs font-semibold text-kind-variant">
-      <GitBranch className="size-3" aria-hidden />
-      Biến thể
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 rounded-md bg-kind-template-soft px-2 py-0.5 text-xs font-semibold text-kind-template">
-      <FileCode2 className="size-3" aria-hidden />
-      Mẫu
-    </span>
-  );
-}
-
-export function SqlBlock({ sql, defaultOpen, label = "SQL" }: { sql: string; defaultOpen: boolean; label?: string }) {
+function SqlBlock({ sql, defaultOpen, label = "SQL" }: { sql: string; defaultOpen: boolean; label?: string }) {
   return (
     <Collapsible
-      title={label}
+      title={<span className={QUERY_LABEL}>{label}</span>}
       defaultOpen={defaultOpen}
       right={
         <button
@@ -143,9 +160,9 @@ export function SqlBlock({ sql, defaultOpen, label = "SQL" }: { sql: string; def
   );
 }
 
-export function DiffBlock({ diff }: { diff: string }) {
+function DiffBlock({ diff }: { diff: string }) {
   return (
-    <pre className="overflow-x-auto rounded-[var(--radius-md)] border border-border font-mono text-xs leading-5">
+    <pre className="overflow-x-auto rounded-[var(--radius-md)] bg-canvas py-1 font-mono text-xs leading-5">
       {parseDiff(diff).map((l, i) => (
         <div
           key={i}
@@ -153,6 +170,7 @@ export function DiffBlock({ diff }: { diff: string }) {
             "px-3 whitespace-pre-wrap",
             l.type === "add" && "bg-diff-add text-diff-add-fg",
             l.type === "del" && "bg-diff-del text-diff-del-fg",
+            l.type !== "add" && l.type !== "del" && "text-fg-muted", // dòng giữ nguyên: xám
           )}
         >
           <span className="mr-2 select-none">{l.type === "add" ? "+" : l.type === "del" ? "−" : " "}</span>
@@ -163,7 +181,116 @@ export function DiffBlock({ diff }: { diff: string }) {
   );
 }
 
-export function QueryCard({
+/** Trạng thái truy vấn: cam = cần làm, xanh lá = đã xong, trắng = không cần làm gì. Nền đặc → nổi trên nền màu domain. */
+function QueryStatus({ variant, ticked, readonly, small }: { variant: boolean; ticked?: boolean; readonly?: boolean; small?: boolean }) {
+  const [label, tone] =
+    !variant || readonly
+      ? [variant ? "AI chỉnh" : "Mẫu", cn(small ? "bg-surface" : "bg-divider", "text-kind-template")]
+      : ticked
+        ? ["Đã kiểm tra", "bg-success text-white"]
+        : ["Cần kiểm tra", "bg-kind-variant text-white"];
+  return <span className={cn(small ? BOX_PILL : "rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap", tone)}>{label}</span>;
+}
+
+/** Truy vấn gom theo domain; `boxed`: mỗi domain 1 khối, mặc định mỗi truy vấn 1 thẻ (thứ tự khối = thứ tự truy vấn đầu tiên của domain). */
+export function QueryBlocks({
+  queries,
+  boxed,
+  divider,
+  render,
+}: {
+  queries: PreparedQuery[];
+  boxed?: boolean;
+  /** Thanh kéo sau khối thứ `index`. */
+  divider?(index: number): ReactNode;
+  render(q: PreparedQuery, index: number): ReactNode;
+}) {
+  const domains = [...new Set(queries.map((q) => q.domain))];
+  return (
+    <div className={boxed ? "contents" : "space-y-2"}>
+      {domains.map((d, n) => (
+        <Fragment key={d}>
+          {n > 0 && divider?.(n - 1)}
+          <div
+            className={boxed ? cn("divide-y divide-border", BOX, FIT_BOX, QUERY_BOX) : "space-y-2"}
+            style={boxed ? fitStyle(n) : undefined}
+          >
+            {queries.map((q, i) => q.domain === d && render(q, i))}
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** Nội dung một truy vấn: vì sao sửa → sửa gì → `children` (ô xác nhận) → SQL đầy đủ và thông tin mẫu. */
+function QueryDetail({ query, overBudget, children }: { query: PreparedQuery; overBudget?: boolean; children?: ReactNode }) {
+  const variant = query.kind === "variant";
+  return (
+    <>
+      {variant && query.variant_reason && (
+        <p className="break-words">
+          <span className={QUERY_LABEL}>Lý do:</span> {query.variant_reason}
+        </p>
+      )}
+      {variant && query.diff_from_template && (
+        <div>
+          <h3 className={cn(QUERY_LABEL, "mb-1")}>Thay đổi của AI</h3>
+          <DiffBlock diff={query.diff_from_template} />
+        </div>
+      )}
+      {children}
+      <div className={cn("space-y-1.5", variant && "border-t border-border pt-2")}>
+        <SqlBlock sql={query.sql} defaultOpen={!variant} label={variant ? "SQL đầy đủ" : "SQL"} />
+        <p className="text-xs leading-5 break-words text-fg-muted">
+          Mẫu <code>{query.template_id}</code> v{query.template_version} · {query.source} ·{" "}
+          <span className={cn(overBudget && "font-semibold text-danger")}>~{formatInt(query.est_cost.rows_scanned)} dòng quét</span>
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** Phần kế hoạch và truy vấn đã tạo ra một bảng thô. Bước ghép 2 domain, tính ROAS, so sánh… chạy sau nên không có ở đây. */
+export function TableSource({ plan, query }: { plan: QueryPlan; query: PreparedQuery }) {
+  // SQL mẫu: chỉ Marketing lọc theo kênh, chỉ Sales phân bổ doanh thu theo attribution.
+  const used = ["Grain", query.domain === "marketing" ? "Kênh" : "Attribution", "Tiền tệ"];
+  const items = [["Kỳ", query.period], ...planParamItems(plan).filter(([k]) => used.includes(k))];
+  const steps = plan.operations.filter((o) => o.op === "aggregate");
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] text-[13px] leading-5 text-fg @min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
+      <section className="px-4 pt-3 pb-4">
+        <h3 className="mb-2 font-semibold">Kế hoạch</h3>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
+          {items.map(([k, v]) => (
+            <Fragment key={k}>
+              <dt className="text-fg-muted">{k}</dt>
+              <dd className="break-words">{v}</dd>
+            </Fragment>
+          ))}
+          {steps.map((o, i) => (
+            <Fragment key={i}>
+              <dt className="text-fg-muted">Bước</dt>
+              <dd>
+                <code className="font-mono text-xs leading-5 break-words">{opText(o)}</code>
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      </section>
+      <section className="space-y-2 border-border px-4 pt-3 pb-4 @max-[900px]:border-t @min-[900px]:border-l">
+        <h3 className="flex items-center gap-2 font-semibold">
+          Truy vấn <span className="font-mono font-normal text-fg-subtle">{query.query_id}</span>
+          {query.kind === "variant" && <QueryStatus variant readonly />}
+        </h3>
+        <QueryDetail query={query} />
+      </section>
+    </div>
+  );
+}
+
+/** Một truy vấn = 1 hàng thu gọn được, hàng tiêu đề nền màu domain. `readonly`: plan đã chạy, không còn gì để tick. */
+export function QueryRow({
   query,
   defaultOpen,
   overBudget,
@@ -171,62 +298,54 @@ export function QueryCard({
   onTick,
   highlight,
   readonly,
+  boxed,
 }: {
   query: PreparedQuery;
-  defaultOpen: boolean;
+  defaultOpen?: boolean;
   overBudget?: boolean;
   ticked?: boolean;
   onTick?(v: boolean): void;
   highlight?: boolean;
   readonly?: boolean;
+  boxed?: boolean;
 }) {
   const variant = query.kind === "variant";
-  const [id] = useState(() => `tick-${query.query_id}`);
+  const [open, setOpen] = useState(!!defaultOpen);
+  const id = useId();
+  // Backend báo còn thiếu tick → mở ra để thấy ô tick.
+  useEffect(() => {
+    if (highlight) setOpen(true);
+  }, [highlight]);
   return (
-    <div
-      id={`q-${query.query_id}`}
-      className={cn(
-        "space-y-3 rounded-[var(--radius-lg)] border bg-surface p-4",
-        variant ? "border-[1.5px] border-kind-variant" : "border-border",
-        highlight && "ring-2 ring-danger",
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-xs font-semibold">{query.query_id}</span>
-        <DomainChip domain={query.domain} />
-        <span className="text-xs text-fg-subtle">{query.period}</span>
-        <div className="flex-1" />
-        <KindBadge kind={query.kind} />
+    <section id={readonly ? undefined : `q-${query.query_id}`} className={cn(boxed ? "tall:only:flex tall:only:min-h-0 tall:only:flex-col" : CARD, highlight && "outline-2 -outline-offset-2 outline-danger")}>
+      <FoldRow
+        open={open}
+        onToggle={() => setOpen((v) => !v)}
+        controls={id}
+        icon={boxed ? (DOMAIN_ICON[query.domain] ?? Database) : undefined}
+        className={boxed ? cn("h-[25px] hover:brightness-[0.98]", DOMAIN_CLASS[query.domain]?.chip ?? "bg-divider") : "py-2 hover:bg-canvas"}
+        right={<QueryStatus variant={variant} ticked={ticked} readonly={readonly} small={boxed} />}
+      >
+        <span className={cn("shrink-0 font-semibold", !boxed && DOMAIN_CLASS[query.domain]?.text)}>{domainLabel(query.domain)}</span>
+        <span className="min-w-0 truncate font-mono text-fg">{query.query_id}</span>
+        <span className="shrink-0 text-xs text-fg-subtle">{query.period}</span>
+        {overBudget && <AlertTriangle className="size-4 shrink-0 text-danger" aria-label="Quét vượt ngưỡng" />}
+      </FoldRow>
+      <div id={id} hidden={!open} className="scrollbar-subtle min-h-0 space-y-3 tall:overflow-y-auto px-4 pt-2.5 pb-3 text-[13px] leading-5 text-fg">
+        <QueryDetail query={query} overBudget={overBudget}>
+          {variant && !readonly && onTick && (
+            <label
+              className={cn(
+                "flex w-fit cursor-pointer items-center gap-2 py-1 font-medium transition-colors",
+                ticked ? "text-success" : "text-kind-variant",
+              )}
+            >
+              <input type="checkbox" checked={!!ticked} onChange={(e) => onTick(e.target.checked)} className="size-4 accent-[var(--color-success)]" />
+              Tôi đã kiểm tra truy vấn này
+            </label>
+          )}
+        </QueryDetail>
       </div>
-      <p className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
-        {variant ? "Từ mẫu " : ""}
-        <code>{query.template_id}</code> v{query.template_version} · {query.source} ·{" "}
-        <span className={cn("inline-flex items-center gap-1", overBudget && "font-semibold text-danger")}>
-          {overBudget && <AlertTriangle className="size-3.5" aria-hidden />}~{formatInt(query.est_cost.rows_scanned)} dòng quét
-        </span>
-      </p>
-      {variant && (
-        <>
-          {query.variant_reason && (
-            <p className="text-sm">
-              <span className="font-medium">Lý do chỉnh:</span> {query.variant_reason}
-            </p>
-          )}
-          {query.diff_from_template && (
-            <div>
-              <div className="mb-1 text-xs font-medium text-fg-subtle">Thay đổi so với mẫu</div>
-              <DiffBlock diff={query.diff_from_template} />
-            </div>
-          )}
-        </>
-      )}
-      <SqlBlock sql={query.sql} defaultOpen={defaultOpen && !variant} label={variant ? "SQL đầy đủ" : "SQL"} />
-      {variant && !readonly && onTick && (
-        <label htmlFor={id} className="flex items-center gap-2 border-t border-divider pt-3 text-sm font-medium">
-          <input id={id} type="checkbox" checked={!!ticked} onChange={(e) => onTick(e.target.checked)} className="size-4" />
-          Tôi đã kiểm tra truy vấn này
-        </label>
-      )}
-    </div>
+    </section>
   );
 }

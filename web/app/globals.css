@@ -1,10 +1,24 @@
 @import "tailwindcss";
 
+/* Gate 1, cột truy vấn: đủ cao để 2 bảng nằm trọn trong cột (bảng thấp hơn vẫn ≥ 140px). Chỉ khớp khi cột có container-type: size. */
+@custom-variant tall (@container (min-height: 340px));
+
 /* Token — xem docs/nextjs-design/03-design-system.md */
 @theme {
   --color-topbar: #101a34;
   --color-topbar-fg: #e6ebf2;
   --color-topbar-muted: #8a94a8;
+  /* Sidebar Analyst + Manager (nền navy đậm, chữ sáng). Đổi màu sidebar: sửa nhóm này và .sidebar-tones. */
+  --color-sidebar: #14203f;
+  --color-sidebar-bar: #0e1831; /* dải người dùng ở đáy */
+  --color-sidebar-card: #1f2e54; /* ô tìm kiếm, khối ticket, nút, menu */
+  --color-sidebar-hover: #293b68;
+  --color-sidebar-active: #0f4f4d; /* ticket / mục đang chọn */
+  --color-sidebar-line: #2f4170;
+  --color-sidebar-line-strong: #4a5f92;
+  --color-sidebar-fg: #f0f4fb;
+  --color-sidebar-muted: #b7c3da; /* ≥ 4.5:1 trên mọi nền ở trên */
+  --color-sidebar-accent: #67ddcd; /* icon, viền đang chọn, vòng focus */
   --color-canvas: #f8f9fb;
   --color-surface: #ffffff;
   --color-border: #e7eaee;
@@ -89,7 +103,7 @@ body {
 }
 
 /* Vòng focus mặc định khi dùng bàn phím cho mọi nút / link / ô nhập (WCAG 2.4.7).
-   brand-600 đạt ≥ 3:1 trên cả nền sáng (3.3:1) lẫn sidebar tối (~5:1).
+   brand-600 đạt 3.3:1 trên nền sáng; sidebar dùng outline-sidebar-accent.
    Phần tử tự vẽ vòng focus riêng (outline-none + ring) thì utility ghi đè quy tắc này. */
 @layer base {
   :focus-visible {
@@ -109,6 +123,76 @@ body {
   scrollbar-width: thin;
 }
 
+/* Thanh cuộn mảnh dùng chung: dày 6px (cả dọc lẫn ngang), không nút mũi tên, track trong suốt,
+   thumb bo tròn. Màu thumb qua biến --sb-thumb / --sb-thumb-hover:
+   - .scrollbar-sidebar: danh sách ticket trong sidebar, thumb trắng 25% (hover 40%), chỉ hiện khi rê chuột vào khối.
+   - .scrollbar-subtle: trên nền sáng (vd cuộn ngang bảng ticket), thumb xám nhạt luôn hiện (hover đậm hơn).
+   Tách khỏi .scrollbar-thin vì class đó vẫn dùng ở QueuePanel với thanh mặc định. */
+.scrollbar-sidebar {
+  --sb-thumb: transparent;
+  --sb-thumb-hover: rgb(255 255 255 / 0.4);
+}
+.scrollbar-sidebar:hover {
+  --sb-thumb: rgb(255 255 255 / 0.25);
+}
+.scrollbar-subtle {
+  --sb-thumb: rgb(16 24 40 / 0.15);
+  --sb-thumb-hover: rgb(16 24 40 / 0.3);
+}
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar-button {
+  display: none;
+}
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar-track,
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--sb-thumb);
+}
+:is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar-thumb:hover {
+  background: var(--sb-thumb-hover);
+}
+/* Firefox không có ::-webkit-scrollbar → dùng thuộc tính chuẩn. Không đặt chung cho Chrome vì
+   Chrome ≥ 121 thấy scrollbar-color thì bỏ qua các pseudo ::-webkit-scrollbar ở trên. */
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbar-sidebar,
+  .scrollbar-subtle {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sb-thumb) transparent;
+  }
+}
+
+/* Nhãn trạng thái trên khối ticket và chip lọc của sidebar: chữ sáng, nền đậm. Đặt ngay trên khối (không đặt ở sidebar)
+   → bản sao của khối lúc bay sang bảng vẫn đúng màu. */
+.sidebar-tones {
+  --color-st-clarify: #f6c76b;
+  --color-st-clarify-soft: #4d3b18;
+  --color-st-gate1: #93c6fa;
+  --color-st-gate1-soft: #1b4677;
+  --color-st-gate2: #c9b8ff;
+  --color-st-gate2-soft: #453583;
+  --color-st-published: #7fe0b3;
+  --color-st-published-soft: #0c3a31;
+  --color-st-closed: #ccd4e2;
+  --color-st-closed-soft: #3c4864;
+  --color-st-failed: #ffabab;
+  --color-st-failed-soft: #622a38;
+  --color-danger: #ff9b9b;
+}
+
+/* Ẩn thanh cuộn nhưng vẫn cuộn được bằng chuột / bàn phím (vùng nội dung màn "Ticket của tôi"). */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -123,11 +207,74 @@ body {
   animation: fade-in 0.2s ease-out both;
 }
 
+/* Câu hỏi vừa gửi trượt từ ô gõ lên thành khung riêng */
+@keyframes question-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+.animate-question-up {
+  animation: question-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Form màn đăng nhập hiện dần lúc tải trang (chỉ opacity + transform) */
+@keyframes login-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-login-in {
+  animation: login-in 0.6s ease-out both;
+}
+
+/* Mở ticket Gate 1 / Gate 2: thanh tiêu đề → bảng trái → bảng phải → thanh hành động trượt từ phía sidebar sang, so le 40ms
+   (khối cuối: 6 × 40 + 280 = 520ms). Class .gate-enter chỉ có trong lúc mở ticket nên dữ liệu làm mới không chạy lại. */
+@keyframes gate-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+.gate-enter > :not(.grid),
+.gate-enter > .grid .gate-box {
+  animation: gate-in 280ms ease-out backwards;
+}
+.gate-enter > .grid .gate-box {
+  animation-delay: calc(min(var(--first-box, 1) + var(--box), 5) * 40ms);
+}
+.gate-enter > :last-child {
+  animation-delay: 240ms;
+}
+/* Cột tự cuộn nên cắt phần bảng lệch trái → nới vùng vẽ sang trái 16px, vị trí bảng không đổi. */
+.gate-enter > .grid > :not([role="separator"]) {
+  margin-left: -16px;
+  padding-left: 16px;
+}
+/* Khung chờ của màn Gate chỉ hiện khi tải lâu → mở nhanh thì không nháy khung chờ rồi mới tới nội dung. */
+.gate-wait {
+  animation: gate-wait 150ms 300ms ease-out backwards;
+}
+@keyframes gate-wait {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Người dùng bật "giảm chuyển động" ở hệ điều hành: tắt hiệu ứng trang trí, giữ trạng thái cuối.
    Spinner (animate-spin) vẫn quay vì nó báo đang tải, không phải trang trí. */
 @media (prefers-reduced-motion: reduce) {
+  .animate-login-in,
   .animate-fade-in,
-  .animate-pulse {
+  .animate-question-up,
+  .animate-pulse,
+  .gate-enter > :not(.grid),
+  .gate-enter > .grid .gate-box {
     animation: none;
   }
   *,

@@ -202,6 +202,8 @@ export function Textarea({
   autoFocus,
   id,
   disabled,
+  hideCounter,
+  fill,
 }: {
   value: string;
   onChange(v: string): void;
@@ -212,9 +214,13 @@ export function Textarea({
   autoFocus?: boolean;
   id?: string;
   disabled?: boolean;
+  /** Ẩn số ký tự ở góc ô (khi nơi gọi đã hiện ở chỗ khác); vẫn giới hạn theo `max`. */
+  hideCounter?: boolean;
+  /** Ô cao hết phần còn lại của khung cha (flex dọc) thay vì theo `rows`. */
+  fill?: boolean;
 }) {
   return (
-    <div className="relative">
+    <div className={cn("relative", fill && "flex min-h-16 flex-1 flex-col")}>
       <textarea
         id={id}
         value={value}
@@ -229,10 +235,11 @@ export function Textarea({
           // Vòng focus 2px thay cho việc chỉ đổi màu viền (khó thấy khi dùng bàn phím).
           "w-full resize-y rounded-[var(--radius-md)] border bg-surface px-3 py-2.5 text-sm leading-6 text-fg outline-none placeholder:text-fg-muted focus:ring-2 disabled:opacity-60",
           invalid ? "border-danger focus:ring-danger/30" : "border-border focus:border-brand-600 focus:ring-brand-600/30",
-          !!max && "pb-6",
+          !!max && !hideCounter && "pb-6",
+          fill && "scrollbar-subtle min-h-0 flex-1 resize-none!",
         )}
       />
-      {max && (
+      {max && !hideCounter && (
         <span className="pointer-events-none absolute right-3 bottom-2 text-xs text-fg-muted tabular-nums">
           {value.length} / {max}
         </span>

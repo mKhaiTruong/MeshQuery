@@ -310,21 +310,24 @@ const OUT_OF_SCOPE = ["xóa", "xoá", "delete", "update", "insert", "drop", "ghi
 const PRESENTATION = ["ngắn gọn", "dễ hiểu", "thuật ngữ", "bảng", "trình bày", "viết lại", "diễn đạt", "giọng văn", "tóm tắt"];
 /** Gate 2: feedback đòi đổi dữ liệu → `requires_replan` (server tự revise plan như Gate 1). */
 const DATA_CHANGE = ["tháng", "quý", "tuần", "năm", "kỳ", "kênh", "campaign", "thêm", "bỏ", "so sánh", "ngưỡng", "chỉ số", "dữ liệu", "doanh thu"];
-const PLAN_REVISE_SUGGESTIONS = ["Thu hẹp về 1 tháng", "Chỉ lấy kênh Facebook và TikTok", "So sánh với tháng trước"];
+/** Chip của 422 khi revise Gate 1, khớp `PLAN_REVISE_EXAMPLES` / `UC03_REVISE_EXAMPLES` của backend. */
+const PLAN_REVISE_SUGGESTIONS = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa", "Đổi kỳ sang 2026-09"];
+const UC03_REVISE_SUGGESTIONS = ["low_ratio = 0.8"];
 
 /**
  * Gate 1 revise (cũng dùng cho Gate 2 `requires_replan`). Feedback mơ hồ / ngoài phạm vi → 422 body `Error`,
- * ticket + plan cũ KHÔNG đổi. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
+ * ticket + plan cũ KHÔNG đổi; chỉ Gate 1 kèm chip mẫu. Hợp lệ → plan `revision + 1`, về awaiting_plan_approval, xóa error / draft.
  */
-function revise(mt: MockTicket, feedback: string) {
+function revise(mt: MockTicket, feedback: string, gate: 1 | 2) {
   spendLlmCall();
-  if (has(feedback, OUT_OF_SCOPE))
-    err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).");
-  if (feedback.split(/\s+/).filter(Boolean).length < 3)
-    err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", {
-      suggestions: PLAN_REVISE_SUGGESTIONS,
-    });
   const old = mt.plan!;
+  const uc03 = old.operations.some((o) => o.op === "flag_roas_gap");
+  const extra = gate === 1 ? { suggestions: [...PLAN_REVISE_SUGGESTIONS, ...(uc03 ? UC03_REVISE_SUGGESTIONS : [])] } : undefined;
+  if (has(feedback, OUT_OF_SCOPE))
+    err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).", extra);
+  // Có số thì đủ rõ dù ngắn, vd "Ngưỡng 80%".
+  if (feedback.split(/\s+/).filter(Boolean).length < 3 && !/\d/.test(feedback))
+    err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", extra);
   const next = sc(mt.scenario).revise_to ?? mt.scenario;
   runPlanner(mt, next, old.revision + 1);
   if (mt.plan) mt.plan.summary = `${mt.plan.summary} (Đã áp dụng góp ý: "${feedback}")`;
@@ -368,7 +371,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
     return;
   }
   if (has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE)) {
-    revise(mt, feedback); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
+    revise(mt, feedback, 2); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
     return;
   }
   err(422, "needs_clarification", "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh.", {
@@ -643,10 +646,11 @@ const rawEngine = {
     requireRole(user, "manager");
     const mt = getOwned(user, id);
     if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
-    const choices = mt.error?.suggestions ?? [];
-    if (!choices.includes(body.choice)) err(422, "invalid_choice", "Lựa chọn không thuộc danh sách gợi ý.");
+    // `choice` = chip gợi ý hoặc câu Manager tự gõ (không bắt buộc thuộc error.suggestions).
     spendLlmCall();
-    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? DEFAULT_SCENARIO;
+    // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
+    // (vẫn mơ hồ, vd "dạo này" → lại needs_clarification với chip mới; không khớp → mặc định).
+    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? pickScenario(body.choice);
     runPlanner(mt, next);
     return viewFor(user, mt);
   },
@@ -684,7 +688,7 @@ const rawEngine = {
       runExecution(mt);
     } else {
       if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
-      if (body.action === "revise") revise(mt, fb);
+      if (body.action === "revise") revise(mt, fb, 1);
       else reject(mt, fb);
       audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate1_${body.action}`, detail: fb });
     }

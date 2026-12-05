@@ -80,7 +80,8 @@ ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
 // Clarify
 const c = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
 ok(c.ticket.status === "needs_clarification" && c.error?.suggestions?.length === 2, "clarify → 2 chip");
-ok(status(() => engine.clarify(mgr, c.ticket.ticket_id, { choice: "abc" })) === 422, "choice ngoài danh sách → 422");
+const cFree = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
+ok(engine.clarify(mgr, cFree.ticket.ticket_id, { choice: "abc" }).ticket.status === "awaiting_plan_approval", "câu tự gõ ngoài danh sách gợi ý → vẫn nhận");
 ok(engine.clarify(mgr, c.ticket.ticket_id, { choice: "Tháng 10/2026" }).ticket.status === "awaiting_plan_approval", "chọn chip → awaiting_plan_approval");
 
 // Variant

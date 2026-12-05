@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ClarificationAnswer, DraftReport, PlanDecision, ReportDecision, TicketCreate, TicketView } from "@/lib/contract";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { useDemoUser } from "./useDemoUser";
 import { keys } from "./tickets";
 
@@ -23,7 +24,8 @@ export function useCreateTicket() {
     mutationFn: (b: TicketCreate) => api.createTicket(b),
     onSuccess: (v) => {
       apply(v);
-      toast("Đã gửi ticket", "success");
+      // Cần làm rõ / không hỗ trợ → màn gửi hiện ngay tại chỗ.
+      if (reachedAnalyst(v)) toast("Đã gửi ticket", "success");
     },
   });
 }

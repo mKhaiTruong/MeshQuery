@@ -1,28 +1,42 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Gauge, ServerCrash, Unlink } from "lucide-react";
-import type { ApiError, PlanDecision, QueryPlan, TicketView } from "@/lib/contract";
-import { usePlan } from "@/hooks/tickets";
+import { createPortal } from "react-dom";
+import { AlertTriangle, Gauge } from "lucide-react";
+import type { ApiError, PlanDecision, PreparedQuery, QueryPlan, TicketView } from "@/lib/contract";
+import type { usePlan } from "@/hooks/tickets";
 import { usePlanDecision, useReloadTicket } from "@/hooks/mutations";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { ApiRequestError } from "@/lib/api-error";
 import { markForbidden } from "@/lib/forbidden";
+import { setGatePart, useGatePart, useScrollToPart } from "@/lib/gate-part";
 import { toast } from "@/lib/toast";
 import { canApprovePlan, hasOp, variantQueries } from "@/lib/ticket-selectors";
 import { groupQueries } from "@/lib/evidence";
-import { FAILED_TITLE } from "@/lib/copy";
-import { Banner, Button, Chip, SectionTitle, Skeleton } from "@/components/ui";
-import { DecisionDialog, ForbiddenPanel, GateActionBar, GateHeader, StaleBanner, dialogError, type Pending } from "./GateCommon";
-import { PlanDetails, QueryCard } from "./PlanParts";
+import { FAILED_TITLE, PLAN_STATUS_LABEL, TONE_CLASS, domainLabel } from "@/lib/copy";
+import { cn } from "@/lib/cn";
+import { Banner, Button, Chip, Skeleton } from "@/components/ui";
+import { DecisionDialog, ForbiddenPanel, GATE_PILL, GateActionBar, GateFrame, GateTicketBar, StaleBanner, dialogError, type Pending } from "./GateCommon";
+import { GateBox, GateColumns, autoBoxes, ratioBoxes } from "./GateBoxes";
+import { PlanOverview, QueryBlocks, QueryRow } from "./PlanParts";
 
 /** Ngưỡng hiển thị est_cost đỏ khi plan too_broad (ngưỡng thật do Validator backend quyết). */
 const OVER_BUDGET_ROWS = 1_000_000;
 
-/** A1 — Gate 1 (W 2.1–2.8). */
-export function PlanApprovalScreen({ view }: { view: TicketView }) {
+/** Câu mẫu Revise theo loại plan: những câu Planner hiểu được (backend `plan_revision.py`, PR #81, #85, #86). */
+function reviseExamples(plan: QueryPlan): string[] {
+  const examples = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa"];
+  // So sánh kỳ và xu hướng cần nhiều kỳ → nêu một tháng là chưa đủ rõ.
+  if (!hasOp(plan, "compare_period") && !hasOp(plan, "trend_analysis")) examples.push("Đổi kỳ sang tháng 9/2026");
+  if (hasOp(plan, "flag_roas_gap")) examples.push("Ngưỡng 80%");
+  if (hasOp(plan, "rank_metric")) examples.push("Lấy top 5");
+  if (plan.operations.some((o) => o.op === "filter_metric" && o.args.unit === "VND")) examples.push("Ngưỡng 300 triệu");
+  return examples;
+}
+
+/** A1 — Gate 1 (W 2.1–2.8). GateSwitch tải plan trước rồi mới mở màn này → mọi khối hiện ra trong một lượt. */
+export function PlanApprovalScreen({ view, planQ, entering }: { view: TicketView; planQ: ReturnType<typeof usePlan>; entering: boolean }) {
   const id = view.ticket.ticket_id;
   const { user } = useDemoUser();
-  const planQ = usePlan(id);
   const forbidden = planQ.error instanceof ApiRequestError && planQ.error.isForbiddenDomain ? planQ.error.body : null;
 
   useEffect(() => {
@@ -30,9 +44,9 @@ export function PlanApprovalScreen({ view }: { view: TicketView }) {
   }, [forbidden, user, id]);
 
   return (
-    <div className="flex min-h-full flex-col">
-      <div className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-6 py-6">
-        <GateHeader gate={1} ticket={view.ticket} revision={planQ.data?.revision} planStatus={planQ.data?.status} />
+    <GateFrame className={entering ? "gate-enter" : undefined}>
+      <div className="shrink-0 space-y-3 px-(--gate-x) pt-2">
+        <GateTicketBar ticket={view.ticket} version={planQ.data && `Revision ${planQ.data.revision}`} />
         {forbidden ? (
           <ForbiddenPanel error={forbidden} />
         ) : planQ.isLoading ? (
@@ -48,8 +62,26 @@ export function PlanApprovalScreen({ view }: { view: TicketView }) {
         ) : null}
       </div>
       {!forbidden && planQ.data && <PlanBody key={`${id}-${planQ.data.revision}`} view={view} plan={planQ.data} />}
-    </div>
+    </GateFrame>
   );
+}
+
+/** Nhãn trạng thái plan ở góc trái thanh đáy. */
+function PlanStatus({ status }: { status: QueryPlan["status"] }) {
+  const tone = status === "too_broad" ? "failed" : status === "awaiting_variant_approval" ? "clarify" : "gate1";
+  return <span className={cn(GATE_PILL, "border-transparent", TONE_CLASS[tone])}>{PLAN_STATUS_LABEL[status] ?? status}</span>;
+}
+
+/** Cột trái chưa kéo: bảng cuối nhận phần trống và co trước khi thiếu chỗ. */
+const LEFT_DEFAULT = autoBoxes([1, 1, 1000], [1, 1, 1000]);
+const RIGHT_DEFAULT = ratioBoxes([58, 42]);
+
+/** Truy vấn gây lỗi: contract không có query_id trong lỗi → tìm mã truy vấn, không có thì tên domain, trong câu báo lỗi. */
+function failedQueries(queries: PreparedQuery[], error: ApiError | null | undefined): PreparedQuery[] {
+  if (!error) return [];
+  const words = new Set(error.message.toLowerCase().split(/[^\p{L}\p{N}_]+/u));
+  const byId = queries.filter((q) => words.has(q.query_id.toLowerCase()));
+  return byId.length ? byId : queries.filter((q) => words.has(domainLabel(q.domain).toLowerCase()));
 }
 
 function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
@@ -67,6 +99,10 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
   // 422 của lần revise trước (Planner không dựng được plan mới từ feedback) → hiện trong dialog.
   const [refusal, setRefusal] = useState<ApiError | null>(null);
 
+  // Phần đang xem, chọn ở sidebar.
+  const part = useGatePart(id);
+  const top = useScrollToPart(part);
+
   const openRevise = (fill?: string) => {
     setPrefill(fill);
     setRefusal(null);
@@ -76,7 +112,11 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
   const failed = view.ticket.status === "failed";
   const variants = variantQueries(plan);
   const canApprove = canApprovePlan(view, plan, ticked) && !stale;
-  const groups = hasOp(plan, "compare_period") ? groupQueries(plan.queries) : [["", plan.queries] as const];
+  // Truy vấn cần kiểm tra đứng trước; trong mỗi nhóm, plan so sánh kỳ xếp kỳ mới nhất trước.
+  const byPeriod = hasOp(plan, "compare_period") ? groupQueries(plan.queries).flatMap(([, qs]) => qs) : plan.queries;
+  const queries = [...byPeriod.filter((q) => q.kind === "variant"), ...byPeriod.filter((q) => q.kind !== "variant")];
+  const fit = new Set(queries.map((q) => q.domain)).size <= 2;
+  const broken = failed ? failedQueries(queries, view.error) : [];
 
   const send = (body: PlanDecision) => {
     setPending(body.action);
@@ -106,7 +146,9 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         if (e.status === 422 && body.action === "approve" && variants.length) {
           const miss = new Set(variants.filter((q) => !ticked.has(q.query_id)).map((q) => q.query_id));
           setHighlight(miss);
-          document.getElementById(`q-${[...miss][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (part === "plan") setGatePart(id, "queries");
+          // Đợi phần truy vấn hiện ra rồi mới cuộn tới.
+          requestAnimationFrame(() => document.getElementById(`q-${[...miss][0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
           return toast(e.message, "danger");
         }
         toast(e.message, "danger");
@@ -116,14 +158,14 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
 
   if (forbidden)
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 pb-6">
+      <div className="px-(--gate-x) py-3">
         <ForbiddenPanel error={forbidden} />
       </div>
     );
 
   return (
     <>
-      <div className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-6 pb-6">
+      <div ref={top} className="shrink-0 space-y-1.5 px-(--gate-x) pt-1.5 empty:hidden">
         {stale && (
           <StaleBanner
             onReload={async () => {
@@ -148,60 +190,82 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
           </Banner>
         )}
         {failed && view.error && (
-          <Banner
-            tone="danger"
-            icon={view.error.code === "grain_error" ? <Unlink className="size-4" aria-hidden /> : <ServerCrash className="size-4" aria-hidden />}
-            title={`Lỗi khi chạy (${view.error.code}) — ${FAILED_TITLE[view.error.code] ?? ""}`}
-          >
-            <p>{view.error.message}</p>
-            <p className="text-xs text-fg-subtle">Plan revision {plan.revision} đã chạy — chỉ có thể Revise (tạo plan mới) hoặc Reject.</p>
-          </Banner>
-        )}
-        {plan.status === "awaiting_variant_approval" && (
-          <Banner tone="warning" title={`Kế hoạch có ${variants.length} truy vấn do AI chỉnh từ mẫu.`}>
-            Kiểm tra thay đổi và tick từng truy vấn trước khi Approve. Không có nút duyệt hàng loạt.
-          </Banner>
-        )}
-
-        <PlanDetails plan={plan} />
-
-        <div>
-          <SectionTitle>Truy vấn ({plan.queries.length})</SectionTitle>
-          <div className="space-y-4">
-            {groups.map(([period, qs]) => (
-              <div key={period || "all"} className="space-y-3">
-                {period && <div className="text-xs font-semibold text-fg-subtle">Kỳ {period}</div>}
-                {qs.map((q, i) => (
-                  <QueryCard
-                    key={q.query_id}
-                    query={q}
-                    defaultOpen={i === 0 && period === groups[0][0]}
-                    overBudget={plan.status === "too_broad" && q.est_cost.rows_scanned > OVER_BUDGET_ROWS}
-                    ticked={ticked.has(q.query_id)}
-                    highlight={highlight.has(q.query_id)}
-                    readonly={failed}
-                    onTick={(v) => {
-                      const next = new Set(ticked);
-                      if (v) next.add(q.query_id);
-                      else next.delete(q.query_id);
-                      setTicked(next);
-                      if (v) setHighlight((h) => new Set([...h].filter((x) => x !== q.query_id)));
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
+          <div role="alert">
+            <GateBox title="Lỗi khi chạy" icon={AlertTriangle} tone="red" bodyClassName="px-4 py-2">
+              <p className="font-semibold">
+                {view.error.code}
+                {FAILED_TITLE[view.error.code] && ` — ${FAILED_TITLE[view.error.code]}`}
+              </p>
+              <p>{view.error.message}</p>
+              <p className="text-xs leading-5 text-fg-subtle">Plan revision {plan.revision} đã chạy — chỉ có thể Revise (tạo plan mới) hoặc Reject.</p>
+            </GateBox>
           </div>
-        </div>
+        )}
       </div>
+
+      <GateColumns
+        // Kích thước kéo khi chỉ xem truy vấn lưu riêng → không đổi kích thước ở "Toàn bộ".
+        layoutKey={part === "queries" ? "gate1_queries_layout_v1" : "gate1_layout_v1"}
+        only={part === "plan" ? "left" : part === "queries" ? "right" : undefined}
+        columnsLabel="Đổi độ rộng cột kế hoạch và cột truy vấn"
+        leftDefault={LEFT_DEFAULT}
+        left={(divider) => (
+          <PlanOverview plan={plan} boxed divider={(i) => divider(i, `Đổi chiều cao ${["Tóm tắt và Tham số", "Tham số và Các bước"][i]}`)} />
+        )}
+        rightDefault={RIGHT_DEFAULT}
+        fitRight={fit}
+        // Mỗi domain 1 bảng.
+        right={(divider) => (
+          <QueryBlocks
+            queries={queries}
+            boxed
+            divider={fit ? (i) => divider(i, "Đổi chiều cao 2 bảng truy vấn") : undefined}
+            render={(q, i) => {
+              const overBudget = plan.status === "too_broad" && q.est_cost.rows_scanned > OVER_BUDGET_ROWS;
+              return (
+                <QueryRow
+                  key={q.query_id}
+                  query={q}
+                  boxed
+                  // 1–2 bảng: bảng nào cũng mở sẵn truy vấn đầu. Nhiều hơn: chỉ mở truy vấn cần kiểm tra (không có thì mở truy vấn đầu).
+                  defaultOpen={
+                    q.kind === "variant" ||
+                    overBudget ||
+                    broken.includes(q) ||
+                    (fit ? queries.findIndex((x) => x.domain === q.domain) === i : variants.length === 0 && i === 0)
+                  }
+                  overBudget={overBudget}
+                  ticked={ticked.has(q.query_id)}
+                  highlight={highlight.has(q.query_id)}
+                  readonly={failed}
+                  onTick={(v) => {
+                    const next = new Set(ticked);
+                    if (v) next.add(q.query_id);
+                    else next.delete(q.query_id);
+                    setTicked(next);
+                    if (v) setHighlight((h) => new Set([...h].filter((x) => x !== q.query_id)));
+                  }}
+                />
+              );
+            }}
+          />
+        )}
+      />
 
       <GateActionBar
         approveLabel="Approve & chạy"
+        approveHint={
+          stale
+            ? "Bản đang xem đã cũ, cần tải lại"
+            : plan.status === "too_broad"
+              ? "Kế hoạch quá rộng, hãy Revise hoặc Reject"
+              : "Tick đủ các biến thể để Approve"
+        }
         canApprove={canApprove}
         showApprove={!failed}
         disabled={stale}
         pending={pending}
-        counter={variants.length > 0 && `Đã kiểm tra ${variants.filter((q) => ticked.has(q.query_id)).length}/${variants.length} biến thể`}
+        checks={<PlanStatus status={plan.status} />}
         onApprove={() =>
           send({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: [...ticked] } : {}) })
         }
@@ -212,25 +276,32 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         }}
       />
 
-      <DecisionDialog
-        kind="revise"
-        gate={1}
-        open={dialog === "revise"}
-        prefill={prefill}
-        nextRevision={plan.revision + 1}
-        pending={pending === "revise"}
-        refusal={refusal}
-        onClose={() => setDialog(null)}
-        onSubmit={(fb) => send({ action: "revise", revision: plan.revision, feedback: fb })}
-      />
-      <DecisionDialog
-        kind="reject"
-        open={dialog === "reject"}
-        pending={pending === "reject"}
-        refusal={refusal}
-        onClose={() => setDialog(null)}
-        onSubmit={(fb) => send({ action: "reject", revision: plan.revision, feedback: fb })}
-      />
+      {/* Portal: dialog là `fixed`, không để vùng @container giới hạn. */}
+      {createPortal(
+        <>
+          <DecisionDialog
+            kind="revise"
+            gate={1}
+            open={dialog === "revise"}
+            prefill={prefill}
+            nextRevision={plan.revision + 1}
+            examples={reviseExamples(plan)}
+            pending={pending === "revise"}
+            refusal={refusal}
+            onClose={() => setDialog(null)}
+            onSubmit={(fb) => send({ action: "revise", revision: plan.revision, feedback: fb })}
+          />
+          <DecisionDialog
+            kind="reject"
+            open={dialog === "reject"}
+            pending={pending === "reject"}
+            refusal={refusal}
+            onClose={() => setDialog(null)}
+            onSubmit={(fb) => send({ action: "reject", revision: plan.revision, feedback: fb })}
+          />
+        </>,
+        document.body,
+      )}
     </>
   );
 }

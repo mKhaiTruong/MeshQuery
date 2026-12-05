@@ -108,7 +108,7 @@ class TicketConflictError(TicketServiceError):
 
 
 class InvalidTicketRequestError(TicketServiceError):
-    """Body đúng schema nhưng sai so với state, vd `choice` ngoài `suggestions` (→ 422)."""
+    """Body đúng schema nhưng sai so với state, vd câu làm rõ ghép vượt 2000 ký tự (→ 422)."""
 
 
 class RevisionRefusedError(TicketServiceError):
@@ -578,20 +578,20 @@ class TicketService:
         return record
 
     async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
-        """Ghép câu hỏi gốc + các lựa chọn của Manager rồi chạy lại Planner.
+        """Ghép câu hỏi gốc + các câu trả lời của Manager rồi chạy lại Planner.
+
+        `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ (độ dài / ký tự ẩn
+        đã chặn ở schema `ClarificationAnswer`). Vẫn mơ hồ → `needs_clarification` với lựa chọn mới.
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
             TicketConflictError: Ticket không ở `needs_clarification`.
-            InvalidTicketRequestError: `choice` không thuộc `error.suggestions` lần trước,
-                hoặc câu ghép vượt 2000 ký tự.
+            InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
             record = self.get(ticket_id, viewer)
             if record.ticket.status != "needs_clarification" or record.error is None:
                 raise TicketConflictError(f"Ticket đang ở {record.ticket.status}, không cần làm rõ")
-            if answer.choice not in (record.error.suggestions or []):
-                raise InvalidTicketRequestError("Lựa chọn không nằm trong danh sách gợi ý")
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
