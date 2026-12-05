@@ -1322,3 +1322,152 @@ async def test_analyze_ticket_modified_year_is_not_whole_year(question, window):
         assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
     else:
         assert (filters.period_start, filters.period_end) == window
+
+
+# ----- Unicode NFD (gõ dấu tổ hợp): Planner phải đọc kỳ như câu NFC -----
+
+
+def test_planner_ticket_normalizes_question_to_nfc():
+    """Kiểm tra PlannerTicket đưa câu NFD về NFC (regex đọc kỳ chạy trên câu này)."""
+    from unicodedata import normalize
+
+    nfd = normalize("NFD", "Tổng chi phí quảng cáo tháng 10/2026")
+    assert nfd != normalize("NFC", nfd)
+
+    assert PlannerTicket(question=nfd).question == normalize("NFC", nfd)
+
+
+async def test_nfd_question_resolves_same_period_as_nfc(ready):
+    """Kiểm tra câu NFD ra ready đúng tháng 10/2026 như câu NFC (trước đây hỏi lại vì regex không khớp)."""
+    from unicodedata import normalize
+
+    question = normalize("NFD", "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(ready))
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))
+
+
+# ----- #98: che tên kênh khỏi câu gửi Semantic Verifier -----
+
+
+@pytest.mark.parametrize(
+    ("question", "masked"),
+    [
+        ("Tổng chi phí quảng cáo của kênh Google tháng 10/2026", "Tổng chi phí quảng cáo của tháng 10/2026"),
+        ("Tổng chi phí quảng cáo tháng 10/2026, chỉ TikTok", "Tổng chi phí quảng cáo tháng 10/2026,"),
+        ("Doanh thu quy gán riêng kênh Facebook và email kỳ 2026-11", "Doanh thu quy gán và kỳ 2026-11"),
+        ("Chi phí gg ads tháng 10/2026", "Chi phí tháng 10/2026"),
+        ("Chi phí quảng cáo tháng 10/2026", "Chi phí quảng cáo tháng 10/2026"),  # không có kênh: giữ nguyên
+    ],
+)
+def test_mask_channels_removes_channel_names_and_prefix(question, masked):
+    """Kiểm tra che tên kênh catalog + alias, kèm "kênh" / "chỉ" / "riêng" đứng trước; câu không kênh giữ nguyên."""
+    from src.agents.planner import _mask_channels
+
+    assert _mask_channels(question) == masked
+
+
+async def test_verifier_receives_question_without_channel_and_keeps_ready():
+    """Kiểm tra câu ví dụ #98: verifier nhận câu đã che kênh, trả ready → plan giữ ready; quote vẫn đối chiếu câu gốc."""
+    from src.agents.planner import _verify_query_metric
+
+    question = "Tổng chi phí quảng cáo của kênh Google tháng 10/2026"
+    analysis = PlannerAnalysis.model_validate_json(json.dumps(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]}
+    ))
+    client = provider({"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None)
+
+    sent = json.loads(client.ainvoke.await_args.args[0][-1].content)["question"]
+    assert "google" not in sent.casefold() and "kênh" not in sent.casefold()
+    assert result == analysis
+
+
+async def test_channel_question_reaches_ready_through_full_planner():
+    """Kiểm tra luồng đầy đủ AR11_08 (kênh "chỉ Google"): verifier không thấy tên kênh, trả ready → plan ready."""
+    question = "Liệt kê doanh thu quy gán của từng campaign cho kỳ 2026-11, chỉ Google."
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["attributed_revenue"],
+         "filters": {"channels": ["Google"]}},
+        {"status": "ready", "metric": "attributed_revenue", "quote": "doanh thu quy gán"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    verifier_text = client.ainvoke.await_args_list[1].args[0][-1].content
+    assert "google" not in verifier_text.casefold()
+    assert run.analysis.status == "ready"
+    assert run.analysis.filters.channels == ["google"]
+
+
+async def test_verifier_unsupported_without_channel_stays_unsupported():
+    """Kiểm tra câu không có kênh mà verifier trả unsupported → vẫn unsupported (che kênh không nới gì khác)."""
+    question = "Ngân sách quảng cáo dự kiến tháng 10/2026"
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]},
+        {"status": "unsupported", "metric": None, "quote": None},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "unsupported"
+
+
+# ----- #98 luồng đầy đủ: "của kênh / kênh / bên / ở kênh X" là phạm vi lấy kênh -----
+
+
+@pytest.mark.parametrize(
+    ("question", "llm_channels", "expected"),
+    [
+        pytest.param("Tổng chi phí quảng cáo của kênh Google tháng 10/2026", ["Google"], ["google"], id="issue98_cua_kenh"),
+        pytest.param("chi phí quảng cáo kênh TikTok tháng 10/2026", ["TikTok"], ["tiktok"], id="kenh"),
+        pytest.param("Chi phí quảng cáo bên Facebook tháng 10/2026", ["Facebook"], ["facebook"], id="ben"),
+        pytest.param("Chi phí quảng cáo ở kênh Email tháng 10/2026", ["Email"], ["email"], id="o_kenh"),
+    ],
+)
+async def test_channel_after_kenh_prefix_is_ready_end_to_end(question, llm_channels, expected):
+    """Kiểm tra luồng đầy đủ (classifier + guard kênh + verifier, LLM giả): kênh sau "của kênh / kênh / bên / ở kênh" → ready.
+
+    Trước đây guard kênh hỏi lại "Xác nhận danh sách kênh…" vì tên kênh không đứng sau từ khóa phạm vi.
+    """
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+         "filters": {"channels": llm_channels}},
+        {"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels == expected
+    assert client.ainvoke.await_count == 2  # verifier có chạy (và không thấy tên kênh)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("So sánh Google và Facebook tháng 10/2026", None),  # không có từ khóa phạm vi: giữ như cũ (hỏi lại)
+        ("Doanh thu từng kênh tháng 10/2026", (set(), set())),  # "kênh" không kèm tên kênh: không phải mệnh đề kênh
+        ("Chi phí các kênh quảng cáo tháng 10/2026", (set(), set())),
+        ("kênh Google và kênh Zalo tháng 10/2026", None),  # kênh lạ nối bằng "và" vẫn mơ hồ
+    ],
+)
+def test_kenh_prefix_does_not_loosen_uncertain_scopes(question, expected):
+    """Kiểm tra từ khóa mới không nới các ca mơ hồ cũ và không biến chữ "kênh" chung chung thành mệnh đề kênh."""
+    assert read_channel_scope(question) == expected
+
+
+async def test_compare_two_channels_without_scope_word_still_asks_back():
+    """Kiểm tra "So sánh Google và Facebook tháng 10/2026" end-to-end vẫn hỏi lại danh sách kênh như trước."""
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+         "filters": {"channels": ["Google", "Facebook"]}},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question="So sánh Google và Facebook tháng 10/2026"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]

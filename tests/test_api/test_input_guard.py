@@ -60,9 +60,9 @@ def test_hidden_char_rejected_with_code_point(char):
     ids=["vietnamese", "newline_tab", "emoji", "nfd_vietnamese"],
 )
 def test_normal_text_passes_unchanged(text):
-    """Kiểm tra text hợp lệ đi qua nguyên vẹn (không bị tự xóa / sửa ký tự)."""
+    """Kiểm tra text hợp lệ không bị xóa ký tự; schema chỉ đưa về NFC (chữ nhìn y hệt, NFD → NFC)."""
     assert reject_hidden_chars(text) == text
-    assert TicketCreate(question=text).question == text
+    assert TicketCreate(question=text).question == unicodedata.normalize("NFC", text)
 
 
 @pytest.mark.parametrize(

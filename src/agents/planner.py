@@ -17,7 +17,7 @@ from unicodedata import normalize
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
@@ -40,6 +40,7 @@ from src.agents.example_retriever import ExampleRetriever, default_embedder, for
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
+    CHANNEL_ALIASES,
     DOMAIN_REGISTRY,
     EXCLUSION_CHANNELS,
     METRIC_REGISTRY,
@@ -99,7 +100,14 @@ RATIO_TOKEN = re.compile(
     re.IGNORECASE,
 )
 _EXCLUSION_PREFIX = r"ngoại\s+trừ|không\s+(?:tính|lấy)|bỏ(?:\s+qua)?|loại(?:\s+trừ)?|trừ|excluding|except"
-_INCLUSION_PREFIX = r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|riêng|trên|theo\s+kênh|cho|only"
+# "của kênh / ở kênh / kênh / bên Google" (#98): tên kênh đứng sau các từ này cũng là phạm vi lấy kênh.
+# Cụm dài trước cụm ngắn; "kênh" không kèm tên kênh catalog phía sau thì bị bỏ qua như "cho" (không phải mệnh đề kênh).
+# "kênh" / "bên" ngay sau ", " hoặc "và " là phần tiếp của danh sách trước ("loại trừ Facebook, kênh MySpace"):
+# không mở mệnh đề mới, để luật cũ (kênh lạ có nhãn "kênh" trong danh sách → mơ hồ) vẫn áp dụng.
+_INCLUSION_PREFIX = (
+    r"chỉ(?:\s+lấy|\s+tính|\s+dùng)?|riêng|trên|theo\s+kênh|của\s+kênh|ở\s+kênh"
+    r"|(?<!,\s)(?<!và\s)(?:kênh|bên)|cho|only"
+)
 _CHANNEL_SCOPE = re.compile(
     rf"\b(?:(?P<exclude>{_EXCLUSION_PREFIX})|(?P<include>{_INCLUSION_PREFIX}))"
     r"\s+(?P<label>(?:các\s+)?(?:kênh|channels?)\s+)?",
@@ -150,6 +158,12 @@ class PlannerTicket(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
     grain: Grain | None = None
     period_hint: str | None = None
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def _question_to_nfc(cls, value: object) -> object:
+        # Regex đọc kỳ / kênh chạy trên câu gốc: câu NFD ("tháng" gõ dấu rời) không khớp → hỏi lại nhầm.
+        return normalize("NFC", value) if isinstance(value, str) else value
 
 
 class AnalysisFilters(BaseModel):
@@ -1035,6 +1049,23 @@ _METRIC_VERIFICATION_INSTRUCTIONS = (
 )
 
 
+#98: verifier hay coi "kênh Google" là yêu cầu ngoài catalog → phủ quyết câu query_metric đúng.
+# Kênh đã được guard kênh ở _validate_analysis kiểm; verifier chỉ cần xét chỉ số → che tên kênh (kể cả alias)
+# cùng "kênh" / "chỉ" / "riêng" đứng ngay trước.
+_VERIFIER_CHANNEL_MASK = re.compile(
+    rf"(?<!\w)(?:(?:kênh|chỉ|riêng)\s+)*{channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}",
+    re.IGNORECASE,
+)
+
+
+def _mask_channels(question: str) -> str:
+    """Remove channel names (and a leading "kênh" / "chỉ" / "riêng") from the text sent to the verifier.
+
+    Example: "Tổng chi phí quảng cáo của kênh Google tháng 10/2026" → "Tổng chi phí quảng cáo của tháng 10/2026".
+    """
+    return " ".join(_VERIFIER_CHANNEL_MASK.sub(" ", question).split())
+
+
 class MetricVerification(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -1073,7 +1104,8 @@ async def _verify_query_metric(
         return clarification
     # Match sentence casing across the UI and evaluation inputs without
     # changing the original ticket or the case-insensitive quote check.
-    question_text = ticket.question.strip()
+    # Tên kênh bị che chỉ trong text gửi verifier; quote vẫn đối chiếu câu gốc ở dưới.
+    question_text = _mask_channels(ticket.question.strip())
     question_text = question_text[:1].upper() + question_text[1:]
     messages = [
         SystemMessage(content=(

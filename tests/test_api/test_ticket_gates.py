@@ -517,3 +517,44 @@ def test_gate2_revise_requires_replan_refused_by_planner_returns_422(api, connec
     view = api.get(_url(ticket_id), headers=ANALYST).json()
     assert (view["ticket"]["status"], view["plan"]["revision"]) == ("awaiting_report_review", 1)
     assert view["draft_report"] == old
+
+
+def test_nfd_text_is_stored_as_nfc_and_parsed_over_http(api):
+    """Kiểm tra câu hỏi + góp ý revise gõ NFD qua API: lưu NFC, Planner đọc đúng kỳ, Revise đổi đúng kỳ."""
+    from unicodedata import normalize
+
+    nfd_question = normalize("NFD", QUESTION)
+    ticket_id = _create(api, {"question": nfd_question})
+
+    view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert view["ticket"]["question"] == QUESTION  # lưu NFC
+    assert view["ticket"]["status"] == "awaiting_plan_approval"
+    assert view["plan"]["params"]["period_start"] == "2026-10-01"
+
+    feedback = normalize("NFD", "Đổi kỳ sang tháng 9/2026")
+    resp = api.post(_url(ticket_id, "/plan/decision"), json={"action": "revise", "revision": 1, "feedback": feedback},
+                    headers=ANALYST)
+    assert resp.status_code == 200, resp.json()
+    assert (resp.json()["plan"]["revision"], resp.json()["plan"]["params"]["period_start"]) == (2, "2026-09-01")
+
+
+@pytest.mark.parametrize(
+    ("model", "field", "extra"),
+    [
+        ("TicketCreate", "question", {}),
+        ("ClarificationAnswer", "choice", {}),
+        ("PlanDecision", "feedback", {"action": "reject", "revision": 1}),
+        ("ReportDecision", "feedback", {"action": "reject", "revision": 1}),
+        ("ReportDecision", "edited_summary", {"action": "approve", "revision": 1}),
+    ],
+)
+def test_api_text_fields_normalize_to_nfc(model, field, extra):
+    """Kiểm tra mọi field chữ người dùng gõ ở API được đưa về NFC trước khi lưu."""
+    from unicodedata import normalize
+
+    from src.models import schemas
+
+    text = "Chỉ lấy kênh TikTok tháng 10/2026"
+    parsed = getattr(schemas, model).model_validate({**extra, field: normalize("NFD", text)})
+
+    assert getattr(parsed, field) == text

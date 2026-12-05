@@ -662,12 +662,12 @@ def test_flow_empty_store_lists_nothing(api):
     ],
 )
 def test_flow_vietnamese_question_stored_verbatim(api, question):
-    """Kiểm tra câu hỏi NFD / viết hoa lưu nguyên văn như Manager gõ, có period_hint thì vẫn ra plan."""
+    """Kiểm tra câu hỏi NFD / viết hoa giữ nguyên chữ Manager gõ (NFD lưu thành NFC, nhìn y hệt), vẫn ra plan."""
     created = _create(api, body={"question": question, "period_hint": "2026-10"}).json()
     fetched = api.get(f"/api/v1/tickets/{created['ticket']['ticket_id']}", headers=ANALYST).json()
 
     assert fetched["ticket"]["status"] == "awaiting_plan_approval"
-    assert fetched["ticket"]["question"] == question
+    assert fetched["ticket"]["question"] == unicodedata.normalize("NFC", question)
 
 
 def test_flow_max_length_question_round_trips(api):
