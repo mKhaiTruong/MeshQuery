@@ -47,7 +47,7 @@
 - Tăng độ chính xác của Planner trên câu diễn đạt lại và câu dùng thuật ngữ nghiệp vụ bằng RAG.
 - Đo riêng từng tầng RAG trên AR02 held-out trước khi bật trên live.
 
-### Đã xác minh đến 02/12
+### Đã xác minh đến 05/12
 
 | Ngày | Công việc / quyết định | Bằng chứng |
 |---|---|---|
@@ -63,6 +63,7 @@
 | 02/12 | Key OpenAI cũ bị provider từ chối (`401` ở mọi lượt gọi). Đã thay key trên Railway và `.env`, chạy lại eval không còn `401`. | Lần đo C1 đầu tiên: 130/130 lỗi kỹ thuật |
 | 02/12 | Đo 5 cấu hình trên AR02 held-out (26 câu × 5 lượt, cùng buổi, status cuối sau Builder): không RAG 53.8% · chỉ tài liệu 74.6% · chỉ few-shot 68.5% · cả hai 85.4% · cả hai + #70 96.2%. | [`Planner RAG ablation`](eval/results/planner_rag_ablation.md) |
 | 02/12 | Bật cả hai cờ RAG trên live. | Railway backend deploy `0ff9f6cd` 02/12 12:20, `railway variables` xác nhận 2 cờ = 1 |
+| 05/12 | Đo AR11 (30 câu unseen, `gpt-4o-mini`, 2 cờ RAG bật, code `dcf6ed0`, 1 lượt): status 26/30, false acceptance 0/6, false rejection 3/18, plan khớp 14/18, tổng p50 2.0 s / p95 3.5 s. AR11 đã dùng 1 lần, không chỉnh prompt / few-shot theo nó. | [`Planner AR11 v1`](eval/results/planner_ar11_v1.md) |
 
 ### Khó khăn và quyết định
 
@@ -84,3 +85,6 @@
 - B xác nhận nhãn AR02_48.
 - Mở rộng bộ held-out mới chưa dùng để chọn cấu hình (kho few-shot đã được chỉnh có tham chiếu held-out).
 - Đo thêm độ chính xác tham số và kết quả end-to-end với RAG bật trên live.
+- Sau Gate 3, từ lỗi AR11 (đo lại trên held-out mới, không báo cáo bằng AR11):
+    - Tính tuần ISO bằng code cho đủ cách viết: dùng chung năm cho "từ tuần A đến tuần B năm Y", nhận lại "tuần N" không năm (AR11_06, AR11_18).
+    - Guard toán tử ngưỡng ≠ filter: câu có toán tử ngưỡng mà intent ≠ `filter_metric` thì không ra `ready` thẳng (AR11_14).
