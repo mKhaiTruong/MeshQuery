@@ -440,6 +440,14 @@ def _labels(domains: Iterable[Domain]) -> str:
     return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
 
 
+def _log_decision(gate: str, record: TicketRecord, action: str, viewer: Viewer) -> None:
+    # Sự kiện chấm pilot (#43 mục 4): chỉ id / role / action / status, KHÔNG feedback / câu hỏi / SQL / số.
+    logger.info(
+        "%s decision id=%s by=%s role=%s action=%s status=%s",
+        gate, record.ticket.ticket_id, viewer.user_id, viewer.role, action, record.ticket.status,
+    )
+
+
 _GRAIN_ERROR_MESSAGE = "Dữ liệu 2 domain không ghép được theo kỳ × campaign. Analyst cần sửa kế hoạch."
 # Lý do lỗi dữ liệu của nhánh INT-02 (MetricEvidenceError trong metric_evidence.py) → lời nhắn đúng nguyên nhân.
 _METRIC_DATA_ERRORS = {
@@ -643,10 +651,12 @@ class TicketService:
             if decision.action == "revise":
                 await self._revise(record, plan, decision.feedback or "", with_examples=True)
                 self.store.save(record)
+                _log_decision("gate1", record, decision.action, viewer)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                _log_decision("gate1", record, decision.action, viewer)
                 return record
 
             if status == "failed":
@@ -659,6 +669,7 @@ class TicketService:
             results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
             self._apply_results(record, plan, results, viewer)
             self.store.save(record)
+            _log_decision("gate1", record, decision.action, viewer)
             return record
 
     # ----- Gate 2 -----
@@ -697,10 +708,12 @@ class TicketService:
             if decision.action == "revise":
                 await self._revise_report(record, plan, draft, decision.feedback or "")
                 self.store.save(record)
+                _log_decision("gate2", record, decision.action, viewer)
                 return record
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                _log_decision("gate2", record, decision.action, viewer)
                 return record
 
             summary = decision.edited_summary or draft.summary_text
@@ -727,6 +740,7 @@ class TicketService:
             record.ticket = _with(record.ticket, status="published", updated_at=now)
             self.store.save(record)
             logger.info("ticket published id=%s report=%s by=%s", ticket_id, draft.report_id, viewer.user_id)
+            _log_decision("gate2", record, decision.action, viewer)
             return record
 
     # ----- nội bộ -----

@@ -11,6 +11,7 @@ restart là mất); có → `PostgresTicketRepository` (`src/services/ticket_rep
 """
 
 import asyncio
+import json
 import logging
 from collections import defaultdict
 from collections.abc import Iterator
@@ -283,6 +284,18 @@ _HANDLED_ERRORS = (
 
 
 def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONResponse:
+    """Map exception của service / Planner sang HTTP response và ghi 1 dòng log sự kiện.
+
+    Log chỉ gồm `ticket_id` + HTTP status + `code` (chấm pilot #43 mục 4), không ghi `message`
+    vì message có thể lặp lại input của người dùng.
+    """
+    response = _build_error_response(exc, ticket_id)
+    code = json.loads(response.body).get("code")
+    logger.info("api error ticket=%s status=%s code=%s", ticket_id, response.status_code, code)
+    return response
+
+
+def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse:
     """Map exception của service / Planner sang HTTP response theo contract mục 2 › HTTP status code."""
     if isinstance(exc, ForbiddenDomainsError):
         error = Error(

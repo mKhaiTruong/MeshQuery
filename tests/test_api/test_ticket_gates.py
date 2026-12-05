@@ -7,6 +7,7 @@ Logic chuyển trạng thái chi tiết đã test ở tests/test_services/test_t
 """
 
 import json
+import logging
 
 import pytest
 from fastapi.testclient import TestClient
@@ -393,6 +394,19 @@ def test_clarification_over_http(api):
     assert free.json()["ticket"]["status"] == "awaiting_plan_approval"  # câu gõ có kỳ → Planner dựng được plan
 
     assert api.post(_url(clear, "/clarification"), json={"choice": "x"}, headers=MANAGER).status_code == 409
+
+
+def test_api_error_logs_status_and_code_only(api, caplog):
+    """Kiểm tra lỗi service qua HTTP ghi 1 dòng log `api error` (ticket_id, status, code), không ghi message."""
+    clear = _create(api)
+
+    with caplog.at_level(logging.INFO, logger="ai20k.api"):
+        response = api.post(_url(clear, "/clarification"), json={"choice": "Tháng 10/2026"}, headers=MANAGER)
+
+    assert response.status_code == 409
+    messages = [record.getMessage() for record in caplog.records if record.name == "ai20k.api"]
+    assert messages == [f"api error ticket={clear} status=409 code=conflict"]
+    assert response.json()["message"] not in " ".join(messages)
 
 
 def test_source_error_fails_ticket_over_http(api, connector):
