@@ -94,7 +94,7 @@ Chi phí (ước tính từ token):
 
 ## 5. Ước tính theo quy mô (so với `LLM_DAILY_CAP`: mặc định code 150 · live 300)
 
-Live đang đặt `LLM_DAILY_CAP=300` (biến môi trường Railway backend, kiểm 06/12 (kiểm bằng `railway variables --service backend`, biến `LLM_DAILY_CAP`)); mặc định trong code (`src/config.py`) vẫn là 150.
+Live đang đặt `LLM_DAILY_CAP=300` (biến môi trường Railway backend, kiểm 06/12 bằng `railway variables --service backend`); mặc định trong code (`src/config.py`) vẫn là 150.
 
 | Quy mô / ngày | Lượt LLM / ngày | Chi phí / ngày (không cache · có cache) | Trần mặc định 150 | Trần live 300 |
 |---|---|---|---|---|
