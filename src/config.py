@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # cho toàn app (đếm in-memory, 1 instance). Vượt trần → HTTP 429 `rate_limited`, không gọi LLM.
     llm_max_tokens: int = Field(default=1024, ge=1, le=16384)
     llm_daily_cap: int = Field(default=150, ge=0)
+    # Route boilerplate /chat, /chat/resume, /status: không role, không qua LLM_DAILY_CAP, dùng model_generate.
+    # BFF chuyển mọi path nên mặc định TẮT (404); chỉ bật khi demo local.
+    legacy_chat_enabled: bool = False
 
     # Agent loop — escape hatch chống loop vô hạn (bài học team 011:
     # luôn phải có một đường tới END dù LLM cứ đòi gọi tool mãi)

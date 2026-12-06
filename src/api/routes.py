@@ -67,6 +67,19 @@ logger = logging.getLogger("ai20k.api")
 router = APIRouter()
 
 
+def require_legacy_chat(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Return 404 for the boilerplate agent routes unless LEGACY_CHAT_ENABLED is set.
+
+    Raises:
+        HTTPException: 404 Not Found when the flag is off, same body as an unknown path.
+    """
+    if not settings.legacy_chat_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+_LEGACY = [Depends(require_legacy_chat)]
+
+
 def _config(session_id: str) -> dict:
     return {"configurable": {"thread_id": session_id}}
 
@@ -86,7 +99,7 @@ def _to_chat_response(result: dict, session_id: str) -> ChatResponse:
     return ChatResponse(response=result.get("response", ""), analysis=analysis, session_id=session_id)
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
 async def chat(request: ChatRequest) -> ChatResponse:
     """Chat với AI agent. Nếu agent đang chờ human review, response chứa hướng dẫn resume."""
     try:
@@ -102,7 +115,7 @@ class ResumeRequest(BaseModel):
     resume: str  # "approve" | "reject"
 
 
-@router.post("/chat/resume", response_model=ChatResponse)
+@router.post("/chat/resume", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
 async def chat_resume(request: ResumeRequest) -> ChatResponse:
     """Resume sau HITL interrupt — phê duyệt hoặc từ chối hành động rủi ro."""
     try:
@@ -113,7 +126,7 @@ async def chat_resume(request: ResumeRequest) -> ChatResponse:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/status")
+@router.get("/status", dependencies=_LEGACY, include_in_schema=False)
 async def agent_status():
     """Kiểm tra trạng thái agent."""
     return {"status": "ready", "agent": "LangGraph Agent v2.0"}
