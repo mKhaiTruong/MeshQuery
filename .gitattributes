@@ -1,2 +1,3 @@
 * text=auto
 *.sh text eol=lf
+eval/gs01/safety_dataset.json text eol=lf
