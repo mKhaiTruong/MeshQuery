@@ -12,6 +12,7 @@ from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, Retriev
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
+    _PARTIAL_MONTH,
     PlannerAnalysis,
     PlannerError,
     PlannerTicket,
@@ -1504,6 +1505,10 @@ def query_metric_provider(metric, domains, period_start, period_end):
                      ("2026-10-01", "2026-11-01"), id="nua_dau_thang"),
         pytest.param("Chi phí quảng cáo cuối tháng 10/2026", "ad_spend", ["marketing"],
                      ("2026-10-01", "2026-11-01"), id="cuoi_thang"),
+        pytest.param("Chi phí quảng cáo 7 ngày đầu tháng 10/2026", "ad_spend", ["marketing"],
+                     ("2026-10-01", "2026-11-01"), id="n_ngay_dau"),
+        pytest.param("Chi phí quảng cáo tuần cuối tháng 10/2026", "ad_spend", ["marketing"],
+                     ("2026-10-01", "2026-11-01"), id="tuan_cuoi_thang"),
     ],
 )
 async def test_partial_month_period_asks_back(question, metric, domains, period):
@@ -1516,6 +1521,40 @@ async def test_partial_month_period_asks_back(question, metric, domains, period)
 
     assert run.analysis.status == "needs_clarification"
     assert PARTIAL_MONTH_ASK_BACK in run.analysis.suggestions
+
+
+J21_QUESTION = "xin roas bc cua tt trong 10 ngay cuoi t9/26"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [J21_QUESTION, "7 ngày đầu tháng 10/2026", "tuần đầu tháng 10/2026", "3 ngay dau thang 10"],
+)
+def test_partial_month_pattern_catches_n_days_and_weeks(question):
+    """Kiểm tra regex kỳ lẻ bắt "<số> ngày đầu / cuối" (có / không dấu) và "tuần đầu / cuối tháng".
+
+    J21 (held-out 6) "10 ngay cuoi t9/26" từng ra ready cả tháng 9 (số sai) vì regex không bắt cụm này.
+    """
+    assert _PARTIAL_MONTH.search(question)
+
+
+@pytest.mark.parametrize("question", ["Chi phí quảng cáo tháng 10/2026", "10 ngày tới", "ngày đầu tiên"])
+def test_partial_month_pattern_ignores_full_month(question):
+    """Kiểm tra đối chứng: cả tháng, "10 ngày tới" (không có đầu / cuối) hay "ngày đầu tiên" (không có số) không khớp."""
+    assert not _PARTIAL_MONTH.search(question)
+
+
+async def test_j21_last_n_days_is_not_ready():
+    """Kiểm tra J21 end-to-end: LLM trả ready cả tháng 9 thì Planner vẫn hỏi lại, không ra ready."""
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["reported_roas"],
+         "filters": {"period_start": "2026-09-01", "period_end": "2026-10-01"}},
+        {"status": "ready", "metric": "reported_roas", "quote": "roas bc"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=J21_QUESTION), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
 
 
 async def test_full_month_period_stays_ready():

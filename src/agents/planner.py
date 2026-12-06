@@ -117,8 +117,13 @@ _CHANNEL_SCOPE = re.compile(
 _SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
-# "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng": resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
-_PARTIAL_MONTH = re.compile(r"\b(?:nửa(?:\s+(?:đầu|cuối))?|giữa|đầu|cuối)\s+tháng\b", re.IGNORECASE)
+# "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
+# (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
+_PARTIAL_MONTH = re.compile(
+    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
+    r"|\d+\s+(?:ngày|ngay)\s+(?:đầu|cuối|dau|cuoi))\b",
+    re.IGNORECASE,
+)
 # After a real channel, a non-channel item is an unknown channel only when it is joined by "và"
 # ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
 _JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
