@@ -216,12 +216,24 @@ def trend_windows(
         return []
     windows = []
     while start < end and len(windows) < maximum:
-        if grain == "week":
-            next_start = start + timedelta(days=7)
-        elif start.month == 12:
-            next_start = date(start.year + 1, 1, 1)
-        else:
-            next_start = date(start.year, start.month + 1, 1)
+        next_start = _next_period_start(start, grain)
         windows.append((start, next_start))
         start = next_start
     return windows if start == end and len(windows) >= minimum else []
+
+
+def _next_period_start(start: date, grain: Literal["month", "week"]) -> date:
+    if grain == "week":
+        return start + timedelta(days=7)
+    return date(start.year + 1, 1, 1) if start.month == 12 else date(start.year, start.month + 1, 1)
+
+
+def is_full_grain_period(start: date, end: date, grain: Literal["month", "week"]) -> bool:
+    """Return whether ``[start, end)`` is exactly one whole period of ``grain``.
+
+    A month runs from day 1 to day 1 of the next month; a week from a Monday to
+    the Monday 7 days later. "01/10 → 16/10" or a single day is not a whole month.
+    """
+    if (grain == "week" and start.weekday() != 0) or (grain == "month" and start.day != 1):
+        return False
+    return end == _next_period_start(start, grain)

@@ -33,6 +33,7 @@ from src.agents.capability_parameters import (
     ThresholdParameters,
     extract_ranking,
     extract_threshold,
+    is_full_grain_period,
     trend_windows,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS, MetricScope
@@ -116,6 +117,8 @@ _CHANNEL_SCOPE = re.compile(
 _SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
+# "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng": resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
+_PARTIAL_MONTH = re.compile(r"\b(?:nửa(?:\s+(?:đầu|cuối))?|giữa|đầu|cuối)\s+tháng\b", re.IGNORECASE)
 # After a real channel, a non-channel item is an unknown channel only when it is joined by "và"
 # ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
 _JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
@@ -804,6 +807,33 @@ def explicit_low_ratio(question: str) -> float | None:
     return float(ratio)
 
 
+def _inside_one_period(start: date, end: date, grain: Literal["month", "week"]) -> bool:
+    last = end - timedelta(days=1)
+    if grain == "week":
+        return start.isocalendar()[:2] == last.isocalendar()[:2]
+    return (start.year, start.month) == (last.year, last.month)
+
+
+def _partial_grain_period(
+    ticket: PlannerTicket,
+    grain: Literal["month", "week"],
+    target: tuple[date, date] | None,
+    base: tuple[date, date] | None,
+) -> bool:
+    """Return whether the main or comparison period covers only part of one ``grain`` period.
+
+    True for a day range or single day inside one month / ISO week ("từ 01/10 đến 15/10",
+    "ngày 15/10"), which the report would label as the whole period, and, with grain
+    month, for wording such as "nửa đầu tháng 10" that the resolver widens to the whole
+    month. A range spanning several periods ("tháng 9 đến tháng 10", "quý 3") is left
+    to plan_builder, which refuses it as before.
+    """
+    periods = [period for period in (target, base) if period is not None]
+    if any(_inside_one_period(*period, grain) and not is_full_grain_period(*period, grain) for period in periods):
+        return True
+    return grain == "month" and bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
+
+
 def _validate_analysis(
     result: PlannerAnalysis, ticket: PlannerTicket, *, knowledge_scope: RetrievalScope | None = None,
 ) -> PlannerAnalysis:
@@ -941,6 +971,11 @@ def _validate_analysis(
             suggestions.append("Cung cấp kỳ chính, kèm năm.")
         if comparing and base is None:
             suggestions.append("Cung cấp kỳ đối chiếu, kèm năm.")
+    # Trend đã tự kiểm kỳ trọn grain trong trend_windows; các intent khác: SQL bind đúng ngày nhưng báo cáo
+    # gắn nhãn cả kỳ, nên khoảng ngày lẻ hoặc "nửa đầu tháng" (đã resolve thành cả tháng) phải hỏi lại.
+    if capability.max_periods is None and _partial_grain_period(ticket, grain, target, base):
+        unit = "tuần" if grain == "week" else "tháng"
+        suggestions.append(f"App đang tính theo {unit} — bạn muốn xem cả {unit} chứa khoảng ngày này không?")
 
     period_start, period_end = target or (None, None)
     compare_start, compare_end = base or (None, None)

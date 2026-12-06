@@ -757,12 +757,17 @@ async def test_partial_month_requires_compatible_hint(ready, hint, status):
 
 @pytest.mark.parametrize("month", ["", "tháng 10/2026 "])
 async def test_explicit_date_range_includes_last_day(ready, month):
+    """Kiểm tra khoảng ngày tính cả ngày cuối (end = 21/10), và vì nằm gọn trong tháng 10 nên hỏi lại.
+
+    Trước đây ready, nhưng báo cáo gắn nhãn kỳ "2026-10" (khóa join period) như cả tháng.
+    """
     ticket = PlannerTicket(question=f"UC03 {month}từ 10/10/2026 đến 20/10/2026")
     ready["filters"].update(period_start="2026-10-10", period_end="2026-10-20")
 
     run = await analyze_ticket(ticket, llm=provider(ready))
 
-    assert run.analysis.status == "ready"
+    assert run.analysis.status == "needs_clarification"
+    assert PARTIAL_MONTH_ASK_BACK in run.analysis.suggestions
     assert run.analysis.filters.period_start.isoformat() == "2026-10-10"
     assert run.analysis.filters.period_end.isoformat() == "2026-10-21"
 
@@ -1471,3 +1476,68 @@ async def test_compare_two_channels_without_scope_word_still_asks_back():
 
     assert run.analysis.status == "needs_clarification"
     assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+
+
+# ----- Kỳ không tròn grain: hỏi lại thay vì gắn nhãn cả tháng -----
+
+PARTIAL_MONTH_ASK_BACK = "App đang tính theo tháng — bạn muốn xem cả tháng chứa khoảng ngày này không?"
+
+
+def query_metric_provider(metric, domains, period_start, period_end):
+    """Trả LLM giả: classifier chọn query_metric với kỳ cho sẵn; verifier đồng ý metric."""
+    quotes = {"ad_spend": "chi phí quảng cáo", "attributed_revenue": "doanh thu quy gán"}
+    return provider(
+        {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric],
+         "filters": {"period_start": period_start, "period_end": period_end}},
+        {"status": "ready", "metric": metric, "quote": quotes[metric]},
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "domains", "period"),
+    [
+        pytest.param("Doanh thu quy gán từ 01/10/2026 đến 15/10/2026", "attributed_revenue", ["marketing"],
+                     ("2026-10-01", "2026-10-16"), id="khoang_ngay"),
+        pytest.param("Tổng chi phí quảng cáo ngày 15/10/2026", "ad_spend", ["marketing"],
+                     ("2026-10-15", "2026-10-16"), id="mot_ngay"),
+        pytest.param("Chi phí quảng cáo nửa đầu tháng 10/2026", "ad_spend", ["marketing"],
+                     ("2026-10-01", "2026-11-01"), id="nua_dau_thang"),
+        pytest.param("Chi phí quảng cáo cuối tháng 10/2026", "ad_spend", ["marketing"],
+                     ("2026-10-01", "2026-11-01"), id="cuoi_thang"),
+    ],
+)
+async def test_partial_month_period_asks_back(question, metric, domains, period):
+    """Kiểm tra kỳ chỉ là một phần tháng (khoảng ngày, một ngày, "nửa đầu / cuối tháng") thì hỏi lại.
+
+    Trước đây các câu này ra ready: SQL bind đúng ngày nhưng báo cáo gắn nhãn "2026-10" như cả tháng,
+    còn "nửa đầu tháng" bị resolve thành cả tháng 10 nên số sai.
+    """
+    run = await analyze_ticket(PlannerTicket(question=question), llm=query_metric_provider(metric, domains, *period))
+
+    assert run.analysis.status == "needs_clarification"
+    assert PARTIAL_MONTH_ASK_BACK in run.analysis.suggestions
+
+
+async def test_full_month_period_stays_ready():
+    """Kiểm tra đối chứng: "Chi phí quảng cáo tháng 10/2026" (cả tháng, không từ "nửa / đầu / cuối") vẫn ready."""
+    client = query_metric_provider("ad_spend", ["marketing"], "2026-10-01", "2026-11-01")
+
+    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo tháng 10/2026"), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))
+
+
+async def test_three_month_trend_stays_ready():
+    """Kiểm tra đối chứng: trend 3 tháng (khoảng nhiều tháng, mỗi kỳ tròn tháng) không bị lớp kỳ lẻ chặn."""
+    client = provider(
+        {"status": "ready", "intent": "trend_analysis", "domains": ["marketing"], "metrics": ["ad_spend"],
+         "filters": {"period_start": "2026-07-01", "period_end": "2026-10-01", "grain": "month"}},
+    )
+
+    run = await analyze_ticket(
+        PlannerTicket(question="Chi phí quảng cáo theo chiến dịch từ tháng 7 đến tháng 9/2026"), llm=client
+    )
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert len(run.analysis.trend_periods) == 3
