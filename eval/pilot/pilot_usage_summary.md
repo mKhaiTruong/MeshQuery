@@ -4,7 +4,7 @@
 - Bản chạy: Railway deploy 87d7b0a0 (backend `3e3e25d`, deploy 05/12 19:28). Không đổi code trong suốt pilot.
 - Nguồn: danh sách ticket qua API (`GET /api/v1/tickets`) + log sự kiện backend (`railway logs`, logger `ai20k.*`).
 - Danh tính là user demo (`mgr_01` gửi, `ana_all` duyệt); log không tách được từng người tham gia → ghép với phiếu pilot.
-- Không tính 4 ticket kiểm tra sau deploy ngày 05/12 (vẫn còn trong backend_events.log, các dòng ngày 05/12).
+- Không tính 4 ticket kiểm tra sau deploy ngày 05/12 (vẫn còn trong backend_events.txt, các dòng ngày 05/12).
 
 ## Kết quả cuối
 
@@ -64,4 +64,4 @@
 - `ai20k.tickets rbac forbidden ticket=<id> user=ana_mkt denied=[<Domain.SALES: 'sales'>]`
 - `ai20k.tickets rbac forbidden ticket=<id> user=ana_mkt denied=[<Domain.SALES: 'sales'>]`
 
-Chi tiết từng ticket: `pilot_tickets.csv`. Log sự kiện (chỉ logger `ai20k.*`, đã bỏ access log HTTP và `httpx2`): `backend_events.log`.
+Chi tiết từng ticket: `pilot_tickets.csv`. Log sự kiện (chỉ logger `ai20k.*`, đã bỏ access log HTTP và `httpx2`): `backend_events.txt`.

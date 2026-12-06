@@ -135,7 +135,7 @@ Quan sát phụ: ở lần đo 06/12, AR11_08 (ca tên kênh của issue #98) ra
 | Giới hạn 3 lượt làm rõ (#94) | `MAX_CLARIFICATIONS = 3`; lượt thứ 4 bị từ chối **trước khi** gọi Planner / LLM. | `ticket_service.py` |
 | Không retry ở SDK | `get_llm(..., max_retries=0)`: mỗi lượt đếm = 1 request thật; retry chỉ ở tầng app (có đếm). | `planner.py`, `report_regeneration.py` |
 | Trần output mỗi lượt | `llm_max_tokens=1024`. | `src/config.py` |
-| **Route boilerplate `/chat`, `/chat/resume`, `/status` đã tắt** | Trước đây gọi được công khai qua BFF, không cần role, **không qua `LLM_DAILY_CAP`**, dùng `model_generate` (gpt-4o) và trả `str(exc)` khi lỗi. Nay mặc định 404, chỉ bật bằng `LEGACY_CHAT_ENABLED`. | [PR #105](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/105) (`fix/disable-legacy-chat`, chờ review) |
+| **Route boilerplate `/chat`, `/chat/resume`, `/status` đã tắt** | Trước đây gọi được công khai qua BFF, không cần role, **không qua `LLM_DAILY_CAP`**, dùng `model_generate` (gpt-4o) và trả `str(exc)` khi lỗi. Nay mặc định 404, chỉ bật bằng `LEGACY_CHAT_ENABLED`. | [PR #105](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/105) merge `9099823`, live 06/12 22:10 (`/api/v1/status`, `/api/v1/chat` trả 404) |
 | Budget OpenAI 3 USD (Student) | **Chỉ cảnh báo**, không chặn: tháng 12 đã chi 4,90 USD > 3 USD mà API vẫn chạy. Không coi là lớp chặn. | OpenAI dashboard, 06/12 |
 
 Lỗ hổng còn lại:
