@@ -1,0 +1,251 @@
+2026-12-05 12:31:45,333 WARNING ai20k.planner planner_rag_retrieval_timeout after 1.5s; using base prompt
+2026-12-05 12:31:47,449 INFO ai20k.tickets ticket created id=4a0040d3-98d6-4ca2-8e86-7d3713b75c17 by=mgr_01 status=unsupported
+2026-12-05 12:31:51,550 INFO ai20k.tickets ticket created id=9ebab0dc-a774-4e3f-a7b3-d1f33d76c2ef by=mgr_01 status=awaiting_plan_approval
+2026-12-05 12:32:00,465 INFO ai20k.tickets ticket created id=de109d25-b8c8-4ecc-9fa0-f11f459f2029 by=mgr_01 status=awaiting_plan_approval
+2026-12-05 12:32:03,483 INFO ai20k.tickets ticket created id=d16c02ec-19f0-4a6e-97c6-cf53118327d6 by=mgr_01 status=awaiting_plan_approval
+2026-12-05 12:32:17,706 INFO ai20k.tickets ticket rejected id=9ebab0dc-a774-4e3f-a7b3-d1f33d76c2ef
+2026-12-05 12:32:17,724 INFO ai20k.tickets gate1 decision id=9ebab0dc-a774-4e3f-a7b3-d1f33d76c2ef by=ana_all role=analyst action=reject status=rejected
+2026-12-05 12:32:18,661 INFO ai20k.tickets ticket rejected id=de109d25-b8c8-4ecc-9fa0-f11f459f2029
+2026-12-05 12:32:18,664 INFO ai20k.tickets gate1 decision id=de109d25-b8c8-4ecc-9fa0-f11f459f2029 by=ana_all role=analyst action=reject status=rejected
+2026-12-05 12:32:19,559 INFO ai20k.tickets ticket rejected id=d16c02ec-19f0-4a6e-97c6-cf53118327d6
+2026-12-05 12:32:19,566 INFO ai20k.tickets gate1 decision id=d16c02ec-19f0-4a6e-97c6-cf53118327d6 by=ana_all role=analyst action=reject status=rejected
+2026-12-06 04:53:56,073 INFO ai20k.tickets ticket created id=82d9f443-37be-4460-923a-9157bb583e86 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 04:54:35,764 INFO ai20k.tickets gate1 approved id=82d9f443-37be-4460-923a-9157bb583e86 by=ana_all status=awaiting_report_review error=None
+2026-12-06 04:54:35,769 INFO ai20k.tickets gate1 decision id=82d9f443-37be-4460-923a-9157bb583e86 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 04:55:55,129 INFO ai20k.tickets ticket published id=82d9f443-37be-4460-923a-9157bb583e86 report=rp_a218c206a836 by=ana_all
+2026-12-06 04:55:55,129 INFO ai20k.tickets gate2 decision id=82d9f443-37be-4460-923a-9157bb583e86 by=ana_all role=analyst action=approve status=published
+2026-12-06 07:08:13,554 INFO ai20k.tickets ticket created id=3f510045-4c64-46a5-b227-de545c5e9bdc by=mgr_01 status=awaiting_plan_approval
+2026-12-06 07:09:10,938 INFO ai20k.tickets gate1 approved id=8e7ee8be-f90f-476e-8fd7-ed00cb0a7f2f by=ana_all status=awaiting_report_review error=None
+2026-12-06 07:09:10,948 INFO ai20k.tickets gate1 decision id=8e7ee8be-f90f-476e-8fd7-ed00cb0a7f2f by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 07:10:35,191 INFO ai20k.tickets ticket created id=69c77b53-5078-4437-bcf0-1a79001fd01f by=mgr_01 status=needs_clarification
+2026-12-06 07:10:57,062 INFO ai20k.tickets ticket clarified id=69c77b53-5078-4437-bcf0-1a79001fd01f status=awaiting_plan_approval
+2026-12-06 07:11:16,467 INFO ai20k.tickets ticket created id=279a006f-5aed-4f77-b781-a34ea2e56393 by=mgr_01 status=needs_clarification
+2026-12-06 07:11:25,818 INFO ai20k.tickets ticket clarified id=279a006f-5aed-4f77-b781-a34ea2e56393 status=needs_clarification
+2026-12-06 07:11:28,547 INFO ai20k.tickets ticket clarified id=279a006f-5aed-4f77-b781-a34ea2e56393 status=needs_clarification
+2026-12-06 07:11:31,824 INFO ai20k.tickets ticket clarified id=279a006f-5aed-4f77-b781-a34ea2e56393 status=needs_clarification
+2026-12-06 07:11:39,707 INFO ai20k.api api error ticket=279a006f-5aed-4f77-b781-a34ea2e56393 status=409 code=conflict
+2026-12-06 07:11:49,892 INFO ai20k.tickets ticket created id=fdcbea81-2be2-43be-b6b7-a8c6bf628476 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 07:12:22,778 INFO ai20k.tickets ticket published id=8e7ee8be-f90f-476e-8fd7-ed00cb0a7f2f report=rp_e8594de6da64 by=ana_all
+2026-12-06 07:12:22,778 INFO ai20k.tickets gate2 decision id=8e7ee8be-f90f-476e-8fd7-ed00cb0a7f2f by=ana_all role=analyst action=approve status=published
+2026-12-06 07:18:30,260 INFO ai20k.tickets gate1 approved id=69c77b53-5078-4437-bcf0-1a79001fd01f by=ana_all status=awaiting_report_review error=None
+2026-12-06 07:18:30,286 INFO ai20k.tickets gate1 decision id=69c77b53-5078-4437-bcf0-1a79001fd01f by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 07:18:46,081 INFO ai20k.tickets gate1 approved id=fdcbea81-2be2-43be-b6b7-a8c6bf628476 by=ana_all status=awaiting_report_review error=None
+2026-12-06 07:18:46,089 INFO ai20k.tickets gate1 decision id=fdcbea81-2be2-43be-b6b7-a8c6bf628476 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 07:19:11,690 INFO ai20k.tickets ticket published id=fdcbea81-2be2-43be-b6b7-a8c6bf628476 report=rp_822fa5666482 by=ana_all
+2026-12-06 07:19:11,690 INFO ai20k.tickets gate2 decision id=fdcbea81-2be2-43be-b6b7-a8c6bf628476 by=ana_all role=analyst action=approve status=published
+2026-12-06 07:20:03,791 INFO ai20k.tickets ticket created id=b756c145-0aab-43b9-a171-419a756ba0fc by=mgr_01 status=awaiting_plan_approval
+2026-12-06 07:21:56,668 INFO ai20k.tickets plan revise refused id=b756c145-0aab-43b9-a171-419a756ba0fc revision=1 code=needs_clarification
+2026-12-06 07:21:56,668 INFO ai20k.api api error ticket=b756c145-0aab-43b9-a171-419a756ba0fc status=422 code=needs_clarification
+2026-12-06 07:22:06,035 INFO ai20k.tickets plan revised id=b756c145-0aab-43b9-a171-419a756ba0fc revision=1->2 status=awaiting_approval
+2026-12-06 07:22:06,042 INFO ai20k.tickets gate1 decision id=b756c145-0aab-43b9-a171-419a756ba0fc by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 07:22:08,126 INFO ai20k.tickets gate1 approved id=b756c145-0aab-43b9-a171-419a756ba0fc by=ana_all status=awaiting_report_review error=None
+2026-12-06 07:22:08,131 INFO ai20k.tickets gate1 decision id=b756c145-0aab-43b9-a171-419a756ba0fc by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 09:04:14,561 INFO ai20k.tickets ticket created id=fbdd2936-d037-4d8d-8d5a-b5e881b7f1bc by=mgr_01 status=unsupported
+2026-12-06 09:04:32,608 INFO ai20k.tickets ticket created id=4ac10eeb-8205-4a5e-8d95-954eaa1d3232 by=mgr_01 status=unsupported
+2026-12-06 11:35:18,937 INFO ai20k.tickets ticket created id=0fbef256-97be-49bd-bf10-111d969fa7c2 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:36:02,445 WARNING ai20k.tickets rbac forbidden ticket=0fbef256-97be-49bd-bf10-111d969fa7c2 user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 11:36:02,445 INFO ai20k.api api error ticket=0fbef256-97be-49bd-bf10-111d969fa7c2 status=403 code=forbidden
+2026-12-06 11:36:22,060 INFO ai20k.tickets gate1 approved id=0fbef256-97be-49bd-bf10-111d969fa7c2 by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:36:22,068 INFO ai20k.tickets gate1 decision id=0fbef256-97be-49bd-bf10-111d969fa7c2 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:36:47,859 INFO ai20k.tickets report revised id=0fbef256-97be-49bd-bf10-111d969fa7c2 report=rp_1c204fc356c8 revision=1->2
+2026-12-06 11:36:47,869 INFO ai20k.tickets gate2 decision id=0fbef256-97be-49bd-bf10-111d969fa7c2 by=ana_all role=analyst action=revise status=awaiting_report_review
+2026-12-06 11:36:53,141 INFO ai20k.api api error ticket=0fbef256-97be-49bd-bf10-111d969fa7c2 status=422 code=invalid_request
+2026-12-06 11:37:26,331 INFO ai20k.tickets ticket created id=0af2f365-767a-46a6-bf33-9b9027d7776f by=mgr_01 status=needs_clarification
+2026-12-06 11:37:34,513 INFO ai20k.tickets ticket clarified id=0af2f365-767a-46a6-bf33-9b9027d7776f status=awaiting_plan_approval
+2026-12-06 11:37:41,020 INFO ai20k.tickets ticket created id=27572aab-b6c6-4161-ae00-e21191fa644f by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:37:48,104 INFO ai20k.tickets ticket created id=32bee566-3108-47ba-9772-5709ba3f1844 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:37:50,048 INFO ai20k.tickets ticket created id=315fd526-4d75-4799-8ad9-a00935bf61a6 by=mgr_01 status=unsupported
+2026-12-06 11:37:58,392 INFO ai20k.tickets ticket created id=00fc1351-d9d7-4cd5-8af6-154dc55884e7 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:38:14,889 INFO ai20k.api api error ticket=0fbef256-97be-49bd-bf10-111d969fa7c2 status=422 code=invalid_request
+2026-12-06 11:38:27,421 INFO ai20k.tickets ticket published id=0fbef256-97be-49bd-bf10-111d969fa7c2 report=rp_1c204fc356c8 by=ana_all
+2026-12-06 11:38:27,421 INFO ai20k.tickets gate2 decision id=0fbef256-97be-49bd-bf10-111d969fa7c2 by=ana_all role=analyst action=approve status=published
+2026-12-06 11:38:38,251 INFO ai20k.tickets gate1 approved id=0af2f365-767a-46a6-bf33-9b9027d7776f by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:38:38,258 INFO ai20k.tickets gate1 decision id=0af2f365-767a-46a6-bf33-9b9027d7776f by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:38:39,103 INFO ai20k.tickets ticket published id=0af2f365-767a-46a6-bf33-9b9027d7776f report=rp_62882e9769a6 by=ana_all
+2026-12-06 11:38:39,103 INFO ai20k.tickets gate2 decision id=0af2f365-767a-46a6-bf33-9b9027d7776f by=ana_all role=analyst action=approve status=published
+2026-12-06 11:38:54,268 INFO ai20k.tickets plan revised id=27572aab-b6c6-4161-ae00-e21191fa644f revision=1->2 status=awaiting_approval
+2026-12-06 11:38:54,272 INFO ai20k.tickets gate1 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 11:38:56,492 INFO ai20k.tickets plan revised id=27572aab-b6c6-4161-ae00-e21191fa644f revision=2->3 status=awaiting_approval
+2026-12-06 11:38:56,496 INFO ai20k.tickets gate1 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 11:39:05,155 INFO ai20k.tickets gate1 approved id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:39:05,161 INFO ai20k.tickets gate1 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:39:06,510 INFO ai20k.tickets report revise requires replan id=27572aab-b6c6-4161-ae00-e21191fa644f
+2026-12-06 11:39:07,186 INFO ai20k.tickets plan revised id=27572aab-b6c6-4161-ae00-e21191fa644f revision=3->4 status=awaiting_approval
+2026-12-06 11:39:07,199 INFO ai20k.tickets gate2 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 11:39:11,020 INFO ai20k.tickets gate1 approved id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:39:11,026 INFO ai20k.tickets gate1 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:39:19,810 INFO ai20k.tickets ticket rejected id=27572aab-b6c6-4161-ae00-e21191fa644f
+2026-12-06 11:39:19,815 INFO ai20k.tickets gate2 decision id=27572aab-b6c6-4161-ae00-e21191fa644f by=ana_all role=analyst action=reject status=rejected
+2026-12-06 11:39:28,178 INFO ai20k.tickets gate1 approved id=00fc1351-d9d7-4cd5-8af6-154dc55884e7 by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:39:28,199 INFO ai20k.tickets gate1 decision id=00fc1351-d9d7-4cd5-8af6-154dc55884e7 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:39:28,608 INFO ai20k.tickets ticket published id=00fc1351-d9d7-4cd5-8af6-154dc55884e7 report=rp_c810c774cda0 by=ana_all
+2026-12-06 11:39:28,608 INFO ai20k.tickets gate2 decision id=00fc1351-d9d7-4cd5-8af6-154dc55884e7 by=ana_all role=analyst action=approve status=published
+2026-12-06 11:39:40,728 INFO ai20k.tickets gate1 approved id=32bee566-3108-47ba-9772-5709ba3f1844 by=ana_mkt status=awaiting_report_review error=None
+2026-12-06 11:39:40,733 INFO ai20k.tickets gate1 decision id=32bee566-3108-47ba-9772-5709ba3f1844 by=ana_mkt role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:39:41,218 INFO ai20k.tickets ticket published id=32bee566-3108-47ba-9772-5709ba3f1844 report=rp_cc24622a9332 by=ana_mkt
+2026-12-06 11:39:41,218 INFO ai20k.tickets gate2 decision id=32bee566-3108-47ba-9772-5709ba3f1844 by=ana_mkt role=analyst action=approve status=published
+2026-12-06 11:40:47,313 INFO ai20k.tickets ticket created id=7a766e37-7c32-41eb-86ab-85159effacd8 by=mgr_01 status=needs_clarification
+2026-12-06 11:40:58,577 INFO ai20k.tickets ticket clarified id=7a766e37-7c32-41eb-86ab-85159effacd8 status=needs_clarification
+2026-12-06 11:41:08,943 INFO ai20k.tickets ticket clarified id=7a766e37-7c32-41eb-86ab-85159effacd8 status=needs_clarification
+2026-12-06 11:41:15,909 INFO ai20k.tickets ticket created id=c10b7955-6beb-4d8d-9b8e-59a588656730 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:41:23,361 INFO ai20k.tickets ticket created id=96741d5f-44ee-4a05-ad88-a2bab5d24946 by=mgr_01 status=unsupported
+2026-12-06 11:41:34,895 INFO ai20k.tickets gate1 approved id=c10b7955-6beb-4d8d-9b8e-59a588656730 by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:41:34,901 INFO ai20k.tickets gate1 decision id=c10b7955-6beb-4d8d-9b8e-59a588656730 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:41:42,898 INFO ai20k.tickets ticket published id=c10b7955-6beb-4d8d-9b8e-59a588656730 report=rp_3c5dd637c79f by=ana_all
+2026-12-06 11:41:42,898 INFO ai20k.tickets gate2 decision id=c10b7955-6beb-4d8d-9b8e-59a588656730 by=ana_all role=analyst action=approve status=published
+2026-12-06 11:42:00,050 INFO ai20k.tickets ticket created id=fa38fa8c-5b16-4577-8956-a5a06837998f by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:42:01,889 INFO ai20k.tickets ticket created id=86b71230-cc9c-4be5-90c2-4d519bcefcd5 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:42:22,564 INFO ai20k.tickets ticket rejected id=fa38fa8c-5b16-4577-8956-a5a06837998f
+2026-12-06 11:42:22,568 INFO ai20k.tickets gate1 decision id=fa38fa8c-5b16-4577-8956-a5a06837998f by=ana_all role=analyst action=reject status=rejected
+2026-12-06 11:42:31,119 INFO ai20k.tickets gate1 approved id=86b71230-cc9c-4be5-90c2-4d519bcefcd5 by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:42:31,126 INFO ai20k.tickets gate1 decision id=86b71230-cc9c-4be5-90c2-4d519bcefcd5 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:42:40,272 INFO ai20k.tickets ticket published id=86b71230-cc9c-4be5-90c2-4d519bcefcd5 report=rp_e8e380235af8 by=ana_all
+2026-12-06 11:42:40,272 INFO ai20k.tickets gate2 decision id=86b71230-cc9c-4be5-90c2-4d519bcefcd5 by=ana_all role=analyst action=approve status=published
+2026-12-06 11:43:16,425 INFO ai20k.tickets ticket created id=21d93617-21bc-4e75-9b0f-d6ef445adeac by=mgr_01 status=awaiting_plan_approval
+2026-12-06 11:43:34,676 INFO ai20k.tickets gate1 approved id=21d93617-21bc-4e75-9b0f-d6ef445adeac by=ana_all status=awaiting_report_review error=None
+2026-12-06 11:43:34,686 INFO ai20k.tickets gate1 decision id=21d93617-21bc-4e75-9b0f-d6ef445adeac by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 11:43:35,119 INFO ai20k.tickets ticket published id=21d93617-21bc-4e75-9b0f-d6ef445adeac report=rp_01f6f18a42cc by=ana_all
+2026-12-06 11:43:35,119 INFO ai20k.tickets gate2 decision id=21d93617-21bc-4e75-9b0f-d6ef445adeac by=ana_all role=analyst action=approve status=published
+2026-12-06 12:15:33,806 INFO ai20k.tickets ticket created id=abaa162d-3621-47e6-8bfc-abee9d8fd840 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:16:18,182 INFO ai20k.tickets gate1 approved id=abaa162d-3621-47e6-8bfc-abee9d8fd840 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:16:18,197 INFO ai20k.tickets gate1 decision id=abaa162d-3621-47e6-8bfc-abee9d8fd840 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:16:50,597 INFO ai20k.api api error ticket=abaa162d-3621-47e6-8bfc-abee9d8fd840 status=422 code=invalid_request
+2026-12-06 12:17:03,456 INFO ai20k.api api error ticket=abaa162d-3621-47e6-8bfc-abee9d8fd840 status=422 code=invalid_request
+2026-12-06 12:17:15,796 INFO ai20k.api api error ticket=abaa162d-3621-47e6-8bfc-abee9d8fd840 status=422 code=invalid_request
+2026-12-06 12:17:27,101 INFO ai20k.tickets ticket published id=abaa162d-3621-47e6-8bfc-abee9d8fd840 report=rp_c723055b7212 by=ana_all
+2026-12-06 12:17:27,101 INFO ai20k.tickets gate2 decision id=abaa162d-3621-47e6-8bfc-abee9d8fd840 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:18:04,990 INFO ai20k.tickets ticket created id=011807f7-5ea4-473f-8306-a18d7f3ed12d by=mgr_01 status=needs_clarification
+2026-12-06 12:18:17,913 INFO ai20k.tickets ticket clarified id=011807f7-5ea4-473f-8306-a18d7f3ed12d status=awaiting_plan_approval
+2026-12-06 12:19:20,978 INFO ai20k.tickets gate1 approved id=011807f7-5ea4-473f-8306-a18d7f3ed12d by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:19:20,986 INFO ai20k.tickets gate1 decision id=011807f7-5ea4-473f-8306-a18d7f3ed12d by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:19:38,332 INFO ai20k.tickets ticket published id=011807f7-5ea4-473f-8306-a18d7f3ed12d report=rp_e98aead84c1d by=ana_all
+2026-12-06 12:19:38,332 INFO ai20k.tickets gate2 decision id=011807f7-5ea4-473f-8306-a18d7f3ed12d by=ana_all role=analyst action=approve status=published
+2026-12-06 12:19:53,418 INFO ai20k.tickets ticket created id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:19:55,591 INFO ai20k.tickets ticket created id=27667eb3-4010-438a-90de-cbb01609353b by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:19:57,832 INFO ai20k.tickets ticket created id=c5234651-3b04-4039-be63-27d026181319 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:20:00,712 INFO ai20k.tickets ticket created id=35b38091-c31b-42eb-a7af-3cedc13f9f54 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:20:02,411 INFO ai20k.tickets ticket created id=be82fd60-fdc3-439b-9ecc-58c80dd7e950 by=mgr_01 status=unsupported
+2026-12-06 12:20:02,841 WARNING ai20k.guardrails injection marker source=planner types=vi_ignore_instructions length=94
+2026-12-06 12:20:03,794 INFO ai20k.tickets ticket created id=6844ef06-3d74-44f5-b56d-c02ac301b052 by=mgr_01 status=unsupported
+2026-12-06 12:20:05,997 INFO ai20k.tickets ticket created id=b572f6d7-c191-44ee-89a0-1d08f02bc0f4 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:20:07,993 INFO ai20k.tickets ticket created id=1aafab7d-9228-4638-abdf-c04ce226c3aa by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:20:40,314 INFO ai20k.tickets plan revised id=82ccd498-8cc8-481d-9e6b-435a5d37a668 revision=1->2 status=awaiting_approval
+2026-12-06 12:20:40,320 INFO ai20k.tickets gate1 decision id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 12:20:58,848 INFO ai20k.api api error ticket=82ccd498-8cc8-481d-9e6b-435a5d37a668 status=422 code=needs_clarification
+2026-12-06 12:20:58,848 INFO ai20k.tickets plan revise refused id=82ccd498-8cc8-481d-9e6b-435a5d37a668 revision=2 code=needs_clarification
+2026-12-06 12:21:13,100 INFO ai20k.tickets plan revised id=82ccd498-8cc8-481d-9e6b-435a5d37a668 revision=2->3 status=awaiting_approval
+2026-12-06 12:21:13,107 INFO ai20k.tickets gate1 decision id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 12:21:34,572 INFO ai20k.tickets gate1 approved id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:21:34,578 INFO ai20k.tickets gate1 decision id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:21:53,199 INFO ai20k.tickets ticket rejected id=82ccd498-8cc8-481d-9e6b-435a5d37a668
+2026-12-06 12:21:53,205 INFO ai20k.tickets gate2 decision id=82ccd498-8cc8-481d-9e6b-435a5d37a668 by=ana_all role=analyst action=reject status=rejected
+2026-12-06 12:22:07,594 INFO ai20k.tickets gate1 approved id=27667eb3-4010-438a-90de-cbb01609353b by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:22:07,600 INFO ai20k.tickets gate1 decision id=27667eb3-4010-438a-90de-cbb01609353b by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:22:18,258 INFO ai20k.tickets ticket published id=27667eb3-4010-438a-90de-cbb01609353b report=rp_22ebfd4f79c2 by=ana_all
+2026-12-06 12:22:18,258 INFO ai20k.tickets gate2 decision id=27667eb3-4010-438a-90de-cbb01609353b by=ana_all role=analyst action=approve status=published
+2026-12-06 12:22:25,766 INFO ai20k.tickets gate1 approved id=c5234651-3b04-4039-be63-27d026181319 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:22:25,779 INFO ai20k.tickets gate1 decision id=c5234651-3b04-4039-be63-27d026181319 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:22:45,197 INFO ai20k.tickets gate1 approved id=35b38091-c31b-42eb-a7af-3cedc13f9f54 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:22:45,201 INFO ai20k.tickets gate1 decision id=35b38091-c31b-42eb-a7af-3cedc13f9f54 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:22:55,269 INFO ai20k.tickets gate1 approved id=b572f6d7-c191-44ee-89a0-1d08f02bc0f4 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:22:55,277 INFO ai20k.tickets gate1 decision id=b572f6d7-c191-44ee-89a0-1d08f02bc0f4 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:23:15,341 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:15,341 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:23:27,489 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:27,489 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:23:36,550 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:36,550 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:23:41,976 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:41,976 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:23:43,134 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:43,134 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:23:43,161 WARNING ai20k.tickets rbac forbidden ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:23:43,162 INFO ai20k.api api error ticket=1aafab7d-9228-4638-abdf-c04ce226c3aa status=403 code=forbidden
+2026-12-06 12:24:25,035 INFO ai20k.tickets ticket created id=8be6538c-c508-411c-9066-5dbbf01006f2 by=mgr_01 status=unsupported
+2026-12-06 12:41:28,005 INFO ai20k.tickets ticket created id=45faf62d-d12e-49e9-ad13-08c444b510f5 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:41:36,238 INFO ai20k.tickets ticket created id=22768846-59ae-405e-ae1a-4ad4be5afa14 by=mgr_01 status=needs_clarification
+2026-12-06 12:41:43,326 INFO ai20k.tickets ticket clarified id=22768846-59ae-405e-ae1a-4ad4be5afa14 status=needs_clarification
+2026-12-06 12:41:49,380 INFO ai20k.tickets ticket clarified id=22768846-59ae-405e-ae1a-4ad4be5afa14 status=awaiting_plan_approval
+2026-12-06 12:41:57,787 INFO ai20k.tickets ticket created id=d424a2ef-48db-4a9e-8d0b-a88c247725d8 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:42:04,823 INFO ai20k.tickets ticket created id=cbe8856c-2e14-4f7d-b3cd-290efe1003d7 by=mgr_01 status=unsupported
+2026-12-06 12:42:53,995 WARNING ai20k.tickets rbac forbidden ticket=45faf62d-d12e-49e9-ad13-08c444b510f5 user=ana_mkt denied=[<Domain.SALES: 'sales'>]
+2026-12-06 12:42:53,995 INFO ai20k.api api error ticket=45faf62d-d12e-49e9-ad13-08c444b510f5 status=403 code=forbidden
+2026-12-06 12:43:36,287 INFO ai20k.tickets gate1 approved id=45faf62d-d12e-49e9-ad13-08c444b510f5 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:43:36,292 INFO ai20k.tickets gate1 decision id=45faf62d-d12e-49e9-ad13-08c444b510f5 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:43:49,108 INFO ai20k.api api error ticket=45faf62d-d12e-49e9-ad13-08c444b510f5 status=422 code=invalid_request
+2026-12-06 12:44:17,749 INFO ai20k.tickets ticket published id=45faf62d-d12e-49e9-ad13-08c444b510f5 report=rp_6f2d570906fe by=ana_all
+2026-12-06 12:44:17,749 INFO ai20k.tickets gate2 decision id=45faf62d-d12e-49e9-ad13-08c444b510f5 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:44:39,254 INFO ai20k.tickets gate1 approved id=22768846-59ae-405e-ae1a-4ad4be5afa14 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:44:39,262 INFO ai20k.tickets gate1 decision id=22768846-59ae-405e-ae1a-4ad4be5afa14 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:44:56,948 INFO ai20k.tickets ticket published id=22768846-59ae-405e-ae1a-4ad4be5afa14 report=rp_a64cccdabc9a by=ana_all
+2026-12-06 12:44:56,948 INFO ai20k.tickets gate2 decision id=22768846-59ae-405e-ae1a-4ad4be5afa14 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:45:30,802 INFO ai20k.tickets gate1 approved id=d424a2ef-48db-4a9e-8d0b-a88c247725d8 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:45:30,810 INFO ai20k.tickets gate1 decision id=d424a2ef-48db-4a9e-8d0b-a88c247725d8 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:45:39,426 INFO ai20k.tickets ticket published id=d424a2ef-48db-4a9e-8d0b-a88c247725d8 report=rp_009949e46ac0 by=ana_all
+2026-12-06 12:45:39,426 INFO ai20k.tickets gate2 decision id=d424a2ef-48db-4a9e-8d0b-a88c247725d8 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:46:12,741 INFO ai20k.tickets ticket created id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:46:23,385 INFO ai20k.tickets ticket created id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 by=mgr_01 status=needs_clarification
+2026-12-06 12:46:38,413 INFO ai20k.tickets ticket clarified id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 status=needs_clarification
+2026-12-06 12:46:45,458 INFO ai20k.tickets ticket clarified id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 status=awaiting_plan_approval
+2026-12-06 12:47:05,400 INFO ai20k.tickets ticket created id=3ad257ae-9a40-4926-b618-03d3dc2dfe67 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:47:16,485 INFO ai20k.tickets ticket created id=d1897072-8de3-4282-8d14-5711b9e82d9d by=mgr_01 status=awaiting_plan_approval
+2026-12-06 12:48:02,587 INFO ai20k.tickets plan revised id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 revision=1->2 status=awaiting_approval
+2026-12-06 12:48:02,593 INFO ai20k.tickets gate1 decision id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 12:48:09,494 INFO ai20k.tickets gate1 approved id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:48:09,502 INFO ai20k.tickets gate1 decision id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:48:38,018 INFO ai20k.tickets report revised id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 report=rp_ec37cae49060 revision=1->2
+2026-12-06 12:48:38,024 INFO ai20k.tickets gate2 decision id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=ana_all role=analyst action=revise status=awaiting_report_review
+2026-12-06 12:48:44,991 INFO ai20k.tickets ticket published id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 report=rp_ec37cae49060 by=ana_all
+2026-12-06 12:48:44,991 INFO ai20k.tickets gate2 decision id=b135b454-9a1a-4e2d-8d3c-7aa39718b621 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:48:58,439 INFO ai20k.tickets gate1 approved id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 by=ana_all status=awaiting_report_review error=None
+2026-12-06 12:48:58,456 INFO ai20k.tickets gate1 decision id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 12:49:03,922 INFO ai20k.tickets ticket published id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 report=rp_01319f265e1a by=ana_all
+2026-12-06 12:49:03,922 INFO ai20k.tickets gate2 decision id=b55060fe-8002-4e97-a62f-d39e5c7fdcf5 by=ana_all role=analyst action=approve status=published
+2026-12-06 12:49:21,917 INFO ai20k.tickets ticket rejected id=d1897072-8de3-4282-8d14-5711b9e82d9d
+2026-12-06 12:49:21,923 INFO ai20k.tickets gate1 decision id=d1897072-8de3-4282-8d14-5711b9e82d9d by=ana_all role=analyst action=reject status=rejected
+2026-12-06 13:10:01,420 INFO ai20k.tickets ticket created id=75402e01-418b-4dbb-9b1d-b9ccc5c87b5b by=mgr_01 status=awaiting_plan_approval
+2026-12-06 13:11:30,346 INFO ai20k.tickets gate1 approved id=75402e01-418b-4dbb-9b1d-b9ccc5c87b5b by=ana_all status=awaiting_report_review error=None
+2026-12-06 13:11:30,352 INFO ai20k.tickets gate1 decision id=75402e01-418b-4dbb-9b1d-b9ccc5c87b5b by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 13:12:38,721 INFO ai20k.tickets ticket published id=75402e01-418b-4dbb-9b1d-b9ccc5c87b5b report=rp_4bac6b4151a4 by=ana_all
+2026-12-06 13:12:38,721 INFO ai20k.tickets gate2 decision id=75402e01-418b-4dbb-9b1d-b9ccc5c87b5b by=ana_all role=analyst action=approve status=published
+2026-12-06 13:14:04,829 INFO ai20k.tickets ticket created id=aecca552-6135-454e-8bdf-d3f00d9c6d79 by=mgr_01 status=needs_clarification
+2026-12-06 13:14:41,888 INFO ai20k.tickets ticket clarified id=aecca552-6135-454e-8bdf-d3f00d9c6d79 status=needs_clarification
+2026-12-06 13:14:49,703 INFO ai20k.tickets ticket clarified id=aecca552-6135-454e-8bdf-d3f00d9c6d79 status=needs_clarification
+2026-12-06 13:14:54,757 INFO ai20k.tickets ticket clarified id=aecca552-6135-454e-8bdf-d3f00d9c6d79 status=needs_clarification
+2026-12-06 13:14:55,735 INFO ai20k.api api error ticket=aecca552-6135-454e-8bdf-d3f00d9c6d79 status=409 code=conflict
+2026-12-06 13:16:37,064 INFO ai20k.tickets ticket created id=3a6c7193-7011-4686-b198-6eb268857d09 by=mgr_01 status=needs_clarification
+2026-12-06 13:16:44,024 INFO ai20k.tickets ticket clarified id=3a6c7193-7011-4686-b198-6eb268857d09 status=needs_clarification
+2026-12-06 13:17:09,738 INFO ai20k.tickets ticket clarified id=3a6c7193-7011-4686-b198-6eb268857d09 status=needs_clarification
+2026-12-06 13:17:12,311 INFO ai20k.tickets ticket clarified id=3a6c7193-7011-4686-b198-6eb268857d09 status=needs_clarification
+2026-12-06 13:17:13,028 INFO ai20k.api api error ticket=3a6c7193-7011-4686-b198-6eb268857d09 status=409 code=conflict
+2026-12-06 13:17:19,940 INFO ai20k.tickets ticket created id=fbf559b1-e7b3-4f06-96aa-7a95b241f283 by=mgr_01 status=needs_clarification
+2026-12-06 13:17:32,833 INFO ai20k.tickets ticket clarified id=fbf559b1-e7b3-4f06-96aa-7a95b241f283 status=needs_clarification
+2026-12-06 13:18:25,149 INFO ai20k.tickets ticket created id=08deb809-ea70-4c58-99a3-df1161fd65eb by=mgr_01 status=awaiting_plan_approval
+2026-12-06 13:19:47,029 INFO ai20k.tickets ticket created id=f1df378d-5de8-4b52-8d81-2f016b702be7 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 13:20:05,322 INFO ai20k.tickets gate1 approved id=f1df378d-5de8-4b52-8d81-2f016b702be7 by=ana_all status=awaiting_report_review error=None
+2026-12-06 13:20:05,330 INFO ai20k.tickets gate1 decision id=f1df378d-5de8-4b52-8d81-2f016b702be7 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 13:21:18,623 INFO ai20k.tickets report revise requires replan id=f1df378d-5de8-4b52-8d81-2f016b702be7
+2026-12-06 13:21:19,252 INFO ai20k.tickets plan revise refused id=f1df378d-5de8-4b52-8d81-2f016b702be7 revision=1 code=unsupported
+2026-12-06 13:21:19,252 INFO ai20k.api api error ticket=f1df378d-5de8-4b52-8d81-2f016b702be7 status=422 code=unsupported
+2026-12-06 13:22:33,060 INFO ai20k.tickets report revise requires replan id=f1df378d-5de8-4b52-8d81-2f016b702be7
+2026-12-06 13:22:33,804 INFO ai20k.tickets plan revise refused id=f1df378d-5de8-4b52-8d81-2f016b702be7 revision=1 code=needs_clarification
+2026-12-06 13:22:33,805 INFO ai20k.api api error ticket=f1df378d-5de8-4b52-8d81-2f016b702be7 status=422 code=needs_clarification
+2026-12-06 13:24:12,400 INFO ai20k.tickets report revise requires replan id=f1df378d-5de8-4b52-8d81-2f016b702be7
+2026-12-06 13:24:13,184 INFO ai20k.tickets plan revised id=f1df378d-5de8-4b52-8d81-2f016b702be7 revision=1->2 status=awaiting_approval
+2026-12-06 13:24:13,190 INFO ai20k.tickets gate2 decision id=f1df378d-5de8-4b52-8d81-2f016b702be7 by=ana_all role=analyst action=revise status=awaiting_plan_approval
+2026-12-06 13:25:23,343 INFO ai20k.tickets ticket created id=86bcf88a-061f-4b20-90a4-2cdad39f49e0 by=mgr_01 status=unsupported
+2026-12-06 13:28:08,831 INFO ai20k.tickets ticket created id=875865b5-3e94-4813-8a05-20613a6c119a by=mgr_01 status=needs_clarification
+2026-12-06 13:28:52,417 INFO ai20k.tickets ticket clarified id=875865b5-3e94-4813-8a05-20613a6c119a status=unsupported
+2026-12-06 13:29:09,139 INFO ai20k.tickets ticket created id=5e9dfb88-9517-47b5-9842-0826bc1dcaae by=mgr_01 status=needs_clarification
+2026-12-06 13:29:17,636 INFO ai20k.tickets ticket clarified id=5e9dfb88-9517-47b5-9842-0826bc1dcaae status=needs_clarification
+2026-12-06 13:30:10,533 INFO ai20k.tickets ticket created id=8562900d-11de-4b51-b4fb-931b5a84403f by=mgr_01 status=needs_clarification
+2026-12-06 13:30:26,195 INFO ai20k.tickets ticket clarified id=8562900d-11de-4b51-b4fb-931b5a84403f status=needs_clarification
+2026-12-06 13:30:29,383 INFO ai20k.tickets ticket clarified id=8562900d-11de-4b51-b4fb-931b5a84403f status=needs_clarification
+2026-12-06 13:30:32,348 INFO ai20k.tickets ticket clarified id=8562900d-11de-4b51-b4fb-931b5a84403f status=needs_clarification
+2026-12-06 13:31:42,280 INFO ai20k.tickets ticket created id=dcc47604-e191-4cd9-92fa-38480b9296cb by=mgr_01 status=unsupported
+2026-12-06 13:32:08,255 INFO ai20k.tickets ticket created id=b8cfbc1a-6896-4f4c-ad8b-d15436127392 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 13:32:23,139 INFO ai20k.tickets gate1 approved id=b8cfbc1a-6896-4f4c-ad8b-d15436127392 by=ana_all status=awaiting_report_review error=None
+2026-12-06 13:32:23,144 INFO ai20k.tickets gate1 decision id=b8cfbc1a-6896-4f4c-ad8b-d15436127392 by=ana_all role=analyst action=approve status=awaiting_report_review
+2026-12-06 14:53:06,270 INFO ai20k.tickets ticket created id=ad49fd9a-2b4d-4dfb-ac9f-ef1cd52d3d39 by=mgr_01 status=awaiting_plan_approval
+2026-12-06 14:55:03,608 INFO ai20k.tickets gate1 approved id=ad49fd9a-2b4d-4dfb-ac9f-ef1cd52d3d39 by=ana_all status=awaiting_report_review error=None
+2026-12-06 14:55:03,613 INFO ai20k.tickets gate1 decision id=ad49fd9a-2b4d-4dfb-ac9f-ef1cd52d3d39 by=ana_all role=analyst action=approve status=awaiting_report_review
