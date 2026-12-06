@@ -1557,6 +1557,45 @@ async def test_j21_last_n_days_is_not_ready():
     assert run.analysis.status == "needs_clarification"
 
 
+def ad_spend_grain_provider(grain, period_start, period_end):
+    """Trả LLM giả: query_metric chi phí quảng cáo với grain và kỳ cho sẵn; verifier đồng ý."""
+    return provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+         "filters": {"period_start": period_start, "period_end": period_end, "grain": grain}},
+        {"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+
+async def test_partial_month_wording_asks_back_with_week_grain():
+    """Kiểm tra "7 ngày đầu tháng 10" mà LLM trả grain week + cả tháng 10 thì vẫn hỏi lại.
+
+    Trước đây _PARTIAL_MONTH chỉ xét grain month, còn kỳ 01/10→01/11 trải nhiều tuần nên lớp kỳ lẻ
+    cũng bỏ qua → ready cả tháng 10 (số sai).
+    """
+    client = ad_spend_grain_provider("week", "2026-10-01", "2026-11-01")
+
+    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo 7 ngày đầu tháng 10/2026"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert "App đang tính theo tuần — bạn muốn xem cả tuần chứa khoảng ngày này không?" in run.analysis.suggestions
+
+
+@pytest.mark.parametrize(
+    ("question", "grain", "period"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026", "month", ("2026-10-01", "2026-11-01"), id="thang_tron"),
+        pytest.param("Chi phí quảng cáo từ 05/10/2026 đến 11/10/2026", "week", ("2026-10-05", "2026-10-12"),
+                     id="tuan_tron"),
+    ],
+)
+async def test_whole_grain_period_stays_ready(question, grain, period):
+    """Kiểm tra đối chứng: kỳ tròn tháng (grain month) / tròn tuần thứ Hai→thứ Hai (grain week) vẫn ready."""
+    run = await analyze_ticket(PlannerTicket(question=question), llm=ad_spend_grain_provider(grain, *period))
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.grain == grain
+
+
 async def test_full_month_period_stays_ready():
     """Kiểm tra đối chứng: "Chi phí quảng cáo tháng 10/2026" (cả tháng, không từ "nửa / đầu / cuối") vẫn ready."""
     client = query_metric_provider("ad_spend", ["marketing"], "2026-10-01", "2026-11-01")

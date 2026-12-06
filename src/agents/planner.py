@@ -828,15 +828,21 @@ def _partial_grain_period(
     """Return whether the main or comparison period covers only part of one ``grain`` period.
 
     True for a day range or single day inside one month / ISO week ("từ 01/10 đến 15/10",
-    "ngày 15/10"), which the report would label as the whole period, and, with grain
-    month, for wording such as "nửa đầu tháng 10" that the resolver widens to the whole
-    month. A range spanning several periods ("tháng 9 đến tháng 10", "quý 3") is left
-    to plan_builder, which refuses it as before.
+    "ngày 15/10"), which the report would label as the whole period; with grain week, for
+    any period that does not start and end on a Monday (e.g. a whole month labelled by
+    week); and, with any grain, for wording such as "nửa đầu tháng 10" or "7 ngày đầu
+    tháng 10" that the resolver widens to the whole month. A month-aligned range spanning
+    several periods ("tháng 9 đến tháng 10", "quý 3") is left to plan_builder, which
+    refuses it as before.
     """
     periods = [period for period in (target, base) if period is not None]
     if any(_inside_one_period(*period, grain) and not is_full_grain_period(*period, grain) for period in periods):
         return True
-    return grain == "month" and bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
+    # Grain tuần: kỳ phải tròn tuần (đầu và cuối đều là thứ Hai), nếu không báo cáo gắn nhãn tuần sai ngày.
+    if grain == "week" and any(start.weekday() != 0 or end.weekday() != 0 for start, end in periods):
+        return True
+    # Cụm "N ngày đầu / nửa đầu tháng": LLM có thể trả grain tuần lẫn tháng → kiểm với mọi grain.
+    return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
 
 
 def _validate_analysis(
