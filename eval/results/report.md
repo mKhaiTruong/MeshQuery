@@ -71,7 +71,7 @@ Nhận xét:
 
 **Giới hạn đã biết: tên kênh trần.** Guard phạm vi kênh chỉ đọc tên kênh đứng sau từ khóa phạm vi ("chỉ", "riêng", "theo kênh", "không tính", "loại"…). Tên kênh đứng trần ("Chi phí quảng cáo của kênh Google…", "So sánh Google và Facebook…") làm guard hỏi lại "Xác nhận danh sách kênh…". PR #100 thêm "kênh / của kênh / ở kênh / bên"; câu nhắc nhiều kênh không có từ khóa phạm vi vẫn hỏi lại (cố ý, tránh đoán sai phạm vi).
 
-Chi tiết đầy đủ AR11 (cấu hình, trace, hướng sửa): báo cáo `eval/results/planner_ar11_v1.md` ở PR #97.
+Chi tiết đầy đủ AR11 (cấu hình, trace, hướng sửa): [`planner_ar11_v1.md`](planner_ar11_v1.md).
 
 ## 6. Before / After
 
