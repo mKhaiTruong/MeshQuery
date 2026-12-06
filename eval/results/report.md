@@ -2,6 +2,7 @@
 
 > Số liệu đo thật trên Planner + Plan Builder (trước Gate 1) và golden SQL UC03. Báo cáo viết tay từ kết quả đã lưu, không chạy lại LLM khi viết.
 > Cập nhật 05/12/2026 trên `develop@dcf6ed0`. Cách chạy lại ở cuối báo cáo.
+> Pilot 06/12/2026 (52 ticket, backend `3e3e25d`): [`eval/pilot/`](../pilot/) — tóm tắt, danh sách ticket, log sự kiện `ai20k.*`.
 
 ## 1. Benchmark Spec
 
