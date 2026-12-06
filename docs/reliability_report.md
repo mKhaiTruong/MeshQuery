@@ -3,8 +3,8 @@
 Kiểm tra trên `develop@ad0e794` (sau #88, #101, #104; đã gồm #61, #94, #95, #100), ngày 06/12/2026. Bản trước: `9d5ecc4`, 27/11.
 Phạm vi: luồng ticket UC03 và các intent INT-02 (Manager → Gate 1 → 2 domain → đối soát → Gate 2 → Manager).
 
-Toàn bộ test local (06/12, `venv`, code = `ad0e794`): **1422 passed / 17 skipped** (27/11: 622 passed / 5 skipped).
-17 test bỏ qua vì máy đo không bật DB / thiếu thư viện eval: cần `TICKET_DB_URL` (Postgres ticket + bộ đếm LLM), Postgres nguồn
+Toàn bộ test: **1434 passed / 16 skipped**, đo trên clone sạch `c8629b7`, 06/12 (Python 3.12.7); máy local có thể lệch vài test skip do môi trường (27/11: 622 passed / 5 skipped).
+Test bỏ qua vì máy đo không bật DB / thiếu thư viện eval: cần `TICKET_DB_URL` (Postgres ticket + bộ đếm LLM), Postgres nguồn
 local, hoặc `eval.postgres_plan_validator`. CI `develop` xanh ở `ad0e794` (06/12).
 
 Câu hỏi của report: khi có chuyện bất thường (bấm trùng, LLM lỗi, DB lỗi, restart, RAG chậm, dùng quá mức), app có giữ đúng

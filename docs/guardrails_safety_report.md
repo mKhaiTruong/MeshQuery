@@ -1,6 +1,6 @@
 # Guardrails & Safety — DATA-08 / P-168
 
-Phạm vi kiểm tra là luồng ticket UC03 và các intent INT-02 với Marketing và Sales trên `develop@9099823` (sau #100, #101, #105), ngày 06/12/2026. Bản trước: `bb7476b`, 26–28/11. Toàn bộ test local đạt **1427 passed / 17 skipped** (chạy trên `8d6588a` ngày 06/12, cùng code với `9099823`; 17 test bỏ qua cần Postgres thật hoặc thư viện eval). Safety Evaluator GS03 chạy offline (mode mock + integration, không gọi LLM thật) trên `docs/gate3-reports@e976843` (= `develop@9099823` + docs; code giống `develop@00a019d` vì #103 chỉ sửa docs): [kết quả JSON](../eval/results/gs03_offline_2026-12-06.json). [Bằng chứng E2E local](../eval/evidences/README.md) · [Bằng chứng pilot](../eval/pilot/)
+Phạm vi kiểm tra là luồng ticket UC03 và các intent INT-02 với Marketing và Sales trên `develop@9099823` (sau #100, #101, #105), ngày 06/12/2026. Bản trước: `bb7476b`, 26–28/11. Toàn bộ test đạt **1434 passed / 16 skipped**, đo trên clone sạch `c8629b7`, 06/12; máy local có thể lệch vài test skip do môi trường (test bỏ qua cần Postgres thật hoặc thư viện eval). Safety Evaluator GS03 chạy offline (mode mock + integration, không gọi LLM thật) trên `docs/gate3-reports@e976843` (= `develop@9099823` + docs; code giống `develop@00a019d` vì #103 chỉ sửa docs): [kết quả JSON](../eval/results/gs03_offline_2026-12-06.json). [Bằng chứng E2E local](../eval/evidences/README.md) · [Bằng chứng pilot](../eval/pilot/)
 
 | Lớp bảo vệ | Cơ chế đang có | Bằng chứng | Giới hạn |
 |---|---|---|---|
