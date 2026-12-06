@@ -186,6 +186,7 @@ def test_context_budget_accounts_for_alias_bytes(documents):
     ],
 )
 async def test_fallback_preserves_baseline_messages_and_validation(documents, monkeypatch, reason, mode):
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
     doc = documents["metric.ad_spend"]
 
     class Backend:
