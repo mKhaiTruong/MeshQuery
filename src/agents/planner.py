@@ -17,7 +17,7 @@ from unicodedata import normalize
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator, model_validator
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
@@ -44,8 +44,10 @@ from src.agents.query_registry import (
     DOMAIN_REGISTRY,
     EXCLUSION_CHANNELS,
     METRIC_REGISTRY,
+    UNAVAILABLE_CHANNELS,
     Domain,
     PlannerIntent,
+    canonical_channel,
     catalog_channel,
     normalize_channels,
 )
@@ -120,6 +122,14 @@ _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:c�
 # ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
 _JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
 _CHANNEL_LABEL = re.compile(r"(?:các\s+)?(?:kênh|channels?)\b")
+# "tt" đứng riêng có thể là TikTok, thực thu hoặc tương tác ("dt đs T10/26 của tt"): không đoán, hỏi lại.
+_AMBIGUOUS_TT = re.compile(r"(?<!\w)tt(?!\w)", re.IGNORECASE)
+_AMBIGUOUS_TT_SUGGESTION = (
+    '"tt" có thể là TikTok, thực thu hoặc tương tác. Nếu là kênh, vui lòng ghi rõ "TikTok".'
+)
+AVAILABLE_CHANNELS_NOTE = "Dữ liệu hiện có: Facebook, Google, TikTok, Email."
+# "x" đứng một mình quá dễ trùng (tên campaign, "x 2"), nên chỉ coi là kênh X khi có từ chỉ kênh đứng trước.
+_UNAVAILABLE_X = re.compile(r"(?<!\w)(?:kênh|bên|trên|của|chỉ|riêng|trừ)\s+(x)(?![\w-])", re.IGNORECASE)
 _ROAS_GAP_LABEL = re.compile(r"(?:(?:phân\s+tích|đối\s+soát|kiểm\s+tra)\s+)?roas\s+gap", re.IGNORECASE)
 _QUERY_METRIC_COMPATIBILITY_LABELS = {
     "ad_spend": r"ad[_ ]spend|chi phí quảng cáo|chi tiêu quảng cáo",
@@ -210,6 +220,28 @@ class PlannerAnalysis(BaseModel):
     ranking: RankingParameters | None = Field(default=None, exclude_if=lambda value: value is None)
     threshold: ThresholdParameters | None = Field(default=None, exclude_if=lambda value: value is None)
     trend_periods: list[tuple[date, date]] | None = Field(default=None, exclude_if=lambda value: value is None)
+    # PrivateAttr: không lộ ra JSON schema của LLM, LLM không tự điền được.
+    # model_copy giữ lại; model_dump / model_validate thì MẤT (không phải field).
+    _unsupported_message: str | None = PrivateAttr(default=None)
+
+    @classmethod
+    def unsupported(cls, message: str) -> Self:
+        """Build an unsupported outcome that carries a user-facing reason.
+
+        Args:
+            message: Reason shown to the user, e.g. "Chưa có dữ liệu kênh Instagram.".
+
+        Returns:
+            An analysis with status unsupported and no suggestions.
+        """
+        analysis = cls(status=PlannerStatus.UNSUPPORTED)
+        analysis._unsupported_message = message
+        return analysis
+
+    @property
+    def unsupported_message(self) -> str | None:
+        """Return the reason set by ``unsupported``, or None for a generic refusal."""
+        return self._unsupported_message
 
 
 @dataclass(frozen=True)
@@ -370,6 +402,57 @@ def channel_names_pattern(names: set[str]) -> str:
     return r"(?:" + "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name))) + r")(?!\w)"
 
 
+_UNAVAILABLE_NAMES = re.compile(rf"(?<!\w){channel_names_pattern(set(UNAVAILABLE_CHANNELS))}", re.IGNORECASE)
+
+
+def unavailable_channels(question: str) -> list[str]:
+    """List channels the question names that have no data, as the user wrote them.
+
+    Args:
+        question: Raw Ticket question.
+
+    Returns:
+        Names in order of first appearance, deduplicated ignoring case, e.g.
+        ``["Instagram", "Zalo"]`` for "chi phí Instagram và zalo, ZALO tháng 10/2026".
+        Empty when every channel mentioned is in the data.
+    """
+    found = sorted(
+        [(match.start(), match[0]) for match in _UNAVAILABLE_NAMES.finditer(question)]
+        + [(match.start(1), match[1]) for match in _UNAVAILABLE_X.finditer(question)]
+    )
+    names: dict[str, str] = {}
+    for _, name in found:
+        names.setdefault(name.casefold(), name)
+    return list(names.values())
+
+
+def unavailable_channel_message(names: list[str]) -> str:
+    """Return the refusal shown when a request names channels without data.
+
+    Example: ``["Zalo"]`` → "Chưa có dữ liệu kênh Zalo. Dữ liệu hiện có: Facebook, Google, TikTok, Email."
+    """
+    return f"Chưa có dữ liệu kênh {', '.join(names)}. {AVAILABLE_CHANNELS_NOTE}"
+
+
+def channel_wording_issue(text: str) -> PlannerAnalysis | None:
+    """Refuse or ask back when ``text`` names a channel the data cannot answer for.
+
+    Shared by Revise, which reads analyst feedback before any fast path or LLM call.
+
+    Args:
+        text: Ticket question or analyst feedback, NFC.
+
+    Returns:
+        ``unsupported`` with a reason for a channel without data ("Chỉ lấy Zalo"),
+        ``needs_clarification`` for a bare "tt", otherwise None.
+    """
+    if missing := unavailable_channels(text):
+        return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
+    if _AMBIGUOUS_TT.search(text):
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_AMBIGUOUS_TT_SUGGESTION])
+    return None
+
+
 def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str]] | None:
     """Read the include / exclude channel sets stated by explicit, bounded clauses.
 
@@ -384,7 +467,7 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
         None when the scope is uncertain: hedged wording, a clause without a known
         channel, an unknown name joined to a channel by "và" or labelled "kênh",
         "hoặc", two clauses of the same polarity that disagree, or a catalog channel
-        mentioned outside any clause. A bare "trừ" without a channel ("trừ đơn hoàn
+        or alias ("gg", "fb") mentioned outside any clause. A bare "trừ" without a channel ("trừ đơn hoàn
         hủy") is not a channel clause, and other text after a channel ends the list
         ("chỉ TikTok, ngưỡng 65%").
     """
@@ -423,8 +506,10 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
         if expected[polarity] and expected[polarity] != clause_channels:
             return None
         expected[polarity] = clause_channels
-    mentioned = set(re.findall(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS))}", question))
-    if not mentioned <= expected["include"] | expected["exclude"]:
+    # Alias ("gg", "fb", "meta"...) cũng là nhắc kênh: "chi phí fb tháng 9/2026" mà không có mệnh đề kênh → hỏi lại.
+    mentioned = re.findall(rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}", question)
+    stated = {canonical_channel(name) for name in expected["include"] | expected["exclude"]}
+    if not {canonical_channel(name) for name in mentioned} <= stated:
         return None
     return expected["include"], expected["exclude"]
 
@@ -807,6 +892,10 @@ def explicit_low_ratio(question: str) -> float | None:
 def _validate_analysis(
     result: PlannerAnalysis, ticket: PlannerTicket, *, knowledge_scope: RetrievalScope | None = None,
 ) -> PlannerAnalysis:
+    # Kênh chưa có dữ liệu: đọc từ câu gốc, không phụ thuộc output LLM (kể cả output lỗi) → kiểm đầu tiên.
+    # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
+    if missing := unavailable_channels(ticket.question):
+        return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
     domains = set(result.domains)
     if len(result.domains) != len(domains):
         raise ValueError("duplicate_domains")
@@ -836,6 +925,12 @@ def _validate_analysis(
         explicit_gap = _explicit_roas_gap(ticket)
         if explicit_gap is not None:
             result = explicit_gap
+
+    if result.status != PlannerStatus.UNSUPPORTED and _AMBIGUOUS_TT.search(ticket.question):
+        others = result.suggestions if result.status == PlannerStatus.NEEDS_CLARIFICATION else []
+        return PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_AMBIGUOUS_TT_SUGGESTION, *others],
+        )
 
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
