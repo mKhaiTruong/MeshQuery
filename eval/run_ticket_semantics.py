@@ -118,7 +118,7 @@ async def run_case(
             fixture = {**fixture, "suggestions": ["Xác nhận thông tin còn thiếu."]}
         responses = [fixture]
         if fixture.get("intent") == "query_metric" and fixture["status"] == "ready":
-            responses.append({"status": "ready", "metric": fixture["metrics"][0], "quote": case["ticket"]["question"]})
+            responses.append({"verdict": "match", "metric": fixture["metrics"][0], "quote": case["ticket"]["question"]})
         pending = iter(responses)
         llm = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(pending))))
 

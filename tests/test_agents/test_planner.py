@@ -22,6 +22,7 @@ from src.agents.planner import (
     ticket_periods,
     unavailable_channels,
 )
+from src.agents.prompts import load_prompt
 from src.agents.query_registry import canonical_channel
 from src.services.executor import DevQueryValidator
 
@@ -53,10 +54,12 @@ def provider(*outputs):
 @pytest.mark.parametrize(
     ("question", "expected"),
     [
-        ("Thời tiết tháng 10/2026 ra sao?", "unsupported"),
+        # Verifier không bao giờ trả unsupported: câu lạc đề mà Planner lỡ ready → verifier "unclear" → hỏi lại.
+        ("Thời tiết tháng 10/2026 ra sao?", "needs_clarification"),
         ("Cho tôi biết tiền tháng 10/2026", "needs_clarification"),
         ("Tổng tiền quảng cáo tháng 10/2026", "ready"),
         ("Tổng doanh thu tháng 10/2026", "needs_clarification"),
+        # Kế hoạch / dự báo bị guard trước verifier chặn → vẫn unsupported dù verifier nói match.
         ("Ngân sách quảng cáo dự kiến tháng 10/2026", "unsupported"),
         ("Dự báo chi phí quảng cáo tháng sau", "unsupported"),
     ],
@@ -64,8 +67,8 @@ def provider(*outputs):
 async def test_query_metric_rejects_false_ready(question, expected):
     classifier = provider(
         {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
-        {"status": "unsupported", "metric": None, "quote": None} if question.startswith("Thời tiết")
-        else {"status": "ready", "metric": "ad_spend", "quote": "Tổng tiền quảng cáo"},
+        {"verdict": "unclear", "metric": None, "quote": None} if question.startswith("Thời tiết")
+        else {"verdict": "match", "metric": "ad_spend", "quote": "Tổng tiền quảng cáo"},
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=classifier)
     plan = build_query_plan(run.analysis, validator=DevQueryValidator(), max_rows_scanned=100)
@@ -85,10 +88,13 @@ async def test_query_metric_rejects_false_ready(question, expected):
         ("reconciled_roas", ["marketing", "sales"], "reported_roas", "ROAS do nền tảng ghi nhận tháng 10/2026", "ROAS do nền tảng ghi nhận"),
     ],
 )
-async def test_query_metric_does_not_build_wrong_registered_metric(metric, domains, requested_metric, question, quote):
+@pytest.mark.parametrize("verdict", ["other_metric", "match"])  # "match" mà metric khác Planner = mâu thuẫn → hỏi lại
+async def test_query_metric_does_not_build_wrong_registered_metric(
+    metric, domains, requested_metric, question, quote, verdict
+):
     client = provider(
         {"status": "ready", "intent": "query_metric", "metrics": [metric], "domains": domains},
-        {"status": "ready", "metric": requested_metric, "quote": quote},
+        {"verdict": verdict, "metric": requested_metric, "quote": quote},
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
     plan = build_query_plan(run.analysis, validator=DevQueryValidator(), max_rows_scanned=100)
@@ -111,7 +117,7 @@ async def test_query_metric_does_not_build_wrong_registered_metric(metric, domai
 async def test_query_metric_accepts_classifier_metric_without_a_catalog_label(phrase, metric, domains):
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric]},
-        {"status": "ready", "metric": metric, "quote": phrase},
+        {"verdict": "match", "metric": metric, "quote": phrase},
     )
     run = await analyze_ticket(PlannerTicket(question=f"{phrase} tháng 10/2026?"), llm=client)
 
@@ -119,17 +125,38 @@ async def test_query_metric_accepts_classifier_metric_without_a_catalog_label(ph
     assert run.analysis.metrics == [metric]
     assert client.ainvoke.await_count == 2
     assert run.attempts == 1
-    assert json.loads(client.ainvoke.await_args.args[0][-1].content) == {"question": f"{phrase} tháng 10/2026?"}
+    sent = json.loads(client.ainvoke.await_args.args[0][-1].content)
+    assert (sent["question"], sent["planner_metric"]) == (f"{phrase} tháng 10/2026?", metric)
+    assert next(iter(sent["definitions"])) == metric  # định nghĩa metric Planner chọn đứng đầu
 
 
-@pytest.mark.parametrize("quote", [None, "tháng 10/2026", "Chi phí quảng cáo", ""])
-async def test_query_metric_requires_a_grounded_quote(quote):
+@pytest.mark.parametrize("quote", [None, "", "chi phí … quảng cáo", "tiền chạy ads"])
+async def test_query_metric_match_does_not_need_a_contiguous_quote(quote):
+    # Trước đây quote phải là chuỗi con liền của câu → chặn oan câu tách rời / nói vòng.
     question = "Tổng tiền quảng cáo tháng 10/2026"
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]},
-        {"status": "ready", "metric": "ad_spend", "quote": quote},
+        {"verdict": "match", "metric": "ad_spend", "quote": quote},
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    assert run.analysis.status == "ready"
+    assert run.analysis.metrics == ["ad_spend"]
+
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        {"verdict": "unclear", "metric": None, "quote": None},
+        {"verdict": "other_metric", "metric": "attributed_revenue", "quote": "doanh thu"},
+        {"verdict": "unsupported", "metric": None, "quote": None},  # verdict lạ → output sai → hỏi lại
+        {"status": "unsupported", "metric": None, "quote": None},  # format cũ → hỏi lại, không unsupported
+    ],
+)
+async def test_verifier_never_makes_ticket_unsupported(decision):
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]}, decision,
+    )
+    run = await analyze_ticket(PlannerTicket(question="Tổng tiền quảng cáo tháng 10/2026"), llm=client)
     assert run.analysis.status == "needs_clarification"
     assert not run.analysis.metrics
 
@@ -142,17 +169,42 @@ async def test_query_metric_fails_closed_if_verifier_repeats_classifier_payload(
     assert not run.analysis.metrics
 
 
-async def test_query_metric_verifier_normalizes_ui_question_casing():
+async def test_verifier_uses_its_own_short_prompt():
     question = "tổng tiền quảng cáo tháng 10/2026"
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]},
-        {"status": "ready", "metric": "ad_spend", "quote": "Tổng tiền quảng cáo"},
+        {"verdict": "match", "metric": "ad_spend", "quote": "tiền quảng cáo"},
     )
     run = await analyze_ticket(PlannerTicket(question=question, grain="month"), llm=client)
-    first, second = [json.loads(call.args[0][-1].content) for call in client.ainvoke.await_args_list]
-    assert first["question"] == question
-    assert second == {"question": "Tổng tiền quảng cáo tháng 10/2026"}
+    planner_call, verifier_call = [call.args[0] for call in client.ainvoke.await_args_list]
+    system = verifier_call[0].content
+    assert system == load_prompt("metric_verifier.md")
+    assert len(system) < len(planner_call[0].content) // 4  # không kèm prompt 17k của Planner
+    assert "planned budget" not in system.casefold()
+    assert json.loads(verifier_call[-1].content)["question"] == question  # câu gốc, không đổi hoa / che kênh
     assert run.analysis.status == "ready"
+
+
+@pytest.mark.parametrize(
+    ("metric", "shown"),
+    [
+        ("reconciled_revenue", ["reconciled_revenue", "attributed_revenue"]),  # cùng họ "doanh thu"
+        ("reported_roas", ["reported_roas", "reconciled_roas"]),  # cùng họ "ROAS"
+        ("ad_spend", ["ad_spend", "attributed_revenue", "reconciled_revenue", "reported_roas", "reconciled_roas"]),
+    ],
+)
+async def test_verifier_receives_chosen_and_confusable_definitions(metric, shown):
+    from src.agents.planner import _verify_query_metric
+
+    analysis = PlannerAnalysis.model_validate_json(json.dumps(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing", "sales"], "metrics": [metric]}
+    ))
+    client = provider({"verdict": "match", "metric": metric, "quote": None})
+    result = await _verify_query_metric(PlannerTicket(question="Chỉ số này tháng 10/2026"), analysis, client, None)
+    sent = json.loads(client.ainvoke.await_args.args[0][-1].content)
+    assert list(sent["definitions"])[0] == metric
+    assert set(sent["definitions"]) == set(shown)
+    assert result == analysis
 
 
 @pytest.mark.parametrize(
@@ -666,7 +718,7 @@ async def test_query_metric_retries_scope_in_grain_and_builds_plan(scope, suffix
     client = provider(
         candidate | {"filters": {"grain": scope}},
         candidate | {"filters": {"grain": "month"}},
-        {"status": "ready", "metric": "reconciled_revenue", "quote": "doanh thu sau đối soát"},
+        {"verdict": "match", "metric": "reconciled_revenue", "quote": "doanh thu sau đối soát"},
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
     assert run.attempts == 2
@@ -1134,7 +1186,7 @@ async def test_explicit_channel_clause_fills_omitted_filters(question, intent, c
     }
     run = await analyze_ticket(
         PlannerTicket(question=question),
-        llm=provider(output, {"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"}),
+        llm=provider(output, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}),
     )
 
     assert run.analysis.status == "ready"
@@ -1431,7 +1483,7 @@ def test_ticket_periods_modified_year(text, window, partial):
 async def test_analyze_ticket_modified_year_is_not_whole_year(question, window):
     client = provider(
         {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
-        {"status": "ready", "metric": "ad_spend", "quote": "Chi phí quảng cáo"},
+        {"verdict": "match", "metric": "ad_spend", "quote": "Chi phí quảng cáo"},
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
     filters = run.analysis.filters
@@ -1469,71 +1521,105 @@ async def test_nfd_question_resolves_same_period_as_nfc(ready):
     assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))
 
 
-# ----- #98: che tên kênh khỏi câu gửi Semantic Verifier -----
+# ----- Verifier "chấm bài Planner": thấy câu gốc (cả kênh), prompt bảo bỏ qua kênh / kỳ -----
 
 
-@pytest.mark.parametrize(
-    ("question", "masked"),
-    [
-        ("Tổng chi phí quảng cáo của kênh Google tháng 10/2026", "Tổng chi phí quảng cáo của tháng 10/2026"),
-        ("Tổng chi phí quảng cáo tháng 10/2026, chỉ TikTok", "Tổng chi phí quảng cáo tháng 10/2026,"),
-        ("Doanh thu quy gán riêng kênh Facebook và email kỳ 2026-11", "Doanh thu quy gán và kỳ 2026-11"),
-        ("Chi phí gg ads tháng 10/2026", "Chi phí tháng 10/2026"),
-        ("Chi phí quảng cáo tháng 10/2026", "Chi phí quảng cáo tháng 10/2026"),  # không có kênh: giữ nguyên
-    ],
-)
-def test_mask_channels_removes_channel_names_and_prefix(question, masked):
-    """Kiểm tra che tên kênh catalog + alias, kèm "kênh" / "chỉ" / "riêng" đứng trước; câu không kênh giữ nguyên."""
-    from src.agents.planner import _mask_channels
-
-    assert _mask_channels(question) == masked
-
-
-async def test_verifier_receives_question_without_channel_and_keeps_ready():
-    """Kiểm tra câu ví dụ #98: verifier nhận câu đã che kênh, trả ready → plan giữ ready; quote vẫn đối chiếu câu gốc."""
+async def test_verifier_sees_channel_and_keeps_ready():
+    """Kiểm tra câu #98 có kênh: verifier nhận câu gốc (không che kênh), trả match → plan giữ ready."""
     from src.agents.planner import _verify_query_metric
 
     question = "Tổng chi phí quảng cáo của kênh Google tháng 10/2026"
     analysis = PlannerAnalysis.model_validate_json(json.dumps(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]}
     ))
-    client = provider({"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+    client = provider({"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
 
     result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None)
 
-    sent = json.loads(client.ainvoke.await_args.args[0][-1].content)["question"]
-    assert "google" not in sent.casefold() and "kênh" not in sent.casefold()
+    assert json.loads(client.ainvoke.await_args.args[0][-1].content)["question"] == question
     assert result == analysis
 
 
 async def test_channel_question_reaches_ready_through_full_planner():
-    """Kiểm tra luồng đầy đủ AR11_08 (kênh "chỉ Google"): verifier không thấy tên kênh, trả ready → plan ready."""
+    """Kiểm tra luồng đầy đủ AR11_08 (kênh "chỉ Google"): verifier trả match → plan ready, kênh giữ nguyên."""
     question = "Liệt kê doanh thu quy gán của từng campaign cho kỳ 2026-11, chỉ Google."
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["attributed_revenue"],
          "filters": {"channels": ["Google"]}},
-        {"status": "ready", "metric": "attributed_revenue", "quote": "doanh thu quy gán"},
+        {"verdict": "match", "metric": "attributed_revenue", "quote": "doanh thu quy gán"},
     )
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
-    verifier_text = client.ainvoke.await_args_list[1].args[0][-1].content
-    assert "google" not in verifier_text.casefold()
     assert run.analysis.status == "ready"
     assert run.analysis.filters.channels == ["google"]
 
 
-async def test_verifier_unsupported_without_channel_stays_unsupported():
-    """Kiểm tra câu không có kênh mà verifier trả unsupported → vẫn unsupported (che kênh không nới gì khác)."""
+async def test_planned_budget_stays_unsupported_before_verifier():
+    """Kiểm tra "ngân sách dự kiến" vẫn unsupported nhờ guard trước verifier (prompt verifier đã bỏ luật planned budgets)."""
     question = "Ngân sách quảng cáo dự kiến tháng 10/2026"
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]},
-        {"status": "unsupported", "metric": None, "quote": None},
+        {"verdict": "unclear", "metric": None, "quote": None},
     )
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
     assert run.analysis.status == "unsupported"
+
+
+# ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
+
+_HELDOUT7 = {
+    "K06": ("Tháng 11 năm 26 chốt spend cả nhà hết nhiêu z?", "ad_spend", "spend"),
+    "K11": (
+        "Tôi cần biết khoản chi cho hoạt động quảng cáo trong tháng 10 năm 2026 để hoàn thiện báo cáo ngân sách.",
+        "ad_spend", "khoản chi cho hoạt động quảng cáo",
+    ),
+    "K12": (
+        "Theo kết quả đối soát, doanh thu của tháng 8 năm 2026 cuối cùng ghi nhận được bao nhiêu tiền?",
+        "reconciled_revenue", "kết quả đối soát … doanh thu",  # chữ tách rời: quote không phải chuỗi con liền
+    ),
+    "K16": ("T9/26 ko tinh gg thi roas bc con dc may?", "reported_roas", "roas bc"),
+}
+
+
+@pytest.mark.parametrize("case", list(_HELDOUT7))
+async def test_heldout7_verifier_passes_correct_planner_metric(case):
+    """Kiểm tra verifier trả match (dù quote ghép / viết tắt) → giữ nguyên analysis đúng của Planner."""
+    from src.agents.planner import _verify_query_metric
+
+    question, metric, quote = _HELDOUT7[case]
+    analysis = PlannerAnalysis.model_validate_json(json.dumps(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing", "sales"], "metrics": [metric]}
+    ))
+    client = provider({"verdict": "match", "metric": metric, "quote": quote})
+
+    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None)
+
+    sent = json.loads(client.ainvoke.await_args.args[0][-1].content)
+    assert (sent["question"], sent["planner_metric"]) == (question, metric)
+    assert result == analysis
+
+
+@pytest.mark.parametrize("case", ["K11", "K12"])
+async def test_heldout7_ready_end_to_end(case):
+    """Kiểm tra luồng đầy đủ (LLM giả): câu nói vòng (K11) / chữ tách rời (K12) ra ready, verifier có chạy.
+
+    K06 ("năm 26") và K16 ("ko tinh gg") bị guard kỳ / kênh chặn trước verifier trên nhánh này → không xét ở đây.
+    """
+    question, metric, quote = _HELDOUT7[case]
+    domains = ["sales"] if metric == "reconciled_revenue" else ["marketing"]
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric]},
+        {"verdict": "match", "metric": metric, "quote": quote},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.metrics == [metric]
+    assert client.ainvoke.await_count == 2
 
 
 # ----- #98 luồng đầy đủ: "của kênh / kênh / bên / ở kênh X" là phạm vi lấy kênh -----
@@ -1556,7 +1642,7 @@ async def test_channel_after_kenh_prefix_is_ready_end_to_end(question, llm_chann
     client = provider(
         {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
          "filters": {"channels": llm_channels}},
-        {"status": "ready", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+        {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
     )
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
