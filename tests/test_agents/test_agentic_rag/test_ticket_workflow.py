@@ -101,7 +101,7 @@ def test_semantic_metric_match_does_not_grant_analyst_domain_access(monkeypatch)
     phrase = "Số tiền bán hàng đã khớp sổ"
     responses = iter([
         {"status": "ready", "intent": "query_metric", "domains": ["sales"], "metrics": ["reconciled_revenue"]},
-        {"status": "ready", "metric": "reconciled_revenue", "quote": phrase},
+        {"verdict": "match", "metric": "reconciled_revenue", "quote": phrase},
     ])
     classifier = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(responses))))
     monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
