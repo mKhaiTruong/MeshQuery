@@ -1168,9 +1168,11 @@ async def _verify_query_metric(
         scope: Caller's Knowledge scope, which limits the definitions sent.
 
     Returns:
-        ``analysis`` unchanged on a ``match`` verdict, otherwise ``needs_clarification``
-        (``other_metric``, ``unclear``, missing definitions or a verifier failure). The
-        verifier never makes a ticket ``unsupported``.
+        ``analysis`` unchanged on a ``match`` verdict naming the same metric, otherwise
+        ``needs_clarification`` (``other_metric``, ``unclear``, missing definitions, output
+        that fails ``MetricVerification`` or a provider failure; the last two are logged
+        apart as ``..._invalid_output`` / ``..._unavailable``). The verifier never makes a
+        ticket ``unsupported``.
     """
     clarification = PlannerAnalysis(
         status=PlannerStatus.NEEDS_CLARIFICATION,
@@ -1206,8 +1208,14 @@ async def _verify_query_metric(
     ]
     try:
         decision, _, _ = await run_classifier(messages, llm, MetricVerification.model_validate_json, max_attempts=1)
-    except PlannerError:
-        logger.warning("planner_metric_verification_unavailable")
+    except PlannerError as exc:
+        # Pilot cần tách verifier trả rác (#108 output validation) khỏi lỗi provider / mạng.
+        if str(exc) == "invalid_planner_output":
+            logger.warning(
+                "planner_metric_verification_invalid_output errors=%s", ",".join(exc.validation_errors),
+            )
+        else:
+            logger.warning("planner_metric_verification_unavailable")
         return clarification
 
     logger.info(

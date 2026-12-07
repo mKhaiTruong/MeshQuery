@@ -150,6 +150,10 @@ async def test_query_metric_match_does_not_need_a_contiguous_quote(quote):
         {"verdict": "other_metric", "metric": "attributed_revenue", "quote": "doanh thu"},
         {"verdict": "unsupported", "metric": None, "quote": None},  # verdict lạ → output sai → hỏi lại
         {"status": "unsupported", "metric": None, "quote": None},  # format cũ → hỏi lại, không unsupported
+        "Chỉ số là ad_spend.",  # text không phải JSON → output sai → hỏi lại
+        {"verdict": "match", "metric": "ad_spend"},  # thiếu quote (field bắt buộc) → output sai
+        {"verdict": "match", "metric": "attributed_revenue", "quote": "tiền quảng cáo"},  # match nhưng metric khác
+        {"verdict": "match", "metric": None, "quote": "tiền quảng cáo"},  # match nhưng metric null
     ],
 )
 async def test_verifier_never_makes_ticket_unsupported(decision):
@@ -159,6 +163,40 @@ async def test_verifier_never_makes_ticket_unsupported(decision):
     run = await analyze_ticket(PlannerTicket(question="Tổng tiền quảng cáo tháng 10/2026"), llm=client)
     assert run.analysis.status == "needs_clarification"
     assert not run.analysis.metrics
+
+
+@pytest.mark.parametrize(
+    ("decision", "error"),
+    [
+        pytest.param("Chỉ số là ad_spend.", "json_invalid", id="not_json"),
+        pytest.param({"verdict": "match", "metric": "ad_spend"}, "missing", id="missing_quote"),
+    ],
+)
+async def test_verifier_invalid_output_is_logged_apart_from_provider_failure(decision, error, caplog):
+    """Kiểm tra verifier trả output sai schema → log ..._invalid_output kèm lỗi validate, không log ..._unavailable."""
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]}, decision,
+    )
+    run = await analyze_ticket(PlannerTicket(question="Tổng tiền quảng cáo tháng 10/2026"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert f"planner_metric_verification_invalid_output errors={error}" in caplog.text
+    assert "planner_metric_verification_unavailable" not in caplog.text
+
+
+async def test_verifier_provider_failure_still_logs_unavailable(caplog):
+    """Kiểm tra lỗi provider của verifier vẫn log ..._unavailable, không lẫn sang ..._invalid_output."""
+    client = Mock(ainvoke=AsyncMock(side_effect=[
+        AIMessage(content=json.dumps(
+            {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]},
+        )),
+        RuntimeError("network down"),
+    ]))
+    run = await analyze_ticket(PlannerTicket(question="Tổng tiền quảng cáo tháng 10/2026"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert "planner_metric_verification_unavailable" in caplog.text
+    assert "planner_metric_verification_invalid_output" not in caplog.text
 
 
 async def test_query_metric_fails_closed_if_verifier_repeats_classifier_payload():
