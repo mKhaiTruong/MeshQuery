@@ -548,11 +548,89 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
     return expected["include"], expected["exclude"]
 
 
+_EXCLUSION_WORDS = re.compile(rf"(?<!\w)(?:{_EXCLUSION_PREFIX})(?!\w)", re.IGNORECASE)
+_OR_WORDS = re.compile(r"(?<!\w)(?:hoặc|or)(?!\w)", re.IGNORECASE)
+# "So sánh Google và Facebook", "chi phí từng kênh": hỏi số tách theo kênh, không phải lọc gộp các kênh.
+_CHANNEL_COMPARISON = re.compile(
+    r"(?<!\w)(?:so\s+sánh|so\s+với|đối\s+chiếu|chênh\s+lệch|vs|versus|(?:từng|mỗi|theo)\s+kênh)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+_CHANNEL_MENTION = re.compile(
+    rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}", re.IGNORECASE
+)
+# Cách nói loại trừ ngoài _EXCLUSION_PREFIX ("ngoài Google", "không gồm Google", "Google thì thôi"):
+# có từ phủ định trong 3 từ đứng trước, hoặc đuôi phủ định ngay sau (theo _negated của exp/channel-validate).
+_NEGATION_WORDS = frozenset(
+    {"không", "chưa", "chẳng", "ngoài", "khác", "trừ", "bỏ", "loại", "except", "excluding", "without"}
+)
+_NEGATION_WINDOW = 3
+_NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thì\s+thôi|khỏi)(?!\w)", re.IGNORECASE)
+# Sau một kênh: "với / và / ," rồi tới một từ (để xét có phải tên riêng ngoài catalog như "MySpace").
+_JOINED_NAME = re.compile(r"\s*(?:,\s*(?:(?:và|với)\s+)?|\s(?:và|với)\s+)(?=(\w+))", re.IGNORECASE)
+
+
+def _mentioned_channels(question: str) -> set[str]:
+    """Return the catalog channels a question names, aliases included ("gg" → "google")."""
+    return {canonical_channel(match[0]) for match in _CHANNEL_MENTION.finditer(question)}
+
+
+def _negated(question: str, match: re.Match[str]) -> bool:
+    """Return whether a channel mention is negated by a nearby word ("không gồm Google", "Google thì thôi")."""
+    before = [word.strip(",.;:!?()\"'").casefold() for word in question[:match.start()].split()[-_NEGATION_WINDOW:]]
+    return bool(_NEGATION_WORDS.intersection(before) or _NEGATION_AFTER.match(question, match.end()))
+
+
+def _joined_to_unknown_name(question: str, match: re.Match[str]) -> bool:
+    """Return whether a channel is joined by "với / và / ," to a capitalized non-catalog name ("Facebook với MySpace")."""
+    joined = _JOINED_NAME.match(question, match.end())
+    if joined is None:
+        return False
+    word_start = joined.end()
+    return question[word_start].isupper() and _CHANNEL_MENTION.match(question, word_start) is None
+
+
+def _unverified_include_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
+    """Return whether channels outside any channel clause still match an include-only LLM answer.
+
+    For "team Facebook với TikTok" or "ben google" (no "chỉ / kênh / bên" clause), accept
+    the LLM's ``channels`` only when the question has no exclusion word, no hedge
+    ("không chỉ"), no "hoặc", no channel comparison ("so sánh Google và Facebook",
+    "từng kênh"), no negated channel mention ("ngoài Google", "Google thì thôi"), no
+    channel joined to an unknown capitalized name ("Facebook với MySpace"), and the
+    channels it names (catalog names and aliases) are exactly the LLM's ``channels``.
+    Any missing or extra channel is not accepted.
+    """
+    if not included or excluded:
+        return False
+    if (
+        _EXCLUSION_WORDS.search(question)
+        or _UNCERTAIN_SCOPE.search(question.casefold())
+        or _OR_WORDS.search(question)
+        or _CHANNEL_COMPARISON.search(question)
+    ):
+        return False
+    mentions = list(_CHANNEL_MENTION.finditer(question))
+    if any(_negated(question, match) or _joined_to_unknown_name(question, match) for match in mentions):
+        return False
+    return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in included}
+
+
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
-    """Check both polarities against explicit, bounded channel clauses."""
+    """Check both polarities against explicit, bounded channel clauses.
+
+    When no clause can be read, an include-only answer whose channels are exactly the
+    channels the question names is still accepted (see ``_unverified_include_matches``).
+    """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
-    return scope is not None and scope == (included_keys, set(excluded or []))
+    if scope is not None:
+        return scope == (included_keys, set(excluded or []))
+    if _unverified_include_matches(question, included_keys, excluded):
+        logger.info("channel_scope_unverified_include channels=%s", ",".join(sorted(included_keys)))
+        return True
+    return False
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:

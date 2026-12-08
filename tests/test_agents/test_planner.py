@@ -1877,6 +1877,95 @@ async def test_reversed_month_range_asks_back():
     assert run.analysis.suggestions
 
 
+# ----- Kênh nhắc ngoài mệnh đề kênh: tin channels của LLM khi khớp đúng tập kênh câu nhắc -----
+
+CHANNEL_ASK_BACK = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+J15_QUESTION = "Quý 3 năm 2026 team Facebook với TikTok đã sử dụng bao nhiêu ngân sách quảng cáo?"
+H03_QUESTION = "ROAS đối soát của Google trong quý III năm 2026 đạt bao nhiêu?"
+
+
+def _channel_run(question, metric, domains, channels, quote, **filters):
+    """Run the Planner with an LLM that picks query_metric + `channels`; the verifier agrees."""
+    client = provider(
+        _metric_output("query_metric", metric, domains, channels=channels, **filters),
+        {"verdict": "match", "metric": metric, "quote": quote},
+    )
+    return analyze_ticket(PlannerTicket(question=question), llm=client)
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "channels", "quote", "expected"),
+    [
+        pytest.param(J15_QUESTION, "ad_spend", ["Facebook", "TikTok"], "ngân sách quảng cáo",
+                     ["facebook", "tiktok"], id="J15"),
+        pytest.param(
+            "6 thang cuoi nam 2026 tong dt quy gan ben google la bn v?", "attributed_revenue", ["google"],
+            "dt quy gan", ["google"], id="J17",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="kỳ viết không dấu '6 thang cuoi nam 2026' chưa đọc được — chờ chuẩn hóa không dấu; "
+                       "lớp kênh đã qua (bản có dấu → ready)",
+            ),
+        ),
+        pytest.param("6 tháng cuối năm 2026 tổng dt quy gán bên google là bn v?", "attributed_revenue", ["google"],
+                     "dt quy gán", ["google"], id="J17_co_dau"),
+    ],
+)
+async def test_include_only_channels_matching_question_are_ready(question, metric, channels, quote, expected):
+    """Kiểm tra kênh không nằm trong mệnh đề "chỉ / kênh / bên" nhưng LLM điền đúng tập kênh câu nhắc → ready.
+
+    "team Facebook với TikTok", "ben google" (không dấu) không đọc được mệnh đề kênh; trước đây luôn hỏi lại.
+    """
+    run = await _channel_run(question, metric, ["marketing"], channels, quote)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels == expected
+    assert run.analysis.filters.exclude_channels is None
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "domains", "channels", "quote"),
+    [
+        pytest.param(H03_QUESTION, "reconciled_roas", ["marketing", "sales"], None, "ROAS đối soát",
+                     id="H03_llm_bo_trong_kenh"),
+        pytest.param(J15_QUESTION, "ad_spend", ["marketing"], ["Facebook"], "ngân sách quảng cáo",
+                     id="J15_llm_thieu_kenh"),
+        pytest.param("Chi phí quảng cáo Facebook không tính Google tháng 10/2026", "ad_spend", ["marketing"],
+                     ["Facebook"], "chi phí quảng cáo", id="co_tu_loai_tru"),
+        pytest.param("Chi phí quảng cáo Facebook hoặc TikTok tháng 10/2026", "ad_spend", ["marketing"],
+                     ["Facebook", "TikTok"], "chi phí quảng cáo", id="co_hoac"),
+        # Phủ định ngoài _EXCLUSION_PREFIX (FA của 7539a9f): LLM lại LẤY đúng kênh bị loại.
+        pytest.param("Chi phí quảng cáo tháng 10/2026 ngoài Google", "ad_spend", ["marketing"],
+                     ["Google"], "chi phí quảng cáo", id="ngoai_google"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026, Google thì thôi", "ad_spend", ["marketing"],
+                     ["Google"], "chi phí quảng cáo", id="google_thi_thoi"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 không gồm Google", "ad_spend", ["marketing"],
+                     ["Google"], "chi phí quảng cáo", id="khong_gom_google"),
+        # Kênh nối "với" một tên riêng ngoài catalog: không biết MySpace là gì → không gộp thành chỉ Facebook.
+        pytest.param("Chi phí quảng cáo tháng 10/2026 team Facebook với MySpace", "ad_spend", ["marketing"],
+                     ["Facebook"], "chi phí quảng cáo", id="facebook_voi_myspace"),
+    ],
+)
+async def test_unverified_channels_that_do_not_match_still_ask_back(question, metric, domains, channels, quote):
+    """Đối chứng: LLM bỏ trống / thiếu kênh, câu có từ loại trừ hoặc "hoặc" → vẫn hỏi lại kênh như cũ."""
+    run = await _channel_run(question, metric, domains, channels, quote)
+
+    assert run.analysis.status == "needs_clarification"
+    assert CHANNEL_ASK_BACK in run.analysis.suggestions
+
+
+def test_unverified_include_rejects_extra_channel():
+    """Đối chứng mức hàm: LLM điền thừa kênh (Google không có trong J15) → không cho qua.
+
+    Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
+    """
+    from src.agents.planner import _validate_channel_scope
+
+    assert _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)
+    assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok", "google"], None)
+    assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], ["google"])
+
+
 # ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
 
 _HELDOUT7 = {
