@@ -18,8 +18,10 @@ from src.agents.planner import (
     PlannerTicket,
     _prompt,
     analyze_ticket,
+    asks_cumulative_range,
     explicit_low_ratio,
     read_channel_scope,
+    resolve_periods,
     ticket_periods,
 )
 from src.agents.query_registry import canonical_channel
@@ -1422,6 +1424,120 @@ async def test_verifier_unsupported_without_channel_stays_unsupported():
     assert run.analysis.status == "unsupported"
 
 
+# ----- Quý + cộng dồn nhiều tháng (held-out 7 K20, held-out 6 J14) -----
+
+
+@pytest.mark.parametrize(
+    ("text", "window"),
+    [
+        ("Q3/2026", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("Q3/26", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("Q3 năm 2026", (date(2026, 7, 1), date(2026, 10, 1))),  # K20: trước đọc thành cả năm 2026
+        ("Q1 2026", (date(2026, 1, 1), date(2026, 4, 1))),
+        ("Q2/2026", (date(2026, 4, 1), date(2026, 7, 1))),
+        ("quý 3 năm 2026", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("quý 4 năm 2026", (date(2026, 10, 1), date(2027, 1, 1))),
+        ("quý III năm 2026", (date(2026, 7, 1), date(2026, 10, 1))),
+        ("quý iv/2026", (date(2026, 10, 1), date(2027, 1, 1))),
+        ("T8 + T9/2026", (date(2026, 8, 1), date(2026, 10, 1))),  # T8 mượn năm của T9/2026
+        ("T9/26", (date(2026, 9, 1), date(2026, 10, 1))),
+        ("tháng 8 và tháng 9 năm 2026", (date(2026, 8, 1), date(2026, 10, 1))),  # J14: không so sánh vẫn mượn năm
+    ],
+)
+def test_code_reads_quarters_and_short_months(text, window):
+    assert resolve_periods(PlannerTicket(question=f"Chi phí quảng cáo {text}"), False) == (window, None)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Gộp số liệu tháng 8 và tháng 9 năm 2026 lại thì tổng doanh thu đối soát được bao nhiêu?", True),
+        ("Q3 năm 2026 bên email mang về tổng cộng được mấy triệu dt quy gán thế?", True),
+        ("tổng chi phí quảng cáo T8 + T9/2026", True),
+        ("Chi phí quảng cáo tháng 8 so với tháng 9 năm 2026", False),  # so sánh
+        ("Tổng chi phí quảng cáo theo từng tháng trong Q3/2026", False),  # theo từng tháng = trend
+        ("Biến động tổng chi phí quảng cáo Q3/2026", False),
+        ("Tổng chi phí quảng cáo tháng 10/2026", False),  # một tháng
+    ],
+)
+def test_asks_cumulative_range(question, expected):
+    assert asks_cumulative_range(PlannerTicket(question=question)) is expected
+
+
+def _metric_output(intent, metric, domains, **filters):
+    return {"status": "ready", "intent": intent, "domains": domains, "metrics": [metric], "filters": filters}
+
+
+@pytest.mark.parametrize(
+    ("question", "llm", "metric", "window"),
+    [
+        pytest.param(
+            "Q3 năm 2026 bên email mang về tổng cộng được mấy triệu dt quy gán thế?",
+            _metric_output("trend_analysis", "attributed_revenue", ["marketing"], channels=["email"],
+                           period_start="2026-01-01", period_end="2027-01-01"),  # LLM: trend + cả năm
+            "attributed_revenue", (date(2026, 7, 1), date(2026, 10, 1)), id="K20",
+        ),
+        pytest.param(
+            "Gộp số liệu tháng 8 và tháng 9 năm 2026 lại thì tổng doanh thu đối soát được bao nhiêu?",
+            _metric_output("compare_period", "reconciled_revenue", ["sales"], period_start="2026-09-01",
+                           period_end="2026-10-01", compare_start="2026-08-01", compare_end="2026-09-01"),
+            "reconciled_revenue", (date(2026, 8, 1), date(2026, 10, 1)), id="J14",
+        ),
+        pytest.param(
+            "Chi phí quảng cáo Q2/2026",
+            _metric_output("query_metric", "ad_spend", ["marketing"], period_start="2026-04-01",
+                           period_end="2026-05-01"),  # LLM lệch: chỉ tháng 4 → code ghi đè cả quý
+            "ad_spend", (date(2026, 4, 1), date(2026, 7, 1)), id="Q2",
+        ),
+        pytest.param(
+            "Chi phí quảng cáo quý 4 năm 2026",
+            _metric_output("query_metric", "ad_spend", ["marketing"]),
+            "ad_spend", (date(2026, 10, 1), date(2027, 1, 1)), id="quy4",
+        ),
+        pytest.param(
+            "Tổng chi phí quảng cáo T8 + T9/2026",
+            _metric_output("compare_period", "ad_spend", ["marketing"]),
+            "ad_spend", (date(2026, 8, 1), date(2026, 10, 1)), id="T8+T9",
+        ),
+    ],
+)
+async def test_cumulative_range_is_query_metric_over_the_whole_span(question, llm, metric, window):
+    # Verifier nhánh này trả status/metric/quote; quote phải là chuỗi con của câu hỏi.
+    quote = {"attributed_revenue": "dt quy gán", "reconciled_revenue": "doanh thu đối soát"}.get(
+        metric, "chi phí quảng cáo"
+    )
+    client = provider(llm, {"status": "ready", "metric": metric, "quote": quote})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    analysis = run.analysis
+    assert analysis.status == "ready", analysis.suggestions
+    assert analysis.intent == "query_metric"
+    assert (analysis.filters.period_start, analysis.filters.period_end) == window
+    assert analysis.filters.compare_start is None and analysis.trend_periods is None
+    plan = build_query_plan(analysis, validator=DevQueryValidator(), max_rows_scanned=100)
+    assert plan.status == "ready", plan.error
+    assert [operation.op for operation in plan.plan.operations][-1] == "query_metric"
+
+
+async def test_month_versus_month_stays_compare_period():
+    question = "Chi phí quảng cáo tháng 8 so với tháng 9 năm 2026"
+    client = provider(_metric_output("compare_period", "ad_spend", ["marketing"]))
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "compare_period"
+    assert (run.analysis.filters.compare_start, run.analysis.filters.period_start) == (date(2026, 8, 1), date(2026, 9, 1))
+
+
+async def test_per_month_wording_in_a_quarter_stays_trend():
+    question = "Biến động chi phí quảng cáo theo từng tháng trong Q3/2026"
+    client = provider(_metric_output("trend_analysis", "ad_spend", ["marketing"]))
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "trend_analysis"
+    assert len(run.analysis.trend_periods) == 3
+
+
 # ----- #98 luồng đầy đủ: "của kênh / kênh / bên / ở kênh X" là phạm vi lấy kênh -----
 
 
@@ -1509,6 +1625,11 @@ def query_metric_provider(metric, domains, period_start, period_end):
                      ("2026-10-01", "2026-11-01"), id="n_ngay_dau"),
         pytest.param("Chi phí quảng cáo tuần cuối tháng 10/2026", "ad_spend", ["marketing"],
                      ("2026-10-01", "2026-11-01"), id="tuan_cuoi_thang"),
+        # Nhiều tháng nhưng đầu / cuối lẻ: không được cộng dồn thành "08–10/2026".
+        pytest.param("Tổng chi phí quảng cáo từ 15/08/2026 đến 31/10/2026", "ad_spend", ["marketing"],
+                     ("2026-08-15", "2026-11-01"), id="nhieu_thang_dau_le"),
+        pytest.param("Tổng chi phí quảng cáo từ 01/08/2026 đến 15/10/2026", "ad_spend", ["marketing"],
+                     ("2026-08-01", "2026-10-16"), id="nhieu_thang_cuoi_le"),
     ],
 )
 async def test_partial_month_period_asks_back(question, metric, domains, period):

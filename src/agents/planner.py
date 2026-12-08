@@ -69,7 +69,12 @@ PERIOD_TOKEN = re.compile(
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
     rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
-    r"|\bq(?P<q_number>[1-4])\s*/\s*(?P<q_year>[0-9]{4})\b"
+    # Quý: "Q3/2026", "Q3/26", "Q3 năm 2026", "Q3 2026", "quý 3 năm 2026", "quý III/2026" → 3 tháng của quý.
+    # Đứng trước whole_year để "Q3 năm 2026" không bị đọc thành cả năm 2026.
+    r"|\b(?:q|quý\s+)(?P<q_number>[1-4]|iv|i{1,3})"
+    r"(?:\s*/\s*(?P<q_short_year>[0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+(?P<q_year>[0-9]{4}))\b"
+    # Tháng viết tắt: "T8", "T9/2026", "T9/26".
+    r"|\bt(?P<t_month>1[0-2]|0?[1-9])(?:\s*/\s*(?P<t_year>[0-9]{4}|[0-9]{2}))?\b(?![/-]\d)"
     # Nửa năm: "nửa đầu / 6 tháng đầu năm 2026" = T1–T6, "nửa cuối / 6 tháng cuối" = T7–T12.
     r"|\b(?P<half>nửa\s+(?:đầu|cuối)|(?:6|sáu)\s+tháng\s+(?:đầu|cuối))\s+năm\s+(?P<half_year>[0-9]{4})\b"
     # Từ bổ nghĩa chưa hiểu trước "năm YYYY" ("đầu năm", "3 tháng năm"…): gom vào token để KHÔNG
@@ -114,7 +119,22 @@ _CHANNEL_SCOPE = re.compile(
     r"\s+(?P<label>(?:các\s+)?(?:kênh|channels?)\s+)?",
     re.IGNORECASE,
 )
-_SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
+# Tháng thiếu năm mượn năm của tháng ngay sau nó: "tháng 8 và tháng 9 năm 2026", "T8 + T9/2026",
+# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026".
+_SHARED_MONTH_YEAR = re.compile(
+    r"\s*(?:và|so\s+với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
+    re.IGNORECASE,
+)
+_ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
+# "gộp / tổng / cộng dồn" trên nhiều tháng = một giá trị cộng dồn (query_metric), không phải so sánh hay chuỗi.
+_CUMULATIVE_WORDS = re.compile(
+    r"(?<!\w)(?:gộp|cộng\s+dồn|cộng\s+lại|tổng\s+cộng|tổng|lũy\s+kế|luỹ\s+kế|cả\s+quý)(?!\w)|\+", re.IGNORECASE
+)
+_PER_PERIOD_WORDS = re.compile(
+    r"(?<!\w)(?:so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|biến\s+động|xu\s+hướng|tăng|giảm"
+    r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
+    re.IGNORECASE,
+)
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
@@ -635,6 +655,11 @@ def _calendar_window(year: int, kind: str, number: int) -> Period:
     return start, date(year + next_year, next_month + 1, 1)
 
 
+def _full_year(text: str) -> int:
+    """Return a 4-digit year; a 2-digit one ("26" in "Q3/26", "T9/26") means 20YY."""
+    return 2000 + int(text) if len(text) == 2 else int(text)
+
+
 def _iso_window(year: str, period: str) -> Period:
     period = period.upper()
     kind = "tuần" if period.startswith("W") else "tháng"
@@ -688,7 +713,9 @@ def ticket_periods(
             window = _calendar_window(int(match["english_year"]), "tháng", month)
             periods.append(window)
         elif match["q_number"]:
-            window = _calendar_window(int(match["q_year"]), "quý", int(match["q_number"]))
+            number = match["q_number"].casefold()
+            quarter = _ROMAN_QUARTERS[number] if number in _ROMAN_QUARTERS else int(number)
+            window = _calendar_window(_full_year(match["q_short_year"] or match["q_year"]), "quý", quarter)
             periods.append(window)
         elif match["half"]:
             year, first_half = int(match["half_year"]), "đầu" in match["half"].casefold()
@@ -701,14 +728,17 @@ def ticket_periods(
             window = _calendar_window(int(match["whole_year"]), "năm", 1)
             periods.append(window)
         else:
-            kind, number = match["kind"].casefold(), int(match["number"])
-            year = match["year"]
-            if not year and comparing and kind == "tháng":
+            if match["t_month"]:
+                kind, number, year = "tháng", int(match["t_month"]), match["t_year"]
+            else:
+                kind, number, year = match["kind"].casefold(), int(match["number"]), match["year"]
+            if not year and kind == "tháng":
+                # Trước chỉ áp khi so sánh; câu gộp nhiều tháng ("gộp tháng 8 và tháng 9 năm 2026") cũng cần.
                 shared_year = _SHARED_MONTH_YEAR.match(ticket.question, match.end())
                 if shared_year:
-                    year = shared_year[1]
+                    year = shared_year[1] or shared_year[2]
             if year:
-                window = _calendar_window(int(year), kind, number)
+                window = _calendar_window(_full_year(year), kind, number)
             elif (
                 hint_match is not None
                 and hint is not None
@@ -780,6 +810,26 @@ def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | No
     return target, base
 
 
+def asks_cumulative_range(ticket: PlannerTicket) -> bool:
+    """Return whether the question wants one summed value over several whole months.
+
+    True for "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng" or
+    "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
+    "biến động", "theo từng tháng"…), and a code-read period longer than one month.
+    """
+    question = ticket.question
+    if not _CUMULATIVE_WORDS.search(question) or _PER_PERIOD_WORDS.search(question):
+        return False
+    try:
+        target, _ = resolve_periods(ticket, False)
+    except (ValueError, OverflowError):
+        return False
+    if target is None:
+        return False
+    start, end = target
+    return start.day == end.day == 1 and (end.year - start.year) * 12 + end.month - start.month > 1
+
+
 def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
     question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
     normalized = ticket.model_copy(update={"question": question})
@@ -831,15 +881,20 @@ def _partial_grain_period(
     "ngày 15/10"), which the report would label as the whole period; with grain week, for
     any period that does not start and end on a Monday (e.g. a whole month labelled by
     week); and, with any grain, for wording such as "nửa đầu tháng 10" or "7 ngày đầu
-    tháng 10" that the resolver widens to the whole month. A month-aligned range spanning
-    several periods ("tháng 9 đến tháng 10", "quý 3") is left to plan_builder, which
-    refuses it as before.
+    tháng 10" that the resolver widens to the whole month. With grain month, also for a
+    range over several months whose first or last month is partial ("từ 15/08 đến
+    31/10"). A month-aligned range spanning several months ("tháng 8 và tháng 9",
+    "quý 3") is left to plan_builder: summed for query_metric, refused otherwise.
     """
     periods = [period for period in (target, base) if period is not None]
     if any(_inside_one_period(*period, grain) and not is_full_grain_period(*period, grain) for period in periods):
         return True
     # Grain tuần: kỳ phải tròn tuần (đầu và cuối đều là thứ Hai), nếu không báo cáo gắn nhãn tuần sai ngày.
     if grain == "week" and any(start.weekday() != 0 or end.weekday() != 0 for start, end in periods):
+        return True
+    # Grain tháng: khoảng nhiều tháng cũng phải tròn tháng ở cả 2 đầu, nếu không plan_builder
+    # sẽ cộng dồn / gắn nhãn "08–10/2026" cho số liệu chỉ từ 15/08.
+    if grain == "month" and any(start.day != 1 or end.day != 1 for start, end in periods):
         return True
     # Cụm "N ngày đầu / nửa đầu tháng": LLM có thể trả grain tuần lẫn tháng → kiểm với mọi grain.
     return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
@@ -877,6 +932,22 @@ def _validate_analysis(
         explicit_gap = _explicit_roas_gap(ticket)
         if explicit_gap is not None:
             result = explicit_gap
+
+    if (
+        result.status == PlannerStatus.READY
+        and result.intent in {PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
+        and len(result.metrics) == 1
+        and asks_cumulative_range(ticket)
+    ):
+        # "Gộp tháng 8 và tháng 9… tổng" / "Q3… tổng cộng": một giá trị cộng dồn trên cả khoảng.
+        # LLM hay chọn compare_period (chỉ lấy tháng sau) hoặc trend → ra số sai; kỳ do code đọc lại ở dưới.
+        logger.info("planner_cumulative_range intent=%s->query_metric", result.intent.value)
+        previous = result.filters or AnalysisFilters()
+        result = result.model_copy(update={
+            "intent": PlannerIntent.QUERY_METRIC,
+            "filters": previous.model_copy(update={"compare_start": None, "compare_end": None}),
+            "trend_periods": None,
+        })
 
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)

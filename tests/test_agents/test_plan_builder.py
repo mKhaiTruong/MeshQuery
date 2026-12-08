@@ -6,7 +6,7 @@ import pytest
 
 from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllowedError, build_query_plan
 from src.agents.planner import AnalysisFilters, PlannerAnalysis
-from src.agents.query_registry import Domain, PlannerIntent
+from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
 from src.agents.template_selector import DEFAULT_MANIFEST, ROOT, TemplateError, TemplateSelector
 from src.models.schemas import PlannerStatus, QueryPlan
 
@@ -122,6 +122,83 @@ def test_compare_period_reuses_template_per_domain_and_week(validator, metric, d
         assert result.bindings[query.query_id]["period_end"] == (
             date(2026, 1, 5) if query.period == "2026-W01" else date(2025, 12, 29)
         )
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "label"),
+    [
+        (date(2026, 10, 1), date(2026, 11, 1), "2026-10"),  # 1 tháng: nhãn query như cũ
+        (date(2026, 7, 1), date(2026, 10, 1), "Q3/2026"),
+        (date(2026, 10, 1), date(2027, 1, 1), "Q4/2026"),
+        (date(2026, 8, 1), date(2026, 10, 1), "08–09/2026"),
+        (date(2026, 8, 1), date(2026, 11, 1), "08–10/2026"),  # 3 tháng nhưng không trùng quý
+        (date(2026, 11, 1), date(2027, 2, 1), "11/2026–01/2027"),
+        (date(2026, 8, 15), date(2026, 10, 1), None),  # không tròn tháng
+        (date(2026, 8, 1), date(2026, 10, 16), None),  # tháng cuối lẻ
+        (date(2026, 10, 1), date(2026, 10, 16), None),  # full-grain: nửa tháng không phải "2026-10"
+    ],
+)
+def test_period_label_names_month_spans(start, end, label):
+    from src.agents.plan_builder import _period_label
+
+    assert _period_label(start, end, "month") == label
+
+
+def query_metric_span(metric, start, end, scope="total"):
+    return PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.QUERY_METRIC,
+        domains=[domain for domain in Domain if domain in METRIC_REGISTRY[metric].domains],
+        metrics=[metric],
+        filters=AnalysisFilters(grain="month", period_start=start, period_end=end),
+        metric_scope=scope,
+    )
+
+
+def test_cumulative_query_metric_runs_one_query_per_month_and_domain(validator):
+    result = build_query_plan(
+        query_metric_span("reconciled_roas", date(2026, 7, 1), date(2026, 10, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert result.status == "ready", result.error
+    plan = result.plan
+    assert [(query.domain, query.period) for query in plan.queries] == [
+        (domain, month) for month in ("2026-07", "2026-08", "2026-09") for domain in ("marketing", "sales")
+    ]
+    assert plan.operations[-1].args == {"metric": "reconciled_roas", "scope": "total", "period": "Q3/2026"}
+    assert "Q3/2026 (cộng dồn 3 tháng)" in plan.summary
+    assert result.bindings["q_mkt_2"]["period_start"] == date(2026, 8, 1)
+    assert QueryPlan.model_validate(plan.model_dump(mode="json")) == plan
+
+
+def test_single_month_query_metric_is_unchanged(validator):
+    result = build_query_plan(
+        query_metric_span("ad_spend", date(2026, 10, 1), date(2026, 11, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert [query.period for query in result.plan.queries] == ["2026-10"]
+    assert "period" not in result.plan.operations[-1].args
+
+
+def test_cumulative_query_metric_is_capped_at_twelve_months(validator):
+    result = build_query_plan(
+        query_metric_span("ad_spend", date(2026, 1, 1), date(2027, 2, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert result.status == "unsupported"
+
+
+def test_multi_month_window_is_still_unsupported_for_other_capabilities(validator):
+    # Chỉ query_metric được cộng dồn; UC03 / compare_period trên Q3 vẫn từ chối như cũ.
+    result = build_query_plan(
+        uc03(period_start=date(2026, 7, 1), period_end=date(2026, 10, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert result.status == "unsupported"
+
+
+def test_query_metric_span_with_partial_first_month_is_unsupported(validator):
+    # Lưới an toàn sau Planner: "15/08 → hết tháng 10" không được cộng dồn / gắn nhãn 08–10/2026.
+    result = build_query_plan(
+        query_metric_span("ad_spend", date(2026, 8, 15), date(2026, 11, 1)), validator=validator, max_rows_scanned=100
+    )
+    assert result.status == "unsupported"
 
 
 def test_range_spanning_multiple_buckets_is_unsupported(validator):

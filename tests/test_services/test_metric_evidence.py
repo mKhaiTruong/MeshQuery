@@ -126,6 +126,73 @@ def test_reconciled_roas_left_joins_sales_onto_marketing_campaigns():
     assert validate_metric_summary(text, evidence).passed
 
 
+def _cumulative_plan(metric):
+    """Build a real query_metric plan over 08–09/2026 (one query per month and domain)."""
+    from datetime import date
+    from unittest.mock import Mock
+
+    from src.agents.plan_builder import QueryValidator, build_query_plan
+    from src.agents.planner import AnalysisFilters, PlannerAnalysis
+    from src.agents.query_registry import PlannerIntent
+    from src.models.schemas import PlannerStatus
+
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY, intent=PlannerIntent.QUERY_METRIC,
+        domains=[domain for domain in Domain if domain in METRIC_REGISTRY[metric].domains], metrics=[metric],
+        filters=AnalysisFilters(grain="month", period_start=date(2026, 8, 1), period_end=date(2026, 10, 1)),
+        metric_scope="total",
+    )
+    validator = Mock(spec=QueryValidator)
+    validator.estimate_rows.return_value = 1
+    return build_query_plan(analysis, validator=validator, max_rows_scanned=100).plan
+
+
+def _result(query, rows):
+    columns = MKT_COLUMNS if query.domain == Domain.MARKETING else SALES_COLUMNS
+    return DomainResult(
+        query_id=query.query_id, domain=query.domain, status="ok", columns=columns, rows=rows, elapsed_ms=1
+    )
+
+
+def test_cumulative_roas_is_summed_revenue_over_summed_spend():
+    plan = _cumulative_plan("reconciled_roas")
+    rows = {
+        ("marketing", "2026-08"): [["2026-08", "fb_1", "FB", "facebook", 100, 0]],
+        ("marketing", "2026-09"): [["2026-09", "fb_1", "FB", "facebook", 300, 0], ["2026-09", "gg_2", "GG", "google", 100, 0]],
+        ("sales", "2026-08"): [["2026-08", "fb_1", 500]],
+        ("sales", "2026-09"): [["2026-09", "fb_1", 100], ["2026-09", "gg_2", 400]],
+    }
+    results = [_result(query, rows[(query.domain, query.period)]) for query in plan.queries]
+
+    evidence = build_metric_evidence(plan, results)
+
+    # (500 + 100 + 400) / (100 + 300 + 100) = 2.00, không phải trung bình ROAS từng tháng (5.0 và 1.25).
+    assert evidence.total_value == Decimal("2.00")
+    assert evidence.period == "08–09/2026"
+    assert evidence.campaign_count == 2
+    assert len(evidence.source_query_ids) == 4
+    text = render_metric_summary(evidence)
+    assert "08–09/2026" in text
+    assert validate_metric_summary(text, evidence).passed
+    table = build_metric_table(plan, results)
+    assert table.period == "08–09/2026"
+    assert {row.campaign_id: row.value for row in table.rows} == {"fb_1": Decimal("1.50"), "gg_2": Decimal("4.00")}
+
+
+def test_cumulative_raw_metric_sums_every_month():
+    plan = _cumulative_plan("ad_spend")
+    months = {"2026-08": [["2026-08", "fb_1", "FB", "facebook", "100.10", 0]], "2026-09": [["2026-09", "fb_1", "FB", "facebook", 200, 0]]}
+    evidence = build_metric_evidence(plan, [_result(query, months[query.period]) for query in plan.queries])
+    assert evidence.total_value == Decimal("300.10")
+
+
+def test_cumulative_rows_still_checked_against_their_own_month():
+    plan = _cumulative_plan("ad_spend")
+    wrong = [_result(query, [["2026-08", "fb_1", "FB", "facebook", 1, 0]]) for query in plan.queries]  # tháng 9 trả dòng tháng 8
+    with pytest.raises(MetricEvidenceError, match="period_mismatch"):
+        build_metric_evidence(plan, wrong)
+
+
 def test_roas_rounds_half_up_to_two_places():
     rows = [["2026-10", "fb_1", "x", "fb", 8, 1]]
     assert build_metric_evidence(make_plan("reported_roas"), [marketing_result(rows)]).total_value == Decimal("0.13")
