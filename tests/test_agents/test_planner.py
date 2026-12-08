@@ -12,6 +12,7 @@ from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, Retriev
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
+    _NON_CONTIGUOUS_SUM_SUGGESTION,
     _PARTIAL_MONTH,
     PlannerAnalysis,
     PlannerError,
@@ -1727,6 +1728,52 @@ async def test_per_month_wording_in_a_quarter_stays_trend():
     assert len(run.analysis.trend_periods) == 3
 
 
+@pytest.mark.parametrize(
+    "llm",
+    [
+        pytest.param(_metric_output("query_metric", "ad_spend", ["marketing"]), id="query_metric_no_period"),
+        pytest.param(
+            _metric_output("query_metric", "ad_spend", ["marketing"], period_start="2026-08-01", period_end="2026-11-01"),
+            id="query_metric_span_08_10",
+        ),
+        pytest.param(
+            _metric_output("compare_period", "ad_spend", ["marketing"], period_start="2026-10-01",
+                           period_end="2026-11-01", compare_start="2026-08-01", compare_end="2026-09-01"),
+            id="compare_period",
+        ),
+    ],
+)
+async def test_summing_non_adjacent_months_asks_back(llm):
+    """Kiểm tra "tháng 8 và tháng 10 cộng lại" (tháng rời) không thành query_metric 08–10 mà phải hỏi lại.
+
+    Cộng dồn chỉ hợp lệ trên các tháng liền nhau; lấy cả khoảng 08–10 sẽ cộng lén tháng 9.
+    Dù LLM trả query_metric (có / không kèm kỳ) hay compare_period, Planner phải hỏi lại.
+    """
+    question = "tổng chi phí quảng cáo tháng 8 và tháng 10/2026 cộng lại"
+    client = provider(llm, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    analysis = run.analysis
+    assert analysis.status == "needs_clarification", (analysis.intent, analysis.filters)
+    assert analysis.suggestions
+    if llm["intent"] == "compare_period":
+        # Kỳ so sánh T10 vs T8 đọc được → phải là câu hỏi lại riêng cho tổng trên tháng rời.
+        assert analysis.suggestions == [_NON_CONTIGUOUS_SUM_SUGGESTION]
+
+
+async def test_comparing_non_adjacent_months_stays_compare_period():
+    """Đối chứng: "tháng 8 so với tháng 10/2026" (có "so với", không có chữ cộng dồn) vẫn là compare_period ready."""
+    question = "Chi phí quảng cáo tháng 8 so với tháng 10/2026"
+    client = provider(_metric_output("compare_period", "ad_spend", ["marketing"]))
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "compare_period"
+    assert (run.analysis.filters.compare_start, run.analysis.filters.period_start) == (date(2026, 8, 1), date(2026, 10, 1))
+
+
 # ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
 
 _HELDOUT7 = {
@@ -1926,6 +1973,24 @@ async def test_j21_last_n_days_is_not_ready():
 
     assert run.analysis.status == "needs_clarification"
     assert PARTIAL_MONTH_ASK_BACK in run.analysis.suggestions
+
+
+async def test_j21_short_form_end_to_end_asks_back_on_partial_month():
+    """Kiểm tra luồng trọn J21 dạng không dấu / viết tắt: resolver đọc "t9/26" rồi check kỳ lẻ hỏi lại.
+
+    Bỏ "cua tt" (guard "tt" return sớm, kênh không phải thứ J21 cần kiểm). Phải có đúng gợi ý của
+    check kỳ lẻ, không phải "Cung cấp kỳ chính" (dấu hiệu resolver không đọc được "t9/26").
+    """
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["reported_roas"],
+         "filters": {"period_start": "2026-09-01", "period_end": "2026-10-01"}},
+        {"verdict": "match", "metric": "reported_roas", "quote": "roas bc"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question="xin roas bc trong 10 ngay cuoi t9/26"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert PARTIAL_MONTH_ASK_BACK in run.analysis.suggestions, run.analysis.suggestions
 
 
 def ad_spend_grain_provider(grain, period_start, period_end):

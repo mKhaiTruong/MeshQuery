@@ -892,6 +892,28 @@ def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | No
     return target, base
 
 
+def _cumulative_wording(question: str) -> bool:
+    """Return whether the question uses an aggregation word without a comparison / per-period word."""
+    return bool(_CUMULATIVE_WORDS.search(question)) and not _PER_PERIOD_WORDS.search(question)
+
+
+def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
+    """Return whether the periods named in the question have a gap ("tháng 8 và tháng 10/2026")."""
+    try:
+        resolve_periods(ticket, False)
+    except ValueError as exc:
+        return str(exc) == "non_contiguous_periods"
+    except OverflowError:
+        return False
+    return False
+
+
+_NON_CONTIGUOUS_SUM_SUGGESTION = (
+    "Cộng dồn chỉ tính trên các tháng liền nhau — bạn muốn tổng cả khoảng (gồm tháng ở giữa) "
+    "hay so sánh từng tháng?"
+)
+
+
 def asks_cumulative_range(ticket: PlannerTicket) -> bool:
     """Return whether the question wants one summed value over several whole months.
 
@@ -899,8 +921,7 @@ def asks_cumulative_range(ticket: PlannerTicket) -> bool:
     "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
     "biến động", "theo từng tháng"…), and a code-read period longer than one month.
     """
-    question = ticket.question
-    if not _CUMULATIVE_WORDS.search(question) or _PER_PERIOD_WORDS.search(question):
+    if not _cumulative_wording(ticket.question):
         return False
     try:
         target, _ = resolve_periods(ticket, False)
@@ -1040,6 +1061,18 @@ def _validate_analysis(
             "filters": previous.model_copy(update={"compare_start": None, "compare_end": None}),
             "trend_periods": None,
         })
+    elif (
+        result.status == PlannerStatus.READY
+        and result.intent in {PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
+        and _cumulative_wording(ticket.question)
+        and _non_contiguous_periods(ticket)
+    ):
+        # "tổng tháng 8 và tháng 10 cộng lại": muốn tổng nhưng tháng rời. Không cộng lén tháng 9,
+        # cũng không trả bảng so sánh T10 vs T8 thay cho tổng → hỏi lại.
+        logger.info("planner_cumulative_non_contiguous intent=%s", result.intent.value)
+        return PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_NON_CONTIGUOUS_SUM_SUGGESTION],
+        )
 
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
