@@ -159,11 +159,22 @@ _PARTIAL_MONTH = re.compile(
 # ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
 _JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
 _CHANNEL_LABEL = re.compile(r"(?:các\s+)?(?:kênh|channels?)\b")
-# Đuôi giữ lại ngay sau kênh nối bằng dấu phẩy trong mệnh đề loại trừ ("không tính Google, Facebook thì giữ"):
-# kênh đó được giữ chứ không bị loại → không chắc phạm vi, hỏi lại.
-_KEEP_TAIL = re.compile(
-    r"\s*,?\s*(?:(?:thì\s+)?(?:vẫn\s+)?(?:giữ|tính|có|lấy)|giữ\s+(?:nguyên|lại)|vẫn\s+giữ)(?!\w)"
+# Đuôi giữ lại ngay sau kênh nối "," / "và" trong mệnh đề loại trừ ("không tính Google, Facebook thì giữ"):
+# kênh đó được giữ chứ không bị loại → không chắc phạm vi, hỏi lại. Tập dùng chung: bản có dấu cho
+# read_channel_scope, bản bỏ dấu (_FOLDED_KEEP_TAIL) cho _unverified_exclude_matches. "thì" đứng trước tùy chọn.
+_KEEP_TAILS = (
+    "thì giữ", "vẫn giữ", "giữ nguyên", "giữ lại", "để nguyên",
+    "thì tính", "vẫn tính", "thì có", "vẫn có", "thì lấy", "vẫn lấy",
 )
+
+
+def _keep_tail_regex(tails: Iterable[str]) -> re.Pattern[str]:
+    """Build a regex matching one keep tail, optionally after "," and "thì", right after a channel."""
+    options = "|".join(r"\s+".join(map(re.escape, tail.split())) for tail in tails)
+    return re.compile(rf"\s*,?\s*(?:th[iì]\s+)?(?:{options})(?!\w)", re.IGNORECASE)
+
+
+_KEEP_TAIL = _keep_tail_regex(_KEEP_TAILS)
 # "tt" đứng riêng có thể là TikTok, thực thu hoặc tương tác ("dt đs T10/26 của tt"): không đoán, hỏi lại.
 _AMBIGUOUS_TT = re.compile(r"(?<!\w)tt(?!\w)", re.IGNORECASE)
 _AMBIGUOUS_TT_SUGGESTION = (
@@ -505,8 +516,8 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
         for "không tính TikTok"; both empty when the question has no channel clause.
         None when the scope is uncertain: hedged wording, a clause without a known
         channel, an unknown name joined to a channel by "và" or labelled "kênh",
-        "hoặc", a comma-joined channel in an exclude clause followed by a keep tail
-        ("không tính Google, Facebook thì giữ"), two clauses of the same polarity that disagree, or a catalog channel
+        "hoặc", a channel joined by "," or "và" in an exclude clause followed by a keep tail
+        ("không tính Google, Facebook thì giữ", see ``_KEEP_TAILS``), two clauses of the same polarity that disagree, or a catalog channel
         or alias ("gg", "fb") mentioned outside any clause. A bare "trừ" without a channel ("trừ đơn hoàn
         hủy") is not a channel clause, and other text after a channel ends the list
         ("chỉ TikTok, ngưỡng 65%").
@@ -539,12 +550,8 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
                 if _JOINED_BY_AND.search(separator[0]) or _CHANNEL_LABEL.match(clause, separator.end()):
                     return None
                 break
-            # "không tính Google, Facebook thì giữ / vẫn tính": Facebook được giữ, không loại → hỏi lại.
-            if (
-                polarity == "exclude"
-                and not _JOINED_BY_AND.search(separator[0])
-                and _KEEP_TAIL.match(clause, following.end())
-            ):
+            # "không tính Google, Facebook thì giữ / Google và Facebook vẫn tính": Facebook được giữ, không loại → hỏi lại.
+            if polarity == "exclude" and _KEEP_TAIL.match(clause, following.end()):
                 return None
             clause_channels.add(following[0])
             position = following.end()
@@ -668,6 +675,9 @@ def _strip_accents(text: str) -> str:
     return stripped.replace("đ", "d").replace("Đ", "D")
 
 
+_FOLDED_KEEP_TAIL = _keep_tail_regex(_strip_accents(tail) for tail in _KEEP_TAILS)
+
+
 def _negated_original(text: str, folded: str, match: re.Match[str], start: int) -> bool:
     """Return whether a channel mention has a negation word just before or after it.
 
@@ -703,7 +713,8 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
     (a negation word, accented or plain ASCII as written in the question, before it and
     after the previous channel with only filler words such as "tính / phần / của" between, or
     "và / với / ," after a negated channel unless "thì" follows: "Facebook thì giữ"),
-    and the channels mentioned (aliases included) are exactly ``exclude_channels``.
+    no later channel followed by a keep tail ("Facebook vẫn tính / để nguyên", see
+    ``_KEEP_TAILS``), and the channels mentioned (aliases included) are exactly ``exclude_channels``.
 
     Args:
         question: Raw Ticket question.
@@ -737,6 +748,9 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
         return False
     previous: re.Match[str] | None = None
     for match in mentions:
+        # "không tính Google, Facebook vẫn tính / để nguyên": kênh nối sau có đuôi giữ lại → không phải loại.
+        if previous is not None and _FOLDED_KEEP_TAIL.match(folded, match.end()):
+            return False
         chained = (
             previous is not None
             and _FOLDED_CHANNEL_JOIN.fullmatch(folded, previous.end(), match.start()) is not None
