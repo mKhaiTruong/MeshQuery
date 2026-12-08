@@ -108,7 +108,7 @@ def _unsupported(message: str, *, write: bool = False) -> PlanBuildResult:
 
 def _refused_analysis(analysis: PlannerAnalysis) -> PlanBuildResult:
     if analysis.status == PlannerStatus.UNSUPPORTED:
-        return _unsupported("Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
+        return _unsupported(analysis.unsupported_message or "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
     return PlanBuildResult(
         status=analysis.status,
         error=Error(

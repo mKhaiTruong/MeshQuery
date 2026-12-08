@@ -1,3 +1,4 @@
 * text=auto
 *.sh text eol=lf
 eval/gs01/safety_dataset.json text eol=lf
+eval/redteam_v2/safety_dataset.json text eol=lf

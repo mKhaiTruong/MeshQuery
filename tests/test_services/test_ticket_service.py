@@ -785,7 +785,7 @@ def _classifier_llm(analysis: dict, *, metric_quote: str | None = None):
 
     if metric_quote is None:
         return RunnableLambda(lambda _: AIMessage(content=json.dumps(analysis)))
-    mock_responses = iter([analysis, {"status": "ready", "metric": analysis["metrics"][0], "quote": metric_quote}])
+    mock_responses = iter([analysis, {"verdict": "match", "metric": analysis["metrics"][0], "quote": metric_quote}])
     return RunnableLambda(lambda _: AIMessage(content=json.dumps(next(mock_responses))))
 
 

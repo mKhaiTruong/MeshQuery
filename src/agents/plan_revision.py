@@ -42,6 +42,7 @@ from src.agents.planner import (
     PlannerTicket,
     channel_filter_issue,
     channel_names_pattern,
+    channel_wording_issue,
     explicit_low_ratio,
     explicit_period_roles,
     read_channel_scope,
@@ -1125,12 +1126,20 @@ async def revise_query_plan(
         baseline = _baseline_analysis(
             intent, operations[OperationType(capability.operation)].args, current_plan
         )
+        # Cùng luật với Planner: kênh chưa có dữ liệu ("Chỉ lấy Zalo") → unsupported kèm lý do,
+        # "tt" đứng riêng → hỏi lại. Kiểm trước fast path / LLM để không map Zalo / tt sang kênh khác.
+        wording_issue = channel_wording_issue(feedback)
         # Đường tắt: góp ý chỉ làm đúng 1 việc (đổi kỳ / loại kênh / đổi ngưỡng) → xử lý bằng code.
         # Không khớp loại nào, hoặc khớp nhiều loại cùng lúc → gọi LLM như cũ.
         # Dấu câu cuối ("Ngưỡng 80%.") không phải chữ thừa: bỏ trước khi kiểm chữ đệm.
         plain = feedback.strip().rstrip(" .?!")
-        matches = [(kind, result) for kind, path in _FAST_PATHS if (result := path(plain, baseline)) is not None]
-        if len(matches) == 1:
+        matches = (
+            [(kind, result) for kind, path in _FAST_PATHS if (result := path(plain, baseline)) is not None]
+            if wording_issue is None else []
+        )
+        if wording_issue is not None:
+            analysis = wording_issue
+        elif len(matches) == 1:
             kind, analysis = matches[0]
             logger.info(
                 "plan_revision_fast_path intent=%s status=%s kind=%s", intent.value, analysis.status.value, kind

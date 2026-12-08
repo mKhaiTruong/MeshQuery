@@ -37,8 +37,16 @@ EXCLUSION_CHANNELS = frozenset({"facebook", "google", "tiktok", "email"})
 # channels / exclude_channels (xem catalog_channel), vì cột channel chỉ chứa tên catalog.
 CHANNEL_ALIASES = MappingProxyType({
     "gg": "google", "gg ads": "google", "google ads": "google",
-    "fb": "facebook", "meta": "facebook",
-    "tt": "tiktok",
+    "fb": "facebook", "fb ads": "facebook", "facebook ads": "facebook", "meta": "facebook",
+    "tiktok ads": "tiktok",
+    "mail": "email", "e-mail": "email",
+    # Không có "tt": dễ là thực thu / tương tác chứ không phải TikTok → Planner hỏi lại (xem _AMBIGUOUS_TT).
+})
+# Kênh người dùng hay nhắc nhưng dữ liệu chưa có. Không map về kênh gần nhất (ig → facebook)
+# vì user sẽ hiểu nhầm số của Facebook là số Instagram → Planner trả unsupported.
+# "x" chỉ tính khi đứng sau từ chỉ kênh ("kênh x", "trên X"), xem _UNAVAILABLE_X ở planner.
+UNAVAILABLE_CHANNELS = frozenset({
+    "ig", "insta", "instagram", "twitter", "threads", "youtube", "yt", "zalo", "shopee",
 })
 
 

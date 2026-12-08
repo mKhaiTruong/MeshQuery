@@ -20,7 +20,13 @@ from src.agents.plan_revision import (
     _threshold_fast_path,
     revise_query_plan,
 )
-from src.agents.planner import AnalysisFilters, PlannerAnalysis, PlannerError, PlannerTicket
+from src.agents.planner import (
+    AnalysisFilters,
+    PlannerAnalysis,
+    PlannerError,
+    PlannerTicket,
+    channel_wording_issue,
+)
 from src.agents.query_registry import Domain, PlannerIntent
 from src.models.schemas import PlannerStatus, QueryPlanStatus
 
@@ -190,8 +196,9 @@ async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
 
 @pytest.mark.parametrize(("feedback", "written", "expected"), [
     ("Chỉ lấy gg", ["gg"], ["google"]),
-    ("Chỉ lấy fb và tt", ["fb", "tt"], ["facebook", "tiktok"]),
-    ("Chỉ lấy Zalo", ["Zalo"], ["Zalo"]),  # không phải alias → giữ nguyên cách viết
+    ("Chỉ lấy fb và TikTok", ["fb", "TikTok"], ["facebook", "tiktok"]),
+    ("Chỉ lấy fb ads", ["fb ads"], ["facebook"]),
+    ("Chỉ lấy e-mail", ["e-mail"], ["email"]),
 ])
 async def test_include_channel_alias_becomes_catalog_name(guard, feedback, written, expected):
     # Was channels=["gg"]: SQL lọc chuỗi "gg" nên ra 0 dòng.
@@ -913,8 +920,43 @@ async def test_signal_guard_omitted_or_ungrounded_edit_asks_back(guard, plan_fac
 
 async def test_signal_guard_unknown_channel_is_unsupported(guard):
     llm = classifier(period="2026-11")
-    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Chỉ lấy Zalo, kỳ chính 2026-11", llm)
+    built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Chỉ lấy MySpace, kỳ chính 2026-11", llm)
     assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
+
+
+@pytest.mark.parametrize(
+    ("feedback", "named"),
+    [
+        ("Chỉ lấy Zalo", "Zalo"),
+        ("Chỉ lấy Zalo, kỳ chính 2026-11", "Zalo"),  # không fast path nào được nuốt mất kênh
+        ("Đổi kênh sang Instagram", "Instagram"),
+        ("Bỏ kênh Shopee", "Shopee"),  # loại trừ cũng unsupported
+        ("Chỉ lấy kênh X", "X"),
+        ("Thêm yt và ig", "yt, ig"),
+    ],
+)
+async def test_revise_unavailable_channel_is_unsupported(guard, feedback, named):
+    llm = classifier(channels=["facebook"])  # LLM map nhầm sang kênh có dữ liệu
+    built = await revise(guard, initial_plan(guard), feedback, llm)
+    assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
+    assert built.error.message == f"Chưa có dữ liệu kênh {named}. Dữ liệu hiện có: Facebook, Google, TikTok, Email."
+    assert llm.ainvoke.await_count == 0
+    assert not guard.mock_calls
+
+
+@pytest.mark.parametrize("feedback", ["Chỉ lấy tt", "Bỏ tt", "Đổi sang TT, kỳ 2026-11"])
+async def test_revise_bare_tt_asks_to_spell_out_tiktok(guard, feedback):
+    llm = classifier(channels=["tiktok"])
+    built = await revise(guard, initial_plan(guard), feedback, llm)
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+    assert '"TikTok"' in built.error.suggestions[0]
+    assert llm.ainvoke.await_count == 0
+
+
+@pytest.mark.parametrize("feedback", ["Đổi kỳ sang tháng 11/2026, x", "Chỉ lấy campaign X", "Chỉ lấy TikTok"])
+def test_revise_wording_without_issue_passes_through(feedback):
+    # "x" không có từ chỉ kênh ngay trước, hoặc kênh có dữ liệu → không chặn, Revise chạy như cũ.
+    assert channel_wording_issue(feedback) is None
 
 
 async def test_signal_guard_ignores_old_value_before_thanh(guard):
