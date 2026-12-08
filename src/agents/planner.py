@@ -93,9 +93,34 @@ PERIOD_TOKEN = re.compile(
     r"\s+(?:đến|tới|cho\s+tới|cho\s+đến)\s+(?:hết\s+)?tháng\s+(?P<range_to>1[0-2]|0?[1-9])"
     r"(?:(?:\s*/\s*|\s+năm\s+)(?P<range_year>[0-9]{4}|[0-9]{2})|\s+(?P<range_year4>[0-9]{4})))\b"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
-    r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
+    r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b"
+    # Năm 2 chữ số chỉ nhận sau chữ "năm" ("tháng 11 năm 26"); khoảng hợp lệ kiểm ở ticket_periods.
+    r"|\s+năm\s+(?P<short_year>[0-9]{2})\b(?!/\d))?",
     re.IGNORECASE,
 )
+_SHORT_YEAR_AFTER_NAM = re.compile(r"(?<!\w)(năm\s+)([0-9]{2})(?!\w|/\d)", re.IGNORECASE)
+
+
+def _short_year(digits: str) -> int | None:
+    """Return 2000 + NN for "năm NN" with NN in 20–39, else None (no century guess → ask back)."""
+    short = int(digits)
+    return 2000 + short if 20 <= short <= 39 else None
+
+
+def _expand_short_years(question: str) -> str:
+    """Rewrite "năm NN" as "năm 20NN" when ``_short_year`` accepts NN.
+
+    Applied once to the working copy in ``analyze_ticket``; the caller's ticket is unchanged.
+    Example: "Tháng 11 năm 26" → "Tháng 11 năm 2026"; "năm 99", "năm 2026", "26/27" are kept.
+    """
+
+    def expand(match: re.Match[str]) -> str:
+        year = _short_year(match[2])
+        return match[0] if year is None else f"{match[1]}{year}"
+
+    return _SHORT_YEAR_AFTER_NAM.sub(expand, question)
+
+
 _HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
 PERIOD_ROLE = (
     r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|tham\s+chiếu|chính|mục\s+tiêu)|mốc\s+đối\s+chiếu|baseline|base|target)"
@@ -1030,6 +1055,13 @@ def ticket_periods(
                 kind, number, year = "tháng", int(match["t_month"]), match["t_year"]
             else:
                 kind, number, year = match["kind"].casefold(), int(match["number"]), match["year"]
+            if match["short_year"]:
+                # Chỉ còn tác dụng cho caller gọi thẳng (plan_revision); analyze_ticket đã nở 20–39 trước đó.
+                short = _short_year(match["short_year"])
+                if short is None:  # "năm 99": không đoán thế kỷ → thiếu năm, hỏi lại
+                    partial.append((kind, number))
+                    continue
+                year = str(short)
             if not year and kind == "tháng":
                 # Trước chỉ áp khi so sánh; câu gộp nhiều tháng ("gộp tháng 8 và tháng 9 năm 2026") cũng cần.
                 shared_year = _SHARED_MONTH_YEAR.match(ticket.question, match.end())
@@ -1613,7 +1645,10 @@ async def analyze_ticket(
     The optional observer receives each raw response and provider duration in seconds.
     When ``PLANNER_RAG_EXAMPLES=1``, few-shot examples from ``retriever`` (or the shared
     default retriever) are appended to the system prompt; otherwise it is ignored.
+    The question is rewritten once ("năm 26" → "năm 2026") and that copy feeds the LLM
+    and every code guard; the caller's ``ticket`` is left untouched for display.
     """
+    ticket = ticket.model_copy(update={"question": _expand_short_years(ticket.question)})
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     context = None
     trace = RetrievalTrace("disabled")

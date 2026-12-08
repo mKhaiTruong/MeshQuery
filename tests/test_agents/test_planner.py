@@ -17,6 +17,7 @@ from src.agents.planner import (
     PlannerAnalysis,
     PlannerError,
     PlannerTicket,
+    _expand_short_years,
     _prompt,
     analyze_ticket,
     asks_cumulative_range,
@@ -1541,6 +1542,78 @@ async def test_analyze_ticket_modified_year_is_not_whole_year(question, window):
         assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
     else:
         assert (filters.period_start, filters.period_end) == window
+
+
+# ----- Năm 2 chữ số sau chữ "năm" (held-out 7 K06) -----
+
+
+@pytest.mark.parametrize(
+    ("text", "windows", "partial"),
+    [
+        ("Tháng 11 năm 26", [(date(2026, 11, 1), date(2026, 12, 1))], []),  # K06
+        ("tháng 3 năm 25", [(date(2025, 3, 1), date(2025, 4, 1))], []),
+        ("quý 2 năm 26", [(date(2026, 4, 1), date(2026, 7, 1))], []),
+        ("tháng 1 năm 20", [(date(2020, 1, 1), date(2020, 2, 1))], []),  # biên dưới
+        ("tháng 12 năm 39", [(date(2039, 12, 1), date(2040, 1, 1))], []),  # biên trên
+        ("tháng 3 năm 99", [], [("tháng", 3)]),  # ngoài 20–39: không đoán 1999 / 2099 → thiếu năm
+        ("tháng 3 năm 19", [], [("tháng", 3)]),
+        ("tháng 3 năm 40", [], [("tháng", 3)]),
+        ("tháng 3 năm 2026", [(date(2026, 3, 1), date(2026, 4, 1))], []),  # 4 chữ số như cũ
+    ],
+)
+def test_ticket_periods_two_digit_year_after_nam(text, windows, partial):
+    found, found_partial, _, _ = ticket_periods(PlannerTicket(question=f"Chi phí quảng cáo {text}"), False)
+    assert (found, found_partial) == (windows, partial)
+
+
+async def test_k06_two_digit_year_is_ready():
+    # Trước: "năm 26" không được đọc → "Cung cấp kỳ chính, kèm năm." dù câu rõ nghĩa.
+    question = "Tháng 11 năm 26 chốt spend cả nhà hết nhiêu z?"
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+        {"verdict": "match", "metric": "ad_spend", "quote": "spend"},
+    )
+    ticket = PlannerTicket(question=question)
+    run = await analyze_ticket(ticket, llm=client)
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    # Spy: cả Planner lẫn verifier nhận "năm 2026"; ticket gốc giữ "năm 26" để hiển thị.
+    planner_call, verifier_call = client.ainvoke.await_args_list
+    for call in (planner_call, verifier_call):
+        human = call.args[0][-1].content
+        assert "năm 2026" in human and "năm 26 " not in human
+    assert ticket.question == question
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Tháng 11 năm 26 chốt spend", "Tháng 11 năm 2026 chốt spend"),
+        ("quý 2 NĂM 20", "quý 2 NĂM 2020"),  # biên dưới, không phân biệt hoa/thường
+        ("tháng 12 năm 39?", "tháng 12 năm 2039?"),  # biên trên
+        ("tháng 3 năm 19", "tháng 3 năm 19"),  # ngoài 20–39: giữ để hỏi lại
+        ("tháng 3 năm 40", "tháng 3 năm 40"),
+        ("tháng 3 năm 2026", "tháng 3 năm 2026"),  # đã đủ 4 chữ số
+        ("mùa 26/27", "mùa 26/27"),  # không có chữ "năm" phía trước
+        ("năm 26/27", "năm 26/27"),  # "NN/" là dải khác, không phải năm ngắn
+        ("tháng 26 ngày", "tháng 26 ngày"),
+    ],
+)
+def test_expand_short_years_only_after_nam(text, expected):
+    assert _expand_short_years(text) == expected
+
+
+@pytest.mark.parametrize("question", ["Chi phí quảng cáo tháng 3 năm 99", "Chi phí quảng cáo tháng 3 năm 99 là bao nhiêu?"])
+async def test_out_of_range_two_digit_year_asks_back(question):
+    client = provider(
+        {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
+        {"status": "ready", "metric": "ad_spend", "quote": "Chi phí quảng cáo"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.filters.period_start is None
+    assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
+    assert "năm 99" in client.ainvoke.await_args_list[0].args[0][-1].content  # ngoài khoảng: LLM thấy nguyên văn
 
 
 # ----- Unicode NFD (gõ dấu tổ hợp): Planner phải đọc kỳ như câu NFC -----
