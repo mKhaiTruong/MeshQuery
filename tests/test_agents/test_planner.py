@@ -589,6 +589,30 @@ async def test_alias_dropped_by_llm_asks_back(question):
     assert read_channel_scope(question) is None
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Chi phí tháng 9/2026, không tính Google, Facebook thì giữ",
+        "Chi phí tháng 9/2026, không tính Google, Facebook vẫn tính",
+        "Chi phí tháng 9/2026, không tính Google, còn Facebook thì giữ nguyên",
+    ],
+)
+def test_exclude_list_with_keep_tail_asks_back(question):
+    # Kênh sau dấu phẩy có đuôi giữ lại → không được gộp vào exclude, phải hỏi lại.
+    assert read_channel_scope(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "excluded"),
+    [
+        ("Chi phí tháng 9/2026, không tính Google, Facebook", {"google", "facebook"}),
+        ("Chi phí tháng 9/2026, không tính Google, Facebook và TikTok", {"google", "facebook", "tiktok"}),
+    ],
+)
+def test_exclude_list_without_keep_tail_still_excludes_all(question, excluded):
+    assert read_channel_scope(question) == (set(), excluded)
+
+
 def test_alias_stated_in_a_clause_still_reads():
     assert read_channel_scope("Chi phí kênh fb tháng 9/2026", frozenset({"fb"})) == ({"fb"}, set())
     assert read_channel_scope("Chi phí tháng 9/2026, chỉ lấy GG Ads", frozenset({"gg ads"})) == ({"gg ads"}, set())

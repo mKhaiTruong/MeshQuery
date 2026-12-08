@@ -159,6 +159,11 @@ _PARTIAL_MONTH = re.compile(
 # ("chỉ TikTok và Zalo") or labelled "kênh" ("chỉ TikTok, kênh Zalo"); other text ends the list.
 _JOINED_BY_AND = re.compile(r"\b(?:và|and)\b")
 _CHANNEL_LABEL = re.compile(r"(?:các\s+)?(?:kênh|channels?)\b")
+# Đuôi giữ lại ngay sau kênh nối bằng dấu phẩy trong mệnh đề loại trừ ("không tính Google, Facebook thì giữ"):
+# kênh đó được giữ chứ không bị loại → không chắc phạm vi, hỏi lại.
+_KEEP_TAIL = re.compile(
+    r"\s*,?\s*(?:(?:thì\s+)?(?:vẫn\s+)?(?:giữ|tính|có|lấy)|giữ\s+(?:nguyên|lại)|vẫn\s+giữ)(?!\w)"
+)
 # "tt" đứng riêng có thể là TikTok, thực thu hoặc tương tác ("dt đs T10/26 của tt"): không đoán, hỏi lại.
 _AMBIGUOUS_TT = re.compile(r"(?<!\w)tt(?!\w)", re.IGNORECASE)
 _AMBIGUOUS_TT_SUGGESTION = (
@@ -500,7 +505,8 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
         for "không tính TikTok"; both empty when the question has no channel clause.
         None when the scope is uncertain: hedged wording, a clause without a known
         channel, an unknown name joined to a channel by "và" or labelled "kênh",
-        "hoặc", two clauses of the same polarity that disagree, or a catalog channel
+        "hoặc", a comma-joined channel in an exclude clause followed by a keep tail
+        ("không tính Google, Facebook thì giữ"), two clauses of the same polarity that disagree, or a catalog channel
         or alias ("gg", "fb") mentioned outside any clause. A bare "trừ" without a channel ("trừ đơn hoàn
         hủy") is not a channel clause, and other text after a channel ends the list
         ("chỉ TikTok, ngưỡng 65%").
@@ -533,6 +539,13 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
                 if _JOINED_BY_AND.search(separator[0]) or _CHANNEL_LABEL.match(clause, separator.end()):
                     return None
                 break
+            # "không tính Google, Facebook thì giữ / vẫn tính": Facebook được giữ, không loại → hỏi lại.
+            if (
+                polarity == "exclude"
+                and not _JOINED_BY_AND.search(separator[0])
+                and _KEEP_TAIL.match(clause, following.end())
+            ):
+                return None
             clause_channels.add(following[0])
             position = following.end()
         if re.match(r"\s+(?:hoặc|or)\b", clause[position:]):
