@@ -242,6 +242,14 @@ _ROAS_GAP_CHOICES = (
 )
 
 
+def _named_roas_metrics(question: str) -> list[str]:
+    """Return the ROAS metrics the question names by label, e.g. ``["reported_roas"]`` for "ROAS báo cáo"."""
+    return [
+        metric for metric, pattern in zip(("reported_roas", "reconciled_roas"), _ROAS_GAP_BOTH_METRICS, strict=True)
+        if pattern.search(question)
+    ]
+
+
 def _has_roas_gap_evidence(question: str) -> bool:
     """Return whether the question itself asks for a ROAS gap (UC03), not a single ROAS.
 
@@ -249,7 +257,7 @@ def _has_roas_gap_evidence(question: str) -> bool:
     ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" and "Chi phí cao nhưng ROAS
     báo cáo thấp" (one ROAS only) are not.
     """
-    named = sum(pattern.search(question) is not None for pattern in _ROAS_GAP_BOTH_METRICS)
+    named = len(_named_roas_metrics(question))
     return (
         named == 2
         or _ROAS_GAP_LABEL.search(question) is not None
@@ -1390,6 +1398,23 @@ def _validate_analysis(
         return PlannerAnalysis(
             status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_NON_CONTIGUOUS_SUM_SUGGESTION],
         )
+    elif (
+        result.status == PlannerStatus.READY
+        and result.intent == PlannerIntent.ROAS_GAP
+        and not _has_roas_gap_evidence(ticket.question)
+        and len(named := _named_roas_metrics(ticket.question)) == 1
+    ):
+        # K16 / J32 (kể cả sau chip 1): câu nêu đúng MỘT nhãn ROAS mà LLM vẫn chọn UC03 → hỏi đúng một ROAS.
+        # Giữ kỳ / kênh LLM đã điền (thường đúng), bỏ phần riêng của UC03; các guard dưới kiểm lại như ready thường.
+        metric = named[0]
+        logger.info("planner_roas_gap_to_query_metric metric=%s", metric)
+        previous = result.filters or AnalysisFilters()
+        result = result.model_copy(update={
+            "intent": PlannerIntent.QUERY_METRIC,
+            "metrics": [metric],
+            "domains": sorted(METRIC_REGISTRY[metric].domains),
+            "filters": previous.model_copy(update={"compare_start": None, "compare_end": None, "low_ratio": None}),
+        })
 
     filters = result.filters or AnalysisFilters()
     folded_question = ticket.question.casefold()
@@ -1459,7 +1484,8 @@ def _validate_analysis(
     if capability is None or not capability.accepts_metrics(result.metrics):
         raise ValueError(f"{result.intent}_invalid_metrics")
     if result.intent == PlannerIntent.ROAS_GAP and not _has_roas_gap_evidence(ticket.question):
-        # K16 / J32: câu chỉ hỏi MỘT ROAS mà LLM chọn UC03 → không tự đổi sang query_metric, hỏi lại.
+        # "ROAS" trơn (không nhãn báo cáo / đối soát) mà LLM chọn UC03: không đoán là ROAS nào → hỏi lại.
+        # Câu nêu đúng một nhãn ROAS đã được chuyển sang query_metric ở trên.
         logger.info("planner_roas_gap_without_evidence")
         return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=list(_ROAS_GAP_CHOICES))
     scope = None

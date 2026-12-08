@@ -2750,7 +2750,7 @@ async def test_unaccented_keep_tail_with_llm_excluding_both_asks_back(monkeypatc
     assert CHANNEL_ASK_BACK in run.analysis.suggestions
 
 
-# ----- Luật bằng chứng UC03: câu chỉ hỏi MỘT ROAS mà LLM chọn UC03 → hỏi lại (K16, J32) -----
+# ----- Luật bằng chứng UC03: LLM chọn UC03 cho câu chỉ hỏi MỘT ROAS → chuyển query_metric / hỏi lại -----
 
 ROAS_GAP_CHOICES = [
     "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
@@ -2777,21 +2777,63 @@ def _uc03_output(period_start, period_end, **filters):
 
 
 @pytest.mark.parametrize(
-    ("question", "filters"),
+    ("question", "period", "filters", "metric"),
     [
-        pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", {"exclude_channels": ["google"]}, id="K16"),
-        pytest.param("roas bc t11/26 tru gg ra thi dc bn", {"exclude_channels": ["google"]}, id="J32"),
-        pytest.param("ROAS đối soát tháng 10/2026 là bao nhiêu?", {}, id="only_reconciled"),
-        # Đối lập "cao nhưng … thấp" / "ổn nhưng … kém" nhưng chỉ nêu MỘT loại ROAS → không phải ROAS gap
-        pytest.param("Chi phí cao nhưng ROAS báo cáo thấp tháng 10/2026 là bao nhiêu?", {}, id="contrast_one_roas"),
-        pytest.param("ROAS báo cáo tháng 9 ổn nhưng tháng 10/2026 kém, con số tháng 10 là bao nhiêu?", {},
-                     id="contrast_one_roas_two_months"),
+        pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", ("2026-09-01", "2026-10-01"),
+                     {"exclude_channels": ["google"]}, "reported_roas", id="K16"),
+        pytest.param("roas bc t11/26 tru gg ra thi dc bn", ("2026-11-01", "2026-12-01"),
+                     {"exclude_channels": ["google"]}, "reported_roas", id="J32"),
+        pytest.param("ROAS đối soát tháng 10/2026 là bao nhiêu?", ("2026-10-01", "2026-11-01"), {},
+                     "reconciled_roas", id="only_reconciled"),
+        # Đối lập "cao nhưng … thấp" nhưng chỉ nêu MỘT loại ROAS → không phải ROAS gap
+        pytest.param("Chi phí cao nhưng ROAS báo cáo thấp tháng 10/2026 là bao nhiêu?", ("2026-10-01", "2026-11-01"),
+                     {}, "reported_roas", id="contrast_one_roas"),
     ],
 )
-async def test_uc03_without_gap_evidence_asks_back(monkeypatch, question, filters):
-    # Kiểm tra LLM chọn UC03 cho câu chỉ hỏi một ROAS → needs_clarification với đúng 2 chip, không dựng plan UC03.
+async def test_uc03_naming_one_roas_becomes_query_metric(monkeypatch, question, period, filters, metric):
+    # Kiểm tra LLM chọn UC03 cho câu nêu đúng một nhãn ROAS → ready query_metric metric đó, giữ kỳ + kênh loại của LLM.
     monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
-    client = provider(_uc03_output("2026-10-01", "2026-11-01", **filters))
+    client = provider(
+        _uc03_output(*period, **filters),
+        {"verdict": "match", "metric": metric, "quote": "ROAS"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.intent, run.analysis.metrics) == ("query_metric", [metric])
+    assert set(run.analysis.domains) == {"marketing"} if metric == "reported_roas" else {"marketing", "sales"}
+    assert (run.analysis.filters.period_start.isoformat(), run.analysis.filters.period_end.isoformat()) == period
+    assert run.analysis.filters.exclude_channels == filters.get("exclude_channels")
+    assert run.analysis.filters.low_ratio is None
+    assert client.ainvoke.await_count == 2  # classifier + verifier (đi tiếp guard như ready thường)
+
+
+def test_uc03_to_query_metric_is_logged(monkeypatch, caplog):
+    # Kiểm tra mỗi lần chuyển UC03 → query_metric ghi log planner_roas_gap_to_query_metric kèm metric.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(
+        _uc03_output("2026-09-01", "2026-10-01", exclude_channels=["google"]),
+        {"verdict": "match", "metric": "reported_roas", "quote": "ROAS báo cáo"},
+    )
+
+    with caplog.at_level("INFO", logger="ai20k.planner"):
+        asyncio.run(analyze_ticket(PlannerTicket(question="T9/26 ko tinh gg thi roas bc con dc may?"), llm=client))
+
+    assert "planner_roas_gap_to_query_metric metric=reported_roas" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("ROAS tháng 9/2026 bao nhiêu", id="plain_roas"),
+        pytest.param("Campaign nào ROAS thấp tháng 9/2026?", id="plain_roas_low"),
+    ],
+)
+async def test_uc03_with_plain_roas_asks_back_with_chips(monkeypatch, question):
+    # Kiểm tra câu nói "ROAS" trơn (không nhãn báo cáo / đối soát) + LLM chọn UC03 → hỏi lại với đúng 2 chip.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(_uc03_output("2026-09-01", "2026-10-01"))
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
@@ -2868,6 +2910,41 @@ async def test_roas_gap_chip_1_leads_to_single_reported_roas(monkeypatch):
     assert (run.analysis.intent, run.analysis.metrics) == ("query_metric", ["reported_roas"])
     assert run.analysis.filters.exclude_channels == ["google"]
     assert run.analysis.filters.compare_start is None  # một kỳ, không có kỳ đối chiếu
+
+
+@pytest.mark.parametrize(
+    ("question", "filters"),
+    [
+        # Spy LLM thật: K16 + chip 1 mà LLM vẫn chọn UC03 → trước đây hiện lại 2 chip, lặp tới 409
+        pytest.param(K16_QUESTION, {"exclude_channels": ["google"]}, id="K16_plus_chip_1"),
+        # Câu "ROAS" trơn đã hỏi lại 2 chip; bấm chip 1 thêm nhãn "ROAS báo cáo" → UC03 chuyển đúng sang query_metric
+        pytest.param(
+            "ROAS tháng 9/2026 bao nhiêu", {}, id="plain_roas_plus_chip_1",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="bug có sẵn: _query_metric_issue đọc 'ROAS' trơn ở dòng 1 (matches and terms) nên hỏi lại "
+                       "'Dùng ROAS đối soát / báo cáo' dù dòng làm rõ đã nêu nhãn; chip 'Dùng …' của guard này cũng "
+                       "lặp mãi — sửa riêng ở fix/clarification-loop",
+            ),
+        ),
+    ],
+)
+async def test_roas_gap_chip_1_with_llm_still_uc03_becomes_query_metric(monkeypatch, question, filters):
+    # Kiểm tra bấm chip 1 mà LLM vẫn trả UC03 → chuyển query_metric reported_roas, không hiện lại chip (hết vòng lặp).
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(
+        _uc03_output("2026-09-01", "2026-10-01", **filters),
+        {"verdict": "match", "metric": "reported_roas", "quote": "ROAS báo cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question="\n".join([question, ROAS_GAP_CHOICES[0]])), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.intent, run.analysis.metrics) == ("query_metric", ["reported_roas"])
+    assert run.analysis.filters.exclude_channels == filters.get("exclude_channels")
+    assert (run.analysis.filters.period_start.isoformat(), run.analysis.filters.period_end.isoformat()) == (
+        "2026-09-01", "2026-10-01",
+    )
 
 
 async def test_roas_gap_chip_2_is_gap_evidence_and_stays_uc03(monkeypatch):
