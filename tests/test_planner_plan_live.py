@@ -27,7 +27,7 @@ def test_plan_diagnostic_cli_exit_code(monkeypatch, capsys, case_id, analysis_st
     responses = [candidate]
     if candidate["status"] == "ready":
         responses.append({
-            "status": "ready",
+            "verdict": "match",
             "metric": candidate["metrics"][0],
             "quote": case["question"].split(" tháng", 1)[0],
         })

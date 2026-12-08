@@ -201,6 +201,23 @@ def test_query_metric_span_with_partial_first_month_is_unsupported(validator):
     assert result.status == "unsupported"
 
 
+def test_unsupported_reason_reaches_the_error_message(validator):
+    result = build_query_plan(
+        PlannerAnalysis.unsupported("Chưa có dữ liệu kênh Zalo."), validator=validator, max_rows_scanned=100
+    )
+    assert (result.status, result.error.code, result.error.message) == (
+        PlannerStatus.UNSUPPORTED, "unsupported", "Chưa có dữ liệu kênh Zalo.",
+    )
+    assert result.error.suggestions is None
+
+
+def test_plain_unsupported_keeps_generic_message(validator):
+    result = build_query_plan(
+        PlannerAnalysis(status=PlannerStatus.UNSUPPORTED), validator=validator, max_rows_scanned=100
+    )
+    assert result.error.message == "Yêu cầu nằm ngoài phạm vi phân tích hiện tại."
+
+
 def test_range_spanning_multiple_buckets_is_unsupported(validator):
     result = build_query_plan(
         uc03(period_end=date(2026, 12, 1)), validator=validator, max_rows_scanned=100
