@@ -8,7 +8,7 @@
 | Câu hỏi | Trả lời |
 |---|---|
 | Chi phí vận hành 1 ticket thường | **~0,0007 USD** (có cache) / **~0,0011 USD** (không cache), 1–2 lượt LLM. Ước tính từ token, `ad0e794`, 06/12. |
-| Trần chi phí LLM thật | `LLM_DAILY_CAP=150` lượt/ngày → tối đa **~0,13 USD/ngày, ~4 USD/30 ngày** (không cache). |
+| Trần chi phí LLM thật | `LLM_DAILY_CAP`: mặc định code **150** lượt/ngày → tối đa ~0,13 USD/ngày, **~4 USD/30 ngày**; live đang đặt **300** (Railway backend, kiểm 06/12) → tối đa ~0,26 USD/ngày, **~8 USD/30 ngày** (không cache). |
 | Latency Planner | p50 **2,0 s** / p95 **3,5 s** (AR11, 30 câu, `dcf6ed0`, 05/12). |
 | Chi phí phát triển tháng 12 | **4,90 USD** OpenAI, chủ yếu do eval / thí nghiệm, không phải người dùng (mục 3). |
 | Hạ tầng | Railway Hobby: usage **2,08 USD** / 5 USD included (25/11–25/12). |
@@ -92,20 +92,23 @@ Chi phí (ước tính từ token):
 
 ⚠️ **Revise Gate 1 / Gate 2 không giới hạn số lượt mỗi ticket.** Code chỉ có `MAX_CLARIFICATIONS = 3`; không có trần tương đương cho Revise (kiểm `ticket_service.py`, `plan_revision.py`, `report_regeneration.py` ở `ad0e794`). Lớp chặn duy nhất là `LLM_DAILY_CAP`. **Đề xuất, cần B chốt:** thêm trần lượt Revise mỗi ticket (vd 5 lượt / cổng), vượt trần thì yêu cầu tạo ticket mới như luồng làm rõ.
 
-## 5. Ước tính theo quy mô (so với `LLM_DAILY_CAP=150`)
+## 5. Ước tính theo quy mô (so với `LLM_DAILY_CAP`: mặc định code 150 · live 300)
 
-| Quy mô / ngày | Lượt LLM / ngày | Chi phí / ngày (không cache · có cache) | So với trần |
-|---|---|---|---|
-| **Pilot thật 06/12** (52 ticket + 24 làm rõ + 10 Revise, 1 buổi) | **~110** | 0,10 · 0,06 USD | **73% trần** |
-| 50 ticket thẳng (1,3 lượt) | ~65 | 0,055 · 0,035 USD | 43% trần |
-| 50 ticket, mỗi ticket thêm 1 làm rõ + 1 Revise Gate 2 (~3,6 lượt) | ~180 | (bị chặn ở 150) | **vượt trần** → từ lượt 151 trả 429 |
-| 115 ticket thẳng | ~150 | 0,13 · 0,085 USD | chạm trần |
-| 12 ticket ca nặng nhất (12 lượt) | ~144 | 0,12 · 0,074 USD | chạm trần |
-| **Trần cứng** | 150 | **0,13 · 0,085 USD** → **~4,0 · ~2,5 USD / 30 ngày** | — |
+Live đang đặt `LLM_DAILY_CAP=300` (biến môi trường Railway backend, kiểm 06/12 bằng `railway variables --service backend`); mặc định trong code (`src/config.py`) vẫn là 150.
+
+| Quy mô / ngày | Lượt LLM / ngày | Chi phí / ngày (không cache · có cache) | Trần mặc định 150 | Trần live 300 |
+|---|---|---|---|---|
+| **Pilot thật 06/12** (52 ticket + 24 làm rõ + 10 Revise, 1 buổi) | **~110** | 0,10 · 0,06 USD | **≈ 73%** | **≈ 37%** |
+| 50 ticket thẳng (1,3 lượt) | ~65 | 0,055 · 0,035 USD | 43% | 22% |
+| 50 ticket, mỗi ticket thêm 1 làm rõ + 1 Revise Gate 2 (~3,6 lượt) | ~180 | 0,16 · 0,10 USD | **vượt trần** → từ lượt 151 trả 429 | 60% |
+| 115 ticket thẳng | ~150 | 0,13 · 0,085 USD | chạm trần | 50% |
+| 12 ticket ca nặng nhất (12 lượt) | ~144 | 0,12 · 0,074 USD | chạm trần | 48% |
+| **Trần cứng 150** (mặc định code) | 150 | **0,13 · 0,085 USD** → **~4,0 · ~2,5 USD / 30 ngày** | — | — |
+| **Trần cứng 300** (live) | 300 | **0,26 · 0,17 USD** → **~8,0 · ~5,1 USD / 30 ngày** | — | — |
 
 - Pilot 06/12: 52 ticket, ~110 lượt LLM, ước tính **0,06–0,10 USD** cho cả buổi — nhỏ hơn nhiều so với chi phí thí nghiệm ở mục 3.
-- **Pilot 1 buổi ≈ 73% trần 150 lượt/ngày → trần hơi chật khi có người dùng thật.** Lượt làm rõ + Revise chiếm ~37% số lượt (≈ 41/110: 24 làm rõ × 1,3 + 10 Revise); nâng trần lên 300 vẫn chỉ ~8 USD/30 ngày ở mức tối đa không cache.
-- 50 ticket/ngày vẫn trong trần nếu ít vòng làm rõ / Revise; nếu kỳ vọng nhiều vòng, cần nâng trần (chi phí vẫn ~4 USD/30 ngày ở mức 150).
+- **Pilot 1 buổi ≈ 73% trần mặc định / ≈ 37% trần live → trần mặc định 150 hơi chật cho người dùng thật, live đã nâng lên 300.** Lượt làm rõ + Revise chiếm ~37% số lượt (≈ 41/110: 24 làm rõ × 1,3 + 10 Revise); ở trần 300, chi phí tối đa vẫn chỉ ~8 USD/30 ngày (không cache).
+- 50 ticket/ngày nằm trong trần live 300 kể cả khi mỗi ticket thêm 1 làm rõ + 1 Revise; với trần mặc định 150 thì kịch bản đó bị chặn.
 
 ## 6. Latency theo bước
 
@@ -130,7 +133,7 @@ Quan sát phụ: ở lần đo 06/12, AR11_08 (ca tên kênh của issue #98) ra
 
 | Lớp | Cơ chế | Bằng chứng |
 |---|---|---|
-| **`LLM_DAILY_CAP`** (lớp chặn thật) | Mặc định 150 lượt/ngày cho cả app; `llm_budget.consume()` trước **mỗi** lượt LLM thật (kể cả retry); hết lượt → HTTP 429 `rate_limited`, không gọi LLM. Bộ đếm lưu PostgreSQL (#61), không mất khi restart. | `src/config.py`, `src/services/llm.py`, `src/main.py` (`PostgresLLMUsageStore`), `tests/test_api/test_llm_rate_limit.py` |
+| **`LLM_DAILY_CAP`** (lớp chặn thật) | Mặc định code 150 lượt/ngày cho cả app; live đang đặt 300 (Railway backend, kiểm 06/12); `llm_budget.consume()` trước **mỗi** lượt LLM thật (kể cả retry); hết lượt → HTTP 429 `rate_limited`, không gọi LLM. Bộ đếm lưu PostgreSQL (#61), không mất khi restart. | `src/config.py`, `src/services/llm.py`, `src/main.py` (`PostgresLLMUsageStore`), `tests/test_api/test_llm_rate_limit.py` |
 | Timeout RAG 2 tầng | Tầng 1: 0,5 s; tầng 2: 1,5 s. Quá hạn / lỗi → dùng prompt gốc, request không lỗi. | `planner_context.py`, `planner.py` |
 | Giới hạn 3 lượt làm rõ (#94) | `MAX_CLARIFICATIONS = 3`; lượt thứ 4 bị từ chối **trước khi** gọi Planner / LLM. | `ticket_service.py` |
 | Không retry ở SDK | `get_llm(..., max_retries=0)`: mỗi lượt đếm = 1 request thật; retry chỉ ở tầng app (có đếm). | `planner.py`, `report_regeneration.py` |
@@ -149,7 +152,7 @@ Lỗ hổng còn lại:
 |---|---|---|---|
 | Railway (Hobby) | Usage **2,08 USD** / included 5,00 USD; project `data08` **1,59 USD** | 25/11 → 25/12/2026 (đến 06/12) | Railway Usage, ảnh chụp 06/12 |
 | Railway usage limit | ~10 USD | — | usage limit ~10 USD, đặt trong Railway settings (A) |
-| OpenAI | 4,90 USD tháng 12 (mục 3); vận hành ước tính ≤ 4 USD/30 ngày ở trần 150 (mục 5) | 12/2026 | OpenAI dashboard 06/12 + ước tính từ token |
+| OpenAI | 4,90 USD tháng 12 (mục 3); vận hành ước tính ≤ 4 USD/30 ngày ở trần mặc định 150, ≤ 8 USD/30 ngày ở trần live 300 (mục 5) | 12/2026 | OpenAI dashboard 06/12 + ước tính từ token |
 
 Tổng hạ tầng hiện tại nằm trong phần Railway included (5 USD) + OpenAI dưới 5 USD/tháng.
 
