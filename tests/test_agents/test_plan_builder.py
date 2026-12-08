@@ -283,3 +283,21 @@ def test_real_registry_builds_query_metric_plan_and_keeps_uc03_args(validator):
     assert result.plan.operations[-1].args == {"metric": "ad_spend", "scope": "total"}
     assert validator.mock_calls  # plan runtime thì SQL mẫu được validate trước Gate 1
     assert build_query_plan(uc03(), validator=validator, max_rows_scanned=100).plan.operations[-1].args == {}
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "grain", "label"),
+    [
+        (date(2026, 10, 1), date(2026, 11, 1), "month", "2026-10"),
+        (date(2026, 12, 1), date(2027, 1, 1), "month", "2026-12"),
+        (date(2026, 1, 12), date(2026, 1, 19), "week", "2026-W03"),
+        (date(2026, 10, 1), date(2026, 10, 16), "month", None),  # 01/10 → 15/10: không phải cả tháng
+        (date(2026, 10, 15), date(2026, 10, 16), "month", None),  # một ngày
+        (date(2026, 1, 13), date(2026, 1, 20), "week", None),  # 7 ngày nhưng không bắt đầu từ thứ Hai
+    ],
+)
+def test_period_label_only_labels_whole_grain_periods(start, end, grain, label):
+    """Kiểm tra lưới an toàn _period_label: chỉ trả nhãn khi kỳ tròn grain, khoảng ngày lẻ trả None."""
+    from src.agents.plan_builder import _period_label
+
+    assert _period_label(start, end, grain) == label

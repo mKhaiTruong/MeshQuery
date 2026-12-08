@@ -2,10 +2,10 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from typing import Protocol
 
-from src.agents.capability_parameters import trend_windows
+from src.agents.capability_parameters import is_full_grain_period, trend_windows
 from src.agents.capability_proposal import CapabilityProposal, ProposalWindow
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.planner import PlannerAnalysis, channel_filter_issue
@@ -65,11 +65,26 @@ class _SelectedQuery:
 
 
 def _period_label(start: date, end: date, grain: str) -> str | None:
-    last = end - timedelta(days=1)
+    """Return the label of one whole grain period, e.g. "2026-10" or "2026-W03".
+
+    Safety net behind the Planner's period check: a range that is not a whole period
+    ("01/10 → 16/10", a single day) gets None, so it is never reported as the full month.
+
+    Args:
+        start: First day of the period, inclusive.
+        end: Day after the last day, exclusive.
+        grain: "month" or "week".
+
+    Returns:
+        The month label ("2026-10") or ISO week label ("2026-W03"); None when
+        ``[start, end)`` is not exactly one whole period of ``grain``.
+    """
+    if not is_full_grain_period(start, end, grain):
+        return None
     if grain == "week":
         year, week, _ = start.isocalendar()
-        return f"{year:04d}-W{week:02d}" if last.isocalendar()[:2] == (year, week) else None
-    return f"{start.year:04d}-{start.month:02d}" if (start.year, start.month) == (last.year, last.month) else None
+        return f"{year:04d}-W{week:02d}"
+    return f"{start.year:04d}-{start.month:02d}"
 
 
 def _operations(metrics: list[str], domains: list[Domain]) -> list[Operation]:

@@ -118,7 +118,8 @@ examples:
   output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-10","period_end":"2026-05-06","compare_start":"2026-03-01","compare_end":"2026-04-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
 - id: SYN_12
   question: Chỉ TikTok. Từ 03/08/2026 đến 17/08/2026, liệt kê campaign có ROAS báo cáo tốt mà ROAS đối soát yếu.
-  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-08-03","period_end":"2026-08-18","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+  output: '{"status":"needs_clarification","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-08-03","period_end":"2026-08-18","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"suggestions":["App đang tính theo tháng — bạn muốn xem cả tháng chứa khoảng ngày này không?"]}'
+  note: Khoảng ngày nằm gọn trong tháng 8 nhưng không phải cả tháng; app tính theo tháng nên hỏi lại có xem cả tháng 8 không.
 - id: SYN_13
   question: Tháng 3/2025 so với tháng 2/2025, doanh thu thực nhận bên Sales tăng hay giảm?
   output: '{"status":"ready","intent":"compare_period","metrics":["reconciled_revenue"],"domains":["sales"],"filters":{"grain":"month","period_start":"2025-03-01","period_end":"2025-04-01","compare_start":"2025-02-01","compare_end":"2025-03-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
