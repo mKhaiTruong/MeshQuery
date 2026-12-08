@@ -2748,3 +2748,91 @@ async def test_unaccented_keep_tail_with_llm_excluding_both_asks_back(monkeypatc
 
     assert run.analysis.status == "needs_clarification"
     assert CHANNEL_ASK_BACK in run.analysis.suggestions
+
+
+# ----- Luật bằng chứng UC03: câu chỉ hỏi MỘT ROAS mà LLM chọn UC03 → hỏi lại (K16, J32) -----
+
+ROAS_GAP_CHOICES = ["ROAS báo cáo (một con số tổng)", "So sánh ROAS báo cáo với ROAS đối soát theo campaign"]
+
+
+def _uc03_output(period_start, period_end, **filters):
+    """Build a ready UC03 LLM answer for one month.
+
+    Args:
+        period_start: First day of the month, ISO format.
+        period_end: First day of the next month, ISO format.
+        **filters: Extra filter fields, e.g. ``exclude_channels``.
+
+    Returns:
+        The LLM JSON payload as a dict.
+    """
+    return {
+        "status": "ready", "intent": "UC03", "domains": ["marketing", "sales"],
+        "metrics": ["reported_roas", "reconciled_roas"],
+        "filters": {"period_start": period_start, "period_end": period_end, **filters},
+    }
+
+
+@pytest.mark.parametrize(
+    ("question", "filters"),
+    [
+        pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", {"exclude_channels": ["google"]}, id="K16"),
+        pytest.param("roas bc t11/26 tru gg ra thi dc bn", {"exclude_channels": ["google"]}, id="J32"),
+        pytest.param("ROAS đối soát tháng 10/2026 là bao nhiêu?", {}, id="only_reconciled"),
+    ],
+)
+async def test_uc03_without_gap_evidence_asks_back(monkeypatch, question, filters):
+    # Kiểm tra LLM chọn UC03 cho câu chỉ hỏi một ROAS → needs_clarification với đúng 2 chip, không dựng plan UC03.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(_uc03_output("2026-10-01", "2026-11-01", **filters))
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ROAS_GAP_CHOICES
+    assert run.analysis.intent is None
+    assert client.ainvoke.await_count == 1  # không gọi verifier
+
+
+@pytest.mark.parametrize(
+    ("question", "period"),
+    [
+        pytest.param("Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
+                     ("2026-10-01", "2026-11-01"), id="reported_vs_reconciled_en"),
+        pytest.param("phân tích ROAS gap tháng 9/2026", ("2026-09-01", "2026-10-01"), id="roas_gap_label"),
+        pytest.param("ROAS báo cáo và ROAS đối soát tháng 9/2026 của các campaign", ("2026-09-01", "2026-10-01"),
+                     id="both_vi_labels"),
+        pytest.param("Campaign nào chênh lệch ROAS nhiều nhất tháng 9/2026?", ("2026-09-01", "2026-10-01"),
+                     id="chenh_lech"),
+        pytest.param("Đợt tháng 5/2026, campaign nào trên trang quảng cáo trông lãi nhưng tính bằng tiền đơn thật thì lỗ?",
+                     ("2026-05-01", "2026-06-01"), id="contrast_lai_lo"),
+    ],
+)
+async def test_uc03_with_gap_evidence_stays_ready(monkeypatch, question, period):
+    # Kiểm tra câu UC03 chuẩn / nói vòng có bằng chứng gap vẫn ready UC03, không bị hỏi lại.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_uc03_output(*period)))
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "UC03"
+    assert (run.analysis.filters.period_start.isoformat(), run.analysis.filters.period_end.isoformat()) == period
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("ROAS báo cáo tháng 9/2026 không tính Google thi con dc may?", False, id="one_roas"),
+        pytest.param("reported_roas và reconciled_roas", True, id="both_snake_case"),
+        pytest.param("ROAS nền tảng vs ROAS sau đối soát", True, id="both_alt_labels"),
+        pytest.param("Campaign nào ROAS lệch?", True, id="lech"),
+        pytest.param("ROAS nhìn đẹp trên nền tảng nhưng hụt sau khi đối chiếu", True, id="dep_nhung_hut"),
+        pytest.param("ROAS cao. Nhưng chi phí thấp", False, id="contrast_across_sentences"),
+        pytest.param("Campaign nào ROAS thấp?", False, id="only_low"),
+    ],
+)
+def test_has_roas_gap_evidence(question, expected):
+    # Kiểm tra từng loại bằng chứng UC03 (2 nhãn ROAS, "lệch", đối lập tốt/xấu) và các câu không đủ bằng chứng.
+    from src.agents.planner import _has_roas_gap_evidence
+
+    assert _has_roas_gap_evidence(question) is expected

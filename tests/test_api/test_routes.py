@@ -700,8 +700,9 @@ def test_flow_empty_store_lists_nothing(api):
 @pytest.mark.parametrize(
     "question",
     [
-        unicodedata.normalize("NFD", "Campaign nào ROAS thấp?"),  # gõ kiểu tổ hợp dấu
-        "CAMPAIGN NÀO ROAS THẤP?",
+        # "ROAS lệch" (không phải "ROAS thấp"): stub luôn trả UC03, câu cần bằng chứng gap mới ra plan
+        unicodedata.normalize("NFD", "Campaign nào ROAS lệch?"),  # gõ kiểu tổ hợp dấu
+        "CAMPAIGN NÀO ROAS LỆCH?",
     ],
 )
 def test_flow_vietnamese_question_stored_verbatim(api, question):

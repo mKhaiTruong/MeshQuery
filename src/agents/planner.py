@@ -217,6 +217,38 @@ _QUERY_METRIC_COMPATIBILITY_LABELS = {
     "reported_roas": r"reported[_ ]roas|roas báo cáo|roas nền tảng",
     "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát",
 }
+# Bằng chứng câu thật sự hỏi UC03 (ROAS gap): nhắc CẢ 2 loại ROAS, hoặc "ROAS gap" / "UC03", "chênh (lệch)",
+# "lệch", hay đối lập "<tốt> … nhưng … <xấu>" ("cao nhưng … thấp", "trông lãi nhưng … lỗ" — planner_examples
+# AR02_26/27, SYN_15). Không có → LLM chọn UC03 cho câu chỉ hỏi một ROAS (K16, J32) → hỏi lại.
+_ROAS_GAP_BOTH_METRICS = tuple(
+    re.compile(rf"(?<!\w)(?:{_QUERY_METRIC_COMPATIBILITY_LABELS[metric]})(?!\w)", re.IGNORECASE)
+    for metric in ("reported_roas", "reconciled_roas")
+)
+_ROAS_GAP_CONTRAST = re.compile(
+    r"(?<!\w)(?:uc03|chênh|lệch"
+    r"|(?:cao|đẹp|hiệu\s+quả|lãi|tốt|ổn)(?!\w)[^.?!]{0,60}?(?<!\w)nhưng(?!\w)[^.?!]{0,80}?"
+    r"(?<!\w)(?:thấp|hụt|yếu|lỗ|kém|tệ))(?!\w)",
+    re.IGNORECASE,
+)
+_ROAS_GAP_CHOICES = (
+    "ROAS báo cáo (một con số tổng)",
+    "So sánh ROAS báo cáo với ROAS đối soát theo campaign",
+)
+
+
+def _has_roas_gap_evidence(question: str) -> bool:
+    """Return whether the question itself asks for a ROAS gap (UC03), not a single ROAS.
+
+    Examples: "campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp" and "phân tích
+    ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" (one ROAS only) is not.
+    """
+    return (
+        all(pattern.search(question) for pattern in _ROAS_GAP_BOTH_METRICS)
+        or _ROAS_GAP_LABEL.search(question) is not None
+        or _ROAS_GAP_CONTRAST.search(question) is not None
+    )
+
+
 _CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaign|chiến dịch)\b")
 _METRIC_REQUEST_WORDS = frozenset(
     "cho tôi mình biết xin hỏi xem giúp vui lòng tổng số là bao nhiêu trong vào kỳ có "
@@ -1417,6 +1449,10 @@ def _validate_analysis(
 
     if capability is None or not capability.accepts_metrics(result.metrics):
         raise ValueError(f"{result.intent}_invalid_metrics")
+    if result.intent == PlannerIntent.ROAS_GAP and not _has_roas_gap_evidence(ticket.question):
+        # K16 / J32: câu chỉ hỏi MỘT ROAS mà LLM chọn UC03 → không tự đổi sang query_metric, hỏi lại.
+        logger.info("planner_roas_gap_without_evidence")
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=list(_ROAS_GAP_CHOICES))
     scope = None
     ranking = threshold = None
     series = None
