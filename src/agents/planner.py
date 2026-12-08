@@ -379,12 +379,8 @@ def _metric_in_family(metric: str, term: str, vocabulary: _MetricVocabulary) -> 
     return metric.endswith("_revenue")
 
 
-def _query_metric_issue(
-    ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
-) -> PlannerAnalysis | None:
-    question = _metric_text(ticket.question)
-    if single_value and _outside_single_metric(question):
-        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+def _metric_label_matches(question: str, vocabulary: _MetricVocabulary) -> tuple[set[str], list[tuple[int, int]]]:
+    """Return the metrics a folded question names by a full label, and the spans those labels cover."""
     matches = set()
     covered = []
     for metric in METRIC_REGISTRY:
@@ -395,6 +391,35 @@ def _query_metric_issue(
         if hits := list(re.finditer("|".join(patterns), question)):
             matches.add(metric)
             covered.extend(hit.span() for hit in hits)
+    return matches, covered
+
+
+def _resolved_by_clarification(
+    ticket: PlannerTicket, result: PlannerAnalysis, matches: set[str], terms: set[str], vocabulary: _MetricVocabulary,
+) -> bool:
+    """Return whether clarification lines already settle the bare metric family words of the first line.
+
+    ticket_service appends each clarification answer on its own line ("ROAS tháng 9/2026 bao nhiêu"
+    then "Dùng ROAS báo cáo."). When those lines name exactly the classifier's single metric, the
+    whole question names no other metric, and every bare word ("ROAS") belongs to that metric's
+    family, the bare word is the metric the user just picked, not a second ambiguous measure. A
+    one-line question is never resolved this way.
+    """
+    _, *clarifications = ticket.question.split("\n")
+    if not clarifications or len(result.metrics) != 1 or matches != set(result.metrics):
+        return False
+    clarified, _ = _metric_label_matches(_metric_text(" ".join(clarifications)), vocabulary)
+    metric = result.metrics[0]
+    return clarified == {metric} and all(_metric_in_family(metric, term, vocabulary) for term in terms)
+
+
+def _query_metric_issue(
+    ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
+) -> PlannerAnalysis | None:
+    question = _metric_text(ticket.question)
+    if single_value and _outside_single_metric(question):
+        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    matches, covered = _metric_label_matches(question, vocabulary)
     # A family name inside a complete metric label is not a second measure.
     terms = {
         term for term in set(vocabulary.ambiguous).union(_PUBLIC_AMBIGUOUS_METRIC_TERMS)
@@ -402,7 +427,9 @@ def _query_metric_issue(
                for hit in re.finditer(_literal_metric_label(term), question))
     }
     unqualified = _unqualified_metric_terms(question, vocabulary)
-    if unqualified or (matches and terms):
+    if (unqualified or (matches and terms)) and not _resolved_by_clarification(
+        ticket, result, matches, unqualified | terms, vocabulary,
+    ):
         return _metric_clarification(unqualified | terms, vocabulary, result.intent)
     if matches == set(result.metrics) and len(matches) == 1:
         return None
