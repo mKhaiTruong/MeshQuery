@@ -19,6 +19,7 @@ from src.agents.planner import (
     PlannerTicket,
     _expand_short_years,
     _prompt,
+    _validate_channel_scope,
     analyze_ticket,
     asks_cumulative_range,
     explicit_low_ratio,
@@ -588,6 +589,40 @@ async def test_alias_dropped_by_llm_asks_back(question):
     run = await analyze_ticket(PlannerTicket(question=question), llm=provider(analysis))
     assert run.analysis.status == "needs_clarification"
     assert read_channel_scope(question) is None
+
+
+KEEP_TAIL_QUESTIONS = [
+    "Chi phí tháng 9/2026, không tính Google, Facebook thì giữ",
+    "Chi phí tháng 9/2026, không tính Google, Facebook vẫn tính",
+    "Chi phí tháng 9/2026, không tính Google, Facebook để nguyên",
+    "Chi phí tháng 9/2026, không tính Google và Facebook thì giữ",
+    "Chi phí tháng 9/2026, không tính Google và Facebook vẫn tính",
+    "Chi phi thang 9/2026, khong tinh Google, Facebook van tinh",
+    "Chi phí tháng 9/2026, không tính Google, còn Facebook thì giữ nguyên",
+]
+EXCLUDE_ALL_QUESTIONS = [
+    ("Chi phí tháng 9/2026, không tính Google, Facebook", ["google", "facebook"]),
+    ("Chi phí tháng 9/2026, không tính Google và Facebook", ["google", "facebook"]),
+    ("Chi phí tháng 9/2026, không tính Google, Facebook và TikTok", ["google", "facebook", "tiktok"]),
+]
+
+
+@pytest.mark.parametrize("question", KEEP_TAIL_QUESTIONS)
+def test_exclude_list_with_keep_tail_asks_back(question):
+    # Kênh nối "," / "và" có đuôi giữ lại → không được gộp vào exclude, phải hỏi lại.
+    assert read_channel_scope(question) is None
+
+
+@pytest.mark.parametrize("question", KEEP_TAIL_QUESTIONS)
+def test_keep_tail_rejects_llm_exclude_at_guard(question):
+    # Mức guard: LLM đọc nhầm thành loại cả 2 kênh → fallback cũng không được chấp nhận.
+    assert _validate_channel_scope(question, None, ["google", "facebook"]) is False
+
+
+@pytest.mark.parametrize(("question", "excluded"), EXCLUDE_ALL_QUESTIONS)
+def test_exclude_list_without_keep_tail_still_excludes_all(question, excluded):
+    assert read_channel_scope(question) == (set(), set(excluded))
+    assert _validate_channel_scope(question, None, excluded) is True
 
 
 def test_alias_stated_in_a_clause_still_reads():
