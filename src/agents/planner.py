@@ -67,7 +67,8 @@ _ENGLISH_MONTHS = {
 }
 _DATE_TOKEN = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
 PERIOD_TOKEN = re.compile(
-    rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:đến|tới|to|[-–—])\s*{_DATE_TOKEN}\b)"
+    # "01/08/2026 đến 31/10/2026", "từ 01/08/2026 đến hết ngày 31/10/2026" (H17): ngày cuối tính trọn.
+    rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:(?:đến|tới)(?:\s+hết(?:\s+ngày)?)?|to|[-–—])\s*{_DATE_TOKEN}\b)"
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
     rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
@@ -85,6 +86,12 @@ PERIOD_TOKEN = re.compile(
     r"\s+(?:đầu\s+|cuối\s+)?năm\s+(?P<modified_year_value>[0-9]{4}))\b"
     # "năm 2026" / "cả năm 2026" không có từ bổ nghĩa = cả năm.
     r"|\b(?:cả\s+)?năm\s+(?P<whole_year>[0-9]{4})\b"
+    # Khoảng tháng dùng chung năm ở tháng cuối: "từ tháng 8 đến hết tháng 11 năm 2026" (H01),
+    # "từ tháng 9 tới hết tháng 11/2026" (J16), "kể từ tháng 8 cho tới hết tháng 11/2026" (K19) → [1/8, 1/12).
+    # Năm 2 chữ số ("tháng 11/26", "tháng 11 năm 26") chỉ sau "/" hoặc "năm", như "T9/26"; cách trống thì phải đủ 4 số.
+    r"|\b(?P<month_range>(?:kể\s+)?từ\s+tháng\s+(?P<range_from>1[0-2]|0?[1-9])"
+    r"\s+(?:đến|tới|cho\s+tới|cho\s+đến)\s+(?:hết\s+)?tháng\s+(?P<range_to>1[0-2]|0?[1-9])"
+    r"(?:(?:\s*/\s*|\s+năm\s+)(?P<range_year>[0-9]{4}|[0-9]{2})|\s+(?P<range_year4>[0-9]{4})))\b"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
     re.IGNORECASE,
@@ -130,7 +137,9 @@ _SHARED_MONTH_YEAR = re.compile(
 _ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
 # "gộp / tổng / cộng dồn" trên nhiều tháng = một giá trị cộng dồn (query_metric), không phải so sánh hay chuỗi.
 _CUMULATIVE_WORDS = re.compile(
-    r"(?<!\w)(?:gộp|cộng\s+dồn|cộng\s+lại|tổng\s+cộng|tổng|lũy\s+kế|luỹ\s+kế|cả\s+quý)(?!\w)|\+", re.IGNORECASE
+    r"(?<!\w)(?:gộp|cộng\s+dồn|cộng\s+lại|tổng\s+cộng|tổng|lũy\s+kế|luỹ\s+kế|cả\s+quý"
+    r"|chung\s+cho\s+cả|cả\s+giai\s+đoạn|cả\s+khoảng)(?!\w)|\+",
+    re.IGNORECASE,
 )
 _PER_PERIOD_WORDS = re.compile(
     r"(?<!\w)(?:so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|biến\s+động|xu\s+hướng|tăng|giảm"
@@ -808,6 +817,13 @@ def ticket_periods(
             continue
         elif match["whole_year"]:
             window = _calendar_window(int(match["whole_year"]), "năm", 1)
+            periods.append(window)
+        elif match["month_range"]:
+            year = _full_year(match["range_year"] or match["range_year4"])
+            first, last = int(match["range_from"]), int(match["range_to"])
+            if first > last:
+                raise ValueError("reversed_date_range")
+            window = (date(year, first, 1), _calendar_window(year, "tháng", last)[1])
             periods.append(window)
         else:
             if match["t_month"]:

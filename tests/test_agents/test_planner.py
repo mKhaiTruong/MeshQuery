@@ -1774,6 +1774,109 @@ async def test_comparing_non_adjacent_months_stays_compare_period():
     assert (run.analysis.filters.compare_start, run.analysis.filters.period_start) == (date(2026, 8, 1), date(2026, 10, 1))
 
 
+# ----- Khoảng tháng "từ tháng A đến (hết) tháng B/YYYY" + "đến hết ngày" (held-out H01 / H17 / J16 / K19) -----
+
+
+@pytest.mark.parametrize(
+    ("question", "window"),
+    [
+        pytest.param(
+            "Tổng chi phí quảng cáo từ tháng 8 đến hết tháng 11 năm 2026 là bao nhiêu?",
+            (date(2026, 8, 1), date(2026, 12, 1)), id="H01",
+        ),
+        pytest.param(
+            "Tính tổng doanh thu quy gán từ 01/08/2026 đến hết ngày 31/10/2026 giúp chị.",
+            (date(2026, 8, 1), date(2026, 11, 1)), id="H17",
+        ),
+        pytest.param(
+            "Tính ROAS đối soát chung cho cả giai đoạn từ tháng 9 tới hết tháng 11/2026 giúp mình nhé.",
+            (date(2026, 9, 1), date(2026, 12, 1)), id="J16",
+        ),
+        pytest.param(
+            "Cộng dồn tiền chạy quảng cáo kể từ tháng 8 cho tới hết tháng 11/2026 thì mình đã chi hết nhiêu rồi?",
+            (date(2026, 8, 1), date(2026, 12, 1)), id="K19",
+        ),
+    ],
+)
+def test_month_range_and_until_end_of_day_read_as_one_cumulative_span(question, window):
+    """Kiểm tra câu tổng trên khoảng tháng / khoảng ngày "đến hết": đọc ra 1 khoảng liền và nhận là cộng dồn.
+
+    Trước đây "từ tháng 8" (thiếu năm, không mượn được năm qua "đến") thành kỳ thiếu → hỏi lại;
+    "đến hết ngày" làm vỡ date_range; "chung cho cả giai đoạn" không được coi là chữ cộng dồn.
+    """
+    ticket = PlannerTicket(question=question)
+
+    assert resolve_periods(ticket, False) == (window, None)
+    assert asks_cumulative_range(ticket) is True
+
+
+async def test_month_range_with_trend_wording_stays_trend_over_four_months():
+    """Đối chứng: "xu hướng … từ tháng 8 đến tháng 11/2026" vẫn là trend 4 tháng, không bị gộp thành tổng."""
+    question = "xu hướng chi phí quảng cáo từ tháng 8 đến tháng 11/2026"
+    client = provider(_metric_output("trend_analysis", "ad_spend", ["marketing"]))
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert not asks_cumulative_range(PlannerTicket(question=question))
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "trend_analysis"
+    assert [start for start, _ in run.analysis.trend_periods] == [date(2026, month, 1) for month in (8, 9, 10, 11)]
+
+
+async def test_month_range_without_cumulative_word_still_reads_the_span():
+    """Khóa hành vi #109: "chi phí từ tháng 8 đến tháng 11/2026" (không có chữ tổng) vẫn đọc ra kỳ 08–11.
+
+    Code chỉ đưa kỳ, LLM chọn intent: ở đây LLM trả query_metric → plan cộng dồn 4 tháng.
+    Trước khi có nhánh khoảng tháng, "tháng 8" thiếu năm nên câu này bị hỏi lại.
+    """
+    question = "chi phí quảng cáo từ tháng 8 đến tháng 11/2026"
+    client = provider(
+        _metric_output("query_metric", "ad_spend", ["marketing"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert not asks_cumulative_range(PlannerTicket(question=question))
+    analysis = run.analysis
+    assert analysis.status == "ready", analysis.suggestions
+    assert analysis.intent == "query_metric"
+    assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 8, 1), date(2026, 12, 1))
+    plan = build_query_plan(analysis, validator=DevQueryValidator(), max_rows_scanned=100)
+    assert plan.status == "ready", plan.error
+    assert [query.period for query in plan.plan.queries] == ["2026-08", "2026-09", "2026-10", "2026-11"]
+
+
+@pytest.mark.parametrize(
+    ("text", "window"),
+    [
+        ("từ tháng 8 đến hết tháng 11/26", (date(2026, 8, 1), date(2026, 12, 1))),
+        ("kể từ tháng 9 cho tới tháng 11 năm 26", (date(2026, 9, 1), date(2026, 12, 1))),
+        ("từ tháng 1 đến tháng 3/2027", (date(2027, 1, 1), date(2027, 4, 1))),  # 4 chữ số vẫn như cũ
+        ("từ tháng 10 đến tháng 12 2026", (date(2026, 10, 1), date(2027, 1, 1))),  # tháng 12 → sang năm sau
+    ],
+)
+def test_month_range_reads_two_digit_year_like_t_month(text, window):
+    """Kiểm tra khoảng tháng nhận năm 2 chữ số sau "/" hoặc "năm" (qua _full_year, như "T9/26")."""
+    assert resolve_periods(PlannerTicket(question=f"Tổng chi phí quảng cáo {text}"), False) == (window, None)
+
+
+async def test_reversed_month_range_asks_back():
+    """Đối chứng: "từ tháng 11 đến tháng 8/2026" (tháng đầu sau tháng cuối) → raise như reversed_date_range → hỏi lại."""
+    question = "tổng chi phí quảng cáo từ tháng 11 đến tháng 8/2026"
+    with pytest.raises(ValueError, match="reversed_date_range"):
+        resolve_periods(PlannerTicket(question=question), False)
+    client = provider(
+        _metric_output("query_metric", "ad_spend", ["marketing"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions
+
+
 # ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
 
 _HELDOUT7 = {
