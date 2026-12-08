@@ -29,7 +29,8 @@ from src.agents.planner import (
     unavailable_channels,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import canonical_channel
+from src.agents.query_registry import CHANNEL_ALIASES, canonical_channel
+from src.agents.question_aliases import load_aliases, normalize_question
 from src.services.executor import DevQueryValidator
 
 
@@ -2008,12 +2009,8 @@ def _channel_run(question, metric, domains, channels, quote, **filters):
                      ["facebook", "tiktok"], id="J15"),
         pytest.param(
             "6 thang cuoi nam 2026 tong dt quy gan ben google la bn v?", "attributed_revenue", ["google"],
+            # Kỳ không dấu "6 thang cuoi nam 2026" đọc được nhờ normalize_question (PLANNER_NORMALIZE mặc định bật).
             "dt quy gan", ["google"], id="J17",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="kỳ viết không dấu '6 thang cuoi nam 2026' chưa đọc được — chờ chuẩn hóa không dấu; "
-                       "lớp kênh đã qua (bản có dấu → ready)",
-            ),
         ),
         pytest.param("6 tháng cuối năm 2026 tổng dt quy gán bên google là bn v?", "attributed_revenue", ["google"],
                      "dt quy gán", ["google"], id="J17_co_dau"),
@@ -2453,3 +2450,273 @@ async def test_three_month_trend_stays_ready():
 
     assert run.analysis.status == "ready", run.analysis.suggestions
     assert len(run.analysis.trend_periods) == 3
+
+
+# ----- normalize_question (PLANNER_NORMALIZE, mặc định bật) — alias từ catalog/aliases.yaml, port từ exp/ontology -----
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # (1) cụm dài trước, không phân biệt hoa/thường, khoảng trắng thừa vẫn khớp
+        pytest.param("Dt Doi  Soat tháng 9/2026", "doanh thu đối soát tháng 9/2026", id="case_space"),
+        pytest.param("doanh thu quy gan T9/2026", "doanh thu quy gán tháng 9/2026", id="longest_first"),
+        # (2) metric
+        pytest.param("Google ấy, T8/26 dt quy gán dc mấy củ r?",
+                     "Google ấy, tháng 8/2026 doanh thu quy gán dc mấy triệu r?", id="metric_qg_money"),
+        pytest.param("roas bc với roas đs tháng 9", "ROAS báo cáo với ROAS đối soát tháng 9", id="metric_roas"),
+        pytest.param("tiền QC và spend tháng 9", "chi phí quảng cáo và chi phí quảng cáo tháng 9", id="metric_spend"),
+        pytest.param("tien qc thang 9 nam 2026", "chi phí quảng cáo tháng 9 năm 2026", id="metric_tien_qc_khong_dau"),
+        # (3) tiền: sau số hoặc "mấy/bao nhiêu"
+        pytest.param("trên 500k, 2tr, 1,5 tỉ", "trên 500 nghìn, 2 triệu, 1,5 tỷ", id="money_after_number"),
+        pytest.param("được bao nhiêu củ", "được bao nhiêu triệu", id="money_after_bao_nhieu"),
+        # Từ hỏi: "bn" / "bao nhieu" → "bao nhiêu", chạy trước luật tiền nên "bn củ" → "bao nhiêu triệu"
+        pytest.param("tiền qc T10/26 hết bn?", "chi phí quảng cáo tháng 10/2026 hết bao nhiêu?", id="bn"),
+        pytest.param("roas bc Q4/26 bao nhieu", "ROAS báo cáo quý 4/2026 bao nhiêu", id="bao_nhieu"),
+        pytest.param("dt qg T9/26 dc bn củ", "doanh thu quy gán tháng 9/2026 dc bao nhiêu triệu", id="bn_cu"),
+        # (4) kỳ không dấu, chỉ khi có số
+        pytest.param("thang 9 nam 2026", "tháng 9 năm 2026", id="thang_nam"),
+        pytest.param("quy 3 và quy IV, cuoi nam", "quý 3 và quý IV, cuối năm", id="quy_cuoi_nam"),
+        # "ad spend" là alias riêng (cụm dài thắng "spend") → không thành "ad chi phí quảng cáo"
+        pytest.param("ad spend tháng 9/2026", "chi phí quảng cáo tháng 9/2026", id="ad_spend"),
+        # (4) số đứng TRƯỚC từ kỳ không dấu
+        pytest.param("6 thang cuoi nam 2026 tong dt quy gan ben google",
+                     "6 tháng cuối năm 2026 tong doanh thu quy gán ben google", id="number_before_period_word"),
+        # negations: thay vô điều kiện
+        pytest.param("T11/26 ko tinh fb vs tt thi roas doi soat dc may?",
+                     "tháng 11/2026 không tính Facebook vs tt thi ROAS đối soát dc may?", id="negation_ko_tinh"),
+        pytest.param("khong gom TikTok, ngoai fb", "không gồm TikTok, ngoài Facebook", id="negation_khong_gom_ngoai"),
+        # Đuôi giữ lại không dấu → có dấu để guard kênh nhận ra kênh được giữ
+        pytest.param("ko tinh Google, Facebook thi giu", "không tính Google, Facebook thì giữ", id="keep_tail_thi_giu"),
+        pytest.param("ko tinh gg, fb van tinh", "không tính Google, Facebook vẫn tính", id="keep_tail_van_tinh"),
+        # J32 (held-out 6): "tru" giữ nguyên — "trừ gg" cạnh "ROAS báo cáo" bị LLM đọc thành phép trừ UC03
+        pytest.param("roas bc t11/26 tru gg ra thi dc bn", "ROAS báo cáo tháng 11/2026 tru Google ra thi dc bao nhiêu",
+                     id="j32_tru_kept"),
+    ],
+)
+def test_normalize_question_rules(question, expected):
+    """Kiểm tra từng luật thay alias của normalize_question cho ra đúng câu chuẩn."""
+    assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("dt tháng 9", id="bare_dt"),  # "dt" đứng một mình đa nghĩa
+        pytest.param("Doanh thu và ROAS tháng 9", id="plain_metric_words"),  # "doanh thu", "ROAS" trơn
+        pytest.param("Doanh thu tt thanh toán", id="tt_untouched"),  # "tt" (thực thu / TikTok) không đổi
+        pytest.param("thang này nam ngoái quy gan", id="period_word_without_number"),  # không số → giữ
+        pytest.param("tr củ tỉ không có số", id="money_without_number"),  # không số → giữ
+        pytest.param("Spending trên 5 trăm", id="word_boundary"),  # "spend" trong "Spending", "tr" trong "trăm"
+        pytest.param("doanh thu tru chi phí", id="tru_arithmetic"),  # "tru" không bao giờ thay
+        pytest.param("tru Google, tru TikTok", id="tru_before_channel"),  # kể cả khi theo sau là kênh
+        pytest.param("bnb, bno", id="bn_inside_word"),  # "bn" chỉ thay khi đứng riêng
+    ],
+)
+def test_normalize_question_keeps_ambiguous_words(question):
+    """Kiểm tra từ đa nghĩa / thiếu ngữ cảnh số giữ nguyên, không bị thay."""
+    assert normalize_question(question) == question
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("T9/26", "tháng 9/2026", id="t_short_year"),
+        pytest.param("t10/26", "tháng 10/2026", id="t_lowercase"),
+        pytest.param("T09 / 2026", "tháng 9/2026", id="t_four_digit_year_spaced"),
+        pytest.param("Q4/26", "quý 4/2026", id="q_short_year"),
+        pytest.param("q1/2027", "quý 1/2027", id="q_four_digit_year"),
+        pytest.param("T1/20 và T12/39", "tháng 1/2020 và tháng 12/2039", id="year_bounds"),
+    ],
+)
+def test_normalize_question_expands_abbreviated_period(question, expected):
+    """Kiểm tra kỳ viết tắt có năm được nở thành "tháng M/YYYY" / "quý Q/YYYY"."""
+    assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("T9/99", id="year_outside_20_39"),  # không đoán thế kỷ → giữ để guard kỳ hỏi lại
+        pytest.param("T9/19", id="year_below_20"),
+        pytest.param("Q5/26", id="quarter_above_4"),
+        pytest.param("T10 tính Google", id="t_without_year"),  # thiếu năm: không nở
+        pytest.param("T9/26/1", id="date_like"),  # giống ngày tháng → giữ
+        pytest.param("PT9/26", id="inside_word"),
+    ],
+)
+def test_normalize_question_keeps_unsure_period(question):
+    """Kiểm tra kỳ viết tắt không chắc chắn giữ nguyên."""
+    assert normalize_question(question) == question
+
+
+def test_short_year_rule_matches_planner():
+    """Kiểm tra luật năm 2 chữ số của normalize trùng planner._short_year (20–39) cho mọi NN."""
+    from src.agents.planner import _short_year
+    from src.agents.question_aliases import short_year
+
+    assert all(short_year(f"{value:02d}") == _short_year(f"{value:02d}") for value in range(100))
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # "k" ngay sau số tiền → "nghìn" (dính hoặc cách)
+        pytest.param("trên 500k", "trên 500 nghìn", id="money_glued"),
+        pytest.param("trên 500 k", "trên 500 nghìn", id="money_spaced"),
+        pytest.param("dưới 1,5K thì sao", "dưới 1,5 nghìn thì sao", id="money_decimal_upper"),
+        # "k" sau một kỳ → "không" (kể cả kỳ đã được nở / chuẩn hóa trước)
+        pytest.param("T10 k tính gg", "T10 không tính Google", id="after_T"),
+        pytest.param("T10/26 k tính fb", "tháng 10/2026 không tính Facebook", id="after_T_year"),
+        pytest.param("tháng 10 k có Google", "tháng 10 không có Google", id="after_thang"),
+        pytest.param("thang 10 k tinh gg", "tháng 10 không tinh Google", id="after_unaccented_thang"),
+        pytest.param("quý 2 k gồm fb", "quý 2 không gồm Facebook", id="after_quy"),
+        pytest.param("năm 2026 k tính tt", "năm 2026 không tính tt", id="after_nam"),
+        # "k" không có số đi kèm → "không"
+        pytest.param("k có Google thì sao", "không có Google thì sao", id="no_number_start"),
+        pytest.param("spend tháng 9/2026, k tính gg", "chi phí quảng cáo tháng 9/2026, không tính Google",
+                     id="no_number_comma"),
+    ],
+)
+def test_normalize_question_k_rule(question, expected):
+    """Kiểm tra chữ "k": sau số tiền → "nghìn"; sau kỳ hoặc không có số → "không"."""
+    assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("T10 dc mấy k", id="after_may"),  # "mấy k" = mấy nghìn hay "mấy không"? → giữ
+        pytest.param("T10k tính Google", id="glued_to_period"),  # dính liền "T10": kỳ hay 10 nghìn? → giữ
+        pytest.param("9/2026 k tính Google", id="date_without_period_word"),  # số sau "/" không phải tiền
+        pytest.param("ok, 5kg", id="inside_word"),  # "k" trong từ không phải chữ "k"
+    ],
+)
+def test_normalize_question_k_rule_keeps_ambiguous(question):
+    """Kiểm tra chữ "k" mơ hồ giữ nguyên để guard phía sau tự hỏi lại."""
+    assert normalize_question(question) == question
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # K16, K17 (held-out 7): LLM / verifier thấy tên kênh hiển thị, không phải hỏi "gg là kênh nào"
+        pytest.param("không tính gg", "không tính Google", id="gg"),
+        pytest.param("chi phí gg ads tháng 9/2026", "chi phí Google tháng 9/2026", id="gg_ads_longest_first"),
+        pytest.param("GOOGLE ADS, Fb Ads và META", "Google, Facebook và Facebook", id="case_insensitive"),
+        pytest.param("chỉ tiktok ads, bỏ e-mail và mail", "chỉ TikTok, bỏ Email và Email", id="tiktok_email"),
+    ],
+)
+def test_normalize_question_channel_rule(question, expected):
+    """Kiểm tra alias kênh thành tên hiển thị viết hoa, cụm dài ("gg ads") thay trước "gg"."""
+    assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("doanh thu email tháng 9/2026", id="email_canonical"),  # tên catalog, không phải alias → giữ
+        pytest.param("doanh thu tt tháng 9/2026", id="tt_not_channel"),  # "tt" không phải alias kênh
+        pytest.param("gmail, ggads, fbx, metadata", id="inside_word"),  # có ranh giới từ
+    ],
+)
+def test_normalize_question_channel_rule_keeps(question):
+    """Kiểm tra từ không phải alias kênh (hoặc alias nằm trong từ khác) giữ nguyên."""
+    assert normalize_question(question) == question
+
+
+@pytest.mark.parametrize(
+    ("question", "excluded"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 9/2026 không tính gg", "google", id="gg"),
+        pytest.param("Chi phí quảng cáo tháng 9/2026 không tính fb ads", "facebook", id="fb_ads"),
+    ],
+)
+def test_channel_guards_accept_display_name_after_normalize(question, excluded):
+    """Kiểm tra guard kênh vẫn đọc được tên viết hoa ("Google") sau khi normalize thay alias."""
+    normalized = normalize_question(question)
+
+    assert read_channel_scope(normalized, frozenset(CHANNEL_ALIASES)) == (set(), {excluded})
+    assert _validate_channel_scope(normalized, None, [excluded])
+    assert not _validate_channel_scope(normalized, None, [])
+
+
+def test_channel_aliases_match_query_registry():
+    """Kiểm tra bảng kênh của aliases.yaml trùng query_registry.CHANNEL_ALIASES (guard kênh đọc bảng đó)."""
+    assert dict(load_aliases().channels) == dict(CHANNEL_ALIASES)
+
+
+NORMALIZE_QUESTION = "tiền ads Google thang 9 nam 2026"
+
+
+def _google_ad_spend_client():
+    return provider(
+        _metric_output("query_metric", "ad_spend", ["marketing"], channels=["google"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+
+async def test_normalize_off_sends_original_question(monkeypatch):
+    """Kiểm tra cờ PLANNER_NORMALIZE=0: LLM nhận câu gốc, không đổi gì."""
+    monkeypatch.setenv("PLANNER_NORMALIZE", "0")
+    client = _google_ad_spend_client()
+
+    await analyze_ticket(PlannerTicket(question=NORMALIZE_QUESTION), llm=client)
+
+    assert json.loads(client.ainvoke.await_args_list[0].args[0][-1].content)["question"] == NORMALIZE_QUESTION
+
+
+@pytest.mark.parametrize("flag", [None, "1"])
+async def test_normalize_on_by_default_feeds_llm_regex_and_verifier(monkeypatch, flag):
+    """Kiểm tra cờ mặc định / bật: classifier + verifier nhận câu chuẩn hóa, regex đọc được kỳ → ready."""
+    if flag is None:
+        monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    else:
+        monkeypatch.setenv("PLANNER_NORMALIZE", flag)
+    client = _google_ad_spend_client()
+    ticket = PlannerTicket(question=NORMALIZE_QUESTION)
+
+    run = await analyze_ticket(ticket, llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels == ["google"]
+    assert client.ainvoke.await_count == 2  # classifier + verifier
+    normalized = "chi phí quảng cáo Google tháng 9 năm 2026"
+    assert json.loads(client.ainvoke.await_args_list[0].args[0][-1].content)["question"] == normalized
+    assert json.loads(client.ainvoke.await_args_list[1].args[0][-1].content)["question"] == normalized
+    assert ticket.question == NORMALIZE_QUESTION  # câu gốc giữ nguyên cho hiển thị / log
+
+
+async def test_normalize_then_expand_short_year(monkeypatch):
+    """Kiểm tra thứ tự: normalize trước ("nam 26" → "năm 26") rồi mới nở năm ngắn → "năm 2026"."""
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = _google_ad_spend_client()
+
+    await analyze_ticket(PlannerTicket(question="tiền ads Google thang 9 nam 26"), llm=client)
+
+    sent = json.loads(client.ainvoke.await_args_list[0].args[0][-1].content)["question"]
+    assert sent == "chi phí quảng cáo Google tháng 9 năm 2026"
+
+
+async def test_llm_channel_alias_accepted_after_normalize(monkeypatch):
+    """Kiểm tra LLM chép alias "gg" dù câu đã thành "Google" → đổi về "google", không báo unmentioned_channel."""
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(
+        _metric_output("query_metric", "ad_spend", ["marketing"], channels=["gg"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo tháng 10/2026 chỉ lấy kênh gg"), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels == ["google"]
+
+
+async def test_unaccented_keep_tail_with_llm_excluding_both_asks_back(monkeypatch):
+    """Kiểm tra "ko tinh Google, Facebook thi giu" + LLM loại cả hai → hỏi lại (đuôi giữ lại được chuẩn hóa có dấu)."""
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    run = await _channel_run("Chi phí quảng cáo tháng 10/2026 ko tinh Google, Facebook thi giu", "ad_spend",
+                             ["marketing"], None, "chi phí quảng cáo", exclude_channels=["google", "facebook"])
+
+    assert run.analysis.status == "needs_clarification"
+    assert CHANNEL_ASK_BACK in run.analysis.suggestions

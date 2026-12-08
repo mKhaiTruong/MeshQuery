@@ -1,0 +1,75 @@
+# Alias tiếng Việt (gõ tắt / không dấu / văn nói) — nguồn duy nhất cho Planner.
+# Loader: src/agents/question_aliases.py. Không đặt file này trong catalog/knowledge/
+# (thư mục đó bị load_knowledge_base glob và validate theo schema KnowledgeFile).
+#
+# Mọi alias khớp không phân biệt hoa/thường, có ranh giới từ, cụm dài thay trước.
+# KHÔNG thêm từ đa nghĩa: "dt" đứng một mình, "doanh thu" trơn, "ROAS" trơn, "tt",
+# "tru" ("ROAS báo cáo … trừ gg" khiến LLM đọc thành phép trừ UC03 — held-out 6 J32).
+
+# Kênh: alias -> tên catalog. normalize_question thay alias bằng tên hiển thị
+# (question_aliases.CHANNEL_DISPLAY: "gg ads" -> "Google") để LLM / verifier không phải đoán
+# "gg là kênh nào" (K16, K17 held-out 7). Phải trùng query_registry.CHANNEL_ALIASES (guard kênh
+# Planner / Revise đọc bảng đó); test_channel_aliases_match_query_registry giữ 2 bảng khớp nhau.
+channels:
+  gg: google
+  gg ads: google
+  google ads: google
+  fb: facebook
+  fb ads: facebook
+  facebook ads: facebook
+  meta: facebook
+  tiktok ads: tiktok
+  mail: email
+  e-mail: email
+  # Không có "tt": dễ là thực thu / tương tác chứ không phải TikTok → Planner hỏi lại (_AMBIGUOUS_TT).
+
+# Metric: tên chuẩn -> alias. Thay vô điều kiện.
+metrics:
+  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat]
+  doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan]
+  ROAS báo cáo: [roas bc, roas bao cao]
+  ROAS đối soát: [roas đs, roas doi soat]
+  chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao]
+
+# Phủ định / loại trừ: tên chuẩn -> alias. Thay vô điều kiện.
+negations:
+  # "k tính" không đặt ở đây: chữ "k" do luật riêng question_aliases._replace_k xử lý (chốt A).
+  không tính: [ko tinh, khong tinh, ko tính]
+  không gồm: [khong gom, ko gồm]
+  ngoài: [ngoai]
+
+# Từ hỏi gõ tắt / không dấu: tên chuẩn -> alias. Thay vô điều kiện, chạy trước money_units
+# nên "bn củ" -> "bao nhiêu củ" -> "bao nhiêu triệu".
+question_words:
+  bao nhiêu: [bn, bao nhieu]
+
+# Đuôi giữ lại sau kênh, không dấu -> có dấu (khớp planner._KEEP_TAILS): "ko tinh Google, Facebook thi giu"
+# thành "không tính Google, Facebook thì giữ" để guard kênh biết Facebook được giữ, không đọc thành loại cả hai.
+keep_tails:
+  thì giữ: [thi giu]
+  vẫn giữ: [van giu]
+  giữ nguyên: [giu nguyen]
+  giữ lại: [giu lai]
+  để nguyên: [de nguyen]
+  thì tính: [thi tinh]
+  vẫn tính: [van tinh]
+  thì lấy: [thi lay]
+  vẫn lấy: [van lay]
+
+# Đơn vị tiền: tên chuẩn -> alias. Chỉ thay khi đứng ngay sau một số hoặc một từ trong money_leads.
+money_units:
+  triệu: [củ, tr]
+  # "k" (nghìn / không) tách ra luật riêng question_aliases._replace_k — phụ thuộc ngữ cảnh kỳ / số tiền.
+  tỷ: [tỉ]
+money_leads: [mấy, bao nhiêu]
+
+# Cụm kỳ không dấu: tên chuẩn -> alias. Thay vô điều kiện.
+period_phrases:
+  cuối năm: [cuoi nam]
+
+# Từ kỳ không dấu: chỉ thay khi có số đi kèm — số đứng sau khớp `number` (regex), hoặc một số
+# nguyên đứng ngay trước ("6 thang" -> "6 tháng").
+period_words:
+  tháng: {aliases: [thang], number: '\d{1,2}(?!\d)'}
+  năm: {aliases: [nam], number: '\d{4}(?!\d)'}
+  quý: {aliases: [quy], number: '(?:[1-4]|iv|i{1,3})(?!\w)'}

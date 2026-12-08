@@ -52,6 +52,7 @@ from src.agents.query_registry import (
     catalog_channel,
     normalize_channels,
 )
+from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
 from src.services.llm import get_llm, llm_budget
 
@@ -1350,7 +1351,14 @@ def _validate_analysis(
         )
 
     filters = result.filters or AnalysisFilters()
-    channels = normalize_channels(filters.channels)
+    folded_question = ticket.question.casefold()
+    # Câu đã qua normalize_question ("kênh gg" → "kênh Google") mà LLM vẫn chép alias "gg": alias không còn
+    # trong câu → đổi về tên catalog để khớp câu. Alias còn nguyên văn trong câu (PLANNER_NORMALIZE=0) giữ như cũ.
+    channels = normalize_channels([
+        channel if re.search(rf"(?<!\w){re.escape(channel.strip().casefold())}(?!\w)", folded_question)
+        else catalog_channel(channel)
+        for channel in filters.channels or []
+    ])
     # "tru gg": LLM chép "gg" từ câu → đổi về tên catalog ngay, vì exclude_channels chỉ nhận mã kênh catalog.
     excluded = normalize_channels([catalog_channel(channel) for channel in filters.exclude_channels or []])
     if channels is None and excluded is None:
@@ -1672,11 +1680,18 @@ async def analyze_ticket(
     The optional observer receives each raw response and provider duration in seconds.
     When ``PLANNER_RAG_EXAMPLES=1``, few-shot examples from ``retriever`` (or the shared
     default retriever) are appended to the system prompt; otherwise it is ignored.
-    The question is rewritten once ("năm 26" → "năm 2026") and that copy feeds the LLM
-    and every code guard; the caller's ``ticket`` is left untouched for display.
+    The question is rewritten once into a working copy: ``normalize_question`` first
+    ("T9/26 ko tinh gg" → "tháng 9/2026 không tính Google"; on by default,
+    ``PLANNER_NORMALIZE=0`` turns it off), then short years ("năm 26" → "năm 2026").
+    That copy feeds the LLM, every code guard and the verifier; the caller's ``ticket``
+    is left untouched for display.
     """
-    ticket = ticket.model_copy(update={"question": _expand_short_years(ticket.question)})
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
+    question = ticket.question
+    if getenv("PLANNER_NORMALIZE", "1") != "0":
+        question = normalize_question(question)
+    # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
+    ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
     context = None
     trace = RetrievalTrace("disabled")
     if getenv("PLANNER_RAG_ENABLED") == "1":

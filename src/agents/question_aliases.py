@@ -1,0 +1,204 @@
+"""Vietnamese alias catalog (``catalog/aliases.yaml``) and the Planner's question normalizer."""
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from types import MappingProxyType
+from unicodedata import normalize
+
+import yaml
+
+ALIASES_PATH = Path(__file__).resolve().parents[2] / "catalog" / "aliases.yaml"
+# Tên hiển thị của kênh catalog: alias kênh trong câu được thay bằng tên này để LLM / verifier
+# thấy "Google" thay vì "gg". Kênh chưa có ở đây giữ tên catalog.
+CHANNEL_DISPLAY = MappingProxyType({"google": "Google", "facebook": "Facebook", "tiktok": "TikTok", "email": "Email"})
+
+
+@dataclass(frozen=True, eq=False)  # hash theo identity → dùng được làm key cho @cache
+class AliasCatalog:
+    """Parsed alias file; every alias key is casefolded and single-spaced.
+
+    Attributes:
+        channels: Channel alias -> catalog channel, e.g. ``{"gg": "google"}``.
+        phrases: Metric / period phrase alias -> canonical text, replaced unconditionally.
+        money_units: Money unit alias -> canonical unit, e.g. ``{"củ": "triệu"}``.
+        money_leads: Words that may precede a money unit instead of a number ("mấy").
+        period_words: Period word alias -> (canonical word, regex the following number must match).
+            A plain number written before the word ("6 thang") also qualifies.
+    """
+
+    channels: Mapping[str, str]
+    phrases: Mapping[str, str]
+    money_units: Mapping[str, str]
+    money_leads: tuple[str, ...]
+    period_words: Mapping[str, tuple[str, str]]
+
+
+def _key(text: str) -> str:
+    return " ".join(normalize("NFC", str(text)).casefold().split())
+
+
+def _invert(section: Mapping[str, list[str]]) -> dict[str, str]:
+    inverted = {}
+    for canonical, aliases in section.items():
+        for alias in aliases:
+            inverted[_key(alias)] = str(canonical)
+    return inverted
+
+
+@cache
+def load_aliases(path: Path = ALIASES_PATH) -> AliasCatalog:
+    """Load and index the alias YAML file once per path.
+
+    Args:
+        path: YAML file with ``channels``, ``metrics``, ``negations``, ``question_words``,
+            ``keep_tails``, ``money_units``, ``money_leads``, ``period_phrases`` and ``period_words`` sections.
+
+    Returns:
+        The indexed catalog, with aliases keyed by their casefolded spelling.
+
+    Raises:
+        OSError: If the file cannot be read.
+        KeyError: If a required section is missing.
+    """
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return AliasCatalog(
+        channels=MappingProxyType({_key(alias): _key(name) for alias, name in data["channels"].items()}),
+        phrases=MappingProxyType({
+            **_invert(data["metrics"]), **_invert(data["negations"]), **_invert(data["question_words"]),
+            **_invert(data["keep_tails"]), **_invert(data["period_phrases"]),
+        }),
+        money_units=MappingProxyType(_invert(data["money_units"])),
+        money_leads=tuple(_key(word) for word in data["money_leads"]),
+        period_words=MappingProxyType({
+            _key(alias): (str(word), str(spec["number"]))
+            for word, spec in data["period_words"].items()
+            for alias in spec["aliases"]
+        }),
+    )
+
+
+def _alternation(aliases) -> str:
+    # Cụm dài trước để "dt quy gan" thắng "dt"; khoảng trắng trong alias khớp mọi \s+.
+    ordered = sorted(aliases, key=len, reverse=True)
+    return "|".join(r"\s+".join(map(re.escape, alias.split())) for alias in ordered)
+
+
+@cache
+def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
+    flags = re.IGNORECASE
+    phrase = re.compile(rf"(?<!\w)(?:{_alternation(catalog.phrases)})(?!\w)", flags)
+    channel = re.compile(rf"(?<!\w)(?:{_alternation(catalog.channels)})(?!\w)", flags)
+    period = re.compile(
+        "|".join(
+            rf"(?<!\w){_alternation([alias])}(?=\s+{number})" for alias, (_, number) in catalog.period_words.items()
+        ),
+        flags,
+    )
+    period_after_number = re.compile(
+        rf"(?P<lead>(?<![\w.,/])\d+\s+)(?P<word>{_alternation(catalog.period_words)})(?!\w)", flags,
+    )
+    money = re.compile(
+        rf"(?P<lead>(?<![\w.,])\d+(?:[.,]\d+)?|(?<!\w)(?:{_alternation(catalog.money_leads)}))"
+        rf"(?P<space>\s*)(?P<unit>{_alternation(catalog.money_units)})(?!\w)",
+        flags,
+    )
+    money_lead_before = re.compile(rf"(?<!\w)(?:{_alternation(catalog.money_leads)})\s*$", flags)
+    return (
+        # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
+        (_ABBREVIATED_PERIOD, _expand_abbreviated_period),
+        (phrase, lambda match: catalog.phrases[_key(match[0])]),
+        (channel, lambda match: _channel_display(catalog.channels[_key(match[0])])),
+        (period, lambda match: catalog.period_words[_key(match[0])][0]),
+        (period_after_number, lambda match: f"{match['lead']}{catalog.period_words[_key(match['word'])][0]}"),
+        (money, lambda match: f"{match['lead']} {catalog.money_units[_key(match['unit'])]}"),
+        # Luật "k" chạy cuối: kỳ không dấu đã thành "tháng 10" nên _K_AFTER_PERIOD chỉ cần chữ có dấu.
+        (_K_WORD, lambda match: _replace_k(match, money_lead_before)),
+    )
+
+
+# Kỳ viết tắt có năm mà Planner đã đọc chắc (PERIOD_TOKEN: t_month / q_number): "T9/26", "t10/2026",
+# "Q4/26". Không nở "T10" thiếu năm ("T10k" mơ hồ) hay ngày "T9/26/1".
+_ABBREVIATED_PERIOD = re.compile(
+    r"(?<!\w)(?P<kind>[tq])(?P<number>1[0-2]|0?[1-9])\s*/\s*(?P<year>[0-9]{4}|[0-9]{2})(?!\w)(?![/-]\d)",
+    re.IGNORECASE,
+)
+_PERIOD_WORD = {"t": "tháng", "q": "quý"}
+
+
+def short_year(digits: str) -> int | None:
+    """Return 2000 + NN for a 2-digit year NN in 20–39, else None (same rule as planner._short_year)."""
+    value = int(digits)
+    return 2000 + value if 20 <= value <= 39 else None
+
+
+def _expand_abbreviated_period(match: re.Match[str]) -> str:
+    """Rewrite "T9/26" as "tháng 9/2026" and "Q4/26" as "quý 4/2026"; keep it when unsure.
+
+    A quarter above 4 or a 2-digit year outside 20–39 ("T9/99") is kept so the period
+    guard asks back instead of guessing.
+    """
+    kind, number, year = match["kind"].casefold(), int(match["number"]), match["year"]
+    if kind == "q" and number > 4:
+        return match[0]
+    full_year = int(year) if len(year) == 4 else short_year(year)
+    if full_year is None:
+        return match[0]
+    return f"{_PERIOD_WORD[kind]} {number}/{full_year}"
+
+
+# "k" đứng riêng hoặc dính sau số ("500k"), không nằm trong từ ("ok", "kg").
+_K_WORD = re.compile(r"(?<![^\W\d_])k(?!\w)", re.IGNORECASE)
+# Kỳ ngay trước, cách "k" ít nhất một khoảng trắng: "tháng 10 k", "T10/26 k", "quý 2 k", "năm 2026 k".
+_K_AFTER_PERIOD = re.compile(r"(?<!\w)(?:tháng|quý|năm|t)\s*\d{1,4}(?:/\d{2,4})?\s+$", re.IGNORECASE)
+# Số tiền ngay trước (dính hoặc cách): "500k", "500 k", "1,5k"; số sau "/" là ngày tháng, không phải tiền.
+_K_AFTER_MONEY = re.compile(r"(?<![\w.,/])\d+(?:[.,]\d+)?(?P<space>\s*)$")
+
+
+def _channel_display(name: str) -> str:
+    return CHANNEL_DISPLAY.get(name, name)
+
+
+def _replace_k(match: re.Match[str], money_lead_before: re.Pattern[str]) -> str:
+    """Resolve "k" by context (chốt A): "không" after a period or with no number, "nghìn" after money.
+
+    Anything else ("mấy k", "T10k", "9/2026 k") is kept so the clarification guard can ask back.
+    """
+    before = match.string[:match.start()]
+    if _K_AFTER_PERIOD.search(before):
+        return "không"
+    if money := _K_AFTER_MONEY.search(before):
+        return "nghìn" if money["space"] else " nghìn"
+    if money_lead_before.search(before) or before.rstrip()[-1:].isdigit():
+        return match[0]
+    return "không"
+
+
+def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
+    """Rewrite shorthand / unaccented Vietnamese aliases into the catalog's canonical wording.
+
+    Rules: abbreviated periods with a year first ("T9/26" -> "tháng 9/2026", "Q4/26" ->
+    "quý 4/2026", 2-digit years only 20–39); then ``catalog/aliases.yaml``: metric,
+    negation, question-word ("bn" -> "bao nhiêu"), keep-tail ("thi giu" -> "thì giữ")
+    and period phrases always; channel
+    aliases always, as the channel's display name ("gg ads" -> "Google", "fb" -> "Facebook")
+    so the LLM and the verifier never see the shorthand; money units only after a number
+    or "mấy"/"bao nhiêu"; unaccented period words only next to a number ("thang 9",
+    "6 thang"). Ambiguous words ("dt" alone, plain "doanh thu", "ROAS", "tru", "tt") are
+    untouched.
+
+    Args:
+        text: The ticket question as written.
+        catalog: Alias catalog to use; defaults to the repository file.
+
+    Returns:
+        The normalized question, e.g. "dt qg T9/26 ko tinh gg dc bn củ" ->
+        "doanh thu quy gán tháng 9/2026 không tính Google dc bao nhiêu triệu".
+    """
+    catalog = catalog or load_aliases()
+    result = normalize("NFC", text)
+    for pattern, replace in _rules(catalog):
+        result = pattern.sub(replace, result)
+    return result
