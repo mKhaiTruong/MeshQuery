@@ -38,10 +38,11 @@ negations:
   không gồm: [khong gom, ko gồm]
   ngoài: [ngoai]
 
-# Từ hỏi gõ tắt / không dấu: tên chuẩn -> alias. Thay vô điều kiện, chạy trước money_units
-# nên "bn củ" -> "bao nhiêu củ" -> "bao nhiêu triệu".
+# Từ hỏi không dấu: tên chuẩn -> alias. Thay vô điều kiện, chạy trước money_units
+# nên "bao nhieu củ" -> "bao nhiêu củ" -> "bao nhiêu triệu".
+# Không có "bn": còn nghĩa là "bạn" ("chào bn") → luật ngữ cảnh question_aliases._BN_AT_QUESTION_END.
 question_words:
-  bao nhiêu: [bn, bao nhieu]
+  bao nhiêu: [bao nhieu]
 
 # Đuôi giữ lại sau kênh, không dấu -> có dấu (khớp planner._KEEP_TAILS): "ko tinh Google, Facebook thi giu"
 # thành "không tính Google, Facebook thì giữ" để guard kênh biết Facebook được giữ, không đọc thành loại cả hai.

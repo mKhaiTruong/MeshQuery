@@ -2470,10 +2470,18 @@ async def test_three_month_trend_stays_ready():
         # (3) tiền: sau số hoặc "mấy/bao nhiêu"
         pytest.param("trên 500k, 2tr, 1,5 tỉ", "trên 500 nghìn, 2 triệu, 1,5 tỷ", id="money_after_number"),
         pytest.param("được bao nhiêu củ", "được bao nhiêu triệu", id="money_after_bao_nhieu"),
-        # Từ hỏi: "bn" / "bao nhieu" → "bao nhiêu", chạy trước luật tiền nên "bn củ" → "bao nhiêu triệu"
-        pytest.param("tiền qc T10/26 hết bn?", "chi phí quảng cáo tháng 10/2026 hết bao nhiêu?", id="bn"),
+        # Từ hỏi: "bao nhieu" → "bao nhiêu" vô điều kiện, chạy trước luật tiền nên "bao nhieu củ" → "bao nhiêu triệu"
         pytest.param("roas bc Q4/26 bao nhieu", "ROAS báo cáo quý 4/2026 bao nhiêu", id="bao_nhieu"),
-        pytest.param("dt qg T9/26 dc bn củ", "doanh thu quy gán tháng 9/2026 dc bao nhiêu triệu", id="bn_cu"),
+        pytest.param("dt qg T9/26 dc bao nhieu củ", "doanh thu quy gán tháng 9/2026 dc bao nhiêu triệu",
+                     id="bao_nhieu_cu"),
+        # "bn" chỉ đổi khi đứng cuối vế hỏi: sau nó chỉ có tiểu từ (v / vậy / thế / nhỉ / r / rồi / ạ) rồi "?" / hết câu
+        pytest.param("tiền qc T10/26 hết bn?", "chi phí quảng cáo tháng 10/2026 hết bao nhiêu?", id="bn_question_mark"),
+        pytest.param("spend gg bn v?", "chi phí quảng cáo Google bao nhiêu v?", id="bn_v"),
+        pytest.param("ngân sách còn bn", "ngân sách còn bao nhiêu", id="bn_end"),
+        pytest.param("T10/26 tiêu hết bn rồi ạ", "tháng 10/2026 tiêu hết bao nhiêu rồi ạ", id="bn_roi_a"),
+        pytest.param("spend T9/26 bn vậy? cảm ơn", "chi phí quảng cáo tháng 9/2026 bao nhiêu vậy? cảm ơn",
+                     id="bn_vay_then_more"),
+        pytest.param("BN thế nhỉ", "bao nhiêu thế nhỉ", id="bn_upper_chained_particles"),
         # (4) kỳ không dấu, chỉ khi có số
         pytest.param("thang 9 nam 2026", "tháng 9 năm 2026", id="thang_nam"),
         pytest.param("quy 3 và quy IV, cuoi nam", "quý 3 và quý IV, cuối năm", id="quy_cuoi_nam"),
@@ -2516,6 +2524,26 @@ def test_normalize_question_rules(question, expected):
 def test_normalize_question_keeps_ambiguous_words(question):
     """Kiểm tra từ đa nghĩa / thiếu ngữ cảnh số giữ nguyên, không bị thay."""
     assert normalize_question(question) == question
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # "bn" = "bạn", hoặc chưa hết vế hỏi → giữ "bn"; phần còn lại của câu vẫn chuẩn hóa như thường
+        pytest.param("chào bn, cho mình xin spend T9/26 nhé", "chào bn, cho mình xin chi phí quảng cáo tháng 9/2026 nhé",
+                     id="greeting"),
+        pytest.param("bn xem giúp mình spend T9/26", "bn xem giúp mình chi phí quảng cáo tháng 9/2026", id="subject"),
+        pytest.param("cảm ơn bn nha", "cảm ơn bn nha", id="then_other_word"),
+        pytest.param("dt qg T9/26 dc bn củ", "doanh thu quy gán tháng 9/2026 dc bn củ", id="before_unit"),
+        pytest.param("hỏi bn, chi phí T9/26", "hỏi bn, chi phí tháng 9/2026", id="before_comma"),
+    ],
+)
+def test_normalize_question_keeps_bn_outside_question_end(question, expected):
+    """Kiểm tra "bn" không đứng cuối vế hỏi (vd nghĩa "bạn") giữ nguyên, không thành "bao nhiêu"."""
+    normalized = normalize_question(question)
+
+    assert normalized == expected
+    assert "bao nhiêu" not in normalized
 
 
 @pytest.mark.parametrize(

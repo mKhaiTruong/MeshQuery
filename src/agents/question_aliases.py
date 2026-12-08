@@ -110,6 +110,7 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
         # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
         (_ABBREVIATED_PERIOD, _expand_abbreviated_period),
         (phrase, lambda match: catalog.phrases[_key(match[0])]),
+        (_BN_AT_QUESTION_END, "bao nhiêu"),
         (channel, lambda match: _channel_display(catalog.channels[_key(match[0])])),
         (period, lambda match: catalog.period_words[_key(match[0])][0]),
         (period_after_number, lambda match: f"{match['lead']}{catalog.period_words[_key(match['word'])][0]}"),
@@ -149,6 +150,12 @@ def _expand_abbreviated_period(match: re.Match[str]) -> str:
     return f"{_PERIOD_WORD[kind]} {number}/{full_year}"
 
 
+# "bn" vừa là "bao nhiêu" vừa là "bạn" ("chào bn", "bn xem giúp"): chỉ đổi khi đứng cuối vế hỏi, tức
+# theo sau chỉ có tiểu từ "v / vậy / thế / nhỉ / r / rồi / ạ" rồi "?" hoặc hết câu ("hết bn v?", "còn bn").
+_BN_AT_QUESTION_END = re.compile(
+    r"(?<!\w)bn(?=(?:\s+(?:v|vậy|thế|nhỉ|r|rồi|ạ)(?!\w))*\s*(?:\?|[.!]*\s*$))", re.IGNORECASE
+)
+
 # "k" đứng riêng hoặc dính sau số ("500k"), không nằm trong từ ("ok", "kg").
 _K_WORD = re.compile(r"(?<![^\W\d_])k(?!\w)", re.IGNORECASE)
 # Kỳ ngay trước, cách "k" ít nhất một khoảng trắng: "tháng 10 k", "T10/26 k", "quý 2 k", "năm 2026 k".
@@ -181,8 +188,9 @@ def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
 
     Rules: abbreviated periods with a year first ("T9/26" -> "tháng 9/2026", "Q4/26" ->
     "quý 4/2026", 2-digit years only 20–39); then ``catalog/aliases.yaml``: metric,
-    negation, question-word ("bn" -> "bao nhiêu"), keep-tail ("thi giu" -> "thì giữ")
-    and period phrases always; channel
+    negation, question-word ("bao nhieu" -> "bao nhiêu"), keep-tail ("thi giu" -> "thì giữ")
+    and period phrases always; "bn" -> "bao nhiêu" only at the end of a question
+    ("hết bn v?", not "chào bn"); channel
     aliases always, as the channel's display name ("gg ads" -> "Google", "fb" -> "Facebook")
     so the LLM and the verifier never see the shorthand; money units only after a number
     or "mấy"/"bao nhiêu"; unaccented period words only next to a number ("thang 9",
@@ -194,8 +202,8 @@ def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
         catalog: Alias catalog to use; defaults to the repository file.
 
     Returns:
-        The normalized question, e.g. "dt qg T9/26 ko tinh gg dc bn củ" ->
-        "doanh thu quy gán tháng 9/2026 không tính Google dc bao nhiêu triệu".
+        The normalized question, e.g. "dt qg T9/26 ko tinh gg dc mấy củ" ->
+        "doanh thu quy gán tháng 9/2026 không tính Google dc mấy triệu".
     """
     catalog = catalog or load_aliases()
     result = normalize("NFC", text)
