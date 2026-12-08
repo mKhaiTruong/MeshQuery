@@ -2752,7 +2752,10 @@ async def test_unaccented_keep_tail_with_llm_excluding_both_asks_back(monkeypatc
 
 # ----- Luật bằng chứng UC03: câu chỉ hỏi MỘT ROAS mà LLM chọn UC03 → hỏi lại (K16, J32) -----
 
-ROAS_GAP_CHOICES = ["ROAS báo cáo (một con số tổng)", "So sánh ROAS báo cáo với ROAS đối soát theo campaign"]
+ROAS_GAP_CHOICES = [
+    "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
+    "Campaign nào có ROAS báo cáo cao nhưng ROAS đối soát thấp",
+]
 
 
 def _uc03_output(period_start, period_end, **filters):
@@ -2779,6 +2782,10 @@ def _uc03_output(period_start, period_end, **filters):
         pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", {"exclude_channels": ["google"]}, id="K16"),
         pytest.param("roas bc t11/26 tru gg ra thi dc bn", {"exclude_channels": ["google"]}, id="J32"),
         pytest.param("ROAS đối soát tháng 10/2026 là bao nhiêu?", {}, id="only_reconciled"),
+        # Đối lập "cao nhưng … thấp" / "ổn nhưng … kém" nhưng chỉ nêu MỘT loại ROAS → không phải ROAS gap
+        pytest.param("Chi phí cao nhưng ROAS báo cáo thấp tháng 10/2026 là bao nhiêu?", {}, id="contrast_one_roas"),
+        pytest.param("ROAS báo cáo tháng 9 ổn nhưng tháng 10/2026 kém, con số tháng 10 là bao nhiêu?", {},
+                     id="contrast_one_roas_two_months"),
     ],
 )
 async def test_uc03_without_gap_evidence_asks_back(monkeypatch, question, filters):
@@ -2829,6 +2836,11 @@ async def test_uc03_with_gap_evidence_stays_ready(monkeypatch, question, period)
         pytest.param("ROAS nhìn đẹp trên nền tảng nhưng hụt sau khi đối chiếu", True, id="dep_nhung_hut"),
         pytest.param("ROAS cao. Nhưng chi phí thấp", False, id="contrast_across_sentences"),
         pytest.param("Campaign nào ROAS thấp?", False, id="only_low"),
+        pytest.param("Chi phí cao nhưng ROAS báo cáo thấp", False, id="contrast_with_one_label"),
+        pytest.param("ROAS báo cáo tháng 9 ổn nhưng tháng 10 kém", False, id="contrast_one_label_two_months"),
+        pytest.param("Reported ROAS ổn nhưng reconciled ROAS kém", True, id="contrast_with_both_labels"),
+        # AR02_27: "theo attribution" là phía ROAS báo cáo → đủ 2 phía, không phải "chỉ một ROAS"
+        pytest.param("nhìn hiệu quả theo attribution nhưng yếu theo ROAS đối soát", True, id="attribution_vs_reconciled"),
     ],
 )
 def test_has_roas_gap_evidence(question, expected):
@@ -2836,3 +2848,43 @@ def test_has_roas_gap_evidence(question, expected):
     from src.agents.planner import _has_roas_gap_evidence
 
     assert _has_roas_gap_evidence(question) is expected
+
+
+K16_QUESTION = "T9/26 ko tinh gg thi roas bc con dc may?"
+
+
+async def test_roas_gap_chip_1_leads_to_single_reported_roas(monkeypatch):
+    # Kiểm tra bấm chip 1 (câu gốc + chip, như ticket_service ghép): LLM trả query_metric reported_roas → ready, 1 kỳ.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    question = "\n".join([K16_QUESTION, ROAS_GAP_CHOICES[0]])
+    client = provider(
+        _metric_output("query_metric", "reported_roas", ["marketing"], exclude_channels=["google"]),
+        {"verdict": "match", "metric": "reported_roas", "quote": "ROAS báo cáo"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.intent, run.analysis.metrics) == ("query_metric", ["reported_roas"])
+    assert run.analysis.filters.exclude_channels == ["google"]
+    assert run.analysis.filters.compare_start is None  # một kỳ, không có kỳ đối chiếu
+
+
+async def test_roas_gap_chip_2_is_gap_evidence_and_stays_uc03(monkeypatch):
+    # Kiểm tra bấm chip 2: câu ghép nêu đủ 2 loại ROAS → LLM trả UC03 thì giữ ready UC03, không hỏi lại vòng nữa.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    question = "\n".join([K16_QUESTION, ROAS_GAP_CHOICES[1]])
+
+    run = await analyze_ticket(
+        PlannerTicket(question=question), llm=provider(_uc03_output("2026-09-01", "2026-10-01", exclude_channels=["google"]))
+    )
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "UC03"
+
+
+@pytest.mark.parametrize("word", ["so sánh", "đối chiếu", "kỳ trước", "kỳ khác", "chỉ"])
+def test_roas_gap_choices_avoid_words_that_derail_the_click(word):
+    # Kiểm tra chip không chứa từ làm hỏng lượt bấm: "so sánh" → compare_period (502), nhắc kỳ khác → LLM hỏi
+    # kỳ đối chiếu, "chỉ" / "đối chiếu" → guard kênh đọc thành mệnh đề kênh / so sánh kênh.
+    assert all(word not in choice.casefold() for choice in ROAS_GAP_CHOICES)

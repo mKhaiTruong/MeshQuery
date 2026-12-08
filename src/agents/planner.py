@@ -218,21 +218,27 @@ _QUERY_METRIC_COMPATIBILITY_LABELS = {
     "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát",
 }
 # Bằng chứng câu thật sự hỏi UC03 (ROAS gap): nhắc CẢ 2 loại ROAS, hoặc "ROAS gap" / "UC03", "chênh (lệch)",
-# "lệch", hay đối lập "<tốt> … nhưng … <xấu>" ("cao nhưng … thấp", "trông lãi nhưng … lỗ" — planner_examples
-# AR02_26/27, SYN_15). Không có → LLM chọn UC03 cho câu chỉ hỏi một ROAS (K16, J32) → hỏi lại.
+# "lệch", hay đối lập "<tốt> … nhưng … <xấu>" ("trông lãi nhưng … lỗ" — planner_examples AR02_26/27, SYN_15).
+# Đối lập chỉ tính khi câu KHÔNG nêu đúng một loại ROAS: "Chi phí cao nhưng ROAS báo cáo thấp", "ROAS báo cáo
+# tháng 9 ổn nhưng tháng 10 kém" là chuyện của một ROAS. Không có bằng chứng → K16, J32 → hỏi lại.
+# Chỉ để đếm bằng chứng: "theo attribution" là phía ROAS báo cáo (AR02_27 "nhìn hiệu quả theo attribution nhưng
+# yếu theo ROAS đối soát"); không thêm vào _QUERY_METRIC_COMPATIBILITY_LABELS dùng chung.
 _ROAS_GAP_BOTH_METRICS = tuple(
-    re.compile(rf"(?<!\w)(?:{_QUERY_METRIC_COMPATIBILITY_LABELS[metric]})(?!\w)", re.IGNORECASE)
-    for metric in ("reported_roas", "reconciled_roas")
+    re.compile(rf"(?<!\w)(?:{_QUERY_METRIC_COMPATIBILITY_LABELS[metric]}{extra})(?!\w)", re.IGNORECASE)
+    for metric, extra in (("reported_roas", "|attribution"), ("reconciled_roas", ""))
 )
+_ROAS_GAP_WORDS = re.compile(r"(?<!\w)(?:uc03|chênh|lệch)(?!\w)", re.IGNORECASE)
 _ROAS_GAP_CONTRAST = re.compile(
-    r"(?<!\w)(?:uc03|chênh|lệch"
-    r"|(?:cao|đẹp|hiệu\s+quả|lãi|tốt|ổn)(?!\w)[^.?!]{0,60}?(?<!\w)nhưng(?!\w)[^.?!]{0,80}?"
-    r"(?<!\w)(?:thấp|hụt|yếu|lỗ|kém|tệ))(?!\w)",
+    r"(?<!\w)(?:cao|đẹp|hiệu\s+quả|lãi|tốt|ổn)(?!\w)[^.?!]{0,60}?(?<!\w)nhưng(?!\w)[^.?!]{0,80}?"
+    r"(?<!\w)(?:thấp|hụt|yếu|lỗ|kém|tệ)(?!\w)",
     re.IGNORECASE,
 )
+# Chip bấm = câu làm rõ gửi lại Planner → viết đúng ngôn ngữ prompt, không chữ "so sánh" (LLM chọn compare_period),
+# không nhắc kỳ khác (LLM hỏi lại kỳ đối chiếu), không "chỉ" / "đối chiếu" (guard kênh đọc thành mệnh đề kênh /
+# so sánh kênh). Chip 1 dẫn tới query_metric một ROAS, chip 2 là câu UC03 chuẩn.
 _ROAS_GAP_CHOICES = (
-    "ROAS báo cáo (một con số tổng)",
-    "So sánh ROAS báo cáo với ROAS đối soát theo campaign",
+    "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
+    "Campaign nào có ROAS báo cáo cao nhưng ROAS đối soát thấp",
 )
 
 
@@ -240,12 +246,15 @@ def _has_roas_gap_evidence(question: str) -> bool:
     """Return whether the question itself asks for a ROAS gap (UC03), not a single ROAS.
 
     Examples: "campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp" and "phân tích
-    ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" (one ROAS only) is not.
+    ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" and "Chi phí cao nhưng ROAS
+    báo cáo thấp" (one ROAS only) are not.
     """
+    named = sum(pattern.search(question) is not None for pattern in _ROAS_GAP_BOTH_METRICS)
     return (
-        all(pattern.search(question) for pattern in _ROAS_GAP_BOTH_METRICS)
+        named == 2
         or _ROAS_GAP_LABEL.search(question) is not None
-        or _ROAS_GAP_CONTRAST.search(question) is not None
+        or _ROAS_GAP_WORDS.search(question) is not None
+        or (named != 1 and _ROAS_GAP_CONTRAST.search(question) is not None)
     )
 
 
