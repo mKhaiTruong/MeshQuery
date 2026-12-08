@@ -100,8 +100,9 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
     period_after_number = re.compile(
         rf"(?P<lead>(?<![\w.,/])\d+\s+)(?P<word>{_alternation(catalog.period_words)})(?!\w)", flags,
     )
+    # Số sau "/" là năm / ngày tháng, không phải tiền ("tháng 10/2026 tr gg"), giống _K_AFTER_MONEY.
     money = re.compile(
-        rf"(?P<lead>(?<![\w.,])\d+(?:[.,]\d+)?|(?<!\w)(?:{_alternation(catalog.money_leads)}))"
+        rf"(?P<lead>(?<![\w.,/])\d+(?:[.,]\d+)?|(?<!\w)(?:{_alternation(catalog.money_leads)}))"
         rf"(?P<space>\s*)(?P<unit>{_alternation(catalog.money_units)})(?!\w)",
         flags,
     )

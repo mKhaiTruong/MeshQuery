@@ -95,22 +95,19 @@ def test_money_unit_rule_keeps(question):
     assert normalize_question(question) == question
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="nghi bug: question_aliases.py:104 — lookbehind của luật tiền thiếu '/' (luật 'k' dòng 164 và "
-           "luật số-trước-kỳ dòng 101 đều có), nên năm sau '/' bị coi là số tiền",
-)
 @pytest.mark.parametrize(
-    "question",
+    ("question", "expected"),
     [
-        # "tr" sau năm của kỳ có thể là "trừ" / "trước", không phải "2026 triệu"
-        pytest.param("tháng 10/2026 tr gg", id="tr_after_year"),
-        pytest.param("10/2026 củ", id="cu_after_date"),
+        # "tr" sau năm của kỳ có thể là "trừ" / "trước", không phải "2026 triệu"; kênh vẫn chuẩn hóa như thường
+        pytest.param("tháng 10/2026 tr gg", "tháng 10/2026 tr Google", id="tr_after_year"),
+        # Kỳ viết tắt được nở trước, năm sau "/" vẫn không thành số tiền
+        pytest.param("T10/26 tr gg", "tháng 10/2026 tr Google", id="tr_after_expanded_period"),
+        pytest.param("10/2026 củ", "10/2026 củ", id="cu_after_date"),
     ],
 )
-def test_money_unit_rule_ignores_year_after_slash(question):
+def test_money_unit_rule_ignores_year_after_slash(question, expected):
     # Kiểm tra số đứng sau "/" (năm, ngày tháng) không được coi là số tiền, giống luật "k".
-    assert "triệu" not in normalize_question(question)
+    assert normalize_question(question) == expected
 
 
 # ----- Từ kỳ không dấu: "thang / nam / quy" chỉ đổi khi có số đi kèm đúng dạng -----
