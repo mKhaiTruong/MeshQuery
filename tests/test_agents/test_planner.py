@@ -2918,15 +2918,7 @@ async def test_roas_gap_chip_1_leads_to_single_reported_roas(monkeypatch):
         # Spy LLM thật: K16 + chip 1 mà LLM vẫn chọn UC03 → trước đây hiện lại 2 chip, lặp tới 409
         pytest.param(K16_QUESTION, {"exclude_channels": ["google"]}, id="K16_plus_chip_1"),
         # Câu "ROAS" trơn đã hỏi lại 2 chip; bấm chip 1 thêm nhãn "ROAS báo cáo" → UC03 chuyển đúng sang query_metric
-        pytest.param(
-            "ROAS tháng 9/2026 bao nhiêu", {}, id="plain_roas_plus_chip_1",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="bug có sẵn: _query_metric_issue đọc 'ROAS' trơn ở dòng 1 (matches and terms) nên hỏi lại "
-                       "'Dùng ROAS đối soát / báo cáo' dù dòng làm rõ đã nêu nhãn; chip 'Dùng …' của guard này cũng "
-                       "lặp mãi — sửa riêng ở fix/clarification-loop",
-            ),
-        ),
+        pytest.param("ROAS tháng 9/2026 bao nhiêu", {}, id="plain_roas_plus_chip_1"),
     ],
 )
 async def test_roas_gap_chip_1_with_llm_still_uc03_becomes_query_metric(monkeypatch, question, filters):
@@ -2965,3 +2957,79 @@ def test_roas_gap_choices_avoid_words_that_derail_the_click(word):
     # Kiểm tra chip không chứa từ làm hỏng lượt bấm: "so sánh" → compare_period (502), nhắc kỳ khác → LLM hỏi
     # kỳ đối chiếu, "chỉ" / "đối chiếu" → guard kênh đọc thành mệnh đề kênh / so sánh kênh.
     assert all(word not in choice.casefold() for choice in ROAS_GAP_CHOICES)
+
+
+# ----- Vòng lặp chip "Dùng …": dòng làm rõ đã nêu nhãn → "ROAS" / "doanh thu" trơn ở dòng 1 coi như đã rõ -----
+
+
+def _query_metric_client(metric, domains):
+    """Return an LLM stub that answers query_metric for ``metric`` and a matching verifier verdict.
+
+    Args:
+        metric: Metric name the classifier picks, e.g. "reported_roas".
+        domains: Domains of that metric.
+
+    Returns:
+        A Mock whose ``ainvoke`` yields the classifier then the verifier reply.
+    """
+    return provider(
+        {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric], "filters": {}},
+        {"verdict": "match", "metric": metric, "quote": "ROAS"},
+    )
+
+
+async def test_metric_chip_click_no_longer_loops():
+    # Kiểm tra luồng thật 2 lượt: câu "ROAS" trơn → 2 chip "Dùng …"; ghép chip vào câu như ticket_service → ready.
+    question = "ROAS tháng 9/2026 bao nhiêu"
+    first = await analyze_ticket(PlannerTicket(question=question), llm=_query_metric_client("reported_roas", ["marketing"]))
+    assert first.analysis.status == "needs_clarification"
+    assert "Dùng ROAS báo cáo." in first.analysis.suggestions
+
+    clarified = "\n".join([question, "Dùng ROAS báo cáo."])
+    second = await analyze_ticket(PlannerTicket(question=clarified), llm=_query_metric_client("reported_roas", ["marketing"]))
+
+    assert second.analysis.status == "ready", second.analysis.suggestions
+    assert (second.analysis.intent, second.analysis.metrics) == ("query_metric", ["reported_roas"])
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "domains"),
+    [
+        pytest.param("ROAS tháng 9/2026 bao nhiêu\nDùng ROAS đối soát.", "reconciled_roas", ["marketing", "sales"],
+                     id="roas_reconciled_chip"),
+        pytest.param("Doanh thu tháng 9/2026\nDùng doanh thu đối soát.", "reconciled_revenue", ["sales"],
+                     id="revenue_family"),
+        # Câu làm rõ tự gõ (không phải chip) nhưng nêu đúng nhãn cũng được
+        pytest.param("ROAS tháng 9/2026 bao nhiêu\nlấy roas báo cáo nhé", "reported_roas", ["marketing"],
+                     id="free_text_clarification"),
+    ],
+)
+async def test_clarification_line_settles_bare_family_word(question, metric, domains):
+    # Kiểm tra dòng làm rõ nêu đúng nhãn metric LLM chọn → từ trơn cùng họ ở dòng 1 không làm hỏi lại nữa.
+    run = await analyze_ticket(PlannerTicket(question=question), llm=_query_metric_client(metric, domains))
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.metrics == [metric]
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "domains"),
+    [
+        # Câu 1 dòng: giữ nguyên hành vi cũ (hỏi lại)
+        pytest.param("ROAS tháng 9/2026 bao nhiêu", "reported_roas", ["marketing"], id="one_line"),
+        # Dòng làm rõ chọn ROAS báo cáo nhưng LLM lại trả ROAS đối soát → không khớp, hỏi lại
+        pytest.param("ROAS tháng 9/2026 bao nhiêu\nDùng ROAS báo cáo.", "reconciled_roas", ["marketing", "sales"],
+                     id="chip_disagrees_with_llm"),
+        # Dòng làm rõ không nêu nhãn nào → chưa rõ
+        pytest.param("ROAS tháng 9/2026 bao nhiêu\ntháng 9/2026", "reported_roas", ["marketing"],
+                     id="clarification_without_label"),
+        # Câu nêu thêm metric khác ngoài metric LLM chọn → vẫn hỏi lại như cũ
+        pytest.param("ROAS báo cáo và chi phí quảng cáo tháng 9/2026\nDùng ROAS báo cáo.", "reported_roas",
+                     ["marketing"], id="other_metric_named"),
+    ],
+)
+async def test_clarification_does_not_settle_when_unsure(question, metric, domains):
+    # Kiểm tra các trường hợp dòng làm rõ không đủ chắc → giữ hỏi lại, không đoán.
+    run = await analyze_ticket(PlannerTicket(question=question), llm=_query_metric_client(metric, domains))
+
+    assert run.analysis.status == "needs_clarification"
