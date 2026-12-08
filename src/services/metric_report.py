@@ -1,5 +1,6 @@
 """B's standalone writer and grounding policy for proposed metric evidence."""
 
+import re
 from decimal import Decimal
 from typing import Literal
 
@@ -52,7 +53,11 @@ class MetricReportInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     metric: str
-    period: str = Field(pattern=r"^\d{4}-(?:0[1-9]|1[0-2]|W(?:0[1-9]|[1-4]\d|5[0-3]))$")
+    # 1 tháng / tuần ("2026-10", "2026-W40") hoặc khoảng cộng dồn ("Q3/2026", "08–09/2026", "11/2026–01/2027").
+    period: str = Field(
+        pattern=r"^(?:\d{4}-(?:0[1-9]|1[0-2]|W(?:0[1-9]|[1-4]\d|5[0-3]))"
+        r"|Q[1-4]/\d{4}|(?:0[1-9]|1[0-2])–(?:0[1-9]|1[0-2])/\d{4}|(?:0[1-9]|1[0-2])/\d{4}–(?:0[1-9]|1[0-2])/\d{4})$"
+    )
     scope: MetricScope
     coverage: Literal["marketing_campaigns", "sales_attributed_campaigns", "marketing_left_join_sales"]
     campaign_count: int = Field(ge=0)
@@ -62,9 +67,13 @@ class MetricReportInput(BaseModel):
     @model_validator(mode="after")
     def validate_evidence(self):
         metric = METRIC_REGISTRY.get(self.metric)
+        # Khoảng cộng dồn ("Q3/2026") có 1 query / domain / tháng → số query là bội của số domain.
+        span = not re.fullmatch(r"\d{4}-(?:\d{2}|W\d{2})", self.period)
+        domain_count = len(metric.domains) if metric else 0
+        query_count = len(self.source_query_ids)
         if (
             metric is None
-            or len(self.source_query_ids) != len(metric.domains)
+            or (query_count != domain_count and not (span and query_count % domain_count == 0))
             or len(set(self.source_query_ids)) != len(self.source_query_ids)
             or any(not query_id.strip() for query_id in self.source_query_ids)
         ):

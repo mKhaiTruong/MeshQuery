@@ -12,7 +12,7 @@ from functools import cache
 from os import getenv
 from time import perf_counter
 from typing import Literal, Self, TypeVar
-from unicodedata import normalize
+from unicodedata import combining, normalize
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
@@ -67,11 +67,17 @@ _ENGLISH_MONTHS = {
 }
 _DATE_TOKEN = r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
 PERIOD_TOKEN = re.compile(
-    rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:đến|tới|to|[-–—])\s*{_DATE_TOKEN}\b)"
+    # "01/08/2026 đến 31/10/2026", "từ 01/08/2026 đến hết ngày 31/10/2026" (H17): ngày cuối tính trọn.
+    rf"(?P<date_range>\b{_DATE_TOKEN}\s*(?:(?:đến|tới)(?:\s+hết(?:\s+ngày)?)?|to|[-–—])\s*{_DATE_TOKEN}\b)"
     rf"|(?P<single_date>\b{_DATE_TOKEN}\b)"
     r"|\b(?P<iso_year>[0-9]{4})-(?P<iso_period>W[0-9]{2}|0[1-9]|1[0-2])\b"
     rf"|\b(?P<english_month>{'|'.join(_ENGLISH_MONTHS)})\s+(?P<english_year>[0-9]{{4}})\b(?!-\d)"
-    r"|\bq(?P<q_number>[1-4])\s*/\s*(?P<q_year>[0-9]{4})\b"
+    # Quý: "Q3/2026", "Q3/26", "Q3 năm 2026", "Q3 2026", "quý 3 năm 2026", "quý III/2026" → 3 tháng của quý.
+    # Đứng trước whole_year để "Q3 năm 2026" không bị đọc thành cả năm 2026.
+    r"|\b(?:q|quý\s+)(?P<q_number>[1-4]|iv|i{1,3})"
+    r"(?:\s*/\s*(?P<q_short_year>[0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+(?P<q_year>[0-9]{4}))\b"
+    # Tháng viết tắt: "T8", "T9/2026", "T9/26".
+    r"|\bt(?P<t_month>1[0-2]|0?[1-9])(?:\s*/\s*(?P<t_year>[0-9]{4}|[0-9]{2}))?\b(?![/-]\d)"
     # Nửa năm: "nửa đầu / 6 tháng đầu năm 2026" = T1–T6, "nửa cuối / 6 tháng cuối" = T7–T12.
     r"|\b(?P<half>nửa\s+(?:đầu|cuối)|(?:6|sáu)\s+tháng\s+(?:đầu|cuối))\s+năm\s+(?P<half_year>[0-9]{4})\b"
     # Từ bổ nghĩa chưa hiểu trước "năm YYYY" ("đầu năm", "3 tháng năm"…): gom vào token để KHÔNG
@@ -80,6 +86,12 @@ PERIOD_TOKEN = re.compile(
     r"\s+(?:đầu\s+|cuối\s+)?năm\s+(?P<modified_year_value>[0-9]{4}))\b"
     # "năm 2026" / "cả năm 2026" không có từ bổ nghĩa = cả năm.
     r"|\b(?:cả\s+)?năm\s+(?P<whole_year>[0-9]{4})\b"
+    # Khoảng tháng dùng chung năm ở tháng cuối: "từ tháng 8 đến hết tháng 11 năm 2026" (H01),
+    # "từ tháng 9 tới hết tháng 11/2026" (J16), "kể từ tháng 8 cho tới hết tháng 11/2026" (K19) → [1/8, 1/12).
+    # Năm 2 chữ số ("tháng 11/26", "tháng 11 năm 26") chỉ sau "/" hoặc "năm", như "T9/26"; cách trống thì phải đủ 4 số.
+    r"|\b(?P<month_range>(?:kể\s+)?từ\s+tháng\s+(?P<range_from>1[0-2]|0?[1-9])"
+    r"\s+(?:đến|tới|cho\s+tới|cho\s+đến)\s+(?:hết\s+)?tháng\s+(?P<range_to>1[0-2]|0?[1-9])"
+    r"(?:(?:\s*/\s*|\s+năm\s+)(?P<range_year>[0-9]{4}|[0-9]{2})|\s+(?P<range_year4>[0-9]{4})))\b"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b)?",
     re.IGNORECASE,
@@ -116,7 +128,24 @@ _CHANNEL_SCOPE = re.compile(
     r"\s+(?P<label>(?:các\s+)?(?:kênh|channels?)\s+)?",
     re.IGNORECASE,
 )
-_SHARED_MONTH_YEAR = re.compile(r"\s+và\s+tháng\s+\d{1,2}(?:/|\s+năm\s+|\s+)(\d{4})\b", re.IGNORECASE)
+# Tháng thiếu năm mượn năm của tháng ngay sau nó: "tháng 8 và tháng 9 năm 2026", "T8 + T9/2026",
+# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026".
+_SHARED_MONTH_YEAR = re.compile(
+    r"\s*(?:và|so\s+với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
+    re.IGNORECASE,
+)
+_ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
+# "gộp / tổng / cộng dồn" trên nhiều tháng = một giá trị cộng dồn (query_metric), không phải so sánh hay chuỗi.
+_CUMULATIVE_WORDS = re.compile(
+    r"(?<!\w)(?:gộp|cộng\s+dồn|cộng\s+lại|tổng\s+cộng|tổng|lũy\s+kế|luỹ\s+kế|cả\s+quý"
+    r"|chung\s+cho\s+cả|cả\s+giai\s+đoạn|cả\s+khoảng)(?!\w)|\+",
+    re.IGNORECASE,
+)
+_PER_PERIOD_WORDS = re.compile(
+    r"(?<!\w)(?:so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|biến\s+động|xu\s+hướng|tăng|giảm"
+    r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
+    re.IGNORECASE,
+)
 _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|and)\s+)")
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
@@ -519,11 +548,211 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
     return expected["include"], expected["exclude"]
 
 
+_EXCLUSION_WORDS = re.compile(rf"(?<!\w)(?:{_EXCLUSION_PREFIX})(?!\w)", re.IGNORECASE)
+_OR_WORDS = re.compile(r"(?<!\w)(?:hoặc|or)(?!\w)", re.IGNORECASE)
+# "So sánh Google và Facebook", "chi phí từng kênh": hỏi số tách theo kênh, không phải lọc gộp các kênh.
+_CHANNEL_COMPARISON = re.compile(
+    r"(?<!\w)(?:so\s+sánh|so\s+với|đối\s+chiếu|chênh\s+lệch|vs|versus|(?:từng|mỗi|theo)\s+kênh)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+_CHANNEL_MENTION = re.compile(
+    rf"(?<!\w){channel_names_pattern(set(EXCLUSION_CHANNELS) | set(CHANNEL_ALIASES))}", re.IGNORECASE
+)
+# Cách nói loại trừ ngoài _EXCLUSION_PREFIX ("ngoài Google", "không gồm Google", "Google thì thôi"):
+# có từ phủ định trong 3 từ đứng trước, hoặc đuôi phủ định ngay sau (theo _negated của exp/channel-validate).
+_NEGATION_WORDS = frozenset(
+    {"không", "chưa", "chẳng", "ngoài", "khác", "trừ", "bỏ", "loại", "except", "excluding", "without"}
+)
+_NEGATION_WINDOW = 3
+_NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thì\s+thôi|khỏi)(?!\w)", re.IGNORECASE)
+# Sau một kênh: "với / và / ," rồi tới một từ (để xét có phải tên riêng ngoài catalog như "MySpace").
+_JOINED_NAME = re.compile(r"\s*(?:,\s*(?:(?:và|với)\s+)?|\s(?:và|với)\s+)(?=(\w+))", re.IGNORECASE)
+
+
+def _mentioned_channels(question: str) -> set[str]:
+    """Return the catalog channels a question names, aliases included ("gg" → "google")."""
+    return {canonical_channel(match[0]) for match in _CHANNEL_MENTION.finditer(question)}
+
+
+def _negated(question: str, match: re.Match[str]) -> bool:
+    """Return whether a channel mention is negated by a nearby word ("không gồm Google", "Google thì thôi")."""
+    before = [word.strip(",.;:!?()\"'").casefold() for word in question[:match.start()].split()[-_NEGATION_WINDOW:]]
+    return bool(_NEGATION_WORDS.intersection(before) or _NEGATION_AFTER.match(question, match.end()))
+
+
+def _joined_to_unknown_name(question: str, match: re.Match[str]) -> bool:
+    """Return whether a channel is joined by "với / và / ," to a capitalized non-catalog name ("Facebook với MySpace")."""
+    joined = _JOINED_NAME.match(question, match.end())
+    if joined is None:
+        return False
+    word_start = joined.end()
+    return question[word_start].isupper() and _CHANNEL_MENTION.match(question, word_start) is None
+
+
+def _unverified_include_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
+    """Return whether channels outside any channel clause still match an include-only LLM answer.
+
+    For "team Facebook với TikTok" or "ben google" (no "chỉ / kênh / bên" clause), accept
+    the LLM's ``channels`` only when the question has no exclusion word, no hedge
+    ("không chỉ"), no "hoặc", no channel comparison ("so sánh Google và Facebook",
+    "từng kênh"), no negated channel mention ("ngoài Google", "Google thì thôi"), no
+    channel joined to an unknown capitalized name ("Facebook với MySpace"), and the
+    channels it names (catalog names and aliases) are exactly the LLM's ``channels``.
+    Any missing or extra channel is not accepted.
+    """
+    if not included or excluded:
+        return False
+    if (
+        _EXCLUSION_WORDS.search(question)
+        or _UNCERTAIN_SCOPE.search(question.casefold())
+        or _OR_WORDS.search(question)
+        or _CHANNEL_COMPARISON.search(question)
+    ):
+        return False
+    mentions = list(_CHANNEL_MENTION.finditer(question))
+    if any(_negated(question, match) or _joined_to_unknown_name(question, match) for match in mentions):
+        return False
+    return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in included}
+
+
+# Từ phủ định so trên câu GỐC, nhận đúng dạng có dấu hoặc dạng ASCII trơn ("ko tinh gg", "tru gg ra").
+# Không so trên bản bỏ dấu: "toàn bộ" / "bộ phận" (bộ→bo) và "lưu trữ" (trữ→tru) sẽ thành phủ định giả.
+_NEGATION_WORDS_ACCENTED = frozenset({"không", "chưa", "ngoài", "trừ", "bỏ", "loại"})
+_NEGATION_WORDS_ASCII = frozenset(
+    {"khong", "ko", "chua", "ngoai", "tru", "bo", "loai", "except", "excluding", "without"}
+)
+# Câu không dấu: "toan bo", "bo phan", "luu tru" không phải phủ định → che đi (giữ độ dài để vị trí không lệch).
+# Tập đệm đóng: chỉ các từ này được đứng giữa từ phủ định và kênh ("bỏ phần của email", "ko tinh gg").
+# Danh từ khác chen vào ("không tính thuế Google") → phủ định danh từ đó, không phải kênh.
+_NEGATION_FILLER_WORDS = frozenset({
+    "tính", "kể", "gồm", "phần", "của", "kênh", "nguồn", "bên", "team", "các", "cả",
+    "tinh", "ke", "gom", "phan", "cua", "kenh", "nguon", "ben", "cac", "ca",
+})
+_ASCII_FALSE_NEGATION = re.compile(r"(?<!\w)(?:toan\s+bo|bo\s+phan|luu\s+tru)(?!\w)", re.IGNORECASE)
+_FOLDED_NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thi\s+thoi|khoi)(?!\w)", re.IGNORECASE)
+# Kênh nối "và / với / ," ngay sau một kênh đã bị phủ định cũng bị phủ định: "bỏ email với tiktok".
+_FOLDED_CHANNEL_JOIN = re.compile(r"\s*(?:,\s*(?:(?:va|voi|and)\s+)?|\s(?:va|voi|and)\s+)", re.IGNORECASE)
+# "Google, Facebook thì giữ": kênh có "thì" theo sau mở vế mới, không còn nằm trong danh sách loại.
+_FOLDED_TOPIC = re.compile(r"\s*,?\s*thi(?!\s+thoi)(?!\w)", re.IGNORECASE)
+_FOLDED_OR = re.compile(r"(?<!\w)(?:hoac|or)(?!\w)", re.IGNORECASE)
+# "loại trừ Facebook, kênh MySpace": "kênh" + tên ngoài catalog là một kênh chưa biết → không tin tập loại.
+_FOLDED_CHANNEL_LABEL = re.compile(r"(?<!\w)kenh\s+(?=\w)", re.IGNORECASE)
+# Trừ "kênh còn lại / khác / kia": nói về phần không bị loại ("Ngoài TikTok thì … các kênh còn lại"), không phải kênh lạ.
+_FOLDED_OTHER_CHANNELS = re.compile(r"(?:con\s+lai|khac|kia)(?!\w)", re.IGNORECASE)
+_FOLDED_COMPARISON = re.compile(
+    r"(?<!\w)(?:so\s+sanh|so\s+voi|doi\s+chieu|chenh\s+lech|vs|versus|(?:tung|moi|theo)\s+kenh)(?!\w)",
+    re.IGNORECASE,
+)
+_FOLDED_UNCERTAIN = re.compile(r"(?<!\w)(?:(?:khong|ko)\s+(?:phai\s+)?chi|(?:khong|ko)\s+(?:can\s+)?loai|not\s+only)(?!\w)", re.IGNORECASE)
+
+
+def _strip_accents(text: str) -> str:
+    """Remove Vietnamese diacritics, keeping one character per NFC character ("Bỏ đi" → "Bo di")."""
+    decomposed = normalize("NFD", normalize("NFC", text))
+    stripped = "".join(char for char in decomposed if not combining(char))
+    return stripped.replace("đ", "d").replace("Đ", "D")
+
+
+def _negated_original(text: str, folded: str, match: re.Match[str], start: int) -> bool:
+    """Return whether a channel mention has a negation word just before or after it.
+
+    Words are read from ``text`` (the NFC question with "toan bo" / "bo phan" / "luu tru"
+    masked) and must be an accented negation ("bỏ", "trừ") or its plain ASCII form ("bo",
+    "tru"), so "bộ phận Google" and "lưu trữ Google" are not negations. Between the
+    negation and the channel only filler words may stand ("không tính phần của Google"),
+    so "không tính thuế Google" negates the tax, not Google. Only words after ``start``
+    (the end of the previous channel mention) count, so in "khong tinh Google, Facebook"
+    the "khong" belongs to Google, not to Facebook. The "thì thôi / khỏi" tail is read on
+    ``folded``.
+    """
+    if _FOLDED_NEGATION_AFTER.match(folded, match.end()):
+        return True
+    for word in reversed(text[start:match.start()].split()):
+        word = word.strip(",.;:!?()\"'").casefold()
+        if word in _NEGATION_WORDS_ACCENTED or word in _NEGATION_WORDS_ASCII:
+            return True
+        if word not in _NEGATION_FILLER_WORDS:
+            return False
+    return False
+
+
+def _unverified_exclude_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
+    """Return whether channels outside any channel clause still match an exclude-only LLM answer.
+
+    For "T9/26 ko tinh gg", "tru gg ra" or "bỏ phần của email với tiktok ra" (no clause
+    ``read_channel_scope`` can read), accept the LLM's ``exclude_channels`` only when it
+    left ``channels`` empty and, mostly on the accent-stripped question: there is no hedge
+    ("không chỉ"), no "hoặc", no channel comparison, no unknown name labelled "kênh"
+    ("kênh MySpace"), no channel joined to an unknown capitalized name ("trừ Google với
+    MySpace"), every channel mentioned is negated
+    (a negation word, accented or plain ASCII as written in the question, before it and
+    after the previous channel with only filler words such as "tính / phần / của" between, or
+    "và / với / ," after a negated channel unless "thì" follows: "Facebook thì giữ"),
+    and the channels mentioned (aliases included) are exactly ``exclude_channels``.
+
+    Args:
+        question: Raw Ticket question.
+        included: Casefolded ``channels`` from the LLM.
+        excluded: ``exclude_channels`` from the LLM.
+
+    Returns:
+        True when the exclude list is backed by the question, e.g. "tru gg ra" with
+        ``["google"]``; False for "không tính Google, Facebook thì giữ" with
+        ``["google", "facebook"]`` (Facebook is kept, not excluded).
+    """
+    if included or not excluded:
+        return False
+    question = normalize("NFC", question)
+    folded = _strip_accents(question)
+    masked = _ASCII_FALSE_NEGATION.sub(lambda hit: "_" * len(hit[0]), question)
+    if (
+        _FOLDED_UNCERTAIN.search(folded)
+        or _FOLDED_OR.search(folded)
+        or _FOLDED_COMPARISON.search(folded)
+        or any(
+            _CHANNEL_MENTION.match(folded, label.end()) is None
+            and _FOLDED_OTHER_CHANNELS.match(folded, label.end()) is None
+            for label in _FOLDED_CHANNEL_LABEL.finditer(folded)
+        )
+    ):
+        return False
+    # Vị trí trong `folded` trùng với câu gốc (bỏ dấu giữ 1 ký tự / 1 ký tự) → dùng lại được cho câu gốc.
+    mentions = list(_CHANNEL_MENTION.finditer(folded))
+    if not mentions or any(_joined_to_unknown_name(question, match) for match in mentions):
+        return False
+    previous: re.Match[str] | None = None
+    for match in mentions:
+        chained = (
+            previous is not None
+            and _FOLDED_CHANNEL_JOIN.fullmatch(folded, previous.end(), match.start()) is not None
+            and not _FOLDED_TOPIC.match(folded, match.end())
+        )
+        if not (chained or _negated_original(masked, folded, match, previous.end() if previous else 0)):
+            return False
+        previous = match
+    return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in excluded}
+
+
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
-    """Check both polarities against explicit, bounded channel clauses."""
+    """Check both polarities against explicit, bounded channel clauses.
+
+    When no clause can be read, a one-polarity answer whose channels are exactly the
+    channels the question names is still accepted (see ``_unverified_include_matches``
+    and ``_unverified_exclude_matches``).
+    """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
-    return scope is not None and scope == (included_keys, set(excluded or []))
+    if scope is not None:
+        return scope == (included_keys, set(excluded or []))
+    if _unverified_include_matches(question, included_keys, excluded):
+        logger.info("channel_scope_unverified_include channels=%s", ",".join(sorted(included_keys)))
+        return True
+    if _unverified_exclude_matches(question, included_keys, excluded):
+        logger.info("channel_scope_unverified_exclude channels=%s", ",".join(sorted(excluded or [])))
+        return True
+    return False
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
@@ -717,6 +946,11 @@ def _calendar_window(year: int, kind: str, number: int) -> Period:
     return start, date(year + next_year, next_month + 1, 1)
 
 
+def _full_year(text: str) -> int:
+    """Return a 4-digit year; a 2-digit one ("26" in "Q3/26", "T9/26") means 20YY."""
+    return 2000 + int(text) if len(text) == 2 else int(text)
+
+
 def _iso_window(year: str, period: str) -> Period:
     period = period.upper()
     kind = "tuần" if period.startswith("W") else "tháng"
@@ -770,7 +1004,9 @@ def ticket_periods(
             window = _calendar_window(int(match["english_year"]), "tháng", month)
             periods.append(window)
         elif match["q_number"]:
-            window = _calendar_window(int(match["q_year"]), "quý", int(match["q_number"]))
+            number = match["q_number"].casefold()
+            quarter = _ROMAN_QUARTERS[number] if number in _ROMAN_QUARTERS else int(number)
+            window = _calendar_window(_full_year(match["q_short_year"] or match["q_year"]), "quý", quarter)
             periods.append(window)
         elif match["half"]:
             year, first_half = int(match["half_year"]), "đầu" in match["half"].casefold()
@@ -782,15 +1018,25 @@ def ticket_periods(
         elif match["whole_year"]:
             window = _calendar_window(int(match["whole_year"]), "năm", 1)
             periods.append(window)
+        elif match["month_range"]:
+            year = _full_year(match["range_year"] or match["range_year4"])
+            first, last = int(match["range_from"]), int(match["range_to"])
+            if first > last:
+                raise ValueError("reversed_date_range")
+            window = (date(year, first, 1), _calendar_window(year, "tháng", last)[1])
+            periods.append(window)
         else:
-            kind, number = match["kind"].casefold(), int(match["number"])
-            year = match["year"]
-            if not year and comparing and kind == "tháng":
+            if match["t_month"]:
+                kind, number, year = "tháng", int(match["t_month"]), match["t_year"]
+            else:
+                kind, number, year = match["kind"].casefold(), int(match["number"]), match["year"]
+            if not year and kind == "tháng":
+                # Trước chỉ áp khi so sánh; câu gộp nhiều tháng ("gộp tháng 8 và tháng 9 năm 2026") cũng cần.
                 shared_year = _SHARED_MONTH_YEAR.match(ticket.question, match.end())
                 if shared_year:
-                    year = shared_year[1]
+                    year = shared_year[1] or shared_year[2]
             if year:
-                window = _calendar_window(int(year), kind, number)
+                window = _calendar_window(_full_year(year), kind, number)
             elif (
                 hint_match is not None
                 and hint is not None
@@ -862,6 +1108,47 @@ def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | No
     return target, base
 
 
+def _cumulative_wording(question: str) -> bool:
+    """Return whether the question uses an aggregation word without a comparison / per-period word."""
+    return bool(_CUMULATIVE_WORDS.search(question)) and not _PER_PERIOD_WORDS.search(question)
+
+
+def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
+    """Return whether the periods named in the question have a gap ("tháng 8 và tháng 10/2026")."""
+    try:
+        resolve_periods(ticket, False)
+    except ValueError as exc:
+        return str(exc) == "non_contiguous_periods"
+    except OverflowError:
+        return False
+    return False
+
+
+_NON_CONTIGUOUS_SUM_SUGGESTION = (
+    "Cộng dồn chỉ tính trên các tháng liền nhau — bạn muốn tổng cả khoảng (gồm tháng ở giữa) "
+    "hay so sánh từng tháng?"
+)
+
+
+def asks_cumulative_range(ticket: PlannerTicket) -> bool:
+    """Return whether the question wants one summed value over several whole months.
+
+    True for "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng" or
+    "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
+    "biến động", "theo từng tháng"…), and a code-read period longer than one month.
+    """
+    if not _cumulative_wording(ticket.question):
+        return False
+    try:
+        target, _ = resolve_periods(ticket, False)
+    except (ValueError, OverflowError):
+        return False
+    if target is None:
+        return False
+    start, end = target
+    return start.day == end.day == 1 and (end.year - start.year) * 12 + end.month - start.month > 1
+
+
 def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
     question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
     normalized = ticket.model_copy(update={"question": question})
@@ -913,15 +1200,20 @@ def _partial_grain_period(
     "ngày 15/10"), which the report would label as the whole period; with grain week, for
     any period that does not start and end on a Monday (e.g. a whole month labelled by
     week); and, with any grain, for wording such as "nửa đầu tháng 10" or "7 ngày đầu
-    tháng 10" that the resolver widens to the whole month. A month-aligned range spanning
-    several periods ("tháng 9 đến tháng 10", "quý 3") is left to plan_builder, which
-    refuses it as before.
+    tháng 10" that the resolver widens to the whole month. With grain month, also for a
+    range over several months whose first or last month is partial ("từ 15/08 đến
+    31/10"). A month-aligned range spanning several months ("tháng 8 và tháng 9",
+    "quý 3") is left to plan_builder: summed for query_metric, refused otherwise.
     """
     periods = [period for period in (target, base) if period is not None]
     if any(_inside_one_period(*period, grain) and not is_full_grain_period(*period, grain) for period in periods):
         return True
     # Grain tuần: kỳ phải tròn tuần (đầu và cuối đều là thứ Hai), nếu không báo cáo gắn nhãn tuần sai ngày.
     if grain == "week" and any(start.weekday() != 0 or end.weekday() != 0 for start, end in periods):
+        return True
+    # Grain tháng: khoảng nhiều tháng cũng phải tròn tháng ở cả 2 đầu, nếu không plan_builder
+    # sẽ cộng dồn / gắn nhãn "08–10/2026" cho số liệu chỉ từ 15/08.
+    if grain == "month" and any(start.day != 1 or end.day != 1 for start, end in periods):
         return True
     # Cụm "N ngày đầu / nửa đầu tháng": LLM có thể trả grain tuần lẫn tháng → kiểm với mọi grain.
     return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
@@ -970,17 +1262,50 @@ def _validate_analysis(
             status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_AMBIGUOUS_TT_SUGGESTION, *others],
         )
 
+    if (
+        result.status == PlannerStatus.READY
+        and result.intent in {PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
+        and len(result.metrics) == 1
+        and asks_cumulative_range(ticket)
+    ):
+        # "Gộp tháng 8 và tháng 9… tổng" / "Q3… tổng cộng": một giá trị cộng dồn trên cả khoảng.
+        # LLM hay chọn compare_period (chỉ lấy tháng sau) hoặc trend → ra số sai; kỳ do code đọc lại ở dưới.
+        logger.info("planner_cumulative_range intent=%s->query_metric", result.intent.value)
+        previous = result.filters or AnalysisFilters()
+        result = result.model_copy(update={
+            "intent": PlannerIntent.QUERY_METRIC,
+            "filters": previous.model_copy(update={"compare_start": None, "compare_end": None}),
+            "trend_periods": None,
+        })
+    elif (
+        result.status == PlannerStatus.READY
+        and result.intent in {PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
+        and _cumulative_wording(ticket.question)
+        and _non_contiguous_periods(ticket)
+    ):
+        # "tổng tháng 8 và tháng 10 cộng lại": muốn tổng nhưng tháng rời. Không cộng lén tháng 9,
+        # cũng không trả bảng so sánh T10 vs T8 thay cho tổng → hỏi lại.
+        logger.info("planner_cumulative_non_contiguous intent=%s", result.intent.value)
+        return PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_NON_CONTIGUOUS_SUM_SUGGESTION],
+        )
+
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
-    excluded = normalize_channels(filters.exclude_channels)
+    # "tru gg": LLM chép "gg" từ câu → đổi về tên catalog ngay, vì exclude_channels chỉ nhận mã kênh catalog.
+    excluded = normalize_channels([catalog_channel(channel) for channel in filters.exclude_channels or []])
     if channels is None and excluded is None:
         # The LLM may drop an explicit channel clause ("không tính TikTok"); recover it
         # only when the question states it unambiguously, otherwise the scope check asks.
         if scope := read_channel_scope(ticket.question):
             channels = normalize_channels(sorted(scope[0]))
             excluded = normalize_channels(sorted(scope[1]))
+    # Kênh loại đã đổi về tên catalog ở trên → nhận cả khi câu chỉ nhắc alias ("tru gg" → "google").
+    mentioned = _mentioned_channels(ticket.question)
     for channel in [*(channels or []), *(excluded or [])]:
-        if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
+        if re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
+            continue
+        if channel not in (excluded or []) or canonical_channel(channel) not in mentioned:
             raise ValueError("unmentioned_channel")
     channel_issue = channel_filter_issue(channels, excluded)
     if channel_issue:

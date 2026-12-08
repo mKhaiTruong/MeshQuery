@@ -112,10 +112,12 @@ examples:
   output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-09-01","period_end":"2025-10-01","compare_start":"2025-10-01","compare_end":"2025-11-01","channels":null,"exclude_channels":["facebook"],"low_ratio":null},"suggestions":[]}'
 - id: SYN_10
   question: Campaign nào lệch ROAS giữa nền tảng và đối soát trong giai đoạn 20/05/2026 - 06/06/2026?
-  output: '{"status":"ready","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-05-20","period_end":"2026-06-07","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+  output: '{"status":"needs_clarification","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-05-20","period_end":"2026-06-07","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":["App đang tính theo tháng — bạn muốn xem cả tháng chứa khoảng ngày này không?"]}'
+  note: Khoảng ngày vắt qua 2 tháng nhưng không tròn tháng ở đầu và cuối; app tính theo tháng nên hỏi lại.
 - id: SYN_11
   question: So sánh chi phí quảng cáo từ 2026-04-10 đến 2026-05-05 với tháng 3/2026.
-  output: '{"status":"ready","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-10","period_end":"2026-05-06","compare_start":"2026-03-01","compare_end":"2026-04-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":[]}'
+  output: '{"status":"needs_clarification","intent":"compare_period","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-10","period_end":"2026-05-06","compare_start":"2026-03-01","compare_end":"2026-04-01","channels":null,"exclude_channels":null,"low_ratio":null},"suggestions":["App đang tính theo tháng — bạn muốn xem cả tháng chứa khoảng ngày này không?"]}'
+  note: Kỳ chính 10/04–05/05 không tròn tháng (kỳ đối chiếu tháng 3 thì tròn); app tính theo tháng nên hỏi lại.
 - id: SYN_12
   question: Chỉ TikTok. Từ 03/08/2026 đến 17/08/2026, liệt kê campaign có ROAS báo cáo tốt mà ROAS đối soát yếu.
   output: '{"status":"needs_clarification","intent":"UC03","metrics":["reported_roas","reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-08-03","period_end":"2026-08-18","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"suggestions":["App đang tính theo tháng — bạn muốn xem cả tháng chứa khoảng ngày này không?"]}'

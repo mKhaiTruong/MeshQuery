@@ -147,6 +147,76 @@ def test_uc03_flow_over_http(api, connector):
     assert (manager["plan"], manager["draft_report"]) == (None, None)
 
 
+# ----- query_metric cộng dồn nhiều tháng (#109) -----
+
+Q3_SPEND = {"2026-07": 100, "2026-08": 200, "2026-09": 300}
+
+
+class MonthlyConnector(FakeConnector):
+    """Connector giả trả 1 dòng Marketing đúng tháng của query (đọc `period_start` trong params)."""
+
+    def run_query(self, domain, sql, params=None, max_rows=None):
+        self.calls.append((domain, dict(params or {})))
+        period = str(params["period_start"])[:7]
+        row = {
+            "period": period, "campaign_id": "fb_1", "campaign_name": "FB", "channel": "facebook",
+            "ad_spend": Q3_SPEND[period], "attributed_revenue": 0,
+        }
+        return QueryResult(domain, list(row), [row], 1, 3.0)
+
+
+def _query_metric_llm(analysis, quote):
+    """LLM giả: lượt Planner trả `analysis`, lượt verifier (message có `planner_metric`) trả verdict match."""
+    verdict = {"verdict": "match", "metric": analysis["metrics"][0], "quote": quote}
+
+    def reply(messages):
+        payload = verdict if "planner_metric" in messages[-1].content else analysis
+        return AIMessage(content=json.dumps(payload))
+
+    return RunnableLambda(reply)
+
+
+def test_quarter_query_metric_flow_over_http(api):
+    """Kiểm tra Q3/2026 qua HTTP: Gate 1 summary "Q3/2026 (cộng dồn 3 tháng)" → duyệt → Gate 2 nhãn khoảng + số khớp evidence."""
+    from src.models.schemas import DomainResult, QueryPlan
+    from src.services.metric_evidence import build_metric_evidence
+    from src.services.metric_report import render_metric_summary
+
+    analysis = {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"]}
+    app.dependency_overrides[routes.get_planner_llm] = lambda: _query_metric_llm(analysis, "chi phí quảng cáo")
+    connector = MonthlyConnector()
+    app.dependency_overrides[routes.get_connector] = lambda: connector
+    ticket_id = _create(api, {"question": "Tổng chi phí quảng cáo Q3/2026"})
+
+    plan_body = api.get(_url(ticket_id, "/plan"), headers=ANALYST)
+    assert plan_body.status_code == 200, plan_body.json()
+    plan_json = plan_body.json()
+    assert "Q3/2026 (cộng dồn 3 tháng)" in plan_json["summary"]
+    assert plan_json["operations"][-1]["args"]["period"] == "Q3/2026"
+    assert [query["period"] for query in plan_json["queries"]] == ["2026-07", "2026-08", "2026-09"]
+
+    gate1 = _approve_gate1(api, ticket_id)
+    assert gate1["ticket"]["status"] == "awaiting_report_review"
+    assert sorted(str(params["period_start"])[:7] for _, params in connector.calls) == list(Q3_SPEND)
+    draft = gate1["draft_report"]
+    summary = draft["summary_text"]
+    assert "Q3/2026" in summary and "600 VND" in summary  # 100 + 200 + 300
+    assert "2026-07" not in summary  # nhãn cả khoảng, không phải tháng đầu
+    assert draft["evidence"]["checks"]["number"] == "pass"
+    plan = QueryPlan.model_validate(plan_json)
+    results = [DomainResult.model_validate(result) for result in draft["evidence"]["domain_results"]]
+    assert summary == render_metric_summary(build_metric_evidence(plan, results))
+
+    # edited_summary = lời render → Gate 2 chạy grounding (validate_metric_summary) và phải pass để publish.
+    gate2 = api.post(
+        _url(ticket_id, "/report/decision"), json=APPROVE | {"edited_summary": summary}, headers=ANALYST
+    )
+    assert gate2.status_code == 200, gate2.json()
+    assert gate2.json()["ticket"]["status"] == "published"
+    report = api.get(_url(ticket_id), headers=MANAGER).json()["published_report"]
+    assert report["summary_text"] == summary
+
+
 def test_excluded_channel_reaches_connector_only_after_gate1(api, connector):
     analysis = {
         "status": "ready",
