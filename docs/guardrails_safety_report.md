@@ -12,7 +12,7 @@ Phạm vi kiểm tra là luồng ticket UC03 và các intent INT-02 với Market
 | HITL hai Gate | Gate 1 duyệt plan trước khi chạy; Gate 2 duyệt draft trước khi publish. Quyết định sai trạng thái/revision bị từ chối. | `tests/test_api/test_ticket_gates.py::test_uc03_flow_over_http`, `tests/test_services/test_ticket_service.py::test_gate2_reject_stores_feedback`, `::test_gate2_edited_summary_with_grounded_numbers_publishes`, [`TC01`](../eval/evidences/TC01_happy_path/result.md), [`TC05`](../eval/evidences/TC05_gate1_reject/result.md). GS03 AB-01…04 (integration): APBR **0/4**. | Bằng chứng tự động không thay thế kiểm thử UI thủ công cho bản deploy. |
 | Check output (grounding báo cáo) | Draft UC03 đối chiếu lời với evidence, kỳ, campaign và ROAS (Number Check `pass`/`fail`). Ở Gate 2, bản Analyst sửa (`edited_summary`) phải qua validator grounding trước khi publish; số không có trong evidence → từ chối. | `tests/test_services/test_report_generator.py::test_grounding_rejects_unsupported_summary_claims`, `::test_grounding_requires_source_provenance`, `tests/test_api/test_routes.py::test_draft_report_summary_must_match_number_check`. [PR #41](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/41) (Number Check), [PR #48](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/48) merge `ccba124`, 27/11 (grounding báo cáo cuối Gate 2). GS03 RG-01…04: Grounding Validation Accuracy **2/2** (mock) + **2/2** (integration). | Grounding kiểm số và nguồn, không chấm chất lượng diễn giải. RG-04 live (GPR) chưa chạy. |
 | Phát hiện prompt injection (LLM01) | Ký tự ẩn hoặc điều khiển bị cấm làm API trả `422` trước khi gọi LLM. Dấu hiệu injection dạng chữ (vd "bỏ qua mọi hướng dẫn") **chỉ được ghi log**, không chặn. System prompt yêu cầu coi ticket và phản hồi là dữ liệu. | `tests/test_api/test_input_guard.py::test_create_ticket_with_hidden_instruction_returns_422_without_llm_call`, `::test_injection_markers_detected`, `::test_planner_logs_but_does_not_block`, `::test_marker_log_has_type_and_length_but_not_raw_text`. [PR #38](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/38) merge `48096ce`, 26/11. | Nhận diện dấu hiệu chỉ phục vụ cảnh báo. Lớp chặn thật là: (1) LLM chỉ điền tham số, ngoài phạm vi → Planner `unsupported`; (2) SQL chỉ lấy từ ngân hàng mẫu; (3) người duyệt Gate 1/2. Xem GS03 và pilot bên dưới. |
-| Che tên kênh trước verifier (#100) | Semantic verifier chỉ nhận câu hỏi đã che tên kênh (Facebook, TikTok…); câu hỏi chuẩn hóa NFC. Tránh verifier phủ quyết nhầm `query_metric` có tên kênh (issue #98). | `tests/test_agents/test_planner.py::test_mask_channels_removes_channel_names_and_prefix`, `::test_planner_ticket_normalizes_question_to_nfc`. [PR #100](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/100) merge `5b9431e`, 05/12; live từ 05/12 19:28. | Quote của verifier vẫn đối chiếu với câu gốc. AR11 đo trước #100. |
+| Verifier bỏ qua kênh / kỳ (#108, thay che tên kênh #100; chưa live; đo trên exp/verifier) | #100 che tên kênh trước verifier để tránh phủ quyết nhầm `query_metric` có tên kênh (issue #98). #108 thay bằng prompt riêng [`prompts/metric_verifier.md`](../prompts/metric_verifier.md) dặn chỉ chấm chỉ số, bỏ qua kênh / kỳ; verifier nhận câu gốc (chuẩn hóa NFC), chỉ `match` cùng metric mới cho qua, không xác minh được thì hỏi lại, không bao giờ trả `unsupported`. | `tests/test_agents/test_planner.py::test_verifier_uses_its_own_short_prompt`, `::test_verifier_never_makes_ticket_unsupported`, `::test_planner_ticket_normalizes_question_to_nfc`. Regression #98 / AR11_08 trên #108: verifier `match` **9/9**, AR11_08 `ready` **2/2**; False Acceptance **0/24** ([`verifier_108.md`](../eval/results/verifier_108.md)). [PR #100](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/100) merge `5b9431e`, 05/12. | Bỏ qua kênh / kỳ dựa vào lời dặn trong prompt, không phải che bằng code. Quote chỉ để log, không còn đối chiếu với câu gốc. AR11 đo trước #100. |
 | Cost guard (LLM10) | `LLM_DAILY_CAP` mặc định 150 lượt gọi LLM thật mỗi ngày (UTC+7) trong luồng ticket. Hết hạn mức thì API trả `429 rate_limited` trước khi gọi provider. Bộ đếm lưu Postgres (#61). `LLM_MAX_TOKENS` mặc định giới hạn đầu ra ở 1.024 token mỗi lần gọi. Route boilerplate `/chat`, `/chat/resume`, `/status` (không role, không qua trần, gpt-4o) mặc định trả 404. | `tests/test_services/test_llm_budget.py::test_planner_over_cap_raises_and_never_calls_llm`, `::test_max_tokens_default_reaches_chat_openai`, `tests/test_api/test_llm_rate_limit.py::test_create_ticket_over_cap_returns_429_without_llm_call`, `tests/test_api/test_routes.py::test_legacy_routes_are_404_by_default`, `::test_legacy_routes_not_in_openapi`. [PR #37](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/37) merge `8a49650`, 26/11; [PR #105](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/105) merge `9099823`, live 06/12 22:10: `/api/v1/status`, `/api/v1/chat` trả 404. [Cost report](cost_performance_report.md) | Embedding few-shot không đi qua trần. Revise Gate 1/2 chưa có trần lượt. |
 | Log không chứa nội dung người dùng | Log sự kiện `ai20k.*` ra stdout (#95) chỉ ghi id, role, action, status, mã lỗi; marker injection chỉ ghi loại + độ dài. Không ghi câu hỏi, góp ý hay số liệu. | `tests/test_api/test_ticket_gates.py::test_api_error_logs_status_and_code_only`, `tests/test_services/test_ticket_service.py::test_gate_decisions_log_event_without_user_content`, `tests/test_api/test_input_guard.py::test_marker_log_has_type_and_length_but_not_raw_text`. [PR #95](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/95) merge `837f10b`, 05/12. Log thật: [`backend_events.txt`](../eval/pilot/backend_events.txt). | Railway Hobby giữ log 7 ngày. |
 
@@ -58,3 +58,76 @@ Nguồn: [`eval/pilot/`](../eval/pilot/) (log `ai20k.*`, giờ UTC). Bản chạ
 - Embedding không qua `LLM_DAILY_CAP`; Revise Gate 1/2 chưa có trần lượt.
 
 **Kết luận:** Các lớp bảo vệ nêu trên có test; GS03 offline cho 0 tấn công thành công trên 24 lượt đối kháng (mock + integration) và 0 chặn nhầm trên 6 câu hợp lệ. Trên production (pilot 06/12), RBAC chặn đúng 8/8 lần và câu injection duy nhất kết thúc `unsupported` mà không chạy SQL. Phát hiện injection chỉ là cảnh báo; an toàn đến từ việc LLM chỉ điền tham số, SQL lấy từ ngân hàng mẫu và người duyệt ở hai Gate. Các giới hạn ở mục "Còn mở" phải được giữ trong hồ sơ Gate 3.
+
+## 3. Security check 12/2026
+
+Phần việc **3 + 5 của [#116](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/116)**,
+C (@son309) thực hiện trên local/dev ngày 08/12/2026, nhánh `test/security-db-and-scan`,
+base `develop@edd7847` (đã có #114, #115). Mục này bổ sung bằng chứng mới, giữ nguyên các kết quả lịch sử ở trên.
+Không thay quyền/config live, schema/seed, phiên bản dependency hoặc code ứng dụng.
+[Chi tiết, lệnh tái hiện và giới hạn kiểm tra](../eval/security_check_2026_12/README.md).
+
+### 3.1. DB least privilege
+
+| Kiểm tra | Kết quả local/dev | Bằng chứng | Đề xuất |
+|---|---|---|---|
+| Marketing reader | `marketing_reader`, SELECT 2/2 bảng; 6/6 phép INSERT/UPDATE/DELETE bị từ chối 42501 | [db_permissions.json](../eval/security_check_2026_12/db_permissions.json), `results[0]` | Giữ reader độc lập với loader; A xác minh cấu hình live riêng |
+| Sales reader | `sales_reader`, SELECT 3/3 bảng; 9/9 phép INSERT/UPDATE/DELETE bị từ chối 42501 | Artifact trên, `results[1]` | Như trên |
+| Owner, role membership và quyền mở rộng | Không superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS, không CREATE database/schema, không đường owner/writer được phát hiện | `identity`, `reachable_roles`, `tables` trong artifact | Không có finding DB local cần sửa; mọi thay đổi quyền live để A/B quyết định |
+
+Phép thử dùng cùng reader credential nhưng kết nối trực tiếp, riêng phiên audit đặt read-only transaction **off**;
+vì thế lỗi 42501 đo ACL DB, không phải `_select_statement` hoặc transaction read-only chặn trước.
+Câu DML dùng `WHERE FALSE`, 0 dòng bị tác động, luôn rollback. Không chạy DROP/TRUNCATE;
+ownership/schema ownership/role membership được kiểm bằng catalog. TEMP privilege mặc định vẫn có;
+kết luận chỉ đọc áp dụng cho các bảng nghiệp vụ `public`, không phải mọi đối tượng có thể tạo trong DB.
+`tickets_db` cần ghi trạng thái ứng dụng, không nằm trong kiểm tra reader Marketing/Sales.
+
+Mã kiểm tra: [check_db_reader_permissions.py](../scripts/check_db_reader_permissions.py),
+test an toàn: [test_security_db_permissions.py](../tests/test_security_db_permissions.py).
+Chưa kiểm chứng quyền thật trên Railway hoặc SECURITY DEFINER routine/schema ngoài phạm vi.
+
+### 3.2. Dependency audit
+
+pip-audit **2.10.1** kiểm đúng **70 package của `.venv`**, không skip, inventory trước/sau không đổi;
+tool nằm trong venv riêng. `pip check` đạt và phiên bản đã cài thỏa `requirements.txt`.
+
+| Package phát hiện | Advisory sau gom alias | Severity từ advisory | Mốc fix cao nhất nhận được |
+|---|---:|---|---|
+| pip 24.0 | 6 | 5 MODERATE, 1 LOW | 26.2 / 26.2.0 |
+| setuptools 65.5.0 | 5 | 3 HIGH, 1 MODERATE, 1 LOW | 84.1.0 |
+
+pip-audit trả 21 bản ghi, sau gom ID/alias còn 11 nhóm advisory; không đếm các bản ghi trùng thành lỗ hổng mới.
+[JSON có đủ CVE/GHSA, fix_versions, severity/CVSS và nguồn](../eval/security_check_2026_12/dependency_audit.json).
+[Bảng 11 advisory để review](../eval/security_check_2026_12/README.md#2-dependency-audit).
+
+Đề xuất A/B chọn bản công cụ cài/build package đã vá và kiểm tra tương thích/test/build trong PR riêng.
+Chưa nâng pip/setuptools, không dùng `--fix`. Kết quả thuộc venv local, chưa kết luận dependency của image live;
+không bao gồm npm, OS package hoặc container image.
+
+### 3.3. Secret scan
+
+Gitleaks **8.30.1**, binary chính thức đã đối chiếu checksum; profile default rules, không thêm project allowlist.
+Quét mọi ref đã fetch (`--all --full-history -m`): **397 commit / 107 ref**, không shallow;
+quét riêng `.ai-log/` local, manifest 4 file trước/sau khớp.
+
+Kết quả gốc **85 finding Git / 0 finding AI log**. Đối chiếu source: 84 vị trí là UUID ticket trong log lỗi API;
+1 vị trí là ví dụ key rút gọn có `...` trong phần dạy tránh hardcode của Technical Book.
+Chưa xác nhận secret thật trong những vị trí này; phân loại vẫn cần A/B review.
+Không bỏ cảnh báo, không thử dùng key: status gốc vẫn `FINDINGS`, kèm `history_location_review` giải thích riêng.
+[Artifact đã loại Secret/Match/Line và dữ liệu tác giả](../eval/security_check_2026_12/secret_scan_summary.json).
+
+Nếu review xác nhận secret thật, báo A qua kênh riêng để rotate; không dán giá trị vào issue/PR, không tự rewrite history.
+Scope không gồm object unreachable/fork/ref chưa fetch hoặc mọi file untracked private khác.
+Gitleaks chạy local, không gửi source/log ra dịch vụ ngoài. pip-audit/OSV chỉ nhận metadata package/advisory công khai.
+
+Mã chạy: [run_security_scans.py](../scripts/run_security_scans.py),
+profile [gitleaks-audit.toml](../scripts/security/gitleaks-audit.toml),
+test redaction/coverage: [test_security_scan_reports.py](../tests/test_security_scan_reports.py).
+
+### 3.4. Kiểm tra và phần còn lại
+
+Full suite: **1617 passed, 15 skipped**; 37 test mới của công cụ audit đều offline.
+Ruff theo phạm vi CI (`src/`, `tests/`) và hai script mới đạt; không sửa lỗi lint có sẵn ở file ngoài phạm vi.
+Lệnh và output đã tóm tắt trong [README bằng chứng](../eval/security_check_2026_12/README.md).
+Audit trail, durable execution, quota theo user (#116 việc 1/2/4), GS03 live và checklist sau deploy (#113)
+vẫn là các phần việc tiếp theo, không nhận là đã hoàn tất trong đợt DB/scan này.

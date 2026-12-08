@@ -1,11 +1,12 @@
 """B03: turn a B02 analysis into a validated, parameterized plan."""
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from typing import Protocol
 
-from src.agents.capability_parameters import trend_windows
+from src.agents.capability_parameters import is_full_grain_period, trend_windows
 from src.agents.capability_proposal import CapabilityProposal, ProposalWindow
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.planner import PlannerAnalysis, channel_filter_issue
@@ -64,12 +65,56 @@ class _SelectedQuery:
     bindings: dict[str, BindValue]
 
 
+_BUCKET_LABEL = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2]|W[0-9]{2})")
+_MAX_CUMULATIVE_MONTHS = 12  # cùng trần với trend_analysis (max_periods=12)
+
+
+def _month_windows(start: date, end: date) -> list[tuple[date, date]]:
+    """Split whole months [start, end) into one window per month; empty when not on month bounds."""
+    if start.day != 1 or end.day != 1 or start >= end:
+        return []
+    windows = []
+    while start < end:
+        following = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+        windows.append((start, following))
+        start = following
+    return windows
+
+
 def _period_label(start: date, end: date, grain: str) -> str | None:
-    last = end - timedelta(days=1)
-    if grain == "week":
-        year, week, _ = start.isocalendar()
-        return f"{year:04d}-W{week:02d}" if last.isocalendar()[:2] == (year, week) else None
-    return f"{start.year:04d}-{start.month:02d}" if (start.year, start.month) == (last.year, last.month) else None
+    """Return the label of one whole grain period, or of a span of whole months.
+
+    Safety net behind the Planner's period check: a range that is not whole periods
+    ("01/10 → 16/10", a single day, "15/08 → 01/11") gets None, so it is never
+    reported as the full month or as a month span.
+
+    Args:
+        start: First day of the period, inclusive.
+        end: Day after the last day, exclusive.
+        grain: "month" or "week".
+
+    Returns:
+        "2026-10" / "2026-W03" for exactly one month / ISO week (the query period
+        format); with grain month, "Q3/2026" for an exact quarter and "08–09/2026" or
+        "11/2026–01/2027" for other spans of whole months (query_metric cộng dồn);
+        None otherwise.
+    """
+    if is_full_grain_period(start, end, grain):
+        if grain == "week":
+            year, week, _ = start.isocalendar()
+            return f"{year:04d}-W{week:02d}"
+        return f"{start.year:04d}-{start.month:02d}"
+    if grain != "month":
+        return None
+    months = _month_windows(start, end)
+    if len(months) < 2:
+        return None
+    last = months[-1][0]
+    if len(months) == 3 and start.year == last.year and start.month % 3 == 1:
+        return f"Q{start.month // 3 + 1}/{start.year:04d}"
+    if start.year == last.year:
+        return f"{start.month:02d}–{last.month:02d}/{start.year:04d}"
+    return f"{start.month:02d}/{start.year:04d}–{last.month:02d}/{last.year:04d}"
 
 
 def _operations(metrics: list[str], domains: list[Domain]) -> list[Operation]:
@@ -93,7 +138,7 @@ def _unsupported(message: str, *, write: bool = False) -> PlanBuildResult:
 
 def _refused_analysis(analysis: PlannerAnalysis) -> PlanBuildResult:
     if analysis.status == PlannerStatus.UNSUPPORTED:
-        return _unsupported("Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
+        return _unsupported(analysis.unsupported_message or "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.")
     return PlanBuildResult(
         status=analysis.status,
         error=Error(
@@ -175,6 +220,16 @@ def build_query_plan(
         return _unsupported("SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.")
 
     windows = [(params.period_start, params.period_end)]
+    # query_metric trên nhiều tháng ("gộp T8 + T9", "Q3/2026"): mỗi tháng 1 query (SQL template group theo tháng),
+    # evidence cộng dồn theo campaign; span_label là nhãn cả khoảng cho summary / báo cáo.
+    span_label = None
+    if analysis.intent == PlannerIntent.QUERY_METRIC and params.grain == "month":
+        label = _period_label(params.period_start, params.period_end, params.grain)
+        if label is not None and not _BUCKET_LABEL.fullmatch(label):
+            months = _month_windows(params.period_start, params.period_end)
+            if len(months) > _MAX_CUMULATIVE_MONTHS:
+                return _unsupported(f"Khoảng cộng dồn tối đa {_MAX_CUMULATIVE_MONTHS} tháng.")
+            span_label, windows = label, months
     if params.compare_start is not None and params.compare_end is not None:
         windows.append((params.compare_start, params.compare_end))
     if capability.max_periods is not None:
@@ -187,7 +242,7 @@ def build_query_plan(
     periods: list[str] = []
     for start, end in windows:
         label = _period_label(start, end, params.grain)
-        if label is None or label in periods:
+        if label is None or not _BUCKET_LABEL.fullmatch(label) or label in periods:
             return _unsupported("Mỗi khoảng ngày phải nằm trong một kỳ riêng theo grain đã chọn.")
         periods.append(label)
 
@@ -228,6 +283,9 @@ def build_query_plan(
         operation_args = {"base": periods[1], "target": periods[0], "metrics": metrics}
     elif analysis.intent == PlannerIntent.QUERY_METRIC:
         operation_args = {"metric": metrics[0], "scope": analysis.metric_scope or "campaign"}
+        if span_label is not None:
+            # Nhãn cả khoảng; evidence cộng dồn các query tháng trong periods (ROAS = Σ tử / Σ mẫu).
+            operation_args["period"] = span_label
     elif analysis.intent == PlannerIntent.RANK_METRIC:
         operation_args = {"metric": metrics[0], "limit": analysis.ranking.limit, "direction": analysis.ranking.direction}
     elif analysis.intent == PlannerIntent.TREND_ANALYSIS:
@@ -290,7 +348,8 @@ def build_query_plan(
     description = capability.summary_label
     if not capability.allows_low_ratio:
         description += f" {metrics[0]}"
-    summary = f"{description} theo chiến dịch, kỳ {' và '.join(periods)}."
+    period_text = f"{span_label} (cộng dồn {len(periods)} tháng)" if span_label else " và ".join(periods)
+    summary = f"{description} theo chiến dịch, kỳ {period_text}."
     plan = QueryPlan(
         status=status,
         revision=revision,

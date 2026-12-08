@@ -410,23 +410,33 @@ def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: f
     if any(result.status == "source_error" for result in domain_results):
         raise MetricEvidenceError("source_error")
 
+    # query_metric cộng dồn ("Q3/2026"): args["period"] là nhãn cả khoảng, mỗi domain có 1 query / tháng.
+    # Cộng từng cột theo campaign qua các tháng → ROAS của _Loaded = Σ doanh thu / Σ spend trên cả khoảng.
+    span = operation.args.get("period") if operation.op == OperationType.QUERY_METRIC else None
     inputs = METRIC_REGISTRY[metric].inputs or (metric,)
     values: dict[Domain, dict[str, dict[str, Decimal]]] = {}
     labels: dict[str, tuple[str | None, str | None]] = {}
+    seen_periods: set[tuple[Domain, str]] = set()
     for query in plan.queries:
         result = results[query.query_id]
-        if result.domain != query.domain or query.domain in values:
+        key = (query.domain, query.period)
+        if result.domain != query.domain or key in seen_periods or (span is None and query.domain in values):
             raise MetricEvidenceError("domain_results_mismatch")
+        seen_periods.add(key)
         columns = [name for name in inputs if query.domain in METRIC_REGISTRY[name].domains]
-        values[query.domain] = dict(_read_rows(result, columns, query.period))
+        totals = values.setdefault(query.domain, {})
+        for campaign_id, row in _read_rows(result, columns, query.period):
+            summed = totals.setdefault(campaign_id, dict.fromkeys(columns, Decimal(0)))
+            for name, value in row.items():
+                summed[name] += value
         if query.domain == Domain.MARKETING:
-            labels = _labels(result)
+            labels.update(_labels(result))
 
     base = Domain.MARKETING if Domain.MARKETING in values else Domain.SALES
     return _Loaded(
         metric=metric,
         scope=scope,
-        period=plan.queries[0].period,
+        period=span or plan.queries[0].period,
         query_ids=query_ids,
         inputs=inputs,
         values=values,

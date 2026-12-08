@@ -1,0 +1,671 @@
+{
+  "schema_version": "1.0.0",
+  "issue": 116,
+  "run": {
+    "started_at": "2026-12-08T08:34:06.726321+00:00",
+    "commit_sha": "edd7847b5c6ad5be4563a5fbec6b21a92654e370",
+    "script_sha256": "cbeadb2144fa6b2d44d48809f1cdef6140db6bb7f3952019a5b9a028cd5eec81",
+    "requirements_sha256": "292631fa4eeddda1a6d9a436cbc03f573535ce40005d42cc0f3de5d8296f4bc2",
+    "tool": "pip-audit 2.10.1",
+    "service": "pypi",
+    "target": ".venv/Lib/site-packages",
+    "fix_applied": false
+  },
+  "status": "FINDINGS",
+  "coverage_complete": true,
+  "environment_unchanged": true,
+  "installed_package_count": 70,
+  "reported_package_count": 70,
+  "skipped_package_count": 0,
+  "raw_advisory_records": 21,
+  "unique_package_advisories": 11,
+  "inventory_sha256": "e3f8da31dc887b77c18cb0ceefa0c9d24430a42f54dd4ef81237ace203c60c37",
+  "dependencies": [
+    {
+      "name": "annotated-doc",
+      "version": "0.0.6",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "anthropic",
+      "version": "2.9.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "certifi",
+      "version": "2026.10.23",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "distro",
+      "version": "1.9.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "docstring-parser",
+      "version": "0.18.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "duckdb",
+      "version": "2.0.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "fastapi",
+      "version": "0.163.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "httpcore2",
+      "version": "2.16.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "httptools",
+      "version": "0.9.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "httpx2",
+      "version": "2.16.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "jiter",
+      "version": "0.19.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "jsonpatch",
+      "version": "1.47",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "jsonpointer",
+      "version": "3.12",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langchain",
+      "version": "1.5.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langchain-anthropic",
+      "version": "1.7.10",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langchain-core",
+      "version": "1.8.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langchain-openai",
+      "version": "1.8.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langchain-protocol",
+      "version": "0.0.21",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langgraph",
+      "version": "1.2.22",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langgraph-checkpoint",
+      "version": "4.3.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langgraph-prebuilt",
+      "version": "1.1.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langgraph-sdk",
+      "version": "0.4.14",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "langsmith",
+      "version": "0.14.17",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "openai",
+      "version": "3.52.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "opentelemetry-api",
+      "version": "1.45.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "orjson",
+      "version": "3.13.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "ormsgpack",
+      "version": "1.13.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pip",
+      "version": "24.0",
+      "status": "FINDINGS",
+      "vulnerabilities": [
+        {
+          "id": "CVE-2025-8869",
+          "aliases": [
+            "CVE-2025-8869",
+            "GHSA-4xh5-x5gv-qwph",
+            "PYSEC-2026-1795"
+          ],
+          "fix_versions": [
+            "25.3"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-4xh5-x5gv-qwph",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-13346",
+          "aliases": [
+            "CVE-2026-13346",
+            "GHSA-qwm4-qh6w-59xr",
+            "PYSEC-2026-3721"
+          ],
+          "fix_versions": [
+            "26.2",
+            "26.2.0"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-qwm4-qh6w-59xr",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:H/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-1703",
+          "aliases": [
+            "CVE-2026-1703",
+            "GHSA-6vgw-5pg2-w6jp",
+            "PYSEC-2026-1796"
+          ],
+          "fix_versions": [
+            "26.0"
+          ],
+          "severity": "LOW",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-6vgw-5pg2-w6jp",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-3219",
+          "aliases": [
+            "CVE-2026-3219",
+            "GHSA-58qw-9mgm-455v",
+            "PYSEC-2026-2875"
+          ],
+          "fix_versions": [
+            "26.1"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-58qw-9mgm-455v",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-6357",
+          "aliases": [
+            "CVE-2026-6357",
+            "GHSA-jp4c-xjxw-mgf9",
+            "PYSEC-2026-2876"
+          ],
+          "fix_versions": [
+            "26.1"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-jp4c-xjxw-mgf9",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:H/UI:A/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-8643",
+          "aliases": [
+            "CVE-2026-8643",
+            "GHSA-wf93-45jw-7689",
+            "PYSEC-2026-196"
+          ],
+          "fix_versions": [
+            "26.1.2"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-wf93-45jw-7689",
+          "cvss": [
+            {
+              "type": "CVSS_V3",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:H/I:H/A:H"
+            },
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:A/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "psycopg2-binary",
+      "version": "2.9.13",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.3",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.50.4",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.16.3",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pymysql",
+      "version": "1.2.4",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pytest-asyncio",
+      "version": "1.5.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "regex",
+      "version": "2026.11.15",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "requests-toolbelt",
+      "version": "1.0.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.5",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "setuptools",
+      "version": "65.5.0",
+      "status": "FINDINGS",
+      "vulnerabilities": [
+        {
+          "id": "CVE-2022-40897",
+          "aliases": [
+            "BIT-setuptools-2022-40897",
+            "CVE-2022-40897",
+            "GHSA-r9hx-vwmv-q579",
+            "PYSEC-2022-43012"
+          ],
+          "fix_versions": [
+            "65.5.1"
+          ],
+          "severity": "HIGH",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-r9hx-vwmv-q579",
+          "cvss": [
+            {
+              "type": "CVSS_V3",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+            },
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:L/SI:L/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2024-6345",
+          "aliases": [
+            "BIT-setuptools-2024-6345",
+            "CVE-2024-6345",
+            "GHSA-cx63-2mw6-8hw5",
+            "PYSEC-2026-1918"
+          ],
+          "fix_versions": [
+            "70.0.0"
+          ],
+          "severity": "HIGH",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-cx63-2mw6-8hw5",
+          "cvss": [
+            {
+              "type": "CVSS_V3",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H"
+            },
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:A/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2025-47273",
+          "aliases": [
+            "BIT-setuptools-2025-47273",
+            "CVE-2025-47273",
+            "GHSA-5rjg-fvgr-3xxf",
+            "PYSEC-2025-49"
+          ],
+          "fix_versions": [
+            "78.1.1"
+          ],
+          "severity": "HIGH",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-5rjg-fvgr-3xxf",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N/E:P"
+            }
+          ]
+        },
+        {
+          "id": "CVE-2026-59890",
+          "aliases": [
+            "BIT-setuptools-2026-59890",
+            "CVE-2026-59890",
+            "GHSA-h35f-9h28-mq5c",
+            "PYSEC-2026-3447"
+          ],
+          "fix_versions": [
+            "83.0.0"
+          ],
+          "severity": "MODERATE",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-h35f-9h28-mq5c",
+          "cvss": [
+            {
+              "type": "CVSS_V3",
+              "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:N"
+            }
+          ]
+        },
+        {
+          "id": "GHSA-xmj3-9gf7-h52w",
+          "aliases": [
+            "GHSA-xmj3-9gf7-h52w"
+          ],
+          "fix_versions": [
+            "84.1.0"
+          ],
+          "severity": "LOW",
+          "severity_source": "https://osv.dev/vulnerability/GHSA-xmj3-9gf7-h52w",
+          "cvss": [
+            {
+              "type": "CVSS_V4",
+              "vector": "CVSS:4.0/AV:L/AC:H/AT:P/PR:L/UI:A/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sniffio",
+      "version": "1.3.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "sqlalchemy",
+      "version": "2.1.9",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "tenacity",
+      "version": "9.2.1",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "tiktoken",
+      "version": "0.14.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "truststore",
+      "version": "0.10.5",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "urllib3",
+      "version": "2.8.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "uuid-utils",
+      "version": "0.19.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.54.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "watchfiles",
+      "version": "1.3.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "websockets",
+      "version": "17.4",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "xxhash",
+      "version": "4.1.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    },
+    {
+      "name": "zstandard",
+      "version": "0.25.0",
+      "status": "PASS",
+      "vulnerabilities": []
+    }
+  ]
+}

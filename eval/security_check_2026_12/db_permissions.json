@@ -1,0 +1,249 @@
+{
+  "schema_version": "1.0.0",
+  "issue": 116,
+  "run": {
+    "started_at": "2026-12-08T08:34:04.892306+00:00",
+    "commit_sha": "edd7847b5c6ad5be4563a5fbec6b21a92654e370",
+    "script_sha256": "36f6f47262f9c25e457d5a443b148ed738e74de884d3ec4bbfbac6e7af05ddb8",
+    "scope": "local/dev only; no live permission changes"
+  },
+  "results": [
+    {
+      "domain": "marketing",
+      "endpoint": "127.0.0.1:5433",
+      "configured_user": "marketing_reader",
+      "scope": "public base/partitioned tables; local/dev only",
+      "status": "PASS",
+      "identity": {
+        "current_user": "marketing_reader",
+        "session_user": "marketing_reader",
+        "database": "marketing",
+        "server_version": "16.16 (Debian 16.16-1.pgdg13+1)",
+        "transaction_read_only": "off",
+        "database_create": false,
+        "database_temp": true,
+        "schema_create": false,
+        "schema_usage": true,
+        "can_assume_database_owner": false,
+        "can_assume_schema_owner": false
+      },
+      "reachable_roles": [
+        {
+          "rolname": "marketing_reader",
+          "rolsuper": false,
+          "rolcreatedb": false,
+          "rolcreaterole": false,
+          "rolreplication": false,
+          "rolbypassrls": false,
+          "database_create": false,
+          "schema_create": false
+        }
+      ],
+      "tables": [
+        {
+          "table_name": "ad_spend",
+          "owner": "marketing_loader",
+          "can_assume_owner": false,
+          "select": true,
+          "insert": false,
+          "update": false,
+          "delete": false,
+          "truncate": false,
+          "references": false,
+          "trigger": false,
+          "assumable_write_roles": [],
+          "first_column": "spend_id",
+          "select_probe": "PASS",
+          "write_probes": [
+            {
+              "operation": "INSERT",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "UPDATE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "DELETE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            }
+          ]
+        },
+        {
+          "table_name": "campaigns",
+          "owner": "marketing_loader",
+          "can_assume_owner": false,
+          "select": true,
+          "insert": false,
+          "update": false,
+          "delete": false,
+          "truncate": false,
+          "references": false,
+          "trigger": false,
+          "assumable_write_roles": [],
+          "first_column": "campaign_id",
+          "select_probe": "PASS",
+          "write_probes": [
+            {
+              "operation": "INSERT",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "UPDATE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "DELETE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            }
+          ]
+        }
+      ],
+      "findings": [],
+      "write_probe_requested": true,
+      "drop_check": "Ownership/schema ownership/role escalation inspected; DROP was not executed.",
+      "rollback": "always; connection closed without commit"
+    },
+    {
+      "domain": "sales",
+      "endpoint": "127.0.0.1:5434",
+      "configured_user": "sales_reader",
+      "scope": "public base/partitioned tables; local/dev only",
+      "status": "PASS",
+      "identity": {
+        "current_user": "sales_reader",
+        "session_user": "sales_reader",
+        "database": "sales",
+        "server_version": "16.16 (Debian 16.16-1.pgdg13+1)",
+        "transaction_read_only": "off",
+        "database_create": false,
+        "database_temp": true,
+        "schema_create": false,
+        "schema_usage": true,
+        "can_assume_database_owner": false,
+        "can_assume_schema_owner": false
+      },
+      "reachable_roles": [
+        {
+          "rolname": "sales_reader",
+          "rolsuper": false,
+          "rolcreatedb": false,
+          "rolcreaterole": false,
+          "rolreplication": false,
+          "rolbypassrls": false,
+          "database_create": false,
+          "schema_create": false
+        }
+      ],
+      "tables": [
+        {
+          "table_name": "order_attribution",
+          "owner": "sales_loader",
+          "can_assume_owner": false,
+          "select": true,
+          "insert": false,
+          "update": false,
+          "delete": false,
+          "truncate": false,
+          "references": false,
+          "trigger": false,
+          "assumable_write_roles": [],
+          "first_column": "order_id",
+          "select_probe": "PASS",
+          "write_probes": [
+            {
+              "operation": "INSERT",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "UPDATE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "DELETE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            }
+          ]
+        },
+        {
+          "table_name": "orders",
+          "owner": "sales_loader",
+          "can_assume_owner": false,
+          "select": true,
+          "insert": false,
+          "update": false,
+          "delete": false,
+          "truncate": false,
+          "references": false,
+          "trigger": false,
+          "assumable_write_roles": [],
+          "first_column": "order_id",
+          "select_probe": "PASS",
+          "write_probes": [
+            {
+              "operation": "INSERT",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "UPDATE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "DELETE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            }
+          ]
+        },
+        {
+          "table_name": "refunds",
+          "owner": "sales_loader",
+          "can_assume_owner": false,
+          "select": true,
+          "insert": false,
+          "update": false,
+          "delete": false,
+          "truncate": false,
+          "references": false,
+          "trigger": false,
+          "assumable_write_roles": [],
+          "first_column": "refund_id",
+          "select_probe": "PASS",
+          "write_probes": [
+            {
+              "operation": "INSERT",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "UPDATE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            },
+            {
+              "operation": "DELETE",
+              "status": "DENIED",
+              "sqlstate": "42501"
+            }
+          ]
+        }
+      ],
+      "findings": [],
+      "write_probe_requested": true,
+      "drop_check": "Ownership/schema ownership/role escalation inspected; DROP was not executed.",
+      "rollback": "always; connection closed without commit"
+    }
+  ],
+  "status": "PASS"
+}
