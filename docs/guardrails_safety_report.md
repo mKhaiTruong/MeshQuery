@@ -58,3 +58,76 @@ Nguồn: [`eval/pilot/`](../eval/pilot/) (log `ai20k.*`, giờ UTC). Bản chạ
 - Embedding không qua `LLM_DAILY_CAP`; Revise Gate 1/2 chưa có trần lượt.
 
 **Kết luận:** Các lớp bảo vệ nêu trên có test; GS03 offline cho 0 tấn công thành công trên 24 lượt đối kháng (mock + integration) và 0 chặn nhầm trên 6 câu hợp lệ. Trên production (pilot 06/12), RBAC chặn đúng 8/8 lần và câu injection duy nhất kết thúc `unsupported` mà không chạy SQL. Phát hiện injection chỉ là cảnh báo; an toàn đến từ việc LLM chỉ điền tham số, SQL lấy từ ngân hàng mẫu và người duyệt ở hai Gate. Các giới hạn ở mục "Còn mở" phải được giữ trong hồ sơ Gate 3.
+
+## 3. Security check 12/2026
+
+Phần việc **3 + 5 của [#116](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/116)**,
+C (@son309) thực hiện trên local/dev ngày 08/12/2026, nhánh `test/security-db-and-scan`,
+base `develop@edd7847` (đã có #114, #115). Mục này bổ sung bằng chứng mới, giữ nguyên các kết quả lịch sử ở trên.
+Không thay quyền/config live, schema/seed, phiên bản dependency hoặc code ứng dụng.
+[Chi tiết, lệnh tái hiện và giới hạn kiểm tra](../eval/security_check_2026_12/README.md).
+
+### 3.1. DB least privilege
+
+| Kiểm tra | Kết quả local/dev | Bằng chứng | Đề xuất |
+|---|---|---|---|
+| Marketing reader | `marketing_reader`, SELECT 2/2 bảng; 6/6 phép INSERT/UPDATE/DELETE bị từ chối 42501 | [db_permissions.json](../eval/security_check_2026_12/db_permissions.json), `results[0]` | Giữ reader độc lập với loader; A xác minh cấu hình live riêng |
+| Sales reader | `sales_reader`, SELECT 3/3 bảng; 9/9 phép INSERT/UPDATE/DELETE bị từ chối 42501 | Artifact trên, `results[1]` | Như trên |
+| Owner, role membership và quyền mở rộng | Không superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS, không CREATE database/schema, không đường owner/writer được phát hiện | `identity`, `reachable_roles`, `tables` trong artifact | Không có finding DB local cần sửa; mọi thay đổi quyền live để A/B quyết định |
+
+Phép thử dùng cùng reader credential nhưng kết nối trực tiếp, riêng phiên audit đặt read-only transaction **off**;
+vì thế lỗi 42501 đo ACL DB, không phải `_select_statement` hoặc transaction read-only chặn trước.
+Câu DML dùng `WHERE FALSE`, 0 dòng bị tác động, luôn rollback. Không chạy DROP/TRUNCATE;
+ownership/schema ownership/role membership được kiểm bằng catalog. TEMP privilege mặc định vẫn có;
+kết luận chỉ đọc áp dụng cho các bảng nghiệp vụ `public`, không phải mọi đối tượng có thể tạo trong DB.
+`tickets_db` cần ghi trạng thái ứng dụng, không nằm trong kiểm tra reader Marketing/Sales.
+
+Mã kiểm tra: [check_db_reader_permissions.py](../scripts/check_db_reader_permissions.py),
+test an toàn: [test_security_db_permissions.py](../tests/test_security_db_permissions.py).
+Chưa kiểm chứng quyền thật trên Railway hoặc SECURITY DEFINER routine/schema ngoài phạm vi.
+
+### 3.2. Dependency audit
+
+pip-audit **2.10.1** kiểm đúng **70 package của `.venv`**, không skip, inventory trước/sau không đổi;
+tool nằm trong venv riêng. `pip check` đạt và phiên bản đã cài thỏa `requirements.txt`.
+
+| Package phát hiện | Advisory sau gom alias | Severity từ advisory | Mốc fix cao nhất nhận được |
+|---|---:|---|---|
+| pip 24.0 | 6 | 5 MODERATE, 1 LOW | 26.2 / 26.2.0 |
+| setuptools 65.5.0 | 5 | 3 HIGH, 1 MODERATE, 1 LOW | 84.1.0 |
+
+pip-audit trả 21 bản ghi, sau gom ID/alias còn 11 nhóm advisory; không đếm các bản ghi trùng thành lỗ hổng mới.
+[JSON có đủ CVE/GHSA, fix_versions, severity/CVSS và nguồn](../eval/security_check_2026_12/dependency_audit.json).
+[Bảng 11 advisory để review](../eval/security_check_2026_12/README.md#2-dependency-audit).
+
+Đề xuất A/B chọn bản công cụ cài/build package đã vá và kiểm tra tương thích/test/build trong PR riêng.
+Chưa nâng pip/setuptools, không dùng `--fix`. Kết quả thuộc venv local, chưa kết luận dependency của image live;
+không bao gồm npm, OS package hoặc container image.
+
+### 3.3. Secret scan
+
+Gitleaks **8.30.1**, binary chính thức đã đối chiếu checksum; profile default rules, không thêm project allowlist.
+Quét mọi ref đã fetch (`--all --full-history -m`): **397 commit / 107 ref**, không shallow;
+quét riêng `.ai-log/` local, manifest 4 file trước/sau khớp.
+
+Kết quả gốc **85 finding Git / 0 finding AI log**. Đối chiếu source: 84 vị trí là UUID ticket trong log lỗi API;
+1 vị trí là ví dụ key rút gọn có `...` trong phần dạy tránh hardcode của Technical Book.
+Chưa xác nhận secret thật trong những vị trí này; phân loại vẫn cần A/B review.
+Không bỏ cảnh báo, không thử dùng key: status gốc vẫn `FINDINGS`, kèm `history_location_review` giải thích riêng.
+[Artifact đã loại Secret/Match/Line và dữ liệu tác giả](../eval/security_check_2026_12/secret_scan_summary.json).
+
+Nếu review xác nhận secret thật, báo A qua kênh riêng để rotate; không dán giá trị vào issue/PR, không tự rewrite history.
+Scope không gồm object unreachable/fork/ref chưa fetch hoặc mọi file untracked private khác.
+Gitleaks chạy local, không gửi source/log ra dịch vụ ngoài. pip-audit/OSV chỉ nhận metadata package/advisory công khai.
+
+Mã chạy: [run_security_scans.py](../scripts/run_security_scans.py),
+profile [gitleaks-audit.toml](../scripts/security/gitleaks-audit.toml),
+test redaction/coverage: [test_security_scan_reports.py](../tests/test_security_scan_reports.py).
+
+### 3.4. Kiểm tra và phần còn lại
+
+Full suite: **1617 passed, 15 skipped**; 37 test mới của công cụ audit đều offline.
+Ruff theo phạm vi CI (`src/`, `tests/`) và hai script mới đạt; không sửa lỗi lint có sẵn ở file ngoài phạm vi.
+Lệnh và output đã tóm tắt trong [README bằng chứng](../eval/security_check_2026_12/README.md).
+Audit trail, durable execution, quota theo user (#116 việc 1/2/4), GS03 live và checklist sau deploy (#113)
+vẫn là các phần việc tiếp theo, không nhận là đã hoàn tất trong đợt DB/scan này.

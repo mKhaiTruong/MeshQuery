@@ -1,0 +1,4 @@
+title = "P-168 issue 116 audit: default rules without a project allowlist"
+
+[extend]
+useDefault = true
