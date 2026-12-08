@@ -12,7 +12,7 @@ from functools import cache
 from os import getenv
 from time import perf_counter
 from typing import Literal, Self, TypeVar
-from unicodedata import normalize
+from unicodedata import combining, normalize
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
@@ -617,11 +617,130 @@ def _unverified_include_matches(question: str, included: set[str], excluded: lis
     return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in included}
 
 
+# Từ phủ định so trên câu GỐC, nhận đúng dạng có dấu hoặc dạng ASCII trơn ("ko tinh gg", "tru gg ra").
+# Không so trên bản bỏ dấu: "toàn bộ" / "bộ phận" (bộ→bo) và "lưu trữ" (trữ→tru) sẽ thành phủ định giả.
+_NEGATION_WORDS_ACCENTED = frozenset({"không", "chưa", "ngoài", "trừ", "bỏ", "loại"})
+_NEGATION_WORDS_ASCII = frozenset(
+    {"khong", "ko", "chua", "ngoai", "tru", "bo", "loai", "except", "excluding", "without"}
+)
+# Câu không dấu: "toan bo", "bo phan", "luu tru" không phải phủ định → che đi (giữ độ dài để vị trí không lệch).
+# Tập đệm đóng: chỉ các từ này được đứng giữa từ phủ định và kênh ("bỏ phần của email", "ko tinh gg").
+# Danh từ khác chen vào ("không tính thuế Google") → phủ định danh từ đó, không phải kênh.
+_NEGATION_FILLER_WORDS = frozenset({
+    "tính", "kể", "gồm", "phần", "của", "kênh", "nguồn", "bên", "team", "các", "cả",
+    "tinh", "ke", "gom", "phan", "cua", "kenh", "nguon", "ben", "cac", "ca",
+})
+_ASCII_FALSE_NEGATION = re.compile(r"(?<!\w)(?:toan\s+bo|bo\s+phan|luu\s+tru)(?!\w)", re.IGNORECASE)
+_FOLDED_NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thi\s+thoi|khoi)(?!\w)", re.IGNORECASE)
+# Kênh nối "và / với / ," ngay sau một kênh đã bị phủ định cũng bị phủ định: "bỏ email với tiktok".
+_FOLDED_CHANNEL_JOIN = re.compile(r"\s*(?:,\s*(?:(?:va|voi|and)\s+)?|\s(?:va|voi|and)\s+)", re.IGNORECASE)
+# "Google, Facebook thì giữ": kênh có "thì" theo sau mở vế mới, không còn nằm trong danh sách loại.
+_FOLDED_TOPIC = re.compile(r"\s*,?\s*thi(?!\s+thoi)(?!\w)", re.IGNORECASE)
+_FOLDED_OR = re.compile(r"(?<!\w)(?:hoac|or)(?!\w)", re.IGNORECASE)
+# "loại trừ Facebook, kênh MySpace": "kênh" + tên ngoài catalog là một kênh chưa biết → không tin tập loại.
+_FOLDED_CHANNEL_LABEL = re.compile(r"(?<!\w)kenh\s+(?=\w)", re.IGNORECASE)
+# Trừ "kênh còn lại / khác / kia": nói về phần không bị loại ("Ngoài TikTok thì … các kênh còn lại"), không phải kênh lạ.
+_FOLDED_OTHER_CHANNELS = re.compile(r"(?:con\s+lai|khac|kia)(?!\w)", re.IGNORECASE)
+_FOLDED_COMPARISON = re.compile(
+    r"(?<!\w)(?:so\s+sanh|so\s+voi|doi\s+chieu|chenh\s+lech|vs|versus|(?:tung|moi|theo)\s+kenh)(?!\w)",
+    re.IGNORECASE,
+)
+_FOLDED_UNCERTAIN = re.compile(r"(?<!\w)(?:(?:khong|ko)\s+(?:phai\s+)?chi|(?:khong|ko)\s+(?:can\s+)?loai|not\s+only)(?!\w)", re.IGNORECASE)
+
+
+def _strip_accents(text: str) -> str:
+    """Remove Vietnamese diacritics, keeping one character per NFC character ("Bỏ đi" → "Bo di")."""
+    decomposed = normalize("NFD", normalize("NFC", text))
+    stripped = "".join(char for char in decomposed if not combining(char))
+    return stripped.replace("đ", "d").replace("Đ", "D")
+
+
+def _negated_original(text: str, folded: str, match: re.Match[str], start: int) -> bool:
+    """Return whether a channel mention has a negation word just before or after it.
+
+    Words are read from ``text`` (the NFC question with "toan bo" / "bo phan" / "luu tru"
+    masked) and must be an accented negation ("bỏ", "trừ") or its plain ASCII form ("bo",
+    "tru"), so "bộ phận Google" and "lưu trữ Google" are not negations. Between the
+    negation and the channel only filler words may stand ("không tính phần của Google"),
+    so "không tính thuế Google" negates the tax, not Google. Only words after ``start``
+    (the end of the previous channel mention) count, so in "khong tinh Google, Facebook"
+    the "khong" belongs to Google, not to Facebook. The "thì thôi / khỏi" tail is read on
+    ``folded``.
+    """
+    if _FOLDED_NEGATION_AFTER.match(folded, match.end()):
+        return True
+    for word in reversed(text[start:match.start()].split()):
+        word = word.strip(",.;:!?()\"'").casefold()
+        if word in _NEGATION_WORDS_ACCENTED or word in _NEGATION_WORDS_ASCII:
+            return True
+        if word not in _NEGATION_FILLER_WORDS:
+            return False
+    return False
+
+
+def _unverified_exclude_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
+    """Return whether channels outside any channel clause still match an exclude-only LLM answer.
+
+    For "T9/26 ko tinh gg", "tru gg ra" or "bỏ phần của email với tiktok ra" (no clause
+    ``read_channel_scope`` can read), accept the LLM's ``exclude_channels`` only when it
+    left ``channels`` empty and, mostly on the accent-stripped question: there is no hedge
+    ("không chỉ"), no "hoặc", no channel comparison, no unknown name labelled "kênh"
+    ("kênh MySpace"), no channel joined to an unknown capitalized name ("trừ Google với
+    MySpace"), every channel mentioned is negated
+    (a negation word, accented or plain ASCII as written in the question, before it and
+    after the previous channel with only filler words such as "tính / phần / của" between, or
+    "và / với / ," after a negated channel unless "thì" follows: "Facebook thì giữ"),
+    and the channels mentioned (aliases included) are exactly ``exclude_channels``.
+
+    Args:
+        question: Raw Ticket question.
+        included: Casefolded ``channels`` from the LLM.
+        excluded: ``exclude_channels`` from the LLM.
+
+    Returns:
+        True when the exclude list is backed by the question, e.g. "tru gg ra" with
+        ``["google"]``; False for "không tính Google, Facebook thì giữ" with
+        ``["google", "facebook"]`` (Facebook is kept, not excluded).
+    """
+    if included or not excluded:
+        return False
+    question = normalize("NFC", question)
+    folded = _strip_accents(question)
+    masked = _ASCII_FALSE_NEGATION.sub(lambda hit: "_" * len(hit[0]), question)
+    if (
+        _FOLDED_UNCERTAIN.search(folded)
+        or _FOLDED_OR.search(folded)
+        or _FOLDED_COMPARISON.search(folded)
+        or any(
+            _CHANNEL_MENTION.match(folded, label.end()) is None
+            and _FOLDED_OTHER_CHANNELS.match(folded, label.end()) is None
+            for label in _FOLDED_CHANNEL_LABEL.finditer(folded)
+        )
+    ):
+        return False
+    # Vị trí trong `folded` trùng với câu gốc (bỏ dấu giữ 1 ký tự / 1 ký tự) → dùng lại được cho câu gốc.
+    mentions = list(_CHANNEL_MENTION.finditer(folded))
+    if not mentions or any(_joined_to_unknown_name(question, match) for match in mentions):
+        return False
+    previous: re.Match[str] | None = None
+    for match in mentions:
+        chained = (
+            previous is not None
+            and _FOLDED_CHANNEL_JOIN.fullmatch(folded, previous.end(), match.start()) is not None
+            and not _FOLDED_TOPIC.match(folded, match.end())
+        )
+        if not (chained or _negated_original(masked, folded, match, previous.end() if previous else 0)):
+            return False
+        previous = match
+    return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in excluded}
+
+
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 
-    When no clause can be read, an include-only answer whose channels are exactly the
-    channels the question names is still accepted (see ``_unverified_include_matches``).
+    When no clause can be read, a one-polarity answer whose channels are exactly the
+    channels the question names is still accepted (see ``_unverified_include_matches``
+    and ``_unverified_exclude_matches``).
     """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
@@ -629,6 +748,9 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
         return scope == (included_keys, set(excluded or []))
     if _unverified_include_matches(question, included_keys, excluded):
         logger.info("channel_scope_unverified_include channels=%s", ",".join(sorted(included_keys)))
+        return True
+    if _unverified_exclude_matches(question, included_keys, excluded):
+        logger.info("channel_scope_unverified_exclude channels=%s", ",".join(sorted(excluded or [])))
         return True
     return False
 
@@ -1170,15 +1292,20 @@ def _validate_analysis(
 
     filters = result.filters or AnalysisFilters()
     channels = normalize_channels(filters.channels)
-    excluded = normalize_channels(filters.exclude_channels)
+    # "tru gg": LLM chép "gg" từ câu → đổi về tên catalog ngay, vì exclude_channels chỉ nhận mã kênh catalog.
+    excluded = normalize_channels([catalog_channel(channel) for channel in filters.exclude_channels or []])
     if channels is None and excluded is None:
         # The LLM may drop an explicit channel clause ("không tính TikTok"); recover it
         # only when the question states it unambiguously, otherwise the scope check asks.
         if scope := read_channel_scope(ticket.question):
             channels = normalize_channels(sorted(scope[0]))
             excluded = normalize_channels(sorted(scope[1]))
+    # Kênh loại đã đổi về tên catalog ở trên → nhận cả khi câu chỉ nhắc alias ("tru gg" → "google").
+    mentioned = _mentioned_channels(ticket.question)
     for channel in [*(channels or []), *(excluded or [])]:
-        if not re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
+        if re.search(rf"(?<!\w){re.escape(channel.casefold())}(?!\w)", ticket.question.casefold()):
+            continue
+        if channel not in (excluded or []) or canonical_channel(channel) not in mentioned:
             raise ValueError("unmentioned_channel")
     channel_issue = channel_filter_issue(channels, excluded)
     if channel_issue:

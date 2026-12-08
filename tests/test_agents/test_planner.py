@@ -1966,6 +1966,103 @@ def test_unverified_include_rejects_extra_channel():
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], ["google"])
 
 
+# ----- Kênh loại ngoài mệnh đề kênh: tin exclude_channels của LLM khi mọi kênh câu nhắc đều bị phủ định -----
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "excluded", "quote", "expected"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026 ko tính Facebook", "ad_spend", ["Facebook"],
+                     "chi phí quảng cáo", ["facebook"], id="K14"),
+        pytest.param("chi phi quang cao tháng 10/2026 khong tinh tiktok", "ad_spend", ["tiktok"],
+                     "chi phi quang cao", ["tiktok"], id="K15"),
+        pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", "reported_roas", ["gg"],
+                     "roas bc", ["google"], id="K16"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026, bỏ phần của email với tiktok ra", "ad_spend",
+                     ["email", "tiktok"], "chi phí quảng cáo", ["email", "tiktok"], id="K17"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 chưa gồm fb, gg", "ad_spend", ["facebook", "google"],
+                     "chi phí quảng cáo", ["facebook", "google"], id="K18"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru gg ra", "ad_spend", ["gg"],
+                     "chi phí quảng cáo", ["google"], id="J32"),
+        # "kênh còn lại" là phần được giữ, không phải kênh lạ như "kênh MySpace".
+        pytest.param("Ngoài TikTok thì tiền chạy ads của các kênh còn lại trong T10/26 cộng lại hết nhiêu?",
+                     "ad_spend", ["tiktok"], "tiền chạy ads", ["tiktok"], id="kenh_con_lai"),
+        pytest.param("Ngoai TikTok thi tien chay ads cua cac kenh con lai trong T10/26 cong lai het nhieu?",
+                     "ad_spend", ["tiktok"], "tien chay ads", ["tiktok"], id="kenh_con_lai_khong_dau"),
+    ],
+)
+async def test_exclude_only_channels_matching_negated_mentions_are_ready(question, metric, excluded, quote, expected):
+    """Kiểm tra câu loại kênh không đọc được mệnh đề ("ko tinh gg", "tru gg ra", "bỏ phần của email với tiktok ra").
+
+    LLM chỉ điền exclude_channels đúng tập kênh câu nhắc (kể cả alias "gg") và mọi kênh đều bị phủ định → ready,
+    alias đổi về tên catalog. Trước đây guard luôn hỏi lại.
+    """
+    run = await _channel_run(question, metric, ["marketing"], None, quote, exclude_channels=excluded)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels is None
+    assert sorted(run.analysis.filters.exclude_channels) == sorted(expected)
+
+
+@pytest.mark.parametrize(
+    ("question", "excluded"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026 ko tính Facebook hoặc TikTok", ["Facebook", "TikTok"],
+                     id="hoac"),
+        pytest.param("So sánh chi phí quảng cáo Google và Facebook tháng 10/2026, ko tính Facebook",
+                     ["Facebook"], id="so_sanh"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026, bỏ phần của email với tiktok ra", ["email"],
+                     id="llm_loai_thieu"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 không chỉ Google", ["Google"], id="khong_chi"),
+        # Không dấu "tru" / "ko tinh": read_channel_scope không đọc được → đi vào nhánh exclude không kiểm chứng.
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google với MySpace", ["Google"], id="ten_la"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 không tính Google, Facebook thì giữ", ["Google"],
+                     id="facebook_giu_llm_dung"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 ko tinh Google, Facebook thi giu", ["Google", "Facebook"],
+                     id="facebook_giu_llm_loai_ca_hai"),
+        pytest.param("Chi phí quảng cáo Facebook tháng 10/2026 tru gg ra", ["gg"], id="vua_lay_vua_loai"),
+        # Phủ định giả khi bỏ dấu: bộ → bo, trữ → tru. Không có từ loại nào → LLM loại kênh là sai.
+        pytest.param("Chi phí quảng cáo tháng 10/2026 toàn bộ Facebook và TikTok", ["Facebook", "TikTok"],
+                     id="toan_bo"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 của bộ phận Google", ["Google"], id="bo_phan"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 cho lưu trữ Google", ["Google"], id="luu_tru"),
+        pytest.param("chi phi toan bo google tháng 10/2026", ["google"], id="toan_bo_khong_dau"),
+        pytest.param("chi phi bo phan google tháng 10/2026", ["google"], id="bo_phan_khong_dau"),
+        pytest.param("chi phi luu tru google tháng 10/2026", ["google"], id="luu_tru_khong_dau"),
+        # Danh từ chen giữa từ phủ định và kênh: phủ định "thuế", không phải Google.
+        pytest.param("Chi phí tháng 10/2026 không tính thuế Google", ["Google"], id="khong_tinh_thue"),
+        pytest.param("Chi phí tháng 10/2026 ko tinh thue gg", ["gg"], id="ko_tinh_thue_khong_dau"),
+    ],
+)
+async def test_unverified_exclude_that_does_not_match_still_asks_back(question, excluded):
+    """Đối chứng: "hoặc", so sánh kênh, loại thiếu / thừa, "không chỉ", tên lạ, kênh được giữ → vẫn hỏi lại kênh."""
+    run = await _channel_run(question, "ad_spend", ["marketing"], None, "chi phí quảng cáo",
+                             exclude_channels=excluded)
+
+    assert run.analysis.status == "needs_clarification"
+    assert CHANNEL_ASK_BACK in run.analysis.suggestions
+
+
+def test_unverified_exclude_rejects_extra_channel():
+    """Đối chứng mức hàm: LLM loại thừa Facebook (câu chỉ nhắc gg) → không cho qua.
+
+    Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
+    """
+    from src.agents.planner import _validate_channel_scope
+
+    assert _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])
+    assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google", "facebook"])
+
+
+def test_unverified_exclude_requires_empty_include():
+    """Đối chứng mức hàm: câu vừa lấy vừa loại (LLM điền cả channels) không đi qua nhánh exclude không kiểm chứng."""
+    from src.agents.planner import _unverified_exclude_matches
+
+    assert _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google"])
+    assert not _unverified_exclude_matches("Chi phí fb tháng 10/2026 tru gg ra", {"facebook"}, ["google"])
+    assert not _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), None)
+
+
 # ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
 
 _HELDOUT7 = {
@@ -2004,7 +2101,8 @@ async def test_heldout7_verifier_passes_correct_planner_metric(case):
 async def test_heldout7_ready_end_to_end(case):
     """Kiểm tra luồng đầy đủ (LLM giả): câu nói vòng (K11) / chữ tách rời (K12) ra ready, verifier có chạy.
 
-    K06 ("năm 26") và K16 ("ko tinh gg") bị guard kỳ / kênh chặn trước verifier trên nhánh này → không xét ở đây.
+    K06 ("năm 26") bị guard kỳ chặn trước verifier trên nhánh này → không xét ở đây; K16 ("ko tinh gg") xét ở
+    test_exclude_only_channels_matching_negated_mentions_are_ready.
     """
     question, metric, quote = _HELDOUT7[case]
     domains = ["sales"] if metric == "reconciled_revenue" else ["marketing"]
