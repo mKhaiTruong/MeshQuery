@@ -69,6 +69,8 @@ async def run_case(
             knowledge_retriever=knowledge_retriever, validator=validator, max_rows_scanned=max_rows_scanned,
         )
     run, result, errors = (trace.pop(key) for key in ("planner_run", "builder_result", "errors"))
+    trace.pop("proposal_builder_result")  # #120: build ứng viên đề xuất, không phải plan của ticket
+    trace.pop("proposal_errors")
     report["runtime"] = trace
     report["retrieval"] = trace["retrieval"]
     if run is not None:

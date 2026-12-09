@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from datetime import date
 from unittest.mock import AsyncMock, Mock
 
@@ -1316,6 +1317,144 @@ async def test_ambiguous_channel_clause_still_asks_when_filters_omitted(ticket, 
 
     assert run.analysis.status == "needs_clarification"
     assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert run.analysis.proposed is None  # UC03, không phải query_metric 1 metric → không đề xuất
+
+
+# --- #120: ứng viên đề xuất khi guard không kiểm được phạm vi kênh ---
+
+PROPOSAL_QUESTION = "Tổng chi phí quảng cáo tháng 11/2026, email với tiktok thì khỏi tính"
+PROPOSAL_OUTPUT = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-11-01", "period_end": "2026-12-01", "channels": None,
+                "exclude_channels": ["email", "tiktok"]},
+    "suggestions": [],
+}
+VERIFIER_MATCH = {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}
+
+
+async def test_unverified_channel_scope_carries_verified_proposal():
+    """Kiểm tra guard kênh fail → vẫn hỏi lại như cũ, nhưng kèm ứng viên READY theo phạm vi kênh của LLM."""
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, VERIFIER_MATCH))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    proposed = run.analysis.proposed
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (proposed.filters.period_start, proposed.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert (proposed.filters.channels, proposed.filters.exclude_channels) == (None, ["email", "tiktok"])
+    # PrivateAttr: không lộ ra JSON / schema (prompt gửi LLM dựng từ schema này).
+    assert "proposed" not in run.analysis.model_dump_json()
+    assert "proposed" not in json.dumps(PlannerAnalysis.model_json_schema())
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        {"verdict": "unclear", "metric": None, "quote": None},
+        {"verdict": "other_metric", "metric": "attributed_revenue", "quote": "chi phí"},
+    ],
+)
+async def test_verifier_rejection_drops_proposal(verdict):
+    """Kiểm tra verifier bác ứng viên → bỏ proposal, vẫn hỏi lại bằng chip cũ."""
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, verdict))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert run.analysis.proposed is None
+
+
+def _single_metric_output(metric, domains, start, end, **channel_filters):
+    filters = {"period_start": start, "period_end": end, "channels": None, "exclude_channels": None}
+    return {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric],
+            "filters": {**filters, **channel_filters}, "suggestions": []}
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "start", "end"),
+    [
+        pytest.param("T10/26 spend gg bn v?", "ad_spend", "2026-10-01", "2026-11-01", id="H08"),
+        pytest.param("Google ấy, T8/26 dt quy gán dc mấy củ r?", "attributed_revenue", "2026-08-01", "2026-09-01",
+                     id="J07"),
+    ],
+)
+async def test_candidate_that_drops_mentioned_channel_gets_no_proposal(question, metric, start, end, caplog):
+    """Kiểm tra câu nhắc kênh (Google) mà LLM bỏ mất kênh → không đề xuất (câu đề xuất sẽ thiếu cụm kênh), hỏi lại cũ."""
+    client = provider(
+        _single_metric_output(metric, ["marketing"], start, end),
+        {"verdict": "match", "metric": metric, "quote": question},
+    )
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert run.analysis.proposed is None
+    assert "planner_proposal_dropped reason=channel_missing" in caplog.messages
+    assert client.ainvoke.await_count == 1  # không gọi verifier cho ứng viên đã bị bỏ
+
+
+async def test_candidate_keeping_mentioned_channel_is_ready():
+    """Đối chứng J01: câu nhắc Facebook và LLM điền channels=[facebook] (khớp đúng tập kênh) → ready, không đề xuất."""
+    question = "Chi phí chạy quảng cáo của Facebook tháng 9/2026"
+    client = provider(
+        _single_metric_output("ad_spend", ["marketing"], "2026-09-01", "2026-10-01", channels=["facebook"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "Chi phí chạy quảng cáo"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.proposed is None
+    assert run.analysis.filters.channels == ["facebook"]
+
+
+async def test_candidate_needs_single_metric_query_metric():
+    """Kiểm tra intent khác query_metric (trend) → không dựng ứng viên, không gọi verifier."""
+    output = {**PROPOSAL_OUTPUT, "intent": "trend_analysis",
+              "filters": {**PROPOSAL_OUTPUT["filters"], "period_start": "2026-08-01"}}
+    question = "Chi phí quảng cáo theo chiến dịch từ tháng 8 đến tháng 11/2026, email với tiktok thì khỏi tính"
+    client = provider(output)
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1
+
+
+async def test_unverified_fallback_keeps_ready_for_intents_without_proposal():
+    """Review PR #124 mục 2: fallback chưa kiểm chứng + intent không có proposal (trend) → READY như develop.
+
+    Trước khi sửa: hỏi lại chip chung, không proposal → Manager kẹt tới hết 3 lượt rồi 409.
+    """
+    question = "Chi phí quảng cáo theo chiến dịch từ tháng 8 đến tháng 11/2026, bỏ phần của email với tiktok ra"
+    output = {**PROPOSAL_OUTPUT, "intent": "trend_analysis",
+              "filters": {**PROPOSAL_OUTPUT["filters"], "period_start": "2026-08-01"}}
+    client = provider(output)
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.exclude_channels == ["email", "tiktok"]
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1
+
+
+async def test_llm_budget_exhausted_at_proposal_verifier_keeps_clarification(monkeypatch, caplog):
+    """Review PR #124 mục 3: hết LLM_DAILY_CAP đúng lượt verifier của ứng viên → bỏ proposal, vẫn hỏi lại (không 429)."""
+    from src.agents import planner
+    from src.services.llm import LLMDailyBudget
+
+    client = provider(PROPOSAL_OUTPUT, VERIFIER_MATCH)
+    client.bind = lambda **_kwargs: client
+    monkeypatch.setattr(planner, "get_llm", lambda *_args, **_kwargs: client)
+    monkeypatch.setattr(planner, "llm_budget", LLMDailyBudget(1))  # classifier dùng hết lượt duy nhất
+
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert run.analysis.proposed is None
+    assert "planner_proposal_dropped reason=llm_budget" in caplog.messages
+    assert client.ainvoke.await_count == 1  # verifier bị chặn trước khi gọi LLM
 
 
 # --- PLANNER_RAG_EXAMPLES: retrieved few-shot examples appended to the system prompt ---
@@ -2031,29 +2170,32 @@ def _channel_run(question, metric, domains, channels, quote, **filters):
 
 
 @pytest.mark.parametrize(
-    ("question", "metric", "channels", "quote", "expected"),
+    ("question", "metric", "channels", "quote", "expected", "period"),
     [
         pytest.param(J15_QUESTION, "ad_spend", ["Facebook", "TikTok"], "ngân sách quảng cáo",
-                     ["facebook", "tiktok"], id="J15"),
+                     ["facebook", "tiktok"], (date(2026, 7, 1), date(2026, 10, 1)), id="J15"),
         pytest.param(
             "6 thang cuoi nam 2026 tong dt quy gan ben google la bn v?", "attributed_revenue", ["google"],
             # Kỳ không dấu "6 thang cuoi nam 2026" đọc được nhờ normalize_question (PLANNER_NORMALIZE mặc định bật).
-            "dt quy gan", ["google"], id="J17",
+            "dt quy gan", ["google"], (date(2026, 7, 1), date(2027, 1, 1)), id="J17",
         ),
         pytest.param("6 tháng cuối năm 2026 tổng dt quy gán bên google là bn v?", "attributed_revenue", ["google"],
-                     "dt quy gán", ["google"], id="J17_co_dau"),
+                     "dt quy gán", ["google"], (date(2026, 7, 1), date(2027, 1, 1)), id="J17_co_dau"),
     ],
 )
-async def test_include_only_channels_matching_question_are_ready(question, metric, channels, quote, expected):
-    """Kiểm tra kênh không nằm trong mệnh đề "chỉ / kênh / bên" nhưng LLM điền đúng tập kênh câu nhắc → ready.
+async def test_include_only_channels_matching_question_are_ready(question, metric, channels, quote, expected, period):
+    """Kiểm tra LLM điền đúng tập kênh câu nhắc → ready như develop, không đề xuất.
 
-    "team Facebook với TikTok", "ben google" (không dấu) không đọc được mệnh đề kênh; trước đây luôn hỏi lại.
+    "bên google" đọc được mệnh đề kênh; "team Facebook với TikTok" (J15) không đọc được nhưng khớp đúng tập kênh
+    qua fallback _unverified_include_matches → vẫn ready (proposal chỉ dành cho ca guard chặn).
     """
     run = await _channel_run(question, metric, ["marketing"], channels, quote)
 
     assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.proposed is None
     assert run.analysis.filters.channels == expected
     assert run.analysis.filters.exclude_channels is None
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == period
 
 
 @pytest.mark.parametrize(
@@ -2090,7 +2232,8 @@ async def test_unverified_channels_that_do_not_match_still_ask_back(question, me
 def test_unverified_include_rejects_extra_channel():
     """Đối chứng mức hàm: LLM điền thừa kênh (Google không có trong J15) → không cho qua.
 
-    Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
+    Khớp đúng tập kênh thì cho qua (ready). Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn
+    bởi check "unmentioned_channel".
     """
     from src.agents.planner import _validate_channel_scope
 
@@ -2099,42 +2242,72 @@ def test_unverified_include_rejects_extra_channel():
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], ["google"])
 
 
+@pytest.mark.parametrize(
+    "negation",
+    [pytest.param("đừng lấy", id="dung"), pytest.param("chớ lấy", id="cho"), pytest.param("miễn tính", id="mien")],
+)
+def test_unverified_include_refuses_prohibited_channel(negation):
+    """Kiểm tra "đừng / chớ / miễn … email" + LLM điền channels=["email"] (hiểu ngược chiều) → fallback từ chối.
+
+    Fallback từ chối → _validate_channel_scope không cho qua → _validate_analysis hỏi lại kèm đề xuất (ca
+    llm_nguoc_chieu của test_ticket_service), thay vì ra ready chỉ lấy Email.
+    """
+    from src.agents.planner import _unverified_include_matches
+
+    assert not _unverified_include_matches(f"Tổng chi phí quảng cáo tháng 11/2026, {negation} email", {"email"}, None)
+
+
+def test_unverified_include_accepts_plain_channel():
+    """Đối chứng: "lấy email" (không phủ định) + LLM điền channels=["email"] → fallback vẫn nhận."""
+    from src.agents.planner import _unverified_include_matches
+
+    assert _unverified_include_matches("Tổng chi phí quảng cáo tháng 11/2026, lấy email", {"email"}, None)
+
+
 # ----- Kênh loại ngoài mệnh đề kênh: tin exclude_channels của LLM khi mọi kênh câu nhắc đều bị phủ định -----
 
 
 @pytest.mark.parametrize(
-    ("question", "metric", "excluded", "quote", "expected"),
+    ("question", "metric", "excluded", "quote", "expected", "period"),
     [
         pytest.param("Chi phí quảng cáo tháng 10/2026 ko tính Facebook", "ad_spend", ["Facebook"],
-                     "chi phí quảng cáo", ["facebook"], id="K14"),
+                     "chi phí quảng cáo", ["facebook"], (date(2026, 10, 1), date(2026, 11, 1)), id="K14"),
         pytest.param("chi phi quang cao tháng 10/2026 khong tinh tiktok", "ad_spend", ["tiktok"],
-                     "chi phi quang cao", ["tiktok"], id="K15"),
+                     "chi phi quang cao", ["tiktok"], (date(2026, 10, 1), date(2026, 11, 1)), id="K15"),
         pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", "reported_roas", ["gg"],
-                     "roas bc", ["google"], id="K16"),
+                     "roas bc", ["google"], (date(2026, 9, 1), date(2026, 10, 1)), id="K16"),
         pytest.param("Chi phí quảng cáo tháng 10/2026, bỏ phần của email với tiktok ra", "ad_spend",
-                     ["email", "tiktok"], "chi phí quảng cáo", ["email", "tiktok"], id="K17"),
+                     ["email", "tiktok"], "chi phí quảng cáo", ["email", "tiktok"],
+                     (date(2026, 10, 1), date(2026, 11, 1)), id="K17"),
         pytest.param("Chi phí quảng cáo tháng 10/2026 chưa gồm fb, gg", "ad_spend", ["facebook", "google"],
-                     "chi phí quảng cáo", ["facebook", "google"], id="K18"),
+                     "chi phí quảng cáo", ["facebook", "google"], (date(2026, 10, 1), date(2026, 11, 1)), id="K18"),
         pytest.param("Chi phí quảng cáo tháng 10/2026 tru gg ra", "ad_spend", ["gg"],
-                     "chi phí quảng cáo", ["google"], id="J32"),
+                     "chi phí quảng cáo", ["google"], (date(2026, 10, 1), date(2026, 11, 1)), id="J32"),
         # "kênh còn lại" là phần được giữ, không phải kênh lạ như "kênh MySpace".
         pytest.param("Ngoài TikTok thì tiền chạy ads của các kênh còn lại trong T10/26 cộng lại hết nhiêu?",
-                     "ad_spend", ["tiktok"], "tiền chạy ads", ["tiktok"], id="kenh_con_lai"),
+                     "ad_spend", ["tiktok"], "tiền chạy ads", ["tiktok"], (date(2026, 10, 1), date(2026, 11, 1)),
+                     id="kenh_con_lai"),
         pytest.param("Ngoai TikTok thi tien chay ads cua cac kenh con lai trong T10/26 cong lai het nhieu?",
-                     "ad_spend", ["tiktok"], "tien chay ads", ["tiktok"], id="kenh_con_lai_khong_dau"),
+                     "ad_spend", ["tiktok"], "tien chay ads", ["tiktok"], (date(2026, 10, 1), date(2026, 11, 1)),
+                     id="kenh_con_lai_khong_dau"),
     ],
 )
-async def test_exclude_only_channels_matching_negated_mentions_are_ready(question, metric, excluded, quote, expected):
-    """Kiểm tra câu loại kênh không đọc được mệnh đề ("ko tinh gg", "tru gg ra", "bỏ phần của email với tiktok ra").
+async def test_exclude_only_channels_matching_negated_mentions_are_ready(
+    question, metric, excluded, quote, expected, period,
+):
+    """Kiểm tra LLM chỉ điền exclude_channels đúng tập kênh câu nhắc, mọi kênh đều bị phủ định → ready như develop.
 
-    LLM chỉ điền exclude_channels đúng tập kênh câu nhắc (kể cả alias "gg") và mọi kênh đều bị phủ định → ready,
-    alias đổi về tên catalog. Trước đây guard luôn hỏi lại.
+    K14–K16 ("ko tính / khong tinh / ko tinh gg") được normalize thành "không tính …" nên guard tự đọc được; các câu
+    còn lại ("bỏ phần của email với tiktok ra", "chưa gồm fb, gg", "tru gg ra") khớp qua fallback
+    _unverified_exclude_matches. Cả hai đều ra ready thẳng, alias ("gg") đã đổi về tên catalog, kỳ giữ đúng câu hỏi.
     """
     run = await _channel_run(question, metric, ["marketing"], None, quote, exclude_channels=excluded)
 
     assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.proposed is None
     assert run.analysis.filters.channels is None
     assert sorted(run.analysis.filters.exclude_channels) == sorted(expected)
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == period
 
 
 @pytest.mark.parametrize(
@@ -2179,7 +2352,8 @@ async def test_unverified_exclude_that_does_not_match_still_asks_back(question, 
 def test_unverified_exclude_rejects_extra_channel():
     """Đối chứng mức hàm: LLM loại thừa Facebook (câu chỉ nhắc gg) → không cho qua.
 
-    Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
+    Khớp đúng tập kênh thì cho qua (ready). Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn
+    bởi check "unmentioned_channel".
     """
     from src.agents.planner import _validate_channel_scope
 
@@ -2735,7 +2909,9 @@ async def test_normalize_on_by_default_feeds_llm_regex_and_verifier(monkeypatch,
     run = await analyze_ticket(ticket, llm=client)
 
     assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.proposed is None
     assert run.analysis.filters.channels == ["google"]
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 9, 1), date(2026, 10, 1))
     assert client.ainvoke.await_count == 2  # classifier + verifier
     normalized = "chi phí quảng cáo Google tháng 9 năm 2026"
     assert json.loads(client.ainvoke.await_args_list[0].args[0][-1].content)["question"] == normalized

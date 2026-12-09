@@ -208,3 +208,90 @@ def test_clarification_choice_over_2000_chars_returns_422(api, llm, set_cap):
     assert "detail" in bad.json()
     assert llm.calls == ["planner"]
     assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"
+
+
+# ----- #120: [Đúng] (confirm=true) không gọi LLM → không bị trần LLM/ngày chặn -----
+
+PROPOSAL_QUESTION = "Tổng chi phí quảng cáo tháng 11/2026, email với tiktok thì khỏi tính"
+PROPOSAL_ANALYSIS = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-11-01", "period_end": "2026-12-01", "channels": None,
+                "exclude_channels": ["email", "tiktok"]},
+    "suggestions": [],
+}
+CONFIRM_BODY = {"confirm": True}
+
+
+def _seed_proposal_ticket():
+    """Tạo sẵn ticket có proposal của mgr_01 trong store RAM của route (LLM giả theo kịch bản, ngoài HTTP)."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    from src.models.schemas import TicketCreate
+    from src.services.ticket_service import LlmPlanner, TicketService
+
+    replies = iter([PROPOSAL_ANALYSIS, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}])
+    planner = LlmPlanner(RunnableLambda(lambda _: AIMessage(content=json.dumps(next(replies)))))
+    manager = SimpleNamespace(user_id="mgr_01", role="manager", domains=frozenset())
+    record = asyncio.run(TicketService(routes._TICKETS, planner).create(TicketCreate(question=PROPOSAL_QUESTION), manager))
+    assert record.error.proposal is not None and record.pending_plan is not None
+    return record.ticket.ticket_id, record.error.proposal.interpretation
+
+
+def test_confirm_over_cap_still_works_without_llm_call(api, llm, set_cap):
+    """Kiểm tra hết LLM_DAILY_CAP vẫn [Đúng] được (không 429): không gọi LLM, ticket vào Gate 1, view không lộ pending."""
+    ticket_id, interpretation = _seed_proposal_ticket()
+    set_cap(0)
+
+    resp = api.post(_url(ticket_id, "/clarification"), json=CONFIRM_BODY, headers=MANAGER)
+
+    assert resp.status_code == 200, resp.json()
+    view = resp.json()
+    assert (view["ticket"]["status"], view["error"], view["plan"]) == ("awaiting_plan_approval", None, None)
+    assert view["clarifications"] == [f"Xác nhận: {interpretation}"]
+    assert "pending" not in resp.text
+    assert llm.calls == []
+
+
+def test_analyst_sees_confirmed_plan(api, llm, set_cap):
+    """Kiểm tra sau [Đúng], Analyst GET /plan thấy đúng plan đề xuất (loại email + tiktok, query_metric)."""
+    ticket_id, _ = _seed_proposal_ticket()
+    api.post(_url(ticket_id, "/clarification"), json=CONFIRM_BODY, headers=MANAGER)
+
+    resp = api.get(_url(ticket_id, "/plan"), headers=ANALYST)
+
+    assert resp.status_code == 200, resp.json()
+    plan = resp.json()
+    assert (plan["metrics"][-1:], plan["operations"][-1]["op"]) == (["ad_spend"], "query_metric")
+    assert (plan["params"]["channels"], plan["params"]["exclude_channels"]) == (None, ["email", "tiktok"])
+
+
+def test_confirm_without_proposal_returns_409(api, llm, set_cap):
+    """Kiểm tra [Đúng] khi ticket chỉ có chip → 409 conflict, ticket + clarifications không đổi, không gọi LLM thêm."""
+    set_cap(10)
+    created = api.post("/api/v1/tickets", json={"question": "Campaign nào ROAS lệch?"}, headers=MANAGER).json()
+    ticket_id = created["ticket"]["ticket_id"]
+    assert created["error"]["proposal"] is None
+
+    resp = api.post(_url(ticket_id, "/clarification"), json=CONFIRM_BODY, headers=MANAGER)
+
+    assert resp.status_code == 409
+    assert resp.json() == {"code": "conflict", "message": "Không có đề xuất để xác nhận"}
+    view = api.get(_url(ticket_id), headers=MANAGER).json()
+    assert (view["ticket"]["status"], view["clarifications"]) == ("needs_clarification", [])
+    assert llm.calls == ["planner"]
+
+
+def test_confirm_with_choice_returns_422(api, llm, set_cap):
+    """Kiểm tra body confirm=true kèm choice → 422 Pydantic, không gọi LLM, ticket giữ nguyên."""
+    ticket_id, _ = _seed_proposal_ticket()
+
+    resp = api.post(_url(ticket_id, "/clarification"), json={"confirm": True, "choice": "Đúng"}, headers=MANAGER)
+
+    assert resp.status_code == 422
+    assert llm.calls == []
+    assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"

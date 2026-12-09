@@ -54,7 +54,7 @@ from src.agents.query_registry import (
 )
 from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
-from src.services.llm import get_llm, llm_budget
+from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -348,6 +348,8 @@ class PlannerAnalysis(BaseModel):
     # PrivateAttr: không lộ ra JSON schema của LLM, LLM không tự điền được.
     # model_copy giữ lại; model_dump / model_validate thì MẤT (không phải field).
     _unsupported_message: str | None = PrivateAttr(default=None)
+    # Ứng viên đề xuất (#120): bản READY khi tin phạm vi kênh của LLM. Private → không vào prompt / schema.
+    _proposed: "PlannerAnalysis | None" = PrivateAttr(default=None)
 
     @classmethod
     def unsupported(cls, message: str) -> Self:
@@ -367,6 +369,24 @@ class PlannerAnalysis(BaseModel):
     def unsupported_message(self) -> str | None:
         """Return the reason set by ``unsupported``, or None for a generic refusal."""
         return self._unsupported_message
+
+    @property
+    def proposed(self) -> "PlannerAnalysis | None":
+        """Return the ready reading the Manager may confirm (#120), or None."""
+        return self._proposed
+
+    def with_proposal(self, candidate: "PlannerAnalysis | None") -> Self:
+        """Return a copy carrying ``candidate`` as the proposed reading.
+
+        Args:
+            candidate: Ready single-metric ``query_metric`` analysis, or None to drop the proposal.
+
+        Returns:
+            A copy of this analysis; fields and other private state are unchanged.
+        """
+        copy = self.model_copy()
+        copy._proposed = candidate
+        return copy
 
 
 @dataclass(frozen=True)
@@ -684,8 +704,10 @@ _CHANNEL_MENTION = re.compile(
 )
 # Cách nói loại trừ ngoài _EXCLUSION_PREFIX ("ngoài Google", "không gồm Google", "Google thì thôi"):
 # có từ phủ định trong 3 từ đứng trước, hoặc đuôi phủ định ngay sau (theo _negated của exp/channel-validate).
+# "đừng / chớ / miễn lấy email": cấm đoán cũng là phủ định → LLM điền channels=["email"] không được tin là "lấy".
 _NEGATION_WORDS = frozenset(
-    {"không", "chưa", "chẳng", "ngoài", "khác", "trừ", "bỏ", "loại", "except", "excluding", "without"}
+    {"không", "chưa", "chẳng", "đừng", "chớ", "miễn", "ngoài", "khác", "trừ", "bỏ", "loại",
+     "except", "excluding", "without"}
 )
 _NEGATION_WINDOW = 3
 _NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thì\s+thôi|khỏi)(?!\w)", re.IGNORECASE)
@@ -868,8 +890,11 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
     """Check both polarities against explicit, bounded channel clauses.
 
     When no clause can be read, a one-polarity answer whose channels are exactly the
-    channels the question names is still accepted (see ``_unverified_include_matches``
-    and ``_unverified_exclude_matches``).
+    channels the question names is still accepted as ready (see ``_unverified_include_matches``
+    and ``_unverified_exclude_matches``), as on develop. Those fallbacks refuse a negated
+    mention ("đừng lấy email" → ``channels=["email"]``), so such a reversed reading is
+    rejected here and ``_validate_analysis`` asks back with a proposal. Polarity is
+    otherwise unchecked — a reversed reading the fallbacks miss is a known limitation.
     """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
@@ -1355,9 +1380,46 @@ def _partial_grain_period(
     return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
 
 
+_CHANNEL_SCOPE_SUGGESTION = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+
+
+def _channel_scope_candidate(
+    result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Re-validate trusting the LLM's channel scope; keep only a ready single-metric query_metric.
+
+    Every other check (unmentioned_channel, channel_filter_issue, capability, period…) still
+    runs. A check that raises means no proposal, never a Planner retry.
+
+    A question that names a channel ("spend gg", "Google ấy") but a candidate with neither
+    ``channels`` nor ``exclude_channels`` is dropped: the proposal sentence would have no
+    channel clause, so the Manager could not see the channel was lost.
+    """
+    try:
+        candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
+    except ValueError:
+        return None
+    if (
+        candidate.status != PlannerStatus.READY
+        or candidate.intent != PlannerIntent.QUERY_METRIC
+        or len(candidate.metrics) != 1
+    ):
+        return None
+    filters = candidate.filters or AnalysisFilters()
+    if _mentioned_channels(ticket.question) and not (filters.channels or filters.exclude_channels):
+        logger.info("planner_proposal_dropped reason=channel_missing")
+        return None
+    return candidate
+
+
 def _validate_analysis(
-    result: PlannerAnalysis, ticket: PlannerTicket, *, knowledge_scope: RetrievalScope | None = None,
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    *,
+    knowledge_scope: RetrievalScope | None = None,
+    trust_channel_scope: bool = False,
 ) -> PlannerAnalysis:
+    llm_result = result  # bản gốc của LLM, để chạy lại khi dựng ứng viên đề xuất
     # Kênh chưa có dữ liệu: đọc từ câu gốc, không phụ thuộc output LLM (kể cả output lỗi) → kiểm đầu tiên.
     # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
     if missing := unavailable_channels(ticket.question):
@@ -1495,11 +1557,12 @@ def _validate_analysis(
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
         return result
-    if not _validate_channel_scope(ticket.question, channels, excluded):
-        return PlannerAnalysis(
-            status=PlannerStatus.NEEDS_CLARIFICATION,
-            suggestions=["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
+    if not trust_channel_scope:
+        clarification = PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_CHANNEL_SCOPE_SUGGESTION],
         )
+        if not _validate_channel_scope(ticket.question, channels, excluded):
+            return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
     # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
     # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
     channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
@@ -1816,7 +1879,34 @@ async def analyze_ticket(
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(ticket, analysis, llm, knowledge_scope)
+    elif analysis.proposed is not None:
+        # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
+        try:
+            verified = await _verify_query_metric(ticket, analysis.proposed, llm, knowledge_scope)
+        except LLMBudgetExceededError:
+            # Hết trần LLM/ngày ở lượt verifier phụ: không biến câu hỏi lại đã có thành 429.
+            logger.info("planner_proposal_dropped reason=llm_budget")
+            return PlannerRun(analysis.with_proposal(None), attempts, errors)
+        if verified.status == PlannerStatus.READY:
+            logger.info("planner_proposal_created metric=%s", verified.metrics[0])
+            analysis = analysis.with_proposal(verified)
+        else:
+            logger.info("planner_proposal_dropped reason=verifier")
+            analysis = analysis.with_proposal(None)
     return PlannerRun(analysis, attempts, errors)
+
+
+def metric_display_name(metric: str, scope: RetrievalScope | None = None) -> str:
+    """Return the Vietnamese catalog name of a metric, e.g. "ROAS đối soát" for reconciled_roas.
+
+    Args:
+        metric: Metric key in ``METRIC_REGISTRY``.
+        scope: Caller's Knowledge scope; None reads the manager view of every domain.
+
+    Returns:
+        The catalog display name, or ``metric`` itself when the catalog has none.
+    """
+    return _metric_vocabulary(scope).display_names.get(metric, metric)
 
 
 _Classification = TypeVar("_Classification")

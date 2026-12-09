@@ -31,9 +31,17 @@ from uuid import uuid4
 from langchain_core.runnables import Runnable
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
-from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
+from src.agents.plan_builder import (
+    CLARIFICATION_MESSAGE,
+    PlanBuildError,
+    PlanBuildResult,
+    QueryValidator,
+    _period_label,
+    build_query_plan,
+    render_interpretation,
+)
 from src.agents.plan_revision import revise_query_plan
-from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.planner import PlannerAnalysis, PlannerTicket, analyze_ticket, metric_display_name
 from src.agents.query_registry import Domain
 from src.agents.template_selector import BindValue, TemplateSelector
 from src.models.schemas import (
@@ -44,6 +52,8 @@ from src.models.schemas import (
     OperationType,
     PlanDecision,
     PlannerStatus,
+    Proposal,
+    ProposalSlots,
     PublishedReport,
     QueryKind,
     QueryPlan,
@@ -87,6 +97,8 @@ PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
 # Số lượt /clarification tối đa mỗi ticket; lượt sau → 409, không gọi Planner (chặn vòng hỏi lại vô hạn — LLM10).
 MAX_CLARIFICATIONS = 3
 CLARIFICATION_LIMIT_MESSAGE = f"Đã làm rõ {MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ"
+NO_PROPOSAL_MESSAGE = "Không có đề xuất để xác nhận"
+CONFIRM_PREFIX = "Xác nhận: "  # dòng ghi vào clarifications khi Manager bấm [Đúng] (#120)
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +233,13 @@ class Planner(Protocol):
         ...
 
 
+def _without_proposal(error: Error | None) -> Error | None:
+    """Bỏ `proposal` khỏi lỗi hỏi lại; `message` (đang là câu đề xuất) về câu hỏi lại chung."""
+    if error is None or error.proposal is None:
+        return error
+    return error.model_copy(update={"proposal": None, "message": CLARIFICATION_MESSAGE})
+
+
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
     """Kiểm `edited_summary` ở Gate 2 theo loại plan.
 
@@ -284,16 +303,67 @@ class LlmPlanner:
     async def plan(
         self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
     ) -> PlanBuildResult:
-        """Chạy LLM classify rồi build plan với `revision` cho trước."""
+        """Chạy LLM classify rồi build plan với `revision` cho trước.
+
+        Có ứng viên đề xuất (#120) thì kết quả vẫn `needs_clarification` nhưng mang `plan` /
+        `bindings` của ứng viên + `error.proposal` (xem `_propose`).
+        """
         run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
-        built = build_query_plan(
-            run.analysis,
+        built = self._build(run.analysis, revision)
+        if run.analysis.proposed is not None:
+            built = self._propose(built, run.analysis.proposed, revision, knowledge_scope)
+        return self._label(built)
+
+    def _build(self, analysis: PlannerAnalysis, revision: int) -> PlanBuildResult:
+        return build_query_plan(
+            analysis,
             validator=self._validator,
             max_rows_scanned=self._max_rows_scanned,
             revision=revision,
             selector=self._selector,
         )
-        return self._label(built)
+
+    def _propose(
+        self,
+        refused: PlanBuildResult,
+        candidate: PlannerAnalysis,
+        revision: int,
+        knowledge_scope: RetrievalScope | None,
+    ) -> PlanBuildResult:
+        """Dựng plan cho ứng viên đề xuất; không dựng được thì giữ nguyên câu hỏi lại cũ.
+
+        Args:
+            refused: Kết quả `needs_clarification` của phân tích gốc (giữ `suggestions`).
+            candidate: Phân tích READY query_metric đã qua verifier.
+            revision: Revision của plan nếu Manager xác nhận.
+            knowledge_scope: Scope của người hỏi, để lấy nhãn metric trong catalog.
+
+        Returns:
+            `refused` nếu builder lỗi / không ra READY / kỳ không có nhãn. Ngược lại vẫn
+            `needs_clarification`, kèm `plan` + `bindings` chờ xác nhận và `error.proposal`
+            (`message` = `interpretation`).
+        """
+        try:
+            pending = self._build(candidate, revision)
+        except PlanBuildError as exc:
+            logger.info("planner_proposal_dropped reason=build_error detail=%s", exc)
+            return refused
+        params = pending.plan.params if pending.plan is not None else None
+        period = _period_label(params.period_start, params.period_end, params.grain) if params else None
+        if pending.status != PlannerStatus.READY or period is None or refused.error is None:
+            logger.info("planner_proposal_dropped reason=build_%s", pending.status)
+            return refused
+        slots = ProposalSlots(
+            metric=candidate.metrics[0], period=period,
+            channels=params.channels, exclude_channels=params.exclude_channels,
+        )
+        interpretation = render_interpretation(slots, metric_display_name(slots.metric, knowledge_scope))
+        error = refused.error.model_copy(update={
+            "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),
+        })
+        return PlanBuildResult(
+            status=PlannerStatus.NEEDS_CLARIFICATION, plan=pending.plan, error=error, bindings=pending.bindings,
+        )
 
     async def revise(
         self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
@@ -377,12 +447,16 @@ class TicketRecord:
     `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
     `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
     `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
+    `pending_plan` / `pending_bindings`: plan dựng sẵn cho `error.proposal` (#120), chờ Manager
+    bấm [Đúng]; không bao giờ ra API, bị xóa ở mọi lần `_apply_plan` không có proposal.
     """
 
     ticket: Ticket
     error: Error | None = None
     plan: QueryPlan | None = None
     bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    pending_plan: QueryPlan | None = None
+    pending_bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
     domain_results: list[DomainResult] = field(default_factory=list)
     draft_report: DraftReport | None = None
     published_report: PublishedReport | None = None
@@ -594,15 +668,22 @@ class TicketService:
         return record
 
     async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
-        """Ghép câu hỏi gốc + các câu trả lời của Manager rồi chạy lại Planner.
+        """Trả lời câu hỏi lại: xác nhận đề xuất, hoặc ghép câu trả lời rồi chạy lại Planner.
 
-        `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ (độ dài / ký tự ẩn
-        đã chặn ở schema `ClarificationAnswer`). Vẫn mơ hồ → `needs_clarification` với lựa chọn mới.
+        Thứ tự kiểm: sai status → 409, đủ `MAX_CLARIFICATIONS` lượt → 409, rồi mới tới 2 nhánh:
+
+        - `confirm = true` ([Đúng], #120): dựng plan từ `pending_plan` / `pending_bindings` đã lưu,
+          **không gọi Planner / LLM** (nên không tính `LLM_DAILY_CAP`) → `awaiting_plan_approval`.
+          Vẫn tính 1 lượt: `clarifications` thêm "Xác nhận: <proposal.interpretation>".
+        - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
+          (độ dài / ký tự ẩn đã chặn ở schema). Ghép câu gốc + các lượt trước + `choice` rồi chạy
+          lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
-            TicketConflictError: Ticket không ở `needs_clarification`, hoặc đã đủ
-                `MAX_CLARIFICATIONS` lượt (không gọi Planner / LLM).
+            TicketConflictError: Ticket không ở `needs_clarification`, đã đủ `MAX_CLARIFICATIONS`
+                lượt, hoặc `confirm` khi ticket không có đề xuất (cả 3 không gọi Planner / LLM,
+                ticket không đổi).
             InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
@@ -612,6 +693,12 @@ class TicketService:
             # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
             if len(record.clarifications) >= MAX_CLARIFICATIONS:
                 raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
+            if answer.confirm:
+                self._confirm_proposal(record)
+                self.store.save(record)
+                return record
+            if answer.choice is None:  # schema đã chặn (confirm=false → choice bắt buộc); phòng gọi trực tiếp
+                raise InvalidTicketRequestError("Thiếu câu trả lời làm rõ")
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
@@ -622,9 +709,35 @@ class TicketService:
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
+            if len(record.clarifications) >= MAX_CLARIFICATIONS and record.pending_plan is not None:
+                # Lượt cuối: [Đúng] sẽ bị 409 giới hạn → không đưa ra đề xuất không bấm được.
+                record.error = _without_proposal(record.error)
+                record.pending_plan, record.pending_bindings = None, {}
+                logger.info("planner_proposal_dropped reason=clarification_limit id=%s", ticket_id)
             self.store.save(record)
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
+
+    def _confirm_proposal(self, record: TicketRecord) -> None:
+        """Đưa plan đề xuất đã lưu vào Gate 1 như 1 kết quả READY (không gọi Planner / LLM).
+
+        Raises:
+            TicketConflictError: Ticket không có `error.proposal` hoặc `pending_plan`; ticket không đổi.
+            InvalidTicketRequestError: Câu ghép (câu gốc + các lượt + dòng "Xác nhận: …") vượt
+                `PLANNER_QUESTION_MAX` — Gate 1 revise ghép đúng câu này; ticket không đổi.
+        """
+        proposal = record.error.proposal if record.error is not None else None
+        if proposal is None or record.pending_plan is None:
+            raise TicketConflictError(NO_PROPOSAL_MESSAGE)
+        line = f"{CONFIRM_PREFIX}{proposal.interpretation}"
+        if len("\n".join([record.ticket.question, *record.clarifications, line])) > PLANNER_QUESTION_MAX:
+            raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
+        built = PlanBuildResult(
+            status=PlannerStatus.READY, plan=record.pending_plan, bindings=record.pending_bindings,
+        )
+        record.clarifications.append(line)
+        self._apply_plan(record, built, self._now())  # error = None, xóa pending_*
+        logger.info("ticket_proposal_confirmed id=%s metric=%s", record.ticket.ticket_id, proposal.slots.metric)
 
     # ----- Gate 1 -----
 
@@ -811,7 +924,7 @@ class TicketService:
             logger.info(
                 "plan revise refused id=%s revision=%s code=%s", record.ticket.ticket_id, plan.revision, built.error.code
             )
-            error = built.error
+            error = _without_proposal(built.error)  # Analyst không có [Đúng]; plan đề xuất không được lưu
             if with_examples:
                 error = error.model_copy(update={"suggestions": _plan_revise_suggestions(plan, error.suggestions)})
             raise PlanRevisionError(error)
@@ -873,17 +986,25 @@ class TicketService:
         logger.info("ticket rejected id=%s", record.ticket.ticket_id)
 
     def _apply_plan(self, record: TicketRecord, built: PlanBuildResult, now: datetime) -> None:
-        """Map kết quả Planner → `Ticket.status` (contract mục 3)."""
+        """Map kết quả Planner → `Ticket.status` (contract mục 3).
+
+        `needs_clarification` có `error.proposal`: plan của ứng viên vào `pending_*` (không
+        phải `plan`, chưa qua Gate 1). Mọi kết quả khác xóa `pending_*`.
+        """
+        proposing = False
         if built.status == PlannerStatus.NEEDS_CLARIFICATION:
             status: TicketStatus = "needs_clarification"
+            proposing = built.error is not None and built.error.proposal is not None and built.plan is not None
         elif built.status == PlannerStatus.UNSUPPORTED:
             status = "unsupported"
         else:  # ready hoặc too_broad: đều có plan chờ Gate 1
             if built.plan is None:
                 raise ValueError(f"Planner status={built.status} phải có plan")
             status = "awaiting_plan_approval"
-        record.plan = built.plan
-        record.bindings = dict(built.bindings)
+        record.pending_plan = built.plan if proposing else None
+        record.pending_bindings = dict(built.bindings) if proposing else {}
+        record.plan = None if proposing else built.plan
+        record.bindings = {} if proposing else dict(built.bindings)
         record.error = built.error
         record.ticket = _with(record.ticket, status=status, updated_at=now)
 

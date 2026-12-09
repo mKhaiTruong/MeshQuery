@@ -112,12 +112,18 @@ def override_rag_flags(overrides: dict[str, str]):
         yield {"before": previous, "applied": dict(overrides)}
 
 
+# Key trong trace giữ object Python (không ghi thẳng vào report JSON); script đọc rồi bỏ chúng khỏi `runtime`.
+RAW_TRACE_KEYS = frozenset({"planner_run", "builder_result", "errors", "proposal_builder_result", "proposal_errors"})
+
+
 async def run_runtime_case(
     payload: dict, *, llm=None, knowledge_scope=None, knowledge_retriever=None, validator=None, max_rows_scanned=None,
 ):
     """Use runtime dependencies, with serial evaluator-only hooks for stage observations."""
     trace = {
         "calls": [], "retrieval": None, "planner_run": None, "builder_result": None, "errors": [],
+        # #120: LlmPlanner.plan build lần 2 cho ứng viên đề xuất; tách riêng để builder_result luôn là lần build gốc.
+        "proposal_builder_result": None, "proposal_errors": [],
         "overrides": {
             "llm": "fixture" if llm is not None else None,
             "knowledge_scope": (
@@ -153,6 +159,10 @@ async def run_runtime_case(
         return result
 
     def observe_build(analysis, **kwargs):
+        # Lần 1 = build gốc → builder_*; lần 2 (nếu có) = ứng viên proposal #120 → proposal_builder_*.
+        # Lỗi lần 2 vào proposal_errors: LlmPlanner._propose bắt PlanBuildError và giữ câu hỏi lại cũ.
+        prefix = "proposal_builder" if "builder_ms" in trace else "builder"
+        errors = trace["proposal_errors"] if prefix == "proposal_builder" else trace["errors"]
         if validator is not None:
             kwargs["validator"] = validator
         if max_rows_scanned is not None:
@@ -163,11 +173,11 @@ async def run_runtime_case(
         try:
             result = build(analysis, **kwargs)
         except Exception as exc:
-            trace["errors"].append(exc)
+            errors.append(exc)
             raise
         finally:
-            trace["builder_ms"] = (perf_counter() - started) * 1000
-        trace["builder_result"] = result
+            trace[f"{prefix}_ms"] = (perf_counter() - started) * 1000
+        trace[f"{prefix}_result"] = result
         return result
 
     async def observe_classifier(messages, runnable, decode, **kwargs):
