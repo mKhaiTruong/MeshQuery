@@ -704,8 +704,10 @@ _CHANNEL_MENTION = re.compile(
 )
 # Cách nói loại trừ ngoài _EXCLUSION_PREFIX ("ngoài Google", "không gồm Google", "Google thì thôi"):
 # có từ phủ định trong 3 từ đứng trước, hoặc đuôi phủ định ngay sau (theo _negated của exp/channel-validate).
+# "đừng / chớ / miễn lấy email": cấm đoán cũng là phủ định → LLM điền channels=["email"] không được tin là "lấy".
 _NEGATION_WORDS = frozenset(
-    {"không", "chưa", "chẳng", "ngoài", "khác", "trừ", "bỏ", "loại", "except", "excluding", "without"}
+    {"không", "chưa", "chẳng", "đừng", "chớ", "miễn", "ngoài", "khác", "trừ", "bỏ", "loại",
+     "except", "excluding", "without"}
 )
 _NEGATION_WINDOW = 3
 _NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thì\s+thôi|khỏi)(?!\w)", re.IGNORECASE)
@@ -888,11 +890,11 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
     """Check both polarities against explicit, bounded channel clauses.
 
     When no clause can be read, a one-polarity answer whose channels are exactly the
-    channels the question names is still accepted (see ``_unverified_include_matches``
-    and ``_unverified_exclude_matches``). Its polarity is unchecked ("đừng lấy email" →
-    ``channels=["email"]``): ``_validate_analysis`` turns it into a proposal when the
-    reading is a single-metric query_metric (#120). For other intents it stays accepted —
-    a reversed polarity there is a known limitation.
+    channels the question names is still accepted as ready (see ``_unverified_include_matches``
+    and ``_unverified_exclude_matches``), as on develop. Those fallbacks refuse a negated
+    mention ("đừng lấy email" → ``channels=["email"]``), so such a reversed reading is
+    rejected here and ``_validate_analysis`` asks back with a proposal. Polarity is
+    otherwise unchecked — a reversed reading the fallbacks miss is a known limitation.
     """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
@@ -905,16 +907,6 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
         logger.info("channel_scope_unverified_exclude channels=%s", ",".join(sorted(excluded or [])))
         return True
     return False
-
-
-def _unverified_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
-    """Return whether ``_validate_channel_scope`` accepts the scope only through an unverified fallback."""
-    included_keys = {name.casefold() for name in channels or []}
-    if read_channel_scope(question, frozenset(included_keys)) is not None:
-        return False
-    return _unverified_include_matches(question, included_keys, excluded) or _unverified_exclude_matches(
-        question, included_keys, excluded,
-    )
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
@@ -1571,12 +1563,6 @@ def _validate_analysis(
         )
         if not _validate_channel_scope(ticket.question, channels, excluded):
             return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
-        # Fallback chưa kiểm chiều lấy / loại: chỉ đổi sang đề xuất khi ứng viên đủ điều kiện proposal;
-        # intent khác giữ ready như trước #120 (hiểu ngược chiều ở đó là giới hạn đã biết).
-        if _unverified_channel_scope(ticket.question, channels, excluded) and (
-            candidate := _channel_scope_candidate(llm_result, ticket, knowledge_scope)
-        ):
-            return clarification.with_proposal(candidate)
     # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
     # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
     channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
