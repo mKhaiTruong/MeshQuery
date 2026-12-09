@@ -785,9 +785,11 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 
-    When no clause can be read, a one-polarity answer whose channels are exactly the
-    channels the question names is still accepted (see ``_unverified_include_matches``
-    and ``_unverified_exclude_matches``).
+    When no clause can be read, the scope is never accepted (#120). A one-polarity answer
+    whose channels are exactly the channels the question names (``_unverified_include_matches``
+    / ``_unverified_exclude_matches``) is only logged: the polarity itself is still unchecked
+    ("đừng lấy email" → ``channels=["email"]``), so the caller asks back, with a proposal
+    the Manager can read when the trusted reading is a single-metric query_metric.
     """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
@@ -795,10 +797,8 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
         return scope == (included_keys, set(excluded or []))
     if _unverified_include_matches(question, included_keys, excluded):
         logger.info("channel_scope_unverified_include channels=%s", ",".join(sorted(included_keys)))
-        return True
-    if _unverified_exclude_matches(question, included_keys, excluded):
+    elif _unverified_exclude_matches(question, included_keys, excluded):
         logger.info("channel_scope_unverified_exclude channels=%s", ",".join(sorted(excluded or [])))
-        return True
     return False
 
 

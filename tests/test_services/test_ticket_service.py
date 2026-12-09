@@ -1637,6 +1637,73 @@ async def test_builder_failure_keeps_old_clarification(monkeypatch):
     assert record.pending_plan is None
 
 
+def _analysis_with(**filters):
+    return {**PROPOSAL_ANALYSIS, "filters": {**PROPOSAL_ANALYSIS["filters"], **filters}}
+
+
+async def test_unavailable_channel_beats_proposal():
+    """Kiểm tra chặn cứng kênh ngoài dữ liệu (Zalo) thắng proposal: unsupported, không proposal, không pending."""
+    question = "Tổng chi phí quảng cáo tháng 11/2026, zalo với tiktok thì khỏi tính"
+    service = _proposal_service(_analysis_with(exclude_channels=["zalo", "tiktok"]), MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=question), MGR)
+
+    assert record.ticket.status == "unsupported"
+    assert record.error.code == "unsupported" and record.error.proposal is None
+    assert (record.plan, record.pending_plan) == (None, None)
+
+
+async def test_unmentioned_channel_beats_proposal():
+    """Kiểm tra LLM điền kênh không có trong câu (facebook) → unmentioned_channel chặn trước, không bao giờ ra proposal.
+
+    Lỗi validate → Planner retry; cả 2 lượt sai → PlannerError (502), ticket không được lưu.
+    """
+    from src.agents.planner import PlannerError
+
+    invented = _analysis_with(exclude_channels=["email", "facebook"])
+    service = _proposal_service(invented, invented, MATCH_AD_SPEND)
+
+    with pytest.raises(PlannerError, match="invalid_planner_output"):
+        await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+    assert len(service.store) == 0
+
+
+async def test_too_broad_candidate_gets_no_proposal():
+    """Kiểm tra ứng viên dựng ra plan too_broad → không proposal, không pending, giữ câu hỏi lại cũ."""
+    from src.agents.plan_builder import QueryValidator
+    from src.services.ticket_service import LlmPlanner
+
+    validator = Mock(spec=QueryValidator)
+    validator.estimate_rows.return_value = 10**9
+    planner = LlmPlanner(_scripted_llm(PROPOSAL_ANALYSIS, MATCH_AD_SPEND), validator=validator, max_rows_scanned=1)
+    service = TicketService(InMemoryTicketRepository(), planner, now=_clock())
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert (record.plan, record.pending_plan) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("filters", "sentence"),
+    [
+        # LLM hiểu NGƯỢC chiều: guard không kiểm được chiều → không ra ready, câu đề xuất lộ ra cho Manager thấy sai.
+        ({"channels": ["email"], "exclude_channels": None}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, chỉ kênh Email?"),
+        ({"channels": None, "exclude_channels": ["email"]}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email?"),
+    ],
+    ids=["llm_nguoc_chieu", "llm_dung_chieu"],
+)
+async def test_unchecked_polarity_is_proposed_not_ready(filters, sentence):
+    """Kiểm tra "đừng lấy email" (guard không đọc được chiều): cả 2 cách LLM hiểu đều thành proposal, không READY."""
+    question = "Tổng chi phí quảng cáo tháng 11/2026, đừng lấy email"
+    service = _proposal_service(_analysis_with(**filters), MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=question), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.message == record.error.proposal.interpretation == sentence
+    assert record.plan is None and record.pending_plan is not None
+
+
 async def test_next_planner_result_clears_pending_plan():
     """Kiểm tra "Chat thêm" ra kết quả khác (READY) → _apply_plan xóa pending, plan thật vào Gate 1."""
     service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND, PROPOSAL_ANALYSIS, MATCH_AD_SPEND)

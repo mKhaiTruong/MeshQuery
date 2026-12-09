@@ -1988,8 +1988,6 @@ def _channel_run(question, metric, domains, channels, quote, **filters):
 @pytest.mark.parametrize(
     ("question", "metric", "channels", "quote", "expected"),
     [
-        pytest.param(J15_QUESTION, "ad_spend", ["Facebook", "TikTok"], "ngân sách quảng cáo",
-                     ["facebook", "tiktok"], id="J15"),
         pytest.param(
             "6 thang cuoi nam 2026 tong dt quy gan ben google la bn v?", "attributed_revenue", ["google"],
             "dt quy gan", ["google"], id="J17",
@@ -2004,15 +2002,25 @@ def _channel_run(question, metric, domains, channels, quote, **filters):
     ],
 )
 async def test_include_only_channels_matching_question_are_ready(question, metric, channels, quote, expected):
-    """Kiểm tra kênh không nằm trong mệnh đề "chỉ / kênh / bên" nhưng LLM điền đúng tập kênh câu nhắc → ready.
-
-    "team Facebook với TikTok", "ben google" (không dấu) không đọc được mệnh đề kênh; trước đây luôn hỏi lại.
-    """
+    """Kiểm tra "bên google" (mệnh đề kênh đọc được) + LLM điền đúng kênh → ready như cũ."""
     run = await _channel_run(question, metric, ["marketing"], channels, quote)
 
     assert run.analysis.status == "ready", run.analysis.suggestions
     assert run.analysis.filters.channels == expected
     assert run.analysis.filters.exclude_channels is None
+
+
+async def test_include_only_channels_outside_clause_are_proposed():
+    """Kiểm tra J15 "team Facebook với TikTok" (không đọc được mệnh đề kênh) → hỏi lại kèm đề xuất, không ra ready.
+
+    LLM điền đúng tập kênh câu nhắc, nhưng chiều lấy / loại chưa kiểm được (#120): Manager xác nhận qua câu đề xuất.
+    """
+    run = await _channel_run(J15_QUESTION, "ad_spend", ["marketing"], ["Facebook", "TikTok"], "ngân sách quảng cáo")
+
+    assert (run.analysis.status, run.analysis.suggestions) == ("needs_clarification", [CHANNEL_ASK_BACK])
+    assert run.analysis.proposed.status == "ready"
+    assert run.analysis.proposed.filters.channels == ["facebook", "tiktok"]
+    assert run.analysis.proposed.filters.exclude_channels is None
 
 
 @pytest.mark.parametrize(
@@ -2047,13 +2055,15 @@ async def test_unverified_channels_that_do_not_match_still_ask_back(question, me
 
 
 def test_unverified_include_rejects_extra_channel():
-    """Đối chứng mức hàm: LLM điền thừa kênh (Google không có trong J15) → không cho qua.
+    """Đối chứng mức hàm: nhánh include không kiểm chứng chỉ khớp đúng tập kênh, và không bao giờ cho qua (#120).
 
     Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
     """
-    from src.agents.planner import _validate_channel_scope
+    from src.agents.planner import _unverified_include_matches, _validate_channel_scope
 
-    assert _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)
+    assert _unverified_include_matches(J15_QUESTION, {"facebook", "tiktok"}, None)
+    assert not _unverified_include_matches(J15_QUESTION, {"facebook", "tiktok", "google"}, None)
+    assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)  # khớp vẫn không cho qua
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok", "google"], None)
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], ["google"])
 
@@ -2083,17 +2093,21 @@ def test_unverified_include_rejects_extra_channel():
                      "ad_spend", ["tiktok"], "tien chay ads", ["tiktok"], id="kenh_con_lai_khong_dau"),
     ],
 )
-async def test_exclude_only_channels_matching_negated_mentions_are_ready(question, metric, excluded, quote, expected):
+async def test_exclude_only_channels_matching_negated_mentions_are_proposed(
+    question, metric, excluded, quote, expected,
+):
     """Kiểm tra câu loại kênh không đọc được mệnh đề ("ko tinh gg", "tru gg ra", "bỏ phần của email với tiktok ra").
 
-    LLM chỉ điền exclude_channels đúng tập kênh câu nhắc (kể cả alias "gg") và mọi kênh đều bị phủ định → ready,
-    alias đổi về tên catalog. Trước đây guard luôn hỏi lại.
+    LLM chỉ điền exclude_channels đúng tập kênh câu nhắc (kể cả alias "gg") và mọi kênh đều bị phủ định → trước
+    #120 ra ready; nay hỏi lại kèm ứng viên READY (alias đã đổi về tên catalog) để Manager xác nhận.
     """
     run = await _channel_run(question, metric, ["marketing"], None, quote, exclude_channels=excluded)
 
-    assert run.analysis.status == "ready", run.analysis.suggestions
-    assert run.analysis.filters.channels is None
-    assert sorted(run.analysis.filters.exclude_channels) == sorted(expected)
+    assert (run.analysis.status, run.analysis.suggestions) == ("needs_clarification", [CHANNEL_ASK_BACK])
+    proposed = run.analysis.proposed
+    assert proposed.status == "ready"
+    assert proposed.filters.channels is None
+    assert sorted(proposed.filters.exclude_channels) == sorted(expected)
 
 
 @pytest.mark.parametrize(
@@ -2136,13 +2150,15 @@ async def test_unverified_exclude_that_does_not_match_still_asks_back(question, 
 
 
 def test_unverified_exclude_rejects_extra_channel():
-    """Đối chứng mức hàm: LLM loại thừa Facebook (câu chỉ nhắc gg) → không cho qua.
+    """Đối chứng mức hàm: nhánh exclude không kiểm chứng chỉ khớp đúng tập kênh, và không bao giờ cho qua (#120).
 
     Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
     """
-    from src.agents.planner import _validate_channel_scope
+    from src.agents.planner import _unverified_exclude_matches, _validate_channel_scope
 
-    assert _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])
+    assert _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google"])
+    assert not _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google", "facebook"])
+    assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])  # khớp vẫn không cho qua
     assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google", "facebook"])
 
 
