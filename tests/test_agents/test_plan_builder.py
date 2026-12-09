@@ -144,6 +144,44 @@ def test_period_label_names_month_spans(start, end, label):
     assert _period_label(start, end, "month") == label
 
 
+@pytest.mark.parametrize(
+    ("channels", "exclude", "scope"),
+    [
+        (None, None, ""),  # mọi kênh → bỏ cả cụm phạm vi
+        (["tiktok"], None, ", chỉ kênh TikTok"),
+        (None, ["facebook", "google"], ", không tính Facebook và Google"),
+        (["google", "email"], ["tiktok"], ", chỉ kênh Google và Email, không tính TikTok"),
+    ],
+)
+def test_render_interpretation_channel_scope(channels, exclude, scope):
+    """Kiểm tra 4 ca phạm vi kênh của câu đề xuất (template contract mục 5 › Proposal)."""
+    from src.agents.plan_builder import render_interpretation
+    from src.models.schemas import ProposalSlots
+
+    slots = ProposalSlots(metric="reconciled_roas", period="2026-10", channels=channels, exclude_channels=exclude)
+
+    assert render_interpretation(slots, "ROAS đối soát") == f"Ý bạn là: ROAS đối soát tháng 10/2026{scope}?"
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "text"),
+    [
+        (date(2026, 10, 1), date(2026, 11, 1), "tháng 10/2026"),
+        (date(2026, 9, 1), date(2026, 10, 1), "tháng 9/2026"),  # bỏ số 0 đầu
+        (date(2026, 7, 1), date(2026, 10, 1), "Q3/2026"),
+        (date(2026, 8, 1), date(2026, 10, 1), "tháng 08–09/2026"),
+    ],
+)
+def test_render_interpretation_period_from_period_label(start, end, text):
+    """Kiểm tra kỳ trong câu đề xuất đi từ nhãn của `_period_label` (tháng / quý / dải tháng)."""
+    from src.agents.plan_builder import _period_label, render_interpretation
+    from src.models.schemas import ProposalSlots
+
+    slots = ProposalSlots(metric="ad_spend", period=_period_label(start, end, "month"))
+
+    assert render_interpretation(slots, "Chi phí quảng cáo") == f"Ý bạn là: Chi phí quảng cáo {text}?"
+
+
 def query_metric_span(metric, start, end, scope="total"):
     return PlannerAnalysis(
         status=PlannerStatus.READY,

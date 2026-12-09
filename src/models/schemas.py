@@ -273,6 +273,34 @@ class Ticket(BaseModel):
         return self
 
 
+class ProposalSlots(BaseModel):
+    """Giữ các slot LLM đã điền đủ cho 1 cách hiểu đề xuất (contract mục 5 › Proposal).
+
+    Cùng nghĩa với field cùng tên ở `QueryPlan` / `PlanParams`: `channels = None` là mọi kênh,
+    `exclude_channels = None` là không loại kênh nào.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    metric: str = Field(..., min_length=1, examples=["reconciled_roas"])
+    period: str = Field(..., min_length=1, description="Nhãn kỳ của `_period_label`", examples=["2026-10", "Q3/2026"])
+    channels: list[str] | None = None
+    exclude_channels: list[str] | None = None
+
+
+class Proposal(BaseModel):
+    """Đề xuất 1 cách hiểu cho Manager bấm [Đúng] (contract mục 1 #19).
+
+    `interpretation` do code sinh từ `slots` theo template (`render_interpretation`), không lấy
+    lời LLM, nên câu Manager đọc luôn khớp plan sẽ dựng khi `confirm = true`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    interpretation: str = Field(..., min_length=1)
+    slots: ProposalSlots
+
+
 class Error(BaseModel):
     """Mô tả lỗi nghiệp vụ hiện thẳng lên UI (kèm HTTP 200, riêng forbidden là body của 403)."""
 
@@ -280,11 +308,14 @@ class Error(BaseModel):
     message: str = Field(..., min_length=1, description="Tiếng Việt, hiện thẳng lên UI")
     suggestions: list[str] | None = Field(default=None, description="Chip lựa chọn (needs_clarification, too_broad)")
     denied_domains: list[Domain] | None = Field(default=None, description="Chỉ cho forbidden")
+    proposal: Proposal | None = Field(default=None, description="Chỉ cho needs_clarification khi đủ slot")
 
     @model_validator(mode="after")
     def _check_code_fields(self) -> "Error":
         if self.denied_domains is not None and self.code != "forbidden":
             raise ValueError("denied_domains chỉ dùng cho code=forbidden")
+        if self.proposal is not None and self.code != "needs_clarification":
+            raise ValueError("proposal chỉ dùng cho code=needs_clarification")
         if self.code == "forbidden" and not self.denied_domains:
             raise ValueError("code=forbidden phải có denied_domains")
         if self.code == "needs_clarification" and not self.suggestions:
@@ -558,15 +589,26 @@ class ClarificationAnswer(BaseModel):
 
     `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc
     danh sách gợi ý. Chặn ở đây: 1–2000 ký tự, có ký tự khác khoảng trắng, không ký tự ẩn / điều khiển.
+    `confirm = true` là bấm [Đúng] cho `error.proposal` (contract mục 1 #19): khi đó không gửi
+    `choice`; ngược lại `choice` bắt buộc. Sai luật → ValidationError (422 ở route).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     # max_length đồng bộ với TicketCreate.question / feedback: chặn body dài vô hạn (LLM10).
-    choice: str = Field(..., min_length=1, max_length=2000, pattern=r"\S", examples=["Tháng 10/2026"])
+    choice: str | None = Field(default=None, min_length=1, max_length=2000, pattern=r"\S", examples=["Tháng 10/2026"])
+    confirm: bool = False
 
     _to_nfc = field_validator("choice", mode="before")(normalize_nfc)
     _check_hidden_chars = field_validator("choice")(reject_hidden_chars)
+
+    @model_validator(mode="after")
+    def _check_choice_or_confirm(self) -> Self:
+        if self.confirm and self.choice is not None:
+            raise ValueError("confirm=true không đi kèm choice")
+        if not self.confirm and self.choice is None:
+            raise ValueError("choice bắt buộc khi confirm=false")
+        return self
 
 
 class _Decision(BaseModel):

@@ -19,6 +19,7 @@ from src.models.schemas import (
     PlannerStatus,
     PlanParams,
     PreparedQuery,
+    ProposalSlots,
     QueryCost,
     QueryPlan,
     QueryPlanStatus,
@@ -115,6 +116,48 @@ def _period_label(start: date, end: date, grain: str) -> str | None:
     if start.year == last.year:
         return f"{start.month:02d}–{last.month:02d}/{start.year:04d}"
     return f"{start.month:02d}/{start.year:04d}–{last.month:02d}/{last.year:04d}"
+
+
+_CHANNEL_DISPLAY = {"facebook": "Facebook", "google": "Google", "tiktok": "TikTok", "email": "Email"}
+_SINGLE_MONTH_LABEL = re.compile(r"([0-9]{4})-(0[1-9]|1[0-2])")
+_MONTH_SPAN_LABEL = re.compile(r"[0-9]{2}(?:/[0-9]{4})?–[0-9]{2}/[0-9]{4}")
+
+
+def _period_text(label: str) -> str:
+    """Turn a `_period_label` result into the Vietnamese phrase of the proposal sentence."""
+    if month := _SINGLE_MONTH_LABEL.fullmatch(label):
+        return f"tháng {int(month[2])}/{month[1]}"
+    if _MONTH_SPAN_LABEL.fullmatch(label):
+        return f"tháng {label}"
+    return label  # Q3/2026, 2026-W43
+
+
+def _channel_list(channels: list[str]) -> str:
+    names = [_CHANNEL_DISPLAY.get(code, code) for code in channels]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} và {names[-1]}"
+
+
+def render_interpretation(slots: ProposalSlots, metric_label: str) -> str:
+    """Render the proposal sentence the Manager confirms, from slots only (contract mục 5 › Proposal).
+
+    Template: "Ý bạn là: <nhãn metric> <kỳ>, <phạm vi kênh>?". The channel clause is
+    "chỉ kênh X", "không tính X và Y", or "chỉ kênh X, không tính Y" when both lists are set;
+    it is dropped entirely when neither is set (every channel).
+
+    Args:
+        slots: Filled slots; `period` is a `_period_label` result such as "2026-10" or "Q3/2026".
+        metric_label: Vietnamese metric name from the catalog `display_names`, e.g. "ROAS đối soát".
+
+    Returns:
+        The sentence, e.g. "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?".
+    """
+    scope = []
+    if slots.channels:
+        scope.append(f"chỉ kênh {_channel_list(slots.channels)}")
+    if slots.exclude_channels:
+        scope.append(f"không tính {_channel_list(slots.exclude_channels)}")
+    clause = "".join(f", {part}" for part in scope)
+    return f"Ý bạn là: {metric_label} {_period_text(slots.period)}{clause}?"
 
 
 def _operations(metrics: list[str], domains: list[Domain]) -> list[Operation]:

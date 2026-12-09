@@ -527,6 +527,44 @@ def test_clarification_answer_rejects_invalid_body(body):
         ClarificationAnswer.model_validate(body)
 
 
+@pytest.mark.parametrize("body", [{"confirm": True, "choice": "Tháng 10/2026"}, {"confirm": False}])
+def test_clarification_answer_needs_exactly_one_of_confirm_or_choice(body):
+    """Kiểm tra confirm=true kèm choice, hoặc confirm=false thiếu choice → lỗi (422 ở route)."""
+    with pytest.raises(ValidationError):
+        ClarificationAnswer.model_validate(body)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [({"confirm": True}, (None, True)), ({"choice": "Tháng 10/2026"}, ("Tháng 10/2026", False))],
+)
+def test_clarification_answer_accepts_confirm_or_choice(body, expected):
+    """Kiểm tra 2 body hợp lệ: bấm [Đúng] (chỉ confirm) và "Chat thêm" (chỉ choice, như cũ)."""
+    answer = ClarificationAnswer.model_validate(body)
+    assert (answer.choice, answer.confirm) == expected
+
+
+_PROPOSAL = {
+    "interpretation": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+    "slots": {"metric": "reconciled_roas", "period": "2026-10", "channels": None, "exclude_channels": ["facebook"]},
+}
+
+
+def test_error_proposal_round_trips_with_needs_clarification():
+    """Kiểm tra Error.proposal hợp lệ với needs_clarification và giữ suggestions như cũ."""
+    error = Error(code="needs_clarification", message=_PROPOSAL["interpretation"], suggestions=["Chat thêm"],
+                  proposal=_PROPOSAL)
+    assert error.proposal.slots.exclude_channels == ["facebook"]
+    assert Error.model_validate(error.model_dump()) == error
+
+
+@pytest.mark.parametrize("code", ["unsupported", "too_broad", "source_error"])
+def test_error_proposal_rejected_for_other_codes(code):
+    """Kiểm tra proposal chỉ đi với needs_clarification; code khác → ValidationError."""
+    with pytest.raises(ValidationError, match="proposal"):
+        Error(code=code, message="x", suggestions=["a"], proposal=_PROPOSAL)
+
+
 def test_plan_decision_approve_needs_no_feedback():
     """Kiểm tra approve hợp lệ chỉ với action + revision (ví dụ mục 6.1 bước ④)."""
     decision = PlanDecision.model_validate_json('{"action": "approve", "revision": 1}')
