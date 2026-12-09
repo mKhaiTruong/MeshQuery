@@ -886,6 +886,37 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
     return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in excluded}
 
 
+# "tru" không dấu ngay trước kênh ("tru gg ra", "tru fb ra"): "trừ" (loại) hay không, LLM hay đọc ngược thành
+# channels=[X] → không tin fallback nào, hỏi lại (kèm proposal). Che trước từ ghép không dấu chứa "tru"
+# ("du tru / luu tru / tich tru / cu tru / tru so") để không kích hoạt nhầm. "trừ" có dấu không bị ảnh hưởng.
+_ASCII_TRU_COMPOUND = re.compile(r"(?<!\w)(?:(?:du|luu|tich|cu)\s+tru|tru\s+so)(?!\w)", re.IGNORECASE)
+# Tập đệm đóng, tối đa 2 từ giữa "tru" và kênh ("tru kenh gg", "tru phan cua fb", "tru di gg"). Không dùng \w+
+# tự do: "tru chi phi quang cao Google" là "tru" đứng xa, không phải loại Google. _NEGATION_FILLER_WORDS thiếu "đi".
+_TRU_FILLER_WORDS = ("kenh", "phan", "cua", "di", "cac", "ben", "nguon", "kênh", "phần", "của", "đi", "các", "bên", "nguồn")
+_ASCII_TRU = re.compile(rf"(?<!\w)tru\s+(?:(?:{'|'.join(_TRU_FILLER_WORDS)})\s+){{0,2}}", re.IGNORECASE)
+
+
+def _ascii_tru_before_channel(question: str) -> bool:
+    """Return whether a plain ASCII "tru" stands right before a channel name ("tru gg ra").
+
+    "tru" is read on the NFC question (so "trừ" with diacritics never matches) after
+    masking compounds such as "du tru" / "luu tru"; up to two filler words from
+    ``_TRU_FILLER_WORDS`` may stand between ("tru phan cua fb ra"). The channel is read
+    on the accent-stripped question, aliases included ("gg", "fb").
+
+    Args:
+        question: Raw Ticket question.
+
+    Returns:
+        True for "Chi phí tháng 10/2026 tru gg ra" or "tru kenh gg ra"; False for
+        "du tru chi phi Google", "tru chi phi quang cao Google" and "trừ Google ra".
+    """
+    question = normalize("NFC", question)
+    folded = _strip_accents(question)
+    masked = _ASCII_TRU_COMPOUND.sub(lambda hit: "_" * len(hit[0]), question)
+    return any(_CHANNEL_MENTION.match(folded, hit.end()) for hit in _ASCII_TRU.finditer(masked))
+
+
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 
@@ -895,7 +926,12 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
     mention ("đừng lấy email" → ``channels=["email"]``), so such a reversed reading is
     rejected here and ``_validate_analysis`` asks back with a proposal. Polarity is
     otherwise unchecked — a reversed reading the fallbacks miss is a known limitation.
+    A plain ASCII "tru" right before a channel ("tru gg ra") is never accepted, whichever
+    list the LLM filled (see ``_ascii_tru_before_channel``).
     """
+    if _ascii_tru_before_channel(question):
+        logger.info("channel_scope_ascii_tru")
+        return False
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
     if scope is not None:
