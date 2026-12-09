@@ -59,6 +59,7 @@ Manager ──POST /tickets──▶ Ticket
 | 16 | Ghép 2 domain theo **`period × campaign_id`** (chốt với B) | `channel`, `campaign_name` lấy từ bảng `marketing.campaigns` (không phải key join). Left join từ Marketing: dòng Sales có `campaign_id` không có spend trong kỳ (vd organic) không vào ROAS. Ngược lại, campaign **có spend nhưng không có đơn** → `reconciled_revenue = 0`, `reconciled_roas = 0` (`COALESCE(reconciled_revenue, 0)` sau left join); chỉ `ad_spend = 0` mới ra `reported_roas = reconciled_roas = null` |
 | 17 | `reconciled_revenue` (Sales) = `SUM(net_sales × order_attribution.credit_weight)`, attribution **Linear**. **Net Sales theo plan v2.2:** chỉ đơn **`completed`**, `net_sales = gross − discount − refund trong 30 ngày` kể từ `order_date` | Tên cột đã chốt theo `catalog/sales_contract.md`: `orders.gross_amount`, `orders.discount_amount`, `refunds.refunded_at`, `refunds.refund_amount`. Refund tính trong `[order_date, order_date + 30 ngày)` và ghi nhận không muộn hơn `as_of_date` (tham số bind của mẫu Sales, mục 5 › `PlanParams`). `credit_weight` theo Linear: mỗi campaign chạm đơn được `1/n`, tổng weight của 1 đơn = 1. Refund trong cửa sổ 30 ngày cộng dồn theo `order_id` **trước** khi join (tránh nhân dòng), tính vào kỳ của `order_date`. Seed cố định `as_of_date = 2026-12-05` → tháng 10 đủ cửa sổ 30 ngày; kỳ chưa đủ vẫn trả số + cảnh báo "số tạm" (MVP3, mục 9 #4) |
 | 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend` (`reconciled_revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
+| 19 | **Đề xuất + xác nhận** (`Error.proposal`, `ClarificationAnswer.confirm`) — issue #120 | LLM điền **đủ slot** (`metric`, `period`, `channels`, `exclude_channels`) nhưng guard của code không kiểm được cách hiểu → không hỏi lại từ đầu mà **đề xuất 1 cách hiểu**: ticket vẫn `needs_clarification`, `error.proposal` = slot + câu diễn giải **do code sinh theo template** (không phải lời LLM), `error.message = proposal.interpretation`. Manager bấm **[Đúng]** → `confirm: true`, dựng plan từ proposal đã lưu, **không gọi LLM**. **Chặn cứng giữ nguyên, không bao giờ ra proposal**: RBAC, kênh / metric ngoài catalog, kỳ ngoài dữ liệu, evidence bịa |
 
 ### User mock
 
@@ -78,7 +79,7 @@ Manager ──POST /tickets──▶ Ticket
 | `POST` | `/api/v1/tickets` | `manager` | `TicketCreate` | `TicketView` | Tạo ticket; Planner chạy đồng bộ → trả ticket kèm trạng thái plan |
 | `GET` | `/api/v1/tickets` | `manager` · `analyst` | query `?status=` | `TicketView[]` | `manager`: chỉ ticket có `created_by = X-User` (danh sách ở M1) · `analyst`: hàng đợi việc (mọi ticket). Lọc theo `Ticket.status`; field theo mục 5 › Quyền xem |
 | `GET` | `/api/v1/tickets/{ticket_id}` | `manager` (ticket của mình) · `analyst` | — | `TicketView` | Manager chỉ thấy field theo mục 5 › Quyền xem |
-| `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ) |
+| `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ). `confirm: true` → dựng plan từ `error.proposal` đã lưu, không gọi LLM (mục 1 #19) |
 | `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
 | `POST` | `/api/v1/tickets/{ticket_id}/plan/decision` | `analyst` | `PlanDecision` | `TicketView` | **Gate 1.** **Check RBAC** lại (mục 1 #15). `approve` → chạy query → trả `DraftReport` (đồng bộ). `revise` → Planner sửa plan theo `feedback` (đồng bộ): `200` plan `revision + 1`, hoặc `422` body `Error` (plan cũ giữ nguyên) |
 | `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport`. `revise` → trình bày lại draft (`200`, `DraftReport.revision + 1`, vẫn Gate 2), hoặc feedback đòi đổi dữ liệu → revise plan như Gate 1 (`200`, về `awaiting_plan_approval`); không dùng được → `422` |
@@ -97,7 +98,7 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi); `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi), hoặc `confirm: true` khi ticket không có `error.proposal`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
 | `422` | Body sai schema (Pydantic); `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9) |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
@@ -114,10 +115,10 @@ Manager ──POST /tickets──▶ Ticket
 | `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
 | `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
 | `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |
-| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision`; `/clarification` lượt thứ 4 (tối đa 3 lượt mỗi ticket): message "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", **không gọi LLM** |
+| `409` | `conflict` | Sai trạng thái hoặc lệch `revision` / `report_revision`; `/clarification` lượt thứ 4 (tối đa 3 lượt mỗi ticket): message "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", **không gọi LLM**; `/clarification` với `confirm: true` mà ticket không có `error.proposal` (ticket không đổi, không tính lượt) |
 | `422` | `invalid_request` | Body đúng schema nhưng sai so với state ticket (câu làm rõ ghép vượt 2000 ký tự, `confirmed_variants`, `edited_summary` ở bảng trên) |
 | `422` | `needs_clarification` · `unsupported` | `revise` 2 cổng: `feedback` mơ hồ / ngoài phạm vi. Body `Error{code, message, suggestions?}` (có `suggestions` → UI hiện chip, bấm chip = điền nguyên văn vào ô góp ý). Không tạo revision, ticket không ghi `error`. Gate 1 (cả `needs_clarification` lẫn `unsupported`): `suggestions` = chip của Planner (nếu có, giữ trước) + mẫu feedback đã chạy được (`PLAN_REVISE_EXAMPLES` ở `ticket_service.py`): `Chỉ lấy TikTok` · `Loại thêm Facebook` · `Không loại Facebook nữa` · `Đổi kỳ sang 2026-09`, plan UC03 thêm `low_ratio = 0.8`; bỏ trùng. Gate 2 `requires_replan` mà Planner không hiểu: chỉ chip của Planner, không thêm mẫu. Gate 2 feedback mơ hồ về cách trình bày: luôn `needs_clarification` + 3 chip cố định (`Viết ngắn gọn hơn` · `Dùng ngôn ngữ dễ hiểu, ít thuật ngữ` · `Trình bày dạng bảng`) |
-| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM); `question` / `feedback` / `choice` chứa ký tự ẩn / điều khiển (Unicode `Cf` / `Cc` trừ tab, xuống dòng — vd zero-width `U+200B`, bidi `U+202E`), message nêu mã `U+XXXX` (chống giấu chỉ thị — LLM01; không gọi LLM) |
+| `422` | — (body `{detail: [...]}`) | Body sai schema (Pydantic), vd `reject` thiếu `feedback`, field lạ, `question` / `feedback` / `choice` dài quá 2000 ký tự hoặc `edited_summary` quá 8000 (chặn token đầu vào / body vô hạn — LLM10; không gọi LLM); `question` / `feedback` / `choice` chứa ký tự ẩn / điều khiển (Unicode `Cf` / `Cc` trừ tab, xuống dòng — vd zero-width `U+200B`, bidi `U+202E`), message nêu mã `U+XXXX` (chống giấu chỉ thị — LLM01; không gọi LLM); `/clarification` gửi `confirm: true` kèm `choice` có giá trị (không gọi LLM, không tính lượt) |
 | `429` | `rate_limited` | Hết `LLM_DAILY_CAP` lượt gọi LLM thật của **toàn app** trong ngày (giờ VN, reset 00:00 UTC+7); mỗi lần gọi kể cả retry tính 1 lượt. Message: "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai." Ưu tiên hơn `502` |
 | `500` | `plan_build_error` | Không dựng được plan từ ngân hàng SQL |
 | `502` | `planner_error` | LLM của Planner lỗi kết nối / HTTP / cấu hình (`provider_*`); `POST /tickets`, `/clarification` thêm output JSON sai sau retry. `revise` 2 cổng: output sai sau retry → `422 needs_clarification` + chip (dòng `422` ở trên), lý do (`validation_errors`) chỉ ghi log. Lý do kỹ thuật chỉ ghi log |
@@ -134,7 +135,7 @@ Manager ──POST /tickets──▶ Ticket
 
 | `status` | Sau endpoint | Ý nghĩa | Bước tiếp |
 |----------|--------------|---------|-----------|
-| `needs_clarification` | `POST /tickets` · `/clarification` (vẫn mơ hồ) | Câu hỏi mơ hồ (thiếu kỳ, thiếu kênh…). `error.suggestions` = danh sách lựa chọn cho Manager | Manager → `/clarification` |
+| `needs_clarification` | `POST /tickets` · `/clarification` (vẫn mơ hồ) | Câu hỏi mơ hồ (thiếu kỳ, thiếu kênh…). `error.suggestions` = danh sách lựa chọn cho Manager; hoặc đủ slot nhưng guard không kiểm được → `error.proposal` = cách hiểu đề xuất (mục 1 #19) | Manager → `/clarification` (`choice`, hoặc `confirm: true` khi có `proposal`) |
 | `unsupported` | `POST /tickets` | Không khớp mẫu nào trong ngân hàng SQL, hoặc guardrail chặn ghi/xóa | Kết thúc |
 | `awaiting_plan_approval` | `POST /tickets` · `/clarification` | Có `QueryPlan` chờ Gate 1 (xem `QueryPlan.status`). Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/plan/decision` |
 | `awaiting_report_review` | `/plan/decision` (approve) | Đã chạy, có `DraftReport` chờ Gate 2. Analyst bị RBAC chặn (`403`) **không** đổi trạng thái này | Analyst đủ quyền → `/report/decision` |
@@ -179,10 +180,23 @@ Manager ──POST /tickets──▶ Ticket
 
 | Field | Type | Bắt buộc | Ghi chú |
 |-------|------|----------|---------|
-| `choice` | `string` (1–2000) | ✅ | Chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc danh sách gợi ý |
+| `choice` | `string` (1–2000) | ✅ khi `confirm = false` | Chip trong `error.suggestions` hoặc câu Manager tự gõ; không bắt buộc thuộc danh sách gợi ý. Bỏ trống khi `confirm = true` |
+| `confirm` | `bool` | optional (mặc định `false`) | `true` = Manager bấm **[Đúng]** cho `error.proposal` (mục 1 #19). `confirm = true` mà `choice` có giá trị → `422` |
 
 > Planner ghép `question` gốc + các `choice` trước đó + `choice` mới rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
 > Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
+>
+> **`confirm: true`** (chỉ hợp lệ khi ticket đang có `error.proposal`):
+> - Dựng plan **từ proposal đã lưu ở server** (không lấy slot từ body), **không gọi LLM** → không tính `LLM_DAILY_CAP`, không ra `429` / `502`. Plan dựng xong vẫn qua Validator như thường → ticket `awaiting_plan_approval` (vẫn qua Gate 1)
+> - Vẫn tính **1 lượt** trong `MAX_CLARIFICATIONS`; đã đủ 3 lượt → `409` như trên (kiểm trước)
+> - Ticket không có `proposal` (vd đang hiện chip `suggestions`) → `409`, ticket không đổi
+> - Gửi kèm `choice` có giá trị → `422` (body sai schema, mục 2), ticket không đổi, không tính lượt
+>
+> **"Chat thêm"** = gửi `choice` như cũ (`confirm` bỏ trống / `false`): Planner chạy lại với LLM, proposal cũ bị bỏ.
+>
+> **UI (D)** khi ticket `needs_clarification`:
+> - `error.proposal != null` → hiện `error.message` (= `proposal.interpretation`) + **2 nút** `[Đúng]` (gửi `{confirm: true}`) / `[Chat thêm]` (mở ô nhập, gửi `{choice}`)
+> - `error.proposal == null` → chip `error.suggestions` như cũ. Ca **thiếu slot** cũng đi đường này (cùng format `Error`, không có `proposal`)
 
 ### `PlanDecision` (Gate 1)
 
@@ -220,7 +234,7 @@ Manager ──POST /tickets──▶ Ticket
 | `error` | `Error \| null` | optional | |
 | `clarifications` | `string[]` | ✅ (mặc định `[]`) | Các `choice` Manager đã gửi ở `/clarification`, theo thứ tự. **Mọi role** đều nhận (kể cả Analyst thiếu domain): Analyst ở Gate 1 thấy vì sao plan lệch câu gốc |
 
-> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error`, `clarifications` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` khi `needs_clarification`). Field còn lại = `null`.
+> **Quyền xem:** `manager` chỉ nhận `ticket`, `published_report`, `error`, `clarifications` (`error.message` chung chung, không lộ SQL / tên bảng; **có** `error.suggestions` / `error.proposal` khi `needs_clarification`). Field còn lại = `null`.
 > Ở `GET /tickets`, `manager` chỉ nhận ticket có `created_by = X-User` (lọc ở server, không phải UI); ticket người khác không có trong danh sách.
 > `analyst` không được cấp đủ domain của plan (mục 1 #15): `GET /tickets`, `GET /tickets/{id}` vẫn trả `ticket` (để thấy hàng đợi) nhưng `plan` = `draft_report` = `null` — không lộ SQL / số liệu qua đường này.
 
@@ -376,8 +390,14 @@ Manager ──POST /tickets──▶ Ticket
 | `Error` | `code` | `string` | ✅ | `needs_clarification`, `unsupported`, `write_not_allowed`, `forbidden`, `too_broad`, `source_error`, `grain_error` |
 | | `message` | `string` | ✅ | Tiếng Việt, hiện thẳng lên UI |
 | | `suggestions` | `string[]` | optional | Chip lựa chọn (`needs_clarification`, `too_broad`) |
+| | `proposal` | `Proposal \| null` | optional | Chỉ với `needs_clarification` khi LLM điền **đủ slot** nhưng guard không kiểm được (mục 1 #19); khi có thì `message = proposal.interpretation`. Thiếu slot / chặn cứng → `null` |
 | | `denied_domains` | `string[]` | optional | Chỉ cho `forbidden` (body của HTTP `403`) |
 | `HealthResponse` | `status` | `"ok"` | ✅ | Giữ như `src/main.py` hiện tại |
+
+**`Proposal`**: `{ "interpretation": string, "slots": { "metric": string, "period": string, "channels": string[] | null, "exclude_channels": string[] | null } }`
+- `interpretation`: câu tiếng Việt **code sinh từ `slots` theo template** (không lấy lời LLM) → câu hiện cho Manager luôn khớp đúng plan sẽ dựng
+- Template (#120): `"Ý bạn là: <nhãn metric tiếng Việt từ catalog> <kỳ>, <phạm vi kênh>?"` — kỳ dạng `tháng 10/2026` (grain tháng) hoặc `Q3/2026`; phạm vi kênh `không tính X và Y` (`exclude_channels`) hoặc `chỉ kênh X` (`channels`), mọi kênh không loại thì bỏ cả cụm `, <phạm vi kênh>`. Vd `"Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?"`
+- `slots`: cùng nghĩa với field cùng tên ở `QueryPlan` / `PlanParams` (`period` theo `grain`, `channels: null` = mọi kênh, `exclude_channels: null` = không loại kênh nào). Server lưu proposal theo ticket; `confirm: true` dựng plan từ bản đã lưu này
 
 ---
 
@@ -571,6 +591,26 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 ```
 
 → Planner chạy lại, response `ticket.status = "awaiting_plan_approval"` (như mục 6.1 bước ②).
+
+**Ticket `needs_clarification` có `proposal`** (mục 1 #19) — Manager hỏi "Tháng 10 ROAS thật của kênh ngoài Facebook ra sao?": LLM điền đủ slot nhưng guard không kiểm được "ROAS thật" = `reconciled_roas`:
+
+```json
+{ "ticket": { "status": "needs_clarification", "...": "..." },
+  "error": { "code": "needs_clarification",
+             "message": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+             "proposal": {
+               "interpretation": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+               "slots": { "metric": "reconciled_roas", "period": "2026-10",
+                          "channels": null, "exclude_channels": ["facebook"] } } } }
+```
+
+→ UI hiện 2 nút. Manager bấm **[Đúng]** — `POST /api/v1/tickets/{id}/clarification`:
+
+```json
+{ "confirm": true }
+```
+
+→ Plan dựng từ proposal đã lưu, không gọi LLM, response `ticket.status = "awaiting_plan_approval"`. Bấm **[Chat thêm]** → gửi `{ "choice": "..." }` như ví dụ trên.
 
 ---
 
