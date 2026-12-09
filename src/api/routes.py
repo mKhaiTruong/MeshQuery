@@ -284,6 +284,13 @@ Manager = Annotated[MockUser, Depends(require_manager)]
 Analyst = Annotated[MockUser, Depends(require_analyst)]
 AnyUser = Annotated[MockUser, Depends(current_user)]
 
+# Message 502 `planner_error`: provider_* (mạng / HTTP / cấu hình) vs output LLM sai sau retry.
+PLANNER_UNAVAILABLE_MESSAGE = "Planner tạm thời lỗi, vui lòng thử lại."
+INVALID_PLANNER_OUTPUT_MESSAGE = (
+    "Hệ thống chưa xử lý được câu này. Bạn thử diễn đạt lại, ghi rõ chỉ số và kỳ, "
+    "ví dụ 'Chi phí quảng cáo tháng 10/2026'."
+)
+
 # Lỗi service → (HTTP status, code); body `{code, message}` để UI hiện thẳng message.
 _SERVICE_ERRORS: tuple[tuple[type[TicketServiceError], int, str], ...] = (
     (TicketNotFoundError, 404, "not_found"),
@@ -336,9 +343,11 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
     if isinstance(exc, PlannerError):
         # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
         logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
-        return JSONResponse(
-            status_code=502, content={"code": "planner_error", "message": "Planner tạm thời lỗi, vui lòng thử lại."}
+        # Output LLM sai sau retry: thường do câu hỏi khó hiểu → gợi ý diễn đạt lại; lỗi provider_* giữ message cũ.
+        message = (
+            INVALID_PLANNER_OUTPUT_MESSAGE if str(exc) == "invalid_planner_output" else PLANNER_UNAVAILABLE_MESSAGE
         )
+        return JSONResponse(status_code=502, content={"code": "planner_error", "message": message})
     if isinstance(exc, (PlanBuildError, TemplateError)):
         logger.error("plan build failed ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(

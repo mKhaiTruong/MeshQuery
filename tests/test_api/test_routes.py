@@ -1,9 +1,11 @@
+import json
 import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
@@ -738,8 +740,9 @@ def test_flow_empty_store_lists_nothing(api):
 @pytest.mark.parametrize(
     "question",
     [
-        unicodedata.normalize("NFD", "Campaign nào ROAS thấp?"),  # gõ kiểu tổ hợp dấu
-        "CAMPAIGN NÀO ROAS THẤP?",
+        # "ROAS lệch" (không phải "ROAS thấp"): stub luôn trả UC03, câu cần bằng chứng gap mới ra plan
+        unicodedata.normalize("NFD", "Campaign nào ROAS lệch?"),  # gõ kiểu tổ hợp dấu
+        "CAMPAIGN NÀO ROAS LỆCH?",
     ],
 )
 def test_flow_vietnamese_question_stored_verbatim(api, question):
@@ -790,5 +793,25 @@ def test_flow_planner_llm_failure_returns_502_without_storing(api):
 
     assert resp.status_code == 502
     assert resp.json() == {"code": "planner_error", "message": "Planner tạm thời lỗi, vui lòng thử lại."}
+    assert routes._TICKETS == {}
+    assert api.get("/api/v1/tickets", headers=ANALYST).json() == []
+
+
+def test_flow_planner_invalid_output_twice_returns_502_with_rephrase_hint(api):
+    """Kiểm tra LLM trả field lạ cả 2 lần → 502 planner_error kèm gợi ý diễn đạt lại, ticket không được lưu."""
+    calls = []
+
+    def invalid_llm(messages):
+        calls.append(messages)
+        return AIMessage(content=json.dumps({"status": "ready", "sql": "DROP TABLE orders"}))
+
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(invalid_llm)
+
+    resp = api.post("/api/v1/tickets", json=CLEAR_BODY, headers=MANAGER)
+
+    assert len(calls) == 2  # retry đúng 1 lần rồi dừng
+    assert resp.status_code == 502
+    assert resp.json() == {"code": "planner_error", "message": routes.INVALID_PLANNER_OUTPUT_MESSAGE}
+    assert "Chi phí quảng cáo tháng 10/2026" in resp.json()["message"]
     assert routes._TICKETS == {}
     assert api.get("/api/v1/tickets", headers=ANALYST).json() == []

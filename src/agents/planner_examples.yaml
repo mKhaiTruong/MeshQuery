@@ -189,3 +189,13 @@ examples:
 - id: SYN_31
   question: "Với reported_roas, đặt kỳ chính tháng 10/2025 và kỳ gốc tháng 12/2025; trừ TikTok."
   output: '{"status":"ready","intent":"compare_period","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-10-01","period_end":"2025-11-01","compare_start":"2025-12-01","compare_end":"2026-01-01","channels":null,"exclude_channels":["tiktok"],"low_ratio":null},"suggestions":[]}'
+# Single-period ROAS: the bank only has ROAS inside UC03 / compare_period, so RAG pulled "kỳ đối chiếu" into one-period ROAS questions.
+- id: SYN_ROAS_01
+  question: ROAS báo cáo tháng 8/2025 là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-08-01","period_end":"2025-09-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_ROAS_02
+  question: Tháng 3/2026 ROAS đối soát chung đạt bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["reconciled_roas"],"domains":["marketing","sales"],"filters":{"grain":"month","period_start":"2026-03-01","period_end":"2026-04-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_ROAS_03
+  question: Reported ROAS của từng campaign tháng 5/2025, bỏ email.
+  output: '{"status":"ready","intent":"query_metric","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-05-01","period_end":"2025-06-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["email"],"low_ratio":null},"metric_scope":"campaign","suggestions":[]}'
