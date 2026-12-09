@@ -131,3 +131,62 @@ Ruff theo phạm vi CI (`src/`, `tests/`) và hai script mới đạt; không s�
 Lệnh và output đã tóm tắt trong [README bằng chứng](../eval/security_check_2026_12/README.md).
 Audit trail, durable execution, quota theo user (#116 việc 1/2/4), GS03 live và checklist sau deploy (#113)
 vẫn là các phần việc tiếp theo, không nhận là đã hoàn tất trong đợt DB/scan này.
+
+### 3.5. Audit trail — #116 việc 1
+
+Kiểm tra bổ sung ngày **09/12/2026**, nhánh `test/security-audit-and-runtime`,
+base `develop@31cac26` (đã có #118, #124). Mục 3.4 ghi phạm vi còn lại tại đợt DB/scan 08/12;
+các mục 3.5–3.8 ghi kết quả mới cho việc 1/2/4. Chỉ thêm test, bằng chứng và phân tích, chưa sửa runtime.
+
+**Kết quả: PARTIAL.** Tạo ticket và 6 quyết định ở hai Gate đã có log sự kiện;
+actor có trong log tạo/decision, timestamp do formatter stdout cung cấp. Log decision chưa có plan/report revision.
+Log phụ của revise có old→new revision; `plan_history` giữ plan superseded, draft gần nhất giữ sau publish/reject,
+nhưng chưa có lịch sử đủ actor/time cho từng lần hoặc lịch sử toàn bộ draft.
+
+403 thiếu domain có user + domain bị chặn; 429 có ticket ID nếu đã tồn tại, status/code, nhưng thiếu actor/action/revision.
+403 sai role đi qua dependency handler khác, chưa có log audit ứng dụng tương ứng.
+Confirm proposal #124 có log chuyển trạng thái, không tiêu thêm quota, nhưng cũng chưa có đủ metadata audit.
+
+[Bảng từng hành động, vị trí code, trường còn thiếu và test](../eval/security_check_2026_12/runtime_audit.md).
+Đề xuất A/B cân nhắc event metadata thống nhất với UTC, request ID và revision trước/sau;
+nếu cần lịch sử bền thì thiết kế event journal/outbox gắn với transaction lưu ticket.
+Không thêm câu hỏi, feedback, SQL hoặc số liệu nghiệp vụ vào event. Chưa sửa log/schema trong nhánh này.
+
+### 3.6. Durable execution — #116 việc 2
+
+**Chỉ phân tích code, không thực hiện kill/restart server hoặc thêm recovery.** RAM mất toàn bộ ticket khi restart.
+Postgres giữ snapshot đã commit, gồm state/revision/draft và pending proposal, nhưng không tự tiếp tục tác vụ.
+Gate 1 chạy SQL trong thread rồi mới `save`; chưa có checkpoint/intent bền cho lần approve đang chạy,
+không có trạng thái `running` trong `TicketStatus`. Restart giữa SQL và commit có thể để lại snapshot cũ
+`awaiting_plan_approval`: người dùng phải tải lại state và có thể cần duyệt lại.
+
+Đã lập [bảng điểm gián đoạn, trạng thái còn lại và hậu quả](../eval/security_check_2026_12/runtime_audit.md),
+phân biệt chưa save / đã commit nhưng chưa trả response, RAM/Postgres và các revision đang sửa.
+Lock hiện chỉ trong process; upsert snapshot chưa có compare-and-swap theo revision nên nhiều instance là rủi ro cần thiết kế riêng.
+Đề xuất: GET lại sau lỗi; nếu cần recovery thì thêm durable job/intent, lease/timeout,
+startup sweeper và idempotency/revision check. Không tự coi mọi ticket chờ duyệt là job kẹt rồi chạy SQL.
+
+### 3.7. Quota LLM — #116 việc 4
+
+**Đã xác nhận trần chung toàn app**, không có user ID trong `LLMDailyBudget.consume()` hoặc key của store Postgres.
+Test HTTP hiện có chứng minh Manager dùng hết cap thì Analyst revise bị 429.
+Counter RAM mất khi restart; counter Postgres theo ngày dùng chung cho các instance cùng store.
+Mặc định code là 150/ngày; giá trị live 300 do issue #116 nêu, chưa kiểm Railway trong đợt này.
+Một request có thể tiêu nhiều lượt do retry/verifier; confirm proposal không gọi lại LLM nên không bị chặn bởi cap đã hết.
+
+Đề xuất **50 lượt gọi LLM/user/ngày**, giữ cap chung 300/ngày nếu A/B tiếp tục cấu hình trong issue;
+cùng ngày UTC+7, consume cả hai counter atomically và tính cho actor của thao tác.
+[Vị trí dự kiến sửa và test cần có nếu triển khai](../eval/security_check_2026_12/runtime_audit.md).
+Chưa thêm cap theo user hoặc đổi config. Header danh tính vẫn mock, nên giới hạn theo user cũng chưa thay thế auth thật.
+
+### 3.8. Bằng chứng và giới hạn của đợt audit/runtime
+
+[Test mới](../tests/test_api/test_security_audit_runtime.py) kiểm log có sẵn cho tạo ticket, cả hai Gate,
+403/429, revision và proposal confirm bằng service/route thật với LLM/connector giả.
+[Kết quả kiểm tra](../eval/security_check_2026_12/runtime_validation.json) ghi số test, skip và hash file test;
+[báo cáo chi tiết](../eval/security_check_2026_12/runtime_audit.md) có lệnh tái hiện và bảng evidence.
+**2009 passed, 17 skipped** trong full suite (gồm 20 test mới đạt); Ruff phạm vi CI sạch.
+Các test Postgres cần DB và thư viện eval chưa sẵn có được ghi skip, không tính là bằng chứng DB/restart thật.
+Không dùng API key thật, không tiêu quota nhóm, không áp thay đổi live và không nhận đã kiểm chứng restart/concurrency trên production.
+Các phần thiếu về log/durable execution/quota được ghi thành đề xuất cho A/B, không coi là đã sửa.
+GS03 live và checklist sau deploy (#113) vẫn chưa thực hiện trong nhánh này.

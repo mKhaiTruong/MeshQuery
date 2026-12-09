@@ -1,8 +1,16 @@
 """Planning catalog for the Marketing and Sales demo (API Contract v2.2)."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
+from functools import cache
+from pathlib import Path
 from types import MappingProxyType
+
+import yaml
+
+DATA_PRODUCTS_PATH = Path(__file__).resolve().parents[2] / "catalog" / "data_products.yaml"
 
 
 class Domain(StrEnum):
@@ -98,3 +106,54 @@ METRIC_REGISTRY = MappingProxyType(
         "reconciled_roas": MetricDefinition(DOMAIN_REGISTRY, ("reconciled_revenue", "ad_spend")),
     }
 )
+
+
+def _month(text: str) -> date:
+    """Parse a "YYYY-MM" month into its first day."""
+    return date.fromisoformat(f"{text}-01")
+
+
+@dataclass(frozen=True)
+class DataCoverage:
+    """Months a domain's seed data covers, both ends inclusive.
+
+    Attributes:
+        first_month: First day of the first covered month, e.g. 2026-08-01.
+        last_month: First day of the last covered month, e.g. 2026-11-01.
+    """
+
+    first_month: date
+    last_month: date
+
+    @property
+    def end(self) -> date:
+        """Return the exclusive end of the coverage (first day of the month after ``last_month``)."""
+        year, month = divmod(self.last_month.month, 12)
+        return date(self.last_month.year + year, month + 1, 1)
+
+    def covers(self, start: date, end: date) -> bool:
+        """Return whether every day of ``[start, end)`` lies inside the covered months."""
+        return self.first_month <= start and end <= self.end
+
+
+@cache
+def data_coverage() -> Mapping[Domain, DataCoverage]:
+    """Load each domain's data coverage from ``catalog/data_products.yaml``.
+
+    Returns:
+        Domain -> coverage, e.g. ``{Domain.MARKETING: DataCoverage(2026-08-01, 2026-11-01), ...}``.
+
+    Raises:
+        ValueError: A domain is missing ``coverage`` or its start is after its end.
+    """
+    catalog = yaml.safe_load(DATA_PRODUCTS_PATH.read_text(encoding="utf-8"))
+    coverage = {}
+    for name, product in catalog["data_products"].items():
+        declared = product.get("coverage") or {}
+        if "start" not in declared or "end" not in declared:
+            raise ValueError(f"missing_coverage:{name}")
+        first, last = _month(str(declared["start"])), _month(str(declared["end"]))
+        if first > last:
+            raise ValueError(f"inverted_coverage:{name}")
+        coverage[Domain(name)] = DataCoverage(first, last)
+    return MappingProxyType(coverage)

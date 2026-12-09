@@ -50,6 +50,7 @@ from src.agents.query_registry import (
     PlannerIntent,
     canonical_channel,
     catalog_channel,
+    data_coverage,
     normalize_channels,
 )
 from src.agents.question_aliases import normalize_question
@@ -886,6 +887,37 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
     return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in excluded}
 
 
+# "tru" không dấu ngay trước kênh ("tru gg ra", "tru fb ra"): "trừ" (loại) hay không, LLM hay đọc ngược thành
+# channels=[X] → không tin fallback nào, hỏi lại (kèm proposal). Che trước từ ghép không dấu chứa "tru"
+# ("du tru / luu tru / tich tru / cu tru / tru so") để không kích hoạt nhầm. "trừ" có dấu không bị ảnh hưởng.
+_ASCII_TRU_COMPOUND = re.compile(r"(?<!\w)(?:(?:du|luu|tich|cu)\s+tru|tru\s+so)(?!\w)", re.IGNORECASE)
+# Tập đệm đóng, tối đa 2 từ giữa "tru" và kênh ("tru kenh gg", "tru phan cua fb", "tru di gg"). Không dùng \w+
+# tự do: "tru chi phi quang cao Google" là "tru" đứng xa, không phải loại Google. _NEGATION_FILLER_WORDS thiếu "đi".
+_TRU_FILLER_WORDS = ("kenh", "phan", "cua", "di", "cac", "ben", "nguon", "kênh", "phần", "của", "đi", "các", "bên", "nguồn")
+_ASCII_TRU = re.compile(rf"(?<!\w)tru\s+(?:(?:{'|'.join(_TRU_FILLER_WORDS)})\s+){{0,2}}", re.IGNORECASE)
+
+
+def _ascii_tru_before_channel(question: str) -> bool:
+    """Return whether a plain ASCII "tru" stands right before a channel name ("tru gg ra").
+
+    "tru" is read on the NFC question (so "trừ" with diacritics never matches) after
+    masking compounds such as "du tru" / "luu tru"; up to two filler words from
+    ``_TRU_FILLER_WORDS`` may stand between ("tru phan cua fb ra"). The channel is read
+    on the accent-stripped question, aliases included ("gg", "fb").
+
+    Args:
+        question: Raw Ticket question.
+
+    Returns:
+        True for "Chi phí tháng 10/2026 tru gg ra" or "tru kenh gg ra"; False for
+        "du tru chi phi Google", "tru chi phi quang cao Google" and "trừ Google ra".
+    """
+    question = normalize("NFC", question)
+    folded = _strip_accents(question)
+    masked = _ASCII_TRU_COMPOUND.sub(lambda hit: "_" * len(hit[0]), question)
+    return any(_CHANNEL_MENTION.match(folded, hit.end()) for hit in _ASCII_TRU.finditer(masked))
+
+
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 
@@ -895,7 +927,12 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
     mention ("đừng lấy email" → ``channels=["email"]``), so such a reversed reading is
     rejected here and ``_validate_analysis`` asks back with a proposal. Polarity is
     otherwise unchecked — a reversed reading the fallbacks miss is a known limitation.
+    A plain ASCII "tru" right before a channel ("tru gg ra") is never accepted, whichever
+    list the LLM filled (see ``_ascii_tru_before_channel``).
     """
+    if _ascii_tru_before_channel(question):
+        logger.info("channel_scope_ascii_tru")
+        return False
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
     if scope is not None:
@@ -1383,6 +1420,42 @@ def _partial_grain_period(
 _CHANNEL_SCOPE_SUGGESTION = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
 
 
+def period_coverage_issue(
+    domains: Iterable[str], periods: Iterable[tuple[date, date] | None],
+) -> PlannerAnalysis | None:
+    """Ask back when any month of a resolved period lies outside the domains' data coverage.
+
+    Coverage of several domains is their overlap. A period only partly inside ("Q3/2026"
+    with data from 08/2026) is outside too, because the missing month would read as 0.
+    The warning log carries only the periods and domains, never the question.
+
+    Args:
+        domains: Domains of the analysis, e.g. ``["marketing", "sales"]``.
+        periods: Resolved ``(start, end)`` windows, end exclusive; None entries are skipped.
+
+    Returns:
+        A needs_clarification analysis without proposal, e.g. suggestion
+        "Dữ liệu hiện có từ 08/2026 đến 11/2026 …", or None when every period is covered.
+    """
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    windows = [window for window in periods if window is not None]
+    if not coverage or not windows:
+        return None
+    first = max(item.first_month for item in coverage)
+    last = min(item.last_month for item in coverage)
+    if all(item.covers(*window) for item in coverage for window in windows):
+        return None
+    logger.warning(
+        "period_outside_coverage periods=%s domains=%s",
+        ",".join(f"{start.isoformat()}..{end.isoformat()}" for start, end in windows),
+        ",".join(sorted(str(name) for name in domains)),
+    )
+    return PlannerAnalysis(
+        status=PlannerStatus.NEEDS_CLARIFICATION,
+        suggestions=[f"Dữ liệu hiện có từ {first:%m/%Y} đến {last:%m/%Y} — chọn kỳ nằm trong khoảng này."],
+    )
+
+
 _ERROR_CODE = re.compile(r"[a-z_]+")
 
 
@@ -1650,6 +1723,10 @@ def _validate_analysis(
             suggestions.append("Cung cấp kỳ chính, kèm năm.")
         if comparing and base is None:
             suggestions.append("Cung cấp kỳ đối chiếu, kèm năm.")
+    # Giới hạn #12: kỳ đã chốt mà có tháng ngoài dữ liệu seed → hỏi lại trước Gate 1, không dựng plan ra bảng rỗng.
+    # Chạy cả trong _channel_scope_candidate → ứng viên ngoài coverage không READY → không có proposal.
+    if coverage_issue := period_coverage_issue(result.domains, (target, base)):
+        return coverage_issue
     # Trend đã tự kiểm kỳ trọn grain trong trend_windows; các intent khác: SQL bind đúng ngày nhưng báo cáo
     # gắn nhãn cả kỳ, nên khoảng ngày lẻ hoặc "nửa đầu tháng" (đã resolve thành cả tháng) phải hỏi lại.
     if capability.max_periods is None and _partial_grain_period(ticket, grain, target, base):

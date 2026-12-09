@@ -5,8 +5,11 @@ không cần monkeypatch ChatOpenAI — mock đúng tầng (tại seam), phần 
 được test thật 100%.
 """
 
+from datetime import date
+from types import MappingProxyType
 from unittest.mock import AsyncMock
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from langgraph.checkpoint.memory import MemorySaver
@@ -56,6 +59,23 @@ async def fake_generate(state, partial: bool = False) -> FinalAnswer:
         confidence=0.9,
         used_tools=[t["tool"] for t in trace],
     )
+
+
+@pytest.fixture(autouse=True)
+def wide_data_coverage(request, monkeypatch):
+    """Widen the Planner's data coverage to 2000-01 → 2100-12 unless the test is marked ``real_coverage``.
+
+    Old tests use periods outside the seed months (7/2025, Q3/2026…) to check period /
+    channel parsing, not coverage. Tests of the coverage rule opt into the catalog
+    with ``@pytest.mark.real_coverage``.
+    """
+    if request.node.get_closest_marker("real_coverage"):
+        return
+    from src.agents import planner
+    from src.agents.query_registry import DataCoverage, Domain
+
+    wide = MappingProxyType({domain: DataCoverage(date(2000, 1, 1), date(2100, 12, 1)) for domain in Domain})
+    monkeypatch.setattr(planner, "data_coverage", lambda: wide)
 
 
 @pytest_asyncio.fixture
