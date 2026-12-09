@@ -96,6 +96,8 @@ PLANNER_QUESTION_MAX = 2000  # = PlannerTicket.question max_length
 # Số lượt /clarification tối đa mỗi ticket; lượt sau → 409, không gọi Planner (chặn vòng hỏi lại vô hạn — LLM10).
 MAX_CLARIFICATIONS = 3
 CLARIFICATION_LIMIT_MESSAGE = f"Đã làm rõ {MAX_CLARIFICATIONS} lần, hãy tạo ticket mới với câu hỏi đầy đủ"
+NO_PROPOSAL_MESSAGE = "Không có đề xuất để xác nhận"
+CONFIRM_PREFIX = "Xác nhận: "  # dòng ghi vào clarifications khi Manager bấm [Đúng] (#120)
 
 
 # ---------------------------------------------------------------------------
@@ -658,15 +660,22 @@ class TicketService:
         return record
 
     async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
-        """Ghép câu hỏi gốc + các câu trả lời của Manager rồi chạy lại Planner.
+        """Trả lời câu hỏi lại: xác nhận đề xuất, hoặc ghép câu trả lời rồi chạy lại Planner.
 
-        `choice` là 1 chip trong `error.suggestions` hoặc câu Manager tự gõ (độ dài / ký tự ẩn
-        đã chặn ở schema `ClarificationAnswer`). Vẫn mơ hồ → `needs_clarification` với lựa chọn mới.
+        Thứ tự kiểm: sai status → 409, đủ `MAX_CLARIFICATIONS` lượt → 409, rồi mới tới 2 nhánh:
+
+        - `confirm = true` ([Đúng], #120): dựng plan từ `pending_plan` / `pending_bindings` đã lưu,
+          **không gọi Planner / LLM** (nên không tính `LLM_DAILY_CAP`) → `awaiting_plan_approval`.
+          Vẫn tính 1 lượt: `clarifications` thêm "Xác nhận: <proposal.interpretation>".
+        - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
+          (độ dài / ký tự ẩn đã chặn ở schema). Ghép câu gốc + các lượt trước + `choice` rồi chạy
+          lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
-            TicketConflictError: Ticket không ở `needs_clarification`, hoặc đã đủ
-                `MAX_CLARIFICATIONS` lượt (không gọi Planner / LLM).
+            TicketConflictError: Ticket không ở `needs_clarification`, đã đủ `MAX_CLARIFICATIONS`
+                lượt, hoặc `confirm` khi ticket không có đề xuất (cả 3 không gọi Planner / LLM,
+                ticket không đổi).
             InvalidTicketRequestError: Câu ghép vượt 2000 ký tự.
         """
         async with self._locks[ticket_id]:
@@ -676,6 +685,12 @@ class TicketService:
             # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
             if len(record.clarifications) >= MAX_CLARIFICATIONS:
                 raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
+            if answer.confirm:
+                self._confirm_proposal(record)
+                self.store.save(record)
+                return record
+            if answer.choice is None:  # schema đã chặn (confirm=false → choice bắt buộc); phòng gọi trực tiếp
+                raise InvalidTicketRequestError("Thiếu câu trả lời làm rõ")
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
@@ -689,6 +704,22 @@ class TicketService:
             self.store.save(record)
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
+
+    def _confirm_proposal(self, record: TicketRecord) -> None:
+        """Đưa plan đề xuất đã lưu vào Gate 1 như 1 kết quả READY (không gọi Planner / LLM).
+
+        Raises:
+            TicketConflictError: Ticket không có `error.proposal` hoặc `pending_plan`; ticket không đổi.
+        """
+        proposal = record.error.proposal if record.error is not None else None
+        if proposal is None or record.pending_plan is None:
+            raise TicketConflictError(NO_PROPOSAL_MESSAGE)
+        built = PlanBuildResult(
+            status=PlannerStatus.READY, plan=record.pending_plan, bindings=record.pending_bindings,
+        )
+        record.clarifications.append(f"{CONFIRM_PREFIX}{proposal.interpretation}")
+        self._apply_plan(record, built, self._now())  # error = None, xóa pending_*
+        logger.info("ticket_proposal_confirmed id=%s metric=%s", record.ticket.ticket_id, proposal.slots.metric)
 
     # ----- Gate 1 -----
 

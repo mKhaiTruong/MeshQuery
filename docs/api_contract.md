@@ -188,7 +188,7 @@ Manager ──POST /tickets──▶ Ticket
 >
 > **`confirm: true`** (chỉ hợp lệ khi ticket đang có `error.proposal`):
 > - Dựng plan **từ proposal đã lưu ở server** (không lấy slot từ body), **không gọi LLM** → không tính `LLM_DAILY_CAP`, không ra `429` / `502`. Plan dựng xong vẫn qua Validator như thường → ticket `awaiting_plan_approval` (vẫn qua Gate 1)
-> - Vẫn tính **1 lượt** trong `MAX_CLARIFICATIONS`; đã đủ 3 lượt → `409` như trên (kiểm trước)
+> - Vẫn tính **1 lượt** trong `MAX_CLARIFICATIONS`; đã đủ 3 lượt → `409` như trên (kiểm trước). Lượt này ghi vào `TicketView.clarifications` dạng `"Xác nhận: <proposal.interpretation>"` (vd `"Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?"`)
 > - Ticket không có `proposal` (vd đang hiện chip `suggestions`) → `409`, ticket không đổi
 > - Gửi kèm `choice` có giá trị → `422` (body sai schema, mục 2), ticket không đổi, không tính lượt
 >

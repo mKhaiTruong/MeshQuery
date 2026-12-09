@@ -1716,3 +1716,87 @@ async def test_next_planner_result_clears_pending_plan():
     assert record.ticket.status == "awaiting_plan_approval"
     assert record.plan is not None and record.error is None
     assert (record.pending_plan, record.pending_bindings) == (None, {})
+
+
+# ----- #120 bước 4: Manager bấm [Đúng] (confirm=true) -----
+
+CONFIRM = ClarificationAnswer(confirm=True)
+
+
+def proposing(interpretation="Ý bạn là: ROAS đối soát tháng 10/2026?"):
+    """`PlanBuildResult` có đề xuất như `LlmPlanner._propose` trả (plan + bindings chờ xác nhận)."""
+    slots = {"metric": "reconciled_roas", "period": "2026-10", "channels": None, "exclude_channels": None}
+    error = Error(code="needs_clarification", message=interpretation, suggestions=SUGGESTIONS,
+                  proposal={"interpretation": interpretation, "slots": slots})
+    return PlanBuildResult(status=PlannerStatus.NEEDS_CLARIFICATION, plan=_plan(), error=error, bindings=BINDINGS)
+
+
+async def test_confirm_moves_pending_plan_to_gate1_without_planner():
+    """Kiểm tra [Đúng] → awaiting_plan_approval với đúng pending plan + bindings, không gọi lại Planner / LLM."""
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+    pending_plan, pending_bindings = record.pending_plan, record.pending_bindings
+    interpretation = record.error.proposal.interpretation
+    service._planner = FakePlanner()  # không còn outcome nào: gọi Planner là test vỡ
+
+    record = await service.clarify(record.ticket.ticket_id, CONFIRM, MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert (record.plan, record.bindings, record.error) == (pending_plan, pending_bindings, None)
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+    assert record.clarifications == [f"Xác nhận: {interpretation}"]
+    assert service._planner.tickets == []
+
+
+async def test_confirm_without_proposal_is_conflict_and_changes_nothing():
+    """Kiểm tra [Đúng] khi ticket chỉ có chip (không proposal) → 409, ticket + clarifications không đổi."""
+    service = _service(needs_clarification())
+    record = await service.create(TicketCreate(question="ROAS?"), MGR)
+    before = (record.ticket, record.error, list(record.clarifications))
+
+    with pytest.raises(TicketConflictError, match="Không có đề xuất để xác nhận"):
+        await service.clarify(record.ticket.ticket_id, CONFIRM, MGR)
+
+    record = service.get(record.ticket.ticket_id, MGR)
+    assert (record.ticket, record.error, record.clarifications) == before
+
+
+async def test_confirm_after_three_clarifications_hits_limit_first():
+    """Kiểm tra đã đủ 3 lượt thì [Đúng] cũng bị 409 giới hạn (kiểm trước nhánh confirm), plan vẫn chưa vào Gate 1."""
+    service = _service(needs_clarification(), needs_clarification(), needs_clarification(), proposing())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    for i in range(3):
+        await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
+    assert service.get(ticket_id, MGR).pending_plan is not None
+
+    with pytest.raises(TicketConflictError, match="Đã làm rõ 3 lần"):
+        await service.clarify(ticket_id, CONFIRM, MGR)
+
+    record = service.get(ticket_id, MGR)
+    assert record.ticket.status == "needs_clarification"
+    assert record.plan is None and len(record.clarifications) == 3
+
+
+async def test_chat_more_after_proposal_drops_pending_when_still_vague():
+    """Kiểm tra "Chat thêm" sau proposal mà Planner vẫn hỏi lại (không đề xuất) → pending bị xóa, [Đúng] sau đó → 409."""
+    service = _service(proposing(), needs_clarification())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Ý tôi là kênh khác"), MGR)
+
+    assert record.error.proposal is None
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+    with pytest.raises(TicketConflictError, match="Không có đề xuất"):
+        await service.clarify(ticket_id, CONFIRM, MGR)
+
+
+async def test_confirmed_ticket_view_hides_pending_and_shows_confirm_line():
+    """Kiểm tra sau [Đúng]: Manager thấy dòng "Xác nhận: …" trong clarifications, không thấy plan / pending."""
+    service = _service(proposing())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+
+    view = service.view(await service.clarify(ticket_id, CONFIRM, MGR), MGR)
+
+    assert view.ticket.status == "awaiting_plan_approval"
+    assert view.clarifications == ["Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026?"]
+    assert view.plan is None and "pending" not in view.model_dump_json()
