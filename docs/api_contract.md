@@ -396,7 +396,9 @@ Manager ──POST /tickets──▶ Ticket
 
 **`Proposal`**: `{ "interpretation": string, "slots": { "metric": string, "period": string, "channels": string[] | null, "exclude_channels": string[] | null } }`
 - `interpretation`: câu tiếng Việt **code sinh từ `slots` theo template** (không lấy lời LLM) → câu hiện cho Manager luôn khớp đúng plan sẽ dựng
-- Template (#120): `"Ý bạn là: <nhãn metric tiếng Việt từ catalog> <kỳ>, <phạm vi kênh>?"` — kỳ dạng `tháng 10/2026` (grain tháng) hoặc `Q3/2026`; phạm vi kênh `không tính X và Y` (`exclude_channels`) hoặc `chỉ kênh X` (`channels`), mọi kênh không loại thì bỏ cả cụm `, <phạm vi kênh>`. Vd `"Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?"`
+- Template (#120): `"Ý bạn là: <nhãn metric tiếng Việt từ catalog> <kỳ>, <phạm vi kênh>?"` — kỳ dạng `tháng 10/2026` (grain tháng) hoặc `Q3/2026`; phạm vi kênh `không tính X và Y` (`exclude_channels`) hoặc `chỉ kênh X` (`channels`), có cả hai → `chỉ kênh X, không tính Y`, mọi kênh không loại thì bỏ cả cụm `, <phạm vi kênh>`. Vd `"Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?"`
+- Kỳ theo tuần giữ nguyên nhãn dạng `2026-W43`. Tên kênh hiển thị lấy từ bảng cố định trong code (`facebook` → `Facebook`, `google` → `Google`, `tiktok` → `TikTok`, `email` → `Email`)
+- Có `proposal` vẫn **kèm `suggestions`** (luật `Error`: `needs_clarification` bắt buộc `suggestions`); UI **ưu tiên 2 nút** `[Đúng]` / `[Chat thêm]` khi `proposal != null`
 - `slots`: cùng nghĩa với field cùng tên ở `QueryPlan` / `PlanParams` (`period` theo `grain`, `channels: null` = mọi kênh, `exclude_channels: null` = không loại kênh nào). Server lưu proposal theo ticket; `confirm: true` dựng plan từ bản đã lưu này
 
 ---
@@ -598,6 +600,7 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 { "ticket": { "status": "needs_clarification", "...": "..." },
   "error": { "code": "needs_clarification",
              "message": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+             "suggestions": ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
              "proposal": {
                "interpretation": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
                "slots": { "metric": "reconciled_roas", "period": "2026-10",
