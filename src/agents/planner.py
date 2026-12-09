@@ -52,6 +52,7 @@ from src.agents.query_registry import (
     catalog_channel,
     normalize_channels,
 )
+from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
 from src.services.llm import get_llm, llm_budget
 
@@ -216,6 +217,55 @@ _QUERY_METRIC_COMPATIBILITY_LABELS = {
     "reported_roas": r"reported[_ ]roas|roas báo cáo|roas nền tảng",
     "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát",
 }
+# Bằng chứng câu thật sự hỏi UC03 (ROAS gap): nhắc CẢ 2 loại ROAS, hoặc "ROAS gap" / "UC03", "chênh (lệch)",
+# "lệch", hay đối lập "<tốt> … nhưng … <xấu>" ("trông lãi nhưng … lỗ" — planner_examples AR02_26/27, SYN_15).
+# Đối lập chỉ tính khi câu KHÔNG nêu đúng một loại ROAS: "Chi phí cao nhưng ROAS báo cáo thấp", "ROAS báo cáo
+# tháng 9 ổn nhưng tháng 10 kém" là chuyện của một ROAS. Không có bằng chứng → K16, J32 → hỏi lại.
+# Chỉ để đếm bằng chứng: "theo attribution" là phía ROAS báo cáo (AR02_27 "nhìn hiệu quả theo attribution nhưng
+# yếu theo ROAS đối soát"); không thêm vào _QUERY_METRIC_COMPATIBILITY_LABELS dùng chung.
+_ROAS_GAP_BOTH_METRICS = tuple(
+    re.compile(rf"(?<!\w)(?:{_QUERY_METRIC_COMPATIBILITY_LABELS[metric]}{extra})(?!\w)", re.IGNORECASE)
+    for metric, extra in (("reported_roas", "|attribution"), ("reconciled_roas", ""))
+)
+_ROAS_GAP_WORDS = re.compile(r"(?<!\w)(?:uc03|chênh|lệch)(?!\w)", re.IGNORECASE)
+_ROAS_GAP_CONTRAST = re.compile(
+    r"(?<!\w)(?:cao|đẹp|hiệu\s+quả|lãi|tốt|ổn)(?!\w)[^.?!]{0,60}?(?<!\w)nhưng(?!\w)[^.?!]{0,80}?"
+    r"(?<!\w)(?:thấp|hụt|yếu|lỗ|kém|tệ)(?!\w)",
+    re.IGNORECASE,
+)
+# Chip bấm = câu làm rõ gửi lại Planner → viết đúng ngôn ngữ prompt, không chữ "so sánh" (LLM chọn compare_period),
+# không nhắc kỳ khác (LLM hỏi lại kỳ đối chiếu), không "chỉ" / "đối chiếu" (guard kênh đọc thành mệnh đề kênh /
+# so sánh kênh). Chip 1 dẫn tới query_metric một ROAS, chip 2 là câu UC03 chuẩn.
+_ROAS_GAP_CHOICES = (
+    "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
+    "Campaign nào có ROAS báo cáo cao nhưng ROAS đối soát thấp",
+)
+
+
+def _named_roas_metrics(question: str) -> list[str]:
+    """Return the ROAS metrics the question names by label, e.g. ``["reported_roas"]`` for "ROAS báo cáo"."""
+    return [
+        metric for metric, pattern in zip(("reported_roas", "reconciled_roas"), _ROAS_GAP_BOTH_METRICS, strict=True)
+        if pattern.search(question)
+    ]
+
+
+def _has_roas_gap_evidence(question: str) -> bool:
+    """Return whether the question itself asks for a ROAS gap (UC03), not a single ROAS.
+
+    Examples: "campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp" and "phân tích
+    ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" and "Chi phí cao nhưng ROAS
+    báo cáo thấp" (one ROAS only) are not.
+    """
+    named = len(_named_roas_metrics(question))
+    return (
+        named == 2
+        or _ROAS_GAP_LABEL.search(question) is not None
+        or _ROAS_GAP_WORDS.search(question) is not None
+        or (named != 1 and _ROAS_GAP_CONTRAST.search(question) is not None)
+    )
+
+
 _CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaign|chiến dịch)\b")
 _METRIC_REQUEST_WORDS = frozenset(
     "cho tôi mình biết xin hỏi xem giúp vui lòng tổng số là bao nhiêu trong vào kỳ có "
@@ -420,12 +470,8 @@ def _metric_in_family(metric: str, term: str, vocabulary: _MetricVocabulary) -> 
     return metric.endswith("_revenue")
 
 
-def _query_metric_issue(
-    ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
-) -> PlannerAnalysis | None:
-    question = _metric_text(ticket.question)
-    if single_value and _outside_single_metric(question):
-        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+def _metric_label_matches(question: str, vocabulary: _MetricVocabulary) -> tuple[set[str], list[tuple[int, int]]]:
+    """Return the metrics a folded question names by a full label, and the spans those labels cover."""
     matches = set()
     covered = []
     for metric in METRIC_REGISTRY:
@@ -436,6 +482,35 @@ def _query_metric_issue(
         if hits := list(re.finditer("|".join(patterns), question)):
             matches.add(metric)
             covered.extend(hit.span() for hit in hits)
+    return matches, covered
+
+
+def _resolved_by_clarification(
+    ticket: PlannerTicket, result: PlannerAnalysis, matches: set[str], terms: set[str], vocabulary: _MetricVocabulary,
+) -> bool:
+    """Return whether clarification lines already settle the bare metric family words of the first line.
+
+    ticket_service appends each clarification answer on its own line ("ROAS tháng 9/2026 bao nhiêu"
+    then "Dùng ROAS báo cáo."). When those lines name exactly the classifier's single metric, the
+    whole question names no other metric, and every bare word ("ROAS") belongs to that metric's
+    family, the bare word is the metric the user just picked, not a second ambiguous measure. A
+    one-line question is never resolved this way.
+    """
+    _, *clarifications = ticket.question.split("\n")
+    if not clarifications or len(result.metrics) != 1 or matches != set(result.metrics):
+        return False
+    clarified, _ = _metric_label_matches(_metric_text(" ".join(clarifications)), vocabulary)
+    metric = result.metrics[0]
+    return clarified == {metric} and all(_metric_in_family(metric, term, vocabulary) for term in terms)
+
+
+def _query_metric_issue(
+    ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
+) -> PlannerAnalysis | None:
+    question = _metric_text(ticket.question)
+    if single_value and _outside_single_metric(question):
+        return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    matches, covered = _metric_label_matches(question, vocabulary)
     # A family name inside a complete metric label is not a second measure.
     terms = {
         term for term in set(vocabulary.ambiguous).union(_PUBLIC_AMBIGUOUS_METRIC_TERMS)
@@ -443,7 +518,9 @@ def _query_metric_issue(
                for hit in re.finditer(_literal_metric_label(term), question))
     }
     unqualified = _unqualified_metric_terms(question, vocabulary)
-    if unqualified or (matches and terms):
+    if (unqualified or (matches and terms)) and not _resolved_by_clarification(
+        ticket, result, matches, unqualified | terms, vocabulary,
+    ):
         return _metric_clarification(unqualified | terms, vocabulary, result.intent)
     if matches == set(result.metrics) and len(matches) == 1:
         return None
@@ -1348,9 +1425,33 @@ def _validate_analysis(
         return PlannerAnalysis(
             status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_NON_CONTIGUOUS_SUM_SUGGESTION],
         )
+    elif (
+        result.status == PlannerStatus.READY
+        and result.intent == PlannerIntent.ROAS_GAP
+        and not _has_roas_gap_evidence(ticket.question)
+        and len(named := _named_roas_metrics(ticket.question)) == 1
+    ):
+        # K16 / J32 (kể cả sau chip 1): câu nêu đúng MỘT nhãn ROAS mà LLM vẫn chọn UC03 → hỏi đúng một ROAS.
+        # Giữ kỳ / kênh LLM đã điền (thường đúng), bỏ phần riêng của UC03; các guard dưới kiểm lại như ready thường.
+        metric = named[0]
+        logger.info("planner_roas_gap_to_query_metric metric=%s", metric)
+        previous = result.filters or AnalysisFilters()
+        result = result.model_copy(update={
+            "intent": PlannerIntent.QUERY_METRIC,
+            "metrics": [metric],
+            "domains": sorted(METRIC_REGISTRY[metric].domains),
+            "filters": previous.model_copy(update={"compare_start": None, "compare_end": None, "low_ratio": None}),
+        })
 
     filters = result.filters or AnalysisFilters()
-    channels = normalize_channels(filters.channels)
+    folded_question = ticket.question.casefold()
+    # Câu đã qua normalize_question ("kênh gg" → "kênh Google") mà LLM vẫn chép alias "gg": alias không còn
+    # trong câu → đổi về tên catalog để khớp câu. Alias còn nguyên văn trong câu (PLANNER_NORMALIZE=0) giữ như cũ.
+    channels = normalize_channels([
+        channel if re.search(rf"(?<!\w){re.escape(channel.strip().casefold())}(?!\w)", folded_question)
+        else catalog_channel(channel)
+        for channel in filters.channels or []
+    ])
     # "tru gg": LLM chép "gg" từ câu → đổi về tên catalog ngay, vì exclude_channels chỉ nhận mã kênh catalog.
     excluded = normalize_channels([catalog_channel(channel) for channel in filters.exclude_channels or []])
     if channels is None and excluded is None:
@@ -1409,6 +1510,11 @@ def _validate_analysis(
 
     if capability is None or not capability.accepts_metrics(result.metrics):
         raise ValueError(f"{result.intent}_invalid_metrics")
+    if result.intent == PlannerIntent.ROAS_GAP and not _has_roas_gap_evidence(ticket.question):
+        # "ROAS" trơn (không nhãn báo cáo / đối soát) mà LLM chọn UC03: không đoán là ROAS nào → hỏi lại.
+        # Câu nêu đúng một nhãn ROAS đã được chuyển sang query_metric ở trên.
+        logger.info("planner_roas_gap_without_evidence")
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=list(_ROAS_GAP_CHOICES))
     scope = None
     ranking = threshold = None
     series = None
@@ -1672,11 +1778,18 @@ async def analyze_ticket(
     The optional observer receives each raw response and provider duration in seconds.
     When ``PLANNER_RAG_EXAMPLES=1``, few-shot examples from ``retriever`` (or the shared
     default retriever) are appended to the system prompt; otherwise it is ignored.
-    The question is rewritten once ("năm 26" → "năm 2026") and that copy feeds the LLM
-    and every code guard; the caller's ``ticket`` is left untouched for display.
+    The question is rewritten once into a working copy: ``normalize_question`` first
+    ("T9/26 ko tinh gg" → "tháng 9/2026 không tính Google"; on by default,
+    ``PLANNER_NORMALIZE=0`` turns it off), then short years ("năm 26" → "năm 2026").
+    That copy feeds the LLM, every code guard and the verifier; the caller's ``ticket``
+    is left untouched for display.
     """
-    ticket = ticket.model_copy(update={"question": _expand_short_years(ticket.question)})
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
+    question = ticket.question
+    if getenv("PLANNER_NORMALIZE", "1") != "0":
+        question = normalize_question(question)
+    # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
+    ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
     context = None
     trace = RetrievalTrace("disabled")
     if getenv("PLANNER_RAG_ENABLED") == "1":
