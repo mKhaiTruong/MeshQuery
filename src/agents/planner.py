@@ -1696,6 +1696,48 @@ def _metric_field_retry_feedback(details: list[dict]) -> str:
     return " ".join(feedback)
 
 
+# Tên field lấy từ `loc` có thể là key LLM tự bịa ("sql") → chỉ echo khi là identifier ngắn, an toàn.
+_SAFE_FIELD_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_UNSAFE_FIELD = "<field không hợp lệ>"
+
+
+def _field_path(location: tuple) -> str | None:
+    """Return the dotted field path of an error ``loc`` ("filters.grain"), or None for a model-level error."""
+    parts = [str(part) for part in location if not isinstance(part, int)]
+    if not parts:
+        return None
+    return ".".join(parts) if all(_SAFE_FIELD_PART.fullmatch(part) for part in parts) else _UNSAFE_FIELD
+
+
+def _field_retry_feedback(details: list[dict]) -> tuple[str, list[str]]:
+    """Build retry hints naming each invalid field from the ValidationError ``loc``.
+
+    Args:
+        details: ``ValidationError.errors()`` items.
+
+    Returns:
+        ``(feedback, fields)``: feedback such as "Field sai: bỏ field sql; thêm field status."
+        (empty when no error points at a field) and the distinct field paths, for logging.
+    """
+    hints: list[str] = []
+    fields: list[str] = []
+    for item in details:
+        field = _field_path(item["loc"])
+        if field is None:
+            continue
+        if item["type"] == "extra_forbidden":
+            hint = f"bỏ field {field}"
+        elif item["type"] == "missing":
+            hint = f"thêm field {field}"
+        else:
+            hint = f"sửa field {field}"
+        if hint not in hints:
+            hints.append(hint)
+        if field not in fields:
+            fields.append(field)
+    return (f"Field sai: {'; '.join(hints)}." if hints else ""), fields
+
+
 async def run_classifier(
     messages: list[SystemMessage | HumanMessage],
     llm: Runnable | None,
@@ -1736,8 +1778,13 @@ async def run_classifier(
         except ValidationError as exc:
             details = exc.errors(include_url=False)
             error = ",".join(sorted({item["type"] for item in details}))
+            feedback, fields = _field_retry_feedback(details)
             if exc.title == PlannerAnalysis.__name__:
-                feedback = _metric_field_retry_feedback(details)
+                feedback = " ".join(part for part in (feedback, _metric_field_retry_feedback(details)) if part)
+            logger.warning(
+                "planner_invalid_output schema=%s attempt=%s errors=%s fields=%s",
+                exc.title, attempt, error, ",".join(fields),
+            )
         except ValueError as exc:
             error = str(exc)
         errors.append(error)
