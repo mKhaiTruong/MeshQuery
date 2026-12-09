@@ -3337,3 +3337,97 @@ async def test_clarification_does_not_settle_when_unsure(question, metric, domai
     run = await analyze_ticket(PlannerTicket(question=question), llm=_query_metric_client(metric, domains))
 
     assert run.analysis.status == "needs_clarification"
+
+
+# ----- Giới hạn #12: kỳ ngoài khoảng dữ liệu seed (08/2026 → 11/2026) → hỏi lại trước Gate 1 -----
+
+COVERAGE_ASK_BACK = "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này."
+
+
+@pytest.mark.real_coverage
+def test_catalog_coverage_is_aug_to_nov_2026_for_every_domain():
+    """Kiểm tra catalog thật đọc ra 2026-08 → 2026-11 cho marketing lẫn sales (fixture nới rộng không che lỗi yaml)."""
+    from src.agents.query_registry import DataCoverage, Domain, data_coverage
+
+    data_coverage.cache_clear()
+    expected = DataCoverage(date(2026, 8, 1), date(2026, 11, 1))
+    assert dict(data_coverage()) == {Domain.MARKETING: expected, Domain.SALES: expected}
+    assert expected.end == date(2026, 12, 1)
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "output"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 11/2030",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2030-11-01", period_end="2030-12-01"), id="11_2030"),
+        pytest.param("Chi phí quảng cáo năm 2019",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2019-01-01", period_end="2020-01-01"), id="nam_2019"),
+        # Q3/2026 = tháng 7–9: lệch một phần (tháng 7 chưa có dữ liệu) cũng hỏi lại, tránh tháng 7 đọc thành 0.
+        pytest.param("Chi phí quảng cáo Q3/2026",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-07-01", period_end="2026-10-01"), id="Q3_lech_mot_phan"),
+        # Kỳ chính trong coverage nhưng kỳ đối chiếu 7/2026 ngoài → vẫn hỏi lại.
+        pytest.param("So sánh chi phí quảng cáo tháng 10/2026 với tháng 7/2026",
+                     _metric_output("compare_period", "ad_spend", ["marketing"],
+                                    period_start="2026-10-01", period_end="2026-11-01",
+                                    compare_start="2026-07-01", compare_end="2026-08-01"), id="compare_10_vs_7"),
+    ],
+)
+async def test_period_outside_coverage_asks_back(caplog, question, output):
+    """Kiểm tra kỳ (hoặc kỳ đối chiếu) có tháng ngoài 08–11/2026 → needs_clarification, không proposal, log warning.
+
+    Log chỉ kèm kỳ + domain, không chép câu hỏi.
+    """
+    caplog.set_level(logging.WARNING, logger="ai20k.planner")
+    client = provider(output, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [COVERAGE_ASK_BACK]
+    assert run.analysis.proposed is None
+    records = [record for record in caplog.records if "period_outside_coverage" in record.getMessage()]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert "domains=marketing" in records[0].getMessage()
+    assert question not in records[0].getMessage()
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "output", "window"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-10-01", period_end="2026-11-01"),
+                     (date(2026, 10, 1), date(2026, 11, 1)), id="10_2026"),
+        pytest.param("Tổng chi phí quảng cáo từ tháng 8 đến hết tháng 11 năm 2026 là bao nhiêu?",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-08-01", period_end="2026-12-01"),
+                     (date(2026, 8, 1), date(2026, 12, 1)), id="08_den_11_2026"),
+    ],
+)
+async def test_period_inside_coverage_stays_ready(question, output, window):
+    """Đối chứng: kỳ nằm trọn trong 08–11/2026 (kể cả đúng hai đầu) → ready như cũ."""
+    client = provider(output, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == window
+
+
+@pytest.mark.real_coverage
+async def test_proposal_candidate_outside_coverage_is_dropped():
+    """Kiểm tra guard kênh chặn (như PROPOSAL_QUESTION) nhưng kỳ 11/2030 ngoài coverage → hỏi lại, không proposal."""
+    output = {**PROPOSAL_OUTPUT, "filters": {**PROPOSAL_OUTPUT["filters"],
+                                             "period_start": "2030-11-01", "period_end": "2030-12-01"}}
+    question = PROPOSAL_QUESTION.replace("11/2026", "11/2030")
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output, VERIFIER_MATCH))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None

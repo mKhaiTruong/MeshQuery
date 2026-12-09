@@ -1280,3 +1280,45 @@ async def test_nfd_feedback_takes_period_fast_path(guard):
     assert llm.ainvoke.await_count == 0
     assert built.status == PlannerStatus.READY, built.error
     assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+
+
+# ----- Giới hạn #12 ở Gate 1 revise: kỳ mới ngoài dữ liệu seed (08–11/2026) → hỏi lại, không plan mới -----
+
+COVERAGE_ASK_BACK = "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này."
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("make_plan", "feedback", "llm"),
+    [
+        pytest.param(initial_plan, "Đổi sang tháng 7/2026", classifier(period="tháng 7/2026"), id="uc03_7_2026"),
+        pytest.param(initial_plan, "Đổi sang Q3/2026", classifier(period="Q3/2026"), id="uc03_Q3_lech_mot_phan"),
+        # Kỳ chính 10/2026 giữ nguyên, chỉ kỳ đối chiếu ra ngoài coverage.
+        pytest.param(lambda guard: initial_plan(guard, comparing=True), "Đổi kỳ đối chiếu sang 2026-07",
+                     classifier(compare_period="2026-07"), id="compare_ky_doi_chieu_7_2026"),
+        pytest.param(lambda guard: metric_plan(guard, PlannerIntent.TREND_ANALYSIS),
+                     "Đổi kỳ từ tháng 7/2026 đến tháng 9/2026", unused_llm(), id="trend_7_den_9"),
+    ],
+)
+async def test_revise_period_outside_coverage_asks_back(guard, make_plan, feedback, llm):
+    """Kiểm tra revise đổi kỳ (chính hoặc đối chiếu, mọi intent) có tháng ngoài 08–11/2026 → hỏi lại, không plan mới."""
+    plan = make_plan(guard)
+
+    built = await revise(guard, plan, feedback, llm)
+
+    assert built.status == built.error.code == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.error.suggestions == [COVERAGE_ASK_BACK]
+    assert built.plan is None
+    assert not built.bindings
+    assert not guard.mock_calls  # không validate / ước lượng SQL cho plan ngoài coverage
+
+
+@pytest.mark.real_coverage
+async def test_revise_period_inside_coverage_stays_ready(guard):
+    """Đối chứng: revise đổi sang 9/2026 (trong coverage) → plan mới như cũ."""
+    plan = initial_plan(guard)
+
+    built = await revise(guard, plan, "Đổi sang tháng 9/2026", unused_llm())
+
+    assert built.status == PlannerStatus.READY
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 9, 1), date(2026, 10, 1))

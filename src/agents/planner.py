@@ -50,6 +50,7 @@ from src.agents.query_registry import (
     PlannerIntent,
     canonical_channel,
     catalog_channel,
+    data_coverage,
     normalize_channels,
 )
 from src.agents.question_aliases import normalize_question
@@ -1419,6 +1420,42 @@ def _partial_grain_period(
 _CHANNEL_SCOPE_SUGGESTION = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
 
 
+def period_coverage_issue(
+    domains: Iterable[str], periods: Iterable[tuple[date, date] | None],
+) -> PlannerAnalysis | None:
+    """Ask back when any month of a resolved period lies outside the domains' data coverage.
+
+    Coverage of several domains is their overlap. A period only partly inside ("Q3/2026"
+    with data from 08/2026) is outside too, because the missing month would read as 0.
+    The warning log carries only the periods and domains, never the question.
+
+    Args:
+        domains: Domains of the analysis, e.g. ``["marketing", "sales"]``.
+        periods: Resolved ``(start, end)`` windows, end exclusive; None entries are skipped.
+
+    Returns:
+        A needs_clarification analysis without proposal, e.g. suggestion
+        "Dữ liệu hiện có từ 08/2026 đến 11/2026 …", or None when every period is covered.
+    """
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    windows = [window for window in periods if window is not None]
+    if not coverage or not windows:
+        return None
+    first = max(item.first_month for item in coverage)
+    last = min(item.last_month for item in coverage)
+    if all(item.covers(*window) for item in coverage for window in windows):
+        return None
+    logger.warning(
+        "period_outside_coverage periods=%s domains=%s",
+        ",".join(f"{start.isoformat()}..{end.isoformat()}" for start, end in windows),
+        ",".join(sorted(str(name) for name in domains)),
+    )
+    return PlannerAnalysis(
+        status=PlannerStatus.NEEDS_CLARIFICATION,
+        suggestions=[f"Dữ liệu hiện có từ {first:%m/%Y} đến {last:%m/%Y} — chọn kỳ nằm trong khoảng này."],
+    )
+
+
 def _channel_scope_candidate(
     result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
 ) -> PlannerAnalysis | None:
@@ -1663,6 +1700,10 @@ def _validate_analysis(
             suggestions.append("Cung cấp kỳ chính, kèm năm.")
         if comparing and base is None:
             suggestions.append("Cung cấp kỳ đối chiếu, kèm năm.")
+    # Giới hạn #12: kỳ đã chốt mà có tháng ngoài dữ liệu seed → hỏi lại trước Gate 1, không dựng plan ra bảng rỗng.
+    # Chạy cả trong _channel_scope_candidate → ứng viên ngoài coverage không READY → không có proposal.
+    if coverage_issue := period_coverage_issue(result.domains, (target, base)):
+        return coverage_issue
     # Trend đã tự kiểm kỳ trọn grain trong trend_windows; các intent khác: SQL bind đúng ngày nhưng báo cáo
     # gắn nhãn cả kỳ, nên khoảng ngày lẻ hoặc "nửa đầu tháng" (đã resolve thành cả tháng) phải hỏi lại.
     if capability.max_periods is None and _partial_grain_period(ticket, grain, target, base):

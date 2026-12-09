@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from contextlib import asynccontextmanager
@@ -7,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
+from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
 from src.services.ticket_repository import PostgresLLMUsageStore
 
@@ -44,7 +46,11 @@ async def lifespan(app: FastAPI):
     if settings.ticket_db_url:
         # LLM10: bộ đếm lượt LLM / ngày dùng chung Postgres với ticket → không về 0 khi redeploy.
         llm_budget.attach_store(PostgresLLMUsageStore(settings.ticket_db_url))
+    # Coverage khai báo trong catalog/data_products.yaml vs tháng có dữ liệu thật: chạy nền, KHÔNG chặn startup,
+    # chỉ log (data_coverage_ok / _mismatch / _check_failed). Không cấu hình DB reader → bỏ qua im lặng.
+    coverage_check = asyncio.create_task(check_data_coverage(settings))
     yield
+    coverage_check.cancel()
     llm_budget.attach_store(None)
     print("Shutting down...")
 

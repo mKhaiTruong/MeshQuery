@@ -45,6 +45,7 @@ from src.agents.planner import (
     channel_wording_issue,
     explicit_low_ratio,
     explicit_period_roles,
+    period_coverage_issue,
     read_channel_scope,
     resolve_periods,
     resolve_trend_range,
@@ -1146,6 +1147,17 @@ async def revise_query_plan(
             )
         else:
             analysis = await _llm_revision(ticket, feedback, baseline, llm, comparing=comparing)
+    # Giới hạn #12 ở Gate 1 revise: kỳ mới (chính lẫn đối chiếu, mọi intent, fast path lẫn LLM) có tháng ngoài
+    # dữ liệu seed → hỏi lại như Planner, không dựng plan chạy ra bảng rỗng.
+    if analysis.status == PlannerStatus.READY and analysis.filters is not None:
+        filters = analysis.filters
+        windows = [
+            (start, end)
+            for start, end in ((filters.period_start, filters.period_end), (filters.compare_start, filters.compare_end))
+            if start is not None and end is not None
+        ]
+        if coverage_issue := period_coverage_issue(analysis.domains, windows):
+            analysis = coverage_issue
     return build_query_plan(
         analysis, validator=validator, max_rows_scanned=max_rows_scanned, revision=revision, selector=selector
     )

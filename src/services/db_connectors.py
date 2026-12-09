@@ -8,19 +8,26 @@ replace the AST/allowlist/cost validator required by the PRD.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
 from time import perf_counter
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import URL, Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.agents.query_registry import Domain
+from src.agents.query_registry import Domain, data_coverage
 from src.config import Settings, get_settings
 
 SUPPORTED_DOMAINS = tuple(Domain)
+# SQL đo tháng có dữ liệu của C (golden/sql/<domain>_data_coverage.sql), như scripts/report_data_coverage.py.
+COVERAGE_SQL_DIR = Path(__file__).resolve().parents[2] / "golden" / "sql"
+logger = logging.getLogger("ai20k.data_coverage")
 
 
 class ConnectorError(RuntimeError):
@@ -154,3 +161,92 @@ def run_query(
 
     with ConnectorRegistry() as registry:
         return registry.run_query(domain, sql, params=params, max_rows=max_rows)
+
+
+CoverageOutcome = Literal["ok", "mismatch", "failed"]
+
+
+def _reader_configured(domain: Domain, settings: Settings) -> bool:
+    """Return whether the domain's read-only reader has credentials (empty password = no DB, e.g. tests)."""
+    prefix = "marketing_db" if domain is Domain.MARKETING else "sales_db"
+    return bool(getattr(settings, f"{prefix}_reader_password"))
+
+
+def observed_month_bounds(rows: list[dict[str, Any]]) -> tuple[date, date] | None:
+    """Return the first and last month with rows, each as its first day.
+
+    Args:
+        rows: Rows of a ``*_data_coverage.sql`` query, each with ``period`` as "YYYY-MM".
+
+    Returns:
+        ``(date(2026, 8, 1), date(2026, 11, 1))`` for periods 2026-08 … 2026-11; None when empty.
+    """
+    periods = sorted(str(row["period"]) for row in rows)
+    if not periods:
+        return None
+    return date.fromisoformat(f"{periods[0]}-01"), date.fromisoformat(f"{periods[-1]}-01")
+
+
+def _months(bounds: tuple[date, date] | None) -> str:
+    return "none" if bounds is None else f"{bounds[0]:%Y-%m}..{bounds[1]:%Y-%m}"
+
+
+async def check_data_coverage(
+    settings: Settings | None = None,
+    *,
+    run_query: Callable[[Domain, str], QueryResult] | None = None,
+    timeout: float | None = None,
+) -> dict[Domain, CoverageOutcome]:
+    """Compare each domain's observed data months with the coverage declared in the catalog.
+
+    Runs the read-only coverage SQL per domain in a worker thread, bounded by ``timeout``
+    (default: ``db_query_timeout_seconds``). Never raises: a mismatch logs
+    ``data_coverage_mismatch``, a DB error or timeout logs ``data_coverage_check_failed``,
+    a match logs ``data_coverage_ok``. A domain whose reader has no password is skipped
+    silently (no DB configured, e.g. tests or local mock).
+
+    Args:
+        settings: App settings; defaults to ``get_settings()``.
+        run_query: Read-only query runner ``(domain, sql) -> QueryResult``; defaults to a
+            ``ConnectorRegistry`` closed after the check. Injected by tests.
+        timeout: Seconds per domain before the check counts as failed.
+
+    Returns:
+        Outcome per checked domain, e.g. ``{Domain.MARKETING: "ok", Domain.SALES: "mismatch"}``;
+        skipped domains are absent.
+    """
+    settings = settings or get_settings()
+    domains = [domain for domain in Domain if _reader_configured(domain, settings)]
+    if not domains:
+        return {}
+    limit = timeout if timeout is not None else settings.db_query_timeout_seconds
+    registry = None
+    if run_query is None:
+        registry = ConnectorRegistry(settings)
+        run_query = registry.run_query
+    outcomes: dict[Domain, CoverageOutcome] = {}
+    try:
+        for domain in domains:
+            try:
+                declared = data_coverage()[domain]
+                sql = (COVERAGE_SQL_DIR / f"{domain.value}_data_coverage.sql").read_text(encoding="utf-8")
+                result = await asyncio.wait_for(asyncio.to_thread(run_query, domain, sql), limit)
+                observed = observed_month_bounds(result.rows)
+            except Exception as exc:  # noqa: BLE001 — kiểm lúc khởi động không được làm sập app
+                logger.warning("data_coverage_check_failed domain=%s error=%s", domain.value, type(exc).__name__)
+                outcomes[domain] = "failed"
+                continue
+            expected = (declared.first_month, declared.last_month)
+            if observed != expected:
+                logger.warning(
+                    "data_coverage_mismatch domain=%s declared=%s observed=%s",
+                    domain.value, _months(expected), _months(observed),
+                )
+                outcomes[domain] = "mismatch"
+            else:
+                logger.info("data_coverage_ok domain=%s months=%s", domain.value, _months(observed))
+                outcomes[domain] = "ok"
+    finally:
+        if registry is not None:
+            await asyncio.to_thread(registry.close)
+    return outcomes
