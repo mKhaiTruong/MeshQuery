@@ -1276,18 +1276,26 @@ def _channel_scope_candidate(
 
     Every other check (unmentioned_channel, channel_filter_issue, capability, period…) still
     runs. A check that raises means no proposal, never a Planner retry.
+
+    A question that names a channel ("spend gg", "Google ấy") but a candidate with neither
+    ``channels`` nor ``exclude_channels`` is dropped: the proposal sentence would have no
+    channel clause, so the Manager could not see the channel was lost.
     """
     try:
         candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
     except ValueError:
         return None
     if (
-        candidate.status == PlannerStatus.READY
-        and candidate.intent == PlannerIntent.QUERY_METRIC
-        and len(candidate.metrics) == 1
+        candidate.status != PlannerStatus.READY
+        or candidate.intent != PlannerIntent.QUERY_METRIC
+        or len(candidate.metrics) != 1
     ):
-        return candidate
-    return None
+        return None
+    filters = candidate.filters or AnalysisFilters()
+    if _mentioned_channels(ticket.question) and not (filters.channels or filters.exclude_channels):
+        logger.info("planner_proposal_dropped reason=channel_missing")
+        return None
+    return candidate
 
 
 def _validate_analysis(

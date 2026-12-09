@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from datetime import date
 from unittest.mock import AsyncMock, Mock
 
@@ -1330,6 +1331,50 @@ async def test_verifier_rejection_drops_proposal(verdict):
     assert run.analysis.status == "needs_clarification"
     assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
     assert run.analysis.proposed is None
+
+
+def _single_metric_output(metric, domains, start, end, **channel_filters):
+    filters = {"period_start": start, "period_end": end, "channels": None, "exclude_channels": None}
+    return {"status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric],
+            "filters": {**filters, **channel_filters}, "suggestions": []}
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "start", "end"),
+    [
+        pytest.param("T10/26 spend gg bn v?", "ad_spend", "2026-10-01", "2026-11-01", id="H08"),
+        pytest.param("Google ấy, T8/26 dt quy gán dc mấy củ r?", "attributed_revenue", "2026-08-01", "2026-09-01",
+                     id="J07"),
+    ],
+)
+async def test_candidate_that_drops_mentioned_channel_gets_no_proposal(question, metric, start, end, caplog):
+    """Kiểm tra câu nhắc kênh (Google) mà LLM bỏ mất kênh → không đề xuất (câu đề xuất sẽ thiếu cụm kênh), hỏi lại cũ."""
+    client = provider(
+        _single_metric_output(metric, ["marketing"], start, end),
+        {"verdict": "match", "metric": metric, "quote": question},
+    )
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert run.analysis.proposed is None
+    assert "planner_proposal_dropped reason=channel_missing" in caplog.messages
+    assert client.ainvoke.await_count == 1  # không gọi verifier cho ứng viên đã bị bỏ
+
+
+async def test_candidate_keeping_mentioned_channel_is_still_proposed():
+    """Đối chứng J01: câu nhắc Facebook và LLM điền channels=[facebook] → vẫn đề xuất."""
+    question = "Chi phí chạy quảng cáo của Facebook tháng 9/2026"
+    client = provider(
+        _single_metric_output("ad_spend", ["marketing"], "2026-09-01", "2026-10-01", channels=["facebook"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "Chi phí chạy quảng cáo"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is not None
+    assert run.analysis.proposed.filters.channels == ["facebook"]
 
 
 async def test_candidate_needs_single_metric_query_metric():
