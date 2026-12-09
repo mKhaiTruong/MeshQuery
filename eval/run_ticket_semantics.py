@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
-from eval.planner_runtime import assert_runtime_compatible, run_runtime_case, runtime_snapshot
+from eval.planner_runtime import RAW_TRACE_KEYS, assert_runtime_compatible, run_runtime_case, runtime_snapshot
 from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope
 from src.agents.plan_builder import QueryValidator
 from src.agents.planner import PlannerAnalysis, PlannerError
@@ -152,7 +152,7 @@ async def run_case(
         row["classifier_attempts"] = run.attempts
         row["planner"] = analysis_snapshot(run.analysis)
         row["planner_validation_errors"] = list(run.validation_errors)
-    row["runtime"] = {key: value for key, value in trace.items() if key not in {"planner_run", "builder_result", "errors"}}
+    row["runtime"] = {key: value for key, value in trace.items() if key not in RAW_TRACE_KEYS}
     row["retrieval"] = trace["retrieval"]
     row["token_usage"] = usage.usage_metadata or None
     if result := trace["builder_result"]:

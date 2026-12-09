@@ -35,6 +35,8 @@ async def run_case(uc_id: str, ticket: TicketCreate) -> dict:
     trace = await run_runtime_case(ticket.model_dump(mode="json"))
     run = trace.pop("planner_run")
     trace.pop("builder_result")
+    trace.pop("proposal_builder_result")  # #120: object Python, không ghi vào report JSON
+    trace.pop("proposal_errors")
     errors = trace.pop("errors")
     record["runtime"] = trace
     if errors and isinstance(exc := errors[0], PlannerError):
