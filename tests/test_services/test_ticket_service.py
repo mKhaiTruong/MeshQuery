@@ -1545,3 +1545,107 @@ async def test_failed_operations_never_save():
     with pytest.raises(TicketConflictError):  # lệch report_revision
         await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, report_revision=5), ANA)
     assert service.store.saves == saves
+
+
+# ----- #120: đề xuất 1 cách hiểu khi guard không kiểm được phạm vi kênh -----
+
+PROPOSAL_QUESTION = "Tổng chi phí quảng cáo tháng 11/2026, email với tiktok thì khỏi tính"
+PROPOSAL_ANALYSIS = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-11-01", "period_end": "2026-12-01", "channels": None,
+                "exclude_channels": ["email", "tiktok"]},
+    "suggestions": [],
+}
+CHANNEL_SCOPE_CHIP = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+MATCH_AD_SPEND = {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}
+
+
+def _scripted_llm(*responses):
+    """Trả lần lượt các JSON cho sẵn (classify, verifier, ...) như LLM thật."""
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    queue = iter(responses)
+    return RunnableLambda(lambda _: AIMessage(content=json.dumps(next(queue))))
+
+
+def _proposal_service(*responses):
+    from src.services.ticket_service import LlmPlanner
+
+    return TicketService(InMemoryTicketRepository(), LlmPlanner(_scripted_llm(*responses)), now=_clock())
+
+
+async def test_unverified_channel_scope_creates_proposal_with_pending_plan():
+    """Kiểm tra đủ slot + verifier đồng ý → needs_clarification kèm proposal, plan nằm ở pending."""
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    interpretation = "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email và TikTok?"
+    assert record.ticket.status == "needs_clarification"
+    assert (record.error.message, record.error.suggestions) == (interpretation, [CHANNEL_SCOPE_CHIP])
+    assert record.error.proposal.interpretation == interpretation
+    assert record.error.proposal.slots.model_dump() == {
+        "metric": "ad_spend", "period": "2026-11", "channels": None, "exclude_channels": ["email", "tiktok"],
+    }
+    assert (record.plan, record.bindings) == (None, {})
+    assert record.pending_plan.params.exclude_channels == ["email", "tiktok"]
+    assert record.pending_plan.operations[-1].op == "query_metric"
+    assert record.pending_bindings.keys() == {query.query_id for query in record.pending_plan.queries}
+
+
+@pytest.mark.parametrize("viewer", [MGR, ANA])
+async def test_pending_plan_never_reaches_view(viewer):
+    """Kiểm tra pending_plan / pending_bindings không ra TicketView (cả Manager lẫn Analyst)."""
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    view = service.view(record, viewer)
+    body = view.model_dump_json()
+    assert view.plan is None
+    assert "pending" not in body
+    assert view.error.proposal is not None  # proposal thì có, cho UI hiện 2 nút
+
+
+async def test_verifier_rejection_keeps_old_clarification():
+    """Kiểm tra verifier bác ứng viên → câu hỏi lại cũ, không proposal, không pending."""
+    unclear = {"verdict": "unclear", "metric": None, "quote": None}
+    service = _proposal_service(PROPOSAL_ANALYSIS, unclear)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+
+
+async def test_builder_failure_keeps_old_clarification(monkeypatch):
+    """Kiểm tra builder không dựng được plan cho ứng viên → câu hỏi lại cũ, không proposal."""
+    real_build = ticket_service.build_query_plan
+
+    def failing_build(analysis, **kwargs):
+        if analysis.status == PlannerStatus.READY:
+            raise PlanBuildError("invalid_plan_metrics")
+        return real_build(analysis, **kwargs)
+
+    monkeypatch.setattr(ticket_service, "build_query_plan", failing_build)
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.message == "Cần làm rõ yêu cầu phân tích."
+    assert record.pending_plan is None
+
+
+async def test_next_planner_result_clears_pending_plan():
+    """Kiểm tra "Chat thêm" ra kết quả khác (READY) → _apply_plan xóa pending, plan thật vào Gate 1."""
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND, PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+    assert record.pending_plan is not None
+
+    choice = ClarificationAnswer(choice="Không tính email và tiktok")
+    record = await service.clarify(record.ticket.ticket_id, choice, MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert record.plan is not None and record.error is None
+    assert (record.pending_plan, record.pending_bindings) == (None, {})

@@ -31,9 +31,16 @@ from uuid import uuid4
 from langchain_core.runnables import Runnable
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
-from src.agents.plan_builder import PlanBuildResult, QueryValidator, build_query_plan
+from src.agents.plan_builder import (
+    PlanBuildError,
+    PlanBuildResult,
+    QueryValidator,
+    _period_label,
+    build_query_plan,
+    render_interpretation,
+)
 from src.agents.plan_revision import revise_query_plan
-from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.planner import PlannerAnalysis, PlannerTicket, analyze_ticket, metric_display_name
 from src.agents.query_registry import Domain
 from src.agents.template_selector import BindValue, TemplateSelector
 from src.models.schemas import (
@@ -44,6 +51,8 @@ from src.models.schemas import (
     OperationType,
     PlanDecision,
     PlannerStatus,
+    Proposal,
+    ProposalSlots,
     PublishedReport,
     QueryKind,
     QueryPlan,
@@ -284,16 +293,67 @@ class LlmPlanner:
     async def plan(
         self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
     ) -> PlanBuildResult:
-        """Chạy LLM classify rồi build plan với `revision` cho trước."""
+        """Chạy LLM classify rồi build plan với `revision` cho trước.
+
+        Có ứng viên đề xuất (#120) thì kết quả vẫn `needs_clarification` nhưng mang `plan` /
+        `bindings` của ứng viên + `error.proposal` (xem `_propose`).
+        """
         run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
-        built = build_query_plan(
-            run.analysis,
+        built = self._build(run.analysis, revision)
+        if run.analysis.proposed is not None:
+            built = self._propose(built, run.analysis.proposed, revision, knowledge_scope)
+        return self._label(built)
+
+    def _build(self, analysis: PlannerAnalysis, revision: int) -> PlanBuildResult:
+        return build_query_plan(
+            analysis,
             validator=self._validator,
             max_rows_scanned=self._max_rows_scanned,
             revision=revision,
             selector=self._selector,
         )
-        return self._label(built)
+
+    def _propose(
+        self,
+        refused: PlanBuildResult,
+        candidate: PlannerAnalysis,
+        revision: int,
+        knowledge_scope: RetrievalScope | None,
+    ) -> PlanBuildResult:
+        """Dựng plan cho ứng viên đề xuất; không dựng được thì giữ nguyên câu hỏi lại cũ.
+
+        Args:
+            refused: Kết quả `needs_clarification` của phân tích gốc (giữ `suggestions`).
+            candidate: Phân tích READY query_metric đã qua verifier.
+            revision: Revision của plan nếu Manager xác nhận.
+            knowledge_scope: Scope của người hỏi, để lấy nhãn metric trong catalog.
+
+        Returns:
+            `refused` nếu builder lỗi / không ra READY / kỳ không có nhãn. Ngược lại vẫn
+            `needs_clarification`, kèm `plan` + `bindings` chờ xác nhận và `error.proposal`
+            (`message` = `interpretation`).
+        """
+        try:
+            pending = self._build(candidate, revision)
+        except PlanBuildError as exc:
+            logger.info("planner_proposal_dropped reason=build_error detail=%s", exc)
+            return refused
+        params = pending.plan.params if pending.plan is not None else None
+        period = _period_label(params.period_start, params.period_end, params.grain) if params else None
+        if pending.status != PlannerStatus.READY or period is None or refused.error is None:
+            logger.info("planner_proposal_dropped reason=build_%s", pending.status)
+            return refused
+        slots = ProposalSlots(
+            metric=candidate.metrics[0], period=period,
+            channels=params.channels, exclude_channels=params.exclude_channels,
+        )
+        interpretation = render_interpretation(slots, metric_display_name(slots.metric, knowledge_scope))
+        error = refused.error.model_copy(update={
+            "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),
+        })
+        return PlanBuildResult(
+            status=PlannerStatus.NEEDS_CLARIFICATION, plan=pending.plan, error=error, bindings=pending.bindings,
+        )
 
     async def revise(
         self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
@@ -377,12 +437,16 @@ class TicketRecord:
     `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
     `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
     `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
+    `pending_plan` / `pending_bindings`: plan dựng sẵn cho `error.proposal` (#120), chờ Manager
+    bấm [Đúng]; không bao giờ ra API, bị xóa ở mọi lần `_apply_plan` không có proposal.
     """
 
     ticket: Ticket
     error: Error | None = None
     plan: QueryPlan | None = None
     bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    pending_plan: QueryPlan | None = None
+    pending_bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
     domain_results: list[DomainResult] = field(default_factory=list)
     draft_report: DraftReport | None = None
     published_report: PublishedReport | None = None
@@ -873,17 +937,25 @@ class TicketService:
         logger.info("ticket rejected id=%s", record.ticket.ticket_id)
 
     def _apply_plan(self, record: TicketRecord, built: PlanBuildResult, now: datetime) -> None:
-        """Map kết quả Planner → `Ticket.status` (contract mục 3)."""
+        """Map kết quả Planner → `Ticket.status` (contract mục 3).
+
+        `needs_clarification` có `error.proposal`: plan của ứng viên vào `pending_*` (không
+        phải `plan`, chưa qua Gate 1). Mọi kết quả khác xóa `pending_*`.
+        """
+        proposing = False
         if built.status == PlannerStatus.NEEDS_CLARIFICATION:
             status: TicketStatus = "needs_clarification"
+            proposing = built.error is not None and built.error.proposal is not None and built.plan is not None
         elif built.status == PlannerStatus.UNSUPPORTED:
             status = "unsupported"
         else:  # ready hoặc too_broad: đều có plan chờ Gate 1
             if built.plan is None:
                 raise ValueError(f"Planner status={built.status} phải có plan")
             status = "awaiting_plan_approval"
-        record.plan = built.plan
-        record.bindings = dict(built.bindings)
+        record.pending_plan = built.plan if proposing else None
+        record.pending_bindings = dict(built.bindings) if proposing else {}
+        record.plan = None if proposing else built.plan
+        record.bindings = {} if proposing else dict(built.bindings)
         record.error = built.error
         record.ticket = _with(record.ticket, status=status, updated_at=now)
 

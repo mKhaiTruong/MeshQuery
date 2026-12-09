@@ -1286,6 +1286,63 @@ async def test_ambiguous_channel_clause_still_asks_when_filters_omitted(ticket, 
 
     assert run.analysis.status == "needs_clarification"
     assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert run.analysis.proposed is None  # UC03, không phải query_metric 1 metric → không đề xuất
+
+
+# --- #120: ứng viên đề xuất khi guard không kiểm được phạm vi kênh ---
+
+PROPOSAL_QUESTION = "Tổng chi phí quảng cáo tháng 11/2026, email với tiktok thì khỏi tính"
+PROPOSAL_OUTPUT = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-11-01", "period_end": "2026-12-01", "channels": None,
+                "exclude_channels": ["email", "tiktok"]},
+    "suggestions": [],
+}
+VERIFIER_MATCH = {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}
+
+
+async def test_unverified_channel_scope_carries_verified_proposal():
+    """Kiểm tra guard kênh fail → vẫn hỏi lại như cũ, nhưng kèm ứng viên READY theo phạm vi kênh của LLM."""
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, VERIFIER_MATCH))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    proposed = run.analysis.proposed
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (proposed.filters.period_start, proposed.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert (proposed.filters.channels, proposed.filters.exclude_channels) == (None, ["email", "tiktok"])
+    # PrivateAttr: không lộ ra JSON / schema (prompt gửi LLM dựng từ schema này).
+    assert "proposed" not in run.analysis.model_dump_json()
+    assert "proposed" not in json.dumps(PlannerAnalysis.model_json_schema())
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        {"verdict": "unclear", "metric": None, "quote": None},
+        {"verdict": "other_metric", "metric": "attributed_revenue", "quote": "chi phí"},
+    ],
+)
+async def test_verifier_rejection_drops_proposal(verdict):
+    """Kiểm tra verifier bác ứng viên → bỏ proposal, vẫn hỏi lại bằng chip cũ."""
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, verdict))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert run.analysis.proposed is None
+
+
+async def test_candidate_needs_single_metric_query_metric():
+    """Kiểm tra intent khác query_metric (trend) → không dựng ứng viên, không gọi verifier."""
+    output = {**PROPOSAL_OUTPUT, "intent": "trend_analysis",
+              "filters": {**PROPOSAL_OUTPUT["filters"], "period_start": "2026-08-01"}}
+    question = "Chi phí quảng cáo theo chiến dịch từ tháng 8 đến tháng 11/2026, email với tiktok thì khỏi tính"
+    client = provider(output)
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1
 
 
 # --- PLANNER_RAG_EXAMPLES: retrieved few-shot examples appended to the system prompt ---

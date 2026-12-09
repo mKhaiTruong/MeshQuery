@@ -273,6 +273,8 @@ class PlannerAnalysis(BaseModel):
     # PrivateAttr: không lộ ra JSON schema của LLM, LLM không tự điền được.
     # model_copy giữ lại; model_dump / model_validate thì MẤT (không phải field).
     _unsupported_message: str | None = PrivateAttr(default=None)
+    # Ứng viên đề xuất (#120): bản READY khi tin phạm vi kênh của LLM. Private → không vào prompt / schema.
+    _proposed: "PlannerAnalysis | None" = PrivateAttr(default=None)
 
     @classmethod
     def unsupported(cls, message: str) -> Self:
@@ -292,6 +294,24 @@ class PlannerAnalysis(BaseModel):
     def unsupported_message(self) -> str | None:
         """Return the reason set by ``unsupported``, or None for a generic refusal."""
         return self._unsupported_message
+
+    @property
+    def proposed(self) -> "PlannerAnalysis | None":
+        """Return the ready reading the Manager may confirm (#120), or None."""
+        return self._proposed
+
+    def with_proposal(self, candidate: "PlannerAnalysis | None") -> Self:
+        """Return a copy carrying ``candidate`` as the proposed reading.
+
+        Args:
+            candidate: Ready single-metric ``query_metric`` analysis, or None to drop the proposal.
+
+        Returns:
+            A copy of this analysis; fields and other private state are unchanged.
+        """
+        copy = self.model_copy()
+        copy._proposed = candidate
+        return copy
 
 
 @dataclass(frozen=True)
@@ -1246,9 +1266,38 @@ def _partial_grain_period(
     return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
 
 
+_CHANNEL_SCOPE_SUGGESTION = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+
+
+def _channel_scope_candidate(
+    result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Re-validate trusting the LLM's channel scope; keep only a ready single-metric query_metric.
+
+    Every other check (unmentioned_channel, channel_filter_issue, capability, period…) still
+    runs. A check that raises means no proposal, never a Planner retry.
+    """
+    try:
+        candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
+    except ValueError:
+        return None
+    if (
+        candidate.status == PlannerStatus.READY
+        and candidate.intent == PlannerIntent.QUERY_METRIC
+        and len(candidate.metrics) == 1
+    ):
+        return candidate
+    return None
+
+
 def _validate_analysis(
-    result: PlannerAnalysis, ticket: PlannerTicket, *, knowledge_scope: RetrievalScope | None = None,
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    *,
+    knowledge_scope: RetrievalScope | None = None,
+    trust_channel_scope: bool = False,
 ) -> PlannerAnalysis:
+    llm_result = result  # bản gốc của LLM, để chạy lại khi dựng ứng viên đề xuất
     # Kênh chưa có dữ liệu: đọc từ câu gốc, không phụ thuộc output LLM (kể cả output lỗi) → kiểm đầu tiên.
     # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
     if missing := unavailable_channels(ticket.question):
@@ -1362,11 +1411,11 @@ def _validate_analysis(
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
         return result
-    if not _validate_channel_scope(ticket.question, channels, excluded):
-        return PlannerAnalysis(
-            status=PlannerStatus.NEEDS_CLARIFICATION,
-            suggestions=["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
+    if not trust_channel_scope and not _validate_channel_scope(ticket.question, channels, excluded):
+        clarification = PlannerAnalysis(
+            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_CHANNEL_SCOPE_SUGGESTION],
         )
+        return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
     # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
     # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
     channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
@@ -1668,7 +1717,29 @@ async def analyze_ticket(
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(ticket, analysis, llm, knowledge_scope)
+    elif analysis.proposed is not None:
+        # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
+        verified = await _verify_query_metric(ticket, analysis.proposed, llm, knowledge_scope)
+        if verified.status == PlannerStatus.READY:
+            logger.info("planner_proposal_created metric=%s", verified.metrics[0])
+            analysis = analysis.with_proposal(verified)
+        else:
+            logger.info("planner_proposal_dropped reason=verifier")
+            analysis = analysis.with_proposal(None)
     return PlannerRun(analysis, attempts, errors)
+
+
+def metric_display_name(metric: str, scope: RetrievalScope | None = None) -> str:
+    """Return the Vietnamese catalog name of a metric, e.g. "ROAS đối soát" for reconciled_roas.
+
+    Args:
+        metric: Metric key in ``METRIC_REGISTRY``.
+        scope: Caller's Knowledge scope; None reads the manager view of every domain.
+
+    Returns:
+        The catalog display name, or ``metric`` itself when the catalog has none.
+    """
+    return _metric_vocabulary(scope).display_names.get(metric, metric)
 
 
 _Classification = TypeVar("_Classification")
