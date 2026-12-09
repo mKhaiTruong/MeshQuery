@@ -22,6 +22,8 @@ data_products:
         columns: [spend_id, spend_date, campaign_id, spend, attributed_revenue]
         foreign_keys: {campaign_id: campaigns.campaign_id}
     date_basis: spend_date
+    # Tháng có dữ liệu seed, tính cả hai đầu (docs/data_seed_coverage.md). Planner hỏi lại kỳ ngoài khoảng này.
+    coverage: {start: '2026-08', end: '2026-11'}
     metrics:
       ad_spend: SUM(spend)
       attributed_revenue: SUM(attributed_revenue)
@@ -43,6 +45,8 @@ data_products:
         columns: [order_id, campaign_id, credit_weight]
         foreign_keys: {order_id: orders.order_id}
     date_basis: order_date
+    # Tháng có dữ liệu seed, tính cả hai đầu (docs/data_seed_coverage.md). Planner hỏi lại kỳ ngoài khoảng này.
+    coverage: {start: '2026-08', end: '2026-11'}
     completed_status: completed
     attribution: linear
     weight_rule: per_completed_order_sum_equals_1

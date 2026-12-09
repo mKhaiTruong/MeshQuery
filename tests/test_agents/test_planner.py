@@ -2281,8 +2281,7 @@ def test_unverified_include_accepts_plain_channel():
                      (date(2026, 10, 1), date(2026, 11, 1)), id="K17"),
         pytest.param("Chi phí quảng cáo tháng 10/2026 chưa gồm fb, gg", "ad_spend", ["facebook", "google"],
                      "chi phí quảng cáo", ["facebook", "google"], (date(2026, 10, 1), date(2026, 11, 1)), id="K18"),
-        pytest.param("Chi phí quảng cáo tháng 10/2026 tru gg ra", "ad_spend", ["gg"],
-                     "chi phí quảng cáo", ["google"], (date(2026, 10, 1), date(2026, 11, 1)), id="J32"),
+        # J32 "tru gg ra" không còn ready: xem test_ascii_tru_before_channel_asks_back_with_proposal.
         # "kênh còn lại" là phần được giữ, không phải kênh lạ như "kênh MySpace".
         pytest.param("Ngoài TikTok thì tiền chạy ads của các kênh còn lại trong T10/26 cộng lại hết nhiêu?",
                      "ad_spend", ["tiktok"], "tiền chạy ads", ["tiktok"], (date(2026, 10, 1), date(2026, 11, 1)),
@@ -2298,7 +2297,7 @@ async def test_exclude_only_channels_matching_negated_mentions_are_ready(
     """Kiểm tra LLM chỉ điền exclude_channels đúng tập kênh câu nhắc, mọi kênh đều bị phủ định → ready như develop.
 
     K14–K16 ("ko tính / khong tinh / ko tinh gg") được normalize thành "không tính …" nên guard tự đọc được; các câu
-    còn lại ("bỏ phần của email với tiktok ra", "chưa gồm fb, gg", "tru gg ra") khớp qua fallback
+    còn lại ("bỏ phần của email với tiktok ra", "chưa gồm fb, gg") khớp qua fallback
     _unverified_exclude_matches. Cả hai đều ra ready thẳng, alias ("gg") đã đổi về tên catalog, kỳ giữ đúng câu hỏi.
     """
     run = await _channel_run(question, metric, ["marketing"], None, quote, exclude_channels=excluded)
@@ -2357,8 +2356,8 @@ def test_unverified_exclude_rejects_extra_channel():
     """
     from src.agents.planner import _validate_channel_scope
 
-    assert _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])
-    assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google", "facebook"])
+    assert _validate_channel_scope("Chi phí tháng 10/2026 chưa gồm gg", None, ["google"])
+    assert not _validate_channel_scope("Chi phí tháng 10/2026 chưa gồm gg", None, ["google", "facebook"])
 
 
 def test_unverified_exclude_requires_empty_include():
@@ -2368,6 +2367,91 @@ def test_unverified_exclude_requires_empty_include():
     assert _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google"])
     assert not _unverified_exclude_matches("Chi phí fb tháng 10/2026 tru gg ra", {"facebook"}, ["google"])
     assert not _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), None)
+
+
+# ----- "tru" không dấu ngay trước kênh: phạm vi kênh chưa chắc → không ready, đi nhánh proposal (#124) -----
+
+_TRU_PERIOD = (date(2026, 10, 1), date(2026, 11, 1))
+
+
+@pytest.mark.parametrize(
+    ("question", "named"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google ra", "Google", id="tru_google"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Facebook ra", "Facebook", id="tru_facebook"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru gg ra", "gg", id="J32_tru_gg"),
+    ],
+)
+@pytest.mark.parametrize("field", ["channels", "exclude_channels"])
+async def test_ascii_tru_before_channel_asks_back_with_proposal(question, named, field):
+    """Kiểm tra "tru <kênh>" không dấu: LLM điền channels hay exclude_channels đều không ready → hỏi lại + proposal.
+
+    Probe: 3/12 ca LLM hiểu ngược "tru gg ra" thành channels=[google] → READY ra số chỉ kênh Google. Giờ guard
+    không tin fallback nào, trả needs_clarification kèm ứng viên READY theo đúng phạm vi LLM đã điền.
+    """
+    channels = [named] if field == "channels" else None
+    filters = {"exclude_channels": [named]} if field == "exclude_channels" else {}
+    run = await _channel_run(question, "ad_spend", ["marketing"], channels, "chi phí quảng cáo", **filters)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    proposed = run.analysis.proposed
+    assert proposed is not None
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (proposed.filters.period_start, proposed.filters.period_end) == _TRU_PERIOD
+    scope = proposed.filters.channels if field == "channels" else proposed.filters.exclude_channels
+    assert scope == [canonical_channel(named)]
+
+
+@pytest.mark.parametrize(
+    ("question", "channels", "filters"),
+    [
+        # Từ ghép không dấu chứa "tru" (dự trữ / lưu trữ) đứng trước kênh → không phải "trừ".
+        pytest.param("du tru chi phi quang cao Google thang 10/2026", ["Google"], {}, id="du_tru"),
+        pytest.param("chi phi quang cao luu tru Google thang 10/2026", ["Google"], {}, id="luu_tru_truoc_kenh"),
+        pytest.param("Chi phí quảng cáo lưu trữ Google tháng 10/2026", ["Google"], {}, id="luu_tru_co_dau"),
+        # "trừ" có dấu: mệnh đề kênh đọc được như cũ.
+        pytest.param("Chi phí quảng cáo tháng 10/2026 trừ Google ra", None, {"exclude_channels": ["Google"]},
+                     id="tru_co_dau"),
+    ],
+)
+async def test_tru_compounds_and_accented_tru_keep_old_behaviour(question, channels, filters):
+    """Đối chứng: "du tru", "lưu trữ", "trừ" có dấu không bị guard "tru" chặn → ready, không proposal."""
+    run = await _channel_run(question, "ad_spend", ["marketing"], channels, "chi phí quảng cáo", **filters)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.proposed is None
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == _TRU_PERIOD
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("tru gg ra", True, id="tru_gg"),
+        pytest.param("Tru fb ra", True, id="tru_hoa"),
+        # Tối đa 2 từ đệm trong tập đóng giữa "tru" và kênh.
+        pytest.param("tru kenh gg ra", True, id="dem_kenh"),
+        pytest.param("tru phan gg ra", True, id="dem_phan"),
+        pytest.param("tru di gg", True, id="dem_di"),
+        pytest.param("tru phan cua fb ra", True, id="dem_phan_cua"),
+        pytest.param("ngoai tru gg", True, id="ngoai_tru_van_proposal"),
+        pytest.param("tru chi phi quang cao Google", False, id="dem_ngoai_tap"),
+        pytest.param("du tru chi phi Google thang 10/2026", False, id="du_tru"),
+        pytest.param("du tru Google", False, id="du_tru_truoc_kenh"),
+        pytest.param("luu tru Google", False, id="luu_tru"),
+        pytest.param("tich tru Google", False, id="tich_tru"),
+        pytest.param("cu tru Google", False, id="cu_tru"),
+        pytest.param("tru so Google", False, id="tru_so"),
+        pytest.param("lưu trữ Google", False, id="luu_tru_co_dau"),
+        pytest.param("trừ Google ra", False, id="tru_co_dau"),
+        pytest.param("doanh thu tru chi phi", False, id="tru_khong_truoc_kenh"),
+    ],
+)
+def test_ascii_tru_before_channel_detector(question, expected):
+    """Kiểm tra mức hàm: chỉ "tru" không dấu đứng ngay trước kênh (alias gồm) mới kích hoạt."""
+    from src.agents.planner import _ascii_tru_before_channel
+
+    assert _ascii_tru_before_channel(question) is expected
 
 
 # ----- Held-out 7: Planner chọn đúng metric nhưng verifier cũ chặn hết -----
@@ -2985,8 +3069,7 @@ def _uc03_output(period_start, period_end, **filters):
     [
         pytest.param("T9/26 ko tinh gg thi roas bc con dc may?", ("2026-09-01", "2026-10-01"),
                      {"exclude_channels": ["google"]}, "reported_roas", id="K16"),
-        pytest.param("roas bc t11/26 tru gg ra thi dc bn", ("2026-11-01", "2026-12-01"),
-                     {"exclude_channels": ["google"]}, "reported_roas", id="J32"),
+        # J32 "tru gg ra" → proposal, xem test_uc03_one_roas_with_ascii_tru_asks_back_with_proposal.
         pytest.param("ROAS đối soát tháng 10/2026 là bao nhiêu?", ("2026-10-01", "2026-11-01"), {},
                      "reconciled_roas", id="only_reconciled"),
         # Đối lập "cao nhưng … thấp" nhưng chỉ nêu MỘT loại ROAS → không phải ROAS gap
@@ -3011,6 +3094,23 @@ async def test_uc03_naming_one_roas_becomes_query_metric(monkeypatch, question, 
     assert run.analysis.filters.exclude_channels == filters.get("exclude_channels")
     assert run.analysis.filters.low_ratio is None
     assert client.ainvoke.await_count == 2  # classifier + verifier (đi tiếp guard như ready thường)
+
+
+async def test_uc03_one_roas_with_ascii_tru_asks_back_with_proposal(monkeypatch):
+    # Kiểm tra J32: UC03 một ROAS → query_metric, nhưng "tru gg ra" không dấu → hỏi lại kênh kèm proposal, không ready.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(
+        _uc03_output("2026-11-01", "2026-12-01", exclude_channels=["google"]),
+        {"verdict": "match", "metric": "reported_roas", "quote": "ROAS"},
+    )
+
+    run = await analyze_ticket(PlannerTicket(question="roas bc t11/26 tru gg ra thi dc bn"), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    proposed = run.analysis.proposed
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["reported_roas"])
+    assert proposed.filters.exclude_channels == ["google"]
 
 
 def test_uc03_to_query_metric_is_logged(monkeypatch, caplog):
@@ -3237,3 +3337,97 @@ async def test_clarification_does_not_settle_when_unsure(question, metric, domai
     run = await analyze_ticket(PlannerTicket(question=question), llm=_query_metric_client(metric, domains))
 
     assert run.analysis.status == "needs_clarification"
+
+
+# ----- Giới hạn #12: kỳ ngoài khoảng dữ liệu seed (08/2026 → 11/2026) → hỏi lại trước Gate 1 -----
+
+COVERAGE_ASK_BACK = "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này."
+
+
+@pytest.mark.real_coverage
+def test_catalog_coverage_is_aug_to_nov_2026_for_every_domain():
+    """Kiểm tra catalog thật đọc ra 2026-08 → 2026-11 cho marketing lẫn sales (fixture nới rộng không che lỗi yaml)."""
+    from src.agents.query_registry import DataCoverage, Domain, data_coverage
+
+    data_coverage.cache_clear()
+    expected = DataCoverage(date(2026, 8, 1), date(2026, 11, 1))
+    assert dict(data_coverage()) == {Domain.MARKETING: expected, Domain.SALES: expected}
+    assert expected.end == date(2026, 12, 1)
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "output"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 11/2030",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2030-11-01", period_end="2030-12-01"), id="11_2030"),
+        pytest.param("Chi phí quảng cáo năm 2019",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2019-01-01", period_end="2020-01-01"), id="nam_2019"),
+        # Q3/2026 = tháng 7–9: lệch một phần (tháng 7 chưa có dữ liệu) cũng hỏi lại, tránh tháng 7 đọc thành 0.
+        pytest.param("Chi phí quảng cáo Q3/2026",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-07-01", period_end="2026-10-01"), id="Q3_lech_mot_phan"),
+        # Kỳ chính trong coverage nhưng kỳ đối chiếu 7/2026 ngoài → vẫn hỏi lại.
+        pytest.param("So sánh chi phí quảng cáo tháng 10/2026 với tháng 7/2026",
+                     _metric_output("compare_period", "ad_spend", ["marketing"],
+                                    period_start="2026-10-01", period_end="2026-11-01",
+                                    compare_start="2026-07-01", compare_end="2026-08-01"), id="compare_10_vs_7"),
+    ],
+)
+async def test_period_outside_coverage_asks_back(caplog, question, output):
+    """Kiểm tra kỳ (hoặc kỳ đối chiếu) có tháng ngoài 08–11/2026 → needs_clarification, không proposal, log warning.
+
+    Log chỉ kèm kỳ + domain, không chép câu hỏi.
+    """
+    caplog.set_level(logging.WARNING, logger="ai20k.planner")
+    client = provider(output, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [COVERAGE_ASK_BACK]
+    assert run.analysis.proposed is None
+    records = [record for record in caplog.records if "period_outside_coverage" in record.getMessage()]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert "domains=marketing" in records[0].getMessage()
+    assert question not in records[0].getMessage()
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "output", "window"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-10-01", period_end="2026-11-01"),
+                     (date(2026, 10, 1), date(2026, 11, 1)), id="10_2026"),
+        pytest.param("Tổng chi phí quảng cáo từ tháng 8 đến hết tháng 11 năm 2026 là bao nhiêu?",
+                     _metric_output("query_metric", "ad_spend", ["marketing"],
+                                    period_start="2026-08-01", period_end="2026-12-01"),
+                     (date(2026, 8, 1), date(2026, 12, 1)), id="08_den_11_2026"),
+    ],
+)
+async def test_period_inside_coverage_stays_ready(question, output, window):
+    """Đối chứng: kỳ nằm trọn trong 08–11/2026 (kể cả đúng hai đầu) → ready như cũ."""
+    client = provider(output, {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == window
+
+
+@pytest.mark.real_coverage
+async def test_proposal_candidate_outside_coverage_is_dropped():
+    """Kiểm tra guard kênh chặn (như PROPOSAL_QUESTION) nhưng kỳ 11/2030 ngoài coverage → hỏi lại, không proposal."""
+    output = {**PROPOSAL_OUTPUT, "filters": {**PROPOSAL_OUTPUT["filters"],
+                                             "period_start": "2030-11-01", "period_end": "2030-12-01"}}
+    question = PROPOSAL_QUESTION.replace("11/2026", "11/2030")
+
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output, VERIFIER_MATCH))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None
