@@ -120,15 +120,22 @@ def _period_label(start: date, end: date, grain: str) -> str | None:
 
 _CHANNEL_DISPLAY = {"facebook": "Facebook", "google": "Google", "tiktok": "TikTok", "email": "Email"}
 _SINGLE_MONTH_LABEL = re.compile(r"([0-9]{4})-(0[1-9]|1[0-2])")
-_MONTH_SPAN_LABEL = re.compile(r"[0-9]{2}(?:/[0-9]{4})?–[0-9]{2}/[0-9]{4}")
+_MONTH_SPAN_LABEL = re.compile(r"([0-9]{2})(?:/([0-9]{4}))?–([0-9]{2})/([0-9]{4})")
+CLARIFICATION_MESSAGE = "Cần làm rõ yêu cầu phân tích."  # message chung khi hỏi lại bằng chip (không có proposal)
 
 
 def _period_text(label: str) -> str:
-    """Turn a `_period_label` result into the Vietnamese phrase of the proposal sentence."""
+    """Turn a `_period_label` result into the Vietnamese phrase of the proposal sentence.
+
+    Months drop the leading zero everywhere: "tháng 8/2026", "tháng 8–9/2026",
+    "tháng 11/2026–1/2027". Quarters and ISO weeks keep their label.
+    """
     if month := _SINGLE_MONTH_LABEL.fullmatch(label):
         return f"tháng {int(month[2])}/{month[1]}"
-    if _MONTH_SPAN_LABEL.fullmatch(label):
-        return f"tháng {label}"
+    if span := _MONTH_SPAN_LABEL.fullmatch(label):
+        first, first_year, last, last_year = span.groups()
+        start = f"{int(first)}/{first_year}" if first_year else str(int(first))
+        return f"tháng {start}–{int(last)}/{last_year}"
     return label  # Q3/2026, 2026-W43
 
 
@@ -185,7 +192,7 @@ def _refused_analysis(analysis: PlannerAnalysis) -> PlanBuildResult:
     return PlanBuildResult(
         status=analysis.status,
         error=Error(
-            code="needs_clarification", message="Cần làm rõ yêu cầu phân tích.", suggestions=analysis.suggestions
+            code="needs_clarification", message=CLARIFICATION_MESSAGE, suggestions=analysis.suggestions
         ),
     )
 

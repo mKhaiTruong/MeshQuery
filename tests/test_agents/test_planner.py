@@ -1390,6 +1390,43 @@ async def test_candidate_needs_single_metric_query_metric():
     assert client.ainvoke.await_count == 1
 
 
+async def test_unverified_fallback_keeps_ready_for_intents_without_proposal():
+    """Review PR #124 mục 2: fallback chưa kiểm chứng + intent không có proposal (trend) → READY như develop.
+
+    Trước khi sửa: hỏi lại chip chung, không proposal → Manager kẹt tới hết 3 lượt rồi 409.
+    """
+    question = "Chi phí quảng cáo theo chiến dịch từ tháng 8 đến tháng 11/2026, bỏ phần của email với tiktok ra"
+    output = {**PROPOSAL_OUTPUT, "intent": "trend_analysis",
+              "filters": {**PROPOSAL_OUTPUT["filters"], "period_start": "2026-08-01"}}
+    client = provider(output)
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.exclude_channels == ["email", "tiktok"]
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1
+
+
+async def test_llm_budget_exhausted_at_proposal_verifier_keeps_clarification(monkeypatch, caplog):
+    """Review PR #124 mục 3: hết LLM_DAILY_CAP đúng lượt verifier của ứng viên → bỏ proposal, vẫn hỏi lại (không 429)."""
+    from src.agents import planner
+    from src.services.llm import LLMDailyBudget
+
+    client = provider(PROPOSAL_OUTPUT, VERIFIER_MATCH)
+    client.bind = lambda **_kwargs: client
+    monkeypatch.setattr(planner, "get_llm", lambda *_args, **_kwargs: client)
+    monkeypatch.setattr(planner, "llm_budget", LLMDailyBudget(1))  # classifier dùng hết lượt duy nhất
+
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert run.analysis.proposed is None
+    assert "planner_proposal_dropped reason=llm_budget" in caplog.messages
+    assert client.ainvoke.await_count == 1  # verifier bị chặn trước khi gọi LLM
+
+
 # --- PLANNER_RAG_EXAMPLES: retrieved few-shot examples appended to the system prompt ---
 
 _RAG_AXES = ("roas", "tuần", "facebook", "chi phí")
@@ -2100,15 +2137,15 @@ async def test_unverified_channels_that_do_not_match_still_ask_back(question, me
 
 
 def test_unverified_include_rejects_extra_channel():
-    """Đối chứng mức hàm: nhánh include không kiểm chứng chỉ khớp đúng tập kênh, và không bao giờ cho qua (#120).
+    """Đối chứng mức hàm: LLM điền thừa kênh (Google không có trong J15) → không cho qua.
 
+    Khớp đúng tập kênh thì cho qua nhưng được đánh dấu "chưa kiểm chứng" (#120: query_metric → đề xuất).
     Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
     """
-    from src.agents.planner import _unverified_include_matches, _validate_channel_scope
+    from src.agents.planner import _unverified_channel_scope, _validate_channel_scope
 
-    assert _unverified_include_matches(J15_QUESTION, {"facebook", "tiktok"}, None)
-    assert not _unverified_include_matches(J15_QUESTION, {"facebook", "tiktok", "google"}, None)
-    assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)  # khớp vẫn không cho qua
+    assert _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)
+    assert _unverified_channel_scope(J15_QUESTION, ["facebook", "tiktok"], None)
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok", "google"], None)
     assert not _validate_channel_scope(J15_QUESTION, ["facebook", "tiktok"], ["google"])
 
@@ -2195,16 +2232,18 @@ async def test_unverified_exclude_that_does_not_match_still_asks_back(question, 
 
 
 def test_unverified_exclude_rejects_extra_channel():
-    """Đối chứng mức hàm: nhánh exclude không kiểm chứng chỉ khớp đúng tập kênh, và không bao giờ cho qua (#120).
+    """Đối chứng mức hàm: LLM loại thừa Facebook (câu chỉ nhắc gg) → không cho qua.
 
+    Khớp đúng tập kênh thì cho qua nhưng được đánh dấu "chưa kiểm chứng" (#120: query_metric → đề xuất).
     Qua analyze_ticket, kênh thừa không có trong câu bị chặn sớm hơn bởi check "unmentioned_channel".
     """
-    from src.agents.planner import _unverified_exclude_matches, _validate_channel_scope
+    from src.agents.planner import _unverified_channel_scope, _validate_channel_scope
 
-    assert _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google"])
-    assert not _unverified_exclude_matches("Chi phí tháng 10/2026 tru gg ra", set(), ["google", "facebook"])
-    assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])  # khớp vẫn không cho qua
+    assert _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])
+    assert _unverified_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google"])
     assert not _validate_channel_scope("Chi phí tháng 10/2026 tru gg ra", None, ["google", "facebook"])
+    # Mệnh đề đọc được ("không tính Google") → kiểm chứng được, không phải fallback.
+    assert not _unverified_channel_scope("Chi phí tháng 10/2026 không tính Google", None, ["google"])
 
 
 def test_unverified_exclude_requires_empty_include():

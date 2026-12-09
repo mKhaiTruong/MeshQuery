@@ -1761,20 +1761,69 @@ async def test_confirm_without_proposal_is_conflict_and_changes_nothing():
     assert (record.ticket, record.error, record.clarifications) == before
 
 
-async def test_confirm_after_three_clarifications_hits_limit_first():
-    """Kiểm tra đã đủ 3 lượt thì [Đúng] cũng bị 409 giới hạn (kiểm trước nhánh confirm), plan vẫn chưa vào Gate 1."""
+async def test_last_clarification_turn_drops_unconfirmable_proposal():
+    """Review PR #124 mục 4: lượt làm rõ thứ 3 ra proposal → bỏ proposal + pending (nút [Đúng] sẽ luôn 409).
+
+    Trước khi sửa: UI hiện [Đúng] / [Chat thêm], bấm [Đúng] → 409 giới hạn, ticket kẹt với đề xuất không bấm được.
+    """
     service = _service(needs_clarification(), needs_clarification(), needs_clarification(), proposing())
     ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
     for i in range(3):
-        await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
-    assert service.get(ticket_id, MGR).pending_plan is not None
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
 
-    with pytest.raises(TicketConflictError, match="Đã làm rõ 3 lần"):
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert (record.error.message, record.error.suggestions) == ("Cần làm rõ yêu cầu phân tích.", SUGGESTIONS)
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+    with pytest.raises(TicketConflictError, match="Đã làm rõ 3 lần"):  # giới hạn vẫn kiểm trước nhánh confirm
         await service.clarify(ticket_id, CONFIRM, MGR)
 
-    record = service.get(ticket_id, MGR)
-    assert record.ticket.status == "needs_clarification"
-    assert record.plan is None and len(record.clarifications) == 3
+
+async def test_proposal_before_last_turn_is_kept():
+    """Đối chứng mục 4: proposal ở lượt 2 (còn lượt) vẫn giữ và [Đúng] được."""
+    service = _service(needs_clarification(), needs_clarification(), proposing())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    for i in range(2):
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
+    assert record.error.proposal is not None and record.pending_plan is not None
+
+    record = await service.clarify(ticket_id, CONFIRM, MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval" and len(record.clarifications) == 3
+
+
+async def test_confirm_rejects_joined_question_over_limit():
+    """Review PR #124 mục 1: câu gốc dài + dòng "Xác nhận: …" vượt 2000 ký tự → 422, ticket không đổi, không tính lượt.
+
+    Trước khi sửa: confirm thành công, rồi Gate 1 revise ghép câu > 2000 → PlannerTicket ValidationError → 500.
+    """
+    service = _service(proposing())
+    record = await service.create(TicketCreate(question="R" * 1990), MGR)
+    before = (record.ticket, record.error, list(record.clarifications), record.pending_plan)
+
+    with pytest.raises(InvalidTicketRequestError, match="quá dài"):
+        await service.clarify(record.ticket.ticket_id, CONFIRM, MGR)
+
+    record = service.get(record.ticket.ticket_id, MGR)
+    assert (record.ticket, record.error, record.clarifications, record.pending_plan) == before
+
+
+async def test_gate1_revise_refusal_never_carries_proposal():
+    """Review PR #124 mục 5: revise ra needs_clarification kèm proposal (stub revise gọi plan) → 422 không mang proposal.
+
+    Analyst không có nút [Đúng]; message về câu hỏi lại chung, plan đề xuất không được lưu vào pending.
+    """
+    service = _service(ready(), proposing())
+    ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
+
+    with pytest.raises(PlanRevisionError) as refused:
+        await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
+
+    assert refused.value.error.proposal is None
+    assert refused.value.error.message == "Cần làm rõ yêu cầu phân tích."
+    record = service.get(ticket_id, ANA)
+    assert (record.ticket.status, record.plan.revision) == ("awaiting_plan_approval", 1)
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
 
 
 async def test_chat_more_after_proposal_drops_pending_when_still_vague():

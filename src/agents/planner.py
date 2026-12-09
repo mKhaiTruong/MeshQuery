@@ -53,7 +53,7 @@ from src.agents.query_registry import (
     normalize_channels,
 )
 from src.models.schemas import PlannerStatus
-from src.services.llm import get_llm, llm_budget
+from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -785,11 +785,12 @@ def _unverified_exclude_matches(question: str, included: set[str], excluded: lis
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 
-    When no clause can be read, the scope is never accepted (#120). A one-polarity answer
-    whose channels are exactly the channels the question names (``_unverified_include_matches``
-    / ``_unverified_exclude_matches``) is only logged: the polarity itself is still unchecked
-    ("đừng lấy email" → ``channels=["email"]``), so the caller asks back, with a proposal
-    the Manager can read when the trusted reading is a single-metric query_metric.
+    When no clause can be read, a one-polarity answer whose channels are exactly the
+    channels the question names is still accepted (see ``_unverified_include_matches``
+    and ``_unverified_exclude_matches``). Its polarity is unchecked ("đừng lấy email" →
+    ``channels=["email"]``): ``_validate_analysis`` turns it into a proposal when the
+    reading is a single-metric query_metric (#120). For other intents it stays accepted —
+    a reversed polarity there is a known limitation.
     """
     included_keys = {name.casefold() for name in channels or []}
     scope = read_channel_scope(question, frozenset(included_keys))
@@ -797,9 +798,21 @@ def _validate_channel_scope(question: str, channels: list[str] | None, excluded:
         return scope == (included_keys, set(excluded or []))
     if _unverified_include_matches(question, included_keys, excluded):
         logger.info("channel_scope_unverified_include channels=%s", ",".join(sorted(included_keys)))
-    elif _unverified_exclude_matches(question, included_keys, excluded):
+        return True
+    if _unverified_exclude_matches(question, included_keys, excluded):
         logger.info("channel_scope_unverified_exclude channels=%s", ",".join(sorted(excluded or [])))
+        return True
     return False
+
+
+def _unverified_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
+    """Return whether ``_validate_channel_scope`` accepts the scope only through an unverified fallback."""
+    included_keys = {name.casefold() for name in channels or []}
+    if read_channel_scope(question, frozenset(included_keys)) is not None:
+        return False
+    return _unverified_include_matches(question, included_keys, excluded) or _unverified_exclude_matches(
+        question, included_keys, excluded,
+    )
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
@@ -1419,11 +1432,18 @@ def _validate_analysis(
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
         return result
-    if not trust_channel_scope and not _validate_channel_scope(ticket.question, channels, excluded):
+    if not trust_channel_scope:
         clarification = PlannerAnalysis(
             status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_CHANNEL_SCOPE_SUGGESTION],
         )
-        return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
+        if not _validate_channel_scope(ticket.question, channels, excluded):
+            return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
+        # Fallback chưa kiểm chiều lấy / loại: chỉ đổi sang đề xuất khi ứng viên đủ điều kiện proposal;
+        # intent khác giữ ready như trước #120 (hiểu ngược chiều ở đó là giới hạn đã biết).
+        if _unverified_channel_scope(ticket.question, channels, excluded) and (
+            candidate := _channel_scope_candidate(llm_result, ticket, knowledge_scope)
+        ):
+            return clarification.with_proposal(candidate)
     # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
     # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
     channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
@@ -1727,7 +1747,12 @@ async def analyze_ticket(
         analysis = await _verify_query_metric(ticket, analysis, llm, knowledge_scope)
     elif analysis.proposed is not None:
         # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
-        verified = await _verify_query_metric(ticket, analysis.proposed, llm, knowledge_scope)
+        try:
+            verified = await _verify_query_metric(ticket, analysis.proposed, llm, knowledge_scope)
+        except LLMBudgetExceededError:
+            # Hết trần LLM/ngày ở lượt verifier phụ: không biến câu hỏi lại đã có thành 429.
+            logger.info("planner_proposal_dropped reason=llm_budget")
+            return PlannerRun(analysis.with_proposal(None), attempts, errors)
         if verified.status == PlannerStatus.READY:
             logger.info("planner_proposal_created metric=%s", verified.metrics[0])
             analysis = analysis.with_proposal(verified)

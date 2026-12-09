@@ -32,6 +32,7 @@ from langchain_core.runnables import Runnable
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.plan_builder import (
+    CLARIFICATION_MESSAGE,
     PlanBuildError,
     PlanBuildResult,
     QueryValidator,
@@ -230,6 +231,13 @@ class Planner(Protocol):
             PlanBuildError: `revision` sai hoặc ngân hàng SQL lỗi (route → 500).
         """
         ...
+
+
+def _without_proposal(error: Error | None) -> Error | None:
+    """Bỏ `proposal` khỏi lỗi hỏi lại; `message` (đang là câu đề xuất) về câu hỏi lại chung."""
+    if error is None or error.proposal is None:
+        return error
+    return error.model_copy(update={"proposal": None, "message": CLARIFICATION_MESSAGE})
 
 
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
@@ -701,6 +709,11 @@ class TicketService:
             )
             record.clarifications.append(answer.choice)
             self._apply_plan(record, built, self._now())
+            if len(record.clarifications) >= MAX_CLARIFICATIONS and record.pending_plan is not None:
+                # Lượt cuối: [Đúng] sẽ bị 409 giới hạn → không đưa ra đề xuất không bấm được.
+                record.error = _without_proposal(record.error)
+                record.pending_plan, record.pending_bindings = None, {}
+                logger.info("planner_proposal_dropped reason=clarification_limit id=%s", ticket_id)
             self.store.save(record)
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
@@ -710,14 +723,19 @@ class TicketService:
 
         Raises:
             TicketConflictError: Ticket không có `error.proposal` hoặc `pending_plan`; ticket không đổi.
+            InvalidTicketRequestError: Câu ghép (câu gốc + các lượt + dòng "Xác nhận: …") vượt
+                `PLANNER_QUESTION_MAX` — Gate 1 revise ghép đúng câu này; ticket không đổi.
         """
         proposal = record.error.proposal if record.error is not None else None
         if proposal is None or record.pending_plan is None:
             raise TicketConflictError(NO_PROPOSAL_MESSAGE)
+        line = f"{CONFIRM_PREFIX}{proposal.interpretation}"
+        if len("\n".join([record.ticket.question, *record.clarifications, line])) > PLANNER_QUESTION_MAX:
+            raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
         built = PlanBuildResult(
             status=PlannerStatus.READY, plan=record.pending_plan, bindings=record.pending_bindings,
         )
-        record.clarifications.append(f"{CONFIRM_PREFIX}{proposal.interpretation}")
+        record.clarifications.append(line)
         self._apply_plan(record, built, self._now())  # error = None, xóa pending_*
         logger.info("ticket_proposal_confirmed id=%s metric=%s", record.ticket.ticket_id, proposal.slots.metric)
 
@@ -906,7 +924,7 @@ class TicketService:
             logger.info(
                 "plan revise refused id=%s revision=%s code=%s", record.ticket.ticket_id, plan.revision, built.error.code
             )
-            error = built.error
+            error = _without_proposal(built.error)  # Analyst không có [Đúng]; plan đề xuất không được lưu
             if with_examples:
                 error = error.model_copy(update={"suggestions": _plan_revise_suggestions(plan, error.suggestions)})
             raise PlanRevisionError(error)

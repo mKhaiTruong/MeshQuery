@@ -169,11 +169,13 @@ def test_render_interpretation_channel_scope(channels, exclude, scope):
         (date(2026, 10, 1), date(2026, 11, 1), "tháng 10/2026"),
         (date(2026, 9, 1), date(2026, 10, 1), "tháng 9/2026"),  # bỏ số 0 đầu
         (date(2026, 7, 1), date(2026, 10, 1), "Q3/2026"),
-        (date(2026, 8, 1), date(2026, 10, 1), "tháng 08–09/2026"),
+        # Review PR #124 mục 6: dải tháng cũng bỏ số 0 đầu như 1 tháng (nhãn gốc "08–09/2026").
+        (date(2026, 8, 1), date(2026, 10, 1), "tháng 8–9/2026"),
+        (date(2026, 11, 1), date(2027, 2, 1), "tháng 11/2026–1/2027"),  # nhãn gốc "11/2026–01/2027"
     ],
 )
 def test_render_interpretation_period_from_period_label(start, end, text):
-    """Kiểm tra kỳ trong câu đề xuất đi từ nhãn của `_period_label` (tháng / quý / dải tháng)."""
+    """Kiểm tra kỳ trong câu đề xuất đi từ nhãn của `_period_label` (tháng / quý / dải tháng, kể cả qua năm)."""
     from src.agents.plan_builder import _period_label, render_interpretation
     from src.models.schemas import ProposalSlots
 
