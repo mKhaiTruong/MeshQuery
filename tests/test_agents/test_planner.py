@@ -1,6 +1,7 @@
 """Planner unit tests using an injected provider."""
 
 import asyncio
+import itertools
 import json
 import logging
 from datetime import date
@@ -14,13 +15,18 @@ from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, Retriev
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
+    _CHANNEL_SCOPE_SUGGESTION,
     _NON_CONTIGUOUS_SUM_SUGGESTION,
     _PARTIAL_MONTH,
     PlannerAnalysis,
     PlannerError,
     PlannerTicket,
+    _channel_scope_chips,
     _expand_short_years,
+    _llm_question,
+    _parse_channel_chip,
     _prompt,
+    _read_channel_chip,
     _validate_channel_scope,
     analyze_ticket,
     asks_cumulative_range,
@@ -58,6 +64,13 @@ def provider(*outputs):
             side_effect=[AIMessage(content=value if isinstance(value, str) else json.dumps(value)) for value in outputs]
         )
     )
+
+
+def is_channel_ask_back(suggestions):
+    """Return whether the ask-back is channel chips that read back, or the fallback when no catalog channel (#127)."""
+    if suggestions == [_CHANNEL_SCOPE_SUGGESTION]:
+        return True
+    return bool(suggestions) and all(_parse_channel_chip(chip) is not None for chip in suggestions)
 
 
 @pytest.mark.parametrize(
@@ -1318,7 +1331,7 @@ async def test_ambiguous_channel_clause_still_asks_when_filters_omitted(ticket, 
     run = await analyze_ticket(ticket, llm=provider(ready))
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert is_channel_ask_back(run.analysis.suggestions)
     assert run.analysis.proposed is None  # UC03, không phải query_metric 1 metric → không đề xuất
 
 
@@ -1339,7 +1352,8 @@ async def test_unverified_channel_scope_carries_verified_proposal():
     run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, VERIFIER_MATCH))
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    # Đủ chip kể cả khi có proposal: UI chỉ hiện chip khi proposal bị bỏ (docs/api_contract.md) → không lọc (#127).
+    assert run.analysis.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
     proposed = run.analysis.proposed
     assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
     assert (proposed.filters.period_start, proposed.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
@@ -1347,6 +1361,113 @@ async def test_unverified_channel_scope_carries_verified_proposal():
     # PrivateAttr: không lộ ra JSON / schema (prompt gửi LLM dựng từ schema này).
     assert "proposed" not in run.analysis.model_dump_json()
     assert "proposed" not in json.dumps(PlannerAnalysis.model_json_schema())
+
+
+# _channel_scope_candidate: 3 ValueError chỉ nằm SAU guard kênh trong _validate_analysis → lượt thường dừng ở guard
+# (hỏi lại), chỉ lượt dựng ứng viên (trust_channel_scope=True) mới chạm tới. Bị nuốt → không proposal, không retry.
+_CANDIDATE_RAISES = [
+    pytest.param({**PROPOSAL_OUTPUT, "metrics": []}, "ready_requires_intent_and_metrics", id="no_metrics"),
+    pytest.param({**PROPOSAL_OUTPUT, "intent": None}, "ready_requires_intent_and_metrics", id="no_intent"),
+    pytest.param({**PROPOSAL_OUTPUT, "metrics": ["ad_spend", "attributed_revenue"]}, "query_metric_invalid_metrics",
+                 id="two_metrics"),
+    pytest.param({**PROPOSAL_OUTPUT, "intent": "rank_metric", "metric_scope": "total"},
+                 "metric_scope_requires_query_metric", id="scope_outside_query_metric"),
+]
+# Qua analyze_ticket, _relocate_misplaced_fields bỏ metric_scope của intent khác query_metric TRƯỚC khi validate
+# → ca scope_outside_query_metric không tới được nhánh except (ứng viên rank_metric bị loại vì intent) → chỉ test mức hàm.
+_CANDIDATE_RAISES_VIA_LLM = [case for case in _CANDIDATE_RAISES if case.id != "scope_outside_query_metric"]
+
+
+def _analysis(output):
+    """Parse an LLM payload the way analyze_ticket does (strict model → JSON text)."""
+    return PlannerAnalysis.model_validate_json(json.dumps(output))
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES)
+def test_candidate_revalidation_raises_only_after_channel_guard(output, reason):
+    # Chốt tiền đề: lượt thường bị guard kênh chặn (hỏi lại), lượt trust_channel_scope=True mới raise đúng lý do.
+    from src.agents.planner import _validate_analysis
+
+    ticket = PlannerTicket(question=PROPOSAL_QUESTION)
+    plain = _validate_analysis(_analysis(output), ticket)
+    assert plain.status == "needs_clarification"
+    # #127: guard kênh hỏi lại bằng chip mang giá trị thay cho lời nhắc chung.
+    assert plain.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
+    with pytest.raises(ValueError, match=f"^{reason}$"):
+        _validate_analysis(_analysis(output), ticket, trust_channel_scope=True)
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES)
+def test_channel_scope_candidate_swallows_post_guard_value_error(caplog, output, reason):
+    # Kiểm tra _channel_scope_candidate nuốt ValueError sau guard kênh → None, log mã lỗi (khớp ^[a-z_]+$) làm detail.
+    from src.agents.planner import _channel_scope_candidate
+
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+
+    assert _channel_scope_candidate(_analysis(output), PlannerTicket(question=PROPOSAL_QUESTION), None) is None
+    assert f"planner_proposal_dropped reason=invalid_candidate detail={reason}" in caplog.text
+
+
+def test_channel_scope_candidate_keeps_ready_single_metric():
+    # Đối chứng happy path: output hợp lệ → ứng viên READY query_metric 1 metric, giữ kỳ + kênh loại của LLM.
+    from src.agents.planner import _channel_scope_candidate
+
+    candidate = _channel_scope_candidate(_analysis(PROPOSAL_OUTPUT), PlannerTicket(question=PROPOSAL_QUESTION), None)
+
+    assert (candidate.status, candidate.intent, candidate.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (candidate.filters.period_start, candidate.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert candidate.filters.exclude_channels == ["email", "tiktok"]
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES_VIA_LLM)
+async def test_post_guard_error_asks_back_without_proposal_or_retry(caplog, output, reason):
+    # Kiểm tra qua analyze_ticket: hỏi lại chip kênh, không proposal, LLM chỉ gọi 1 lần (không retry, không verifier).
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+    client = provider(output, VERIFIER_MATCH)
+
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    # #127: chip kênh mang giá trị thay cho lời nhắc chung.
+    assert run.analysis.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
+    assert run.analysis.proposed is None
+    assert (run.attempts, run.validation_errors) == (1, ())
+    assert client.ainvoke.await_count == 1
+    assert "planner_proposal_created" not in caplog.text
+    assert f"planner_proposal_dropped reason=invalid_candidate detail={reason}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        pytest.param(ValueError("query_metric_invalid_metrics"), "query_metric_invalid_metrics", id="ma_loi"),
+        pytest.param(ValueError("Bad Input: Chi phí email"), "ValueError", id="message_tu_do"),
+        pytest.param(KeyError("metric"), "KeyError", id="co_dau_nhay"),  # str(KeyError) = "'metric'" → không khớp
+        pytest.param(ValueError(""), "ValueError", id="rong"),
+    ],
+)
+def test_safe_error_detail(exc, expected):
+    # Kiểm tra chỉ message đúng dạng mã lỗi (^[a-z_]+$) được log nguyên văn, còn lại → tên class.
+    from src.agents.planner import safe_error_detail
+
+    assert safe_error_detail(exc) == expected
+
+
+def test_invalid_candidate_log_hides_free_text_message(monkeypatch, caplog):
+    # Kiểm tra ValueError có message tự do (dấu cách, chữ hoa — có thể chứa input người dùng) → log tên class, không log message.
+    from src.agents import planner
+
+    def raise_free_text(*args, **kwargs):
+        raise ValueError("Bad Input: Chi phí quảng cáo email")
+
+    monkeypatch.setattr(planner, "_validate_analysis", raise_free_text)
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+
+    candidate = planner._channel_scope_candidate(_analysis(PROPOSAL_OUTPUT), PlannerTicket(question=PROPOSAL_QUESTION), None)
+
+    assert candidate is None
+    assert "planner_proposal_dropped reason=invalid_candidate detail=ValueError" in caplog.text
+    assert "Bad Input" not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -1357,11 +1478,12 @@ async def test_unverified_channel_scope_carries_verified_proposal():
     ],
 )
 async def test_verifier_rejection_drops_proposal(verdict):
-    """Kiểm tra verifier bác ứng viên → bỏ proposal, vẫn hỏi lại bằng chip cũ."""
+    """Kiểm tra verifier bác ứng viên → bỏ proposal, vẫn hỏi lại bằng chip kênh mang giá trị."""
     run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=provider(PROPOSAL_OUTPUT, verdict))
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    # Không còn proposal → chip theo cách hiểu của LLM vẫn đứng đầu.
+    assert run.analysis.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
     assert run.analysis.proposed is None
 
 
@@ -1389,7 +1511,7 @@ async def test_candidate_that_drops_mentioned_channel_gets_no_proposal(question,
         run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert is_channel_ask_back(run.analysis.suggestions)
     assert run.analysis.proposed is None
     assert "planner_proposal_dropped reason=channel_missing" in caplog.messages
     assert client.ainvoke.await_count == 1  # không gọi verifier cho ứng viên đã bị bỏ
@@ -1453,7 +1575,7 @@ async def test_llm_budget_exhausted_at_proposal_verifier_keeps_clarification(mon
         run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION))
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert is_channel_ask_back(run.analysis.suggestions)
     assert run.analysis.proposed is None
     assert "planner_proposal_dropped reason=llm_budget" in caplog.messages
     assert client.ainvoke.await_count == 1  # verifier bị chặn trước khi gọi LLM
@@ -2157,7 +2279,6 @@ async def test_reversed_month_range_asks_back():
 
 # ----- Kênh nhắc ngoài mệnh đề kênh: tin channels của LLM khi khớp đúng tập kênh câu nhắc -----
 
-CHANNEL_ASK_BACK = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
 J15_QUESTION = "Quý 3 năm 2026 team Facebook với TikTok đã sử dụng bao nhiêu ngân sách quảng cáo?"
 H03_QUESTION = "ROAS đối soát của Google trong quý III năm 2026 đạt bao nhiêu?"
 
@@ -2228,7 +2349,7 @@ async def test_unverified_channels_that_do_not_match_still_ask_back(question, me
     run = await _channel_run(question, metric, domains, channels, quote)
 
     assert run.analysis.status == "needs_clarification"
-    assert CHANNEL_ASK_BACK in run.analysis.suggestions
+    assert is_channel_ask_back(run.analysis.suggestions)
 
 
 def test_unverified_include_rejects_extra_channel():
@@ -2347,7 +2468,7 @@ async def test_unverified_exclude_that_does_not_match_still_asks_back(question, 
                              exclude_channels=excluded)
 
     assert run.analysis.status == "needs_clarification"
-    assert CHANNEL_ASK_BACK in run.analysis.suggestions
+    assert is_channel_ask_back(run.analysis.suggestions)
 
 
 def test_unverified_exclude_rejects_extra_channel():
@@ -2396,7 +2517,7 @@ async def test_ascii_tru_before_channel_asks_back_with_proposal(question, named,
     run = await _channel_run(question, "ad_spend", ["marketing"], channels, "chi phí quảng cáo", **filters)
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert is_channel_ask_back(run.analysis.suggestions)
     proposed = run.analysis.proposed
     assert proposed is not None
     assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
@@ -2565,7 +2686,7 @@ async def test_compare_two_channels_without_scope_word_still_asks_back():
     run = await analyze_ticket(PlannerTicket(question="So sánh Google và Facebook tháng 10/2026"), llm=client)
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."]
+    assert is_channel_ask_back(run.analysis.suggestions)
 
 
 # ----- Kỳ không tròn grain: hỏi lại thay vì gắn nhãn cả tháng -----
@@ -3037,7 +3158,7 @@ async def test_unaccented_keep_tail_with_llm_excluding_both_asks_back(monkeypatc
                              ["marketing"], None, "chi phí quảng cáo", exclude_channels=["google", "facebook"])
 
     assert run.analysis.status == "needs_clarification"
-    assert CHANNEL_ASK_BACK in run.analysis.suggestions
+    assert is_channel_ask_back(run.analysis.suggestions)
 
 
 # ----- Luật bằng chứng UC03: LLM chọn UC03 cho câu chỉ hỏi MỘT ROAS → chuyển query_metric / hỏi lại -----
@@ -3109,7 +3230,7 @@ async def test_uc03_one_roas_with_ascii_tru_asks_back_with_proposal(monkeypatch)
     run = await analyze_ticket(PlannerTicket(question="roas bc t11/26 tru gg ra thi dc bn"), llm=client)
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == [CHANNEL_ASK_BACK]
+    assert is_channel_ask_back(run.analysis.suggestions)
     proposed = run.analysis.proposed
     assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["reported_roas"])
     assert proposed.filters.exclude_channels == ["google"]
@@ -3643,3 +3764,137 @@ def test_metric_clarification_falls_back_to_planner_metric(planner_metric, expec
     analysis = planner._metric_clarification(set(), vocabulary, planner.PlannerIntent.QUERY_METRIC, planner_metric)
 
     assert analysis.suggestions == expected
+
+
+# ----- Chip kênh mang giá trị (#127): bấm chip → Planner đọc ra phạm vi kênh, không hỏi lại kênh -----
+
+_CATALOG_DISPLAY = {"google": "Google", "facebook": "Facebook", "tiktok": "TikTok", "email": "Email"}
+_CHANNEL_COMBOS = [
+    combo for size in (1, 2, 3) for combo in itertools.combinations(_CATALOG_DISPLAY, size)
+]
+
+
+@pytest.mark.parametrize("llm_reading", [False, True], ids=["no_llm_slot", "llm_slot"])
+@pytest.mark.parametrize("combo", _CHANNEL_COMBOS, ids=lambda combo: "+".join(combo))
+def test_every_generated_chip_reads_back(combo, llm_reading):
+    """Kiểm tra round-trip: mọi chip sinh ra với 1, 2, 3 kênh đều được đọc lại đúng tập kênh."""
+    names = [_CATALOG_DISPLAY[code] for code in combo]
+    question = f"Chi phí quảng cáo tháng 10/2026 của {', '.join(names)}"
+    channels = [names[0]] if llm_reading else None
+
+    chips = _channel_scope_chips(question, channels, None)
+
+    expected = {(frozenset(combo), frozenset()), (frozenset(), frozenset(combo)), (frozenset(), frozenset())}
+    if llm_reading:
+        expected.add((frozenset({combo[0]}), frozenset()))
+    parsed = [_parse_channel_chip(chip) for chip in chips]
+    assert None not in parsed
+    assert {(frozenset(include), frozenset(exclude)) for include, exclude in parsed} == expected
+    assert len(chips) == len(set(chips)) <= 4
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("Chi phí quảng cáo tru gg ra", ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"],
+                     id="1_channel"),
+        pytest.param("Chi phí quảng cáo email với tiktok",
+                     ["Chỉ lấy TikTok và Email", "Không tính TikTok và Email", "Tất cả kênh"], id="2_channels"),
+        pytest.param("Chi phí quảng cáo fb, gg với email",
+                     ["Chỉ lấy Google, Facebook và Email", "Không tính Google, Facebook và Email", "Tất cả kênh"],
+                     id="3_channels"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026", [_CHANNEL_SCOPE_SUGGESTION], id="no_channel_fallback"),
+    ],
+)
+def test_channel_chip_wording(question, expected):
+    """Kiểm tra câu chữ chip: tên hiển thị catalog, nối ", " và " và "; câu không nhắc kênh → chip cũ."""
+    assert _channel_scope_chips(question, None, None) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("Chỉ lấy Google hoặc TikTok", id="hoac"),
+        pytest.param("Chỉ lấy Zalo", id="zalo"),
+        pytest.param("Không tính Google và Zalo", id="zalo_in_list"),
+        pytest.param("Không tính Google và Google", id="duplicate"),
+        pytest.param("Chỉ lấy Google, TikTok và Google", id="duplicate_3"),
+        pytest.param("Chi phí chỉ lấy Google", id="not_whole_line_prefix"),
+        pytest.param("Chỉ lấy Google tháng 10/2026", id="not_whole_line_suffix"),
+        pytest.param("Chỉ lấy", id="no_channel"),
+        pytest.param("Tất cả kênh Google", id="all_with_name"),
+        pytest.param("tháng 10/2026", id="period_answer"),
+        pytest.param("", id="empty"),
+    ],
+)
+def test_parse_channel_chip_rejects_non_chips(line):
+    """Kiểm tra dòng không đúng mẫu chip → None, để guard kênh không bị nới cho câu gõ tay mơ hồ."""
+    assert _parse_channel_chip(line) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("Chi phí quảng cáo tru gg ra\nKhông tính Google\ntháng 10/2026", (set(), {"google"}),
+                     id="chip_then_period"),
+        pytest.param("Chi phí quảng cáo tru gg ra\nKhông tính Google\nChỉ lấy Google\ntháng 10/2026",
+                     ({"google"}, set()), id="newer_chip_wins"),
+        pytest.param("Chi phí quảng cáo gg\nTất cả kênh.\nXác nhận: chi phí quảng cáo", (set(), set()),
+                     id="all_channels_then_confirm"),
+        pytest.param("Chỉ lấy Google", None, id="original_line_is_not_chip"),
+        pytest.param("Chi phí quảng cáo gg\ntháng 10/2026", None, id="no_chip_line"),
+    ],
+)
+def test_read_channel_chip_takes_newest_chip_line(question, expected):
+    """Kiểm tra đọc chip mới nhất trong các dòng làm rõ, bỏ qua câu gốc và dòng không phải chip."""
+    assert _read_channel_chip(question) == expected
+
+
+
+@pytest.mark.parametrize(
+    ("question", "channels", "excluded"),
+    [
+        pytest.param("Chi phí quảng cáo tru gg ra\nKhông tính Google\ntháng 10/2026", None, ["google"],
+                     id="chip_then_period"),
+        pytest.param("Chi phí quảng cáo tru gg ra\nKhông tính Google\nChỉ lấy Google\ntháng 10/2026",
+                     ["google"], None, id="newer_chip_wins"),
+        pytest.param("Chi phí quảng cáo tru gg ra\nTất cả kênh\ntháng 10/2026", None, None, id="all_channels"),
+    ],
+)
+@pytest.mark.parametrize("field", ["channels", "exclude_channels"])
+async def test_clicked_chip_stops_channel_ask_back_across_turns(question, channels, excluded, field):
+    """Kiểm tra nhiều lượt: chip đã bấm vẫn có hiệu lực sau lượt hỏi kỳ → ready, kênh theo chip, kể cả khi LLM đọc ngược."""
+    llm_channels = ["Google"] if field == "channels" else None
+    filters = {"exclude_channels": ["google"]} if field == "exclude_channels" else {}
+    run = await _channel_run(question, "ad_spend", ["marketing"], llm_channels, "chi phí quảng cáo",
+                             period_start="2026-10-01", period_end="2026-11-01", **filters)
+
+    assert run.analysis.status == "ready"
+    assert (run.analysis.filters.channels, run.analysis.filters.exclude_channels) == (channels, excluded)
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == _TRU_PERIOD
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google ra\nKhông tính Google",
+                     "Chi phí quảng cáo tháng 10/2026, không tính Google", id="exclude_chip"),
+        pytest.param("Xu hướng chi phí quảng cáo từ tháng 8/2026 đến tháng 11/2026 tru Google ra\nChỉ lấy Google",
+                     "Xu hướng chi phí quảng cáo từ tháng 8/2026 đến tháng 11/2026, chỉ lấy Google", id="include_chip"),
+        pytest.param("Chi phí quảng cáo tru Google ra\nKhông tính Google\ntháng 10/2026",
+                     "Chi phí quảng cáo, không tính Google, tháng 10/2026", id="chip_then_period"),
+        pytest.param("Chi phí quảng cáo tru Google ra\nKhông tính Google\nChỉ lấy Google\ntháng 10/2026",
+                     "Chi phí quảng cáo, chỉ lấy Google, tháng 10/2026", id="newer_chip_wins"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google, Facebook ra?\nTất cả kênh",
+                     "Chi phí quảng cáo tháng 10/2026", id="all_channels_adds_no_clause"),
+        pytest.param("du tru chi phí Google tháng 10/2026\nChỉ lấy Google",
+                     "du tru chi phí Google tháng 10/2026, chỉ lấy Google", id="du_tru_kept"),
+        pytest.param("Chi phí quảng cáo dạo này\ntháng 10/2026", "Chi phí quảng cáo dạo này\ntháng 10/2026",
+                     id="no_chip_unchanged"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google ra", "Chi phí quảng cáo tháng 10/2026 tru Google ra",
+                     id="no_clarification_unchanged"),
+    ],
+)
+def test_llm_question_folds_channel_chip_into_one_line(question, expected):
+    """Kiểm tra câu gửi LLM (#127): có chip → 1 dòng, bỏ "tru <kênh> ra", chip thành mệnh đề; không chip → y hệt."""
+    assert _llm_question(question) == expected
