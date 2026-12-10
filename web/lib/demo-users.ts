@@ -21,10 +21,26 @@ export const EMPLOYEE_CODES: Readonly<Record<string, string>> = {
   "3333": "ana_mkt", // Analyst · chỉ Marketing
 };
 
+/**
+ * Mật khẩu demo theo id user (màn đăng nhập demo). Chỉ để minh họa luồng đăng nhập ở phía client — không phải
+ * cơ chế bảo mật: backend vẫn phân quyền theo cookie `demo_user`.
+ */
+export const DEMO_PASSWORDS: Readonly<Record<string, string>> = {
+  mgr_01: "demo123",
+  ana_all: "demo123",
+  ana_mkt: "demo123",
+};
+
 /** Mã đã dán / gõ (cho phép khoảng trắng thừa) → user demo, sai mã → null. */
 export function userForEmployeeCode(code: string): DemoUser | null {
   const id = EMPLOYEE_CODES[code.replace(/\s+/g, "")];
   return id ? findUser(id) : null;
+}
+
+/** Đăng nhập demo: đúng cả mã nhân viên và mật khẩu → user demo; sai bất kỳ cái nào → null (không nói sai ô nào). */
+export function userForLogin(code: string, password: string): DemoUser | null {
+  const user = userForEmployeeCode(code);
+  return user && DEMO_PASSWORDS[user.id] === password ? user : null;
 }
 
 /** User hiện tại: sessionStorage (mỗi tab 1 user) → cookie (BFF đọc được). */

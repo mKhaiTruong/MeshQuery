@@ -12,6 +12,28 @@ export function formatMoneyM(n: number | null | undefined): string {
   return nf1.format(n / 1_000_000);
 }
 
+const nf2 = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+
+/** Đơn vị tiền gọn: "ty" (≥ 1 tỷ), "tr" (≥ 1 triệu), "vnd" (nhỏ hơn). */
+export type MoneyScale = "ty" | "tr" | "vnd";
+export function moneyScaleOf(n: number): MoneyScale {
+  const a = Math.abs(n);
+  return a >= 1_000_000_000 ? "ty" : a >= 1_000_000 ? "tr" : "vnd";
+}
+
+/**
+ * Tiền theo đơn vị đọc tự nhiên, số và đơn vị tách riêng:
+ * 2850000000 → { num: "2,85", suffix: "tỷ" } · 1000000000 → "1" "tỷ" · 650000000 → "650" "tr" · 850000 → "850.000" "₫".
+ * `scale` ép một đơn vị (vd cả trục biểu đồ dùng chung). null / NaN → { num: "—" }. Số âm giữ dấu "-" của Intl.
+ */
+export function formatMoneyCompact(n: number | null | undefined, scale?: MoneyScale): { num: string; suffix?: string } {
+  if (n === null || n === undefined || Number.isNaN(n)) return { num: "—" };
+  const s = scale ?? moneyScaleOf(n);
+  if (s === "ty") return { num: nf2.format(n / 1_000_000_000), suffix: "tỷ" };
+  if (s === "tr") return { num: nf1.format(n / 1_000_000), suffix: "tr" };
+  return { num: nfInt.format(n), suffix: "₫" };
+}
+
 /** 650000000 → "650.000.000 ₫" */
 export function formatMoneyFull(n: number | null | undefined, currency = "VND"): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";

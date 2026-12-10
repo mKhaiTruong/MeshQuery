@@ -55,8 +55,20 @@ const METRIC_COLOR: Record<MetricName, string> = {
 const colorOf = (m: string) => METRIC_COLOR[m as MetricName] ?? "var(--color-primary)";
 const unitOf = (m: string): MetricUnit => (m.endsWith("_roas") ? "ratio" : "VND");
 
-/** Màu theo campaign (biểu đồ đường), thứ tự cố định; đã kiểm phân biệt được khi mù màu. Campaign thứ 9, 10: lặp màu + nét đứt. */
-const CAMPAIGN_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+/**
+ * Màu theo campaign (biểu đồ đường), thứ tự cố định theo bảng màu dashboard (navy · cam · xám). Campaign thứ 9, 10: lặp màu + nét đứt.
+ * Biến CSS (app/globals.css) → đổi theo chế độ sáng/tối. Sáng: #1E3A5F, #E8590C, #5B7493, #F59E6B, #A9B8CB, #71717A, #D4D4D8, #3F3F46.
+ */
+const CAMPAIGN_COLORS = [
+  "var(--dash-navy)",
+  "var(--dash-orange)",
+  "var(--dash-navy2)",
+  "var(--dash-orange2)",
+  "var(--dash-navy3)",
+  "var(--dash-axis)",
+  "var(--dash-gray)",
+  "var(--dash-ink)",
+];
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const notNull = <T extends { value: number | null }>(x: T): x is T & { value: number } => x.value !== null;
