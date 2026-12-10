@@ -3898,3 +3898,31 @@ async def test_clicked_chip_stops_channel_ask_back_across_turns(question, channe
 def test_llm_question_folds_channel_chip_into_one_line(question, expected):
     """Kiểm tra câu gửi LLM (#127): có chip → 1 dòng, bỏ "tru <kênh> ra", chip thành mệnh đề; không chip → y hệt."""
     assert _llm_question(question) == expected
+
+
+@pytest.mark.real_coverage
+async def test_full_slots_while_llm_asks_back_carry_ready_proposal():
+    """Kiểm tra đủ metric + kỳ mà LLM vẫn hỏi lại → giữ lời LLM, kèm proposal READY dựng từ slot code đọc."""
+    question = "Chi phí quảng cáo là bao nhiêu?\nTháng 11/2026"
+    client = provider(_llm_asks("ad_spend"), {"verdict": "match", "metric": "ad_spend", "quote": None})
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == LLM_ASKS_PERIOD["suggestions"]
+    proposed = run.analysis.proposed
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (proposed.filters.period_start, proposed.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert (proposed.filters.grain, proposed.filters.channels, proposed.filters.exclude_channels) == ("month", None, None)
+    assert client.ainvoke.await_count == 2  # classifier + verifier của luồng #124, không thêm lượt LLM nào
+
+
+@pytest.mark.real_coverage
+async def test_invalid_slot_candidate_keeps_old_ask_back():
+    """Kiểm tra ứng viên không hợp lệ (kỳ ngoài coverage) → không proposal, không gọi verifier, giữ lời LLM."""
+    question = "Chi phí quảng cáo là bao nhiêu?\nTháng 12/2026"
+    client = provider(_llm_asks("ad_spend"))
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.suggestions == LLM_ASKS_PERIOD["suggestions"]
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1

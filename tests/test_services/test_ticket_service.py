@@ -2330,3 +2330,81 @@ async def test_planner_error_in_chat_more_keeps_proposal_confirmable():
     final = service.get(ticket_id, MGR)
     assert final.clarifications == [f"Xác nhận: {interpretation}"]  # lượt lỗi không ghi gì
     assert service.store.saves - saves == 1
+
+
+# ----- #133: đủ slot mà LLM vẫn hỏi lại → proposal dựng từ slot code đọc (luồng #124) -----
+
+_UNCLEAR = {"verdict": "unclear", "metric": None, "quote": None}
+
+_SLOT_PROPOSAL_FLOWS = [
+    pytest.param(
+        "Chi phí quảng cáo là bao nhiêu?",
+        [
+            _asks_period("ad_spend", ["marketing"]),
+            _asks_period("ad_spend", ["marketing"]),  # đo LLM thật: bấm chip kỳ xong vẫn hỏi kỳ
+            _match("ad_spend"),  # verifier chạy trên ứng viên đề xuất
+        ],
+        ["Tháng 11/2026"],
+        "ad_spend", "2026-11",
+        id="ad_spend_after_period_chip",
+    ),
+    pytest.param(
+        "ROAS bao nhiêu?",
+        [
+            _ASK_PERIOD,
+            _asks_period("reported_roas", ["marketing"]),
+            _asks_period("reported_roas", ["marketing"]),
+            _match("reported_roas"),
+        ],
+        ["Dùng ROAS báo cáo.", "Tháng 11/2026"],
+        "reported_roas", "2026-11",
+        id="roas_after_metric_and_period_chips",
+    ),
+]
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(("question", "responses", "choices", "metric", "period"), _SLOT_PROPOSAL_FLOWS)
+async def test_llm_still_asking_with_full_slots_gets_confirmable_proposal(question, responses, choices, metric, period):
+    """Kiểm tra bấm đủ chip mà LLM vẫn hỏi lại → error.proposal từ slot code đọc → [Đúng] → Gate 1 đúng metric / kỳ."""
+    service = _scripted_planner_service(*responses)
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    for choice in choices:
+        assert record.error.proposal is None
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=choice), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is not None
+    assert record.error.proposal.slots.metric == metric
+
+    record = await service.clarify(ticket_id, CONFIRM, MGR)  # không còn phản hồi LLM nào: gọi thêm là StopIteration
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].args["metric"] == metric
+    assert {query.period for query in plan.queries} == {period}
+    assert (plan.params.channels, plan.params.exclude_channels) == (None, None)
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "verifier"),
+    [
+        pytest.param("Chi phí quảng cáo kênh Google là bao nhiêu?", None, id="channel_named"),
+        pytest.param("Chi phí quảng cáo so với tháng trước là bao nhiêu?", None, id="comparison_word"),
+        pytest.param("Chi phí quảng cáo là bao nhiêu?", _UNCLEAR, id="verifier_rejects_candidate"),
+    ],
+)
+async def test_full_slots_without_safe_proposal_keep_llm_ask_back(question, verifier):
+    """Kiểm tra câu có kênh / từ so sánh, hoặc verifier bác ứng viên → không proposal, giữ lời hỏi lại của LLM."""
+    responses = [_asks_period("ad_spend", ["marketing"]), _asks_period("ad_spend", ["marketing"])]
+    service = _scripted_planner_service(*responses, *([verifier] if verifier else []))
+    ticket_id = (await service.create(TicketCreate(question=question), MGR)).ticket.ticket_id
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 11/2026"), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == _ASK_PERIOD["suggestions"]
+    assert (record.plan, record.pending_plan) == (None, None)

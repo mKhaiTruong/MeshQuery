@@ -1738,7 +1738,11 @@ def _period_chips(ticket: PlannerTicket, domains: Iterable[str]) -> list[str]:
 
 
 def _missing_slot_clarification(
-    ticket: PlannerTicket, question: str, vocabulary: _MetricVocabulary,
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    question: str,
+    vocabulary: _MetricVocabulary,
+    knowledge_scope: RetrievalScope | None,
 ) -> PlannerAnalysis | None:
     """Replace the LLM's prompt-style chips with value chips when one query_metric slot is missing (#133).
 
@@ -1750,16 +1754,20 @@ def _missing_slot_clarification(
        ``_MAX_METRIC_CHIPS``. A family word ("doanh thu") narrows the chips to its family.
     2. Exactly one metric, in scope, and no main period: month chips from the coverage of the
        metric's domains (see ``_period_chips``).
+    3. Exactly one metric, in scope, and a main period: both slots are known, so the LLM's
+       ask-back gets a ready proposal (see ``_slot_proposal``).
 
     Args:
+        result: The LLM's needs_clarification analysis.
         ticket: Ticket whose question holds the original line plus clarification lines.
         question: ``ticket.question`` folded by ``_metric_text``.
         vocabulary: Metric vocabulary of the caller's Knowledge scope.
+        knowledge_scope: Caller's Knowledge scope, for re-validating a proposal.
 
     Returns:
-        A needs_clarification analysis with value chips, or None to keep the LLM's own
-        clarification (several metrics, period already read, a period error, comparison
-        period, threshold and other cases).
+        A needs_clarification analysis with value chips or with a proposal, or None to keep
+        the LLM's own clarification (several metrics, a period error, comparison period,
+        threshold and other cases).
     """
     matches, _ = _metric_label_matches(question, vocabulary)
     if not matches:
@@ -1783,9 +1791,67 @@ def _missing_slot_clarification(
     except (ValueError, OverflowError):
         return None
     if target is not None:
-        return None
+        return _slot_proposal(result, ticket, metric, target, knowledge_scope)
     chips = _period_chips(ticket, METRIC_REGISTRY[metric].domains)
     return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips) if chips else None
+
+
+# Từ của intent khác query_metric mà _OUTSIDE_METRIC_SCOPE chưa bắt (nó cần số / "so sánh" / "xếp hạng"…).
+_NOT_SINGLE_VALUE = re.compile(
+    r"\b(?:so với|tháng trước|kỳ trước|cùng kỳ|ngưỡng|vượt|chênh|biến động|thay đổi|"
+    r"top|bottom|xếp|rank|compare|vs|threshold|trend)\b"
+)
+
+
+def _slot_proposal(
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    metric: str,
+    target: tuple[date, date],
+    knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Attach a ready reading built from the slots code read when the LLM still asks back.
+
+    Measured with the real LLM: after the Manager clicks a period chip ("Chi phí quảng cáo là
+    bao nhiêu?" then "Tháng 11/2026"), the classifier keeps asking for the period although both
+    slots are on the lines. The candidate is a single-metric query_metric over ``target`` (month
+    grain, every channel); it goes through ``_validate_analysis`` like an LLM reading, then the
+    #124 flow (verifier, plan builder, Proposal, [Đúng]). No extra LLM call is made here.
+
+    Args:
+        result: The LLM's needs_clarification analysis, kept as the ask-back.
+        ticket: Ticket whose question holds the original line plus clarification lines.
+        metric: The one in-scope metric code read from the question.
+        target: Main period resolved by ``resolve_periods``, end exclusive.
+        knowledge_scope: Caller's Knowledge scope.
+
+    Returns:
+        ``result`` carrying the candidate as proposal, or None (old behaviour) when the
+        question names a channel or a comparison / threshold / ranking word, or the
+        candidate is not a ready single-metric query_metric.
+    """
+    folded = _metric_text(ticket.question)
+    if _mentioned_channels(ticket.question) or _NOT_SINGLE_VALUE.search(folded):
+        return None
+    candidate = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.QUERY_METRIC,
+        domains=sorted(Domain(name) for name in METRIC_REGISTRY[metric].domains),
+        metrics=[metric],
+        filters=AnalysisFilters(grain="month", period_start=target[0], period_end=target[1]),
+    )
+    try:
+        candidate = _validate_analysis(candidate, ticket, knowledge_scope=knowledge_scope)
+    except ValueError:
+        return None
+    if (
+        candidate.status != PlannerStatus.READY
+        or candidate.intent != PlannerIntent.QUERY_METRIC
+        or candidate.metrics != [metric]
+    ):
+        return None
+    logger.info("planner_slot_proposal metric=%s", metric)
+    return result.with_proposal(candidate)
 
 
 _ERROR_CODE = re.compile(r"[a-z_]+")
@@ -1995,7 +2061,7 @@ def _validate_analysis(
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
                 if result.status == PlannerStatus.NEEDS_CLARIFICATION and (
-                    slot := _missing_slot_clarification(ticket, question, vocabulary)
+                    slot := _missing_slot_clarification(result, ticket, question, vocabulary, knowledge_scope)
                 ):
                     return slot
         return result
