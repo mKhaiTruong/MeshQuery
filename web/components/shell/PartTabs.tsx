@@ -35,6 +35,7 @@ export function PartTabs({ ticketId, part, parts, label = "Phần hiển thị" 
   return (
     <div
       role="tablist"
+      data-tour="part-tabs"
       aria-label={label}
       onKeyDown={onKeyDown}
       className="inline-flex max-w-full self-start overflow-x-auto rounded-full border border-[#D6E2F0] bg-[#F1F6FC] p-1 dark:border-[#2B5A93]/50 dark:bg-[#0F2A4F]"

@@ -15,6 +15,8 @@ export interface DashCard {
   /** Hiện dấu + / − (thẻ "thay đổi"). */
   signed?: boolean;
   note?: string;
+  /** Tooltip của dòng note khi note là bản rút gọn (vd đủ danh sách campaign bị gắn cờ). */
+  noteTitle?: string;
   /** So với kỳ cũ. `good`: thay đổi này tốt / xấu / không phán xét (chi phí). */
   delta?: { value: number; unit: DashUnit; base: string; good: boolean | null };
   /** Thẻ "Cần chú ý". */
@@ -124,6 +126,22 @@ function totalsOf(rows: EvidenceRow[]) {
   return { spend, reconciled, reportedRoas: spend > 0 ? attributed / spend : null, reconciledRoas: spend > 0 ? reconciled / spend : null };
 }
 
+/** Lý do gắn cờ từ 2 cờ con của dòng (plan có flag_roas_gap); thiếu cả 2 → không ghi lý do. */
+function flagWhy(r: EvidenceRow): string | null {
+  if (r.reported_high && r.reconciled_low) return "ROAS báo cáo cao, đối soát thấp";
+  if (r.reported_high) return "ROAS báo cáo cao";
+  if (r.reconciled_low) return "ROAS đối soát thấp";
+  return null;
+}
+
+/** Thẻ "Cần chú ý": 1 campaign → tên campaign; nhiều → "Tên đầu và N campaign khác". Tooltip liệt kê đủ "Tên · kênh · lý do". */
+function flaggedNote(flagged: EvidenceRow[]): Pick<DashCard, "note" | "noteTitle"> {
+  const line = (r: EvidenceRow) => [r.campaign_name, r.channel, flagWhy(r)].filter(Boolean).join(" · ");
+  const noteTitle = flagged.map(line).join("\n");
+  if (flagged.length === 1) return { note: flagged[0].campaign_name, noteTitle };
+  return { note: `${flagged[0].campaign_name} và ${flagged.length - 1} campaign khác`, noteTitle };
+}
+
 function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): DashCard[] {
   const now = totalsOf(rows);
   const before = baseRows.length ? totalsOf(baseRows) : null;
@@ -136,13 +154,13 @@ function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): 
     const delta = unit === "VND" && old > 0 ? { value: (diff / old) * 100, unit: "percent" as const } : { value: diff, unit };
     return { label, value, unit, delta: { ...delta, base, good } };
   };
-  const flagged = rows.filter((r) => r.flagged).length;
+  const flagged = rows.filter((r) => r.flagged);
   return [
     card("Chi phí", "spend", "VND", false),
     card("Doanh thu đối soát", "reconciled", "VND", true),
     card("Reported ROAS", "reportedRoas", "ratio", true),
     card("Reconciled ROAS", "reconciledRoas", "ratio", true),
-    ...(flagged ? [{ label: "Cần chú ý", value: flagged, unit: "count" as const, note: "campaign bị gắn cờ", attention: true }] : []),
+    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, ...flaggedNote(flagged) }] : []),
   ];
 }
 

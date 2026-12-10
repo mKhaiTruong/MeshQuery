@@ -323,88 +323,91 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
           clarifications={view.clarifications}
           version={`Plan revision ${ev.plan_revision}${draftRevision !== undefined ? ` · Bản nháp ${draftRevision}` : ""}`}
         />
-        <GateBox
-          title="Lời diễn giải"
-          icon={BookOpenText}
-          look="report"
-          aside={<span className="truncate text-xs font-normal text-report-muted">{SUMMARY_LABEL[mode]}</span>}
-          reopen={summaryError !== null}
-          right={(open) =>
-            !unavailable && (
-              // Thu gọn mà lời còn lỗi / còn thiếu → badge vàng nhắc.
-              <span
-                className={cn(
-                  BOXED_TAG,
-                  "tabular-nums",
-                  !open && (summaryError !== null || missingSummary) ? "border-transparent bg-warning text-white" : "border-report-line bg-report-chip text-report-label",
-                )}
-              >
-                {summary.length} / {EDITED_SUMMARY_MAX}
-              </span>
-            )
-          }
-          bodyClassName={cn(
-            "flex flex-1 flex-col gap-3 px-4 pb-4 [&_textarea]:text-justify",
+        {/* Lời diễn giải: ngoài lưới, luôn hiện ở mọi tab; kiểu khối Tóm tắt Gate 1 (PlanSummary). */}
+        <section
+          aria-labelledby="gate2-summary"
+          className={cn(
+            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-5 py-4",
             // Ô lời trong khung chung (nền / viền theo token report, bo 8px, chữ 16px); lỗi vẫn giữ viền đỏ của Textarea.
-            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
+            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
             "[&_textarea:not([aria-invalid])]:border-report-line! [&_textarea:not([aria-invalid]):focus]:border-report-title! [&_textarea:not([aria-invalid]):focus]:ring-report-title/10!",
-            // Ô lời cao theo chữ, có giới hạn → bảng số bên dưới luôn còn chỗ.
-            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[26vh] [&_textarea]:min-h-16",
+            // Ô lời cao theo chữ, tối đa ~6 dòng (6 × 28px + đệm + viền) rồi cuộn.
+            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[190px] [&_textarea]:min-h-16",
           )}
         >
-          {unavailable && (
-            <Banner tone="warning" title="Báo cáo chỉ số / xếp hạng / lọc / xu hướng chưa có lời tự động nên không duyệt được.">
-              <p className="text-xs text-fg-subtle">{unavailableHint(regenerable, failedCheck)}</p>
-            </Banner>
-          )}
-          {mode === "required" &&
-            (ev.checks.number === "fail" ? (
-              <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
-            ) : (
-              // summary_text = null khi backend chưa nối bước viết lời (Number check "skipped").
-              <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
-            ))}
-          {locked && (
-            <Banner tone="info" title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được.">
-              <p className="text-xs text-fg-subtle">
-                Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
-              </p>
-            </Banner>
-          )}
-          {!unavailable && (
-            <>
-              <label htmlFor="edited-summary" className="sr-only">
+          <BookOpenText className="mt-1 size-5 shrink-0 text-report-title" aria-hidden />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id="gate2-summary" className="shrink-0 text-base leading-7 font-semibold text-report-title">
                 Lời diễn giải
-              </label>
-              <Textarea
-                id="edited-summary"
-                value={summary}
-                onChange={editSummary}
-                max={EDITED_SUMMARY_MAX}
-                hideCounter
-                fill
-                rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
-                disabled={locked}
-                invalid={summaryError !== null || (mode === "required" && !summary.trim())}
-              />
-              {summaryError && (
-                <div role="alert" className="space-y-0.5 text-xs">
-                  <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
-                  <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng kết quả{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Duyệt lại.</p>
-                </div>
+              </h2>
+              <span className="min-w-0 truncate text-xs text-report-muted">{SUMMARY_LABEL[mode]}</span>
+              {!unavailable && (
+                <span
+                  className={cn(
+                    BOXED_TAG,
+                    "ml-auto shrink-0 tabular-nums",
+                    summaryError !== null ? "border-transparent bg-warning text-white" : "border-report-line bg-report-chip text-report-label",
+                  )}
+                >
+                  {summary.length} / {EDITED_SUMMARY_MAX}
+                </span>
               )}
-              {/* Chỉ còn nút "Bản gốc" (căn phải) khi lời đã sửa; không sửa thì không có hàng này. */}
-              {typeable && dirty && (
-                <div className="flex shrink-0 justify-end text-xs">
-                  <button type="button" onClick={() => editSummary(original ?? "")} className="inline-flex items-center gap-1 text-fg-subtle hover:text-fg">
-                    <RotateCcw className="size-3.5" aria-hidden />
-                    Bản gốc
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </GateBox>
+            </div>
+            {unavailable && (
+              <Banner tone="warning" title="Báo cáo chỉ số / xếp hạng / lọc / xu hướng chưa có lời tự động nên không duyệt được.">
+                <p className="text-xs text-fg-subtle">{unavailableHint(regenerable, failedCheck)}</p>
+              </Banner>
+            )}
+            {mode === "required" &&
+              (ev.checks.number === "fail" ? (
+                <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
+              ) : (
+                // summary_text = null khi backend chưa nối bước viết lời (Number check "skipped").
+                <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
+              ))}
+            {locked && (
+              <Banner tone="info" title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được.">
+                <p className="text-xs text-fg-subtle">
+                  Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
+                </p>
+              </Banner>
+            )}
+            {!unavailable && (
+              <>
+                <label htmlFor="edited-summary" className="sr-only">
+                  Lời diễn giải
+                </label>
+                <Textarea
+                  id="edited-summary"
+                  value={summary}
+                  onChange={editSummary}
+                  max={EDITED_SUMMARY_MAX}
+                  hideCounter
+                  fill
+                  rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
+                  disabled={locked}
+                  invalid={summaryError !== null || (mode === "required" && !summary.trim())}
+                />
+                {summaryError && (
+                  <div role="alert" className="space-y-0.5 text-xs">
+                    <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
+                    <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng kết quả{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Duyệt lại.</p>
+                  </div>
+                )}
+                {/* Chỉ còn nút "Bản gốc" (căn phải) khi lời đã sửa; không sửa thì không có hàng này. */}
+                {typeable && dirty && (
+                  <div className="flex shrink-0 justify-end text-xs">
+                    <button type="button" onClick={() => editSummary(original ?? "")} className="inline-flex items-center gap-1 text-fg-subtle hover:text-fg">
+                      <RotateCcw className="size-3.5" aria-hidden />
+                      Bản gốc
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
         <div className="flex">
           <PartTabs ticketId={id} part={part} parts={GATE2_TABS} label="Phần hiển thị của Gate 2" />
         </div>
@@ -440,6 +443,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
         layoutKey="gate2_layout_v2"
         roomy
         only={report ? "right" : undefined}
+        // Tab Báo cáo: chỉ cột kết quả; 2 bảng (ROAS + so sánh kỳ) đủ rộng thì cạnh nhau.
         stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
         columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
         leftDefault={LEFT_DEFAULT}

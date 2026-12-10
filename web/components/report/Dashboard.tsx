@@ -240,14 +240,25 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
           <div key={c.label} className={cn("flex min-h-14 min-w-0 items-center gap-3 px-4 py-2.5", CARD_FRAME)}>
             <Icon className={cn("size-[26px] shrink-0", TONES[tone].icon)} strokeWidth={2} aria-hidden />
             <div className="flex min-w-0 flex-col">
-              <dt className="truncate text-xs leading-4 text-report-label" title={c.label}>
+              <dt className="truncate text-sm leading-5 text-report-label" title={c.label}>
                 {keepPeriods(c.label)}
               </dt>
               <dd className={cn("-order-1 flex items-baseline gap-1 text-lg leading-6 font-bold tracking-tight tabular-nums", TONES[tone].num)}>
                 <CountUp text={num} />
                 {suffix && <span>{suffix}</span>}
               </dd>
-              {(c.delta || c.note) && <dd className="truncate text-xs text-ink-muted">{c.delta ? <Delta {...c.delta} /> : c.note}</dd>}
+              {c.delta ? (
+                <dd className="truncate text-sm leading-5 text-ink-muted">
+                  <Delta {...c.delta} />
+                </dd>
+              ) : (
+                // Note dài (vd tên campaign bị gắn cờ): mờ dần cuối dòng, 1 dòng → thẻ không cao lệch; đủ nội dung ở tooltip.
+                c.note && (
+                  <dd className="text-fade text-sm leading-5 text-ink-muted" title={c.noteTitle ?? c.note}>
+                    {c.note}
+                  </dd>
+                )
+              )}
             </div>
           </div>
         );

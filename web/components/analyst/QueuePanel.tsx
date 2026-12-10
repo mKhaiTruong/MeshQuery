@@ -13,6 +13,8 @@ import { cn } from "@/lib/cn";
 import { Skeleton } from "@/components/ui";
 import { TicketBlockBody, blockClass, useTicketTip } from "@/components/shell/SidebarTicket";
 import { RailGroups } from "@/components/shell/RailGroup";
+import { RailTooltip } from "@/components/shell/RailTooltip";
+import { QueueSearch } from "./QueueSearch";
 import { STATUS_COLORS, STATUS_DOT } from "@/lib/status-colors";
 import type { Tone } from "@/lib/copy";
 
@@ -52,30 +54,69 @@ function groupItems(xs: TicketView[]) {
 /** Vòng focus vẽ vào trong (phần tử nằm trong vùng cuộn). */
 const FOCUS_IN = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent";
 
-/** Hàng đợi Analyst trong sidebar: tìm kiếm + làm mới · tiêu đề kiêm menu lọc · ticket theo nhóm. Mọi phần thẳng lề 16px hai bên. */
+/** Đích đặc biệt của `onOpen` / `scrollTo` (khác id nhóm): bấm icon kính lúp / icon lọc ở cột thu gọn. */
+const RAIL_SEARCH = "__search";
+const RAIL_FILTER = "__filter";
+const RAIL_TOOL = "relative flex size-10 items-center justify-center rounded-lg text-sidebar-muted transition-[background-color,transform] duration-200 ease-out-soft hover:bg-sidebar-hover hover:text-sidebar-fg active:scale-95 outline-none";
+
 /**
- * Sidebar Analyst thu gọn: mỗi nhóm có ticket 1 ô icon (chấm màu, tooltip "Tên · số"). Bấm → `onOpen(nhóm)`: mở rộng + cuộn tới nhóm.
+ * Sidebar Analyst thu gọn, theo thứ tự bản mở rộng: kính lúp (ô tìm) · lọc (menu "Tất cả ticket", có chấm khi đang lọc) ·
+ * vạch ngăn · mỗi nhóm có ticket 1 ô icon (chấm màu, tooltip "Tên · số").
+ * Bấm → `onOpen(đích)`: mở rộng rồi focus ô tìm / mở menu lọc / cuộn tới nhóm.
  */
 export function QueueRail({ onOpen, onExpand }: { onOpen(group: string): void; onExpand(): void }) {
   const q = useTickets();
   const path = usePathname();
   const activeId = path.split("/")[2];
   const groups = groupItems((q.data ?? []).filter(reachedAnalyst));
+  // Bộ lọc đang lưu (cùng key với bản mở rộng) → chấm trên icon lọc.
+  const [filter, setFilter] = useState<Filter>("all");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(LS) as Filter | null;
+      if (v && FILTER_IDS.includes(v)) setFilter(v);
+    } catch {}
+  }, []);
+  const filterDot = filter !== "all" ? GROUPS.find((g) => g.id === filter)?.dot : undefined;
+  const filterLabel = filter === "all" ? "Lọc ticket" : `Lọc ticket · đang lọc ${GROUPS.find((g) => g.id === filter)?.label ?? filter}`;
   return (
-    <RailGroups
-      onExpand={onExpand}
-      groups={groups.map((g) => ({
-        key: g.id,
-        label: g.label,
-        count: g.items.length,
-        dot: g.dot,
-        current: g.items.some((v) => v.ticket.ticket_id === activeId),
-        onClick: () => onOpen(g.id),
-      }))}
-    />
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Bấm vùng trống quanh 2 icon → mở rộng (như vùng trống của cột). */}
+      <ul className="flex shrink-0 cursor-pointer flex-col items-center gap-1 px-3 pt-5 pb-5" onClick={(e) => e.target === e.currentTarget && onExpand()}>
+        <li>
+          <RailTooltip enabled label="Tìm ticket">
+            <button type="button" aria-label="Tìm ticket" onClick={() => onOpen(RAIL_SEARCH)} className={cn(RAIL_TOOL, FOCUS_IN)}>
+              <Search className="size-4" aria-hidden />
+            </button>
+          </RailTooltip>
+        </li>
+        <li>
+          <RailTooltip enabled label={filterLabel}>
+            <button type="button" aria-label={filterLabel} onClick={() => onOpen(RAIL_FILTER)} className={cn(RAIL_TOOL, FOCUS_IN)}>
+              <ListFilter className="size-4" aria-hidden />
+              {filterDot && <span className={cn("absolute top-2 right-2 size-1.5 rounded-full ring-2 ring-sidebar", filterDot)} aria-hidden />}
+            </button>
+          </RailTooltip>
+        </li>
+      </ul>
+      {/* Vạch ngăn với các icon nhóm (cùng kiểu vạch giữa các nhóm). */}
+      {groups.length > 0 && <span className="mx-auto h-px w-4 shrink-0 bg-sidebar-line" aria-hidden />}
+      <RailGroups
+        onExpand={onExpand}
+        groups={groups.map((g) => ({
+          key: g.id,
+          label: g.label,
+          count: g.items.length,
+          dot: g.dot,
+          current: g.items.some((v) => v.ticket.ticket_id === activeId),
+          onClick: () => onOpen(g.id),
+        }))}
+      />
+    </div>
   );
 }
 
+/** Hàng đợi Analyst trong sidebar: tìm kiếm + làm mới · tiêu đề kiêm menu lọc · ticket theo nhóm. Mọi phần thẳng lề 16px hai bên. */
 export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null; onScrolled?(): void } = {}) {
   const q = useTickets();
   const { user } = useDemoUser();
@@ -86,12 +127,14 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
   const [search, setSearch] = useState("");
   // Mở từ icon nhóm ở cột thu gọn: bỏ qua bộ lọc đã lưu nếu nó che mất nhóm đích.
   const initialTarget = useRef(scrollTo);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
       const v = localStorage.getItem(LS) as Filter | null;
       const target = initialTarget.current;
-      if (target && v !== target) localStorage.setItem(LS, "all");
+      // Icon kính lúp / lọc không đổi bộ lọc; icon nhóm → bỏ lọc nếu che nhóm đích.
+      if (target && target !== RAIL_SEARCH && target !== RAIL_FILTER && v !== target) localStorage.setItem(LS, "all");
       else if (v && FILTER_IDS.includes(v)) setFilter(v);
     } catch {}
   }, []);
@@ -113,6 +156,12 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
   // Vừa bấm icon nhóm ở cột thu gọn → cuộn tới nhóm + nháy nhẹ tiêu đề (danh sách đã có dữ liệu).
   const [flash, setFlash] = useState<string | null>(null);
   useEffect(() => {
+    // Icon kính lúp: focus ô tìm. Icon lọc: menu đã mở sẵn khi mount (defaultOpen của FilterMenu).
+    if (scrollTo === RAIL_SEARCH || scrollTo === RAIL_FILTER) {
+      if (scrollTo === RAIL_SEARCH) searchInput.current?.focus();
+      onScrolled?.();
+      return;
+    }
     if (!scrollTo || !q.data) return;
     const head = document.getElementById(`${listId}-${scrollTo}`);
     // Nhóm đích bị lọc / tìm kiếm che → bỏ lọc, chờ render lại rồi mới cuộn.
@@ -142,42 +191,39 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
   const { tipProps, onScroll, tip } = useTicketTip(items, "analyst");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-tour="queue-list" className="flex min-h-0 flex-1 flex-col">
       <div className="px-4">
-        {/* Tìm kiếm, nút làm mới nằm trong ô */}
-        <div className="flex h-9 items-center rounded-full border border-sidebar-line bg-sidebar-card pr-[3px] dark:border-white/15 dark:bg-transparent text-sidebar-muted hover:border-sidebar-line-strong focus-within:ring-1 focus-within:ring-sidebar-accent">
-          <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-[11px]">
-            <Search className="size-3.5 shrink-0" aria-hidden />
-            <span className="sr-only">Tìm ticket hoặc người gửi</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-              placeholder="Tìm ticket…"
-              title="Tìm ticket hoặc người gửi"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-sidebar-fg outline-none placeholder:text-sidebar-muted [&::-webkit-search-cancel-button]:hidden"
-            />
-          </label>
-          {search && (
-            <button type="button" aria-label="Xoá tìm kiếm" onClick={() => setSearch("")} className={ICON_BTN}>
-              <X className="size-3.5" aria-hidden />
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label="Làm mới hàng đợi"
-            title="Làm mới (tự làm mới mỗi 10 giây)"
-            onClick={() => q.refetch()}
-            disabled={q.isFetching}
-            className={ICON_BTN}
-          >
-            <RefreshCw className={cn("size-3.5", q.isFetching && !q.isLoading && "animate-spin")} aria-hidden />
-          </button>
-        </div>
+        {/* Tìm kiếm (gợi ý tức thì theo câu hỏi), nút xoá / làm mới nằm trong ô */}
+        <QueueSearch
+          value={search}
+          onChange={setSearch}
+          tickets={all}
+          dotOf={(v) => groupOf(v)?.dot ?? STATUS_DOT.closed}
+          inputRef={searchInput}
+          trailing={
+            <>
+              {search && (
+                <button type="button" aria-label="Xoá tìm kiếm" onClick={() => setSearch("")} className={ICON_BTN}>
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Làm mới hàng đợi"
+                title="Làm mới (tự làm mới mỗi 10 giây)"
+                onClick={() => q.refetch()}
+                disabled={q.isFetching}
+                className={ICON_BTN}
+              >
+                <RefreshCw className={cn("size-3.5", q.isFetching && !q.isLoading && "animate-spin")} aria-hidden />
+              </button>
+            </>
+          }
+        />
 
         {/* Tiêu đề danh sách kiêm menu lọc theo trạng thái */}
         <FilterMenu
+          defaultOpen={initialTarget.current === RAIL_FILTER}
           value={filter}
           groups={GROUPS.filter((g) => present(g.id))}
           count={(f) => (q.data ? count(f) : "–")}
@@ -277,17 +323,20 @@ const ICON_BTN =
  * Esc / Tab / bấm ra ngoài để đóng.
  */
 function FilterMenu({
+  defaultOpen = false,
   value,
   groups,
   count,
   onPick,
 }: {
+  /** Mở sẵn khi mount (bấm icon lọc ở cột thu gọn → sidebar mở rộng kèm menu). */
+  defaultOpen?: boolean;
   value: Filter;
   groups: (typeof GROUPS)[number][];
   count(f: Filter): number | string;
   onPick(f: Filter): void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
