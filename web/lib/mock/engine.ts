@@ -29,6 +29,7 @@ import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
 import compare from "./data/scenarios/compare-period.json";
 import clarify from "./data/scenarios/clarify.json";
+import clarifyProposal from "./data/scenarios/clarify-proposal.json";
 import unsupported from "./data/scenarios/unsupported.json";
 import writeNotAllowed from "./data/scenarios/write-not-allowed.json";
 import tooBroad from "./data/scenarios/too-broad.json";
@@ -56,6 +57,8 @@ interface Scenario {
     plan_patch?: Json;
     error?: ApiError;
     next_by_choice?: Record<string, string>;
+    /** needs_clarification có `error.proposal`: kịch bản plan khi Manager bấm [Đúng] (`{confirm: true}`); params vá theo `proposal.slots`. */
+    confirm_to?: string;
   };
   execution?: {
     outcome: "ok" | "source_error" | "grain_error";
@@ -87,6 +90,8 @@ const ORDERED: Scenario[] = [
   variant,
   compare,
   tooBroad,
+  // Có proposal (mục 1 #19) trước clarify thường.
+  clarifyProposal,
   clarify,
   unsupported,
   uc03,
@@ -603,6 +608,42 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
   };
 }
 
+/* ── Xác nhận đề xuất (contract mục 1 #19) ── */
+
+/** Lượt làm rõ cuối (đã đủ MAX_CLARIFICATIONS) không bao giờ trả proposal: [Đúng] lúc đó luôn 409 → chỉ hỏi lại chung. */
+function dropProposalOnLastRound(mt: MockTicket) {
+  if (mt.ticket.status !== "needs_clarification" || !mt.error?.proposal) return;
+  if ((mt.clarifications ?? []).length < MAX_CLARIFICATIONS) return;
+  mt.error = {
+    ...mt.error,
+    proposal: null,
+    message: "Câu hỏi vẫn chưa đủ rõ. Hãy nêu chỉ số, kỳ và kênh cần xem.",
+  };
+}
+
+/**
+ * `{confirm: true}`: dựng plan từ proposal đã lưu (không lấy slot từ body), KHÔNG gọi LLM (không tốn lượt AI, không 429),
+ * vẫn tính 1 lượt, ghi "Xác nhận: <interpretation>". Không có proposal → 409; câu ghép quá dài → 422, ticket không đổi.
+ */
+function confirmProposal(user: DemoUser, mt: MockTicket): TicketView {
+  const proposal = mt.error?.proposal;
+  if (!proposal) err(409, "conflict", "Ticket không có đề xuất để xác nhận.");
+  const line = `Xác nhận: ${proposal.interpretation}`;
+  const joined = [mt.ticket.question, ...(mt.clarifications ?? []), line].join("\n");
+  if (joined.length > QUESTION_MAX) err(422, "invalid_request", "Câu hỏi sau khi ghép các lượt làm rõ quá dài, hãy tạo ticket mới với câu hỏi gọn hơn.");
+  const target = sc(mt.scenario).planner.confirm_to ?? DEFAULT_SCENARIO;
+  runPlanner(mt, target);
+  // Vá params theo slot (mock: chỉ kênh; số liệu draft vẫn của kịch bản đích).
+  if (mt.plan) {
+    const { channels, exclude_channels } = proposal.slots;
+    mt.plan.params = { ...mt.plan.params, channels, exclude_channels };
+    mt.plan.summary = `${mt.plan.summary} (Theo đề xuất đã xác nhận: ${proposal.interpretation.replace(/^Ý bạn là:\s*/, "").replace(/\?$/, "")})`;
+  }
+  mt.clarifications = [...(mt.clarifications ?? []), line];
+  audit.push({ at: now(), user: user.id, ticket_id: mt.ticket.ticket_id, action: "clarify_confirm", detail: proposal.interpretation });
+  return viewFor(user, mt);
+}
+
 /* ───────────── Endpoint ───────────── */
 
 const rawEngine = {
@@ -652,10 +693,14 @@ const rawEngine = {
 
   clarify(u: DemoUser | null, id: string, body: ClarificationAnswer): TicketView {
     validateText("choice", body.choice, FEEDBACK_MAX);
-    // Như `_check_choice_or_confirm` của backend: thiếu `choice` → 422. Mock chưa giả lập `confirm: true`
-    // (D làm cùng UI) nên gửi `{confirm: true}` cũng 422 ở đây.
+    // Như `_check_choice_or_confirm` của backend (schema, trước mọi bước khác): confirm=true kèm choice → 422;
+    // confirm=false mà thiếu choice → 422. Không đổi ticket, không tính lượt.
     const choice = body.choice;
-    if (choice == null) {
+    if (body.confirm && choice) {
+      const msg = "Value error, choice phải bỏ trống khi confirm=true";
+      err(422, VALIDATION_CODE, formatValidationDetail([{ type: "value_error", loc: ["body"], msg }])!);
+    }
+    if (!body.confirm && choice == null) {
       const msg = "Value error, choice bắt buộc khi confirm=false";
       err(422, VALIDATION_CODE, formatValidationDetail([{ type: "value_error", loc: ["body"], msg }])!);
     }
@@ -663,8 +708,10 @@ const rawEngine = {
     requireRole(user, "manager");
     const mt = getOwned(user, id);
     if (mt.ticket.status !== "needs_clarification") err(409, "wrong_status", "Ticket không còn chờ trả lời.");
-    // Kiểm trước spendLlmCall(): lượt 4 không tốn LLM, ticket không đổi.
+    // Kiểm trước spendLlmCall() / proposal: lượt 4 không tốn LLM, ticket không đổi.
     if ((mt.clarifications ?? []).length >= MAX_CLARIFICATIONS) err(409, "conflict", CLARIFICATION_LIMIT_MESSAGE);
+    if (body.confirm) return confirmProposal(user, mt);
+    if (choice == null) return viewFor(user, mt); // không tới được (đã 422 ở trên), để TS thu hẹp kiểu
     // `choice` = chip gợi ý hoặc câu Manager tự gõ (không bắt buộc thuộc error.suggestions).
     spendLlmCall();
     // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
@@ -672,6 +719,7 @@ const rawEngine = {
     const next = sc(mt.scenario).planner.next_by_choice?.[choice] ?? pickScenario(choice);
     runPlanner(mt, next);
     mt.clarifications = [...(mt.clarifications ?? []), choice];
+    dropProposalOnLastRound(mt);
     return viewFor(user, mt);
   },
 
