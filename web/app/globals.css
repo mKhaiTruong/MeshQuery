@@ -3,52 +3,82 @@
 /* Gate 1, cột truy vấn: đủ cao để 2 bảng nằm trọn trong cột (bảng thấp hơn vẫn ≥ 140px). Chỉ khớp khi cột có container-type: size. */
 @custom-variant tall (@container (min-height: 340px));
 
+/* Chế độ tối: class `dark` trên <html> (đặt sớm ở app/layout.tsx, đổi qua lib/theme.ts). Token đổi giá trị ở khối `.dark` bên dưới. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Token — xem docs/nextjs-design/03-design-system.md */
 @theme {
-  --color-topbar: #101a34;
-  --color-topbar-fg: #e6ebf2;
-  --color-topbar-muted: #8a94a8;
-  /* Sidebar Analyst + Manager (nền navy đậm, chữ sáng). Đổi màu sidebar: sửa nhóm này và .sidebar-tones. */
-  --color-sidebar: #14203f;
-  --color-sidebar-bar: #0e1831; /* dải người dùng ở đáy */
-  --color-sidebar-card: #1f2e54; /* ô tìm kiếm, khối ticket, nút, menu */
-  --color-sidebar-hover: #293b68;
-  --color-sidebar-line: #2f4170;
-  --color-sidebar-line-strong: #4a5f92;
-  --color-sidebar-fg: #f0f4fb;
-  --color-sidebar-muted: #b7c3da; /* ≥ 4.5:1 trên mọi nền ở trên */
-  --color-sidebar-accent: #67ddcd; /* icon, viền đang chọn, vòng focus */
-  --color-canvas: #f8f9fb;
+  --color-topbar: #18181b;
+  --color-topbar-fg: #f4f4f5;
+  --color-topbar-muted: #a1a1aa;
+  /* Bảng màu đen → xám (thang zinc) cho sidebar Analyst + Manager và màn /ask.
+     Đổi màu sidebar: sửa nhóm này và .sidebar-tones. */
+  --color-sidebar: #e8f0fa;
+  --color-sidebar-bar: #e8f0fa; /* dải người dùng ở đáy */
+  --color-sidebar-card: #f8fafd; /* ticket đang chọn (~white/70 trên nền sidebar), ô tìm kiếm, menu */
+  --color-sidebar-hover: rgb(255 255 255 / 0.6); /* trên nền app trong suốt (sidebar sáng không nền riêng) */
+  --color-sidebar-line: #d6e2f0;
+  --color-sidebar-line-strong: #c3d3e6;
+  --color-sidebar-fg: #0b1220;
+  --color-sidebar-muted: #52617a; /* ~5.6:1 trên nền sidebar */
+  --color-sidebar-accent: #18181b; /* icon, vạch đang chọn, vòng focus */
+  /* Màu chính: gần đen (zinc-900) */
+  --color-accent: #18181b; /* nền nút, chữ trắng 4.9:1 */
+  --color-accent-hover: #3f3f46;
+  --color-accent-strong: #09090b; /* logo, avatar, tooltip */
+  --color-accent-soft: #eaf1f9;
+  --color-accent-fg: #18181b;
+  --color-on-accent: #ffffff; /* chữ trên nền accent */
+  /* Khối đảo màu (avatar, tooltip): nền tối chữ trắng ở chế độ sáng, nền sáng chữ tối ở chế độ tối. */
+  --color-inverse: #09090b;
+  --color-inverse-fg: #ffffff;
+  /* Màu nhấn sáng (~10% màn): nút chính, mục đang chọn ở sidebar. Không dùng cho trạng thái/biểu đồ. */
+  --color-brand-accent: #f97316;
+  --color-brand-accent-hover: #ea580c;
+  --color-brand-logo: #1e3a5f; /* ô vuông logo (sidebar, màn đăng nhập) */
+  /* Màn /ask: nền giấy, chữ mực gần đen */
+  --color-paper: #f4f8fd;
+  --color-ink: #0b1220;
+  --color-ink-muted: #52617a;
+  --color-ink-line: #d6e2f0;
+  --color-ink-soft: #eaf1f9; /* nền nút gửi trống, bảng làm rõ */
+  --color-ink-success: #17795a;
+  --color-ink-danger: #b42318;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --color-canvas: #f1f6fc; /* nền phụ: header bảng, hover hàng, khối code */
   --color-surface: #ffffff;
-  --color-border: #e7eaee;
-  --color-divider: #f2f4f7;
-  --color-fg: #17213b;
-  --color-fg-muted: #667085; /* 4.97:1 trên surface, 4.72:1 trên canvas (WCAG AA); cũ #788298 = 3.86 */
-  --color-fg-subtle: #5b6478;
+  --color-border: #d6e2f0;
+  --color-divider: #eaf1f9;
+  --color-fg: #0b1220;
+  --color-fg-muted: #5f6b80; /* ~5.3:1 trên surface, ~4.9:1 trên canvas (WCAG AA) */
+  --color-fg-subtle: #52617a;
+  /* Bảng: header + hàng đang chọn. */
+  --color-table-head: #f1f6fc;
+  --color-row-selected: #e6f0fc;
 
-  --color-brand-50: #e6fdf9;
-  --color-brand-400: #67ddcd;
-  --color-brand-600: #2a9d8f; /* nền / icon / viền; làm chữ chỉ 3.32:1 → dùng brand-700 */
-  --color-brand-700: #1f7a70; /* chữ, link teal: 5.15:1 trên surface */
-  --color-primary: #172846;
+  --color-brand-50: #f4f4f5;
+  --color-brand-400: #a1a1aa;
+  --color-brand-600: #3f3f46; /* nền / icon / viền; làm chữ chỉ 3.32:1 → dùng brand-700 */
+  --color-brand-700: #27272a; /* chữ, link teal: 5.15:1 trên surface */
+  --color-primary: #18181b;
   --color-primary-fg: #ffffff;
 
-  --color-domain-marketing: #7c3aed;
-  --color-domain-marketing-soft: #f1ebfe;
+  --color-domain-marketing: #3f3f46;
+  --color-domain-marketing-soft: #f4f4f5;
   --color-domain-sales: #0a7d57; /* 4.58:1 trên domain-sales-soft; cũ #0e9f6e = 3.01 */
   --color-domain-sales-soft: #e3f6ef;
 
   /* Màu chữ trạng thái đều ≥ 4.5:1 trên nền -soft tương ứng (badge chữ nhỏ, WCAG AA) */
   --color-st-clarify: #8f5a12; /* 5.35:1; cũ #b7791f = 3.38 */
   --color-st-clarify-soft: #fdf6e3;
-  --color-st-gate1: #2f6fb3;
-  --color-st-gate1-soft: #e9f2fb;
-  --color-st-gate2: #6d4bd1;
-  --color-st-gate2-soft: #efeafd;
+  --color-st-gate1: #3f3f46;
+  --color-st-gate1-soft: #f4f4f5;
+  --color-st-gate2: #27272a;
+  --color-st-gate2-soft: #e4e4e7;
   --color-st-published: #17784f; /* 4.94:1; cũ #1f9a6a = 3.22 */
   --color-st-published-soft: #e7f7f0;
-  --color-st-closed: #5b6478; /* ~5.3:1; cũ #6b7280 = 4.32 */
-  --color-st-closed-soft: #f1f2f4;
+  --color-st-closed: #71717a; /* ~5.3:1; cũ #6b7280 = 4.32 */
+  --color-st-closed-soft: #f4f4f5;
   --color-st-failed: #b42f2f; /* 5.43:1; cũ #d14343 = 4.0 */
   --color-st-failed-soft: #fdecec;
 
@@ -56,13 +86,13 @@
   --color-warning-soft: #fdf6e3;
   --color-danger: #b42f2f;
   --color-danger-soft: #fdecec;
-  --color-info: #2f6fb3;
-  --color-info-soft: #e9f2fb;
+  --color-info: #3f3f46;
+  --color-info-soft: #f4f4f5;
   --color-success: #17784f;
   --color-success-soft: #e7f7f0;
 
-  --color-kind-template: #5b6478;
-  --color-kind-template-soft: #f2f4f7;
+  --color-kind-template: #52525b;
+  --color-kind-template-soft: #f4f4f5;
   --color-kind-variant: #c2410c;
   --color-kind-variant-soft: #fff1e7;
   --color-diff-add: #e6f7ec;
@@ -72,21 +102,227 @@
 
   --color-flag-row: #fff5f5;
   --color-flag: #d14343;
-  --color-high: #2f6fb3;
-  --color-series-reported: #64748b; /* 4.76:1 (cột biểu đồ cần ≥ 3:1); cũ #94a3b8 = 2.56 */
-  --color-series-reconciled: #172846;
-  --color-chart-grid: #eef0f3;
-  --color-chart-axis: #667085;
-  --color-chart-label: #5b6478;
-  --color-chart-cursor: #f3f5f8;
+  --color-high: #3f3f46;
+  --color-series-reported: #d4d4d8;
+  --color-series-reconciled: #27272a;
+  --color-chart-grid: #f4f4f5;
+  --color-chart-axis: #71717a;
+  --color-chart-label: #52525b;
+  --color-chart-cursor: #f4f4f5;
+
+  /* Màn kết quả (dashboard, bảng ROAS, nguồn dữ liệu, lời diễn giải). Sáng = màu cũ; tối = khối xanh dương. */
+  --color-report-card: #ffffff; /* nền khối / thẻ */
+  --color-report-line: #e4e4e7; /* viền khối */
+  --color-report-divider: #f4f4f5; /* kẻ trong khối, hàng bảng */
+  --color-report-sub: #fafafa; /* header bảng, ô phụ trong khối */
+  --color-report-hover: #fafafa; /* hover hàng */
+  --color-report-summary: #f7f7f8; /* nền "Lời diễn giải" */
+  --color-report-summary-fg: #27272a;
+  --color-report-title: #18181b; /* tiêu đề, tên campaign, chữ chính */
+  --color-report-body: #3f3f46; /* chữ thường trong khối */
+  --color-report-icon: #3f3f46; /* icon tiêu đề khối */
+  --color-report-label: #52525b; /* nhãn phụ */
+  --color-report-muted: #71717a; /* chú thích */
+  --color-report-faint: #a1a1aa; /* chevron, gạch "—" */
+  --color-report-num: #1e3a5f; /* số trên thẻ số */
+  --color-report-num-icon: #1e3a5f;
+  --color-report-alert: #e8590c; /* thẻ "Cần chú ý", chênh xấu */
+  --color-report-alert-strong: #c2410c;
+  --color-report-flag: #e11d48; /* cờ, ▼ */
+  --color-report-flag-row: #fff5f6; /* hàng bị cờ (đặc: dùng cho ô sticky) */
+  --color-report-flag-bar: #fda4af; /* vạch trái hàng bị cờ */
+  --color-report-up: #16a34a; /* ▲ */
+  --color-report-chip: #f4f4f5; /* chip kênh */
+  --color-report-chip-fg: #52525b;
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-card: 0 1px 2px rgb(16 26 52 / 0.04), 0 4px 16px rgb(16 26 52 / 0.06);
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 4px 16px rgb(24 24 27 / 0.06);
 
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+/* Nền vùng chính của app (body, /ask, hero, khung báo cáo / Gate): không phải token màu nên khai báo ngoài @theme. */
+:root {
+  /*
+   * Nền sáng dùng chung với màn đăng nhập (LoginScreen BG.light đọc biến này): 2 elip cong trái/phải có tâm ngoài mép,
+   * quầng đáy trái + góc trên phải, lớp cuối là màu nền #FBFCFE. Đặt theo khung nhìn (background-attachment: fixed).
+   * Elip trái "49% 82% at -4% 42%", phải "39% 85% at 104% 50%" — xem chú thích hình dáng ở LoginScreen.tsx.
+   */
+  --app-bg-light:
+    radial-gradient(ellipse 36% 50% at 0% 100%, #cbe0f9 0%, transparent 75%),
+    radial-gradient(ellipse 20% 35% at 100% 0%, #d6ecf8 0%, transparent 80%),
+    radial-gradient(ellipse 49% 82% at -4% 42%, #cfe3fb 0%, #ddebfc 45%, #eef5fd 75%, transparent 100%),
+    radial-gradient(ellipse 39% 85% at 104% 50%, #d6ecf8 0%, #e1f1fa 45%, #edf6fc 75%, transparent 100%),
+    linear-gradient(#fbfcfe, #fbfcfe);
+  /* Nền vùng làm việc trong app (sáng): cùng hình elip với --app-bg-light (login) nhưng nhạt hơn 1 bậc. */
+  --app-bg-app-light:
+    radial-gradient(ellipse 36% 50% at 0% 100%, #dceafb 0%, transparent 75%),
+    radial-gradient(ellipse 20% 35% at 100% 0%, #e4f2fa 0%, transparent 80%),
+    radial-gradient(ellipse 49% 82% at -4% 42%, #e0ecfc 0%, #e9f2fd 45%, #f4f8fe 75%, transparent 100%),
+    radial-gradient(ellipse 39% 85% at 104% 50%, #e4f2fa 0%, #ecf6fc 45%, #f3f9fd 75%, transparent 100%),
+    linear-gradient(#fbfcfe, #fbfcfe);
+  --app-bg: var(--app-bg-app-light);
+  /* Bảng màu biểu đồ (Recharts, components/report/Dashboard.tsx DASH + lib/dashboard-rules.ts). */
+  --dash-navy: #1e3a5f;
+  --dash-navy2: #5b7493;
+  --dash-navy3: #a9b8cb;
+  --dash-orange: #e8590c;
+  --dash-orange2: #f59e6b;
+  --dash-orange-deep: #c2410c;
+  --dash-gray: #d4d4d8;
+  --dash-grid: #e4e4e7;
+  --dash-axis: #71717a;
+  --dash-ink: #3f3f46;
+  --dash-median-fg: #ffffff;
+  --dash-tooltip-bg: #ffffff;
+  --dash-tooltip-line: #e4e4e7;
+  --dash-tooltip-fg: #18181b;
+  --dash-tooltip-sub: #52525b;
+}
+.dark {
+  --dash-navy: #7fa6d6;
+  --dash-navy2: #4f79ae;
+  --dash-navy3: #b8cce6;
+  --dash-orange-deep: #fb923c;
+  --dash-gray: #5b7493;
+  --dash-grid: rgb(43 90 147 / 0.4);
+  --dash-axis: #a9c1de;
+  --dash-ink: #e4eaf2;
+  --dash-median-fg: #0b1d3a;
+  --dash-tooltip-bg: #0f2a4f;
+  --dash-tooltip-line: rgb(43 90 147 / 0.6);
+  --dash-tooltip-fg: #ffffff;
+  --dash-tooltip-sub: #dce6f2;
+}
+
+/*
+ * Chế độ tối: cùng tên token, giá trị xanh than theo màn đăng nhập. Nền #0C1F3E / #0B1D3A, sidebar #0B1A2C,
+ * thẻ #10233F viền trắng 10%, chữ trắng / #A9B8CB. Nhấn đen đảo sang sáng dịu (#E4EAF2 chữ #0B1D3A, không trắng tinh).
+ * Không đổi: brand-accent (cam), brand-logo (xanh than).
+ */
+.dark {
+  color-scheme: dark;
+  --color-topbar: #0b1a2c;
+  --color-topbar-fg: #e4eaf2;
+  --color-topbar-muted: #a9b8cb;
+  /* Sidebar: gradient #0E2B4D → #0A2240 (class .sidebar-bg); token = màu đáy để lớp phủ mờ dần khớp nền. */
+  --color-sidebar: #0a2240;
+  --color-sidebar-bar: #0a2240;
+  --color-sidebar-card: #1f3b5c; /* ~white/8 trên nền sidebar, đặc để menu không trong suốt */
+  --color-sidebar-hover: rgb(255 255 255 / 0.06);
+  --color-sidebar-line: rgb(255 255 255 / 0.08);
+  --color-sidebar-line-strong: rgb(255 255 255 / 0.18);
+  --color-sidebar-fg: #f1f5fa;
+  --color-sidebar-muted: #a9b8cb;
+  --color-sidebar-accent: #e4eaf2;
+  --color-accent: #e4eaf2;
+  --color-accent-hover: #cbd6e3;
+  --color-accent-strong: #f1f5fa; /* phần lớn dùng làm chữ đậm */
+  --color-accent-soft: rgb(255 255 255 / 0.08);
+  --color-accent-fg: #e4eaf2;
+  --color-on-accent: #0b1d3a;
+  --color-inverse: #e4eaf2;
+  --color-inverse-fg: #0b1d3a;
+  --color-paper: #0a1a33;
+  --color-ink: #f1f5fa;
+  --color-ink-muted: #a9b8cb;
+  --color-ink-line: rgb(255 255 255 / 0.1);
+  --color-ink-soft: rgb(255 255 255 / 0.06);
+  --color-ink-success: #4fd1a1;
+  --color-ink-danger: #ff8a80;
+  --color-canvas: #08172d; /* nền phụ: header bảng, hover hàng, khối code */
+  --color-surface: #0d2140; /* ≈ #0B1E38/70 trên nền chính, đặc để menu/hộp thoại không trong suốt */
+  --color-table-head: #071427;
+  --color-row-selected: rgb(30 78 140 / 0.4);
+  --app-bg: radial-gradient(1100px 520px at 100% 0%, rgb(30 91 168 / 0.15), transparent 70%), linear-gradient(180deg, #0a1a33 0%, #061224 100%);
+  --color-border: rgb(255 255 255 / 0.1);
+  --color-divider: rgb(255 255 255 / 0.06);
+  --color-fg: #f1f5fa;
+  --color-fg-muted: #a9b8cb;
+  --color-fg-subtle: #c3cfdd;
+
+  --color-brand-50: #0b1a2c;
+  --color-brand-400: #7d8ea5;
+  --color-brand-600: #c3cfdd;
+  --color-brand-700: #e4eaf2;
+  --color-primary: #e4eaf2;
+  --color-primary-fg: #0b1d3a;
+
+  --color-domain-marketing: #c3cfdd;
+  --color-domain-marketing-soft: rgb(255 255 255 / 0.08);
+  --color-domain-sales: #4fd1a1;
+  --color-domain-sales-soft: rgb(79 209 161 / 0.14);
+
+  /* Trạng thái: chữ sáng hơn để đọc được trên nền tối, nền -soft trong suốt ~15%. */
+  --color-st-clarify: #f5c26b;
+  --color-st-clarify-soft: rgb(245 194 107 / 0.14);
+  --color-st-gate1: #c3cfdd;
+  --color-st-gate1-soft: rgb(255 255 255 / 0.08);
+  --color-st-gate2: #e4eaf2;
+  --color-st-gate2-soft: rgb(255 255 255 / 0.12);
+  --color-st-published: #4fd1a1;
+  --color-st-published-soft: rgb(79 209 161 / 0.14);
+  --color-st-closed: #94a3b8;
+  --color-st-closed-soft: rgb(255 255 255 / 0.06);
+  --color-st-failed: #ff8a80;
+  --color-st-failed-soft: rgb(255 138 128 / 0.14);
+
+  --color-warning: #f5c26b;
+  --color-warning-soft: rgb(245 194 107 / 0.14);
+  --color-danger: #ff8a80;
+  --color-danger-soft: rgb(255 138 128 / 0.14);
+  --color-info: #c3cfdd;
+  --color-info-soft: rgb(255 255 255 / 0.08);
+  --color-success: #4fd1a1;
+  --color-success-soft: rgb(79 209 161 / 0.14);
+
+  --color-kind-template: #c3cfdd;
+  --color-kind-template-soft: rgb(255 255 255 / 0.08);
+  --color-kind-variant: #fb923c;
+  --color-kind-variant-soft: rgb(251 146 60 / 0.14);
+  --color-diff-add: rgb(79 209 161 / 0.14);
+  --color-diff-add-fg: #6ee7b7;
+  --color-diff-del: rgb(255 138 128 / 0.14);
+  --color-diff-del-fg: #fca5a5;
+
+  --color-flag-row: rgb(255 138 128 / 0.08);
+  --color-flag: #ff8a80;
+  --color-high: #c3cfdd;
+  --color-series-reported: #7d8ea5;
+  --color-series-reconciled: #7fa6d6;
+  --color-chart-grid: rgb(255 255 255 / 0.08);
+  --color-chart-axis: #a9b8cb;
+  --color-chart-label: #c3cfdd;
+  --color-chart-cursor: rgb(255 255 255 / 0.06);
+
+  --color-report-card: #12305a;
+  --color-report-line: rgb(43 90 147 / 0.5);
+  --color-report-divider: rgb(43 90 147 / 0.35);
+  --color-report-sub: #0f2a4f;
+  --color-report-hover: #1a3d6e;
+  --color-report-summary: #163a6b;
+  --color-report-summary-fg: #e6eef8;
+  --color-report-title: #f1f5fa;
+  --color-report-body: #dce6f2;
+  --color-report-icon: #a9c1de;
+  --color-report-label: #a9c1de;
+  --color-report-muted: #8fa9cc;
+  --color-report-faint: #7f9bbf;
+  --color-report-num: #f1f5fa;
+  --color-report-num-icon: #a9c1de;
+  --color-report-alert: #fdba74;
+  --color-report-alert-strong: #fdba74;
+  --color-report-flag: #f87171;
+  --color-report-flag-row: #32395d; /* ≈ #F87171/14 trên nền khối, đặc cho ô sticky */
+  --color-report-flag-bar: #f87171;
+  --color-report-up: #4ade80;
+  --color-report-chip: rgb(255 255 255 / 0.1);
+  --color-report-chip-fg: #dce6f2;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 16px rgb(0 0 0 / 0.25);
 }
 
 html,
@@ -95,7 +331,8 @@ body {
 }
 
 body {
-  background: var(--color-canvas);
+  background: var(--app-bg);
+  background-attachment: fixed;
   color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -111,11 +348,51 @@ body {
   }
 }
 
-/* Nền hero nhạt có quầng teal góc phải (ảnh Figma 01-home-chat.png) */
+/* Nền hero = nền vùng chính (--app-bg, theo chế độ sáng/tối). */
 .hero-bg {
-  background:
-    radial-gradient(900px 420px at 85% -10%, rgb(103 221 205 / 0.12), transparent 60%),
-    var(--color-canvas);
+  background: var(--app-bg);
+}
+
+/* Khung chính có nền riêng (màn báo cáo, Gate): sáng = nền app theo khung nhìn; tối = nền giấy đặc như trước. */
+.app-bg {
+  background: var(--app-bg) fixed;
+}
+.dark .app-bg {
+  background: var(--color-paper);
+}
+/* Lớp mờ dần (trên chân trang "Kết luận nhanh"): cùng nền app theo khung nhìn → khớp nền phía sau; tối = nền giấy. */
+.app-bg-fade {
+  background: var(--app-bg) fixed;
+  mask-image: linear-gradient(to top, black, transparent);
+}
+.dark .app-bg-fade {
+  background: linear-gradient(to top, var(--color-paper), transparent);
+  mask-image: none;
+}
+/* Chế độ sáng: nền /ask, hero cũng theo khung nhìn (không cuộn theo nội dung). Tối giữ như cũ. */
+html:not(.dark) :is(.ask-bg, .hero-bg) {
+  background-attachment: fixed;
+}
+
+/*
+ * Sidebar chế độ sáng: không nền riêng → sidebar và vùng làm việc là một nền liền (--app-bg của body = --app-bg-app-light, fixed theo khung nhìn);
+ * chỉ giữ kẻ dọc 1px #D6E2F0 (border-r sidebar-line) ngăn với vùng làm việc, cả lúc thu gọn.
+ * Khối user ở đáy cũng trong suốt, bỏ lớp mờ phủ đáy danh sách (vốn tô màu nền sidebar).
+ * Mục đang chọn / hover / menu vẫn có nền trắng (sidebar-card, sidebar-hover) để nổi.
+ */
+html:not(.dark) .sidebar-bg {
+  background: transparent;
+}
+html:not(.dark) [data-user-block] {
+  background: transparent;
+}
+html:not(.dark) [data-user-block]::before {
+  content: none;
+}
+
+/* Sidebar chế độ tối: gradient xanh than ánh xanh dương từ trên xuống. */
+.dark .sidebar-bg {
+  background: linear-gradient(180deg, #0e2b4d 0%, #0a2240 100%);
 }
 
 .scrollbar-thin {
@@ -124,19 +401,30 @@ body {
 
 /* Thanh cuộn mảnh dùng chung: dày 6px (cả dọc lẫn ngang), không nút mũi tên, track trong suốt,
    thumb bo tròn. Màu thumb qua biến --sb-thumb / --sb-thumb-hover:
-   - .scrollbar-sidebar: danh sách ticket trong sidebar, thumb trắng 25% (hover 40%), chỉ hiện khi rê chuột vào khối.
+   - .scrollbar-sidebar: danh sách ticket trong sidebar, thumb xám 15% (hover 30%), chỉ hiện khi rê chuột vào khối.
    - .scrollbar-subtle: trên nền sáng (vd cuộn ngang bảng ticket), thumb xám nhạt luôn hiện (hover đậm hơn).
    Tách khỏi .scrollbar-thin vì class đó vẫn dùng ở QueuePanel với thanh mặc định. */
 .scrollbar-sidebar {
   --sb-thumb: transparent;
-  --sb-thumb-hover: rgb(255 255 255 / 0.4);
+  --sb-thumb-hover: rgb(16 24 40 / 0.3);
 }
 .scrollbar-sidebar:hover {
-  --sb-thumb: rgb(255 255 255 / 0.25);
+  --sb-thumb: rgb(16 24 40 / 0.15);
 }
 .scrollbar-subtle {
   --sb-thumb: rgb(16 24 40 / 0.15);
   --sb-thumb-hover: rgb(16 24 40 / 0.3);
+}
+/* Chế độ tối: thumb trắng mờ thay cho xám đậm. */
+.dark .scrollbar-sidebar {
+  --sb-thumb-hover: rgb(255 255 255 / 0.3);
+}
+.dark .scrollbar-sidebar:hover {
+  --sb-thumb: rgb(255 255 255 / 0.15);
+}
+.dark .scrollbar-subtle {
+  --sb-thumb: rgb(255 255 255 / 0.15);
+  --sb-thumb-hover: rgb(255 255 255 / 0.3);
 }
 :is(.scrollbar-sidebar, .scrollbar-subtle)::-webkit-scrollbar {
   width: 6px;
@@ -166,22 +454,27 @@ body {
   }
 }
 
-/* Nhãn trạng thái trên khối ticket và chip lọc của sidebar: chữ sáng, nền đậm. Đặt ngay trên khối (không đặt ở sidebar)
+/* Nhãn trạng thái trên khối ticket và chip lọc của sidebar. Sidebar nay nền sáng → dùng luôn màu trạng thái mặc định
+   (đã ≥ 4.5:1 trên nền -soft). Giữ class để chỗ cần tông riêng cho sidebar chỉ sửa ở đây; đặt trên khối (không ở sidebar)
    → bản sao của khối lúc bay sang bảng vẫn đúng màu. */
 .sidebar-tones {
-  --color-st-clarify: #f6c76b;
-  --color-st-clarify-soft: #4d3b18;
-  --color-st-gate1: #93c6fa;
-  --color-st-gate1-soft: #1b4677;
-  --color-st-gate2: #c9b8ff;
-  --color-st-gate2-soft: #453583;
-  --color-st-published: #7fe0b3;
-  --color-st-published-soft: #0c3a31;
-  --color-st-closed: #ccd4e2;
-  --color-st-closed-soft: #3c4864;
-  --color-st-failed: #ffabab;
-  --color-st-failed-soft: #622a38;
-  --color-danger: #ff9b9b;
+}
+
+/* Nền màn /ask = nền vùng chính (--app-bg). Là background của khung cuộn nên nằm sau nội dung,
+   không bắt chuột, không gây cuộn ngang. */
+.ask-bg {
+  background: var(--app-bg);
+}
+
+/* Màn /ask: các khối hiện dần từ dưới lên, so le qua --rise-delay (thay animate-in của tw-animate-css trong v0). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.animate-rise {
+  animation: rise 0.7s var(--ease-out-soft) var(--rise-delay, 0ms) backwards;
 }
 
 /* Ẩn thanh cuộn nhưng vẫn cuộn được bằng chuột / bàn phím (vùng nội dung màn "Ticket của tôi"). */
@@ -206,6 +499,15 @@ body {
   animation: fade-in 0.2s ease-out both;
 }
 
+/* Lớp phủ hộp thoại (Modal): chỉ mờ dần vào, không dịch chuyển. */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-overlay-in {
+  animation: overlay-in 180ms ease-out;
+}
 /* Câu hỏi vừa gửi trượt từ ô gõ lên thành khung riêng */
 @keyframes question-up {
   from {
@@ -265,12 +567,110 @@ body {
   }
 }
 
+/* Màn mở đầu (components/auth/IntroSplash.tsx, ~3,4s): nền trống 0–400ms; ô logo nở 400–1100ms + glow 400–1700ms,
+   nút tròn 450–1270ms (--d, cách 140ms), đường nối tự vẽ 1100–1740ms (pathLength=1, cách 140ms); chữ 1700–2350ms,
+   "AI" 2050–2500ms, vệt sáng 1900–2500ms; giữ 2500–2800ms; rời màn 2800–3400ms (transition trong component). */
+@keyframes intro-tile {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+}
+@keyframes intro-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 0.6;
+  }
+}
+@keyframes intro-node {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes intro-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes intro-word-open {
+  from {
+    grid-template-columns: 0fr;
+  }
+}
+@keyframes intro-word {
+  from {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+}
+@keyframes intro-ai {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+@keyframes intro-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+.intro-tile {
+  animation: intro-tile 700ms 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-glow {
+  opacity: 0.35;
+  transform: scale(1.15);
+  animation: intro-glow 1300ms 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: intro-node 400ms var(--d, 0ms) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-line {
+  stroke-dasharray: 1;
+  animation: intro-line 360ms var(--d, 0ms) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-word-wrap {
+  animation: intro-word-open 650ms 1700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-word {
+  animation: intro-word 650ms 1700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.intro-ai {
+  animation: intro-ai 450ms 2050ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Vệt sáng: gradient chữ rộng 250%, đứng yên ở 100% (chỉ thấy màu chữ), quét 100% → 0% một lần (trái → phải). */
+.intro-shine {
+  background: linear-gradient(110deg, var(--intro-fg) 40%, var(--intro-hi) 50%, var(--intro-fg) 60%) 100% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: intro-shine 600ms 1900ms ease-in-out backwards;
+}
+
 /* Người dùng bật "giảm chuyển động" ở hệ điều hành: tắt hiệu ứng trang trí, giữ trạng thái cuối.
    Spinner (animate-spin) vẫn quay vì nó báo đang tải, không phải trang trí. */
 @media (prefers-reduced-motion: reduce) {
   .animate-login-in,
   .animate-fade-in,
+  .animate-overlay-in,
+  .intro-tile,
+  .intro-glow,
+  .intro-node,
+  .intro-line,
+  .intro-word-wrap,
+  .intro-word,
+  .intro-ai,
+  .intro-shine,
   .animate-question-up,
+  .animate-rise,
   .animate-pulse,
   .gate-enter > :not(.grid),
   .gate-enter > .grid .gate-box {

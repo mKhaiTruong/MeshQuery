@@ -1,68 +1,104 @@
 "use client";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, CheckCircle2, ChevronDown, ChevronsUp, ClipboardList, Clock, Database, FileText, List, Lock, RefreshCw, Search, TableProperties, X } from "lucide-react";
+import { Check, ChevronDown, ChevronsUp, ListFilter, Lock, RefreshCw, Search, X } from "lucide-react";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { useTickets } from "@/hooks/tickets";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useForbidden } from "@/lib/forbidden";
-import { TONE_CLASS, ticketBadge, type Tone } from "@/lib/copy";
 import { normalizeVi } from "@/lib/format";
-import { reachedAnalyst, screenFor, sortSidebar } from "@/lib/ticket-selectors";
+import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { cn } from "@/lib/cn";
 import { Skeleton } from "@/components/ui";
-import { ALL_PART, DASHBOARD_PART, HEADING, ListTitle, TicketBlockBody, TicketParts, blockClass, useTicketTip, type TicketPart } from "@/components/shell/SidebarTicket";
+import { TicketBlockBody, blockClass, useTicketTip } from "@/components/shell/SidebarTicket";
+import { RailGroups } from "@/components/shell/RailGroup";
+import { STATUS_COLORS, STATUS_DOT } from "@/lib/status-colors";
+import type { Tone } from "@/lib/copy";
 
-/** "pending" = không chọn chip nào: mọi ticket đang chờ Analyst (Gate 1 + Gate 2 + Lỗi). "sent" / "all" = chọn ở menu. */
-type QueueTab = "pending" | "gate1" | "gate2" | "failed" | "sent" | "all";
-const TAB_STATUSES: Record<Exclude<QueueTab, "all">, TicketStatus[]> = {
-  pending: ["awaiting_plan_approval", "awaiting_report_review", "failed"],
-  gate1: ["awaiting_plan_approval"],
-  gate2: ["awaiting_report_review"],
-  failed: ["failed"],
-  sent: ["published"],
-};
-/** Chip chưa chọn dùng màu nhãn (TONE_CLASS) + viền nhạt; `on` = đang chọn: nền đặc cùng màu. */
-const CHIPS: { id: QueueTab; label: string; tone: Tone; on: string }[] = [
-  { id: "gate1", label: "Gate 1", tone: "gate1", on: "border-transparent bg-st-gate1 text-sidebar" },
-  { id: "gate2", label: "Gate 2", tone: "gate2", on: "border-transparent bg-st-gate2 text-sidebar" },
-  { id: "failed", label: "Lỗi", tone: "failed", on: "border-transparent bg-st-failed text-sidebar" },
+/** Nhóm trạng thái của hàng đợi (theo `ticket.status`): chấm màu ở menu / nút lọc / icon nhóm lúc thu gọn, chip trên dòng phụ của ticket. */
+type Group = "gate1" | "gate2" | "failed" | "sent" | "rejected";
+type Filter = "all" | Group;
+/**
+ * Nhóm trạng thái của hàng đợi, theo thứ tự hiện. Màu chung với sidebar Manager (lib/status-colors.ts):
+ * `dot`: chấm nhóm (menu lọc, nút lọc, icon nhóm lúc thu gọn) · `chip`: chip nhỏ trên dòng ticket.
+ */
+const GROUP_DEFS: { id: Group; label: string; status: TicketStatus; tone: Tone }[] = [
+  { id: "gate1", label: "Gate 1", status: "awaiting_plan_approval", tone: "gate1" },
+  { id: "gate2", label: "Gate 2", status: "awaiting_report_review", tone: "gate2" },
+  { id: "failed", label: "Lỗi", status: "failed", tone: "failed" },
+  { id: "sent", label: "Đã gửi", status: "published", tone: "published" },
+  { id: "rejected", label: "Từ chối", status: "rejected", tone: "closed" },
 ];
-const TAB_IDS: QueueTab[] = ["pending", "gate1", "gate2", "failed", "sent", "all"];
-const LS = "queue_tab";
+const GROUPS = GROUP_DEFS.map((g) => ({
+  ...g,
+  dot: STATUS_DOT[g.tone],
+  chip: STATUS_COLORS[g.tone].pill,
+}));
+const FILTER_IDS: Filter[] = ["all", ...GROUPS.map((g) => g.id)];
+const LS = "queue_filter";
 
-/** Nhãn trạng thái ngắn ở dòng phụ của ticket. */
-const ROW_LABEL: Record<Exclude<TicketStatus, "needs_clarification" | "unsupported">, string> = {
-  awaiting_plan_approval: "Gate 1",
-  awaiting_report_review: "Gate 2",
-  failed: "Lỗi",
-  published: "Đã gửi",
-  rejected: "Từ chối",
-};
+const groupOf = (v: TicketView) => GROUPS.find((g) => g.status === v.ticket.status);
+const inFilter = (v: TicketView, f: Filter) => f === "all" || groupOf(v)?.id === f;
+/** Trong nhóm: mới nhất lên đầu (updated_at, thiếu thì created_at; bằng nhau → id giảm dần). */
+const time = (v: TicketView) => Date.parse(v.ticket.updated_at || v.ticket.created_at) || 0;
+const newestFirst = (xs: TicketView[]) => [...xs].sort((a, b) => time(b) - time(a) || b.ticket.ticket_id.localeCompare(a.ticket.ticket_id));
+/** Chia nhóm theo GROUPS (thứ tự cố định); trạng thái ngoài các nhóm → nhóm "Khác" cuối cùng. */
+function groupItems(xs: TicketView[]) {
+  const out = GROUPS.map((g) => ({ id: g.id as string, label: g.label, dot: g.dot, items: newestFirst(xs.filter((v) => groupOf(v)?.id === g.id)) }));
+  out.push({ id: "other", label: "Khác", dot: STATUS_DOT.closed, items: newestFirst(xs.filter((v) => !groupOf(v))) });
+  return out.filter((g) => g.items.length > 0);
+}
+/** Vòng focus vẽ vào trong (phần tử nằm trong vùng cuộn). */
+const FOCUS_IN = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent";
 
-const inTab = (v: TicketView, tab: QueueTab) => tab === "all" || TAB_STATUSES[tab].includes(v.ticket.status);
+/** Hàng đợi Analyst trong sidebar: tìm kiếm + làm mới · tiêu đề kiêm menu lọc · ticket theo nhóm. Mọi phần thẳng lề 16px hai bên. */
+/**
+ * Sidebar Analyst thu gọn: mỗi nhóm có ticket 1 ô icon (chấm màu, tooltip "Tên · số"). Bấm → `onOpen(nhóm)`: mở rộng + cuộn tới nhóm.
+ */
+export function QueueRail({ onOpen, onExpand }: { onOpen(group: string): void; onExpand(): void }) {
+  const q = useTickets();
+  const path = usePathname();
+  const activeId = path.split("/")[2];
+  const groups = groupItems((q.data ?? []).filter(reachedAnalyst));
+  return (
+    <RailGroups
+      onExpand={onExpand}
+      groups={groups.map((g) => ({
+        key: g.id,
+        label: g.label,
+        count: g.items.length,
+        dot: g.dot,
+        current: g.items.some((v) => v.ticket.ticket_id === activeId),
+        onClick: () => onOpen(g.id),
+      }))}
+    />
+  );
+}
 
-/** Hàng đợi Analyst trong sidebar: tìm kiếm + làm mới · tiêu đề đếm · chip lọc · khối ticket. Mọi phần thẳng lề 16px hai bên. */
-export function QueuePanel() {
+export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null; onScrolled?(): void } = {}) {
   const q = useTickets();
   const { user } = useDemoUser();
   const forbidden = useForbidden(user?.id);
   const path = usePathname();
   const activeId = path.split("/")[2];
-  const [tab, setTab] = useState<QueueTab>("pending");
+  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  // Mở từ icon nhóm ở cột thu gọn: bỏ qua bộ lọc đã lưu nếu nó che mất nhóm đích.
+  const initialTarget = useRef(scrollTo);
 
   useEffect(() => {
     try {
-      const v = localStorage.getItem(LS) as QueueTab | null;
-      if (v && TAB_IDS.includes(v)) setTab(v);
+      const v = localStorage.getItem(LS) as Filter | null;
+      const target = initialTarget.current;
+      if (target && v !== target) localStorage.setItem(LS, "all");
+      else if (v && FILTER_IDS.includes(v)) setFilter(v);
     } catch {}
   }, []);
-  const pick = (t: QueueTab) => {
-    setTab(t);
+  const pick = (f: Filter) => {
+    setFilter(f);
     try {
-      localStorage.setItem(LS, t);
+      localStorage.setItem(LS, f);
     } catch {}
   };
 
@@ -70,18 +106,46 @@ export function QueuePanel() {
   const term = normalizeVi(search.trim());
   // Tìm theo câu hỏi + mã người gửi (bỏ dấu, không phân biệt hoa thường), phía client.
   const matches = (v: TicketView) => !term || normalizeVi(`${v.ticket.question} ${v.ticket.created_by}`).includes(term);
-  const items = sortSidebar(all.filter((v) => inTab(v, tab) && matches(v)));
-  // Mục đang chọn không có ticket khớp → mục khác trong menu có ticket khớp (nếu có).
-  const elsewhere = term && items.length === 0 ? SCOPES.find((o) => o.id !== tab && all.some((v) => inTab(v, o.id) && matches(v))) : undefined;
-  const scope: Scope = tab === "sent" || tab === "all" ? tab : "pending";
-  const count = (t: QueueTab) => all.filter((v) => inTab(v, t)).length;
+  // Chia nhóm theo trạng thái như "Gần đây" của Manager; lọc thì chỉ còn nhóm tương ứng.
+  const grouped = groupItems(all.filter((v) => inFilter(v, filter) && matches(v)));
+  const items = grouped.flatMap((g) => g.items);
+  const listId = useId();
+  // Vừa bấm icon nhóm ở cột thu gọn → cuộn tới nhóm + nháy nhẹ tiêu đề (danh sách đã có dữ liệu).
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!scrollTo || !q.data) return;
+    const head = document.getElementById(`${listId}-${scrollTo}`);
+    // Nhóm đích bị lọc / tìm kiếm che → bỏ lọc, chờ render lại rồi mới cuộn.
+    if (!head && (filter !== "all" || search)) {
+      setFilter("all");
+      setSearch("");
+      try {
+        localStorage.setItem(LS, "all");
+      } catch {}
+      return;
+    }
+    head?.closest("[role=group]")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // Tiêu đề nhóm chỉ còn cho trình đọc màn hình → nháy nền cả khối nhóm.
+    setFlash(scrollTo);
+    onScrolled?.();
+  }, [scrollTo, q.data, listId, onScrolled, filter, search]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 1200);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  // Đang lọc 1 nhóm mà không có ticket khớp, nhưng nhóm khác có → gợi ý xem tất cả.
+  const elsewhere = filter !== "all" && items.length === 0 && all.some(matches);
+  const count = (f: Filter) => all.filter((v) => inFilter(v, f)).length;
+  // Chỉ nhóm đang có ticket (nhóm đang chọn vẫn hiện dù về 0).
+  const present = (g: Group) => count(g) > 0 || filter === g;
   const { tipProps, onScroll, tip } = useTicketTip(items, "analyst");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="px-4">
         {/* Tìm kiếm, nút làm mới nằm trong ô */}
-        <div className="flex h-9 items-center rounded-full border border-sidebar-line bg-sidebar-card pr-[3px] text-sidebar-muted hover:border-sidebar-line-strong focus-within:ring-1 focus-within:ring-sidebar-accent">
+        <div className="flex h-9 items-center rounded-full border border-sidebar-line bg-sidebar-card pr-[3px] dark:border-white/15 dark:bg-transparent text-sidebar-muted hover:border-sidebar-line-strong focus-within:ring-1 focus-within:ring-sidebar-accent">
           <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-[11px]">
             <Search className="size-3.5 shrink-0" aria-hidden />
             <span className="sr-only">Tìm ticket hoặc người gửi</span>
@@ -112,42 +176,19 @@ export function QueuePanel() {
           </button>
         </div>
 
-        {/* Tiêu đề danh sách = nút mở menu chọn danh sách */}
-        <ScopeMenu
-          value={scope}
-          counts={q.data ? { pending: count("pending"), sent: count("sent"), all: count("all") } : { pending: "–", sent: "–", all: "–" }}
+        {/* Tiêu đề danh sách kiêm menu lọc theo trạng thái */}
+        <FilterMenu
+          value={filter}
+          groups={GROUPS.filter((g) => present(g.id))}
+          count={(f) => (q.data ? count(f) : "–")}
           onPick={pick}
         />
         <p className="sr-only" aria-live="polite">
           {q.data && `Đang hiện ${items.length} ticket`}
         </p>
-
-        {/* Chip lọc: bấm để lọc, bấm lại để bỏ lọc; không áp dụng cho "Đã duyệt & gửi" */}
-        {scope !== "sent" && (
-          <div role="group" aria-label="Lọc hàng đợi" className="sidebar-tones mt-1 flex flex-wrap gap-1">
-            {CHIPS.map((c) => {
-              const on = tab === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pick(on ? "pending" : c.id)}
-                  className={cn(
-                    // Cao 20px; after: nới vùng bấm thành 24px.
-                    "relative h-5 rounded-full border px-[7px] text-xs leading-none after:absolute after:inset-x-0 after:-inset-y-[3px] font-medium whitespace-nowrap tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sidebar-accent",
-                    on ? c.on : cn("border-current/30 hover:border-current", TONE_CLASS[c.tone]),
-                  )}
-                >
-                  {c.label} · {q.data ? count(c.id) : "–"}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      <div onScroll={onScroll} className="scrollbar-sidebar mt-2 min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      <div onScroll={onScroll} className="scrollbar-sidebar mt-5 min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         {/* Phải 10px + rãnh thanh cuộn 6px (luôn chừa sẵn) = 16px, thẳng mép ô tìm kiếm */}
         <div className="pr-2.5 pb-5 pl-4">
           {q.isLoading ? (
@@ -165,7 +206,12 @@ export function QueuePanel() {
             </p>
           ) : items.length === 0 ? (
             elsewhere ? (
-              <p className="py-3 text-xs text-sidebar-muted">Không có ticket nào khớp ở mục này. Chọn “{elsewhere.label}” ở tiêu đề phía trên để xem.</p>
+              <p className="py-3 text-xs text-sidebar-muted">
+                Không có ticket nào khớp trong nhóm này.{" "}
+                <button type="button" onClick={() => pick("all")} className="font-medium text-sidebar-accent underline-offset-2 hover:underline">
+                  Xem tất cả
+                </button>
+              </p>
             ) : term ? (
               <div className="py-6 text-center">
                 <p className="text-xs text-sidebar-muted">Không tìm thấy ticket</p>
@@ -181,17 +227,38 @@ export function QueuePanel() {
               <p className="py-3 text-xs text-sidebar-muted">Không có ticket</p>
             )
           ) : (
-            <ul className="space-y-2">
-              {items.map((v) => (
-                <QueueRow
-                  key={v.ticket.ticket_id}
-                  view={v}
-                  active={v.ticket.ticket_id === activeId}
-                  locked={forbidden.includes(v.ticket.ticket_id)}
-                  tipProps={tipProps(v.ticket.ticket_id)}
-                />
+            <div className="flex flex-col gap-3">
+              {grouped.map((g, i) => (
+                <div
+                  key={g.id}
+                  role="group"
+                  aria-labelledby={`${listId}-${g.id}`}
+                  className={cn(
+                    "relative rounded-xl transition-colors duration-500",
+                    // Kẻ ngăn giữa 2 nhóm: giữa khe gap-3 (6px mỗi bên; dòng ticket có sẵn py-2) → cân trên / dưới; theo lề danh sách.
+                    i > 0 && "before:pointer-events-none before:absolute before:inset-x-0 before:-top-1.5 before:h-px before:bg-[#D6E2F0] dark:before:bg-white/10",
+                    // Vừa bấm icon nhóm lúc thu gọn → nháy nhẹ nền khối nhóm.
+                    flash === g.id && "bg-sidebar-hover",
+                  )}
+                >
+                  {/* Tiêu đề nhóm không hiện (chip trên dòng ticket đã nói trạng thái); giữ cho trình đọc màn hình + làm đích cuộn. */}
+                  <h3 id={`${listId}-${g.id}`} className="sr-only">
+                    {g.label}
+                  </h3>
+                  <ul className="flex flex-col gap-0.5">
+                    {g.items.map((v) => (
+                      <QueueRow
+                        key={v.ticket.ticket_id}
+                        view={v}
+                        active={v.ticket.ticket_id === activeId}
+                        locked={forbidden.includes(v.ticket.ticket_id)}
+                        tipProps={tipProps(v.ticket.ticket_id)}
+                      />
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       </div>
@@ -204,27 +271,32 @@ export function QueuePanel() {
 const ICON_BTN =
   "inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-sidebar hover:text-sidebar-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent disabled:opacity-60";
 
-const SCOPES = [
-  { id: "pending", label: "Ticket đang chờ", icon: Clock },
-  { id: "sent", label: "Đã duyệt & gửi", icon: CheckCircle2 },
-  { id: "all", label: "Tất cả ticket", icon: List },
-] as const;
-type Scope = (typeof SCOPES)[number]["id"];
-
 /**
- * Tiêu đề danh sách kiêm menu chọn danh sách. Mở → focus mục đang chọn; ↑ ↓ Home End để chuyển, Enter chọn,
- * Esc / bấm ra ngoài để đóng.
+ * Tiêu đề danh sách kiêm menu lọc (kiểu menu "Gần đây" của Manager): "Tất cả ticket" hoặc tên nhóm đang lọc + số, ChevronDown bên phải.
+ * Menu: Tất cả + các nhóm đang có ticket, chấm màu · tên · số · ✓. Mở → focus mục đang chọn; ↑ ↓ Home End để chuyển, Enter / Space chọn,
+ * Esc / Tab / bấm ra ngoài để đóng.
  */
-function ScopeMenu({ value, counts, onPick }: { value: Scope; counts: Record<Scope, ReactNode>; onPick(s: Scope): void }) {
+function FilterMenu({
+  value,
+  groups,
+  count,
+  onPick,
+}: {
+  value: Filter;
+  groups: (typeof GROUPS)[number][];
+  count(f: Filter): number | string;
+  onPick(f: Filter): void;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? [])];
+  const label = (f: Filter) => (f === "all" ? "Tất cả ticket" : (GROUPS.find((g) => g.id === f)?.label ?? f));
+  const options: { id: Filter; label: string; dot?: string }[] = [{ id: "all", label: "Tất cả" }, ...groups.map((g) => ({ id: g.id, label: g.label, dot: g.dot }))];
 
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
+    root.current?.querySelector<HTMLElement>("[role=menu] [aria-checked=true]")?.focus();
     const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
@@ -235,8 +307,8 @@ function ScopeMenu({ value, counts, onPick }: { value: Scope; counts: Record<Sco
     setOpen(false);
   };
   const onMenuKey = (e: KeyboardEvent) => {
-    if (e.key === "Tab") return close(); // focus về nút rồi Tab đi tiếp như thường
-    const xs = items();
+    if (e.key === "Tab") return setOpen(false);
+    const xs = [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? [])];
     const at = xs.indexOf(document.activeElement as HTMLElement);
     const to = { ArrowDown: (at + 1) % xs.length, ArrowUp: (at - 1 + xs.length) % xs.length, Home: 0, End: xs.length - 1 }[e.key];
     if (e.key !== "Escape" && to === undefined) return;
@@ -245,18 +317,15 @@ function ScopeMenu({ value, counts, onPick }: { value: Scope; counts: Record<Sco
     else xs[to]?.focus();
   };
 
-  const title = (o: (typeof SCOPES)[number]) => (
-    <ListTitle icon={<o.icon className="size-3.5 shrink-0 text-sidebar-accent" aria-hidden />} label={o.label} count={counts[o.id]} />
-  );
-
   return (
-    <div ref={root} className="relative mt-3">
+    <div ref={root} className="relative mt-6">
       <button
         ref={trigger}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        aria-label={`${label(value)}, ${count(value)} ticket. Lọc theo trạng thái`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -264,38 +333,54 @@ function ScopeMenu({ value, counts, onPick }: { value: Scope; counts: Record<Sco
           setOpen(true);
         }}
         className={cn(
-          HEADING,
-          "w-fit! max-w-full rounded-[var(--radius-sm)] text-sidebar-muted hover:text-sidebar-fg focus-visible:outline-2 focus-visible:outline-sidebar-accent aria-expanded:text-sidebar-fg",
+          "-mx-2 flex h-8 w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-sidebar-hover aria-expanded:bg-sidebar-hover",
+          FOCUS_IN,
         )}
       >
-        {title(SCOPES.find((o) => o.id === value)!)}
-        <ChevronDown className={cn("size-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+        <ListFilter className="size-4 shrink-0 text-sidebar-accent" aria-hidden />
+        {/* Đang lọc 1 nhóm: chấm màu của nhóm trước tên (như "Gần đây" của Manager); "Tất cả" thì không có chấm. */}
+        {value !== "all" && <span className={cn("size-2 shrink-0 rounded-full", GROUPS.find((g) => g.id === value)?.dot)} aria-hidden />}
+        <span className="min-w-0 truncate text-sm font-semibold text-sidebar-fg">{label(value)}</span>
+        <span className="shrink-0 text-xs text-sidebar-muted tabular-nums">{count(value)}</span>
+        <ChevronDown
+          className={cn("ml-auto size-4 shrink-0 text-sidebar-muted transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")}
+          aria-hidden
+        />
       </button>
       {open && (
         <div
           id={id}
           role="menu"
-          aria-label="Chọn danh sách ticket"
+          aria-label="Lọc theo trạng thái"
           onKeyDown={onMenuKey}
-          className="absolute inset-x-0 top-full z-30 space-y-0.5 rounded-[var(--radius-md)] border border-sidebar-line-strong bg-sidebar-card p-1 shadow-xl"
+          className="animate-fade-in absolute inset-x-0 top-full z-30 mt-1.5 flex flex-col gap-0.5 rounded-xl border border-sidebar-line bg-sidebar-card p-1.5 text-sm text-sidebar-fg shadow-[0_12px_32px_-8px_rgb(24_24_27/0.18)]"
         >
-          {SCOPES.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={value === o.id}
-              tabIndex={-1}
-              onClick={() => {
-                onPick(o.id);
-                close();
-              }}
-              className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left hover:bg-sidebar focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-checked:bg-sidebar-hover"
-            >
-              {title(o)}
-              {value === o.id && <Check className="ml-auto size-3.5 shrink-0 text-sidebar-accent" aria-hidden />}
-            </button>
-          ))}
+          {options.map((o) => {
+            const on = value === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                tabIndex={-1}
+                onClick={() => {
+                  onPick(o.id);
+                  close();
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors duration-150 hover:bg-sidebar-hover focus-visible:bg-sidebar-hover",
+                  on && "font-medium",
+                  FOCUS_IN,
+                )}
+              >
+                <span className={cn("size-1.5 shrink-0 rounded-full", o.dot)} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                <span className="text-[11px] text-sidebar-muted tabular-nums">{count(o.id)}</span>
+                <Check className={cn("size-3.5 shrink-0 text-accent", !on && "invisible")} aria-hidden />
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -314,23 +399,24 @@ function QueueRow({
   tipProps: ReturnType<ReturnType<typeof useTicketTip>["tipProps"]>;
 }) {
   const t = view.ticket;
-  const screen = screenFor("analyst", view);
+  const group = groupOf(view);
   return (
     <li>
       <Link
         href={`/queue/${t.ticket_id}`}
         aria-current={active ? "page" : undefined}
         {...tipProps}
-        className={cn("block py-[7px]", blockClass(active))}
+        className={cn("block py-2", blockClass(active))}
       >
         <TicketBlockBody
           ticket={t}
-          label={ROW_LABEL[t.status as keyof typeof ROW_LABEL]}
-          tone={ticketBadge(t.status, "analyst").tone}
+          current={active}
+          label={group?.label ?? t.status}
+          chipClass={group?.chip}
           icons={
             <>
               {t.priority === "high" && (
-                <span title="Ưu tiên cao" className="shrink-0 self-center text-danger">
+                <span title="Ưu tiên cao" className="shrink-0 self-center text-sidebar-accent">
                   <ChevronsUp className="size-3.5" aria-hidden />
                   <span className="sr-only">Ưu tiên cao</span>
                 </span>
@@ -344,14 +430,6 @@ function QueueRow({
           }
         />
       </Link>
-      {/* key: sang Gate khác thì về phần đầu tiên ("Kế hoạch" / "Báo cáo"). */}
-      {active && !locked && (screen === "A1" || screen === "A2") && <TicketParts key={screen} ticketId={t.ticket_id} parts={PARTS[screen]} initial={PARTS[screen][0].id} />}
     </li>
   );
 }
-
-/** A1 = Gate 1 và ticket lỗi, A2 = Gate 2. */
-const PARTS: Record<"A1" | "A2", TicketPart[]> = {
-  A1: [{ id: "plan", label: "Kế hoạch", icon: ClipboardList }, { id: "queries", label: "Truy vấn", icon: Database }, ALL_PART],
-  A2: [{ id: "report", label: "Báo cáo", icon: FileText }, { id: "evidence", label: "Đối chiếu", icon: TableProperties }, DASHBOARD_PART, ALL_PART],
-};

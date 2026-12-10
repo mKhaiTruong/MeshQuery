@@ -1,54 +1,43 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BarChart3, LayoutGrid, type LucideIcon } from "lucide-react";
 import type { Ticket, TicketView } from "@/lib/contract";
-import { TONE_CLASS, ticketBadge, type Tone } from "@/lib/copy";
+import { ticketBadge } from "@/lib/copy";
 import { formatDateTime } from "@/lib/format";
-import { setGatePart, useGatePart, type GatePart } from "@/lib/gate-part";
 import { cn } from "@/lib/cn";
 import { Badge } from "@/components/ui";
 
 /** Phần dùng chung của sidebar Analyst (QueuePanel) và Manager (Sidebar). */
 
-/** Hàng tiêu đề danh sách: cùng chiều cao và lề cho mọi mục. */
-export const HEADING = "flex h-8 w-full items-center gap-1";
-
-/** Icon + chữ đậm 13px + số lượng trong pill (nếu có). */
-export function ListTitle({ icon, label, count }: { icon: ReactNode; label: string; count?: ReactNode }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {icon}
-      <span className="truncate text-[13px] font-semibold text-sidebar-fg">{label}</span>
-      {count !== undefined && (
-        <span className="shrink-0 rounded-full bg-sidebar-line px-1.5 py-px text-xs font-semibold text-sidebar-fg tabular-nums">{count}</span>
-      )}
-    </span>
-  );
-}
-
 /**
- * Khối sáng hơn nền sidebar. `lit` (Manager: có kết quả · Analyst: đang mở): viền sáng, nền như khối thường.
- * Luôn có viền 1px + lề 11px → chữ không xê dịch. Vòng focus vẽ vào trong vì khối nằm trong vùng cuộn.
+ * Mục ticket của hàng đợi Analyst, cùng kiểu mục "Gần đây" của Manager. `lit` (đang chọn): thẻ trắng bo 12px, viền mảnh, bóng nhẹ,
+ * vạch accent trái 3px. Còn lại không khung, rê chuột thì nền đậm hơn. Vòng focus vẽ vào trong vì khối nằm trong vùng cuộn.
  */
 export const blockClass = (lit: boolean, clickable = true) =>
   cn(
-    "sidebar-tones rounded-[var(--radius-md)] border bg-sidebar-card px-[11px] text-[13px] leading-[18px] font-normal text-sidebar-fg transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent",
-    lit ? "border-sidebar-accent" : "border-sidebar-line",
-    clickable ? cn("hover:bg-sidebar-hover", !lit && "hover:border-sidebar-line-strong") : "cursor-default",
+    "relative rounded-xl border px-3 text-sm leading-5 text-sidebar-fg transition-[background-color,box-shadow,border-color] duration-200 ease-out-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent",
+    lit
+      ? "border-sidebar-line bg-sidebar-card shadow-[0_2px_8px_-4px_rgb(24_24_27/0.14)] before:absolute before:inset-y-2 before:-left-px before:w-[3px] before:rounded-r-full before:bg-brand-accent"
+      : "border-transparent",
+    clickable ? !lit && "hover:bg-sidebar-hover" : "cursor-default",
   );
 
-/** Ruột khối ticket: câu hỏi (1 dòng, xem đủ ở thẻ nổi) + dòng phụ nhãn trạng thái · icon | thời gian. */
+/** Ruột khối ticket: câu hỏi (1 dòng, xem đủ ở thẻ nổi) + dòng phụ: [chip trạng thái] · icon | "09:10 · 21/11". Không truyền `label` → không có chip. */
 export function TicketBlockBody({
   ticket,
   label,
-  tone,
+  chipClass,
+  current,
   muted,
   icons,
 }: {
   ticket: Ticket;
-  label: string;
-  tone: Tone;
+  /** Chip trạng thái; bỏ trống khi danh sách đã chia nhóm theo trạng thái. */
+  label?: string;
+  /** Màu chip trạng thái (nền nhạt + chữ cùng tông). */
+  chipClass?: string;
+  /** Ticket đang mở: câu hỏi đậm hơn. */
+  current?: boolean;
   /** Ticket không bấm được: chữ mờ hơn. */
   muted?: boolean;
   icons?: ReactNode;
@@ -56,56 +45,17 @@ export function TicketBlockBody({
   const [time, date] = formatDateTime(ticket.created_at).split(" "); // "09:10 21/11"
   return (
     <>
-      <p className={cn("truncate", muted && "text-sidebar-muted")}>{ticket.question}</p>
-      <p className="mt-[7px] flex items-baseline gap-2 text-xs leading-4 text-sidebar-muted">
-        <span className={cn("shrink-0 rounded-full px-1 text-[11px] leading-3.5 font-medium", TONE_CLASS[tone])}>{label}</span>
+      <p className={cn("truncate", current ? "font-semibold" : "font-medium", muted && "text-sidebar-muted")}>{ticket.question}</p>
+      <p className="mt-1 flex items-center gap-1.5 text-xs leading-4 text-sidebar-muted">
+        {label && <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-medium", chipClass)}>{label}</span>}
         {icons}
-        <span className="ml-auto min-w-0 truncate font-mono text-[11px] leading-3.5">
+        <span className="ml-auto min-w-0 truncate text-[11px] leading-4 tabular-nums">
           {time}
-          {date && <span className="mx-1.5 opacity-50">·</span>}
+          {date && <span className="mx-1 opacity-60">·</span>}
           {date}
         </span>
       </p>
     </>
-  );
-}
-
-export type TicketPart = { id: GatePart; label: string; icon: LucideIcon };
-export const DASHBOARD_PART: TicketPart = { id: "dashboard", label: "Dashboard", icon: BarChart3 };
-export const ALL_PART: TicketPart = { id: "all", label: "Toàn bộ", icon: LayoutGrid };
-
-/**
- * Ticket đang mở: chọn phần hiện ở màn bên phải. Đóng ticket (hoặc ticket bị lọc khỏi danh sách) → về "Toàn bộ". `initial`: phần hiện khi vừa mở ticket.
- * Có `onPick` = ticket chưa mở: chưa mục nào được chọn, bấm mục thì gọi `onPick`.
- */
-export function TicketParts({ ticketId, parts, initial = "all", onPick }: { ticketId: string; parts: TicketPart[]; initial?: GatePart; onPick?(part: GatePart): void }) {
-  const open = !onPick;
-  const part = useGatePart(ticketId);
-  const ref = useRef<HTMLDivElement>(null);
-  // Trước khi vẽ → không nháy "Toàn bộ".
-  useLayoutEffect(() => {
-    if (!open) return;
-    setGatePart(ticketId, initial);
-    return () => setGatePart(ticketId, "all");
-  }, [ticketId, initial, open]);
-  useEffect(() => {
-    if (open) ref.current?.scrollIntoView({ block: "nearest" }); // ticket cuối danh sách: 3 mục không bị khuất
-  }, [ticketId, open]);
-  return (
-    <div ref={ref} role="group" aria-label="Phần hiển thị của ticket" className="animate-fade-in mt-1 ml-3 scroll-mb-5 space-y-0.5 border-l border-sidebar-line-strong pl-2">
-      {parts.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={open ? part === id : undefined}
-          onClick={() => (onPick ? onPick(id) : setGatePart(ticketId, id))}
-          className="flex h-7 w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-[13px] text-sidebar-fg transition-colors hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent aria-pressed:bg-sidebar-hover aria-pressed:font-semibold aria-pressed:text-white"
-        >
-          <Icon className="size-3.5 shrink-0" aria-hidden />
-          {label}
-        </button>
-      ))}
-    </div>
   );
 }
 
