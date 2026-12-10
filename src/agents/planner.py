@@ -1456,6 +1456,27 @@ def period_coverage_issue(
     )
 
 
+_ERROR_CODE = re.compile(r"[a-z_]+")
+
+
+def safe_error_detail(exc: Exception) -> str:
+    """Return a log-safe detail for an exception: its internal error code, or else its class name.
+
+    Internal codes ("query_metric_invalid_metrics") are logged as is. Any other message
+    (spaces, capitals, punctuation; e.g. a pydantic ``ValidationError``, which is a
+    ``ValueError``) may quote user input, so only the class name is returned.
+
+    Args:
+        exc: The caught exception.
+
+    Returns:
+        ``"invalid_plan_metrics"`` for ``PlanBuildError("invalid_plan_metrics")``;
+        ``"ValueError"`` for ``ValueError("Bad Input: Chi phí email")``.
+    """
+    message = str(exc)
+    return message if _ERROR_CODE.fullmatch(message) else type(exc).__name__
+
+
 def _channel_scope_candidate(
     result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
 ) -> PlannerAnalysis | None:
@@ -1470,7 +1491,9 @@ def _channel_scope_candidate(
     """
     try:
         candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
-    except ValueError:
+    except ValueError as exc:
+        # pydantic ValidationError cũng là ValueError, message có thể chứa input người dùng → safe_error_detail.
+        logger.info("planner_proposal_dropped reason=invalid_candidate detail=%s", safe_error_detail(exc))
         return None
     if (
         candidate.status != PlannerStatus.READY
