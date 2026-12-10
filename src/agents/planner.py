@@ -121,7 +121,64 @@ def _expand_short_years(question: str) -> str:
         year = _short_year(match[2])
         return match[0] if year is None else f"{match[1]}{year}"
 
-    return _SHORT_YEAR_AFTER_NAM.sub(expand, question)
+    expanded = _SHORT_YEAR_AFTER_NAM.sub(expand, question)
+    return _spell_out_periods(expanded)
+
+
+_YEAR_TAIL = r"(?:\s*/\s*|\s+năm\s+)([0-9]{4})"
+# "tháng 9 và 10 năm 2026", "tháng 8, 9, 10 và 11 năm 2026", "tháng 9 và tháng 10/2026": 1 năm chung ở cuối.
+_MONTH_LIST = re.compile(
+    rf"\btháng\s+(1[0-2]|0?[1-9])((?:\s*(?:,|và|\+)\s*(?:tháng\s+)?(?:1[0-2]|0?[1-9])\b)+){_YEAR_TAIL}\b", re.IGNORECASE
+)
+# "T11.2026", "tháng 11.2026"
+_DOTTED_MONTH = re.compile(r"\b(?:tháng\s*|t)(1[0-2]|0?[1-9])\.([0-9]{4})\b", re.IGNORECASE)
+# "(từ) đầu quý IV/2026 đến hết tháng 11": tháng cuối không ghi năm → lấy năm của quý.
+_QUARTER_TO_MONTH = re.compile(
+    rf"\b(?:từ\s+)?(?:đầu\s+)?quý\s+(iv|i{{1,3}}|[1-4]){_YEAR_TAIL}\s+(?:đến|tới)\s+(?:hết\s+)?tháng\s+(1[0-2]|0?[1-9])\b(?!\s*(?:/|năm))",
+    re.IGNORECASE,
+)
+# "tháng 8 tới hết tháng 10/2026" (thiếu "từ") → dạng month_range "từ tháng 8 đến hết tháng 10/2026".
+_BARE_MONTH_RANGE = re.compile(
+    rf"(?<!từ )\btháng\s+(1[0-2]|0?[1-9])\s+(?:đến|tới)\s+(?:hết\s+)?tháng\s+(1[0-2]|0?[1-9]){_YEAR_TAIL}\b", re.IGNORECASE
+)
+_QUARTER_FIRST_MONTH = {"i": 1, "ii": 4, "iii": 7, "iv": 10, "1": 1, "2": 4, "3": 7, "4": 10}
+_MONTH_WORDS = {
+    "một": 1, "giêng": 1, "hai": 2, "ba": 3, "tư": 4, "bốn": 4, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9,
+    "mười": 10, "mười một": 11, "mười hai": 12, "chạp": 12,
+}
+# "tháng mười một năm 2026" → "tháng 11 năm 2026". "mười một"/"mười hai" đứng trước "mười" trong alternation.
+_MONTH_WORD = re.compile(
+    r"\btháng\s+(mười\s+một|mười\s+hai|giêng|chạp|một|hai|ba|tư|bốn|sáu|bảy|tám|chín|mười)\b", re.IGNORECASE
+)
+# "tháng năm" chỉ là tháng 5 khi ngay sau là "năm <số năm>"; "tháng năm 2026" (= tháng, năm 2026) giữ nguyên.
+_MONTH_NAM = re.compile(r"\btháng\s+năm(?=\s+năm\s+[0-9]{4}\b)", re.IGNORECASE)
+
+
+def _spell_out_periods(question: str) -> str:
+    """Rewrite period wordings the period parser misses into forms it reads.
+
+    Example: "tháng 9 và 10 năm 2026" → "tháng 9/2026 và tháng 10/2026"; "T11.2026" → "tháng 11/2026";
+    "đầu quý IV/2026 đến hết tháng 11" → "từ tháng 10 đến hết tháng 11/2026";
+    "tháng 8 tới hết tháng 10/2026" → "từ tháng 8 đến hết tháng 10/2026".
+    Month words are turned into numbers first: "tháng mười một năm 2026" → "tháng 11 năm 2026";
+    "tháng năm" becomes 5 only before "năm <year>".
+    """
+
+    def month_list(match: re.Match[str]) -> str:
+        months = [match[1], *re.findall(r"(1[0-2]|0?[1-9])\b", match[2])]
+        spelled = [f"tháng {int(month)}/{match[3]}" for month in months]
+        return ", ".join(spelled[:-1]) + " và " + spelled[-1]
+
+    def quarter_to_month(match: re.Match[str]) -> str:
+        first, last = _QUARTER_FIRST_MONTH[match[1].casefold()], int(match[3])
+        return match[0] if last < first else f"từ tháng {first} đến hết tháng {last}/{match[2]}"
+
+    question = _MONTH_NAM.sub("tháng 5", question)
+    question = _MONTH_WORD.sub(lambda m: f"tháng {_MONTH_WORDS[' '.join(m[1].casefold().split())]}", question)
+    question = _DOTTED_MONTH.sub(lambda m: f"tháng {int(m[1])}/{m[2]}", question)
+    question = _QUARTER_TO_MONTH.sub(quarter_to_month, question)
+    question = _BARE_MONTH_RANGE.sub(lambda m: f"từ tháng {int(m[1])} đến hết tháng {int(m[2])}/{m[3]}", question)
+    return _MONTH_LIST.sub(month_list, question)
 
 
 _HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
