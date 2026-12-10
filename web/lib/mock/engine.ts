@@ -94,7 +94,7 @@ const ORDERED: Scenario[] = [
   tooBroad,
   // Có proposal (mục 1 #19) trước clarify thường.
   clarifyProposal,
-  // Thiếu slot (issue #133) trước clarify thường: "tháng 10 thế nào" chứa "the nao" (từ khóa của clarify).
+  // Thiếu slot (issue #133) trước clarify thường: "tháng 10/2026 thế nào" chứa "the nao" (từ khóa của clarify).
   clarifyMissingPeriod,
   clarifyMissingMetric,
   clarify,

@@ -1,12 +1,12 @@
 {
   "id": "clarify-missing-period",
-  "description": "Thiếu slot kỳ (issue #133, backend PR #136): needs_clarification, proposal = null, chip CHỈ mang giá trị (backend tự ghép câu gốc + chip) = 3 tháng mới nhất trong coverage, mới nhất trước. Chọn chip → kết quả ROAS (uc03-happy).",
-  "match": ["roas bao nhieu"],
+  "description": "Thiếu slot kỳ (issue #133, backend PR #136), câu mẫu \"ROAS báo cáo bao nhiêu?\" (đã nêu chỉ số, chỉ thiếu kỳ); message chung của backend hiện tại: needs_clarification, proposal = null, chip CHỈ mang giá trị (backend tự ghép câu gốc + chip) = 3 tháng mới nhất trong coverage, mới nhất trước. Chọn chip → kết quả ROAS (uc03-happy).",
+  "match": ["roas bao cao bao nhieu"],
   "planner": {
     "outcome": "needs_clarification",
     "error": {
       "code": "needs_clarification",
-      "message": "Bạn muốn xem kỳ nào?",
+      "message": "Cần làm rõ yêu cầu phân tích.",
       "suggestions": ["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"],
       "proposal": null
     },

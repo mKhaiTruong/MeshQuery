@@ -19,8 +19,8 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 | `variant-min-order` | "500k", "tro len" | plan `awaiting_variant_approval` (`q_sales_1` Biến thể) | như trên, không có cờ | A1 (MVP3) |
 | `compare-period` | "so voi thang 9" | plan `awaiting_approval`, 4 query Mẫu + `compare_period` | Draft có `comparisons` | A1, A2, M2 |
 | `clarify` | "dao nay", "the nao" | `needs_clarification` + 2 chip | — | M1 |
-| `clarify-missing-period` | "roas bao nhieu" | `needs_clarification` thiếu kỳ (#133), `proposal = null`, 3 chip chỉ mang giá trị kỳ ("Tháng 11/2026"…), chip → `uc03-happy` | — | M1 |
-| `clarify-missing-metric` | "thang 10 the nao" | `needs_clarification` thiếu chỉ số (#133), `proposal = null`, 5 chip "Dùng …." ; chi phí → `metric-query`, còn lại → `uc03-happy` | — | M1 |
+| `clarify-missing-period` | "roas bao cao bao nhieu" ("ROAS báo cáo bao nhiêu?") | `needs_clarification` thiếu kỳ (#133), message "Cần làm rõ yêu cầu phân tích.", `proposal = null`, 3 chip chỉ mang giá trị kỳ ("Tháng 11/2026"…), chip → `uc03-happy` | — | M1 |
+| `clarify-missing-metric` | "thang 10/2026 the nao" ("Tháng 10/2026 thế nào?") | `needs_clarification` thiếu chỉ số (#133), message "Cần làm rõ yêu cầu phân tích.", `proposal = null`, 5 chip "Dùng …." ; chi phí → `metric-query`, còn lại → `uc03-happy` | — | M1 |
 | `unsupported` | "bat dong san", "ton kho" | `unsupported` | — | M1 |
 | `write-not-allowed` | "xoa", "delete", "update" | `unsupported`, `error.code = write_not_allowed` | — | M1 |
 | `too-broad` | "tu dau nam", "ca nam" | plan `too_broad` + `error.suggestions` | (Approve bị chặn) | A1 |
@@ -33,7 +33,7 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 | `metric-filter` | "loc chien dich", "chien dich co chi phi" | plan Marketing, op `filter_metric` (`ad_spend` ≥ 250.000.000 VND) | Draft `rows = []` + `metric_table` giảm dần; lời khóa sửa | A1, A2, M2 |
 | `metric-query` | "tong chi phi quang cao", "chi phi quang cao thang" | plan Marketing, op `query_metric` (`ad_spend`, scope `total`) | Draft `rows = []` + `metric_table` theo `campaign_id`; lời khóa sửa | A1, A2, M2 |
 
-`compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). 2 kịch bản thiếu slot (#133) đứng sau `clarify-proposal`, trước `clarify` (câu "tháng 10 thế nào" chứa "the nao"). Gate 2: `edited_summary` khác bản render → `422 invalid_request` (backend chỉ nhận đúng y lời render).
+`compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). 2 kịch bản thiếu slot (#133) đứng sau `clarify-proposal`, trước `clarify` (câu "tháng 10/2026 thế nào" chứa "the nao"). Gate 2: `edited_summary` khác bản render → `422 invalid_request` (backend chỉ nhận đúng y lời render).
 
 **RBAC không phải kịch bản riêng:** đăng nhập `ana_mkt` rồi mở bất kỳ ticket nào có `sales` trong `plan.domains` → `403`.
 
