@@ -1,0 +1,20 @@
+{
+  "purpose": "Single-case live provider preflight; synthetic input, no DB",
+  "model": "gpt-4o-mini",
+  "temperature": 0.0,
+  "max_tokens": 1024,
+  "api_call_timeout_seconds": 45,
+  "trace_export_enabled": false,
+  "calls": [
+    {
+      "status": "ok",
+      "usage": {
+        "input_tokens": 5349,
+        "output_tokens": 69,
+        "total_tokens": 5418
+      },
+      "response_model": "gpt-4o-mini-2024-07-18"
+    }
+  ],
+  "runner_exit_code": 0
+}
