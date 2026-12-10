@@ -1556,7 +1556,8 @@ PROPOSAL_ANALYSIS = {
                 "exclude_channels": ["email", "tiktok"]},
     "suggestions": [],
 }
-CHANNEL_SCOPE_CHIP = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+# Chip kênh mang giá trị (#127), có hay không proposal đều đủ chip; chip theo cách hiểu của LLM đứng đầu.
+CHANNEL_SCOPE_CHIPS = ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
 MATCH_AD_SPEND = {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}
 
 
@@ -1582,7 +1583,7 @@ async def test_unverified_channel_scope_creates_proposal_with_pending_plan():
 
     interpretation = "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email và TikTok?"
     assert record.ticket.status == "needs_clarification"
-    assert (record.error.message, record.error.suggestions) == (interpretation, [CHANNEL_SCOPE_CHIP])
+    assert (record.error.message, record.error.suggestions) == (interpretation, CHANNEL_SCOPE_CHIPS)
     assert record.error.proposal.interpretation == interpretation
     assert record.error.proposal.slots.model_dump() == {
         "metric": "ad_spend", "period": "2026-11", "channels": None, "exclude_channels": ["email", "tiktok"],
@@ -1614,7 +1615,7 @@ async def test_verifier_rejection_keeps_old_clarification():
 
     assert record.ticket.status == "needs_clarification"
     assert record.error.proposal is None
-    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
     assert (record.pending_plan, record.pending_bindings) == (None, {})
 
 
@@ -1680,7 +1681,7 @@ async def test_too_broad_candidate_gets_no_proposal():
 
     assert record.ticket.status == "needs_clarification"
     assert record.error.proposal is None
-    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
     assert (record.plan, record.pending_plan) == (None, None)
 
 
@@ -1808,10 +1809,10 @@ def _dropped(caplog):
 
 
 def _assert_no_proposal(record):
-    """Assert the ticket kept the plain channel ask-back: no proposal, nothing pending, no plan."""
+    """Assert the ticket kept the channel ask-back with value chips (#127): no proposal, nothing pending, no plan."""
     assert record.ticket.status == "needs_clarification"
     assert record.error.proposal is None
-    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
     assert (record.plan, record.pending_plan, record.pending_bindings) == (None, None, {})
 
 
@@ -1980,6 +1981,101 @@ async def test_confirmed_ticket_view_hides_pending_and_shows_confirm_line():
     assert view.ticket.status == "awaiting_plan_approval"
     assert view.clarifications == ["Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026?"]
     assert view.plan is None and "pending" not in view.model_dump_json()
+
+
+# ----- #127: chip kênh mang giá trị — bấm chip qua service → Planner đọc ra phạm vi kênh, không hỏi lại -----
+
+TRU_QUESTION = "Chi phí quảng cáo tháng 10/2026 tru gg ra"
+# LLM đọc ngược "tru gg ra" thành chỉ lấy Google → guard kênh không tin, hỏi lại kèm proposal.
+TRU_MISREAD = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01", "channels": ["Google"],
+                "exclude_channels": None},
+    "suggestions": [],
+}
+
+
+@pytest.mark.parametrize(
+    ("chip", "channels", "excluded"),
+    [("Không tính Google", None, ["google"]), ("Tất cả kênh", None, None)],
+    ids=["exclude_google", "all_channels"],
+)
+async def test_clicking_channel_chip_reaches_plan_approval(chip, channels, excluded):
+    """Kiểm tra vòng bấm chip: hỏi lại có chip → gửi đúng 1 chip → awaiting_plan_approval, kênh theo chip.
+
+    Lượt 2 LLM vẫn đọc ngược (channels=[Google]) nhưng chip Manager bấm thắng; clarifications giữ dòng chip.
+    """
+    service = _proposal_service(TRU_MISREAD, MATCH_AD_SPEND, TRU_MISREAD, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    assert record.ticket.status == "needs_clarification"
+    assert chip in record.error.suggestions
+
+    record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice=chip), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert (record.plan.params.channels, record.plan.params.exclude_channels) == (channels, excluded)
+    assert record.clarifications == [chip]
+    assert record.error is None
+
+
+async def test_verifier_rejection_keeps_llm_reading_chip():
+    """Kiểm tra verifier bác proposal → không proposal, nhưng chip theo cách hiểu của LLM ("Chỉ lấy Google") vẫn còn."""
+    unclear = {"verdict": "unclear", "metric": None, "quote": None}
+    service = _proposal_service(TRU_MISREAD, unclear)
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
+
+
+async def test_last_clarification_turn_keeps_llm_reading_chip():
+    """Kiểm tra lượt làm rõ cuối: service bỏ proposal (không bấm [Đúng] được) nhưng vẫn còn chip theo cách hiểu của LLM."""
+    from src.services.ticket_service import MAX_CLARIFICATIONS
+
+    service = _proposal_service(*[TRU_MISREAD, MATCH_AD_SPEND] * (MAX_CLARIFICATIONS + 1))
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    for turn in range(MAX_CLARIFICATIONS):
+        assert record.error.proposal is not None  # các lượt trước lượt cuối vẫn còn proposal
+        record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice=f"ý tôi là vậy {turn}"), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+    assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
+
+
+async def test_llm_gets_folded_question_but_ticket_keeps_original():
+    """Kiểm tra bấm chip: Planner và verifier nhận câu 1 dòng đã viết lại; ticket.question / clarifications giữ nguyên.
+
+    Lượt tạo ticket chưa có chip → LLM nhận đúng câu gốc (chỉ normalize "gg" → "Google"), như develop.
+    """
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    from src.services.ticket_service import LlmPlanner
+
+    sent = []
+    queue = iter([TRU_MISREAD, MATCH_AD_SPEND, TRU_MISREAD, MATCH_AD_SPEND])
+
+    def reply(messages):
+        payload = json.loads(messages[-1].content)
+        sent.append(payload.get("ticket", payload))
+        return AIMessage(content=json.dumps(next(queue)))
+
+    service = TicketService(InMemoryTicketRepository(), LlmPlanner(RunnableLambda(reply)), now=_clock())
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice="Không tính Google"), MGR)
+
+    assert [("planner_metric" in payload, payload["question"]) for payload in sent] == [
+        (False, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
+        (True, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
+        (False, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
+        (True, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
+    ]
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert (record.ticket.question, record.clarifications) == (TRU_QUESTION, ["Không tính Google"])
+    assert record.plan.params.exclude_channels == ["google"]
 
 
 # ----- #120: 2 lượt /clarification đồng thời trên ticket có proposal (khóa theo ticket_id) -----
