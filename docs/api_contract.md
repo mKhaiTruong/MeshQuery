@@ -596,13 +596,23 @@ Gate 1 phải xác nhận biến thể: `{ "action": "approve", "revision": 1, "
 
 → Planner chạy lại, response `ticket.status = "awaiting_plan_approval"` (như mục 6.1 bước ②).
 
+**Ticket `needs_clarification` — phạm vi kênh** — Manager hỏi "ROAS tháng 10/2026 bỏ Google ra hay giữ?" (không rõ có tính Google không):
+
+```json
+{ "ticket": { "status": "needs_clarification", "...": "..." },
+  "error": { "code": "needs_clarification", "message": "Bạn muốn tính những kênh nào?",
+             "suggestions": ["Không tính Google", "Chỉ lấy Google", "Tất cả kênh"] } }
+```
+
+→ Chip kênh luôn có dạng `"Chỉ lấy …"` / `"Không tính …"` / `"Tất cả kênh"`, mang sẵn giá trị (kênh nào lấy / bỏ). Manager gửi lại **nguyên văn** chip qua `/clarification` như 1 dòng làm rõ, vd `{ "choice": "Không tính Google" }`; backend đọc chip kênh **mới nhất** làm phạm vi kênh đã chốt (→ `channels` / `exclude_channels`). Không đổi schema: vẫn là `Error.suggestions: string[]` và `ClarificationAnswer.choice: string`.
+
 **Ticket `needs_clarification` có `proposal`** (mục 1 #19) — Manager hỏi "Tháng 10 ROAS thật của kênh ngoài Facebook ra sao?": LLM điền đủ slot nhưng guard không kiểm được "ROAS thật" = `reconciled_roas`:
 
 ```json
 { "ticket": { "status": "needs_clarification", "...": "..." },
   "error": { "code": "needs_clarification",
              "message": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
-             "suggestions": ["Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."],
+             "suggestions": ["Không tính Facebook", "Chỉ lấy Facebook", "Tất cả kênh"],
              "proposal": {
                "interpretation": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
                "slots": { "metric": "reconciled_roas", "period": "2026-10",
