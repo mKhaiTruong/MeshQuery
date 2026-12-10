@@ -652,6 +652,13 @@ const rawEngine = {
 
   clarify(u: DemoUser | null, id: string, body: ClarificationAnswer): TicketView {
     validateText("choice", body.choice, FEEDBACK_MAX);
+    // Như `_check_choice_or_confirm` của backend: thiếu `choice` → 422. Mock chưa giả lập `confirm: true`
+    // (D làm cùng UI) nên gửi `{confirm: true}` cũng 422 ở đây.
+    const choice = body.choice;
+    if (choice == null) {
+      const msg = "Value error, choice bắt buộc khi confirm=false";
+      err(422, VALIDATION_CODE, formatValidationDetail([{ type: "value_error", loc: ["body"], msg }])!);
+    }
     const user = requireUser(u);
     requireRole(user, "manager");
     const mt = getOwned(user, id);
@@ -662,9 +669,9 @@ const rawEngine = {
     spendLlmCall();
     // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
     // (vẫn mơ hồ, vd "dạo này" → lại needs_clarification với chip mới; không khớp → mặc định).
-    const next = sc(mt.scenario).planner.next_by_choice?.[body.choice] ?? pickScenario(body.choice);
+    const next = sc(mt.scenario).planner.next_by_choice?.[choice] ?? pickScenario(choice);
     runPlanner(mt, next);
-    mt.clarifications = [...(mt.clarifications ?? []), body.choice];
+    mt.clarifications = [...(mt.clarifications ?? []), choice];
     return viewFor(user, mt);
   },
 
