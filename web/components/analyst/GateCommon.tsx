@@ -218,7 +218,7 @@ export function GateActionBar({
   const spin = <Loader2 className="size-4 animate-spin" aria-hidden />;
   return (
     // Dính đáy vùng nội dung: nền trắng, kẻ mảnh phía trên; hai mép thẳng với các mảng.
-    <div ref={barRef} className="sticky bottom-0 z-10 border-t border-ink-line bg-report-card">
+    <div ref={barRef} data-tour="gate-actions" className="sticky bottom-0 z-10 border-t border-ink-line bg-report-card">
       {/* Vùng hẹp: nhãn một hàng, nút xuống hàng dưới. */}
       <div className="flex w-full items-center gap-2 px-(--gate-x) py-2 @max-[720px]:flex-wrap @max-[720px]:justify-end">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @max-[720px]:basis-full">

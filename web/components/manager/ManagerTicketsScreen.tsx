@@ -2,7 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUp, CircleSlash, CornerDownLeft, Database, Flag, Inbox, ListFilter, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUp, CircleSlash, CornerDownLeft, Database, Flag, Inbox, ListFilter, Loader2, MessageSquareText, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import type { ApiError, Grain, Priority, TicketStatus, TicketView } from "@/lib/contract";
 import { QUESTION_MAX } from "@/lib/contract";
@@ -40,7 +40,7 @@ export function ManagerAskScreen() {
   return (
     <div className="ask-bg flex min-h-0 flex-1 flex-col overflow-y-auto px-4 text-ink sm:px-8">
       <DevPanelButton />
-      <div className="mx-auto flex w-full max-w-[960px] flex-1 flex-col justify-center gap-10 py-10 sm:gap-12 sm:py-16">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col justify-center gap-10 py-10 sm:gap-12 sm:py-16">
         <section aria-label="Lời chào">
           <Hero />
         </section>
@@ -74,11 +74,11 @@ function Hero() {
   useEffect(() => setHello(greeting(new Date().getHours())), []);
   return (
     <div className="flex flex-col gap-4">
-      <p className="flex items-center gap-3 text-[11px] font-medium tracking-[0.2em] text-ink-muted uppercase">
+      <p className="flex items-center gap-3 text-xs font-medium tracking-[0.2em] text-ink-muted uppercase">
         <span className="h-px w-6 bg-ink/30" aria-hidden />
         Trợ lý dữ liệu doanh nghiệp
       </p>
-      <h1 className="text-[2rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[2.75rem] xl:text-5xl">
+      <h1 className="text-[2.25rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[3.125rem] xl:text-[3.375rem]">
         <span className="block">
           {hello}, {user?.label ?? "bạn"}.
         </span>
@@ -167,7 +167,7 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
   return (
     <>
       {/* Khung ô hỏi: bảng làm rõ / hết lượt / không hỗ trợ nằm ở đầu khung, câu vừa gửi hiện mờ bên dưới (thay ô gõ). */}
-      <div className="flex flex-col rounded-2xl border border-ink-line bg-surface shadow-[0_1px_2px_rgb(24_24_27/0.04),0_8px_24px_-12px_rgb(24_24_27/0.10)] transition-[border-color,box-shadow] duration-300 ease-out-soft focus-within:border-ink/25 focus-within:shadow-[0_0_0_4px_rgb(24_24_27/0.14),0_12px_32px_-12px_rgb(24_24_27/0.16)] hover:border-ink/15">
+      <div data-tour="ask-input" className="flex flex-col rounded-2xl border border-ink-line bg-surface shadow-[0_1px_2px_rgb(24_24_27/0.04),0_8px_24px_-12px_rgb(24_24_27/0.10)] transition-[border-color,box-shadow] duration-300 ease-out-soft focus-within:border-ink/25 focus-within:shadow-[0_0_0_4px_rgb(24_24_27/0.14),0_12px_32px_-12px_rgb(24_24_27/0.16)] hover:border-ink/15">
         {asking?.ticket.status === "unsupported" ? (
           <UnsupportedNotice error={asking.error} onClose={() => setAsking(null)} />
         ) : asking && limit ? (
@@ -885,8 +885,13 @@ function UnsupportedNotice({ error, onClose }: { error?: ApiError | null; onClos
 
 /**
  * Hỏi lại khi câu hỏi chưa đủ rõ: mỗi gợi ý một dòng đánh số, dòng cuối tự gõ. Phím số hoặc ↑ ↓ + Enter để chọn.
+ * Có `error.proposal` (contract mục 1 #19): khung "Ý bạn là…?" ở trên cùng với [Đúng] (gửi `{confirm: true}`) / [Chat thêm]
+ * (focus ô tự gõ), các gợi ý nằm dưới ("Hoặc chọn gợi ý").
  * Nằm trong khung ô hỏi, thay phần gõ chữ; nút đóng hoặc Esc → về lại ô gõ.
  */
+/** `picked` khi đang gửi [Đúng] (khác mọi chỉ số dòng). */
+const CONFIRM = -2;
+
 function ClarifyChoices({
   view,
   onAnswered,
@@ -904,8 +909,9 @@ function ClarifyChoices({
 }) {
   const message = view.error?.message ?? "Bạn có thể nói rõ hơn không?";
   const choices = view.error?.suggestions ?? [];
+  const proposal = view.error?.proposal ?? null;
   const clarify = useClarify(view.ticket.ticket_id);
-  const [picked, setPicked] = useState(-1); // dòng đang gửi; choices.length = câu tự gõ
+  const [picked, setPicked] = useState(-1); // dòng đang gửi; choices.length = câu tự gõ; CONFIRM = nút [Đúng]
   const [text, setText] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -914,9 +920,9 @@ function ClarifyChoices({
   const busy = clarify.isPending;
   const close = () => !busy && onClose(); // đang gửi câu trả lời thì không đóng
 
-  // Câu hỏi mới → focus dòng đầu tiên.
+  // Câu hỏi mới → focus nút [Đúng] nếu có đề xuất, không thì dòng đầu tiên.
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>("[data-row]")?.focus();
+    root.current?.querySelector<HTMLElement>("[data-confirm], [data-row]")?.focus();
   }, [view]);
 
   // 409: ticket vẫn chờ làm rõ và đã đủ lượt → hết lượt (giữ bảng, hiện message); khác → ticket đã đổi ở nơi khác.
@@ -954,6 +960,29 @@ function ClarifyChoices({
       },
     );
   };
+
+  // [Đúng]: xác nhận cách hiểu trong `proposal` → server dựng plan từ đề xuất đã lưu (vẫn tính 1 lượt).
+  // 409 (không còn đề xuất / hết lượt) → như câu trả lời thường; 422 hay lỗi khác → toast.
+  const confirm = () => {
+    if (busy) return;
+    setPicked(CONFIRM);
+    setInputError(null);
+    clarify.mutate(
+      { confirm: true },
+      {
+        onSuccess: (v) => {
+          setText("");
+          onAnswered(v);
+        },
+        onError: (e) => {
+          if (e instanceof ApiRequestError && e.status === 409) return void handleConflict(e);
+          toast(e instanceof ApiRequestError ? e.message : "Đã có lỗi hệ thống", "danger");
+        },
+      },
+    );
+  };
+  // [Chat thêm]: gõ câu trả lời khác ở ô tự gõ bên dưới.
+  const chatMore = () => inputRef.current?.focus();
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return; // đang gõ dấu tiếng Việt
@@ -993,25 +1022,50 @@ function ClarifyChoices({
 
   return (
     <section ref={root} tabIndex={-1} aria-labelledby={`${id}-q`} aria-describedby={`${id}-keys`} aria-busy={busy} onKeyDown={onKeyDown} className={PANEL}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className={cn(PANEL_EYEBROW, "text-accent")}>
-            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-            Cần làm rõ
-          </span>
-          <p id={`${id}-q`} className="text-base font-semibold tracking-tight break-words text-ink">
-            {message}
-          </p>
+      {proposal ? (
+        // Đề xuất: khung câu + 2 nút nằm trên cùng; nhãn "Cần làm rõ" + câu hỏi chỉ cho trình đọc màn hình.
+        // Hiện thẳng proposal.interpretation (câu server dựng từ slot), không dùng message vì có thể là chuỗi chung.
+        <div className="flex items-start gap-3 rounded-xl border border-brand-accent/30 bg-brand-accent/5 px-4 py-3.5 dark:border-brand-accent/40 dark:bg-brand-accent/10">
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <p id={`${id}-q`} className="text-base leading-relaxed font-semibold tracking-tight break-words text-ink">
+              <span className="sr-only">Cần làm rõ. Mình hiểu câu hỏi như sau, đúng không? </span>
+              {proposal.interpretation}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="brand" size="sm" data-confirm loading={busy && picked === CONFIRM} disabled={busy} onClick={confirm} aria-describedby={`${id}-q`}>
+                {!(busy && picked === CONFIRM) && <Check className="size-3.5" aria-hidden />}
+                Đúng
+              </Button>
+              <Button size="sm" disabled={busy} onClick={chatMore}>
+                <MessageSquareText className="size-3.5" aria-hidden />
+                Chat thêm
+              </Button>
+            </div>
+          </div>
+          <PanelClose busy={busy} onClose={close} />
         </div>
-        <PanelClose busy={busy} onClose={close} />
-      </div>
+      ) : (
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className={cn(PANEL_EYEBROW, "text-accent")}>
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+              Cần làm rõ
+            </span>
+            <p id={`${id}-q`} className="text-base font-semibold tracking-tight break-words text-ink">
+              {message}
+            </p>
+          </div>
+          <PanelClose busy={busy} onClose={close} />
+        </div>
+      )}
+      {proposal && choices.length > 0 && <span className={cn(PANEL_EYEBROW, "-mb-2 text-ink-muted")}>Hoặc chọn gợi ý</span>}
       {/* -m-1 p-1: chừa chỗ cho bóng ngoài của dòng đang focus, không bị vùng cuộn cắt. */}
       <ol className="-m-1 flex max-h-[45vh] flex-col gap-1 overflow-y-auto p-1">
         {choices.map((c, i) => (
           <li key={c}>
             <button type="button" data-row aria-disabled={busy} onClick={() => send(i)} className={cn(row, active)}>
               {badge(i)}
-              <span className="min-w-0 flex-1 font-medium break-words">{c}</span>
+              <span className={cn("min-w-0 flex-1 break-words", proposal ? "text-ink-muted" : "font-medium")}>{c}</span>
               <CornerDownLeft className="size-3.5 shrink-0 text-ink-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus:opacity-100" aria-hidden />
             </button>
           </li>
@@ -1026,7 +1080,7 @@ function ClarifyChoices({
               value={text}
               maxLength={QUESTION_MAX}
               readOnly={busy}
-              placeholder="Khác…"
+              placeholder={proposal ? "Nói rõ thêm…" : "Khác…"}
               aria-label={`Câu trả lời khác cho: ${message}`}
               aria-invalid={!!inputError}
               aria-describedby={inputError ? `${id}-err` : undefined}
@@ -1051,6 +1105,7 @@ function ClarifyChoices({
       </ol>
       {/* Phím tắt vẫn chạy, chỉ đọc cho trình đọc màn hình (không hiện). */}
       <p id={`${id}-keys`} className="sr-only">
+        {proposal && "Nút Đúng để xác nhận cách hiểu, Chat thêm để gõ câu trả lời khác. "}
         Phím 1 đến {Math.min(total, 9)} để chọn nhanh, mũi tên lên xuống rồi Enter để xác nhận, Esc để sửa lại câu hỏi.
       </p>
     </section>

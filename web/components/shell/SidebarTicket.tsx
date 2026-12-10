@@ -45,7 +45,7 @@ export function TicketBlockBody({
   const [time, date] = formatDateTime(ticket.created_at).split(" "); // "09:10 21/11"
   return (
     <>
-      <p className={cn("truncate", current ? "font-semibold" : "font-medium", muted && "text-sidebar-muted")}>{ticket.question}</p>
+      <p className={cn("text-fade", current ? "font-semibold" : "font-medium", muted && "text-sidebar-muted")}>{ticket.question}</p>
       <p className="mt-1 flex items-center gap-1.5 text-xs leading-4 text-sidebar-muted">
         {label && <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-medium", chipClass)}>{label}</span>}
         {icons}
@@ -93,6 +93,7 @@ export function useTicketTip(items: TicketView[], role: "manager" | "analyst") {
 /** Thẻ nổi bên phải mục. Portal + fixed → không bị vùng cuộn cắt; mục ở nửa dưới màn thì thẻ mọc lên trên. */
 function TicketTip({ id, view, role, rect }: { id: string; view: TicketView; role: "manager" | "analyst"; rect: DOMRect }) {
   const b = ticketBadge(view.ticket.status, role);
+  const [time, date] = formatDateTime(view.ticket.created_at).split(" ");
   const left = rect.right + 12;
   const vertical = rect.top > window.innerHeight / 2 ? { bottom: Math.max(8, window.innerHeight - rect.bottom) } : { top: Math.max(8, rect.top) };
   return createPortal(
@@ -103,9 +104,17 @@ function TicketTip({ id, view, role, rect }: { id: string; view: TicketView; rol
       className="animate-fade-in pointer-events-none fixed z-50 w-max rounded-[var(--radius-md)] border border-border bg-surface p-3 text-fg shadow-xl"
     >
       <p className="text-sm leading-snug font-medium break-words">{view.ticket.question}</p>
-      <Badge tone={b.tone} className="mt-2 rounded-full">
-        {b.label}
-      </Badge>
+      {/* Pill trạng thái bên trái, thời gian (cùng định dạng dòng phụ của ticket: "09:10 · 21/11") bên phải. */}
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <Badge tone={b.tone} className="rounded-full">
+          {b.label}
+        </Badge>
+        <span className="shrink-0 text-xs text-fg-muted tabular-nums">
+          {time}
+          {date && <span className="mx-1 opacity-60">·</span>}
+          {date}
+        </span>
+      </div>
     </div>,
     document.body,
   );

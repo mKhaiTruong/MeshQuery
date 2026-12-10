@@ -104,6 +104,37 @@ ok(engine.getTicket(mkt, c.ticket.ticket_id).clarifications?.join() === "Tháng 
   ok(fourth?.status === 409 && fourth.message === "Đã làm rõ 3 lần, hãy tạo ticket mới với câu hỏi đầy đủ", "lượt 4 → 409 đúng message, trước 429");
   ok(JSON.stringify(engine.getTicket(mgr, cid)) === JSON.stringify(before), "lượt 4 không đổi ticket");
 }
+// Xác nhận đề xuất (contract mục 1 #19): [Đúng] gửi {confirm: true}.
+{
+  const Q = "ROAS thật tháng 10 ngoài Facebook";
+  ok(pickScenario(Q) === "clarify-proposal", "ROAS thật … ngoài Facebook → clarify-proposal");
+  const p = engine.createTicket(mgr, { question: Q });
+  const pid = p.ticket.ticket_id;
+  const interp = "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?";
+  ok(p.ticket.status === "needs_clarification" && p.error?.proposal?.interpretation === interp && p.error.message === interp, "có proposal, message = interpretation");
+  // confirm kèm choice → 422, không đổi ticket, không tính lượt.
+  const before = JSON.stringify(engine.getTicket(mgr, pid));
+  ok(status(() => engine.clarify(mgr, pid, { confirm: true, choice: "abc" })) === 422, "confirm + choice → 422");
+  ok(JSON.stringify(engine.getTicket(mgr, pid)) === before, "422 không đổi ticket");
+  // Happy: không tốn lượt AI (hết LLM_DAILY_CAP vẫn chạy), tính 1 lượt, ghi "Xác nhận: …", plan theo slot.
+  engine.devToggleRateLimited();
+  const v = engine.clarify(mgr, pid, { confirm: true });
+  engine.devToggleRateLimited();
+  ok(v.ticket.status === "awaiting_plan_approval", "confirm → awaiting_plan_approval (không gọi LLM)");
+  ok(v.clarifications?.join() === `Xác nhận: ${interp}`, "clarifications ghi Xác nhận: <interpretation>");
+  ok(engine.getPlan(all, pid).params.exclude_channels?.join() === "facebook", "plan dựng theo slots (loại facebook)");
+  // Ticket không có proposal (clarify thường) → 409, ticket không đổi.
+  const plain = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
+  ok(status(() => engine.clarify(mgr, plain.ticket.ticket_id, { confirm: true })) === 409, "confirm khi không có proposal → 409");
+  ok(engine.getTicket(mgr, plain.ticket.ticket_id).clarifications?.length === 0, "409 không tính lượt");
+  // Đủ 3 lượt → 409 (kiểm trước proposal); lượt cuối không trả proposal.
+  const full = engine.createTicket(mgr, { question: Q });
+  const fid = full.ticket.ticket_id;
+  for (const a of ["dạo này", "gần đây", "ngoài facebook"]) engine.clarify(mgr, fid, { choice: a });
+  const last = engine.getTicket(mgr, fid);
+  ok(last.ticket.status === "needs_clarification" && last.error?.proposal == null, "lượt làm rõ cuối không trả proposal");
+  ok(status(() => engine.clarify(mgr, fid, { confirm: true })) === 409, "đủ 3 lượt → confirm 409");
+}
 
 // Variant
 const va = engine.createTicket(mgr, { question: "ROAS tháng 10/2026 theo campaign, chỉ tính đơn từ 500k trở lên" });

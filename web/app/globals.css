@@ -6,6 +6,15 @@
 /* Chế độ tối: class `dark` trên <html> (đặt sớm ở app/layout.tsx, đổi qua lib/theme.ts). Token đổi giá trị ở khối `.dark` bên dưới. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Tiêu đề ticket ở sidebar: chữ dài mờ dần ở 28px cuối thay cho dấu "…" (mask → đúng cả sáng / tối, nền hover / đang chọn). */
+@utility text-fade {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
 /* Token — xem docs/nextjs-design/03-design-system.md */
 @theme {
   --color-topbar: #18181b;
@@ -140,7 +149,7 @@
   --radius-lg: 14px;
   --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 4px 16px rgb(24 24 27 / 0.06);
 
-  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
 }
 

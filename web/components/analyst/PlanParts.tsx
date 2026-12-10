@@ -165,6 +165,7 @@ function PlanSection({ title, icon, index, aside, children }: { title: string; i
 export function PlanSummary({ plan }: { plan: QueryPlan }) {
   return (
     <section
+      data-tour="plan-summary"
       className="flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-5 py-4"
       aria-labelledby="plan-summary"
     >

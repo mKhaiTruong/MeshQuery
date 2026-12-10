@@ -19,6 +19,7 @@ import { useTheme } from "@/lib/theme";
 import { setGatePart } from "@/lib/gate-part";
 import { RailTooltip } from "./RailTooltip";
 import { QueuePanel, QueueRail } from "@/components/analyst/QueuePanel";
+import { TourButton } from "@/components/onboarding/ProductTour";
 
 /* Giao diện theo v0 (app-sidebar.tsx); màu qua token sidebar-* (sáng/tối ở app/globals.css). Logic giữ như cũ. */
 
@@ -37,11 +38,6 @@ function SectionLabel({ id, children, trailing, hidden }: { id: string; children
       {trailing}
     </div>
   );
-}
-
-/** Badge số chữ mono. */
-function CountBadge({ value, className }: { value: number; className?: string }) {
-  return <span className={cn("min-w-6 shrink-0 rounded-md bg-sidebar-hover px-1.5 py-0.5 text-center font-mono text-[11px] leading-4 text-sidebar-muted tabular-nums", className)}>{value}</span>;
 }
 
 function Divider() {
@@ -190,7 +186,7 @@ function RecentFilter({ value, counts, total, onChange }: { value: string; count
 function RecentBody({ question, label, current }: { question: string; label: string; current: boolean }) {
   return (
     // Ticket khác: medium, màu chữ chính; ticket đang mở: semibold để nổi hơn. Trạng thái đọc cho trình đọc màn hình.
-    <span className={cn("block truncate text-sidebar-fg", current ? "font-semibold" : "font-medium")}>
+    <span className={cn("text-fade block text-sidebar-fg", current ? "font-semibold" : "font-medium")}>
       {question}
       <span className="sr-only">, {label}</span>
     </span>
@@ -211,9 +207,6 @@ export function Sidebar() {
   const isAnalyst = user?.role === "analyst";
   const askActive = path.startsWith("/ask");
   const ticketsActive = path.startsWith("/tickets");
-  // Số ticket cạnh "Ticket của tôi" (cùng truy vấn với "Gần đây" → không gọi thêm).
-  const tickets = useTickets();
-  const ticketCount = tickets.data?.length;
 
   // Manager đổi giữa "Ticket của tôi" và màn khác: ticket bay giữa bảng và "Gần đây" (bấm mở tab mới thì không).
   const fly = (e: ReactMouseEvent, capture: () => void) => isManager && !e.ctrlKey && !e.metaKey && !e.shiftKey && capture();
@@ -317,16 +310,9 @@ export function Sidebar() {
                       <span className={cn("whitespace-nowrap", collapsed && "sr-only")}>Câu hỏi mới</span>
                     </Link>
                   </RailTooltip>
-                  <RailTooltip
-                    enabled={collapsed}
-                    label={
-                      <>
-                        Ticket của tôi
-                        {ticketCount !== undefined && <span className="font-mono tabular-nums opacity-70">{ticketCount}</span>}
-                      </>
-                    }
-                  >
+                  <RailTooltip enabled={collapsed} label="Ticket của tôi">
                     <Link
+                      data-tour="my-tickets"
                       href="/tickets"
                       onClick={(e) => {
                         if (collapsed) expand();
@@ -334,14 +320,14 @@ export function Sidebar() {
                       }}
                       aria-current={ticketsActive ? "page" : undefined}
                       className={cn(
-                        "flex h-10 items-center gap-2.5 overflow-hidden rounded-lg px-3 text-sm transition-colors duration-150",
+                        // Viền 1px như khung nút; px-[11px] bù viền → icon thẳng hàng icon "Câu hỏi mới" (thu gọn: ô vuông 40px ôm icon).
+                        "flex h-10 items-center gap-2.5 overflow-hidden rounded-lg border border-sidebar-line px-[11px] text-sm transition-colors duration-150",
                         ticketsActive ? "bg-sidebar-hover font-medium" : "hover:bg-sidebar-hover",
                         FOCUS,
                       )}
                     >
                       <Inbox className="size-4 shrink-0 text-sidebar-muted" aria-hidden />
                       <span className={cn("flex-1 text-left whitespace-nowrap", collapsed && "sr-only")}>Ticket của tôi</span>
-                      {ticketCount !== undefined && !collapsed && <CountBadge value={ticketCount} className="bg-sidebar-card" />}
                     </Link>
                   </RailTooltip>
                 </div>
@@ -569,7 +555,7 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     );
 
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-3 pt-5">
+    <section data-tour="recent-groups" aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-3 pt-5">
       {/* Tiêu đề phải nằm ngay trước [data-recent-list] (hiệu ứng bay dùng previousElementSibling). */}
       <div className="shrink-0 px-3">
         {/* Chính chữ "GẦN ĐÂY" là nút lọc (menu Tất cả / các nhóm). Chưa có ticket → chỉ là nhãn. */}
@@ -607,9 +593,10 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
                 i > 0 && "before:pointer-events-none before:absolute before:inset-x-0 before:-top-3 before:h-px before:bg-[#D6E2F0] dark:before:bg-white/10",
               )}
             >
+              {/* Đang lọc 1 trạng thái: tiêu đề trùng nút lọc → chỉ giữ cho trình đọc màn hình (vẫn đặt tên nhóm + đích cuộn). */}
               <div
                 className={cn(
-                  "-mx-1 flex items-center gap-2 rounded-md px-4 pb-0.5 transition-colors duration-500",
+                  filter === ALL_FILTER ? "-mx-1 flex items-center gap-2 rounded-md px-4 pb-0.5 transition-colors duration-500" : "sr-only",
                   // Vừa bấm icon nhóm ở cột thu gọn → nháy nhẹ tiêu đề nhóm.
                   flash === g.label && "bg-sidebar-hover",
                 )}
@@ -710,6 +697,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         </div>
       )}
       {/* Thu gọn: nút đổi sáng/tối nằm trên avatar; mở rộng: bên phải khối user. */}
+      {collapsed && <TourButton collapsed />}
       {collapsed && <ThemeToggle collapsed />}
       <button
         type="button"
@@ -735,6 +723,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         {!collapsed && <ChevronsUpDown className="size-4 shrink-0 text-sidebar-muted" aria-hidden />}
       </button>
       {!collapsed && <ThemeToggle collapsed={false} />}
+      {!collapsed && <TourButton collapsed={false} />}
     </div>
   );
 }

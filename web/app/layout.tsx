@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
-const font = Be_Vietnam_Pro({
+// Inter là variable font → không cần liệt kê weight (đủ 400–700 đang dùng); có bộ ký tự tiếng Việt.
+const font = Inter({
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-be-vietnam",
+  variable: "--font-inter",
   display: "swap",
 });
 
