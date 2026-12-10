@@ -10,7 +10,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
-from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, RetrievalTrace
+from src.agents import planner
+from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, RetrievalScope, RetrievalTrace
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
 from src.agents.planner import (
@@ -36,7 +37,7 @@ from src.agents.planner import (
     unavailable_channels,
 )
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import CHANNEL_ALIASES, canonical_channel
+from src.agents.query_registry import CHANNEL_ALIASES, DataCoverage, Domain, canonical_channel
 from src.agents.question_aliases import load_aliases, normalize_question
 from src.services.executor import DevQueryValidator
 
@@ -1075,7 +1076,8 @@ async def test_invalid_uc03_ratio_keeps_resolved_period(ticket, ready):
 
 
 async def test_clarification_keeps_suggestions():
-    ticket = PlannerTicket(question="ROAS dạo này thế nào?")
+    # Hai chỉ số trong câu: không phải ca thiếu đúng một slot (#133) → giữ nguyên lời LLM.
+    ticket = PlannerTicket(question="Chi phí quảng cáo và ROAS báo cáo dạo này thế nào?")
     output = {"status": "needs_clarification", "suggestions": ["Bạn muốn xem kỳ nào?"]}
     run = await analyze_ticket(ticket, llm=provider(output))
     assert run.analysis.suggestions == output["suggestions"]
@@ -3557,6 +3559,216 @@ async def test_proposal_candidate_outside_coverage_is_dropped():
     assert run.analysis.proposed is None
 
 
+# ----- #133: chip mang giá trị khi thiếu slot / verifier bác -----
+
+ALL_METRIC_CHIPS = [
+    "Dùng chi phí quảng cáo.",
+    "Dùng doanh thu quy gán quảng cáo.",
+    "Dùng doanh thu đối soát.",
+    "Dùng ROAS báo cáo.",
+    "Dùng ROAS đối soát.",
+]
+LATEST_MONTH_CHIPS = ["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"]
+LLM_ASKS_PERIOD = {"status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."]}
+
+
+def _llm_asks(metric: str | None = None, intent: str = "query_metric") -> dict:
+    """Return a classifier output that asks back, optionally with the metric it already read."""
+    if metric is None:
+        return {"status": "needs_clarification", "suggestions": ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."]}
+    domains = sorted(planner.METRIC_REGISTRY[metric].domains)
+    return {**LLM_ASKS_PERIOD, "intent": intent, "metrics": [metric], "domains": domains}
+
+
+async def test_missing_metric_gets_one_chip_per_metric_in_registry_order():
+    """Kiểm tra câu không nêu chỉ số → chip mọi chỉ số query_metric nhận, theo thứ tự METRIC_REGISTRY."""
+    run = await analyze_ticket(PlannerTicket(question="Tháng 10 thế nào?"), llm=provider(_llm_asks()))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == ALL_METRIC_CHIPS
+
+
+async def test_missing_metric_chips_stay_inside_knowledge_scope():
+    """Kiểm tra RBAC: người chỉ xem marketing không thấy chip chỉ số của sales."""
+    scope = RetrievalScope("manager", frozenset({Domain.MARKETING}))
+    run = await analyze_ticket(
+        PlannerTicket(question="Tháng 10 thế nào?"), llm=provider(_llm_asks()), knowledge_scope=scope,
+    )
+
+    assert run.analysis.suggestions == ["Dùng chi phí quảng cáo.", "Dùng doanh thu quy gán quảng cáo.", "Dùng ROAS báo cáo."]
+
+
+def test_metric_chips_are_capped(monkeypatch):
+    """Kiểm tra chip chỉ số bị cắt ở _MAX_METRIC_CHIPS và bỏ metric trùng."""
+    monkeypatch.setattr(planner, "_MAX_METRIC_CHIPS", 2)
+    vocabulary = planner._metric_vocabulary(None)
+
+    assert planner._metric_chips(["ad_spend", "ad_spend", *planner.METRIC_REGISTRY], vocabulary) == ALL_METRIC_CHIPS[:2]
+
+
+@pytest.mark.parametrize(
+    ("question", "metric"),
+    [
+        ("Chi phí quảng cáo là bao nhiêu?", "ad_spend"),
+        ("ROAS bao nhiêu?\nDùng ROAS báo cáo.", "reported_roas"),  # lượt 2 sau chip chỉ số
+    ],
+)
+@pytest.mark.real_coverage
+async def test_missing_period_gets_latest_covered_months(question, metric):
+    """Kiểm tra đủ chỉ số mà thiếu kỳ → chip 3 tháng mới nhất trong coverage, mới nhất trước."""
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_llm_asks(metric)))
+
+    assert run.analysis.suggestions == LATEST_MONTH_CHIPS
+
+
+async def test_period_chips_follow_catalog_coverage(monkeypatch):
+    """Kiểm tra chip kỳ đọc từ coverage (không hard-code): coverage 03–06/2026 → 06, 05, 04."""
+    coverage = {domain: DataCoverage(date(2026, 3, 1), date(2026, 6, 1)) for domain in Domain}
+    monkeypatch.setattr(planner, "data_coverage", lambda: coverage)
+
+    run = await analyze_ticket(
+        PlannerTicket(question="Chi phí quảng cáo là bao nhiêu?"), llm=provider(_llm_asks("ad_spend")),
+    )
+
+    assert run.analysis.suggestions == ["Tháng 6/2026", "Tháng 5/2026", "Tháng 4/2026"]
+
+
+@pytest.mark.real_coverage
+async def test_month_without_year_gets_only_that_month():
+    """Kiểm tra "Tháng 10" thiếu năm → chỉ chip đúng tháng 10 trong coverage, không đưa 3 tháng chung."""
+    question = "Tháng 10 thế nào?\nDùng chi phí quảng cáo."
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_llm_asks("ad_spend")))
+
+    assert run.analysis.suggestions == ["Tháng 10/2026"]
+
+
+async def test_bare_roas_asks_metric_before_period():
+    """Kiểm tra thiếu cả chỉ số lẫn kỳ → hỏi chỉ số trước (chip họ ROAS), chưa hỏi kỳ."""
+    run = await analyze_ticket(PlannerTicket(question="ROAS bao nhiêu?"), llm=provider(LLM_ASKS_PERIOD))
+
+    assert run.analysis.suggestions == ["Dùng ROAS đối soát.", "Dùng ROAS báo cáo."]
+
+
+@pytest.mark.parametrize(
+    ("question", "output"),
+    [
+        # So sánh thiếu kỳ đối chiếu: không phải slot của #133.
+        ("So sánh chi phí quảng cáo tháng 10/2026 với tháng trước", _llm_asks("ad_spend", "compare_period")),
+        # Hai chỉ số: không biết hỏi slot nào.
+        ("Chi phí quảng cáo và ROAS báo cáo là bao nhiêu?", LLM_ASKS_PERIOD),
+        # Đã có kỳ: LLM hỏi điều khác (vd ngưỡng), giữ lời LLM.
+        ("Chi phí quảng cáo tháng 10/2026 vượt ngưỡng chưa?", _llm_asks("ad_spend")),
+    ],
+)
+async def test_other_clarifications_keep_llm_suggestions(question, output):
+    """Kiểm tra ca không thiếu đúng một slot query_metric → giữ nguyên suggestions của LLM."""
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == output["suggestions"]
+
+
+async def test_metric_outside_knowledge_scope_gets_no_period_chips():
+    """Kiểm tra RBAC: chỉ số ngoài scope của người hỏi → không gợi ý kỳ, giữ lời LLM."""
+    scope = RetrievalScope("manager", frozenset({Domain.SALES}))
+    run = await analyze_ticket(
+        PlannerTicket(question="Chi phí quảng cáo là bao nhiêu?"),
+        llm=provider(_llm_asks("ad_spend")),
+        knowledge_scope=scope,
+    )
+
+    assert run.analysis.suggestions == LLM_ASKS_PERIOD["suggestions"]
+
+
+async def test_unsupported_and_unknown_channel_still_blocked():
+    """Kiểm tra unsupported của LLM và kênh ngoài catalog không bị đổi thành chip."""
+    run = await analyze_ticket(PlannerTicket(question="Tháng 10 thế nào?"), llm=provider({"status": "unsupported"}))
+    assert run.analysis.status == "unsupported"
+
+    question = "Chi phí quảng cáo kênh Instagram là bao nhiêu?"
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_llm_asks("ad_spend")))
+    assert run.analysis.status == "unsupported"
+    assert "Instagram" in run.analysis.unsupported_message
+
+
+@pytest.mark.real_coverage
+async def test_clicked_period_outside_coverage_still_asks_back():
+    """Kiểm tra kỳ ngoài coverage (Manager tự gõ) vẫn bị lớp coverage hỏi lại như cũ."""
+    question = "Chi phí quảng cáo là bao nhiêu?\nTháng 12/2026"
+    output = {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]}
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions[0].startswith("Dữ liệu hiện có từ 08/2026 đến 11/2026")
+
+
+@pytest.mark.parametrize("line", ["Tháng 10/2026", "T10/2026", "tháng 10 năm 2026"])
+def test_clarification_line_supplies_year_of_bare_month(line):
+    """Kiểm tra dòng làm rõ nêu đúng tháng kèm năm → "tháng 10" trơn ở câu gốc có năm (chip hay tự gõ)."""
+    ticket = PlannerTicket(question=f"Tháng 10 thế nào?\nDùng chi phí quảng cáo.\n{line}")
+
+    assert resolve_periods(ticket, False) == ((date(2026, 10, 1), date(2026, 11, 1)), None)
+
+
+@pytest.mark.parametrize("line", ["Tháng 9/2026", "Năm 2026"])
+def test_clarification_line_with_other_month_or_only_year_still_misses_period(line):
+    """Kiểm tra dòng làm rõ là tháng KHÁC hoặc chỉ có năm → vẫn thiếu kỳ, hỏi lại."""
+    ticket = PlannerTicket(question=f"Tháng 10 thế nào?\n{line}")
+
+    assert resolve_periods(ticket, False) == (None, None)
+
+
+def test_one_line_bare_month_comparison_is_unchanged():
+    # Hành vi có sẵn trước #133, test chỉ khóa không đổi, không khẳng định đúng.
+    ticket = PlannerTicket(question="tháng 10 so với tháng 10/2025")
+
+    assert resolve_periods(ticket, True) == ((date(2025, 10, 1), date(2025, 11, 1)), None)
+
+
+@pytest.mark.parametrize(
+    ("verdict", "verifier_metric", "expected"),
+    [
+        ("other_metric", "attributed_revenue", ["Dùng chi phí quảng cáo.", "Dùng doanh thu quy gán quảng cáo."]),
+        ("other_metric", "ad_spend", ["Dùng chi phí quảng cáo."]),  # trùng metric Planner → 1 chip
+        # ad_spend không thuộc họ nào → Planner rồi mọi metric còn lại, theo thứ tự definitions gửi verifier.
+        ("unclear", None, [*ALL_METRIC_CHIPS[:3], "Dùng ROAS đối soát.", "Dùng ROAS báo cáo."]),
+    ],
+)
+async def test_verifier_rejection_offers_metric_chips(verdict, verifier_metric, expected):
+    """Kiểm tra verifier bác → chip Planner metric, kèm metric verifier hoặc các metric dễ nhầm."""
+    output = {"status": "ready", "intent": "query_metric", "metrics": ["ad_spend"], "domains": ["marketing"]}
+    verifier = {"verdict": verdict, "metric": verifier_metric, "quote": None}
+    question = "Chi phí quảng cáo kênh Email tháng 10/2026"
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output, verifier))
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == expected
+
+
+async def test_invalid_verifier_output_offers_planner_metric_and_confusables():
+    """Kiểm tra verifier trả rác → như unclear: Planner metric rồi các metric cùng họ."""
+    output = {"status": "ready", "intent": "query_metric", "metrics": ["reconciled_revenue"], "domains": ["sales"]}
+    question = "Doanh thu đối soát tháng 10/2026"
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(output, "không phải JSON"))
+
+    assert run.analysis.suggestions == ["Dùng doanh thu đối soát.", "Dùng doanh thu quy gán quảng cáo."]
+
+
+@pytest.mark.parametrize(
+    ("planner_metric", "expected"),
+    [
+        ("reconciled_revenue", ["Dùng doanh thu đối soát.", "Dùng doanh thu quy gán quảng cáo."]),
+        (None, ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."]),
+    ],
+)
+def test_metric_clarification_falls_back_to_planner_metric(planner_metric, expected):
+    """Kiểm tra từ mơ hồ không cho đủ 2 ứng viên → chip Planner metric + cùng họ; không có thì lời nhắc chung."""
+    vocabulary = planner._metric_vocabulary(None)
+    analysis = planner._metric_clarification(set(), vocabulary, planner.PlannerIntent.QUERY_METRIC, planner_metric)
+
+    assert analysis.suggestions == expected
+
+
 # ----- Chip kênh mang giá trị (#127): bấm chip → Planner đọc ra phạm vi kênh, không hỏi lại kênh -----
 
 _CATALOG_DISPLAY = {"google": "Google", "facebook": "Facebook", "tiktok": "TikTok", "email": "Email"}
@@ -3746,3 +3958,31 @@ async def test_ascii_tru_with_excluded_channel_keeps_right_way_proposal(monkeypa
     assert proposed is not None
     assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["reported_roas"])
     assert (proposed.filters.channels, proposed.filters.exclude_channels) == (None, ["google"])
+
+
+@pytest.mark.real_coverage
+async def test_full_slots_while_llm_asks_back_carry_ready_proposal():
+    """Kiểm tra đủ metric + kỳ mà LLM vẫn hỏi lại → giữ lời LLM, kèm proposal READY dựng từ slot code đọc."""
+    question = "Chi phí quảng cáo là bao nhiêu?\nTháng 11/2026"
+    client = provider(_llm_asks("ad_spend"), {"verdict": "match", "metric": "ad_spend", "quote": None})
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == LLM_ASKS_PERIOD["suggestions"]
+    proposed = run.analysis.proposed
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (proposed.filters.period_start, proposed.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert (proposed.filters.grain, proposed.filters.channels, proposed.filters.exclude_channels) == ("month", None, None)
+    assert client.ainvoke.await_count == 2  # classifier + verifier của luồng #124, không thêm lượt LLM nào
+
+
+@pytest.mark.real_coverage
+async def test_invalid_slot_candidate_keeps_old_ask_back():
+    """Kiểm tra ứng viên không hợp lệ (kỳ ngoài coverage) → không proposal, không gọi verifier, giữ lời LLM."""
+    question = "Chi phí quảng cáo là bao nhiêu?\nTháng 12/2026"
+    client = provider(_llm_asks("ad_spend"))
+    run = await analyze_ticket(PlannerTicket(question=question), llm=client)
+
+    assert run.analysis.suggestions == LLM_ASKS_PERIOD["suggestions"]
+    assert run.analysis.proposed is None
+    assert client.ainvoke.await_count == 1
