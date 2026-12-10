@@ -470,15 +470,53 @@ def _unqualified_metric_terms(question: str, vocabulary: _MetricVocabulary) -> s
     return catches
 
 
-def _metric_clarification(terms: set[str], vocabulary: _MetricVocabulary, intent: PlannerIntent) -> PlannerAnalysis:
+_METRIC_CLARIFICATION = "Xác nhận một chỉ số thực tế cần lấy trong kỳ."
+_MAX_METRIC_CHIPS = 6
+
+
+def _metric_chips(metrics: Iterable[str], vocabulary: _MetricVocabulary) -> list[str]:
+    """Build value-carrying chips ``Dùng <display_name>.`` in the given order, without duplicates.
+
+    Metrics without a catalog display name are skipped; at most ``_MAX_METRIC_CHIPS`` chips.
+    Example: ``["ad_spend", "reported_roas"]`` → ``["Dùng chi phí quảng cáo.", "Dùng ROAS báo cáo."]``.
+    """
+    names = [name for name in dict.fromkeys(metrics) if name in vocabulary.display_names]
+    return [f"Dùng {vocabulary.display_names[name]}." for name in names[:_MAX_METRIC_CHIPS]]
+
+
+def _metric_clarification(
+    terms: set[str],
+    vocabulary: _MetricVocabulary,
+    intent: PlannerIntent,
+    planner_metric: str | None = None,
+) -> PlannerAnalysis:
+    """Ask which metric the user means, with one chip per candidate metric.
+
+    Args:
+        terms: Ambiguous words read from the question, e.g. ``{"roas"}``.
+        vocabulary: Metric vocabulary of the caller's Knowledge scope.
+        intent: Intent whose capability must accept each candidate.
+        planner_metric: Metric the Planner chose; used when ``terms`` give fewer than two candidates.
+
+    Returns:
+        A needs_clarification analysis. Chips are the families of ``terms`` when they give at
+        least two candidates, else ``planner_metric`` followed by its confusable metrics; the
+        generic prompt only when neither gives two chips.
+    """
+    accepts = CAPABILITY_REGISTRY[intent].accepts_metrics
     options = {
         name for term in terms for name in vocabulary.ambiguous.get(term, ())
-        if name in vocabulary.display_names and CAPABILITY_REGISTRY[intent].accepts_metrics([name])
+        if name in vocabulary.display_names and accepts([name])
     }
-    suggestions = [f"Dùng {vocabulary.display_names[name]}." for name in sorted(options)]
+    suggestions = _metric_chips(sorted(options), vocabulary)
+    if len(suggestions) < 2 and planner_metric in vocabulary.display_names:
+        available = [name for name in vocabulary.display_names if accepts([name])]
+        suggestions = _metric_chips(
+            [planner_metric, *_confusable_metrics(planner_metric, vocabulary, available)], vocabulary,
+        )
     return PlannerAnalysis(
         status=PlannerStatus.NEEDS_CLARIFICATION,
-        suggestions=suggestions if len(suggestions) > 1 else ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."],
+        suggestions=suggestions if len(suggestions) > 1 else [_METRIC_CLARIFICATION],
     )
 
 
@@ -542,7 +580,7 @@ def _query_metric_issue(
     if (unqualified or (matches and terms)) and not _resolved_by_clarification(
         ticket, result, matches, unqualified | terms, vocabulary,
     ):
-        return _metric_clarification(unqualified | terms, vocabulary, result.intent)
+        return _metric_clarification(unqualified | terms, vocabulary, result.intent, _first(result.metrics))
     if matches == set(result.metrics) and len(matches) == 1:
         return None
     if single_value and result.metrics and not matches:
@@ -555,8 +593,12 @@ def _query_metric_issue(
             return None
     if matches or terms or single_value:
         terms.update(term for term, family in vocabulary.ambiguous.items() if matches.intersection(family))
-        return _metric_clarification(terms, vocabulary, result.intent)
+        return _metric_clarification(terms, vocabulary, result.intent, _first(result.metrics))
     return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+
+
+def _first(metrics: list[str]) -> str | None:
+    return metrics[0] if metrics else None
 
 
 def channel_filter_issue(channels: list[str] | None, excluded: list[str] | None) -> PlannerAnalysis | None:
@@ -1257,6 +1299,17 @@ def ticket_periods(
             for period in periods
             if not any(period[0] <= start and end <= period[1] for start, end in date_ranges)
         ]
+    # "Tháng 10 thế nào?" rồi dòng làm rõ "Tháng 10/2026" (bấm chip hay tự gõ): "tháng 10" trơn đã có năm
+    # ở dòng sau, không còn thiếu. Chỉ xét dòng làm rõ, đúng số tháng; năm ngoài coverage vẫn do coverage chặn.
+    _, *clarifications = ticket.question.split("\n")
+    clarified = {
+        int(match["t_month"] or match["number"])
+        for line in clarifications
+        for match in PERIOD_TOKEN.finditer(line)
+        if (match["t_month"] and match["t_year"])
+        or (match["kind"] and match["kind"].casefold() == "tháng" and match["year"])
+    }
+    partial =[(kind, number) for kind, number in partial if not (kind == "tháng" and number in clarified)]
     return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
 
 
@@ -1456,6 +1509,90 @@ def period_coverage_issue(
     )
 
 
+_MAX_PERIOD_CHIPS = 3
+
+
+def _covered_months(domains: Iterable[str]) -> list[date]:
+    """List the first day of every month covered by all ``domains``, newest first."""
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    if not coverage:
+        return []
+    first = max(item.first_month for item in coverage)
+    month = min(item.last_month for item in coverage)
+    months = []
+    while month >= first:
+        months.append(month)
+        month = (month - timedelta(days=1)).replace(day=1)
+    return months
+
+
+def _period_chips(ticket: PlannerTicket, domains: Iterable[str]) -> list[str]:
+    """Build month chips from the domains' data coverage, e.g. ``["Tháng 11/2026", "Tháng 10/2026"]``.
+
+    A month the question names without a year ("Tháng 10 thế nào?") gives only that month in
+    each covered year; otherwise the ``_MAX_PERIOD_CHIPS`` newest covered months. Newest first.
+    """
+    months = _covered_months(domains)
+    try:
+        _, partial, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        partial = []
+    asked = {number for kind, number in partial if kind == "tháng"}
+    chosen = [month for month in months if month.month in asked] or months
+    return [f"Tháng {month.month}/{month.year}" for month in chosen[:_MAX_PERIOD_CHIPS]]
+
+
+def _missing_slot_clarification(
+    ticket: PlannerTicket, question: str, vocabulary: _MetricVocabulary,
+) -> PlannerAnalysis | None:
+    """Replace the LLM's prompt-style chips with value chips when one query_metric slot is missing (#133).
+
+    Code reads the question and its clarification lines itself; the LLM's suggestions are not parsed.
+    Slots are asked one at a time, metric first, then period:
+
+    1. No metric label read: ``Dùng <display_name>.`` for every metric of the caller's
+       Knowledge scope (RBAC) that query_metric accepts, in ``METRIC_REGISTRY`` order, at most
+       ``_MAX_METRIC_CHIPS``. A family word ("doanh thu") narrows the chips to its family.
+    2. Exactly one metric, in scope, and no main period: month chips from the coverage of the
+       metric's domains (see ``_period_chips``).
+
+    Args:
+        ticket: Ticket whose question holds the original line plus clarification lines.
+        question: ``ticket.question`` folded by ``_metric_text``.
+        vocabulary: Metric vocabulary of the caller's Knowledge scope.
+
+    Returns:
+        A needs_clarification analysis with value chips, or None to keep the LLM's own
+        clarification (several metrics, period already read, a period error, comparison
+        period, threshold and other cases).
+    """
+    matches, _ = _metric_label_matches(question, vocabulary)
+    if not matches:
+        accepts = CAPABILITY_REGISTRY[PlannerIntent.QUERY_METRIC].accepts_metrics
+        terms = {
+            term for term in set(vocabulary.ambiguous).union(_PUBLIC_AMBIGUOUS_METRIC_TERMS)
+            if re.search(_literal_metric_label(term), question)
+        }
+        if terms:
+            family = _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
+            return family if family.suggestions != [_METRIC_CLARIFICATION] else None
+        chips = _metric_chips([name for name in METRIC_REGISTRY if accepts([name])], vocabulary)
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips) if chips else None
+    if len(matches) != 1:
+        return None
+    metric = next(iter(matches))
+    if metric not in vocabulary.display_names:
+        return None  # ngoài Knowledge scope của người hỏi: không gợi ý kỳ, để luồng cũ chặn
+    try:
+        target, _ = resolve_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    if target is not None:
+        return None
+    chips = _period_chips(ticket, METRIC_REGISTRY[metric].domains)
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips) if chips else None
+
+
 def _channel_scope_candidate(
     result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
 ) -> PlannerAnalysis | None:
@@ -1629,6 +1766,10 @@ def _validate_analysis(
                 vocabulary = _metric_vocabulary(knowledge_scope)
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
+                if result.status == PlannerStatus.NEEDS_CLARIFICATION and (
+                    slot := _missing_slot_clarification(ticket, question, vocabulary)
+                ):
+                    return slot
         return result
     if not trust_channel_scope:
         clarification = PlannerAnalysis(
@@ -1849,11 +1990,20 @@ async def _verify_query_metric(
         that fails ``MetricVerification`` or a provider failure; the last two are logged
         apart as ``..._invalid_output`` / ``..._unavailable``). The verifier never makes a
         ticket ``unsupported``.
+
+        Chips carry the metric to pick (#133): ``Dùng <Planner metric>.`` then
+        ``Dùng <verifier metric>.`` when the verifier names another metric that has a
+        definition (one chip when both are the same); ``unclear`` or a verifier failure gives
+        the Planner metric then its confusable metrics. Missing knowledge or a Planner metric
+        without definition keeps the generic prompt.
     """
-    clarification = PlannerAnalysis(
-        status=PlannerStatus.NEEDS_CLARIFICATION,
-        suggestions=["Xác nhận một chỉ số thực tế cần lấy trong kỳ."],
-    )
+    clarification = PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_METRIC_CLARIFICATION])
+    vocabulary = _metric_vocabulary(scope)
+
+    def ask(metrics: list[str]) -> PlannerAnalysis:
+        chips = _metric_chips(metrics, vocabulary)
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips or [_METRIC_CLARIFICATION])
+
     try:
         knowledge = await asyncio.to_thread(load_knowledge_base)
         documents = knowledge.documents_for_indexing(
@@ -1872,7 +2022,7 @@ async def _verify_query_metric(
     metric = analysis.metrics[0]
     if metric not in definitions:
         return clarification
-    shown = [metric, *_confusable_metrics(metric, _metric_vocabulary(scope), definitions)]
+    shown = [metric, *_confusable_metrics(metric, vocabulary, definitions)]
     payload = {
         "question": ticket.question.strip(),
         "planner_metric": metric,
@@ -1892,7 +2042,7 @@ async def _verify_query_metric(
             )
         else:
             logger.warning("planner_metric_verification_unavailable")
-        return clarification
+        return ask(shown)
 
     logger.info(
         "planner_metric_verification verdict=%s planner_metric=%s verifier_metric=%s",
@@ -1900,7 +2050,10 @@ async def _verify_query_metric(
     )
     if decision.verdict == "match" and decision.metric == metric:
         return analysis
-    return clarification
+    if decision.verdict != "unclear" and decision.metric in definitions:
+        # "other_metric" (hoặc "match" lệch metric): Planner trước, metric verifier sau; trùng → 1 chip.
+        return ask([metric, decision.metric])
+    return ask(shown)
 
 
 async def analyze_ticket(
