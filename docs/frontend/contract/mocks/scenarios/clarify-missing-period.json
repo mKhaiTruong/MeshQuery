@@ -1,0 +1,19 @@
+{
+  "id": "clarify-missing-period",
+  "description": "Thiếu slot kỳ (issue #133, backend PR #136): needs_clarification, proposal = null, chip CHỈ mang giá trị (backend tự ghép câu gốc + chip) = 3 tháng mới nhất trong coverage, mới nhất trước. Chọn chip → kết quả ROAS (uc03-happy).",
+  "match": ["roas bao nhieu"],
+  "planner": {
+    "outcome": "needs_clarification",
+    "error": {
+      "code": "needs_clarification",
+      "message": "Bạn muốn xem kỳ nào?",
+      "suggestions": ["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"],
+      "proposal": null
+    },
+    "next_by_choice": {
+      "Tháng 11/2026": "uc03-happy",
+      "Tháng 10/2026": "uc03-happy",
+      "Tháng 9/2026": "uc03-happy"
+    }
+  }
+}

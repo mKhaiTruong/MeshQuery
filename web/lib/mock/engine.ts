@@ -30,6 +30,8 @@ import variant from "./data/scenarios/variant-min-order.json";
 import compare from "./data/scenarios/compare-period.json";
 import clarify from "./data/scenarios/clarify.json";
 import clarifyProposal from "./data/scenarios/clarify-proposal.json";
+import clarifyMissingPeriod from "./data/scenarios/clarify-missing-period.json";
+import clarifyMissingMetric from "./data/scenarios/clarify-missing-metric.json";
 import unsupported from "./data/scenarios/unsupported.json";
 import writeNotAllowed from "./data/scenarios/write-not-allowed.json";
 import tooBroad from "./data/scenarios/too-broad.json";
@@ -92,6 +94,9 @@ const ORDERED: Scenario[] = [
   tooBroad,
   // Có proposal (mục 1 #19) trước clarify thường.
   clarifyProposal,
+  // Thiếu slot (issue #133) trước clarify thường: "tháng 10 thế nào" chứa "the nao" (từ khóa của clarify).
+  clarifyMissingPeriod,
+  clarifyMissingMetric,
   clarify,
   unsupported,
   uc03,
