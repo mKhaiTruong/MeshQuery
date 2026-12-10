@@ -792,12 +792,12 @@ function ClarifyLimit({ message, clarifications, onStartOver }: { message: strin
     <section role="alert" aria-labelledby={id} onKeyDown={(e) => e.key === "Escape" && onStartOver()} className={PANEL}>
       {proposal ? (
         // Đề xuất: khung câu + 2 nút nằm trên cùng; nhãn "Cần làm rõ" + câu hỏi chỉ cho trình đọc màn hình.
-        // message = proposal.interpretation (contract); hiện câu của server, không tự dựng.
+        // Hiện thẳng proposal.interpretation (câu server dựng từ slot), không dùng message vì có thể là chuỗi chung.
         <div className="flex items-start gap-3 rounded-xl border border-brand-accent/30 bg-brand-accent/5 px-4 py-3.5 dark:border-brand-accent/40 dark:bg-brand-accent/10">
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <p id={`${id}-q`} className="text-base leading-relaxed font-semibold tracking-tight break-words text-ink">
               <span className="sr-only">Cần làm rõ. Mình hiểu câu hỏi như sau, đúng không? </span>
-              {message || proposal.interpretation}
+              {proposal.interpretation}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="brand" size="sm" data-confirm loading={busy && picked === CONFIRM} disabled={busy} onClick={confirm} aria-describedby={`${id}-q`}>
