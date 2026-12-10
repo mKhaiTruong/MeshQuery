@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Gauge } from "lucide-react";
 import type { ApiError, PlanDecision, PreparedQuery, QueryPlan, TicketView } from "@/lib/contract";
@@ -17,12 +17,13 @@ import { cn } from "@/lib/cn";
 import { Banner, Button, Chip, Skeleton } from "@/components/ui";
 import { DecisionDialog, ForbiddenPanel, GATE_PILL, GateActionBar, GateFrame, GateTicketBar, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { GateBox, GateColumns, autoBoxes, ratioBoxes } from "./GateBoxes";
-import { PlanOverview, QueryBlocks, QueryRow } from "./PlanParts";
+import { GATE1_TABS, PartTabs } from "@/components/shell/PartTabs";
+import { PlanOverview, PlanParams, PlanSummary, QueryBlocks, QueryRow } from "./PlanParts";
 
 /** Ngưỡng hiển thị est_cost đỏ khi plan too_broad (ngưỡng thật do Validator backend quyết). */
 const OVER_BUDGET_ROWS = 1_000_000;
 
-/** Câu mẫu Revise theo loại plan: những câu Planner hiểu được (backend `plan_revision.py`, PR #81, #85, #86). */
+/** Câu mẫu "Yêu cầu sửa" theo loại plan: những câu Planner hiểu được (backend `plan_revision.py`, PR #81, #85, #86). */
 function reviseExamples(plan: QueryPlan): string[] {
   const examples = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa"];
   // So sánh kỳ và xu hướng cần nhiều kỳ → nêu một tháng là chưa đủ rõ.
@@ -42,9 +43,14 @@ export function PlanApprovalScreen({ view, planQ, entering }: { view: TicketView
   useEffect(() => {
     if (forbidden && user) markForbidden(user.id, id);
   }, [forbidden, user, id]);
+  // Mở ticket → "Kế hoạch"; rời ticket → "Toàn bộ". Trước khi vẽ → không nháy "Toàn bộ".
+  useLayoutEffect(() => {
+    setGatePart(id, "plan");
+    return () => setGatePart(id, "all");
+  }, [id]);
 
   return (
-    <GateFrame className={entering ? "gate-enter" : undefined}>
+    <GateFrame contained className={entering ? "gate-enter" : undefined}>
       <div className="shrink-0 space-y-3 px-(--gate-x) pt-2">
         <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} version={planQ.data && `Revision ${planQ.data.revision}`} />
         {forbidden ? (
@@ -73,7 +79,7 @@ function PlanStatus({ status }: { status: QueryPlan["status"] }) {
 }
 
 /** Cột trái chưa kéo: bảng cuối nhận phần trống và co trước khi thiếu chỗ. */
-const LEFT_DEFAULT = autoBoxes([1, 1, 1000], [1, 1, 1000]);
+const LEFT_DEFAULT = autoBoxes([1], [1]);
 const RIGHT_DEFAULT = ratioBoxes([58, 42]);
 
 /** Truy vấn gây lỗi: contract không có query_id trong lỗi → tìm mã truy vấn, không có thì tên domain, trong câu báo lỗi. */
@@ -99,7 +105,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
   // 422 của lần revise trước (Planner không dựng được plan mới từ feedback) → hiện trong dialog.
   const [refusal, setRefusal] = useState<ApiError | null>(null);
 
-  // Phần đang xem, chọn ở sidebar.
+  // Phần đang xem, chọn ở thanh tab dưới thanh ticket.
   const part = useGatePart(id);
   const top = useScrollToPart(part);
 
@@ -128,7 +134,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         if (body.action === "revise") {
           const next = v.plan?.revision ?? plan.revision + 1;
           if (v.plan?.status === "too_broad") toast(`Đã tạo revision ${next} nhưng kế hoạch mới vẫn quá rộng — hãy thu hẹp thêm`, "danger");
-          else toast(`Đã tạo revision ${next} — kiểm tra lại rồi Approve`, "success");
+          else toast(`Đã tạo revision ${next} — kiểm tra lại rồi Duyệt`, "success");
         }
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
@@ -165,7 +171,15 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
 
   return (
     <>
-      <div ref={top} className="shrink-0 space-y-1.5 px-(--gate-x) pt-1.5 empty:hidden">
+      {/* Tóm tắt: khối rộng toàn khung ngay dưới thanh đầu, mọi phần (kể cả chỉ xem truy vấn) đều hiện; thanh tab ngay dưới (như màn kết quả). */}
+      {/* Khe: Tóm tắt → Tham số 24px (gap 12 + mt-3), các banner 12px; Tham số → hàng cột dưới 24px (pb-[18px] + pt-1.5 của GateColumns). */}
+      <div ref={top} className="flex shrink-0 flex-col gap-3 px-(--gate-x) pt-5 pb-[18px]">
+        <PlanSummary plan={plan} />
+        <div className="flex">
+          <PartTabs ticketId={id} part={part} parts={GATE1_TABS} label="Phần hiển thị của Gate 1" />
+        </div>
+        {/* Tham số: rộng toàn khung dưới Tóm tắt; thuộc phần "Kế hoạch" → ẩn khi chỉ xem truy vấn (chỉ ẩn, giữ thu / mở). */}
+        <PlanParams plan={plan} hidden={part === "queries"} className="mt-3" />
         {stale && (
           <StaleBanner
             onReload={async () => {
@@ -186,7 +200,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
                 ))}
               </div>
             )}
-            <p className="text-xs text-fg-subtle">Hãy Revise (thu hẹp kỳ / kênh) hoặc Reject.</p>
+            <p className="text-xs text-fg-subtle">Hãy Yêu cầu sửa (thu hẹp kỳ / kênh) hoặc Từ chối.</p>
           </Banner>
         )}
         {failed && view.error && (
@@ -197,7 +211,7 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
                 {FAILED_TITLE[view.error.code] && ` — ${FAILED_TITLE[view.error.code]}`}
               </p>
               <p>{view.error.message}</p>
-              <p className="text-xs leading-5 text-fg-subtle">Plan revision {plan.revision} đã chạy — chỉ có thể Revise (tạo plan mới) hoặc Reject.</p>
+              <p className="text-xs leading-5 text-fg-subtle">Plan revision {plan.revision} đã chạy — chỉ có thể Yêu cầu sửa (tạo plan mới) hoặc Từ chối.</p>
             </GateBox>
           </div>
         )}
@@ -205,12 +219,13 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
 
       <GateColumns
         // Kích thước kéo khi chỉ xem truy vấn lưu riêng → không đổi kích thước ở "Toàn bộ".
-        layoutKey={part === "queries" ? "gate1_queries_layout_v1" : "gate1_layout_v1"}
+        // v3: cột trái chỉ còn "Các bước" (Tóm tắt, Tham số nằm rộng phía trên) → không đọc tỉ lệ đã lưu của bản cũ.
+        layoutKey={part === "queries" ? "gate1_queries_layout_v3" : "gate1_layout_v3"}
         only={part === "plan" ? "left" : part === "queries" ? "right" : undefined}
         columnsLabel="Đổi độ rộng cột kế hoạch và cột truy vấn"
         leftDefault={LEFT_DEFAULT}
-        left={(divider) => (
-          <PlanOverview plan={plan} boxed divider={(i) => divider(i, `Đổi chiều cao ${["Tóm tắt và Tham số", "Tham số và Các bước"][i]}`)} />
+        left={() => (
+          <PlanOverview plan={plan} boxed />
         )}
         rightDefault={RIGHT_DEFAULT}
         fitRight={fit}
@@ -253,13 +268,13 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
       />
 
       <GateActionBar
-        approveLabel="Approve & chạy"
+        approveLabel="Duyệt & chạy"
         approveHint={
           stale
             ? "Bản đang xem đã cũ, cần tải lại"
             : plan.status === "too_broad"
-              ? "Kế hoạch quá rộng, hãy Revise hoặc Reject"
-              : "Tick đủ các biến thể để Approve"
+              ? "Kế hoạch quá rộng, hãy Yêu cầu sửa hoặc Từ chối"
+              : "Tick đủ các biến thể để Duyệt"
         }
         canApprove={canApprove}
         showApprove={!failed}

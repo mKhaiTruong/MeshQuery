@@ -21,25 +21,25 @@ export function RoasTable({
   const showFlags = !!threshold;
   const data = sortRows(rows).filter((r) => !onlyFlagged || r.flagged);
   return (
-    <div className={cn("overflow-x-auto", embedded ? "scrollbar-subtle" : "rounded-[var(--radius-md)] border border-border")}>
+    <div className={cn("overflow-x-auto", embedded ? "scrollbar-subtle" : "rounded-[var(--radius-md)] border border-report-line")}>
       <table
         className={cn(
           "w-full text-sm",
           embedded
-            ? "min-w-[640px] [&_td]:px-2 [&_td]:py-2 [&_td.tabular-nums]:font-mono [&_td>span]:align-middle [&_th]:px-2 [&_th]:align-bottom [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4"
+            ? "min-w-[640px] [&_td]:px-2 [&_td>span]:align-middle [&_th]:px-2 [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4"
             : "min-w-[760px]",
           // Tooltip 2 cột cuối canh mép phải, không thì phần ẩn tràn ra làm bảng có thanh cuộn ngang thừa.
           embedded && "[&_td:nth-last-child(-n+2)_[role=tooltip]]:right-0 [&_td:nth-last-child(-n+2)_[role=tooltip]]:left-auto [&_td:nth-last-child(-n+2)_[role=tooltip]]:translate-x-0",
         )}
       >
-        <thead className="bg-canvas text-xs text-fg-subtle">
+        <thead className="bg-report-sub text-xs text-report-muted dark:text-report-label [&_th]:h-9 [&_th]:py-0 [&_th]:align-middle">
           <tr>
             {showFlags && (
               <th scope="col" className="w-10 px-3 py-2 text-left font-medium">
                 Cờ
               </th>
             )}
-            <th scope="col" className={cn("px-3 py-2 text-left font-medium", embedded && "sticky left-0 z-10 bg-canvas")}>Campaign</th>
+            <th scope="col" className={cn("px-3 py-2 text-left font-medium", embedded && "sticky left-0 z-10 bg-report-sub")}>Campaign</th>
             <th scope="col" className="px-3 py-2 text-left font-medium">Kênh</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">Chi phí (tr)</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">{embedded ? "DT nền tảng (tr)" : "DT nền tảng báo (tr)"}</th>
@@ -52,24 +52,36 @@ export function RoasTable({
           {data.map((r) => {
             const why = flagReason(r, threshold);
             return (
-              <tr key={`${r.period}-${r.campaign_id}`} className={cn("border-t border-divider", r.flagged && "bg-flag-row")}>
+              <tr
+                key={`${r.period}-${r.campaign_id}`}
+                className={cn(
+                  "group h-11 border-t border-report-divider text-report-title transition-colors [&>td]:py-0",
+                  // Dòng bị cờ: nền đỏ rất nhạt + vạch trái 3px đỏ nhạt.
+                  r.flagged ? "bg-report-flag-row [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-report-flag-bar)]" : "hover:bg-report-hover",
+                )}
+              >
                 {showFlags && (
                   <td className="px-3 py-2">
                     {r.flagged ? (
                       <Tooltip content={why}>
-                        <Flag className="size-4 fill-flag text-flag" aria-label="Bị đánh cờ" tabIndex={0} />
+                        <Flag className="size-4 fill-report-flag text-report-flag" aria-label="Bị đánh cờ" tabIndex={0} />
                       </Tooltip>
                     ) : (
-                      embedded && <span className="text-fg-muted">—</span>
+                      embedded && <span className="text-report-faint">—</span>
                     )}
                   </td>
                 )}
-                <td className={cn("px-3 py-2 font-medium", embedded && cn("sticky left-0 z-10", r.flagged ? "bg-flag-row" : "bg-surface"))}>
+                <td className={cn("px-3 py-2 font-medium text-report-title", embedded && cn("sticky left-0 z-10", r.flagged ? "bg-report-flag-row" : "bg-report-card group-hover:bg-report-hover"))}>
                   <Tooltip content={r.campaign_id}>
                     <span tabIndex={0}>{r.campaign_name}</span>
                   </Tooltip>
                 </td>
-                <td className={cn("px-3 py-2 text-fg-subtle", embedded && "font-mono")}>{r.channel}</td>
+                <td className="px-3 py-2">
+                  {/* Chip kênh: chỉ viết hoa chữ đầu lúc hiển thị. */}
+                  <span className="inline-flex rounded-full bg-report-chip px-2 py-0.5 text-xs leading-4 whitespace-nowrap text-report-chip-fg">
+                    {r.channel ? r.channel.charAt(0).toUpperCase() + r.channel.slice(1) : "—"}
+                  </span>
+                </td>
                 <Money v={r.ad_spend} c={r.currency} />
                 <Money v={r.attributed_revenue} c={r.currency} />
                 <Money v={r.reconciled_revenue} c={r.currency} />
@@ -118,8 +130,8 @@ function RoasCell({ v, mark, why }: { v: number | null; mark: "high" | "low" | n
     <Tooltip content={mark ? why : null}>
       <span tabIndex={mark ? 0 : undefined} className="font-medium">
         {formatRoas(v)}
-        {mark === "high" && <span className="ml-0.5 text-high">▲</span>}
-        {mark === "low" && <span className="ml-0.5 text-flag">▼</span>}
+        {mark === "high" && <span className="ml-1 text-[10px] text-report-up">▲</span>}
+        {mark === "low" && <span className="ml-1 text-[10px] text-report-flag">▼</span>}
       </span>
     </Tooltip>
   );
@@ -141,11 +153,11 @@ export function TableTitle({ period, right }: { period: string; right?: React.Re
 
 export function ThresholdSentence({ t, className = "mt-2 space-y-0.5" }: { t: Threshold; className?: string }) {
   return (
-    <div className={cn("text-xs text-fg-subtle", className)}>
+    <div className={cn("text-xs text-report-muted dark:text-report-label", className)}>
       <p>Ngưỡng: {thresholdSentence(t)}</p>
       <p>
-        <span className="text-high">▲</span> = Reported ROAS cao · <span className="text-flag">▼</span> = Reconciled ROAS thấp ·{" "}
-        <Flag className="inline size-3 fill-flag text-flag" aria-hidden /> = cả hai (bị đánh cờ)
+        <span className="text-report-up">▲</span> = Reported ROAS cao · <span className="text-report-flag">▼</span> = Reconciled ROAS thấp ·{" "}
+        <Flag className="inline size-3 fill-report-flag text-report-flag" aria-hidden /> = cả hai (bị đánh cờ)
       </p>
     </div>
   );
@@ -160,9 +172,9 @@ export function ComparisonTable({ items, rows, embedded }: { items: Comparison[]
   const first = items[0];
   if (!first) return null;
   const table = (
-    <div className={cn("overflow-x-auto", !embedded && "rounded-[var(--radius-md)] border border-border")}>
+    <div className={cn("overflow-x-auto", !embedded && "rounded-[var(--radius-md)] border border-report-line")}>
       <table className={cn("w-full min-w-[480px] text-sm", embedded && "[&_td]:py-2 [&_td.tabular-nums]:font-mono [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4")}>
-        <thead className="bg-canvas text-xs text-fg-subtle">
+        <thead className="bg-report-sub text-xs text-report-label">
           <tr>
             <th scope="col" className="px-3 py-2 text-left font-medium">Campaign</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">{first.base_period}</th>
@@ -172,7 +184,7 @@ export function ComparisonTable({ items, rows, embedded }: { items: Comparison[]
         </thead>
         <tbody>
           {items.map((c) => (
-            <tr key={c.campaign_id + c.metric} className="border-t border-divider">
+            <tr key={c.campaign_id + c.metric} className="border-t border-report-divider">
               <td className="px-3 py-2 font-medium">{name[c.campaign_id] ?? c.campaign_id}</td>
               <td className="px-3 py-2 text-right tabular-nums">{formatRoas(c.base_value)}</td>
               <td className="px-3 py-2 text-right tabular-nums">{formatRoas(c.target_value)}</td>

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BarChart3, CheckCircle2, Database, FileText, Mail, Rocket, ShieldCheck, Sparkles, ThumbsUp } from "lucide-react";
+import { BarChart3, CheckCircle2, Database, FileText, Mail, Rocket, ShieldCheck, ThumbsUp, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /** Mỗi cảnh đứng ~2 giây rồi chuyển (theo video mẫu màn login). */
@@ -120,7 +120,7 @@ function LaptopScene({ on }: { on: boolean }) {
       </Fly>
 
       <Fly on={on} from={[-30, -40, 0.4]} delay={140} className="top-[14%] left-[46%]">
-        <Rocket className="size-6 text-brand-600" strokeWidth={1.5} />
+        <Rocket className="size-6 text-[#5B7493]" strokeWidth={1.5} />
       </Fly>
       <Fly on={on} from={[-60, 20, 0.4]} delay={200} className="top-[64%] left-[9%]">
         <span className="inline-flex size-10 items-center justify-center rounded-full bg-brand-50 ring-1 ring-brand-400">
@@ -128,7 +128,7 @@ function LaptopScene({ on }: { on: boolean }) {
         </span>
       </Fly>
       <Fly on={on} from={[60, 10, 0.4]} delay={160} className="top-[46%] right-[5%]">
-        <Database className="size-9 text-st-gate1" strokeWidth={1.25} />
+        <Database className="size-9 text-[#5B7493]" strokeWidth={1.25} />
       </Fly>
       <Fly on={on} from={[-40, 60, 0.4]} delay={240} className="bottom-[8%] left-[18%]">
         <ClockPie size={64} />
@@ -174,7 +174,7 @@ function ReportScreen() {
           <span className="h-3.5 w-12 rounded-sm bg-primary" />
         </div>
         <div className="flex gap-1">
-          <span className="h-1.5 w-8 rounded-sm bg-brand-400" />
+          <span className="h-1.5 w-8 rounded-sm bg-[#5B7493]/60" />
           <span className="h-1.5 w-8 rounded-sm bg-divider" />
         </div>
         {rows.map((w, i) => (
@@ -184,8 +184,8 @@ function ReportScreen() {
           >
             <span className={cn("size-1.5 rounded-full", i === 2 ? "bg-flag" : "bg-border")} />
             <span className="h-1.5 rounded-sm bg-fg-muted/40" style={{ width: `${w}%` }} />
-            <span className="ml-auto h-1.5 w-5 rounded-sm bg-series-reported/50" />
-            <span className="h-1.5 w-5 rounded-sm bg-series-reconciled/70" />
+            <span className="ml-auto h-1.5 w-5 rounded-sm bg-[#A9B8CB]/70" />
+            <span className="h-1.5 w-5 rounded-sm bg-[#1E3A5F]/80" />
           </div>
         ))}
       </div>
@@ -196,12 +196,12 @@ function ReportScreen() {
 function ApprovedCard() {
   return (
     <div className="flex w-[132px] flex-col items-center gap-1.5 rounded-[var(--radius-md)] bg-surface px-3 py-3 shadow-lg">
-      <span className="inline-flex size-9 items-center justify-center rounded-full bg-success-soft">
-        <CheckCircle2 className="size-5 text-success" />
+      <span className="inline-flex size-9 items-center justify-center rounded-full bg-[#1E3A5F]/10">
+        <CheckCircle2 className="size-5 text-[#1E3A5F]" />
       </span>
       <span className="text-[11px] font-semibold text-fg">Báo cáo đã duyệt</span>
       <span className="h-1 w-20 rounded-full bg-divider" />
-      <span className="h-3.5 w-16 rounded-sm bg-primary" />
+      <span className="h-3.5 w-16 rounded-sm bg-[#1E3A5F]" />
     </div>
   );
 }
@@ -225,15 +225,15 @@ function RoasCard() {
   return (
     <div className="w-[164px] rounded-[var(--radius-sm)] bg-surface p-3 shadow-lg">
       <div className="flex items-center gap-1.5">
-        <BarChart3 className="size-3.5 text-brand-700" />
+        <BarChart3 className="size-3.5 text-[#1E3A5F]" />
         <span className="text-[11px] font-semibold text-fg">ROAS theo campaign</span>
       </div>
       <div className="mt-2 flex h-12 items-end gap-2">
         {bars.map(([a, b], i) => (
           // h-full: thiếu thì cột không có chiều cao → height % của thanh tính ra 0, biểu đồ trống.
           <div key={i} className="flex h-full flex-1 items-end gap-0.5">
-            <span className="flex-1 rounded-t-[2px] bg-series-reported/60" style={{ height: `${a}%` }} />
-            <span className="flex-1 rounded-t-[2px] bg-series-reconciled" style={{ height: `${b}%` }} />
+            <span className="flex-1 rounded-t-[2px] bg-[#A9B8CB]" style={{ height: `${a}%` }} />
+            <span className="flex-1 rounded-t-[2px] bg-[#1E3A5F]" style={{ height: `${b}%` }} />
           </div>
         ))}
       </div>
@@ -247,7 +247,7 @@ function AiBubble() {
     <div className="relative size-24">
       <span className="absolute inset-0 translate-x-2 translate-y-1 rounded-full bg-st-gate2-soft" />
       <span className="absolute inset-0 inline-flex items-center justify-center rounded-full border border-fg bg-surface">
-        <Sparkles className="size-9 text-brand-600" strokeWidth={1.5} />
+        <TrendingUp className="size-9 text-[#1E3A5F]" strokeWidth={1.5} />
       </span>
     </div>
   );
@@ -260,7 +260,7 @@ function ClockPie({ size }: { size: number }) {
       style={{
         width: size,
         height: size,
-        background: "conic-gradient(var(--color-brand-400) 0 38%, var(--color-surface) 0)",
+        background: "conic-gradient(#A1A1AA 0 38%, var(--color-surface) 0)",
       }}
     >
       <span className="absolute top-1/2 left-1/2 h-px w-[34%] origin-left -rotate-[30deg] bg-fg" />
@@ -335,7 +335,7 @@ function Monitor() {
       <div className="w-full rounded-[10px] border border-border bg-surface p-2 shadow-xl">
         <div className="flex h-[272px] gap-2 overflow-hidden rounded-[6px] bg-canvas p-2">
           <div className="flex w-16 flex-col gap-2 rounded-sm bg-topbar p-2">
-            <span className="h-2 rounded-sm bg-brand-400" />
+            <span className="h-2 rounded-sm bg-[#5B7493]" />
             {Array.from({ length: 5 }, (_, i) => (
               <span key={i} className="h-1.5 rounded-sm bg-topbar-muted/50" />
             ))}
@@ -354,19 +354,19 @@ function Monitor() {
             <div className="flex min-h-0 flex-1 flex-col rounded-sm bg-surface px-2 pt-1.5 pb-1">
               <div className="flex items-center justify-end gap-2 text-[10px] leading-none text-fg-subtle">
                 <span className="inline-flex items-center gap-1">
-                  <span className="size-1.5 rounded-[1px] bg-domain-marketing/70" />
+                  <span className="size-1.5 rounded-[1px] bg-[#E8590C]" />
                   Marketing
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="size-1.5 rounded-[1px] bg-domain-sales" />
+                  <span className="size-1.5 rounded-[1px] bg-[#1E3A5F]" />
                   Sales
                 </span>
               </div>
               <div className="mt-1 flex min-h-0 flex-1 items-end gap-2 border-b border-border">
                 {bars.map(([a, b], i) => (
                   <div key={i} className="flex h-full flex-1 items-end gap-0.5">
-                    <span className="flex-1 rounded-t-[2px] bg-domain-marketing/70" style={{ height: `${a}%` }} />
-                    <span className="flex-1 rounded-t-[2px] bg-domain-sales" style={{ height: `${b}%` }} />
+                    <span className="flex-1 rounded-t-[2px] bg-[#E8590C]" style={{ height: `${a}%` }} />
+                    <span className="flex-1 rounded-t-[2px] bg-[#1E3A5F]" style={{ height: `${b}%` }} />
                   </div>
                 ))}
               </div>
@@ -389,9 +389,9 @@ function Monitor() {
 
 /** Bộ số minh họa dùng chung cho cảnh 2: ROAS 2,55 = 1,02 tỷ doanh thu / 400tr chi phí. */
 const KPI_TILES = [
-  { label: "ROAS", value: "2,55", bg: "bg-st-gate1-soft", fg: "text-st-gate1" },
-  { label: "Chi phí", value: "400tr", bg: "bg-st-gate2-soft", fg: "text-st-gate2" },
-  { label: "Doanh thu", value: "1,02 tỷ", bg: "bg-st-published-soft", fg: "text-st-published" },
+  { label: "ROAS", value: "2,55", bg: "bg-[#1E3A5F]/10", fg: "text-[#1E3A5F]" },
+  { label: "Chi phí", value: "400tr", bg: "bg-[#E8590C]/10", fg: "text-[#C2410C]" },
+  { label: "Doanh thu", value: "1,02 tỷ", bg: "bg-[#A9B8CB]/30", fg: "text-[#1E3A5F]" },
 ];
 const MONTHS = ["T8", "T9", "T10", "T11", "T12"];
 
@@ -401,7 +401,7 @@ function DomainCard({ label, tone, rows }: { label: string; tone: "marketing" | 
       <span
         className={cn(
           "inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold",
-          tone === "marketing" ? "bg-domain-marketing-soft text-domain-marketing" : "bg-domain-sales-soft text-domain-sales",
+          tone === "marketing" ? "bg-[#F4F4F5] text-[#27272A]" : "bg-[#1E3A5F]/10 text-[#1E3A5F]",
         )}
       >
         {label}

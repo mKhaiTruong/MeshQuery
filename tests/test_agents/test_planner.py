@@ -1361,6 +1361,113 @@ async def test_unverified_channel_scope_carries_verified_proposal():
     assert "proposed" not in json.dumps(PlannerAnalysis.model_json_schema())
 
 
+# _channel_scope_candidate: 3 ValueError chỉ nằm SAU guard kênh trong _validate_analysis → lượt thường dừng ở guard
+# (hỏi lại), chỉ lượt dựng ứng viên (trust_channel_scope=True) mới chạm tới. Bị nuốt → không proposal, không retry.
+_CANDIDATE_RAISES = [
+    pytest.param({**PROPOSAL_OUTPUT, "metrics": []}, "ready_requires_intent_and_metrics", id="no_metrics"),
+    pytest.param({**PROPOSAL_OUTPUT, "intent": None}, "ready_requires_intent_and_metrics", id="no_intent"),
+    pytest.param({**PROPOSAL_OUTPUT, "metrics": ["ad_spend", "attributed_revenue"]}, "query_metric_invalid_metrics",
+                 id="two_metrics"),
+    pytest.param({**PROPOSAL_OUTPUT, "intent": "rank_metric", "metric_scope": "total"},
+                 "metric_scope_requires_query_metric", id="scope_outside_query_metric"),
+]
+# Qua analyze_ticket, _relocate_misplaced_fields bỏ metric_scope của intent khác query_metric TRƯỚC khi validate
+# → ca scope_outside_query_metric không tới được nhánh except (ứng viên rank_metric bị loại vì intent) → chỉ test mức hàm.
+_CANDIDATE_RAISES_VIA_LLM = [case for case in _CANDIDATE_RAISES if case.id != "scope_outside_query_metric"]
+
+
+def _analysis(output):
+    """Parse an LLM payload the way analyze_ticket does (strict model → JSON text)."""
+    return PlannerAnalysis.model_validate_json(json.dumps(output))
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES)
+def test_candidate_revalidation_raises_only_after_channel_guard(output, reason):
+    # Chốt tiền đề: lượt thường bị guard kênh chặn (hỏi lại), lượt trust_channel_scope=True mới raise đúng lý do.
+    from src.agents.planner import _validate_analysis
+
+    ticket = PlannerTicket(question=PROPOSAL_QUESTION)
+    plain = _validate_analysis(_analysis(output), ticket)
+    assert plain.status == "needs_clarification"
+    # #127: guard kênh hỏi lại bằng chip mang giá trị thay cho lời nhắc chung.
+    assert plain.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
+    with pytest.raises(ValueError, match=f"^{reason}$"):
+        _validate_analysis(_analysis(output), ticket, trust_channel_scope=True)
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES)
+def test_channel_scope_candidate_swallows_post_guard_value_error(caplog, output, reason):
+    # Kiểm tra _channel_scope_candidate nuốt ValueError sau guard kênh → None, log mã lỗi (khớp ^[a-z_]+$) làm detail.
+    from src.agents.planner import _channel_scope_candidate
+
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+
+    assert _channel_scope_candidate(_analysis(output), PlannerTicket(question=PROPOSAL_QUESTION), None) is None
+    assert f"planner_proposal_dropped reason=invalid_candidate detail={reason}" in caplog.text
+
+
+def test_channel_scope_candidate_keeps_ready_single_metric():
+    # Đối chứng happy path: output hợp lệ → ứng viên READY query_metric 1 metric, giữ kỳ + kênh loại của LLM.
+    from src.agents.planner import _channel_scope_candidate
+
+    candidate = _channel_scope_candidate(_analysis(PROPOSAL_OUTPUT), PlannerTicket(question=PROPOSAL_QUESTION), None)
+
+    assert (candidate.status, candidate.intent, candidate.metrics) == ("ready", "query_metric", ["ad_spend"])
+    assert (candidate.filters.period_start, candidate.filters.period_end) == (date(2026, 11, 1), date(2026, 12, 1))
+    assert candidate.filters.exclude_channels == ["email", "tiktok"]
+
+
+@pytest.mark.parametrize(("output", "reason"), _CANDIDATE_RAISES_VIA_LLM)
+async def test_post_guard_error_asks_back_without_proposal_or_retry(caplog, output, reason):
+    # Kiểm tra qua analyze_ticket: hỏi lại chip kênh, không proposal, LLM chỉ gọi 1 lần (không retry, không verifier).
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+    client = provider(output, VERIFIER_MATCH)
+
+    run = await analyze_ticket(PlannerTicket(question=PROPOSAL_QUESTION), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    # #127: chip kênh mang giá trị thay cho lời nhắc chung.
+    assert run.analysis.suggestions == ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
+    assert run.analysis.proposed is None
+    assert (run.attempts, run.validation_errors) == (1, ())
+    assert client.ainvoke.await_count == 1
+    assert "planner_proposal_created" not in caplog.text
+    assert f"planner_proposal_dropped reason=invalid_candidate detail={reason}" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        pytest.param(ValueError("query_metric_invalid_metrics"), "query_metric_invalid_metrics", id="ma_loi"),
+        pytest.param(ValueError("Bad Input: Chi phí email"), "ValueError", id="message_tu_do"),
+        pytest.param(KeyError("metric"), "KeyError", id="co_dau_nhay"),  # str(KeyError) = "'metric'" → không khớp
+        pytest.param(ValueError(""), "ValueError", id="rong"),
+    ],
+)
+def test_safe_error_detail(exc, expected):
+    # Kiểm tra chỉ message đúng dạng mã lỗi (^[a-z_]+$) được log nguyên văn, còn lại → tên class.
+    from src.agents.planner import safe_error_detail
+
+    assert safe_error_detail(exc) == expected
+
+
+def test_invalid_candidate_log_hides_free_text_message(monkeypatch, caplog):
+    # Kiểm tra ValueError có message tự do (dấu cách, chữ hoa — có thể chứa input người dùng) → log tên class, không log message.
+    from src.agents import planner
+
+    def raise_free_text(*args, **kwargs):
+        raise ValueError("Bad Input: Chi phí quảng cáo email")
+
+    monkeypatch.setattr(planner, "_validate_analysis", raise_free_text)
+    caplog.set_level(logging.INFO, logger="ai20k.planner")
+
+    candidate = planner._channel_scope_candidate(_analysis(PROPOSAL_OUTPUT), PlannerTicket(question=PROPOSAL_QUESTION), None)
+
+    assert candidate is None
+    assert "planner_proposal_dropped reason=invalid_candidate detail=ValueError" in caplog.text
+    assert "Bad Input" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "verdict",
     [

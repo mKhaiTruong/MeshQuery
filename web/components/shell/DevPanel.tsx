@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Wrench, X } from "lucide-react";
+import { SlidersHorizontal, Wrench, X } from "lucide-react";
 import { forceNextScenario, getForcedScenario } from "@/lib/api";
 import { toast } from "@/lib/toast";
 
@@ -24,6 +24,28 @@ const SCENARIOS = [
   "number-check-failed",
 ];
 
+const OPEN_EVENT = "devpanel:open";
+/** Màn có nút "Demo" riêng ở góc trên phải (thay nút nổi hình cờ lê ở góc dưới). */
+const HAS_DEMO_BUTTON = (path: string) => path.startsWith("/ask");
+
+/**
+ * Nút viền "Demo" ở góc trên phải màn /ask (giao diện v0): mở DevPanel hiện có. Chỉ khi NEXT_PUBLIC_USE_MOCK=1, như DevPanel.
+ */
+export function DevPanelButton() {
+  if (process.env.NEXT_PUBLIC_USE_MOCK === "0") return null;
+  return (
+    <button
+      type="button"
+      aria-label="Mở Dev panel (demo)"
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      className="fixed top-4 right-4 z-20 flex h-9 items-center gap-2 rounded-lg border border-ink-line bg-surface px-3 text-xs font-medium text-ink-muted transition-colors hover:border-ink/20 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:top-6 lg:right-6"
+    >
+      <SlidersHorizontal className="size-3.5" aria-hidden />
+      <span className="hidden sm:inline">Demo</span>
+    </button>
+  );
+}
+
 /** Chỉ khi NEXT_PUBLIC_USE_MOCK=1. Ép kịch bản, giả lập 409, reset seed. */
 export function DevPanel() {
   const [open, setOpen] = useState(false);
@@ -36,13 +58,20 @@ export function DevPanel() {
   const qc = useQueryClient();
   const path = usePathname();
   const ticketId = path.match(/^\/(?:queue|tickets)\/([^/]+)/)?.[1];
+  const demoButton = HAS_DEMO_BUTTON(path);
+  // Nút "Demo" (DevPanelButton) mở panel qua sự kiện window.
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
   // Màn Gate có thanh hành động dính đáy (GateActionBar đặt --gate-bar-h) → nằm phía trên thanh, không che nút nào.
   const bottom = "bottom-[calc(var(--gate-bar-h,0px)+1rem)]";
   // Panel mở cao ~23rem (chừa 28rem): màn thấp thì hạ xuống để không tràn khỏi mép trên.
   const panelBottom = "bottom-[max(1rem,min(calc(var(--gate-bar-h,0px)+1rem),calc(100dvh-28rem)))]";
 
   if (!open)
-    return (
+    return demoButton ? null : (
       <button
         type="button"
         aria-label="Mở Dev panel"
@@ -54,7 +83,7 @@ export function DevPanel() {
     );
 
   return (
-    <div className={`fixed right-4 ${panelBottom} z-[80] w-80 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm shadow-xl`}>
+    <div className={`fixed ${demoButton ? "top-16 right-4 lg:top-[4.5rem] lg:right-6" : `right-4 ${panelBottom}`} z-[80] w-80 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm shadow-xl`}>
       <div className="mb-3 flex items-center justify-between">
         <div className="font-semibold">Dev panel (mock)</div>
         <button type="button" aria-label="Đóng" onClick={() => setOpen(false)} className="text-fg-muted hover:text-fg">

@@ -5,9 +5,11 @@ import { cn } from "@/lib/cn";
 import type { DomainId } from "@/lib/contract";
 import { DOMAIN_CLASS, TONE_CLASS, domainLabel, type Tone } from "@/lib/copy";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "brand" | "secondary" | "ghost" | "danger";
 const VARIANT: Record<Variant, string> = {
   primary: "bg-primary text-primary-fg hover:bg-primary/90",
+  // Nút chính nổi bật (màu nhấn cam); vòng focus cam nhạt ghi đè outline-brand-600 mặc định.
+  brand: "bg-brand-accent text-white hover:bg-brand-accent-hover focus-visible:outline-brand-accent/40",
   secondary: "bg-surface text-fg border border-border hover:bg-canvas",
   ghost: "text-fg-subtle hover:bg-divider",
   danger: "bg-surface text-danger border border-danger/30 hover:bg-danger-soft",
@@ -51,7 +53,7 @@ export function Tooltip({ content, children, side = "top" }: { content: ReactNod
       <span
         role="tooltip"
         className={cn(
-          "pointer-events-none absolute left-1/2 z-50 w-max max-w-72 -translate-x-1/2 rounded-md bg-fg px-2.5 py-1.5 text-xs leading-snug font-normal whitespace-normal text-white opacity-0 shadow-lg transition-opacity",
+          "pointer-events-none absolute left-1/2 z-50 w-max max-w-72 -translate-x-1/2 rounded-md bg-inverse px-2.5 py-1.5 text-xs leading-snug font-normal whitespace-normal text-inverse-fg opacity-0 shadow-lg transition-opacity",
           "group-hover/tt:opacity-100 group-focus-within/tt:opacity-100",
           side === "top" ? "bottom-full mb-2" : "top-full mt-2",
         )}
@@ -100,9 +102,10 @@ export function Chip({
   );
 }
 
+/** Chip domain: mọi domain cùng kiểu trung tính (nền report-chip, chữ report-title), chỉ chấm mang màu domain. */
 export function DomainChip({ domain }: { domain: DomainId }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", DOMAIN_CLASS[domain]?.chip)}>
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-report-chip px-2 py-0.5 text-xs font-medium text-report-title dark:text-[#DCE6F2]">
       <span className={cn("size-1.5 rounded-full", DOMAIN_CLASS[domain]?.dot)} aria-hidden />
       {domainLabel(domain)}
     </span>
@@ -314,7 +317,7 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fg/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="animate-overlay-in fixed inset-0 z-[90] flex items-center justify-center bg-black/25 p-4 backdrop-blur-[5px] dark:bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         role="dialog"

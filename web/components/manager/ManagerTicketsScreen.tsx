@@ -2,9 +2,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUp, Database, Flag, Info, Inbox, ListFilter, Loader2, RefreshCw, SendHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUp, CircleSlash, CornerDownLeft, Database, Flag, Inbox, ListFilter, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { useBottomBarHeight } from "@/hooks/useBottomBarHeight";
 import type { ApiError, Grain, Priority, TicketStatus, TicketView } from "@/lib/contract";
 import { QUESTION_MAX } from "@/lib/contract";
 import { useTickets } from "@/hooks/tickets";
@@ -13,25 +12,25 @@ import { ApiRequestError } from "@/lib/api-error";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst, sortMine } from "@/lib/ticket-selectors";
-import { TONE_CLASS, ticketBadge } from "@/lib/copy";
+import { ticketBadge } from "@/lib/copy";
+import { STATUS_COLORS } from "@/lib/status-colors";
 import { cn } from "@/lib/cn";
 import { flyTickets } from "@/lib/ticket-flight";
 import { Banner, Button, EmptyState, Skeleton, Tooltip } from "@/components/ui";
+import { DevPanelButton } from "@/components/shell/DevPanel";
 
-/** Khoảng tối đa giữa 2 lần Enter để tính là "Enter 2 lần" → gửi. */
-const DOUBLE_ENTER_MS = 500;
 /** Số lượt làm rõ tối đa mỗi ticket (backend `MAX_CLARIFICATIONS`): lượt sau → 409. */
 const MAX_CLARIFICATIONS = 3;
 const UC03 ="Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?";
 
 /**
- * Màn "Câu hỏi mới" (/ask): vừa khít chiều cao, không cuộn trang. Ô hỏi ở đáy (cách mép 16px), lời chào căn giữa phần
- * trống phía trên; màn thấp thì lời chào co lại / bị cắt (min-h-0) chứ ô hỏi luôn nằm trọn (shrink-0).
+ * Màn "Câu hỏi mới" (/ask), giao diện v0: nền giấy, lời chào + ô hỏi căn giữa theo chiều dọc trong cột 960px
+ * (lời chào thẳng mép trái ô hỏi),
+ * màn thấp thì cuộn. Nút "Demo" góc trên phải mở DevPanel.
  * `?q=` điền sẵn câu hỏi (gợi ý từ màn "Ticket của tôi" khi chưa có ticket).
  */
 export function ManagerAskScreen() {
   const [draft, setDraft] = useState("");
-  const formRef = useBottomBarHeight<HTMLDivElement>();
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) setDraft(q);
@@ -39,16 +38,15 @@ export function ManagerAskScreen() {
     document.getElementById("question")?.focus();
   }, []);
   return (
-    <div className="hero-bg flex min-h-0 flex-1 flex-col overflow-hidden px-6 pt-6">
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-8 [@media(max-height:680px)]:gap-5">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="my-auto shrink-0">
-            <Hero />
-          </div>
-        </div>
-        <div ref={formRef} className="shrink-0 pb-4">
+    <div className="ask-bg flex min-h-0 flex-1 flex-col overflow-y-auto px-4 text-ink sm:px-8">
+      <DevPanelButton />
+      <div className="mx-auto flex w-full max-w-[960px] flex-1 flex-col justify-center gap-10 py-10 sm:gap-12 sm:py-16">
+        <section aria-label="Lời chào">
+          <Hero />
+        </section>
+        <section aria-label="Đặt câu hỏi" className="animate-rise flex flex-col gap-3">
           <TicketForm question={draft} setQuestion={setDraft} />
-        </div>
+        </section>
       </div>
     </div>
   );
@@ -59,7 +57,7 @@ export function ManagerTicketsScreen() {
   const router = useRouter();
   return (
     <div className="hero-bg scrollbar-none flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-6 pt-10 pb-10">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pt-10 pb-10 sm:px-6 lg:px-8">
         <MyTicketList onSuggest={(q) => router.push(`/ask?q=${encodeURIComponent(q)}`)} />
       </div>
     </div>
@@ -75,18 +73,17 @@ function Hero() {
   const [hello, setHello] = useState("Xin chào");
   useEffect(() => setHello(greeting(new Date().getHours())), []);
   return (
-    <div className="flex flex-col items-center text-center">
-      <span className="inline-flex size-16 items-center justify-center rounded-2xl [@media(max-height:760px)]:hidden border border-brand-400/40 bg-gradient-to-br from-brand-50 to-brand-400/35 text-brand-600 shadow-[0_8px_24px_rgb(42_157_143/0.18)]">
-        <Sparkles className="size-7" aria-hidden />
-      </span>
-      <p className="mt-6 text-xs font-semibold tracking-[0.15em] text-brand-700 uppercase">Trợ lý dữ liệu doanh nghiệp</p>
-      <h1 className="mt-3 text-4xl leading-tight font-bold tracking-tight text-fg sm:text-5xl">
-        {hello}, {user?.label ?? "bạn"}.
-        <span className="block text-fg-muted">Bạn muốn tìm hiểu điều gì?</span>
-      </h1>
-      <p className="mt-5 max-w-xl text-[15px] leading-7 text-fg-subtle [@media(max-height:680px)]:hidden">
-        Đặt câu hỏi bằng ngôn ngữ tự nhiên. Đội Analyst duyệt kế hoạch truy vấn và kết quả trước khi câu trả lời tới bạn.
+    <div className="flex flex-col gap-4">
+      <p className="flex items-center gap-3 text-[11px] font-medium tracking-[0.2em] text-ink-muted uppercase">
+        <span className="h-px w-6 bg-ink/30" aria-hidden />
+        Trợ lý dữ liệu doanh nghiệp
       </p>
+      <h1 className="text-[2rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[2.75rem] xl:text-5xl">
+        <span className="block">
+          {hello}, {user?.label ?? "bạn"}.
+        </span>
+        <span className="block text-ink-muted/70">Bạn muốn tìm hiểu điều gì?</span>
+      </h1>
     </div>
   );
 }
@@ -109,8 +106,6 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
     if (asked.current && !asking) document.getElementById("question")?.focus(); // ô nhập hiện lại
     asked.current = !!asking;
   }, [asking]);
-  // Enter 2 lần liên tiếp để gửi (issue UI): lần Enter trước + vị trí con trỏ ngay sau dấu xuống dòng nó thêm.
-  const lastEnter = useRef<{ at: number; caret: number } | null>(null);
 
   const locked = create.isPending || !!asking;
   const re = grain === "month" ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/;
@@ -140,7 +135,6 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
     });
   };
 
-  // `text`: Enter 2 lần gửi câu đã bỏ dòng trống vừa thêm (state `question` chưa kịp cập nhật).
   const submit = (text: string = question) => {
     setFormError(null);
     create.mutate(
@@ -158,23 +152,22 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
     );
   };
 
-  const pill = "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-canvas px-2.5 text-[13px] text-fg-subtle";
-  // Ô chọn / ô nhập nằm trong <label> dạng pill: vòng focus vẽ lên cả pill (control bên trong để outline-none).
-  const pillFocus = "focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/30";
-  const btnFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+  // Nút / ô dạng pill viền (v0 composer-controls). Ô chọn / ô nhập nằm trong <label>: vòng focus vẽ lên cả pill.
+  // Nhạt: chữ + icon xám (icon theo currentColor), viền nhạt; rê chuột / focus → đậm lên màu chữ chính.
+  const pill =
+    "relative inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px] font-normal transition-[background-color,border-color,color] duration-150 disabled:pointer-events-none disabled:opacity-50 has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50";
+  // Màu chữ / viền / nền tách riêng theo trạng thái: `cn` chỉ nối chuỗi (không gộp class trùng như tailwind-merge),
+  // trộn 2 class cùng thuộc tính thì bên thắng tùy thứ tự CSS → "Ưu tiên cao" đang bật / ô Kỳ lỗi có thể mất màu.
+  const quiet = "border-ink-line/70 bg-surface text-ink-muted hover:border-ink/20 hover:bg-ink-soft/60 hover:text-ink focus-within:text-ink focus-within:ring-accent/40 focus-visible:text-ink";
+  const pillFocus = "focus-within:ring-2"; // màu vòng nằm ở quiet / nhánh lỗi
+  const btnFocus = "outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+  const high = priority === "high";
+  const nearLimit = question.length > QUESTION_MAX * 0.95;
 
   return (
-    <div>
-      {asking && (
-        <div className="animate-question-up mb-3 rounded-[var(--radius-lg)] border border-border bg-surface px-5 py-3 shadow-[var(--shadow-card)]">
-          <p className="line-clamp-3 text-[15px] leading-6 break-words text-fg" title={question}>
-            <span className="sr-only">Câu hỏi vừa gửi: </span>
-            {question}
-          </p>
-        </div>
-      )}
-      {/* Vòng focus của khung chỉ bật khi ô câu hỏi được focus (không bật khi focus pill / nút bên dưới). */}
-      <div className="rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)] has-[textarea:focus]:border-brand-600 has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-brand-600/30">
+    <>
+      {/* Khung ô hỏi: bảng làm rõ / hết lượt / không hỗ trợ nằm ở đầu khung, câu vừa gửi hiện mờ bên dưới (thay ô gõ). */}
+      <div className="flex flex-col rounded-2xl border border-ink-line bg-surface shadow-[0_1px_2px_rgb(24_24_27/0.04),0_8px_24px_-12px_rgb(24_24_27/0.10)] transition-[border-color,box-shadow] duration-300 ease-out-soft focus-within:border-ink/25 focus-within:shadow-[0_0_0_4px_rgb(24_24_27/0.14),0_12px_32px_-12px_rgb(24_24_27/0.16)] hover:border-ink/15">
         {asking?.ticket.status === "unsupported" ? (
           <UnsupportedNotice error={asking.error} onClose={() => setAsking(null)} />
         ) : asking && limit ? (
@@ -194,6 +187,12 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
               reset();
             }}
           />
+        ) : null}
+        {asking ? (
+          <p className="animate-question-up line-clamp-3 px-5 pt-4 pb-1 text-[15px] leading-relaxed break-words text-ink-muted sm:text-base" title={question}>
+            <span className="sr-only">Câu hỏi vừa gửi: </span>
+            {question}
+          </p>
         ) : (
           <>
             <label htmlFor="question" className="sr-only">
@@ -202,110 +201,108 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
             <textarea
               id="question"
               value={question}
-              rows={3}
+              rows={2}
               maxLength={QUESTION_MAX}
               disabled={create.isPending}
               placeholder={`Ví dụ: ${UC03}`}
+              aria-describedby="composer-hint"
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => {
-                // Đang gõ dấu tiếng Việt (IME) → Enter thuộc bộ gõ, không tính.
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                if (e.key !== "Enter" || e.shiftKey || e.altKey || e.repeat) {
-                  lastEnter.current = null; // phím khác / giữ phím → không còn là "Enter 2 lần liên tiếp"
-                  return;
-                }
-                if (e.ctrlKey || e.metaKey) {
-                  lastEnter.current = null;
-                  if (canSend) submit();
-                  return;
-                }
-                const el = e.currentTarget;
-                const prev = lastEnter.current;
-                const now = Date.now();
-                // Lần 2 trong 500ms, con trỏ vẫn ngay sau dấu xuống dòng của lần 1 → bỏ dòng đó rồi gửi.
-                if (prev && now - prev.at <= DOUBLE_ENTER_MS && el.selectionStart === prev.caret && el.value[prev.caret - 1] === "\n") {
-                  const text = el.value.slice(0, prev.caret - 1) + el.value.slice(prev.caret);
-                  if (text.trim() && !periodErr && !create.isPending) {
-                    e.preventDefault();
-                    lastEnter.current = null;
-                    setQuestion(text);
-                    submit(text);
-                    return;
-                  }
-                }
-                // Enter 1 lần: để trình duyệt xuống dòng như thường; nhớ vị trí con trỏ sau dấu xuống dòng.
-                lastEnter.current = { at: now, caret: el.selectionStart + 1 };
+                // Enter gửi · Shift+Enter xuống dòng · Ctrl/Cmd+Enter cũng gửi. Đang gõ dấu tiếng Việt (IME) → Enter thuộc bộ gõ.
+                if (e.key !== "Enter" || e.shiftKey || e.altKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                e.preventDefault();
+                if (!e.repeat && canSend) submit(); // giữ phím Enter → chỉ gửi 1 lần
               }}
-              className="animate-fade-in block w-full resize-none rounded-t-[var(--radius-lg)] bg-transparent px-5 pt-4 pb-2 text-[15px] leading-6 text-fg outline-none placeholder:text-fg-muted disabled:opacity-60"
+              className="animate-fade-in block max-h-64 min-h-24 w-full resize-none rounded-t-2xl bg-transparent px-5 pt-5 text-[15px] leading-relaxed font-medium text-ink outline-none [field-sizing:content] placeholder:font-normal placeholder:text-ink-muted/70 disabled:text-ink-muted sm:text-base"
             />
           </>
         )}
-        <div className={cn("flex flex-wrap items-center gap-2 px-4 pb-4", asking && "opacity-60")}>
-          <label className={`${pill} ${pillFocus}`}>
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2 pb-3 sm:gap-2 sm:px-4 sm:pb-4">
+          <label className={cn(pill, quiet, pillFocus, "pr-8")}>
             <Database className="size-3.5" aria-hidden />
-            <span className="sr-only">Theo</span>
-            <select value={grain} disabled={locked} onChange={(e) => setGrain(e.target.value as Grain)} className="bg-transparent outline-none">
+            <span className="sr-only">Độ chi tiết</span>
+            <select value={grain} disabled={locked} onChange={(e) => setGrain(e.target.value as Grain)} className="cursor-pointer appearance-none bg-transparent font-sans text-[13px] outline-none">
               <option value="month">Theo tháng</option>
               <option value="week">Theo tuần</option>
             </select>
+            <ChevronDown className="pointer-events-none absolute right-3 size-3.5" aria-hidden />
           </label>
-          <label className={`${pill} ${pillFocus} ${periodErr ? "border-danger focus-within:border-danger focus-within:ring-danger/30" : ""}`}>
+          <label className={cn(pill, pillFocus, periodErr ? "border-ink-danger bg-surface text-ink-muted focus-within:ring-ink-danger/30" : quiet)}>
             <CalendarDays className="size-3.5" aria-hidden />
-            <span className="sr-only">Kỳ (tùy chọn)</span>
+            <span>Kỳ</span>
+            <span className="sr-only">(tùy chọn)</span>
             <input
               value={period}
               disabled={locked}
               onChange={(e) => setPeriod(e.target.value.trim())}
-              placeholder={grain === "month" ? "Kỳ: 2026-10" : "Kỳ: 2026-W43"}
+              placeholder={grain === "month" ? "2026-10" : "2026-W43"}
               aria-invalid={!!periodErr}
               aria-describedby={periodErr ? "period-error" : undefined}
-              className="w-24 bg-transparent outline-none placeholder:text-fg-muted"
+              className="w-16 bg-transparent font-sans text-[13px] outline-none placeholder:text-current"
             />
           </label>
           <button
             type="button"
-            aria-pressed={priority === "high"}
+            aria-pressed={high}
             disabled={locked}
-            onClick={() => setPriority(priority === "high" ? "normal" : "high")}
-            className={`${pill} ${btnFocus} ${priority === "high" ? "border-danger/40 bg-danger-soft text-danger" : "hover:bg-divider"}`}
+            onClick={() => setPriority(high ? "normal" : "high")}
+            className={cn(pill, btnFocus, high ? "border-accent/30 bg-accent-soft text-accent hover:border-accent/40 hover:bg-accent-soft" : quiet)}
           >
-            <Flag className="size-3.5" aria-hidden />
+            <Flag className={cn("size-3.5 transition-colors", high && "fill-accent")} aria-hidden />
             Ưu tiên cao
           </button>
-          <div className="flex-1" />
-          <span className="text-xs text-fg-muted tabular-nums">
-            {question.length} / {QUESTION_MAX}
-          </span>
-          <button
-            type="button"
-            aria-label="Gửi ticket"
-            title="Gửi ticket (Enter 2 lần hoặc Ctrl+Enter)"
-            onClick={() => submit()}
-            disabled={!canSend}
-            className={`inline-flex size-10 items-center justify-center rounded-[var(--radius-md)] bg-primary text-primary-fg hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 ${btnFocus}`}
-          >
-            {create.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SendHorizontal className="size-4" aria-hidden />}
-          </button>
+          <div className="ml-auto flex items-center gap-3">
+            {create.isPending ? (
+              <span role="status" className="text-[13px] font-medium text-accent">
+                Đang lập kế hoạch…
+              </span>
+            ) : (
+              <span className={cn("font-mono text-xs tabular-nums", nearLimit ? "font-semibold text-ink-danger" : "text-ink-muted")} aria-live={nearLimit ? "polite" : "off"}>
+                {question.length.toLocaleString("vi-VN")} / {QUESTION_MAX.toLocaleString("vi-VN")}
+              </span>
+            )}
+            <button
+              type="button"
+              aria-label={create.isPending ? "Đang gửi ticket" : "Gửi ticket"}
+              aria-busy={create.isPending}
+              title="Gửi ticket (Enter)"
+              onClick={() => submit()}
+              disabled={!canSend}
+              className={cn(
+                "flex size-10 items-center justify-center rounded-xl transition-[background-color,transform,color] duration-200 ease-out-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent/40",
+                canSend
+                  ? "bg-brand-accent text-white hover:-translate-y-0.5 hover:bg-brand-accent-hover active:translate-y-0 active:scale-95"
+                  : create.isPending
+                    ? "bg-brand-accent/85 text-white"
+                    : "cursor-not-allowed bg-ink-soft text-ink-muted/50",
+              )}
+            >
+              {create.isPending ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <ArrowUp className="size-[18px]" strokeWidth={2.25} aria-hidden />}
+            </button>
+          </div>
         </div>
       </div>
+      {/* Lề trái 21px = viền 1px + lề 20px của ô gõ → thẳng chữ trong ô hỏi; mép phải thẳng mép ô. */}
       {periodErr && (
-        <p id="period-error" className="mt-2 text-xs text-danger">
+        <p id="period-error" className="pl-[21px] text-xs text-ink-danger">
           {periodErr}
         </p>
       )}
       {formError && (
-        <div className="mt-3">
-          <Banner tone="danger" title={formError.code === "rate_limited" ? "Đã hết lượt gọi AI hôm nay" : "Câu hỏi chưa hợp lệ"}>
-            <p>{formError.message}</p>
-            <p className="text-xs text-fg-subtle">Ticket chưa được tạo. Câu hỏi bạn đã gõ vẫn được giữ nguyên.</p>
-          </Banner>
-        </div>
+        <Banner tone="danger" title={formError.code === "rate_limited" ? "Đã hết lượt gọi AI hôm nay" : "Câu hỏi chưa hợp lệ"}>
+          <p>{formError.message}</p>
+          <p className="text-xs text-fg-subtle">Ticket chưa được tạo. Câu hỏi bạn đã gõ vẫn được giữ nguyên.</p>
+        </Banner>
       )}
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-fg-muted">
-        <Info className="size-3.5" aria-hidden />
-        {asking?.ticket.status === "unsupported" ? "Esc để sửa lại câu hỏi" : asking && limit ? "Enter hoặc Esc để tạo ticket mới" : asking ? "Phím số hoặc ↑ ↓ + Enter để chọn · Esc để sửa lại câu hỏi" : create.isPending ? "Đang lập kế hoạch truy vấn…" : "Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn."}
-      </p>
-    </div>
+      <div id="composer-hint" className="flex flex-col gap-1 pr-0 pl-[21px] text-[13px] leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn.
+        </p>
+        {/* Chỉ cho trình đọc màn hình (ô hỏi trỏ tới khối này qua aria-describedby). */}
+        <p className="sr-only">Nhấn Enter để gửi, Shift+Enter để xuống dòng.</p>
+      </div>
+    </>
   );
 }
 
@@ -359,8 +356,12 @@ function formatRowTime(iso: string) {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())} · ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`;
 }
 
+/** Nút / ô phụ của thanh lọc (lọc, sắp xếp, làm mới, chọn ngày): nền surface, viền report-line, bo 10px. */
 const fieldCls =
-  "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-canvas px-2.5 text-[13px] text-fg-subtle focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/30";
+  "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-report-line bg-surface px-2.5 text-[13px] text-fg-subtle transition-colors hover:bg-report-hover focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/30";
+/** Khối chung như ReportBox / bảng ROAS: bo 12px, viền report-line, nền report-card, bóng nhẹ. */
+const BOX =
+  "rounded-xl border border-report-line bg-report-card shadow-[0_1px_2px_rgb(24_24_27/0.04),0_4px_12px_rgb(24_24_27/0.05)] dark:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)]";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
 function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
@@ -404,7 +405,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
       </header>
 
       {/* Thanh lọc */}
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-surface p-3 shadow-[var(--shadow-card)]">
+      <div className={cn("mb-4 flex flex-wrap items-center gap-2 p-3", BOX)}>
         <FilterDropdown<TimeRange>
           label="Thời gian tạo"
           icon={<CalendarDays className="size-3.5" aria-hidden />}
@@ -437,14 +438,21 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
           renderOption={(o) => (o.value === "all" ? o.text : <StatusPill status={o.value} />)}
         />
         <div className="flex-1" />
-        <button type="button" onClick={toggleSort} className={cn(fieldCls, "hover:bg-divider", focusRing)}>
+        <button type="button" onClick={toggleSort} className={cn(fieldCls, focusRing)}>
           <SortIcon className="size-3.5" aria-hidden />
           {newestFirst ? "Mới nhất trước" : "Cũ nhất trước"}
         </button>
         <Tooltip content="Danh sách tự làm mới mỗi 10 giây">
-          <Button size="sm" variant="ghost" aria-label="Làm mới" onClick={() => q.refetch()} loading={q.isFetching && !q.isLoading}>
-            <RefreshCw className="size-3.5" aria-hidden />
-          </Button>
+          <button
+            type="button"
+            aria-label="Làm mới"
+            aria-busy={(q.isFetching && !q.isLoading) || undefined}
+            disabled={q.isFetching && !q.isLoading}
+            onClick={() => q.refetch()}
+            className={cn(fieldCls, "w-9 justify-center px-0 disabled:opacity-60", focusRing)}
+          >
+            {q.isFetching && !q.isLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <RefreshCw className="size-3.5" aria-hidden />}
+          </button>
         </Tooltip>
       </div>
 
@@ -452,7 +460,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
       {q.isError ? (
         <Banner tone="danger" title="Không tải được danh sách" action={<Button size="sm" onClick={() => q.refetch()}>Thử lại</Button>} />
       ) : (
-        <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)]">
+        <div className={cn("overflow-hidden", BOX)}>
           {q.isLoading ? (
             <div className="space-y-2 p-4">
               {[0, 1, 2, 3].map((i) => (
@@ -477,7 +485,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
             // Bảng hẹp → cuộn ngang trong thẻ, không vỡ bố cục trang.
             <div className="scrollbar-subtle overflow-x-auto">
               <table className="w-full min-w-[940px] table-fixed text-sm">
-                <thead className="border-b border-slate-300 bg-canvas text-left text-xs text-fg-subtle">
+                <thead className="border-b border-report-divider bg-report-sub text-left text-xs text-report-muted dark:text-report-label">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 font-medium">
                       Câu hỏi / Ticket
@@ -485,7 +493,8 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
                     <th scope="col" className="w-36 px-3 py-2.5 font-medium">
                       Trạng thái
                     </th>
-                    <th scope="col" className="w-52 px-3 py-2.5 font-medium">
+                    {/* Ghi chú giãn theo bề rộng bảng (cùng cột Câu hỏi chiếm phần còn lại). */}
+                    <th scope="col" className="w-[24%] px-3 py-2.5 font-medium">
                       Ghi chú
                     </th>
                     <th scope="col" className="w-32 px-3 py-2.5 font-medium">
@@ -506,7 +515,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-300">
+                <tbody className="divide-y divide-report-divider">
                   {items.map((v) => (
                     <MyTicketRow key={v.ticket.ticket_id} view={v} />
                   ))}
@@ -532,7 +541,7 @@ function MyTicketRow({ view }: { view: TicketView }) {
       id={`ticket-${t.ticket_id}`}
       // Cả hàng bấm được; bỏ qua khi bấm vào link / nút bên trong (link câu hỏi, chip chọn kỳ).
       onClick={href ? (e) => !(e.target as HTMLElement).closest("a,button") && router.push(href) : undefined}
-      className={cn("animate-fade-in transition-colors hover:bg-canvas", href && "cursor-pointer")}
+      className={cn("h-14 transition-colors hover:bg-report-hover", href && "cursor-pointer")}
     >
       <td className="px-4 py-3">
         {href ? (
@@ -552,7 +561,7 @@ function MyTicketRow({ view }: { view: TicketView }) {
       <td className={cn("px-3 py-3 text-[13px] break-words", analyst ? "text-fg" : "text-fg-muted")}>{analyst ?? "Chưa có"}</td>
       <td className="px-3 py-3">
         {t.priority === "high" ? (
-          <span className="inline-flex items-center gap-1 align-middle text-xs font-medium whitespace-nowrap text-danger">
+          <span className="inline-flex items-center gap-1 align-middle text-xs font-medium whitespace-nowrap text-[#D70015] dark:text-[#FCA5A5]">
             <ChevronsUp className="size-3.5" aria-hidden />
             Cao
           </span>
@@ -578,11 +587,13 @@ function Dash({ label }: { label: string }) {
   );
 }
 
-/** Badge trạng thái (nền nhạt + chữ màu) — dùng chung cho bảng và dropdown lọc. */
+/** Chip trạng thái (chấm màu nhóm như sidebar + nền nhạt + chữ tông đậm) — dùng chung cho bảng và dropdown lọc. Màu: lib/status-colors.ts. */
 function StatusPill({ status }: { status: TicketStatus }) {
   const b = ticketBadge(status, "manager");
+  const c = STATUS_COLORS[b.tone];
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 align-middle text-xs font-medium whitespace-nowrap", TONE_CLASS[b.tone])}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 align-middle text-xs font-medium whitespace-nowrap", c.pill)}>
+      <span className={cn("size-1.5 shrink-0 rounded-full", c.dot)} aria-hidden />
       {b.label}
     </span>
   );
@@ -679,7 +690,7 @@ function FilterDropdown<T extends string>({
             openList();
           }
         }}
-        className={cn(fieldCls, "hover:bg-divider")}
+        className={fieldCls}
       >
         {icon}
         <span className="sr-only">{label}: </span>
@@ -730,24 +741,47 @@ function rowNote({ ticket: t }: TicketView) {
   return null;
 }
 
-/** Hàng đầu của bảng nằm trong khung ô hỏi: tiêu đề + nút đóng. */
-function PanelHead({ id, title, busy, onClose }: { id: string; title: string; busy?: boolean; onClose(): void }) {
+/** Khung bảng làm rõ / hết lượt / không hỗ trợ: đầu khung ô hỏi, nền xám xanh nhạt, kẻ dưới (v0). */
+const PANEL = "animate-fade-in flex flex-col gap-4 rounded-t-2xl border-b border-ink-line bg-ink-soft/40 p-4 outline-none sm:p-5";
+/** Nhãn nhỏ in hoa của bảng ("CẦN LÀM RÕ"…). */
+const PANEL_EYEBROW = "flex items-center gap-2 text-[11px] font-medium tracking-[0.14em] uppercase";
+
+/** Ô phím (số thứ tự lựa chọn, Enter, Esc…). */
+function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-start gap-3 px-3 pt-1 pb-2">
-      <p id={id} className="min-w-0 flex-1 text-[15px] leading-6 font-semibold break-words text-fg">
-        {title}
-      </p>
-      <button
-        type="button"
-        aria-label="Đóng, sửa lại câu hỏi"
-        title="Đóng (Esc)"
-        aria-disabled={busy}
-        onClick={onClose}
-        className={cn("-mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-fg-muted hover:bg-divider hover:text-fg", focusRing)}
-      >
-        <X className="size-4" aria-hidden />
-      </button>
-    </div>
+    <kbd className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-ink-line bg-surface px-1 font-mono text-[10px] font-medium text-ink-muted", className)}>
+      {children}
+    </kbd>
+  );
+}
+
+/** Nút đóng bảng (về lại ô gõ). */
+function PanelClose({ busy, onClose, label = "Đóng, sửa lại câu hỏi" }: { busy?: boolean; onClose(): void; label?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title="Đóng (Esc)"
+      aria-disabled={busy}
+      onClick={onClose}
+      className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      <X className="size-4" aria-hidden />
+    </button>
+  );
+}
+
+/** Vạch đếm lượt làm rõ: "▬▬▭ Vòng 2/3". */
+function RoundMeter({ round }: { round: number }) {
+  return (
+    <span className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-ink-muted">
+      <span className="flex gap-1" aria-hidden>
+        {Array.from({ length: MAX_CLARIFICATIONS }, (_, i) => (
+          <span key={i} className={cn("h-1 w-4 rounded-full", i < round ? "bg-accent" : "bg-ink-line")} />
+        ))}
+      </span>
+      Vòng {round}/{MAX_CLARIFICATIONS}
+    </span>
   );
 }
 
@@ -755,31 +789,49 @@ function PanelHead({ id, title, busy, onClose }: { id: string; title: string; bu
 function ClarifyLimit({ message, clarifications, onStartOver }: { message: string; clarifications: string[]; onStartOver(): void }) {
   const id = useId();
   return (
-    <section
-      role="alert"
-      aria-labelledby={id}
-      onKeyDown={(e) => e.key === "Escape" && onStartOver()}
-      className="animate-fade-in px-2 py-3 outline-none"
-    >
-      <PanelHead id={id} title={message} onClose={onStartOver} />
-      <div className="space-y-3 px-3 pb-1 text-sm leading-6 text-fg-subtle">
-        {clarifications.length > 0 && (
-          <div>
-            <p>Bạn đã trả lời:</p>
-            <ol className="max-h-[30vh] list-decimal overflow-y-auto pl-5 break-words text-fg">
-              {clarifications.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button autoFocus variant="primary" size="sm" onClick={onStartOver}>
-            Tạo ticket mới
-          </Button>
-          <span className="text-xs">Câu hỏi gốc và các câu đã trả lời sẽ được điền sẵn để bạn sửa rồi gửi.</span>
+    <section role="alert" aria-labelledby={id} onKeyDown={(e) => e.key === "Escape" && onStartOver()} className={PANEL}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={cn(PANEL_EYEBROW, "text-accent")}>
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+            Hết lượt làm rõ
+          </span>
+          <p id={id} className="text-base font-semibold tracking-tight break-words text-ink">
+            {message}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-start gap-3">
+          <RoundMeter round={MAX_CLARIFICATIONS} />
+          <PanelClose onClose={onStartOver} label="Đóng, tạo ticket mới" />
         </div>
       </div>
+      {clarifications.length > 0 && (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className={cn(PANEL_EYEBROW, "text-ink-muted")}>Bạn đã trả lời</span>
+          <ol className="flex max-h-[30vh] flex-col gap-1 overflow-y-auto">
+            {clarifications.map((c, i) => (
+              <li key={i} className="flex items-start gap-3 rounded-lg border border-ink-line bg-surface px-3 py-2">
+                <Kbd className="mt-px">{i + 1}</Kbd>
+                <span className="min-w-0 break-words text-ink">{c}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button
+          type="button"
+          autoFocus
+          onClick={onStartOver}
+          className="inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Tạo ticket mới
+        </button>
+        <span className="text-xs text-ink-muted">Câu hỏi gốc và các câu đã trả lời sẽ được điền sẵn để bạn sửa rồi gửi.</span>
+      </div>
+      <p className="hidden items-center gap-1.5 text-xs text-ink-muted sm:flex">
+        <Kbd>Enter</Kbd> hoặc <Kbd>Esc</Kbd> để tạo ticket mới
+      </p>
     </section>
   );
 }
@@ -796,19 +848,37 @@ function UnsupportedNotice({ error, onClose }: { error?: ApiError | null; onClos
       aria-labelledby={id}
       aria-describedby={`${id}-why`}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      className="animate-fade-in px-2 py-3 outline-none"
+      className={PANEL}
     >
-      <PanelHead id={id} title="Chưa trả lời được câu hỏi này" onClose={onClose} />
-      <div id={`${id}-why`} className="max-h-[45vh] space-y-2 overflow-y-auto px-3 pb-2 text-sm leading-6 break-words text-fg-subtle">
-        <p>{error?.message ?? "Câu hỏi nằm ngoài phạm vi hệ thống hỗ trợ."}</p>
-        {!!error?.suggestions?.length && (
-          <ul className="list-disc space-y-0.5 pl-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-ink-danger/15 bg-surface text-ink-danger">
+          <CircleSlash className="size-4" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p id={id} className="text-base font-semibold tracking-tight text-ink">
+            Chưa trả lời được câu hỏi này
+          </p>
+          <p id={`${id}-why`} className="max-h-[30vh] overflow-y-auto text-sm leading-relaxed text-pretty break-words text-ink-muted">
+            {error?.message ?? "Câu hỏi nằm ngoài phạm vi hệ thống hỗ trợ."}
+          </p>
+          <p className="hidden items-center gap-1.5 text-xs text-ink-muted sm:flex">
+            <Kbd>Esc</Kbd> để sửa lại câu hỏi
+          </p>
+        </div>
+        <PanelClose onClose={onClose} />
+      </div>
+      {!!error?.suggestions?.length && (
+        <div className="flex flex-col gap-2 sm:pl-11">
+          <span className={cn(PANEL_EYEBROW, "text-ink-muted")}>Thử hỏi</span>
+          <ul className="flex max-h-[25vh] flex-col gap-1 overflow-y-auto">
             {error.suggestions.map((s) => (
-              <li key={s}>{s}</li>
+              <li key={s} className="rounded-lg border border-ink-line bg-surface px-3.5 py-2.5 text-sm break-words text-ink">
+                {s}
+              </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -910,41 +980,45 @@ function ClarifyChoices({
     }
   };
 
+  // Dòng lựa chọn (v0): đang focus → nền trắng, viền đều 1px accent/40 cả 4 cạnh + bóng ngoài rất nhẹ (không dùng ring:
+  // ring vẽ ngoài khung nên bị vùng cuộn của danh sách cắt mép trên / trái → trông lệch, dày ở mép dưới / phải).
   const row = cn(
-    "group flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-left text-sm text-fg transition-colors hover:bg-brand-50 focus-within:bg-brand-50",
+    "group flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-left text-sm text-ink transition-[background-color,border-color,box-shadow] duration-150 hover:bg-surface/70",
     busy && "cursor-default",
   );
-  const badge = (i: number) => (
-    <span
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-divider text-xs font-semibold text-fg-subtle group-focus-within:bg-brand-700 group-focus-within:text-white group-hover:bg-brand-700 group-hover:text-white group-focus:bg-brand-700 group-focus:text-white"
-      aria-hidden
-    >
-      {busy && picked === i ? <Loader2 className="size-3.5 animate-spin" /> : i + 1}
-    </span>
-  );
+  const active =
+    "outline-none focus:border-accent/40 focus:bg-surface focus:shadow-[0_1px_2px_rgb(24_24_27/0.05)] focus-within:border-accent/40 focus-within:bg-surface focus-within:shadow-[0_1px_2px_rgb(24_24_27/0.05)]";
+  const badge = (i: number) => <Kbd>{busy && picked === i ? <Loader2 className="size-3 animate-spin" /> : i + 1}</Kbd>;
+  const total = choices.length + 1;
 
   return (
-    <section
-      ref={root}
-      tabIndex={-1}
-      aria-labelledby={`${id}-q`}
-      aria-busy={busy}
-      onKeyDown={onKeyDown}
-      className="animate-fade-in px-2 py-3 outline-none"
-    >
-      <PanelHead id={`${id}-q`} title={message} busy={busy} onClose={close} />
-      <ol className="max-h-[45vh] space-y-0.5 overflow-y-auto">
+    <section ref={root} tabIndex={-1} aria-labelledby={`${id}-q`} aria-describedby={`${id}-keys`} aria-busy={busy} onKeyDown={onKeyDown} className={PANEL}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={cn(PANEL_EYEBROW, "text-accent")}>
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+            Cần làm rõ
+          </span>
+          <p id={`${id}-q`} className="text-base font-semibold tracking-tight break-words text-ink">
+            {message}
+          </p>
+        </div>
+        <PanelClose busy={busy} onClose={close} />
+      </div>
+      {/* -m-1 p-1: chừa chỗ cho bóng ngoài của dòng đang focus, không bị vùng cuộn cắt. */}
+      <ol className="-m-1 flex max-h-[45vh] flex-col gap-1 overflow-y-auto p-1">
         {choices.map((c, i) => (
           <li key={c}>
-            <button type="button" data-row aria-disabled={busy} onClick={() => send(i)} className={cn(row, "focus:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600")}>
+            <button type="button" data-row aria-disabled={busy} onClick={() => send(i)} className={cn(row, active)}>
               {badge(i)}
-              <span className="min-w-0 break-words">{c}</span>
+              <span className="min-w-0 flex-1 font-medium break-words">{c}</span>
+              <CornerDownLeft className="size-3.5 shrink-0 text-ink-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus:opacity-100" aria-hidden />
             </button>
           </li>
         ))}
         {/* Trả lời bằng chữ tự do ngoài các gợi ý */}
         <li>
-          <label className={cn(row, "cursor-text focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-brand-600")}>
+          <label className={cn(row, active, "cursor-text py-1.5")}>
             {badge(choices.length)}
             <input
               ref={inputRef}
@@ -960,21 +1034,26 @@ function ClarifyChoices({
                 setText(e.target.value);
                 setInputError(null);
               }}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-fg-subtle"
+              className="h-8 min-w-0 flex-1 bg-transparent font-medium outline-none placeholder:font-normal placeholder:text-ink-muted"
             />
             {text.trim() && (
-              <button type="button" aria-label="Gửi câu trả lời" title="Gửi (Enter)" aria-disabled={busy} onClick={() => send(choices.length)} className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-brand-700 hover:text-fg", focusRing)}>
-                <SendHorizontal className="size-4" aria-hidden />
+              <button type="button" aria-label="Gửi câu trả lời" title="Gửi (Enter)" aria-disabled={busy} onClick={() => send(choices.length)} className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-md text-accent hover:bg-accent-soft", focusRing)}>
+                <CornerDownLeft className="size-3.5" aria-hidden />
               </button>
             )}
           </label>
           {inputError && (
-            <p id={`${id}-err`} role="alert" className="px-3 pt-1 text-xs text-danger">
+            <p id={`${id}-err`} role="alert" className="px-3 pt-1 text-xs text-ink-danger">
               {inputError}
             </p>
           )}
         </li>
       </ol>
+      {/* Phím tắt vẫn chạy, chỉ đọc cho trình đọc màn hình (không hiện). */}
+      <p id={`${id}-keys`} className="sr-only">
+        Phím 1 đến {Math.min(total, 9)} để chọn nhanh, mũi tên lên xuống rồi Enter để xác nhận, Esc để sửa lại câu hỏi.
+      </p>
     </section>
   );
 }
+

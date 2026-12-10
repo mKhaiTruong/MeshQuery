@@ -2,12 +2,15 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Circle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { LIFT } from "@/components/report/Dashboard";
 import { SplitHandle, useGateLayout } from "./SplitHandle";
 
 /* Khung bảng dùng chung cho Gate 1, Gate 2 và ticket lỗi: 2 cột, mỗi cột nhiều bảng riêng, kéo giãn được các khe. */
 
 /** Mỗi bảng là một khối riêng. */
-export const BOX = "gate-box overflow-hidden rounded-[8px] border border-slate-400 bg-surface";
+export const BOX = "gate-box overflow-hidden rounded-[8px] border border-zinc-400 bg-surface dark:border-white/15";
+/** Khối kiểu màn kết quả Manager (ReportBox): thẻ trắng bo 12px, viền + bóng LIFT. Gate 1 dùng. */
+export const REPORT_BOX = cn("gate-box overflow-hidden bg-report-card", LIFT);
 
 /**
  * Bảng khi cột đủ cao (`tall`): mọi bảng nằm trọn trong cột, cuộn bên trong, hàng tiêu đề đứng yên; thu gọn → chỉ còn hàng tiêu đề.
@@ -28,6 +31,8 @@ export const autoBoxes = (grow: number[], shrink: number[]) =>
 
 /** Pill nhỏ vừa thanh tiêu đề 25px. */
 export const BOX_PILL = "inline-flex items-center gap-1 rounded-full px-2 text-[11px] leading-[17px] font-medium whitespace-nowrap";
+/** Như BOX_PILL nhưng bo 6px: nhãn metadata thuần (pill tròn chỉ dành cho trạng thái). */
+export const BOX_TAG = "inline-flex items-center gap-1 rounded-md px-2 text-[11px] leading-[17px] font-medium whitespace-nowrap";
 
 /** Cỡ chữ bảng số trong bảng của màn Gate. */
 export const TABLE_TEXT = "[&_table]:text-[13px] [&_table]:leading-5 [&_thead_th]:text-[11px] [&_thead_th]:leading-4";
@@ -62,6 +67,8 @@ export function FoldRow({
   controls,
   icon: Icon,
   className,
+  iconClassName,
+  chevronClassName,
   right,
   action,
   children,
@@ -71,6 +78,10 @@ export function FoldRow({
   controls: string;
   icon?: LucideIcon;
   className?: string;
+  /** Thay cỡ / màu mặc định của icon tiêu đề. */
+  iconClassName?: string;
+  /** Thay cỡ / màu mặc định của mũi tên. */
+  chevronClassName?: string;
   right?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
@@ -80,7 +91,7 @@ export function FoldRow({
   const row = "flex w-full items-center gap-3 px-4 text-left text-[13px] leading-5";
   const lead = (
     <>
-      {Icon && <Icon className="-mr-1 size-[15px] shrink-0" aria-hidden />}
+      {Icon && <Icon className={cn("shrink-0", iconClassName ?? "-mr-1 size-[15px]")} aria-hidden />}
       {children}
     </>
   );
@@ -90,8 +101,8 @@ export function FoldRow({
       {action && open && <span className="relative flex">{action}</span>}
       <ChevronDown
         className={cn(
-          Icon ? "size-[15px]" : "size-4",
-          "pointer-events-none text-fg-subtle transition-transform duration-200 motion-reduce:transition-none",
+          chevronClassName ?? cn(Icon ? "size-[15px]" : "size-4", "text-fg-subtle"),
+          "pointer-events-none transition-transform duration-200 motion-reduce:transition-none",
           open && "rotate-180",
         )}
         aria-hidden
@@ -123,17 +134,21 @@ export function FoldRow({
 }
 
 const TONE = {
-  blue: "bg-[#dde6f2] text-primary hover:bg-[#d3deed]",
-  teal: "bg-[#dcf6f1] text-[color-mix(in_oklab,var(--color-brand-700)_75%,black)] hover:bg-[#cff1ea]",
+  blue: "bg-report-line text-primary hover:bg-report-line",
+  teal: "bg-report-chip text-report-summary-fg hover:bg-report-line",
   red: "bg-danger-soft text-danger hover:brightness-[0.98]",
 };
 
-/** Một bảng: thanh tiêu đề 25px (icon · tên · mũi tên) + nội dung. Thân chỉ bị ẩn khi thu gọn → giữ trạng thái bên trong. */
+/**
+ * Một bảng: thanh tiêu đề 25px (icon · tên · mũi tên) + nội dung. Thân chỉ bị ẩn khi thu gọn → giữ trạng thái bên trong.
+ * `look="report"`: kiểu ReportBox của màn Manager (thẻ trắng LIFT, header trắng, icon accent, tiêu đề 15px navy); thu gọn / kéo giãn như cũ.
+ */
 export function GateBox({
   title,
   icon,
   index = 0,
   tone = "blue",
+  look = "gate",
   aside,
   right,
   action,
@@ -152,6 +167,7 @@ export function GateBox({
   /** Thứ tự trong cột. */
   index?: number;
   tone?: keyof typeof TONE;
+  look?: "gate" | "report";
   aside?: ReactNode;
   right?: ReactNode | ((open: boolean) => ReactNode);
   action?: ReactNode;
@@ -175,8 +191,9 @@ export function GateBox({
   useEffect(() => {
     if (reopen) setOpens((o) => ({ ...o, [view]: true }));
   }, [reopen, view]);
+  const report = look === "report";
   return (
-    <section hidden={hidden} className={cn(BOX, FIT_BOX, className, clearFab && cn("tall:pb-0! tall:last:[&>div:last-child]:pb-12!", CLEAR_FAB_HEADER))} style={fitStyle(index)}>
+    <section hidden={hidden} className={cn(report ? REPORT_BOX : BOX, FIT_BOX, className, clearFab && cn("tall:pb-0! tall:last:[&>div:last-child]:pb-12!", CLEAR_FAB_HEADER))} style={fitStyle(index)}>
       <FoldRow
         open={open}
         onToggle={() => {
@@ -185,14 +202,22 @@ export function GateBox({
         }}
         controls={id}
         icon={icon}
-        className={cn("h-[25px] shrink-0", TONE[tone])}
+        className={
+          report ? cn("h-11 shrink-0 bg-report-card hover:bg-report-hover", open && "border-b border-report-divider") : cn("h-[25px] shrink-0", TONE[tone])
+        }
+        iconClassName={report ? "size-[18px] text-report-body" : undefined}
+        chevronClassName={report ? "size-4 text-report-faint" : undefined}
         right={typeof right === "function" ? right(open) : right}
         action={action}
       >
-        <span className="shrink-0 font-semibold">{title}</span>
+        <span className={cn("shrink-0 font-semibold", report && "text-[15px] text-accent-strong")}>{title}</span>
         {aside}
       </FoldRow>
-      <div id={id} hidden={!open} className={cn("scrollbar-subtle min-h-0 text-[13px] leading-5 text-fg tall:overflow-y-auto", bodyClassName)}>
+      <div
+        id={id}
+        hidden={!open}
+        className={cn("scrollbar-subtle min-h-0 text-[13px] leading-5 tall:overflow-y-auto", report ? "text-report-title" : "text-fg", bodyClassName)}
+      >
         {children}
       </div>
     </section>
@@ -240,6 +265,7 @@ export function GateColumns({
   only,
   stacked,
   hidden,
+  roomy,
 }: {
   layoutKey: string;
   /** Nhãn thanh kéo giữa 2 cột. */
@@ -256,6 +282,8 @@ export function GateColumns({
   stacked?: boolean | "pair";
   /** Ẩn cả 2 cột, giữ trạng thái bên trong. */
   hidden?: boolean;
+  /** Khe giữa 2 cột (hoặc cột trên – cột dưới) 24px thay vì 16px (Gate 2, kiểu màn kết quả Manager). */
+  roomy?: boolean;
 }) {
   const { layout, handle } = useGateLayout(layoutKey);
   const split = !only && !stacked;
@@ -264,8 +292,10 @@ export function GateColumns({
     <div
       hidden={hidden}
       className={cn(
-        "grid flex-1 gap-4 px-(--gate-x) pt-1.5 pb-3",
-        stacked ? "content-start @min-[900px]:grid-rows-[auto_minmax(200px,1fr)]" : "@min-[900px]:min-h-60 @min-[900px]:grid-rows-[minmax(0,1fr)]",
+        "grid flex-1 px-(--gate-x) pt-1.5 pb-3",
+        // roomy: chỉ nới khe giữa 2 cột / cột trên – cột dưới; khe trong cột giữ 16px vì thanh kéo (SplitHandle) nằm đúng khe 16px.
+        roomy ? "gap-6" : "gap-4",
+        stacked && !only ? "content-start @min-[900px]:grid-rows-[auto_minmax(200px,1fr)]" : "@min-[900px]:min-h-60 @min-[900px]:grid-rows-[minmax(0,1fr)]",
         split && "@min-[900px]:gap-x-(--column-gap) @min-[900px]:grid-cols-[minmax(260px,var(--left,34fr))_minmax(260px,var(--right,66fr))]",
       )}
       style={layout.columns && ({ "--left": `${layout.columns[0]}fr`, "--right": `${layout.columns[1]}fr` } as CSSProperties)}

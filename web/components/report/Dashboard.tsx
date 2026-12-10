@@ -1,66 +1,266 @@
 "use client";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDownRight, ArrowUpRight, Flag } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronUp, Database, Flag, Hash, Layers, Sigma, Target, TrendingUp, Trophy, type LucideProps } from "lucide-react";
 import type { DashCard, DashChart, DashUnit } from "@/lib/dashboard-rules";
-import { formatInt, formatMoneyFull, formatMoneyM, formatRoas } from "@/lib/format";
+import { formatInt, formatMoneyCompact, formatMoneyFull, formatMoneyM, formatRoas, type MoneyScale } from "@/lib/format";
 import { MISSING } from "@/lib/metric";
 import { cn } from "@/lib/cn";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /* Vẽ dashboard kết quả của Manager. Chọn thẻ / biểu đồ nào: lib/dashboard-rules.ts. */
 
-function format(v: number | null | undefined, unit: DashUnit, signed = false): string {
+/** Tiền gọn theo độ lớn ("2,85 tỷ", "650 tr", "850.000 ₫", cách không ngắt dòng); `scale` ép một đơn vị (trục biểu đồ). */
+function money(n: number, scale?: MoneyScale) {
+  const { num, suffix } = formatMoneyCompact(n, scale);
+  return suffix ? `${num} ${suffix}` : num;
+}
+
+function format(v: number | null | undefined, unit: DashUnit, signed = false, scale?: MoneyScale): string {
   if (v === null || v === undefined) return MISSING;
   const n = signed ? Math.abs(v) : v;
-  const text = unit === "VND" ? `${formatMoneyM(n)} tr` : unit === "ratio" ? formatRoas(n) : unit === "percent" ? `${formatMoneyM(n * 1_000_000)}%` : formatInt(n);
+  const text = unit === "VND" ? money(n, scale) : unit === "ratio" ? formatRoas(n) : unit === "percent" ? `${formatMoneyM(n * 1_000_000)}%` : formatInt(n);
   return signed && v !== 0 ? `${v > 0 ? "+" : "−"}${text}` : text;
+}
+/** Một trục một đơn vị: số lớn nhất ≥ 1 tỷ → cả trục "tỷ", ngược lại "tr". */
+function axisScale(data: Record<string, unknown>[], keys: string[]): MoneyScale {
+  const max = Math.max(0, ...data.flatMap((d) => keys.map((k) => Math.abs(Number(d[k]) || 0))));
+  return max >= 1_000_000_000 ? "ty" : "tr";
 }
 const tooltipText = (v: unknown, unit: DashUnit, signed?: boolean) =>
   typeof v !== "number" ? MISSING : unit === "VND" ? `${signed && v > 0 ? "+" : ""}${formatMoneyFull(v)}` : format(v, unit, signed);
 
-/** Khung thẻ số và biểu đồ: viền rất nhạt, bóng xám lệch xuống phải. Khe ngang = dọc = 10px (gap-2.5; giữa thẻ số và biểu đồ: mb-1 + khe 6px của trang). */
-const CARD = "overflow-hidden rounded-[10px] border border-slate-200 bg-surface shadow-[4px_4px_12px_rgb(16_26_52/0.34)]";
+/** Viền + bóng chung của thẻ số và thẻ biểu đồ (bo 12px); hover bóng đậm hơn chút. */
+export const LIFT =
+  "rounded-xl border border-[rgb(24_24_27/0.08)] shadow-[0_1px_2px_rgb(24_24_27/0.04),0_4px_12px_rgb(24_24_27/0.05)] dark:border-report-line dark:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)]";
+/** Khung thẻ biểu đồ: nền khối (trắng / xanh dương sẫm ở chế độ tối). */
+const CARD = cn("overflow-hidden bg-report-card", LIFT);
+
+/**
+ * Bảng màu dashboard (thẻ số + biểu đồ): 3 màu, đồng bộ cả dashboard.
+ * Navy = chuỗi chính, cam = chuỗi phụ / điểm nhấn / cảnh báo, xám = nền so sánh, kỳ cũ, phần còn lại.
+ */
+// Giá trị là biến CSS (app/globals.css :root / .dark) → biểu đồ đổi màu theo chế độ sáng/tối, không cần vẽ lại.
+// Sáng: navy #1E3A5F, cam #E8590C… như cũ. Tối: navy #7FA6D6, cam giữ, xám #5B7493, lưới/trục sáng hơn.
+export const DASH = {
+  navy: "var(--dash-navy)",
+  navy2: "var(--dash-navy2)",
+  navy3: "var(--dash-navy3)",
+  orange: "var(--dash-orange)",
+  orange2: "var(--dash-orange2)",
+  orangeDeep: "var(--dash-orange-deep)",
+  gray: "var(--dash-gray)",
+  grid: "var(--dash-grid)",
+  axis: "var(--dash-axis)",
+} as const;
+
+/** Màu chỉ số (rule ở lib/dashboard-rules.ts đặt theo chỉ số) → màu dashboard, đổi lúc vẽ. */
+const PALETTE: Record<string, string> = {
+  "var(--color-domain-marketing)": DASH.orange, // chi phí
+  "var(--color-info)": DASH.orange2, // doanh thu nền tảng báo
+  "var(--color-domain-sales)": DASH.navy, // doanh thu đối soát
+  "var(--color-series-reported)": DASH.orange,
+  "var(--color-series-reconciled)": DASH.navy,
+  "var(--color-primary)": DASH.navy,
+};
+/** Kỳ viết bằng chữ: "2026-10" → "tháng 10/2026" · "2026-W40" → "tuần 40/2026". Dạng khác giữ nguyên. */
+function periodWords(p: string): { kind: "month" | "week" | "raw"; text: string } {
+  const m = /^(\d{4})-(\d{2})$/.exec(p);
+  if (m) return { kind: "month", text: `${Number(m[2])}/${m[1]}` };
+  const w = /^(\d{4})-W(\d{1,2})$/.exec(p);
+  if (w) return { kind: "week", text: `${Number(w[2])}/${w[1]}` };
+  return { kind: "raw", text: p };
+}
+/** Kỳ trong tiêu đề rule: 1 kỳ hoặc "kỳ gốc và kỳ so" (so sánh) → "tháng 9/2026 – 10/2026". */
+export function periodTitle(period: string): string {
+  const parts = period.split(" và ").map(periodWords);
+  const word = (k: string) => (k === "month" ? "tháng " : k === "week" ? "tuần " : "");
+  if (parts.length === 2 && parts[0].kind === parts[1].kind && parts[0].kind !== "raw") return `${word(parts[0].kind)}${parts[0].text} – ${parts[1].text}`;
+  return parts.map((x) => word(x.kind) + x.text).join(" – ");
+}
+
+const recolor = (c: string) => c.replace(/var\(--color-[a-z-]+\)/g, (m) => PALETTE[m] ?? m);
+/**
+ * Màu chuỗi lúc vẽ: 1 chuỗi → navy; so sánh 2 kỳ (base / target) → kỳ cũ xám, kỳ mới navy; còn lại theo chỉ số (PALETTE).
+ * Bản nhạt dựng bằng color-mix ở rule (vd kỳ gốc) → xám.
+ */
+function seriesColor(s: { key: string; color: string }, count: number): string {
+  if (s.key === "base" || s.color.startsWith("color-mix(")) return DASH.gray;
+  if (s.key === "target" || count === 1) return DASH.navy;
+  return recolor(s.color);
+}
+
+/** "Chi phí và doanh thu đối soát — 2026-10" → tên + kỳ. */
+const splitTitle = (t: string) => {
+  const i = t.lastIndexOf(" — ");
+  return i < 0 ? { main: t, period: undefined } : { main: t.slice(0, i), period: t.slice(i + 3) };
+};
 
 /** Không ngắt dòng giữa kỳ "2026-10". */
 const keepPeriods = (text: string) => text.replace(/(\d{4})-(\d{2})/g, "$1\u2060-\u2060$2");
 
 /* ───────────── thẻ số ───────────── */
 
-/** Số thẻ mỗi hàng theo bề ngang: 4 thẻ → 2+2 rồi 4; 5 thẻ → 3+2 rồi 5 (không để 1 thẻ lẻ khi đủ chỗ). */
-const cardBasis = (n: number) =>
-  n === 4
-    ? "flex-[1_1_calc(50%-12px)] @min-[620px]:flex-[1_1_140px]"
-    : n === 5
-      ? "flex-[1_1_140px] @min-[480px]:flex-[1_1_calc(33.3%-12px)] @min-[760px]:flex-[1_1_140px]"
-      : "flex-[1_1_140px]";
+/** Số + đơn vị tách riêng ("2,85" + "tỷ", "650" + "tr") để đơn vị nhỏ hơn số. Đơn vị chốt theo giá trị cuối → CountUp chỉ đếm phần số. */
+function valueParts(v: number | null, unit: DashUnit, signed = false): { num: string; suffix?: string } {
+  if (v === null) return { num: MISSING };
+  const sign = signed && v !== 0 ? (v > 0 ? "+" : "−") : "";
+  const n = signed ? Math.abs(v) : v;
+  if (unit === "VND") {
+    const m = formatMoneyCompact(n);
+    return { num: sign + m.num, suffix: m.suffix };
+  }
+  if (unit === "percent") return { num: sign + formatMoneyM(n * 1_000_000), suffix: "%" };
+  return { num: sign + (unit === "ratio" ? formatRoas(n) : formatInt(n)) };
+}
 
-/** Một hàng thẻ trải đều bề ngang: số ở trên, tên ở dưới. Hẹp thì xuống hàng; hàng cuối thiếu thẻ → các thẻ giãn ra. */
+/** "1.000" / "−4,85" → dấu, giá trị, số chữ số thập phân. Không phải số kiểu Việt ("—", chữ) → null. */
+function parseVi(text: string) {
+  const m = /^([+−-]?)(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?$/.exec(text);
+  if (!m) return null;
+  return { sign: m[1], value: Number(m[2].replace(/\./g, "") + (m[3] ? "." + m[3] : "")), digits: m[3]?.length ?? 0 };
+}
+
+const COUNT_MS = 800;
+/** Một khung hình bị nghẽn (Recharts vẽ, dev compile...) chỉ được tính tối đa chừng này ms → không nhảy cóc tới số cuối. */
+const MAX_FRAME_MS = 50;
+
+/** Số 0 cùng dấu và cùng số chữ số thập phân với giá trị cuối ("1.234,5" → "0,0"). Không phải số → giữ nguyên. */
+function zeroOf(text: string) {
+  const p = parseVi(text);
+  return p ? p.sign + (0).toLocaleString("vi-VN", { minimumFractionDigits: p.digits, maximumFractionDigits: p.digits }) : text;
+}
+
+/**
+ * Số trên thẻ đếm từ 0 lên giá trị cuối (~800ms, chậm dần), giữ đúng định dạng Việt và số chữ số thập phân của giá trị cuối.
+ * Chạy mỗi lần gắn (mở ticket: Report có key theo ticketId) hoặc khi giá trị đổi; đổi tab không gắn lại thẻ → không chạy lại.
+ * Chỉ bắt đầu khi thẻ thật sự hiện trên màn (IntersectionObserver), đồng hồ tính từ khung hình đầu tiên được vẽ và
+ * mỗi khung hình bị nghẽn chỉ tính tối đa MAX_FRAME_MS → main thread bận lúc mở ticket không làm hiệu ứng "chạy xong" khi chưa ai thấy.
+ * Giảm chuyển động / không phải số → hiện thẳng. Trình đọc màn hình chỉ đọc giá trị cuối.
+ */
+function CountUp({ text }: { text: string }) {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+  // Gắn lúc hydrate: reduce = true (server snapshot) → hiện số cuối; effect chạy lại với giá trị thật sẽ đưa về 0 rồi đếm.
+  const [shown, setShown] = useState(() => (reduce ? text : zeroOf(text)));
+  useEffect(() => {
+    const p = parseVi(text);
+    const el = ref.current;
+    if (!p || reduce || p.value === 0 || !el) {
+      setShown(text);
+      return;
+    }
+    const nf = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: p.digits, maximumFractionDigits: p.digits });
+    setShown(p.sign + nf.format(0));
+    let raf = 0;
+    let last: number | undefined;
+    let elapsed = 0;
+    const tick = (now: number) => {
+      if (last !== undefined) elapsed += Math.min(now - last, MAX_FRAME_MS);
+      last = now;
+      const t = Math.min(1, elapsed / COUNT_MS);
+      const eased = 1 - (1 - t) ** 3; // ease-out
+      setShown(t < 1 ? p.sign + nf.format(p.value * eased) : text);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      raf = requestAnimationFrame(tick);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [text, reduce]);
+  return (
+    <>
+      <span ref={ref} aria-hidden>
+        {shown}
+      </span>
+      <span className="sr-only">{text}</span>
+    </>
+  );
+}
+
+/** 5 tông nhạt của thẻ số (theo ảnh mẫu): nền + viền cùng tông, icon đậm hơn. */
+/** Mọi thẻ cùng một kiểu (nền trắng, icon + số navy); riêng thẻ "Cần chú ý" (`attention`): icon cờ + số màu cam. */
+const TONES = {
+  blue: { card: "", icon: "text-report-num-icon", num: "text-report-num" },
+  green: { card: "", icon: "text-report-num-icon", num: "text-report-num" },
+  violet: { card: "", icon: "text-report-num-icon", num: "text-report-num" },
+  orange: { card: "", icon: "text-report-num-icon", num: "text-report-num" },
+  red: { card: "", icon: "text-report-alert", num: "text-report-alert" },
+} as const;
+/** Khung thẻ số: như LIFT nhưng viền report-line, nền khối. */
+const CARD_FRAME =
+  "rounded-xl border border-report-line bg-report-card shadow-[0_1px_2px_rgb(24_24_27/0.04),0_4px_12px_rgb(24_24_27/0.05)] dark:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)]";
+type ToneName = keyof typeof TONES;
+const ROTATION: ToneName[] = ["blue", "green", "violet", "orange", "red"];
+
+/** 3 cột rỗng (chỉ viền) bo góc, cao dần, đáy thẳng hàng, không trục: icon "Doanh thu đối soát" và icon đầu màn kết quả. Màu theo currentColor. */
+export function OutlineBars({ className, strokeWidth = 2 }: LucideProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} className={className} aria-hidden>
+      <rect x="3" y="13" width="4.5" height="7" rx="1.5" />
+      <rect x="9.75" y="9" width="4.5" height="11" rx="1.5" />
+      <rect x="16.5" y="4" width="4.5" height="16" rx="1.5" />
+    </svg>
+  );
+}
+
+/** Icon + tông theo nhãn (rule đặt nhãn ở lib/dashboard-rules.ts). Thẻ ROAS có tông cố định; thẻ khác xoay vòng 5 tông theo thứ tự. */
+function cardLook(c: DashCard, i: number): { Icon: ComponentType<LucideProps>; tone: ToneName } {
+  const l = c.label;
+  const turn = ROTATION[i % ROTATION.length];
+  if (c.attention) return { Icon: Flag, tone: "red" };
+  if (l === "Chi phí") return { Icon: Database, tone: "blue" };
+  if (l.startsWith("Doanh thu")) return { Icon: OutlineBars, tone: "green" };
+  if (l === "Reported ROAS") return { Icon: Target, tone: "violet" };
+  if (l === "Reconciled ROAS") return { Icon: Layers, tone: "orange" };
+  if (l.startsWith("Tổng")) return { Icon: Sigma, tone: turn };
+  if (l.startsWith("Thay đổi")) return { Icon: TrendingUp, tone: turn };
+  if (l.startsWith("Cao nhất")) return { Icon: ArrowUpRight, tone: turn };
+  if (l.startsWith("Thấp nhất")) return { Icon: ArrowDownRight, tone: turn };
+  if (l.startsWith("Kỳ cao nhất")) return { Icon: Trophy, tone: turn };
+  if (l.startsWith("Kỳ")) return { Icon: CalendarDays, tone: turn };
+  return { Icon: Hash, tone: turn };
+}
+
+/** Hàng thẻ số thấp gọn, rộng bằng nhau (5 thẻ / hàng khi đủ chỗ): nền nhạt theo tông · icon 26px bên trái · số đậm · nhãn ngay dưới. Hẹp thì xuống hàng. */
 export function DashboardCards({ cards }: { cards: DashCard[] }) {
   if (!cards.length) return null;
   return (
-    <div className="@container mb-1 shrink-0">
-      <dl className="flex flex-wrap gap-2.5">
-        {cards.map((c) => (
-          <div key={c.label} className={cn(CARD, "flex min-w-0 flex-wrap content-center items-center justify-between gap-x-2 px-4 py-2", cardBasis(cards.length))}>
-            <dt className="text-xs text-fg-subtle">{keepPeriods(c.label)}</dt>
-            <dd className="-order-1 flex basis-full items-center gap-2 text-xl leading-7 font-semibold tracking-tight">
-              {c.attention && <Flag className="size-4 fill-flag text-flag" aria-hidden />}
-              {format(c.value, c.unit, c.signed)}
-            </dd>
-            {(c.delta || c.note) && <dd className="text-xs text-fg-subtle">{c.delta ? <Delta {...c.delta} /> : c.note}</dd>}
+    <dl className="grid shrink-0 gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))]">
+      {cards.map((c, i) => {
+        const { Icon, tone } = cardLook(c, i);
+        const { num, suffix } = valueParts(c.value, c.unit, c.signed);
+        return (
+          <div key={c.label} className={cn("flex min-h-14 min-w-0 items-center gap-3 px-4 py-2.5", CARD_FRAME)}>
+            <Icon className={cn("size-[26px] shrink-0", TONES[tone].icon)} strokeWidth={2} aria-hidden />
+            <div className="flex min-w-0 flex-col">
+              <dt className="truncate text-xs leading-4 text-report-label" title={c.label}>
+                {keepPeriods(c.label)}
+              </dt>
+              <dd className={cn("-order-1 flex items-baseline gap-1 text-lg leading-6 font-bold tracking-tight tabular-nums", TONES[tone].num)}>
+                <CountUp text={num} />
+                {suffix && <span>{suffix}</span>}
+              </dd>
+              {(c.delta || c.note) && <dd className="truncate text-xs text-ink-muted">{c.delta ? <Delta {...c.delta} /> : c.note}</dd>}
+            </div>
           </div>
-        ))}
-      </dl>
-    </div>
+        );
+      })}
+    </dl>
   );
 }
 
 function Delta({ value, unit, base, good }: NonNullable<DashCard["delta"]>) {
   const Icon = value > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className="flex flex-wrap items-center gap-x-1 text-xs text-fg-subtle">
-      <span className={cn("inline-flex items-center gap-0.5 font-medium", good === true && "text-success", good === false && "text-danger")}>
+    <span className="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
+      <span className={cn("inline-flex items-center gap-0.5 font-medium", good === true && "text-report-num", good === false && "text-report-alert")}>
         {value !== 0 && <Icon className="size-3.5" aria-hidden />}
         {value === 0 ? "Không đổi" : format(value, unit, true)}
       </span>
@@ -90,9 +290,9 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
   const oneRow = charts.length === 3 && rest === 3;
   const max = Math.max(PANEL.min, ...charts.map(maxHeight));
   return (
-    <div className="@container mb-2.5 flex min-w-0 shrink-0 grow flex-col">
+    <div className="@container flex min-w-0 shrink-0 grow flex-col">
       <div
-        className={cn("grid grow grid-flow-dense gap-2.5 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
+        className={cn("grid grow grid-flow-dense gap-3 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
         style={{ "--cols": charts.map((c) => `minmax(0, ${c.kind === "donut" ? 0.75 : 1}fr)`).join(" "), "--panel-min": `${PANEL.min}px`, "--panel-max": `${max}px` } as CSSProperties}
       >
         {charts.map((c, i) => (
@@ -107,36 +307,45 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
   );
 }
 
-function Panel({ chart, className }: { chart: DashChart; className?: string }) {
+function Panel({ chart: raw, className }: { chart: DashChart; className?: string }) {
+  // Đổi màu sang bảng màu xanh ngay đầu → mọi phần (chú thích, thanh, donut) cùng màu.
+  const chart: DashChart =
+    raw.kind === "donut" ? { ...raw, color: recolor(raw.color) } : { ...raw, series: raw.series.map((s) => ({ ...s, color: seriesColor(s, raw.series.length) })) };
   const legend = chart.kind !== "donut" && chart.series.length > 1 ? chart.series : [];
+  // Trung vị ghi ở chú thích (nhãn trên đường dễ bị cắt khi đường gần mép).
+  const reference = chart.kind === "hbar" ? chart.reference : undefined;
+  const { main, period } = splitTitle(chart.title);
   return (
-    <section className={cn(CARD, "flex max-h-(--panel-max) min-h-(--panel-min) min-w-0 flex-col px-4 pt-2.5 pb-3", className)}>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="text-[13px] leading-5 font-semibold">{keepPeriods(chart.title)}</h2>
-        {chart.note && <span className="text-xs text-fg-subtle">{chart.note}</span>}
+    <section className={cn(CARD, "flex max-h-(--panel-max) min-h-(--panel-min) min-w-0 flex-col px-4 pt-4 pb-4", className)}>
+      <header className="w-full text-center">
+        <h2 className="line-clamp-2 w-full text-sm leading-5 font-semibold text-ink">{period ? `${main} ${periodTitle(period)}` : main}</h2>
+        {chart.note && <p className="mt-0.5 text-xs text-ink-muted">{chart.note}</p>}
       </header>
-      {(legend.length > 0 || (chart.kind === "hbar" && chart.reference)) && (
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-fg-subtle">
+      {(legend.length > 0 || reference) && (
+        <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-xs text-ink-muted">
           {legend.map((s) => (
             <li key={s.key} className="inline-flex items-center gap-1.5">
               {chart.kind === "line" ? (
                 <span className={cn("w-4 border-t-2", s.dashed && "border-dashed")} style={{ borderColor: s.color }} aria-hidden />
               ) : (
-                <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} aria-hidden />
+                <span className="size-2.5 rounded-full" style={{ background: s.color }} aria-hidden />
               )}
               {s.name}
             </li>
           ))}
-          {chart.kind === "hbar" && chart.reference && (
-            <li className="inline-flex items-center gap-1.5">
-              <span className="h-3 border-l-2 border-danger" aria-hidden />
-              {chart.reference.label}: {format(chart.reference.value, chart.unit)}
+          {reference && (
+            <li className="inline-flex items-center gap-1.5 font-medium text-report-alert-strong">
+              <span className="w-4 border-t-[1.5px] border-dashed" style={{ borderColor: MEDIAN_RED }} aria-hidden />
+              {reference.label}: {format(reference.value, chart.unit)}
             </li>
           )}
         </ul>
       )}
-      <figure className="mt-2 flex flex-1 flex-col">
-        <figcaption className="sr-only">{chart.title}. Số liệu ở bảng chi tiết.</figcaption>
+      <figure className="mt-3 flex flex-1 flex-col">
+        <figcaption className="sr-only">
+          {chart.title}
+          {chart.kind === "hbar" && chart.reference && `. ${chart.reference.label}: ${format(chart.reference.value, chart.unit)}`}. Số liệu ở bảng chi tiết.
+        </figcaption>
         {chart.kind === "donut" ? <Donut chart={chart} /> : chart.kind === "line" ? <Lines chart={chart} /> : chart.kind === "hbar" ? <HBars chart={chart} /> : <Columns chart={chart} />}
       </figure>
     </section>
@@ -159,14 +368,21 @@ function Plot({ min, onSize, children }: { min: number; onSize?(w: number, h: nu
 type Of<K extends DashChart["kind"]> = Extract<DashChart, { kind: K }>;
 type BarsChart = Extract<DashChart, { series: unknown }> & { kind: "hbar" | "column" };
 
-const AXIS = { fontSize: 12, stroke: "var(--color-chart-axis)", tickLine: false, axisLine: false } as const;
+const AXIS = { fontSize: 12, stroke: DASH.axis, tickLine: false, axisLine: false } as const;
 /** Bề rộng trung bình 1 ký tự cỡ 11px. */
 const CHAR = 6;
 const CURSOR = { fill: "var(--color-chart-cursor)" };
 const TOOLTIP = {
-  contentStyle: { border: "1px solid var(--color-border)", borderRadius: 10, fontSize: 12, padding: "8px 12px" },
-  labelStyle: { fontWeight: 600, color: "var(--color-fg)" },
-  itemStyle: { color: "var(--color-fg-subtle)", padding: 0 },
+  contentStyle: {
+    background: "var(--dash-tooltip-bg)",
+    border: "1px solid var(--dash-tooltip-line)",
+    borderRadius: 10,
+    fontSize: 12,
+    padding: "8px 12px",
+    color: "var(--dash-tooltip-fg)",
+  },
+  labelStyle: { fontWeight: 600, color: "var(--dash-tooltip-fg)" },
+  itemStyle: { color: "var(--dash-tooltip-sub)", padding: 0 },
   wrapperStyle: { zIndex: 10 },
 } as const;
 
@@ -188,7 +404,7 @@ function ValueLabel(p: {
     ? { x: x + w / 2, y: y - 6, textAnchor: "middle" as const }
     : { x: negative ? Math.min(x, x + w) - 6 : Math.max(x, x + w) + 6, y: y + h / 2, dy: "0.35em", textAnchor: negative ? ("end" as const) : ("start" as const) };
   return (
-    <text {...at} fontSize={11} fill="var(--color-fg-subtle)" stroke="var(--color-surface)" strokeWidth={3} paintOrder="stroke">
+    <text {...at} fontSize={11} fill="var(--color-report-label)" stroke="var(--color-report-card)" strokeWidth={3} paintOrder="stroke">
       {format(p.value, p.unit, p.signed)}
     </text>
   );
@@ -216,6 +432,26 @@ function wrap(text: string, max: number): string[] {
 /** Giữ tối đa `max` dòng, phần thừa thay bằng "…" (tên đủ có ở thẻ nổi và bảng). */
 const clampLines = (lines: string[], max: number) => (lines.length <= max ? lines : [...lines.slice(0, max - 1), `${lines[max - 1]}…`]);
 
+const MEDIAN_RED = DASH.orangeDeep; // đường + pill trung vị: cam đậm
+
+/** Pill đỏ trên đầu đường trung vị: căn giữa theo x của đường; sát mép thì dịch vào trong cho khỏi tràn. */
+function MedianPill({ viewBox, text, width }: { viewBox?: unknown; text: string; width: number }) {
+  const box = viewBox as { x?: number; y?: number } | undefined;
+  if (box?.x === undefined || box.y === undefined) return null;
+  const w = text.length * 6.6 + 12;
+  const h = 16;
+  const cx = Math.min(Math.max(box.x, w / 2 + 1), width - w / 2 - 1);
+  const top = box.y - h - 2;
+  return (
+    <g aria-hidden>
+      <rect x={cx - w / 2} y={top} width={w} height={h} rx={6} fill={MEDIAN_RED} fillOpacity={0.9} />
+      <text x={cx} y={top + h / 2} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--dash-median-fg)">
+        {text}
+      </text>
+    </g>
+  );
+}
+
 function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void }) {
   const still = !useReducedMotion();
   const many = chart.series.length > 1;
@@ -237,7 +473,7 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
         onWidth?.(w);
       }}
     >
-      <BarChart data={chart.data} layout="vertical" margin={{ left: 0, right: 0, top: 4, bottom: 4 }} barGap={2} barCategoryGap={row < 40 ? "6%" : "22%"}>
+      <BarChart data={chart.data} layout="vertical" margin={{ left: 0, right: 0, top: chart.kind === "hbar" && chart.reference ? 24 : 4, bottom: 4 }} barGap={2} barCategoryGap={row < 40 ? "6%" : "22%"}>
         <XAxis type="number" hide domain={fitDomain(chart.kind === "hbar" ? chart.reference?.value : 0)} padding={{ left: negative ? labelRoom : 0, right: labelRoom }} />
         <YAxis
           type="category"
@@ -248,7 +484,7 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
           tick={({ x, y, payload }) => {
             const lines = names.get(String(payload.value)) ?? [];
             return (
-              <text x={Number(x) - 2} y={Number(y) - (lines.length - 1) * 7} textAnchor="end" fontSize={12} fill="var(--color-chart-label)">
+              <text x={Number(x) - 2} y={Number(y) - (lines.length - 1) * 7} textAnchor="end" fontSize={12} fill={DASH.axis}>
                 {lines.map((l, i) => (
                   <tspan key={i} x={Number(x) - 2} dy={i ? 14 : "0.35em"}>
                     {l}
@@ -259,14 +495,23 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
           }}
         />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit, chart.diverging), name]} cursor={CURSOR} isAnimationActive={still} />
-        {chart.diverging && <ReferenceLine x={0} stroke="var(--color-chart-axis)" />}
+        {chart.diverging && <ReferenceLine x={0} stroke={DASH.axis} />}
         {chart.series.map((s) => (
           <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[0, 4, 4, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
-            {chart.diverging && chart.data.map((d) => <Cell key={d.name} fill={Number(d[s.key]) < 0 ? "var(--color-danger)" : "var(--color-success)"} />)}
+            {chart.diverging && chart.data.map((d) => <Cell key={d.name} fill={Number(d[s.key]) < 0 ? DASH.orange : DASH.navy} />)}
             <LabelList dataKey={s.key} content={(p) => <ValueLabel {...p} unit={chart.unit} signed={chart.diverging} />} />
           </Bar>
         ))}
-        {chart.reference && <ReferenceLine x={chart.reference.value} stroke="var(--color-danger)" strokeWidth={1.5} />}
+        {/* Trung vị: đường đứt đỏ, đỉnh có pill đỏ ghi giá trị; tên đầy đủ ở chú thích phía trên. */}
+        {chart.reference && (
+          <ReferenceLine
+            x={chart.reference.value}
+            stroke={MEDIAN_RED}
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
+            label={(p: { viewBox?: unknown }) => <MedianPill viewBox={p.viewBox} text={format(chart.reference!.value, chart.unit)} width={size.w} />}
+          />
+        )}
       </BarChart>
     </Plot>
   );
@@ -283,18 +528,19 @@ function Columns({ chart }: { chart: BarsChart }) {
   // Khung hẹp, tên phải ngắt giữa từ → thanh ngang (tên nằm cạnh thanh, đọc được).
   if (chart.data.some((d) => d.name.split(" ").some((w) => w.length > maxChars))) return <HBars chart={chart} onWidth={setWidth} />;
   const names = chart.data.map((d) => wrap(d.name, maxChars));
+  const scale = axisScale(chart.data, chart.series.map((s) => s.key));
   const tickHeight = Math.max(...names.map((l) => l.length)) * 14 + 12;
   return (
     <Plot min={150 + tickHeight} onSize={setWidth}>
       <BarChart data={chart.data} margin={{ left: 0, right: 4, top: labelled ? 20 : 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
-        {!labelled && <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />}
+        {!labelled && <CartesianGrid vertical={false} stroke={DASH.grid} />}
         <XAxis
           dataKey="name"
           interval={0}
           height={tickHeight}
           {...AXIS}
           tick={({ x, y, index }) => (
-            <text x={x} y={Number(y) + 4} textAnchor="middle" fontSize={11} fill="var(--color-chart-label)">
+            <text x={x} y={Number(y) + 4} textAnchor="middle" fontSize={11} fill={DASH.axis}>
               {(names[index] ?? []).map((l, i) => (
                 <tspan key={i} x={x} dy={i ? 14 : "0.7em"}>
                   {l}
@@ -303,7 +549,7 @@ function Columns({ chart }: { chart: BarsChart }) {
             </text>
           )}
         />
-        <YAxis hide={labelled} domain={labelled ? fitDomain() : undefined} width={axis} {...AXIS} allowDecimals={chart.unit !== "count"} tickFormatter={(v: number) => format(v, chart.unit)} />
+        <YAxis hide={labelled} domain={labelled ? fitDomain() : undefined} width={axis} {...AXIS} allowDecimals={chart.unit !== "count"} tickFormatter={(v: number) => format(v, chart.unit, false, scale)} />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} cursor={CURSOR} isAnimationActive={still} />
         {chart.series.map((s) => (
           <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
@@ -317,12 +563,13 @@ function Columns({ chart }: { chart: BarsChart }) {
 
 function Lines({ chart }: { chart: Of<"line"> }) {
   const still = !useReducedMotion();
+  const scale = axisScale(chart.data, chart.series.map((s) => s.key));
   return (
     <Plot min={180}>
       <LineChart data={chart.data} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--color-chart-grid)" />
+        <CartesianGrid vertical={false} stroke={DASH.grid} />
         <XAxis dataKey="name" {...AXIS} padding={{ left: 24, right: 24 }} />
-        <YAxis width={chart.unit === "VND" ? 62 : 36} {...AXIS} tickFormatter={(v: number) => format(v, chart.unit)} />
+        <YAxis width={chart.unit === "VND" ? 62 : 36} {...AXIS} tickFormatter={(v: number) => format(v, chart.unit, false, scale)} />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
         {chart.series.map((s) => (
           <Line
@@ -343,38 +590,123 @@ function Lines({ chart }: { chart: Of<"line"> }) {
   );
 }
 
-/** Donut 2–5 phần: cùng màu chỉ số, đậm → nhạt theo giá trị; tên, số và tỉ lệ ghi cạnh. */
+/** Donut 2–5 phần: sắc độ xanh đậm → nhạt theo giá trị; giữa là tổng; chú thích dưới: chấm · tên · số · tỉ lệ. */
 function Donut({ chart }: { chart: Of<"donut"> }) {
   const still = !useReducedMotion();
   const total = chart.data.reduce((a, d) => a + d.value, 0);
-  const legend = chart.data.length * 22 + 16;
-  const shade = (i: number) => `color-mix(in srgb, ${chart.color} ${[100, 72, 50, 34, 20][i]}%, white)`;
+  // Các bậc donut (lớn → nhỏ): navy → cam → navy nhạt → xám.
+  const shade = (i: number) => [DASH.navy, DASH.orange, DASH.navy3, DASH.gray, DASH.grid][i] ?? DASH.grid;
+  const { num, suffix } = valueParts(total, chart.unit);
+  // "Chi phí quảng cáo theo kênh" → "Tổng chi phí quảng cáo".
+  const what = splitTitle(chart.title).main.split(" theo ")[0];
   return (
-    <div className="flex-1 [container-type:size]" style={{ minHeight: legend + 120, "--legend": `${legend}px` } as CSSProperties}>
-      <div className="flex h-full flex-col items-center justify-center gap-4 [@container(min-aspect-ratio:3/2)]:flex-row [@container(min-aspect-ratio:3/2)]:gap-5">
-        <div className="size-[min(100cqw,100cqh-var(--legend),340px)] shrink-0 [@container(min-aspect-ratio:3/2)]:size-[min(38cqw,100cqh,340px)]">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
-              <Pie data={chart.data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="var(--color-surface)" strokeWidth={2} isAnimationActive={still}>
-                {chart.data.map((d, i) => (
-                  <Cell key={d.name} fill={shade(i)} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
+    <div className="flex flex-1 flex-col items-center gap-4">
+      <div className="relative aspect-square w-full max-w-[220px] shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
+            <Pie data={chart.data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="var(--color-report-card)" strokeWidth={2} isAnimationActive={still}>
+              {chart.data.map((d, i) => (
+                <Cell key={d.name} fill={shade(i)} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="flex items-baseline gap-1 text-xl leading-6 font-semibold tracking-tight text-ink tabular-nums">
+            {num}
+            {suffix && <span className="text-xs font-medium text-ink-muted">{suffix}</span>}
+          </span>
+          <span className="mt-0.5 max-w-[60%] text-[11px] leading-4 text-ink-muted">Tổng {what.charAt(0).toLowerCase() + what.slice(1)}</span>
         </div>
-        <ul className="w-full max-w-52 min-w-0 space-y-1.5 text-xs">
-          {chart.data.map((d, i) => (
-            <li key={d.name} className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: shade(i) }} aria-hidden />
-              <span className="min-w-0 flex-1 break-words text-fg">{d.name}</span>
-              <span className="text-fg-subtle tabular-nums">{format(d.value, chart.unit)}</span>
-              <span className="w-11 text-right font-medium tabular-nums">{format((d.value / total) * 100, "percent")}</span>
-            </li>
-          ))}
-        </ul>
       </div>
+      <ul className="w-full min-w-0 space-y-1.5 text-xs">
+        {chart.data.map((d, i) => (
+          <li key={d.name} className="flex items-center gap-2">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: shade(i) }} aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-ink" title={d.name}>
+              {d.name}
+            </span>
+            <span className="text-ink-muted tabular-nums">{format(d.value, chart.unit)}</span>
+            <span className="w-11 text-right font-medium text-ink tabular-nums">{format((d.value / total) * 100, "percent")}</span>
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+}
+
+/* ───────────── thẻ bảng (màn kết quả Manager) ───────────── */
+
+/**
+ * Thẻ bảng cùng kiểu thẻ dashboard: header trắng (icon accent · tiêu đề · `aside`) | `action` (ẩn khi thu gọn) · mũi tên thu/mở.
+ * Bấm cả header để thu/mở; thân chỉ bị ẩn → giữ trạng thái bên trong (bộ lọc, cuộn ngang).
+ */
+export function ReportBox({
+  title,
+  icon: Icon,
+  aside,
+  action,
+  bodyClassName,
+  flat,
+  children,
+}: {
+  title: string;
+  icon: ComponentType<LucideProps>;
+  aside?: ReactNode;
+  action?: ReactNode;
+  bodyClassName?: string;
+  /** Khối phụ: chỉ viền #E4E4E7, không bóng (thứ bậc thấp hơn thẻ số / biểu đồ). */
+  flat?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  const id = useId();
+  return (
+    <section className={cn("min-w-0 overflow-hidden bg-report-card", flat ? "rounded-xl border border-report-line" : LIFT)}>
+      <div className={cn("relative flex items-center gap-3 px-4 py-3", open && "border-b border-report-divider")}>
+        <h2 className="flex min-w-0 flex-1 items-center">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((o) => !o)}
+            className="flex min-w-0 items-center gap-2 text-left outline-none after:absolute after:inset-0 after:rounded-t-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+          >
+            <Icon className="size-[18px] shrink-0 text-report-icon" aria-hidden />
+            <span className="truncate text-[15px] leading-5 font-semibold text-report-title">{title}</span>
+            {aside && <span className="hidden truncate text-xs font-normal text-report-muted sm:inline">{aside}</span>}
+          </button>
+        </h2>
+        {action && open && <span className="relative z-10 flex shrink-0">{action}</span>}
+        <ChevronUp
+          className={cn("pointer-events-none size-4 shrink-0 text-report-faint transition-transform duration-200 motion-reduce:transition-none", !open && "rotate-180")}
+          aria-hidden
+        />
+      </div>
+      <div id={id} hidden={!open} className={cn("min-w-0 text-[13px] leading-5 text-report-title", bodyClassName)}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Nút lọc "Chỉ campaign bị cờ" dạng pill nhỏ; bật → nền accent-soft chữ accent. */
+export function FlagPill({ on, onToggle }: { on: boolean; onToggle(): void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+        on
+          ? "border-accent/30 bg-accent-soft text-accent"
+          : "border-report-line bg-report-card text-report-label hover:bg-report-hover dark:border-white/15 dark:bg-white/8 dark:text-[#DCE6F2] dark:hover:bg-white/12",
+      )}
+    >
+      <Flag className={cn("size-3.5", on ? "fill-accent/20" : "text-report-flag")} aria-hidden />
+      Chỉ campaign bị cờ
+    </button>
   );
 }

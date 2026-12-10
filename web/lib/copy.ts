@@ -23,7 +23,7 @@ export function ticketBadge(status: TicketStatus, role: Role): { label: string; 
 export const TONE_CLASS: Record<Tone, string> = {
   clarify: "bg-st-clarify-soft text-st-clarify",
   gate1: "bg-st-gate1-soft text-st-gate1",
-  gate2: "bg-st-gate2-soft text-st-gate2",
+  gate2: "bg-st-gate2 text-white", // Gate 2: nền gần đen chữ trắng → khác Gate 1 (xám nhạt)
   published: "bg-st-published-soft text-st-published",
   closed: "bg-st-closed-soft text-st-closed",
   failed: "bg-st-failed-soft text-st-failed",

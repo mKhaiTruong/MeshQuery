@@ -5,6 +5,9 @@ import { cn } from "@/lib/cn";
 export const SIDEBAR_MIN = 220;
 export const SIDEBAR_MAX = 360;
 export const SIDEBAR_DEFAULT = 260;
+/** Độ rộng khi thu gọn: chỉ còn cột icon. */
+export const SIDEBAR_COLLAPSED = 64;
+const COLLAPSED_KEY = "sidebar_collapsed";
 const KEY = "sidebar_width_v5"; // đổi số khi đổi mặc định, để bỏ độ rộng cũ đã lưu
 const STEP = 16;
 
@@ -37,8 +40,41 @@ export function useSidebarWidth() {
 }
 
 /**
+ * Sidebar thu gọn (chỉ còn icon) hay không, lưu localStorage. Không đụng độ rộng đã lưu → mở lại về đúng độ rộng trước đó.
+ */
+export function useSidebarCollapsed() {
+  const [collapsed, setCollapsed] = useState(false);
+
+  // Đọc trước khi vẽ → tải lại trang không nháy sidebar rộng rồi mới thu.
+  useLayoutEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
+    } catch {}
+  }, []);
+
+  const toggle = useCallback(() => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? "0" : "1");
+      } catch {}
+      return !c;
+    });
+  }, []);
+
+  /** Mở rộng (bấm một mục trên cột icon): lưu luôn trạng thái. Đang mở rộng thì không làm gì. */
+  const expand = useCallback(() => {
+    setCollapsed(false);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, "0");
+    } catch {}
+  }, []);
+
+  return { collapsed, toggle, expand };
+}
+
+/**
  * Thanh kéo mảnh ở mép phải sidebar: kéo chuột, double-click về mặc định, phím ←/→ đổi 16px
- * (Home / End về min / max). Vạch sidebar-accent mảnh 1px luôn hiện; hover / focus / đang kéo → dày 4px.
+ * (Home / End về min / max). Vạch sidebar-line mảnh 1px luôn hiện (viền phải của sidebar); hover / focus / đang kéo → dày 4px.
  */
 export function SidebarResizer({ width, resize }: { width: number; resize(w: number, persist?: boolean): void }) {
   const drag = useRef<{ startX: number; startW: number; frame: number } | null>(null);
@@ -114,9 +150,9 @@ export function SidebarResizer({ width, resize }: { width: number; resize(w: num
       <span
         aria-hidden
         className={cn(
-          // Vẽ bằng border (như các kẻ ngang) → dày đúng bằng nhau ở mọi mức phóng màn hình.
+          // Vẽ bằng border (như các kẻ ngang) → dày đúng bằng nhau ở mọi mức phóng màn hình. 
           "absolute inset-y-0 right-1/2 border-r transition-[border-width] motion-reduce:transition-none",
-          dragging ? "border-r-4 border-sidebar-accent" : "border-sidebar group-hover:border-r-4 group-hover:border-sidebar-accent group-focus-visible:border-r-4 group-focus-visible:border-sidebar-accent",
+          dragging ? "border-r-4 border-sidebar-accent" : "border-sidebar-line group-hover:border-r-4 group-hover:border-sidebar-accent group-focus-visible:border-r-4 group-focus-visible:border-sidebar-accent",
         )}
       />
     </div>
