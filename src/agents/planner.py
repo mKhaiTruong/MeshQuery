@@ -1075,6 +1075,21 @@ def _default_retriever() -> ExampleRetriever:
     return ExampleRetriever(load_examples(), default_embedder())
 
 
+async def warm_example_bank() -> None:
+    """Embed the shared example bank at startup when ``PLANNER_RAG_EXAMPLES=1``.
+
+    A cold bank embed (~2.5s) is longer than the retrieval timeout, so without this the
+    first ticket after a deploy falls back to the base prompt. Failures are only logged
+    (``planner_rag_warm_failed``): the first search then embeds the bank as before.
+    """
+    if not _rag_enabled():
+        return
+    try:
+        await _default_retriever().warm()
+    except Exception:
+        logger.warning("planner_rag_warm_failed", exc_info=True)
+
+
 async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> str:
     """Build the Planner system prompt, optionally ending with retrieved few-shot examples.
 
