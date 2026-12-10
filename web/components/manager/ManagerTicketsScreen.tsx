@@ -13,7 +13,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst, sortMine } from "@/lib/ticket-selectors";
 import { ticketBadge } from "@/lib/copy";
-import { STATUS_COLORS } from "@/lib/status-colors";
+import { StatusIcon } from "@/components/shell/StatusSections";
 import { cn } from "@/lib/cn";
 import { flyTickets } from "@/lib/ticket-flight";
 import { Banner, Button, EmptyState, Skeleton, Tooltip } from "@/components/ui";
@@ -587,13 +587,15 @@ function Dash({ label }: { label: string }) {
   );
 }
 
-/** Chip trạng thái (chấm màu nhóm như sidebar + nền nhạt + chữ tông đậm) — dùng chung cho bảng và dropdown lọc. Màu: lib/status-colors.ts. */
+/**
+ * Trạng thái kiểu dòng "Trạng thái" ở sidebar: icon nhóm (StatusIcon, màu theo tone, nét 2.4) + nhãn chữ trung tính medium,
+ * không chip — dùng chung cho bảng và dropdown lọc. Icon / màu: lib/status-colors.ts.
+ */
 function StatusPill({ status }: { status: TicketStatus }) {
   const b = ticketBadge(status, "manager");
-  const c = STATUS_COLORS[b.tone];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 align-middle text-xs font-medium whitespace-nowrap", c.pill)}>
-      <span className={cn("size-1.5 shrink-0 rounded-full", c.dot)} aria-hidden />
+    <span className="inline-flex items-center gap-1.5 align-middle text-type-ui font-medium whitespace-nowrap text-ink">
+      <StatusIcon tone={b.tone} className="size-3.5" strokeWidth={2.4} />
       {b.label}
     </span>
   );

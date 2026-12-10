@@ -149,8 +149,29 @@
   --radius-lg: 14px;
   --shadow-card: 0 1px 2px rgb(24 24 27 / 0.04), 0 4px 16px rgb(24 24 27 / 0.06);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-be-vietnam), "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Thang cỡ chữ (mỗi vai trò 1 cỡ) → class text-type-*: màn báo cáo Manager, sau áp cho Gate 1 / Gate 2.
+     Cỡ chữ trong biểu đồ (SVG, không dùng class) ở CHART_TYPE (lib/dashboard-rules.ts). */
+  --text-type-page: 1.25rem; /* 20px semibold: tiêu đề trang (câu hỏi ticket ở header) */
+  --text-type-page--line-height: 1.75rem;
+  --text-type-kpi: 1.375rem; /* 22px semibold tabular-nums: số trên thẻ KPI, tổng giữa biểu đồ tròn */
+  --text-type-kpi--line-height: 1.75rem;
+  --text-type-body: 1rem; /* 16px: nội dung đọc chính (Lời diễn giải, Kết luận nhanh) */
+  --text-type-body--line-height: 1.7;
+  --text-type-section: 0.9375rem; /* 15px semibold: tiêu đề khối (Lời diễn giải, tiêu đề biểu đồ / bảng) */
+  --text-type-section--line-height: 1.375rem;
+  --text-type-nav: 1rem; /* 16px medium: dòng menu điều hướng sidebar (tên trạng thái ở accordion "Trạng thái") */
+  --text-type-nav--line-height: 1.5rem;
+  --text-type-ui: 0.875rem; /* 14px: tab, nút, dòng ticket sidebar, nhãn thẻ KPI, tên user */
+  --text-type-ui--line-height: 1.25rem;
+  --text-type-note: 0.8125rem; /* 13px muted: dòng note phụ (thẻ KPI, nguồn dữ liệu, thân bảng) */
+  --text-type-note--line-height: 1.25rem;
+  --text-type-meta: 0.75rem; /* 12px: legend, chip trạng thái, "Duyệt bởi", thời gian, nhãn "KẾT LUẬN NHANH", vai user */
+  --text-type-meta--line-height: 1rem;
+  --text-type-label: 0.6875rem; /* 11px (uppercase tracking ở nhãn section sidebar): nhãn nhỏ nhất, không dùng cỡ nhỏ hơn */
+  --text-type-label--line-height: 1rem;
 }
 
 /* Nền vùng chính của app (body, /ask, hero, khung báo cáo / Gate): không phải token màu nên khai báo ngoài @theme. */
@@ -655,6 +676,64 @@ html:not(.dark) [data-user-block]::before {
 .intro-ai {
   animation: intro-ai 450ms 2050ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
+/* Sao cam trên chữ "AI" (BrandAI intro): bật vào có nảy, glow lóe rồi dịu, lấp lánh 2 nhịp rồi đứng yên. */
+@keyframes intro-star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-90deg);
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.35) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+@keyframes intro-star-glow {
+  0% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  25% {
+    filter: drop-shadow(0 0 0.25em var(--color-brand-accent));
+  }
+  100% {
+    filter: drop-shadow(0 0 0.06em rgb(249 115 22 / 0.45));
+  }
+}
+@keyframes intro-star-twinkle {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes intro-star-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  12% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.intro-star {
+  transform-origin: center;
+  animation:
+    intro-star-pop 600ms 2450ms both,
+    intro-star-glow 1000ms 2780ms ease-out both,
+    intro-star-twinkle 400ms 3100ms ease-in-out 2;
+}
+/* Vòng sáng 1 lần lúc sao vừa tới (≈55% của pop); mặc định ẩn (cả khi tắt hiệu ứng). */
+.intro-star-ring {
+  opacity: 0;
+  animation: intro-star-ring 700ms 2780ms cubic-bezier(0, 0, 0.2, 1) both;
+}
 /* Vệt sáng: gradient chữ rộng 250%, đứng yên ở 100% (chỉ thấy màu chữ), quét 100% → 0% một lần (trái → phải). */
 .intro-shine {
   background: linear-gradient(110deg, var(--intro-fg) 40%, var(--intro-hi) 50%, var(--intro-fg) 60%) 100% 0 / 250% 100% no-repeat;
@@ -678,6 +757,8 @@ html:not(.dark) [data-user-block]::before {
   .intro-word,
   .intro-ai,
   .intro-shine,
+  .intro-star,
+  .intro-star-ring,
   .animate-question-up,
   .animate-rise,
   .animate-pulse,

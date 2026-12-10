@@ -128,11 +128,11 @@ export function PublishedReportBody({
           <header className="-mb-1 flex min-w-0 flex-col gap-x-6 gap-y-1.5 border-b border-ink-line pb-4 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <OutlineBars className="size-[22px] shrink-0 text-report-icon" />
-              <h1 className="min-w-0 truncate text-xl leading-7 font-bold tracking-tight text-accent-strong" title={view.ticket.question}>
+              <h1 className="min-w-0 truncate text-type-page font-semibold tracking-tight text-accent-strong" title={view.ticket.question}>
                 {view.ticket.question}
               </h1>
             </div>
-            <p className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 pl-8 text-xs text-ink-muted md:pl-0">
+            <p className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 pl-8 text-type-meta text-ink-muted md:pl-0">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF8EF] px-2.5 py-0.5 font-semibold text-[#15803D] dark:border dark:border-[#4ADE80]/40 dark:bg-[#30D158]/15 dark:text-[#4ADE80]">
                 <CheckCircle2 className="size-3.5" aria-hidden />
                 {audience === "analyst" ? "Đã gửi" : "Đã có kết quả"}
@@ -165,18 +165,23 @@ export function PublishedReportBody({
           {/* Lời diễn giải: luôn hiện, mọi tab. */}
           <section className="flex gap-3 rounded-xl border border-report-line bg-report-summary px-5 py-4" aria-labelledby="report-summary">
             <BookOpenText className="mt-0.5 size-5 shrink-0 text-report-title dark:text-report-icon" aria-hidden />
-            <div className="min-w-0 text-base leading-7 text-report-body dark:text-report-summary-fg">
-              <h2 id="report-summary" className="text-base leading-6 font-semibold text-report-title">
+            <div className="min-w-0 text-type-body text-report-body dark:text-report-summary-fg">
+              <h2 id="report-summary" className="text-type-section font-semibold text-report-title">
                 Lời diễn giải
               </h2>
               <p className="mt-1 font-medium whitespace-pre-line text-report-summary-fg">{r.summary_text}</p>
             </div>
           </section>
 
-          {!noNumbers && <PartTabs ticketId={id} part={part} parts={REPORT_TABS} label="Phần hiển thị của báo cáo" />}
+          {/* Tab cách "Lời diễn giải" xa hơn các khoảng khác (gap 20px + mt-4 = 36px). */}
+          {!noNumbers && (
+            <div className="mt-4">
+              <PartTabs ticketId={id} part={part} parts={REPORT_TABS} label="Phần hiển thị của báo cáo" />
+            </div>
+          )}
 
           {noNumbers && (
-            <div className={cn(CARD, "px-5 py-4 text-sm leading-6")}>
+            <div className={cn(CARD, "px-5 py-4 text-type-ui")}>
               <h2 className="font-semibold text-ink">Báo cáo này không kèm số liệu</h2>
               <p className="text-ink-muted">
                 Hệ thống chỉ gửi phần diễn giải phía trên nên chưa có thẻ số, biểu đồ và bảng (không có nghĩa là kết quả bằng 0). Bảng thô chỉ có ở bước duyệt của Analyst.
@@ -184,7 +189,7 @@ export function PublishedReportBody({
             </div>
           )}
 
-          <div ref={panelRef} className="flex flex-col gap-5">
+          <div ref={panelRef} data-tour="part-content" className="flex flex-col gap-5">
             {/* Nhóm dashboard: thẻ số + biểu đồ xích gần nhau (12px); cách "Lời diễn giải" và bảng 20px để tách nhóm.
                 Tab "Bảng chi tiết": ẩn cả nhóm (thẻ số lẫn biểu đồ). */}
             {showDash && (cards.length > 0 || charts.length > 0) && (
@@ -238,12 +243,12 @@ export function PublishedReportBody({
                   {r.sources.map((s) => (
                     <div key={s.domain + s.template_id} className="space-y-1.5 rounded-[10px] border border-report-divider bg-report-sub p-3">
                       <DomainChip domain={s.domain} />
-                      <p className="text-[13px] leading-5 text-report-title">{s.metric_definition}</p>
-                      <p className="text-xs text-report-muted">
-                        Bảng: {s.tables.length ? <span className="font-mono text-[11px]">{s.tables.join(", ")}</span> : <span className="italic">chưa khai báo</span>}
+                      <p className="text-type-note text-report-title">{s.metric_definition}</p>
+                      <p className="text-type-meta text-report-muted">
+                        Bảng: {s.tables.length ? <span className="font-mono text-type-label">{s.tables.join(", ")}</span> : <span className="italic">chưa khai báo</span>}
                       </p>
-                      <p className="text-xs text-report-muted">
-                        Mẫu: <code className="font-mono text-[11px]">{s.template_id}</code>
+                      <p className="text-type-meta text-report-muted">
+                        Mẫu: <code className="font-mono text-type-label">{s.template_id}</code>
                       </p>
                     </div>
                   ))}
@@ -275,10 +280,10 @@ export function PublishedReportBody({
                 const sentence = `${take.campaign_name} có mức chênh lớn (${from} → ${to}), cần kiểm tra đo lường và đối soát đơn hàng.`;
                 return (
                   <div className="min-w-0 flex-1">
-                    <h2 id="report-take" className="text-[11px] leading-4 font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
+                    <h2 id="report-take" className="text-type-meta font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
                       Kết luận nhanh
                     </h2>
-                    <p className="mt-0.5 line-clamp-2 text-base leading-6 font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]" title={sentence}>
+                    <p className="mt-0.5 line-clamp-2 text-type-body font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]" title={sentence}>
                       {take.campaign_name} có mức chênh lớn (
                       <span className="font-bold text-[#C2410C] dark:text-[#FDBA74]">
                         {from} → {to}

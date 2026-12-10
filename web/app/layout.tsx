@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
-// Inter là variable font → không cần liệt kê weight (đủ 400–700 đang dùng); có bộ ký tự tiếng Việt.
-const font = Inter({
+// Be Vietnam Pro không phải variable font → liệt kê weight đang dùng (400–700); nạp cả italic để chữ "AI" ở logo nghiêng thật (không skew giả).
+const font = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-be-vietnam",
   display: "swap",
 });
 
