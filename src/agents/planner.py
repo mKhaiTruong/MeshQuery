@@ -138,8 +138,10 @@ _QUARTER_TO_MONTH = re.compile(
     re.IGNORECASE,
 )
 # "tháng 8 tới hết tháng 10/2026" (thiếu "từ") → dạng month_range "từ tháng 8 đến hết tháng 10/2026".
+# Không viết lại khi "tháng" có từ bổ nghĩa đứng trước ("giữa tháng 8 tới …"): chèn "từ" sẽ tách "giữa" khỏi
+# "tháng" → _PARTIAL_MONTH không còn bắt → ra kỳ từ ngày 1 (số sai, không hỏi lại).
 _BARE_MONTH_RANGE = re.compile(
-    rf"(?<!từ )\btháng\s+(1[0-2]|0?[1-9])\s+(?:đến|tới)\s+(?:hết\s+)?tháng\s+(1[0-2]|0?[1-9]){_YEAR_TAIL}\b", re.IGNORECASE
+    rf"(?<!từ )(?<!giữa )(?<!đầu )(?<!cuối )(?<!nửa )\btháng\s+(1[0-2]|0?[1-9])\s+(?:đến|tới)\s+(?:hết\s+)?tháng\s+(1[0-2]|0?[1-9]){_YEAR_TAIL}\b", re.IGNORECASE
 )
 _QUARTER_FIRST_MONTH = {"i": 1, "ii": 4, "iii": 7, "iv": 10, "1": 1, "2": 4, "3": 7, "4": 10}
 _MONTH_WORDS = {

@@ -4044,6 +4044,21 @@ def test_resolve_periods_ignores_number_after_full_month():
     assert resolve_periods(ticket, False) == ((date(2026, 9, 1), date(2026, 10, 1)), None)
 
 
+def test_mid_month_range_is_not_rewritten_into_full_month_range():
+    """Kiểm tra lỗi gốc #142: "giữa tháng 8 tới …" không bị chèn "từ" (tách "giữa" khỏi "tháng")."""
+    question = "Tiền ads email giữa tháng 8 tới hết tháng 10/2026"
+    assert _spell_out_periods(question) == question
+
+
+@pytest.mark.parametrize(
+    "question",
+    [pytest.param("Tiền ads email từ giữa tháng 8 tới hết tháng 10/2026 tổng bao nhiêu?", id="giua_t8_range")],
+)
+def test_partial_month_range_reads_no_main_period(question):
+    """Kiểm tra "giữa tháng 8 tới …" không ra kỳ từ ngày 1/8 → (None, None), luồng hỏi lại kỳ như develop."""
+    assert resolve_periods(_preprocessed_ticket(question), False) == (None, None)
+
+
 _POLARITY_TRU_QUESTION = "roas bc t11/26 tru gg ra thi dc bn"
 
 
