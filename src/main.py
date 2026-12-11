@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.agents.planner import warm_example_bank
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
 from src.services.db_connectors import check_data_coverage
@@ -49,7 +50,10 @@ async def lifespan(app: FastAPI):
     # Coverage khai báo trong catalog/data_products.yaml vs tháng có dữ liệu thật: chạy nền, KHÔNG chặn startup,
     # chỉ log (data_coverage_ok / _mismatch / _check_failed). Không cấu hình DB reader → bỏ qua im lặng.
     coverage_check = asyncio.create_task(check_data_coverage(settings))
+    # Embed sẵn example bank (PLANNER_RAG_EXAMPLES=1) để ticket đầu sau deploy không quá timeout RAG; chạy nền.
+    rag_warm = asyncio.create_task(warm_example_bank())
     yield
+    rag_warm.cancel()
     coverage_check.cancel()
     llm_budget.attach_store(None)
     print("Shutting down...")

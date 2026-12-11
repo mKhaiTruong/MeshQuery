@@ -269,3 +269,64 @@ async def test_without_leaves_out_ids_and_reuses_bank_embedding():
     assert [example.id for example in result] == ["roas", "facebook"]  # "week" left out, order kept
     assert sum(len(call) == len(BANK) for call in embed.calls) == 1  # bank embedded once, by the parent
     assert [example.id for example in await retriever.search("tuần", k=1)] == ["week"]  # parent unchanged
+
+
+def test_bank_ids_unique_and_syn_qm_outputs_parse():
+    """Kiểm tra id trong bank không trùng và 15 ví dụ SYN_QM_* parse được thành PlannerAnalysis query_metric."""
+    examples = load_examples()
+    ids = [example.id for example in examples]
+    assert len(ids) == len(set(ids))
+
+    syn_qm = [example for example in examples if example.id.startswith("SYN_QM_")]
+    assert [example.id for example in syn_qm] == [f"SYN_QM_{index:02d}" for index in range(1, 16)]
+    for example in syn_qm:
+        analysis = PlannerAnalysis.model_validate_json(example.output)
+        assert (analysis.status, analysis.intent) == ("ready", "query_metric"), example.id
+
+
+async def test_warm_embeds_bank_once_and_search_reuses_it():
+    """Kiểm tra warm() embed bank đúng 1 lần; search sau đó chỉ embed câu hỏi, không embed lại bank."""
+    embed = FakeEmbedder()
+    retriever = ExampleRetriever(BANK, embed)
+
+    await retriever.warm()
+    assert embed.calls == [[example.question for example in BANK]]
+
+    await retriever.search("ROAS")
+    assert embed.calls[1:] == [["ROAS"]]
+
+
+class FailingEmbedder(FakeEmbedder):
+    """Embedder that records the call, then fails like a provider outage."""
+
+    async def __call__(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(texts)
+        raise RuntimeError("embedding provider down")
+
+
+async def test_warm_example_bank_skips_embedder_when_rag_off(monkeypatch):
+    """Kiểm tra PLANNER_RAG_EXAMPLES tắt → warm_example_bank không gọi embedder."""
+    from src.agents import planner
+
+    embed = FakeEmbedder()
+    monkeypatch.delenv("PLANNER_RAG_EXAMPLES", raising=False)
+    monkeypatch.setattr(planner, "_default_retriever", lambda: ExampleRetriever(BANK, embed))
+
+    await planner.warm_example_bank()
+
+    assert embed.calls == []
+
+
+async def test_warm_example_bank_logs_and_swallows_embedder_error(monkeypatch, caplog):
+    """Kiểm tra embedder ném lỗi lúc warm → chỉ log planner_rag_warm_failed, startup không bị raise."""
+    from src.agents import planner
+
+    embed = FailingEmbedder()
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+    monkeypatch.setattr(planner, "_default_retriever", lambda: ExampleRetriever(BANK, embed))
+
+    with caplog.at_level("WARNING", logger="ai20k.planner"):
+        await planner.warm_example_bank()
+
+    assert len(embed.calls) == 1  # đã thử embed thật, rồi nuốt lỗi
+    assert "planner_rag_warm_failed" in caplog.messages

@@ -166,6 +166,13 @@ class ExampleRetriever:
                 self._vectors = vectors
         return self._vectors
 
+    async def warm(self) -> None:
+        """Embed and cache the bank now, so the first ``search`` only embeds the question.
+
+        Safe to call more than once or alongside ``search``: the bank is embedded once.
+        """
+        await self._bank_vectors()
+
     async def without(self, ids: Collection[str]) -> "ExampleRetriever":
         """Return a retriever over this bank minus the examples in ``ids``.
 

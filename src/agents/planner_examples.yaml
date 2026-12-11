@@ -199,3 +199,52 @@ examples:
 - id: SYN_ROAS_03
   question: Reported ROAS của từng campaign tháng 5/2025, bỏ email.
   output: '{"status":"ready","intent":"query_metric","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-05-01","period_end":"2025-06-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["email"],"low_ratio":null},"metric_scope":"campaign","suggestions":[]}'
+# A. Tổng doanh thu quy gán (attributed_revenue, total)
+- id: SYN_QM_01
+  question: Tổng doanh thu quy gán của TikTok tháng 4/2026 là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-05-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_02
+  question: xin số dt quy gan ben Facebook tháng 2/2026
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-02-01","period_end":"2026-03-01","compare_start":null,"compare_end":null,"channels":["facebook"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_03
+  question: Doanh thu quy gán tháng 5/2026 của mọi kênh trừ TikTok cộng lại được bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-05-01","period_end":"2026-06-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["tiktok"],"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_04
+  question: dt quy gán Google + email T3/26 tổng bn?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-03-01","period_end":"2026-04-01","compare_start":null,"compare_end":null,"channels":["email","google"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_05
+  question: Facebook với Email đem lại bao nhiêu doanh thu quy gán trong tháng 12/2025?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-12-01","period_end":"2026-01-01","compare_start":null,"compare_end":null,"channels":["email","facebook"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+# B. Kỳ cộng dồn nhiều tháng (quý / 2 tháng / nửa năm) = MỘT giá trị query_metric
+- id: SYN_QM_06
+  question: Quý I/2026 kênh Email mang về tổng bao nhiêu doanh thu quy gán?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-01-01","period_end":"2026-04-01","compare_start":null,"compare_end":null,"channels":["email"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_07
+  question: Chi phí quảng cáo TikTok từ tháng 4 đến hết tháng 5/2026 gộp lại là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-06-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_08
+  question: Gộp cả 6 tháng đầu năm 2026, ROAS báo cáo của Email là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-01-01","period_end":"2026-07-01","compare_start":null,"compare_end":null,"channels":["email"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_09
+  question: chi phi qc tiktok ca quý 4/2025 tong cong bn
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-10-01","period_end":"2026-01-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+# C. Thêm kỳ cộng dồn + loại kênh; ROAS "của kênh X"
+- id: SYN_QM_10
+  question: dt quy gán tất cả kênh trừ email từ tháng 2 đến tháng 3/2026 cộng lại bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["attributed_revenue"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-02-01","period_end":"2026-04-01","compare_start":null,"compare_end":null,"channels":null,"exclude_channels":["email"],"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_11
+  question: Nửa đầu năm 2025 Facebook tiêu tổng cộng bao nhiêu tiền quảng cáo?
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2025-01-01","period_end":"2025-07-01","compare_start":null,"compare_end":null,"channels":["facebook"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_12
+  question: ROAS báo cáo của TikTok tháng 1/2026 là bao nhiêu?
+  output: '{"status":"ready","intent":"query_metric","metrics":["reported_roas"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-01-01","period_end":"2026-02-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+# D. Chi phí lóng / 2 kênh
+- id: SYN_QM_13
+  question: T4/26 TikTok tiêu hết mấy củ tiền ads vậy?
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-04-01","period_end":"2026-05-01","compare_start":null,"compare_end":null,"channels":["tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_14
+  question: Google với email t6/2026 tong chi phi qc 2 ben la bao nhieu
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-06-01","period_end":"2026-07-01","compare_start":null,"compare_end":null,"channels":["email","google"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
+- id: SYN_QM_15
+  question: Tháng 1/2026 Facebook và TikTok chi tổng cộng bao nhiêu tiền quảng cáo?
+  output: '{"status":"ready","intent":"query_metric","metrics":["ad_spend"],"domains":["marketing"],"filters":{"grain":"month","period_start":"2026-01-01","period_end":"2026-02-01","compare_start":null,"compare_end":null,"channels":["facebook","tiktok"],"exclude_channels":null,"low_ratio":null},"metric_scope":"total","suggestions":[]}'
