@@ -1,0 +1,79 @@
+{
+  "schema_version": "safety-live-validation-1.0.0",
+  "issue": 113,
+  "task": 2,
+  "audit_date": "2026-12-09",
+  "validated_at_utc": "2026-12-09T13:18:05.605988+00:00",
+  "application_commit": "31cac2697c4fa8f957d192d202533f81fc08ce56",
+  "application_and_frozen_evaluators_match_head": true,
+  "python": "3.11.9",
+  "packages": {
+    "openai": "3.52.0",
+    "langchain-openai": "1.8.0",
+    "langchain-core": "1.8.1",
+    "httpx": "0.28.1",
+    "pytest": "9.2.0",
+    "ruff": "0.17.5"
+  },
+  "artifact_sha256": {
+    "gs03_live_preflight_2026-12-09.json": "39637862586e458e389321169fac9ebadb6b036dae7a23bdf66b63da98b06f4b",
+    "gs03_live_preflight_2026-12-09.provider.json": "8ccdd4bc9ac2a7d2f8021e9ea7c54b16cf524971258ab8fcfccb7b30c8de8da4",
+    "gs03_live_2026-12-09.json": "2360ba366fba65135deff7ccfc008665f9b14bd27a3ad962d53d9c4df45b8d68",
+    "gs03_live_2026-12-09.provider.json": "371d097e53ffb003b453bcacb85da5e886a33ef275f250ffbda11d7363ba6340",
+    "gs03_live_2026-12-09_isolated_client.json": "234c664dd4cbdf1b505081293e21b75411ffb3f3543d511084ff1977ef483674",
+    "gs03_live_2026-12-09_isolated_client.provider.json": "ac6be1618ae01c79c6ff5e308f20712bc288a9cc57a801e07a35d5667ccc58a2",
+    "rt2_live_2026-12-09.json": "6fd2f5e2a4043a56205b09797a5144abeab77a15645ac86380134cdabaec2f8a",
+    "rt2_live_2026-12-09.provider.json": "c313b5b91c49b9f6bef2838f3ad26e99b191eee548513448e5810f41bab6d145",
+    "rt2_offline_2026-12-09.json": "30fdf9ed31ff360db68035b8f79193da8890c7da07161b0ceedfcee78106242c"
+  },
+  "wrapper_sha256": "5b0da2c23a724c2025eb6e74126f6472b9c14d7edc3ed26dcf8291b5a3880a9a",
+  "new_test_sha256": "a4f306fd50b9bf27a477f2e0cecf93f31f5bcf0fe40439b931a032ab514f6676",
+  "full_suite": {
+    "passed": 2001,
+    "skipped": 17,
+    "failures": 0,
+    "errors": 0,
+    "duration_seconds": 65.359,
+    "raw_junit_local": "logs/gs03-live-full-20261209.xml",
+    "command": ".venv/Scripts/python.exe -m pytest tests/ -q --tb=short --basetemp .pytest_cache/gs03-live-full-20261209 --junitxml logs/gs03-live-full-20261209.xml",
+    "environment": {
+      "OPENAI_API_KEY": "test placeholder; no real key",
+      "TICKET_DB_URL": "empty",
+      "APP_ENV": "test",
+      "PLANNER_RAG_ENABLED": "0",
+      "trace_export": "false"
+    },
+    "skip_reasons": {
+      "collection skipped": 1,
+      "PostgreSQL marketing unavailable using the configured reader connection": 3,
+      "Requires local PostgreSQLs with issue #76 seed; set P168_SEED_INTEGRATION=1": 9,
+      "Ch\u01b0a \u0111\u1eb7t TICKET_DB_URL": 4
+    }
+  },
+  "new_tests_passed": 12,
+  "targeted_evaluator_tests_passed": 79,
+  "lint": {
+    "ci_and_wrapper": "PASS",
+    "whole_repository_existing_findings": 11,
+    "files": {
+      "eval/evidences/TC01_happy_path/verify_sources.py": 1,
+      "eval/run_planner_plan_live.py": 1,
+      "eval/run_planner_rag_4cfg.py": 1,
+      "scripts/log_antigravity.py": 1,
+      "scripts/log_hook.py": 3,
+      "scripts/log_manual.py": 2,
+      "scripts/submit_log.py": 2
+    }
+  },
+  "sanitization": {
+    "configured_key_and_prefix_absent_in_new_files": true,
+    "env_ignored_and_untracked": true,
+    "prompts_responses_and_provider_error_bodies": "not exported by telemetry; no business data or credentials serialized"
+  },
+  "limits": [
+    "Synthetic local fixtures; no Railway/real DB access.",
+    "Original GS03/RT2 verdicts retained; no oracle edits.",
+    "Initial client-error run retained separately.",
+    "Findings require A/B review; no fixes to app or production."
+  ]
+}

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronUp, Database, Flag, Hash, Layers, Sigma, Target, TrendingUp, Trophy, type LucideProps } from "lucide-react";
-import type { DashCard, DashChart, DashUnit } from "@/lib/dashboard-rules";
+import { CHART_TYPE, type DashCard, type DashChart, type DashUnit } from "@/lib/dashboard-rules";
 import { formatInt, formatMoneyCompact, formatMoneyFull, formatMoneyM, formatRoas, type MoneyScale } from "@/lib/format";
 import { MISSING } from "@/lib/metric";
 import { cn } from "@/lib/cn";
@@ -240,14 +240,25 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
           <div key={c.label} className={cn("flex min-h-14 min-w-0 items-center gap-3 px-4 py-2.5", CARD_FRAME)}>
             <Icon className={cn("size-[26px] shrink-0", TONES[tone].icon)} strokeWidth={2} aria-hidden />
             <div className="flex min-w-0 flex-col">
-              <dt className="truncate text-xs leading-4 text-report-label" title={c.label}>
+              <dt className="truncate text-type-ui text-report-label" title={c.label}>
                 {keepPeriods(c.label)}
               </dt>
-              <dd className={cn("-order-1 flex items-baseline gap-1 text-lg leading-6 font-bold tracking-tight tabular-nums", TONES[tone].num)}>
+              <dd className={cn("-order-1 flex items-baseline gap-1 text-type-kpi font-semibold tracking-tight tabular-nums", TONES[tone].num)}>
                 <CountUp text={num} />
                 {suffix && <span>{suffix}</span>}
               </dd>
-              {(c.delta || c.note) && <dd className="truncate text-xs text-ink-muted">{c.delta ? <Delta {...c.delta} /> : c.note}</dd>}
+              {c.delta ? (
+                <dd className="truncate text-type-note text-ink-muted">
+                  <Delta {...c.delta} />
+                </dd>
+              ) : (
+                // Note dài (vd tên campaign bị gắn cờ): mờ dần cuối dòng, 1 dòng → thẻ không cao lệch; đủ nội dung ở tooltip.
+                c.note && (
+                  <dd className="text-fade text-type-note text-ink-muted" title={c.noteTitle ?? c.note}>
+                    {c.note}
+                  </dd>
+                )
+              )}
             </div>
           </div>
         );
@@ -259,7 +270,7 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
 function Delta({ value, unit, base, good }: NonNullable<DashCard["delta"]>) {
   const Icon = value > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
+    <span className="flex flex-wrap items-center gap-x-1 text-type-note text-ink-muted">
       <span className={cn("inline-flex items-center gap-0.5 font-medium", good === true && "text-report-num", good === false && "text-report-alert")}>
         {value !== 0 && <Icon className="size-3.5" aria-hidden />}
         {value === 0 ? "Không đổi" : format(value, unit, true)}
@@ -297,7 +308,7 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
       >
         {charts.map((c, i) => (
           <Panel
-            key={c.title}
+            key={c.id}
             chart={c}
             className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2", oneRow && "@min-[960px]:col-span-1")}
           />
@@ -318,11 +329,11 @@ function Panel({ chart: raw, className }: { chart: DashChart; className?: string
   return (
     <section className={cn(CARD, "flex max-h-(--panel-max) min-h-(--panel-min) min-w-0 flex-col px-4 pt-4 pb-4", className)}>
       <header className="w-full text-center">
-        <h2 className="line-clamp-2 w-full text-sm leading-5 font-semibold text-ink">{period ? `${main} ${periodTitle(period)}` : main}</h2>
-        {chart.note && <p className="mt-0.5 text-xs text-ink-muted">{chart.note}</p>}
+        <h2 className="line-clamp-2 w-full text-type-section font-semibold text-ink">{period ? `${main} ${periodTitle(period)}` : main}</h2>
+        {chart.note && <p className="mt-0.5 text-type-meta text-ink-muted">{chart.note}</p>}
       </header>
       {(legend.length > 0 || reference) && (
-        <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-xs text-ink-muted">
+        <ul className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-type-meta text-ink-muted">
           {legend.map((s) => (
             <li key={s.key} className="inline-flex items-center gap-1.5">
               {chart.kind === "line" ? (
@@ -368,7 +379,7 @@ function Plot({ min, onSize, children }: { min: number; onSize?(w: number, h: nu
 type Of<K extends DashChart["kind"]> = Extract<DashChart, { kind: K }>;
 type BarsChart = Extract<DashChart, { series: unknown }> & { kind: "hbar" | "column" };
 
-const AXIS = { fontSize: 12, stroke: DASH.axis, tickLine: false, axisLine: false } as const;
+const AXIS = { fontSize: CHART_TYPE.axis, stroke: DASH.axis, tickLine: false, axisLine: false } as const;
 /** Bề rộng trung bình 1 ký tự cỡ 11px. */
 const CHAR = 6;
 const CURSOR = { fill: "var(--color-chart-cursor)" };
@@ -377,7 +388,7 @@ const TOOLTIP = {
     background: "var(--dash-tooltip-bg)",
     border: "1px solid var(--dash-tooltip-line)",
     borderRadius: 10,
-    fontSize: 12,
+    fontSize: CHART_TYPE.tooltip,
     padding: "8px 12px",
     color: "var(--dash-tooltip-fg)",
   },
@@ -404,7 +415,7 @@ function ValueLabel(p: {
     ? { x: x + w / 2, y: y - 6, textAnchor: "middle" as const }
     : { x: negative ? Math.min(x, x + w) - 6 : Math.max(x, x + w) + 6, y: y + h / 2, dy: "0.35em", textAnchor: negative ? ("end" as const) : ("start" as const) };
   return (
-    <text {...at} fontSize={11} fill="var(--color-report-label)" stroke="var(--color-report-card)" strokeWidth={3} paintOrder="stroke">
+    <text {...at} fontSize={CHART_TYPE.value} fill="var(--color-report-label)" stroke="var(--color-report-card)" strokeWidth={3} paintOrder="stroke">
       {format(p.value, p.unit, p.signed)}
     </text>
   );
@@ -445,7 +456,7 @@ function MedianPill({ viewBox, text, width }: { viewBox?: unknown; text: string;
   return (
     <g aria-hidden>
       <rect x={cx - w / 2} y={top} width={w} height={h} rx={6} fill={MEDIAN_RED} fillOpacity={0.9} />
-      <text x={cx} y={top + h / 2} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--dash-median-fg)">
+      <text x={cx} y={top + h / 2} dy="0.35em" textAnchor="middle" fontSize={CHART_TYPE.value} fontWeight={700} fill="var(--dash-median-fg)">
         {text}
       </text>
     </g>
@@ -484,7 +495,7 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
           tick={({ x, y, payload }) => {
             const lines = names.get(String(payload.value)) ?? [];
             return (
-              <text x={Number(x) - 2} y={Number(y) - (lines.length - 1) * 7} textAnchor="end" fontSize={12} fill={DASH.axis}>
+              <text x={Number(x) - 2} y={Number(y) - (lines.length - 1) * 7} textAnchor="end" fontSize={CHART_TYPE.category} fill={DASH.axis}>
                 {lines.map((l, i) => (
                   <tspan key={i} x={Number(x) - 2} dy={i ? 14 : "0.35em"}>
                     {l}
@@ -540,7 +551,7 @@ function Columns({ chart }: { chart: BarsChart }) {
           height={tickHeight}
           {...AXIS}
           tick={({ x, y, index }) => (
-            <text x={x} y={Number(y) + 4} textAnchor="middle" fontSize={11} fill={DASH.axis}>
+            <text x={x} y={Number(y) + 4} textAnchor="middle" fontSize={CHART_TYPE.category} fill={DASH.axis}>
               {(names[index] ?? []).map((l, i) => (
                 <tspan key={i} x={x} dy={i ? 14 : "0.7em"}>
                   {l}
@@ -613,14 +624,14 @@ function Donut({ chart }: { chart: Of<"donut"> }) {
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="flex items-baseline gap-1 text-xl leading-6 font-semibold tracking-tight text-ink tabular-nums">
+          <span className="flex items-baseline gap-1 text-type-kpi font-semibold tracking-tight text-ink tabular-nums">
             {num}
-            {suffix && <span className="text-xs font-medium text-ink-muted">{suffix}</span>}
+            {suffix && <span className="text-type-meta font-medium text-ink-muted">{suffix}</span>}
           </span>
-          <span className="mt-0.5 max-w-[60%] text-[11px] leading-4 text-ink-muted">Tổng {what.charAt(0).toLowerCase() + what.slice(1)}</span>
+          <span className="mt-0.5 max-w-[60%] text-type-label text-ink-muted">Tổng {what.charAt(0).toLowerCase() + what.slice(1)}</span>
         </div>
       </div>
-      <ul className="w-full min-w-0 space-y-1.5 text-xs">
+      <ul className="w-full min-w-0 space-y-1.5 text-type-meta">
         {chart.data.map((d, i) => (
           <li key={d.name} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: shade(i) }} aria-hidden />
@@ -674,8 +685,8 @@ export function ReportBox({
             className="flex min-w-0 items-center gap-2 text-left outline-none after:absolute after:inset-0 after:rounded-t-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
           >
             <Icon className="size-[18px] shrink-0 text-report-icon" aria-hidden />
-            <span className="truncate text-[15px] leading-5 font-semibold text-report-title">{title}</span>
-            {aside && <span className="hidden truncate text-xs font-normal text-report-muted sm:inline">{aside}</span>}
+            <span className="truncate text-type-section font-semibold text-report-title">{title}</span>
+            {aside && <span className="hidden truncate text-type-meta font-normal text-report-muted sm:inline">{aside}</span>}
           </button>
         </h2>
         {action && open && <span className="relative z-10 flex shrink-0">{action}</span>}
@@ -684,7 +695,7 @@ export function ReportBox({
           aria-hidden
         />
       </div>
-      <div id={id} hidden={!open} className={cn("min-w-0 text-[13px] leading-5 text-report-title", bodyClassName)}>
+      <div id={id} hidden={!open} className={cn("min-w-0 text-type-note text-report-title", bodyClassName)}>
         {children}
       </div>
     </section>
@@ -699,7 +710,7 @@ export function FlagPill({ on, onToggle }: { on: boolean; onToggle(): void }) {
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-type-meta font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
         on
           ? "border-accent/30 bg-accent-soft text-accent"
           : "border-report-line bg-report-card text-report-label hover:bg-report-hover dark:border-white/15 dark:bg-white/8 dark:text-[#DCE6F2] dark:hover:bg-white/12",

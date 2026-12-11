@@ -41,7 +41,13 @@ from src.agents.plan_builder import (
     render_interpretation,
 )
 from src.agents.plan_revision import revise_query_plan
-from src.agents.planner import PlannerAnalysis, PlannerTicket, analyze_ticket, metric_display_name
+from src.agents.planner import (
+    PlannerAnalysis,
+    PlannerTicket,
+    analyze_ticket,
+    metric_display_name,
+    safe_error_detail,
+)
 from src.agents.query_registry import Domain
 from src.agents.template_selector import BindValue, TemplateSelector
 from src.models.schemas import (
@@ -346,12 +352,21 @@ class LlmPlanner:
         try:
             pending = self._build(candidate, revision)
         except PlanBuildError as exc:
-            logger.info("planner_proposal_dropped reason=build_error detail=%s", exc)
+            logger.info("planner_proposal_dropped reason=build_error detail=%s", safe_error_detail(exc))
             return refused
         params = pending.plan.params if pending.plan is not None else None
         period = _period_label(params.period_start, params.period_end, params.grain) if params else None
-        if pending.status != PlannerStatus.READY or period is None or refused.error is None:
-            logger.info("planner_proposal_dropped reason=build_%s", pending.status)
+        # Mỗi điều kiện 1 lý do riêng, kiểm theo thứ tự (trước đây chung "build_<status>" → "build_ready" khó hiểu).
+        if pending.status != PlannerStatus.READY:
+            reason = f"build_{pending.status}"
+        elif period is None:
+            reason = "period_label"
+        elif refused.error is None:
+            reason = "no_refusal_error"
+        else:
+            reason = None
+        if reason is not None:
+            logger.info("planner_proposal_dropped reason=%s", reason)
             return refused
         slots = ProposalSlots(
             metric=candidate.metrics[0], period=period,

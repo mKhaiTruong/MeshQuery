@@ -39,8 +39,14 @@ export interface TicketCreate {
   priority?: Priority; // mặc định "normal"
 }
 
+/**
+ * POST /tickets/{id}/clarification — gửi `{choice}` (chip / tự gõ, "Chat thêm") hoặc `{confirm: true}` ([Đúng]).
+ * `confirm: true` (contract mục 1 #19): dựng plan từ `error.proposal` đã lưu ở server, không gọi LLM, vẫn tính 1 lượt;
+ * ticket không có `error.proposal` → 409; gửi kèm `choice` có giá trị → 422.
+ */
 export interface ClarificationAnswer {
-  choice: string; // chip trong error.suggestions hoặc câu Manager tự gõ (1–2000 ký tự, không ký tự ẩn → sai 422)
+  choice?: string; // ✅ khi confirm = false: chip trong error.suggestions hoặc câu Manager tự gõ (1–2000 ký tự, không ký tự ẩn → sai 422); bỏ trống khi confirm = true
+  confirm?: boolean; // mặc định false; true = Manager bấm [Đúng] cho error.proposal; confirm = true mà choice có giá trị → 422
 }
 
 export type DecisionAction = "approve" | "revise" | "reject";
@@ -314,7 +320,29 @@ export interface ApiError {
   code: ErrorCode | string; // string: FastAPI có thể trả mã khác cho 401/404/409/422/500
   message: string; // tiếng Việt, hiện thẳng lên UI
   suggestions?: string[]; // needs_clarification, too_broad; body 422 khi revise Gate 1: cả needs_clarification lẫn unsupported
+  proposal?: Proposal | null; // chỉ needs_clarification khi LLM điền đủ slot nhưng guard không kiểm được (mục 1 #19); có thì message = proposal.interpretation; thiếu slot / chặn cứng → null. Body 422 revise 2 cổng không bao giờ mang proposal
   denied_domains?: DomainId[]; // chỉ forbidden (HTTP 403)
+}
+
+/**
+ * Cách hiểu đề xuất cho Manager bấm [Đúng] / [Chat thêm] (contract mục 1 #19, issue #120).
+ * Có `proposal` vẫn kèm `suggestions`; UI ưu tiên 2 nút [Đúng] (gửi `{confirm: true}`) / [Chat thêm] (gửi `{choice}`).
+ */
+export interface Proposal {
+  /**
+   * Câu tiếng Việt code sinh từ `slots` theo template (không lấy lời LLM) → luôn khớp plan sẽ dựng.
+   * Template: "Ý bạn là: <nhãn metric> <kỳ>, <phạm vi kênh>?", vd "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?"
+   */
+  interpretation: string;
+  slots: ProposalSlots;
+}
+
+/** Cùng nghĩa với field cùng tên ở QueryPlan / PlanParams. Server lưu proposal theo ticket; `confirm: true` dựng plan từ bản đã lưu này. */
+export interface ProposalSlots {
+  metric: string; // vd "reconciled_roas"
+  period: string; // theo grain: "2026-10" | "2026-W43" | "Q3/2026"
+  channels: string[] | null; // null = mọi kênh
+  exclude_channels: string[] | null; // null = không loại kênh nào
 }
 
 /** Chip cố định backend trả trong 422 `needs_clarification` khi Gate 2 revise với feedback mơ hồ. */

@@ -5,6 +5,7 @@ import { Eye, EyeOff, Moon, Sun, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { homePath, userForLogin } from "@/lib/demo-users";
 import { cn } from "@/lib/cn";
+import { BrandAI } from "@/components/shell/BrandWordmark";
 import { Button } from "@/components/ui";
 import { useTheme, type Theme } from "@/lib/theme";
 
@@ -139,9 +140,9 @@ export function LoginScreen() {
             <div className="min-w-0">
               <span className={cn("flex items-center gap-[0.25em] text-xl leading-tight font-semibold tracking-tight whitespace-nowrap", t.fg)}>
                 MeshQuery
-                <span className={cn("shrink-0 pr-[0.05em] text-[1.05em] font-bold tracking-tight italic", t.muted)}>AI</span>
+                <BrandAI className={t.muted} />
               </span>
-              <p className={cn("font-mono text-[11px] tracking-wide", t.muted)}>P-168 · Reconciliation Console</p>
+              <p className={cn("font-mono text-[11px] tracking-wide", t.muted)}>T-168 · Reconciliation Console</p>
             </div>
           </div>
 

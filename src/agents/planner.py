@@ -11,6 +11,7 @@ from decimal import Decimal
 from functools import cache
 from os import getenv
 from time import perf_counter
+from types import MappingProxyType
 from typing import Literal, Self, TypeVar
 from unicodedata import combining, normalize
 
@@ -53,7 +54,7 @@ from src.agents.query_registry import (
     data_coverage,
     normalize_channels,
 )
-from src.agents.question_aliases import normalize_question
+from src.agents.question_aliases import CHANNEL_DISPLAY, normalize_question
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 
@@ -470,15 +471,53 @@ def _unqualified_metric_terms(question: str, vocabulary: _MetricVocabulary) -> s
     return catches
 
 
-def _metric_clarification(terms: set[str], vocabulary: _MetricVocabulary, intent: PlannerIntent) -> PlannerAnalysis:
+_METRIC_CLARIFICATION = "Xác nhận một chỉ số thực tế cần lấy trong kỳ."
+_MAX_METRIC_CHIPS = 6
+
+
+def _metric_chips(metrics: Iterable[str], vocabulary: _MetricVocabulary) -> list[str]:
+    """Build value-carrying chips ``Dùng <display_name>.`` in the given order, without duplicates.
+
+    Metrics without a catalog display name are skipped; at most ``_MAX_METRIC_CHIPS`` chips.
+    Example: ``["ad_spend", "reported_roas"]`` → ``["Dùng chi phí quảng cáo.", "Dùng ROAS báo cáo."]``.
+    """
+    names = [name for name in dict.fromkeys(metrics) if name in vocabulary.display_names]
+    return [f"Dùng {vocabulary.display_names[name]}." for name in names[:_MAX_METRIC_CHIPS]]
+
+
+def _metric_clarification(
+    terms: set[str],
+    vocabulary: _MetricVocabulary,
+    intent: PlannerIntent,
+    planner_metric: str | None = None,
+) -> PlannerAnalysis:
+    """Ask which metric the user means, with one chip per candidate metric.
+
+    Args:
+        terms: Ambiguous words read from the question, e.g. ``{"roas"}``.
+        vocabulary: Metric vocabulary of the caller's Knowledge scope.
+        intent: Intent whose capability must accept each candidate.
+        planner_metric: Metric the Planner chose; used when ``terms`` give fewer than two candidates.
+
+    Returns:
+        A needs_clarification analysis. Chips are the families of ``terms`` when they give at
+        least two candidates, else ``planner_metric`` followed by its confusable metrics; the
+        generic prompt only when neither gives two chips.
+    """
+    accepts = CAPABILITY_REGISTRY[intent].accepts_metrics
     options = {
         name for term in terms for name in vocabulary.ambiguous.get(term, ())
-        if name in vocabulary.display_names and CAPABILITY_REGISTRY[intent].accepts_metrics([name])
+        if name in vocabulary.display_names and accepts([name])
     }
-    suggestions = [f"Dùng {vocabulary.display_names[name]}." for name in sorted(options)]
+    suggestions = _metric_chips(sorted(options), vocabulary)
+    if len(suggestions) < 2 and planner_metric in vocabulary.display_names:
+        available = [name for name in vocabulary.display_names if accepts([name])]
+        suggestions = _metric_chips(
+            [planner_metric, *_confusable_metrics(planner_metric, vocabulary, available)], vocabulary,
+        )
     return PlannerAnalysis(
         status=PlannerStatus.NEEDS_CLARIFICATION,
-        suggestions=suggestions if len(suggestions) > 1 else ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."],
+        suggestions=suggestions if len(suggestions) > 1 else [_METRIC_CLARIFICATION],
     )
 
 
@@ -542,7 +581,7 @@ def _query_metric_issue(
     if (unqualified or (matches and terms)) and not _resolved_by_clarification(
         ticket, result, matches, unqualified | terms, vocabulary,
     ):
-        return _metric_clarification(unqualified | terms, vocabulary, result.intent)
+        return _metric_clarification(unqualified | terms, vocabulary, result.intent, _first(result.metrics))
     if matches == set(result.metrics) and len(matches) == 1:
         return None
     if single_value and result.metrics and not matches:
@@ -555,8 +594,12 @@ def _query_metric_issue(
             return None
     if matches or terms or single_value:
         terms.update(term for term, family in vocabulary.ambiguous.items() if matches.intersection(family))
-        return _metric_clarification(terms, vocabulary, result.intent)
+        return _metric_clarification(terms, vocabulary, result.intent, _first(result.metrics))
     return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+
+
+def _first(metrics: list[str]) -> str | None:
+    return metrics[0] if metrics else None
 
 
 def channel_filter_issue(channels: list[str] | None, excluded: list[str] | None) -> PlannerAnalysis | None:
@@ -1257,6 +1300,17 @@ def ticket_periods(
             for period in periods
             if not any(period[0] <= start and end <= period[1] for start, end in date_ranges)
         ]
+    # "Tháng 10 thế nào?" rồi dòng làm rõ "Tháng 10/2026" (bấm chip hay tự gõ): "tháng 10" trơn đã có năm
+    # ở dòng sau, không còn thiếu. Chỉ xét dòng làm rõ, đúng số tháng; năm ngoài coverage vẫn do coverage chặn.
+    _, *clarifications = ticket.question.split("\n")
+    clarified = {
+        int(match["t_month"] or match["number"])
+        for line in clarifications
+        for match in PERIOD_TOKEN.finditer(line)
+        if (match["t_month"] and match["t_year"])
+        or (match["kind"] and match["kind"].casefold() == "tháng" and match["year"])
+    }
+    partial =[(kind, number) for kind, number in partial if not (kind == "tháng" and number in clarified)]
     return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
 
 
@@ -1417,7 +1471,201 @@ def _partial_grain_period(
     return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
 
 
+# Chỉ còn là fallback: câu không nhắc kênh catalog nào và LLM cũng không đọc ra kênh → không dựng được chip mang giá trị.
 _CHANNEL_SCOPE_SUGGESTION = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+# Chip kênh mang giá trị (#127). Bộ sinh (_channel_scope_chip) và bộ đọc (_read_channel_chip) dùng chung các hằng
+# này + CHANNEL_DISPLAY để chip nào sinh ra cũng đọc lại được khi Manager bấm (câu gửi lên = câu gốc + "\n" + chip).
+_CHIP_INCLUDE = "Chỉ lấy"
+_CHIP_EXCLUDE = "Không tính"
+_CHIP_ALL = "Tất cả kênh"
+_CHIP_JOIN, _CHIP_JOIN_LAST = ", ", " và "
+_CHIP_MAX = 4
+_CHIP_DISPLAY_TO_CODE = MappingProxyType({display.casefold(): code for code, display in CHANNEL_DISPLAY.items()})
+_CHIP_LINE = re.compile(rf"(?P<verb>{_CHIP_INCLUDE}|{_CHIP_EXCLUDE})\s+(?P<names>.+)", re.IGNORECASE)
+_CHIP_NAME_SEPARATOR = re.compile(
+    rf"\s*{re.escape(_CHIP_JOIN.strip())}\s*|\s+{re.escape(_CHIP_JOIN_LAST.strip())}\s+",
+    re.IGNORECASE,
+)
+
+
+def _chip_channel_codes(names: Iterable[str] | None) -> set[str]:
+    """Return the catalog channels among ``names`` (aliases mapped, unknown names dropped)."""
+    return {catalog_channel(name).strip().casefold() for name in names or []} & set(CHANNEL_DISPLAY)
+
+
+def _join_channel_names(codes: set[str]) -> str:
+    """Join catalog channels as display names in catalog order ("Google và TikTok", "Google, TikTok và Email")."""
+    names = [display for code, display in CHANNEL_DISPLAY.items() if code in codes]
+    if len(names) == 1:
+        return names[0]
+    return f"{_CHIP_JOIN.join(names[:-1])}{_CHIP_JOIN_LAST}{names[-1]}"
+
+
+def _channel_scope_chip(include: set[str], exclude: set[str]) -> str:
+    """Return the chip text for a channel scope of catalog codes; include wins when both are set.
+
+    Example: ``({"google"}, set())`` → "Chỉ lấy Google"; ``(set(), set())`` → "Tất cả kênh".
+    """
+    if include:
+        return f"{_CHIP_INCLUDE} {_join_channel_names(include)}"
+    if exclude:
+        return f"{_CHIP_EXCLUDE} {_join_channel_names(exclude)}"
+    return _CHIP_ALL
+
+
+def _channel_scope_chips(question: str, channels: list[str] | None, excluded: list[str] | None) -> list[str]:
+    """Build value-carrying channel chips for a channel-scope ask-back (#127).
+
+    Order: the LLM's reading (when it named a catalog channel), then "Chỉ lấy" / "Không tính"
+    over every catalog channel the question names (aliases included), then "Tất cả kênh";
+    duplicates removed, at most ``_CHIP_MAX``. The list is the same with or without a
+    proposal: the UI shows chips only when there is no proposal (docs/api_contract.md),
+    so whenever the proposal is dropped (verifier, builder, last clarification turn)
+    every chip, the LLM's reading included, is still there.
+
+    Args:
+        question: Ticket question, clarification lines included.
+        channels: Include channels read by the LLM, possibly aliases ("gg").
+        excluded: Exclude channels read by the LLM.
+
+    Returns:
+        Chip texts, e.g. ``["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]``
+        for an LLM reading of "không tính Email và TikTok"; ``[_CHANNEL_SCOPE_SUGGESTION]``
+        when neither the question nor the LLM names a catalog channel.
+    """
+    llm_include, llm_exclude = _chip_channel_codes(channels), _chip_channel_codes(excluded)
+    mentioned = _mentioned_channels(question) & set(CHANNEL_DISPLAY)
+    chips = []
+    if llm_include or llm_exclude:
+        chips.append(_channel_scope_chip(llm_include, llm_exclude))
+    if mentioned:
+        chips += [_channel_scope_chip(mentioned, set()), _channel_scope_chip(set(), mentioned)]
+    if not chips:
+        return [_CHANNEL_SCOPE_SUGGESTION]
+    chips.append(_CHIP_ALL)
+    return list(dict.fromkeys(chips))[:_CHIP_MAX]
+
+
+def _read_channel_chip(question: str) -> tuple[set[str], set[str]] | None:
+    """Read the newest channel chip the Manager clicked among the clarification lines.
+
+    The first line is the original question and is never read as a chip. The other lines
+    are read from the bottom up: the newest chip line wins over earlier ones, and lines
+    that are not chips (a period answer such as "tháng 10/2026", "Xác nhận: …") are
+    skipped, so a chip still applies after a later ask-back about something else.
+    Only a whole line in chip form counts (see ``_parse_channel_chip``).
+
+    Args:
+        question: Ticket question joined with its clarification lines by "\\n".
+
+    Returns:
+        ``(include, exclude)`` catalog codes of the newest chip, e.g. ``(set(), {"google"})``
+        for "Chi phí tru gg ra\\nKhông tính Google\\ntháng 10/2026"; None when no
+        clarification line is a chip.
+    """
+    _, *clarifications = normalize("NFC", question).split("\n")
+    for line in reversed(clarifications):
+        if (scope := _parse_channel_chip(line)) is not None:
+            return scope
+    return None
+
+
+def _parse_channel_chip(line: str) -> tuple[set[str], set[str]] | None:
+    """Parse one line in chip form ("Chỉ lấy Google và TikTok", "Không tính Email", "Tất cả kênh").
+
+    Every name must be a catalog display name listed once; anything else ("hoặc", "Zalo")
+    is not a chip. A trailing "." and surrounding spaces are ignored.
+
+    Returns:
+        ``(include, exclude)`` catalog codes, ``(set(), set())`` for "Tất cả kênh", or None.
+    """
+    line = line.strip().rstrip(".").strip()
+    if line.casefold() == _CHIP_ALL.casefold():
+        return set(), set()
+    match = _CHIP_LINE.fullmatch(line)
+    if match is None:
+        return None
+    codes: list[str] = []
+    for name in _CHIP_NAME_SEPARATOR.split(match["names"]):
+        code = _CHIP_DISPLAY_TO_CODE.get(name.strip().casefold())
+        if code is None or code in codes:
+            return None
+        codes.append(code)
+    scope = set(codes)
+    return (scope, set()) if match["verb"].casefold() == _CHIP_INCLUDE.casefold() else (set(), scope)
+
+
+# "tru gg ra", "tru gg, fb ra": sau kênh đầu, các kênh nối bằng "," / "và" / "với" (đọc trên câu bỏ dấu), rồi "ra".
+_FOLDED_TRU_CHANNEL_JOIN = re.compile(r"\s*,\s*(?:(?:va|voi)\s+)?|\s+(?:va|voi)\s+", re.IGNORECASE)
+_TRU_TAIL = re.compile(r"\s+ra(?!\w)", re.IGNORECASE)
+
+
+def _drop_ascii_tru_clause(text: str) -> str:
+    """Remove every plain ASCII "tru <channel list> [ra]" clause ("tru gg ra", "tru Google, Facebook ra").
+
+    Detection matches ``_ascii_tru_before_channel`` (compounds such as "du tru" are masked,
+    "trừ" with diacritics never matches); positions are shared between the NFC text and its
+    accent-stripped copy, which keeps one character per character.
+    """
+    text = normalize("NFC", text)
+    folded = _strip_accents(text)
+    masked = _ASCII_TRU_COMPOUND.sub(lambda hit: "_" * len(hit[0]), text)
+    spans = []
+    for hit in _ASCII_TRU.finditer(masked):
+        channel = _CHANNEL_MENTION.match(folded, hit.end())
+        if channel is None:
+            continue
+        end = channel.end()
+        while (join := _FOLDED_TRU_CHANNEL_JOIN.match(folded, end)) and (
+            following := _CHANNEL_MENTION.match(folded, join.end())
+        ):
+            end = following.end()
+        if tail := _TRU_TAIL.match(text, end):
+            end = tail.end()
+        spans.append((hit.start(), end))
+    for start, end in reversed(spans):
+        text = f"{text[:start]} {text[end:]}"
+    return re.sub(r"\s+([,.;?!])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
+
+
+def _chip_clause(scope: tuple[set[str], set[str]]) -> str | None:
+    """Return a chip as an inline clause ("không tính Google", "chỉ lấy Google và TikTok"); None for all channels."""
+    chip = _channel_scope_chip(*scope)
+    return None if chip == _CHIP_ALL else chip[0].lower() + chip[1:]
+
+
+def _llm_question(question: str) -> str:
+    """Rewrite a question whose clarification lines hold a channel chip into one line for the LLM (#127).
+
+    Probes with the real LLM: a chip on its own line ("…\\nKhông tính Google"), any other
+    clarification line after it ("…\\ntháng 10/2026"), or a plain "tru gg ra" all made it
+    answer ``unsupported``, while the same content as one sentence came back ready. So, only
+    when some clarification line is a chip: drop "tru <channel> ra" from the original
+    question (the chip already states the scope), then join every clarification line with
+    ", " — the newest chip as a clause ("không tính Google"; "Tất cả kênh" adds none; older
+    chips are dropped, as in ``_read_channel_chip``), other lines verbatim. Without a chip
+    the question is returned unchanged. Only the text sent to the LLM changes: the ticket,
+    its clarifications and every code check keep the original question.
+
+    Args:
+        question: Normalized question joined with its clarification lines by "\\n".
+
+    Returns:
+        The LLM text, e.g. "Chi phí quảng cáo tháng 10/2026, không tính Google, tháng 10/2026"
+        for "Chi phí quảng cáo tháng 10/2026 tru Google ra\\nKhông tính Google\\ntháng 10/2026".
+    """
+    first, *clarifications = question.split("\n")
+    chips = [_parse_channel_chip(line) for line in clarifications]
+    newest = max((index for index, chip in enumerate(chips) if chip is not None), default=None)
+    if newest is None:
+        return question
+    parts = [_drop_ascii_tru_clause(first).rstrip(" ,.;?!")]
+    for index, (line, chip) in enumerate(zip(clarifications, chips, strict=True)):
+        if chip is None:
+            parts.append(line.strip())
+        elif index == newest:
+            parts.append(_chip_clause(chip) or "")
+    return ", ".join(part for part in parts if part)
 
 
 def period_coverage_issue(
@@ -1456,6 +1704,177 @@ def period_coverage_issue(
     )
 
 
+_MAX_PERIOD_CHIPS = 3
+
+
+def _covered_months(domains: Iterable[str]) -> list[date]:
+    """List the first day of every month covered by all ``domains``, newest first."""
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    if not coverage:
+        return []
+    first = max(item.first_month for item in coverage)
+    month = min(item.last_month for item in coverage)
+    months = []
+    while month >= first:
+        months.append(month)
+        month = (month - timedelta(days=1)).replace(day=1)
+    return months
+
+
+def _period_chips(ticket: PlannerTicket, domains: Iterable[str]) -> list[str]:
+    """Build month chips from the domains' data coverage, e.g. ``["Tháng 11/2026", "Tháng 10/2026"]``.
+
+    A month the question names without a year ("Tháng 10 thế nào?") gives only that month in
+    each covered year; otherwise the ``_MAX_PERIOD_CHIPS`` newest covered months. Newest first.
+    """
+    months = _covered_months(domains)
+    try:
+        _, partial, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        partial = []
+    asked = {number for kind, number in partial if kind == "tháng"}
+    chosen = [month for month in months if month.month in asked] or months
+    return [f"Tháng {month.month}/{month.year}" for month in chosen[:_MAX_PERIOD_CHIPS]]
+
+
+def _missing_slot_clarification(
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    question: str,
+    vocabulary: _MetricVocabulary,
+    knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Replace the LLM's prompt-style chips with value chips when one query_metric slot is missing (#133).
+
+    Code reads the question and its clarification lines itself; the LLM's suggestions are not parsed.
+    Slots are asked one at a time, metric first, then period:
+
+    1. No metric label read: ``Dùng <display_name>.`` for every metric of the caller's
+       Knowledge scope (RBAC) that query_metric accepts, in ``METRIC_REGISTRY`` order, at most
+       ``_MAX_METRIC_CHIPS``. A family word ("doanh thu") narrows the chips to its family.
+    2. Exactly one metric, in scope, and no main period: month chips from the coverage of the
+       metric's domains (see ``_period_chips``).
+    3. Exactly one metric, in scope, and a main period: both slots are known, so the LLM's
+       ask-back gets a ready proposal (see ``_slot_proposal``).
+
+    Args:
+        result: The LLM's needs_clarification analysis.
+        ticket: Ticket whose question holds the original line plus clarification lines.
+        question: ``ticket.question`` folded by ``_metric_text``.
+        vocabulary: Metric vocabulary of the caller's Knowledge scope.
+        knowledge_scope: Caller's Knowledge scope, for re-validating a proposal.
+
+    Returns:
+        A needs_clarification analysis with value chips or with a proposal, or None to keep
+        the LLM's own clarification (several metrics, a period error, comparison period,
+        threshold and other cases).
+    """
+    matches, _ = _metric_label_matches(question, vocabulary)
+    if not matches:
+        accepts = CAPABILITY_REGISTRY[PlannerIntent.QUERY_METRIC].accepts_metrics
+        terms = {
+            term for term in set(vocabulary.ambiguous).union(_PUBLIC_AMBIGUOUS_METRIC_TERMS)
+            if re.search(_literal_metric_label(term), question)
+        }
+        if terms:
+            family = _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
+            return family if family.suggestions != [_METRIC_CLARIFICATION] else None
+        chips = _metric_chips([name for name in METRIC_REGISTRY if accepts([name])], vocabulary)
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips) if chips else None
+    if len(matches) != 1:
+        return None
+    metric = next(iter(matches))
+    if metric not in vocabulary.display_names:
+        return None  # ngoài Knowledge scope của người hỏi: không gợi ý kỳ, để luồng cũ chặn
+    try:
+        target, _ = resolve_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    if target is not None:
+        return _slot_proposal(result, ticket, metric, target, knowledge_scope)
+    chips = _period_chips(ticket, METRIC_REGISTRY[metric].domains)
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips) if chips else None
+
+
+# Từ của intent khác query_metric mà _OUTSIDE_METRIC_SCOPE chưa bắt (nó cần số / "so sánh" / "xếp hạng"…).
+_NOT_SINGLE_VALUE = re.compile(
+    r"\b(?:so với|tháng trước|kỳ trước|cùng kỳ|ngưỡng|vượt|chênh|biến động|thay đổi|"
+    r"top|bottom|xếp|rank|compare|vs|threshold|trend)\b"
+)
+
+
+def _slot_proposal(
+    result: PlannerAnalysis,
+    ticket: PlannerTicket,
+    metric: str,
+    target: tuple[date, date],
+    knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Attach a ready reading built from the slots code read when the LLM still asks back.
+
+    Measured with the real LLM: after the Manager clicks a period chip ("Chi phí quảng cáo là
+    bao nhiêu?" then "Tháng 11/2026"), the classifier keeps asking for the period although both
+    slots are on the lines. The candidate is a single-metric query_metric over ``target`` (month
+    grain, every channel); it goes through ``_validate_analysis`` like an LLM reading, then the
+    #124 flow (verifier, plan builder, Proposal, [Đúng]). No extra LLM call is made here.
+
+    Args:
+        result: The LLM's needs_clarification analysis, kept as the ask-back.
+        ticket: Ticket whose question holds the original line plus clarification lines.
+        metric: The one in-scope metric code read from the question.
+        target: Main period resolved by ``resolve_periods``, end exclusive.
+        knowledge_scope: Caller's Knowledge scope.
+
+    Returns:
+        ``result`` carrying the candidate as proposal, or None (old behaviour) when the
+        question names a channel or a comparison / threshold / ranking word, or the
+        candidate is not a ready single-metric query_metric.
+    """
+    folded = _metric_text(ticket.question)
+    if _mentioned_channels(ticket.question) or _NOT_SINGLE_VALUE.search(folded):
+        return None
+    candidate = PlannerAnalysis(
+        status=PlannerStatus.READY,
+        intent=PlannerIntent.QUERY_METRIC,
+        domains=sorted(Domain(name) for name in METRIC_REGISTRY[metric].domains),
+        metrics=[metric],
+        filters=AnalysisFilters(grain="month", period_start=target[0], period_end=target[1]),
+    )
+    try:
+        candidate = _validate_analysis(candidate, ticket, knowledge_scope=knowledge_scope)
+    except ValueError:
+        return None
+    if (
+        candidate.status != PlannerStatus.READY
+        or candidate.intent != PlannerIntent.QUERY_METRIC
+        or candidate.metrics != [metric]
+    ):
+        return None
+    logger.info("planner_slot_proposal metric=%s", metric)
+    return result.with_proposal(candidate)
+
+
+_ERROR_CODE = re.compile(r"[a-z_]+")
+
+
+def safe_error_detail(exc: Exception) -> str:
+    """Return a log-safe detail for an exception: its internal error code, or else its class name.
+
+    Internal codes ("query_metric_invalid_metrics") are logged as is. Any other message
+    (spaces, capitals, punctuation; e.g. a pydantic ``ValidationError``, which is a
+    ``ValueError``) may quote user input, so only the class name is returned.
+
+    Args:
+        exc: The caught exception.
+
+    Returns:
+        ``"invalid_plan_metrics"`` for ``PlanBuildError("invalid_plan_metrics")``;
+        ``"ValueError"`` for ``ValueError("Bad Input: Chi phí email")``.
+    """
+    message = str(exc)
+    return message if _ERROR_CODE.fullmatch(message) else type(exc).__name__
+
+
 def _channel_scope_candidate(
     result: PlannerAnalysis, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None,
 ) -> PlannerAnalysis | None:
@@ -1467,10 +1886,18 @@ def _channel_scope_candidate(
     A question that names a channel ("spend gg", "Google ấy") but a candidate with neither
     ``channels`` nor ``exclude_channels`` is dropped: the proposal sentence would have no
     channel clause, so the Manager could not see the channel was lost.
+
+    A candidate is also dropped when its ``channels`` (include) may be reversed: the question
+    has a plain ASCII "tru" before a channel ("tru gg ra", see ``_ascii_tru_before_channel``),
+    or names an included channel negated ("đừng lấy email", see ``_negated``). A wrong-way
+    proposal is worse than asking back; an exclude-only candidate ("tru gg" → exclude
+    google) keeps its proposal.
     """
     try:
         candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
-    except ValueError:
+    except ValueError as exc:
+        # pydantic ValidationError cũng là ValueError, message có thể chứa input người dùng → safe_error_detail.
+        logger.info("planner_proposal_dropped reason=invalid_candidate detail=%s", safe_error_detail(exc))
         return None
     if (
         candidate.status != PlannerStatus.READY
@@ -1481,6 +1908,15 @@ def _channel_scope_candidate(
     filters = candidate.filters or AnalysisFilters()
     if _mentioned_channels(ticket.question) and not (filters.channels or filters.exclude_channels):
         logger.info("planner_proposal_dropped reason=channel_missing")
+        return None
+    # Proposal ngược chiều ("tru gg ra", "đừng lấy email" mà ứng viên lại CHỈ LẤY kênh đó) nguy hiểm hơn hỏi lại.
+    # Ứng viên loại trừ ("tru gg" → exclude google) là đúng chiều → giữ.
+    included = set(filters.channels or [])
+    if (included and _ascii_tru_before_channel(ticket.question)) or any(
+        canonical_channel(match[0]) in included and _negated(ticket.question, match)
+        for match in _CHANNEL_MENTION.finditer(ticket.question)
+    ):
+        logger.info("planner_proposal_dropped reason=channel_polarity")
         return None
     return candidate
 
@@ -1595,6 +2031,16 @@ def _validate_analysis(
         if scope := read_channel_scope(ticket.question):
             channels = normalize_channels(sorted(scope[0]))
             excluded = normalize_channels(sorted(scope[1]))
+    # Manager đã bấm chip kênh (#127), kể cả ở lượt làm rõ trước: chip mới nhất là phạm vi đã chốt → thay cách hiểu
+    # của LLM, bỏ qua guard kênh
+    # (kể cả "tru gg ra" / "không chỉ…" trong câu gốc, vốn làm guard luôn hỏi lại).
+    chip_scope = _read_channel_chip(ticket.question)
+    if chip_scope is not None:
+        logger.info(
+            "channel_scope_chip include=%s exclude=%s", ",".join(sorted(chip_scope[0])), ",".join(sorted(chip_scope[1]))
+        )
+        channels = normalize_channels(sorted(chip_scope[0]))
+        excluded = normalize_channels(sorted(chip_scope[1]))
     # Kênh loại đã đổi về tên catalog ở trên → nhận cả khi câu chỉ nhắc alias ("tru gg" → "google").
     mentioned = _mentioned_channels(ticket.question)
     for channel in [*(channels or []), *(excluded or [])]:
@@ -1629,13 +2075,17 @@ def _validate_analysis(
                 vocabulary = _metric_vocabulary(knowledge_scope)
                 if terms := _unqualified_metric_terms(question, vocabulary):
                     return _metric_clarification(terms, vocabulary, PlannerIntent.QUERY_METRIC)
+                if result.status == PlannerStatus.NEEDS_CLARIFICATION and (
+                    slot := _missing_slot_clarification(result, ticket, question, vocabulary, knowledge_scope)
+                ):
+                    return slot
         return result
-    if not trust_channel_scope:
-        clarification = PlannerAnalysis(
-            status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_CHANNEL_SCOPE_SUGGESTION],
-        )
+    if not trust_channel_scope and chip_scope is None:
         if not _validate_channel_scope(ticket.question, channels, excluded):
-            return clarification.with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
+            return PlannerAnalysis(
+                status=PlannerStatus.NEEDS_CLARIFICATION,
+                suggestions=_channel_scope_chips(ticket.question, channels, excluded),
+            ).with_proposal(_channel_scope_candidate(llm_result, ticket, knowledge_scope))
     # Giống exclude_channels: "chỉ lấy gg" phải lọc "google" (tên catalog), không lọc chuỗi "gg".
     # Đổi sau các check trên vì chúng đối chiếu tên kênh với câu hỏi gốc.
     channels = normalize_channels([catalog_channel(channel) for channel in channels or []])
@@ -1837,7 +2287,8 @@ async def _verify_query_metric(
     its confusable ones, with a short dedicated prompt.
 
     Args:
-        ticket: Original Ticket; the question is sent unmasked, channels and periods are
+        ticket: Ticket as sent to the LLM (``_llm_question`` folds channel-chip lines into
+            one line, #127); the question is sent unmasked, channels and periods are
             ignored by instruction (other guards check them).
         analysis: Ready query_metric analysis from the Planner.
         llm: Injected runnable, or None for the "classify" model (temperature 0).
@@ -1849,11 +2300,20 @@ async def _verify_query_metric(
         that fails ``MetricVerification`` or a provider failure; the last two are logged
         apart as ``..._invalid_output`` / ``..._unavailable``). The verifier never makes a
         ticket ``unsupported``.
+
+        Chips carry the metric to pick (#133): ``Dùng <Planner metric>.`` then
+        ``Dùng <verifier metric>.`` when the verifier names another metric that has a
+        definition (one chip when both are the same); ``unclear`` or a verifier failure gives
+        the Planner metric then its confusable metrics. Missing knowledge or a Planner metric
+        without definition keeps the generic prompt.
     """
-    clarification = PlannerAnalysis(
-        status=PlannerStatus.NEEDS_CLARIFICATION,
-        suggestions=["Xác nhận một chỉ số thực tế cần lấy trong kỳ."],
-    )
+    clarification = PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_METRIC_CLARIFICATION])
+    vocabulary = _metric_vocabulary(scope)
+
+    def ask(metrics: list[str]) -> PlannerAnalysis:
+        chips = _metric_chips(metrics, vocabulary)
+        return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips or [_METRIC_CLARIFICATION])
+
     try:
         knowledge = await asyncio.to_thread(load_knowledge_base)
         documents = knowledge.documents_for_indexing(
@@ -1872,7 +2332,7 @@ async def _verify_query_metric(
     metric = analysis.metrics[0]
     if metric not in definitions:
         return clarification
-    shown = [metric, *_confusable_metrics(metric, _metric_vocabulary(scope), definitions)]
+    shown = [metric, *_confusable_metrics(metric, vocabulary, definitions)]
     payload = {
         "question": ticket.question.strip(),
         "planner_metric": metric,
@@ -1892,7 +2352,7 @@ async def _verify_query_metric(
             )
         else:
             logger.warning("planner_metric_verification_unavailable")
-        return clarification
+        return ask(shown)
 
     logger.info(
         "planner_metric_verification verdict=%s planner_metric=%s verifier_metric=%s",
@@ -1900,7 +2360,10 @@ async def _verify_query_metric(
     )
     if decision.verdict == "match" and decision.metric == metric:
         return analysis
-    return clarification
+    if decision.verdict != "unclear" and decision.metric in definitions:
+        # "other_metric" (hoặc "match" lệch metric): Planner trước, metric verifier sau; trùng → 1 chip.
+        return ask([metric, decision.metric])
+    return ask(shown)
 
 
 async def analyze_ticket(
@@ -1921,8 +2384,9 @@ async def analyze_ticket(
     The question is rewritten once into a working copy: ``normalize_question`` first
     ("T9/26 ko tinh gg" → "tháng 9/2026 không tính Google"; on by default,
     ``PLANNER_NORMALIZE=0`` turns it off), then short years ("năm 26" → "năm 2026").
-    That copy feeds the LLM, every code guard and the verifier; the caller's ``ticket``
-    is left untouched for display.
+    That copy feeds every code guard; the caller's ``ticket`` is left untouched for display.
+    The LLM calls (Planner and verifier) get the same copy, except that clarification lines
+    holding a channel chip are first folded into one line by ``_llm_question`` (#127).
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     question = ticket.question
@@ -1930,6 +2394,8 @@ async def analyze_ticket(
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
     ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+    # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
+    llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
     context = None
     trace = RetrievalTrace("disabled")
     if getenv("PLANNER_RAG_ENABLED") == "1":
@@ -1939,7 +2405,7 @@ async def analyze_ticket(
         observe_retrieval(trace)
 
     system_prompt = await _system_prompt(ticket.question, retriever)
-    ticket_payload = ticket.model_dump_json(exclude_none=True)
+    ticket_payload = llm_ticket.model_dump_json(exclude_none=True)
     if context is not None:
         system_prompt = f"{system_prompt}\n\n{CONTEXT_INSTRUCTIONS}"
         ticket_payload = json.dumps(
@@ -1955,11 +2421,11 @@ async def analyze_ticket(
 
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
-        analysis = await _verify_query_metric(ticket, analysis, llm, knowledge_scope)
+        analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
     elif analysis.proposed is not None:
         # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
         try:
-            verified = await _verify_query_metric(ticket, analysis.proposed, llm, knowledge_scope)
+            verified = await _verify_query_metric(llm_ticket, analysis.proposed, llm, knowledge_scope)
         except LLMBudgetExceededError:
             # Hết trần LLM/ngày ở lượt verifier phụ: không biến câu hỏi lại đã có thành 429.
             logger.info("planner_proposal_dropped reason=llm_budget")

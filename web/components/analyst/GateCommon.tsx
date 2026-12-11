@@ -63,13 +63,14 @@ function Dot() {
 /**
  * Thanh đầu trang màn Gate, kiểu màn kết quả Manager: icon · câu hỏi (1 dòng, trỏ chuột thấy đủ) · dòng "Đã làm rõ" |
  * [Ưu tiên Cao] • phiên bản • người tạo • giờ (trạng thái nằm ở thanh hành động dưới đáy và sidebar). Kẻ mảnh phía dưới. Hẹp: phần phải xuống dòng, thụt thẳng chữ.
+ * Sát mép trên (khung chứa không đệm trên), cao đúng h-16 như thanh logo sidebar → vạch kẻ dưới thẳng hàng đáy thanh logo; hẹp (2 hàng): tối thiểu h-16.
  */
 export function GateTicketBar({ ticket, version, clarifications }: { ticket: Ticket; version?: ReactNode; clarifications?: string[] }) {
   // Câu Manager đã làm rõ (theo thứ tự), 1 dòng dưới câu hỏi; trỏ chuột thấy đủ.
   const clarified = clarifications?.filter((c) => c.trim()).join(" · ");
   const high = ticket.priority === "high";
   return (
-    <header className="mt-3 flex min-w-0 flex-col gap-x-6 gap-y-1.5 border-b border-ink-line pb-4 @min-[768px]:flex-row @min-[768px]:items-center">
+    <header className="flex min-h-16 min-w-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line py-2.5 @min-[768px]:h-16 @min-[768px]:flex-row @min-[768px]:items-center @min-[768px]:py-0">
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <OutlineBars className="size-[22px] shrink-0 text-report-body" />
         <div className="min-w-0">
@@ -218,7 +219,7 @@ export function GateActionBar({
   const spin = <Loader2 className="size-4 animate-spin" aria-hidden />;
   return (
     // Dính đáy vùng nội dung: nền trắng, kẻ mảnh phía trên; hai mép thẳng với các mảng.
-    <div ref={barRef} className="sticky bottom-0 z-10 border-t border-ink-line bg-report-card">
+    <div ref={barRef} data-tour="gate-actions" className="sticky bottom-0 z-10 border-t border-ink-line bg-report-card">
       {/* Vùng hẹp: nhãn một hàng, nút xuống hàng dưới. */}
       <div className="flex w-full items-center gap-2 px-(--gate-x) py-2 @max-[720px]:flex-wrap @max-[720px]:justify-end">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @max-[720px]:basis-full">

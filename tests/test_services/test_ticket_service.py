@@ -1556,7 +1556,8 @@ PROPOSAL_ANALYSIS = {
                 "exclude_channels": ["email", "tiktok"]},
     "suggestions": [],
 }
-CHANNEL_SCOPE_CHIP = "Xác nhận danh sách kênh cần lấy và danh sách kênh cần loại trừ."
+# Chip kênh mang giá trị (#127), có hay không proposal đều đủ chip; chip theo cách hiểu của LLM đứng đầu.
+CHANNEL_SCOPE_CHIPS = ["Không tính TikTok và Email", "Chỉ lấy TikTok và Email", "Tất cả kênh"]
 MATCH_AD_SPEND = {"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"}
 
 
@@ -1582,7 +1583,7 @@ async def test_unverified_channel_scope_creates_proposal_with_pending_plan():
 
     interpretation = "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email và TikTok?"
     assert record.ticket.status == "needs_clarification"
-    assert (record.error.message, record.error.suggestions) == (interpretation, [CHANNEL_SCOPE_CHIP])
+    assert (record.error.message, record.error.suggestions) == (interpretation, CHANNEL_SCOPE_CHIPS)
     assert record.error.proposal.interpretation == interpretation
     assert record.error.proposal.slots.model_dump() == {
         "metric": "ad_spend", "period": "2026-11", "channels": None, "exclude_channels": ["email", "tiktok"],
@@ -1614,7 +1615,7 @@ async def test_verifier_rejection_keeps_old_clarification():
 
     assert record.ticket.status == "needs_clarification"
     assert record.error.proposal is None
-    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
     assert (record.pending_plan, record.pending_bindings) == (None, {})
 
 
@@ -1680,28 +1681,33 @@ async def test_too_broad_candidate_gets_no_proposal():
 
     assert record.ticket.status == "needs_clarification"
     assert record.error.proposal is None
-    assert record.error.suggestions == [CHANNEL_SCOPE_CHIP]
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
     assert (record.plan, record.pending_plan) == (None, None)
 
 
 @pytest.mark.parametrize(
     ("filters", "sentence"),
     [
-        # LLM hiểu NGƯỢC chiều: guard không kiểm được chiều → không ra ready, câu đề xuất lộ ra cho Manager thấy sai.
-        ({"channels": ["email"], "exclude_channels": None}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, chỉ kênh Email?"),
+        # LLM hiểu NGƯỢC chiều (lấy kênh bị phủ định): proposal ngược chiều nguy hiểm hơn hỏi lại → chỉ chip.
+        ({"channels": ["email"], "exclude_channels": None}, None),
         ({"channels": None, "exclude_channels": ["email"]}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email?"),
     ],
     ids=["llm_nguoc_chieu", "llm_dung_chieu"],
 )
-async def test_unchecked_polarity_is_proposed_not_ready(filters, sentence):
-    """Kiểm tra "đừng lấy email" (guard không đọc được chiều): cả 2 cách LLM hiểu đều thành proposal, không READY."""
+async def test_unchecked_polarity_is_never_ready(filters, sentence):
+    """Kiểm tra "đừng lấy email" (guard không đọc được chiều): không READY; chỉ cách hiểu đúng chiều ra proposal."""
     question = "Tổng chi phí quảng cáo tháng 11/2026, đừng lấy email"
     service = _proposal_service(_analysis_with(**filters), MATCH_AD_SPEND)
     record = await service.create(TicketCreate(question=question), MGR)
 
     assert record.ticket.status == "needs_clarification"
+    assert record.plan is None
+    if sentence is None:
+        assert record.error.proposal is None and record.pending_plan is None
+        assert "Không tính Email" in record.error.suggestions
+        return
     assert record.error.message == record.error.proposal.interpretation == sentence
-    assert record.plan is None and record.pending_plan is not None
+    assert record.pending_plan is not None
 
 
 async def test_next_planner_result_clears_pending_plan():
@@ -1792,6 +1798,137 @@ async def test_proposal_before_last_turn_is_kept():
     assert record.ticket.status == "awaiting_plan_approval" and len(record.clarifications) == 3
 
 
+# ----- #120: lý do bỏ proposal phải đọc được trong log (planner_proposal_dropped reason=...) -----
+
+
+def _dropped(caplog):
+    """Return every ``planner_proposal_dropped`` log message captured so far.
+
+    Args:
+        caplog: pytest log capture fixture.
+
+    Returns:
+        Messages in emit order, e.g. ``["planner_proposal_dropped reason=build_too_broad"]``.
+    """
+    return [record.getMessage() for record in caplog.records if "planner_proposal_dropped" in record.getMessage()]
+
+
+def _assert_no_proposal(record):
+    """Assert the ticket kept the channel ask-back with value chips (#127): no proposal, nothing pending, no plan."""
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == CHANNEL_SCOPE_CHIPS
+    assert (record.plan, record.pending_plan, record.pending_bindings) == (None, None, {})
+
+
+async def test_created_proposal_logs_no_drop_reason(caplog):
+    # Đối chứng happy path: proposal dựng được → log planner_proposal_created, không có dòng dropped nào.
+    caplog.set_level(logging.INFO)
+    record = await _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND).create(
+        TicketCreate(question=PROPOSAL_QUESTION), MGR,
+    )
+
+    assert record.pending_plan is not None
+    assert "planner_proposal_created metric=ad_spend" in caplog.text
+    assert _dropped(caplog) == []
+
+
+@pytest.mark.parametrize(
+    ("message", "detail"),
+    [
+        pytest.param("invalid_plan_metrics", "invalid_plan_metrics", id="ma_loi_noi_bo"),
+        # Message tự do (dấu cách, chữ hoa, có thể chép input người dùng) → chỉ log tên class.
+        pytest.param("Bad Input: Chi phí email", "PlanBuildError", id="message_tu_do"),
+    ],
+)
+async def test_builder_error_drop_is_logged_with_safe_detail(monkeypatch, caplog, message, detail):
+    # Kiểm tra builder raise PlanBuildError cho ứng viên → log reason=build_error + detail an toàn, không pending_plan.
+    real_build = ticket_service.build_query_plan
+
+    def failing_build(analysis, **kwargs):
+        if analysis.status == PlannerStatus.READY:
+            raise PlanBuildError(message)
+        return real_build(analysis, **kwargs)
+
+    monkeypatch.setattr(ticket_service, "build_query_plan", failing_build)
+    caplog.set_level(logging.INFO)
+    record = await _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND).create(
+        TicketCreate(question=PROPOSAL_QUESTION), MGR,
+    )
+
+    _assert_no_proposal(record)
+    assert _dropped(caplog) == [f"planner_proposal_dropped reason=build_error detail={detail}"]
+    assert "Bad Input" not in caplog.text
+
+
+async def test_too_broad_candidate_drop_is_logged_with_status(caplog):
+    # Kiểm tra ứng viên ra plan too_broad → log reason=build_too_broad (status của builder), không pending_plan.
+    from src.agents.plan_builder import QueryValidator
+    from src.services.ticket_service import LlmPlanner
+
+    validator = Mock(spec=QueryValidator)
+    validator.estimate_rows.return_value = 10**9
+    planner = LlmPlanner(_scripted_llm(PROPOSAL_ANALYSIS, MATCH_AD_SPEND), validator=validator, max_rows_scanned=1)
+    caplog.set_level(logging.INFO)
+    record = await TicketService(InMemoryTicketRepository(), planner, now=_clock()).create(
+        TicketCreate(question=PROPOSAL_QUESTION), MGR,
+    )
+
+    _assert_no_proposal(record)
+    assert _dropped(caplog) == ["planner_proposal_dropped reason=build_too_broad"]
+
+
+async def test_candidate_without_period_label_is_dropped(monkeypatch, caplog):
+    # Kiểm tra plan ứng viên READY nhưng kỳ không có nhãn (_period_label → None) → không proposal, đúng 1 dòng dropped.
+    monkeypatch.setattr(ticket_service, "_period_label", lambda *args: None)
+    caplog.set_level(logging.INFO)
+    record = await _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND).create(
+        TicketCreate(question=PROPOSAL_QUESTION), MGR,
+    )
+
+    _assert_no_proposal(record)
+    assert _dropped(caplog) == ["planner_proposal_dropped reason=period_label"]
+
+
+def test_refusal_without_error_drops_proposal(caplog):
+    # Kiểm tra _propose khi kết quả gốc không có error (không có chỗ gắn proposal) → trả nguyên refused, reason=no_refusal_error.
+    from src.agents.planner import PlannerAnalysis, PlannerTicket, _channel_scope_candidate
+    from src.services.ticket_service import LlmPlanner
+
+    candidate = _channel_scope_candidate(
+        PlannerAnalysis.model_validate_json(json.dumps(PROPOSAL_ANALYSIS)), PlannerTicket(question=PROPOSAL_QUESTION), None,
+    )
+    refused = PlanBuildResult(status=PlannerStatus.NEEDS_CLARIFICATION, plan=None, error=None, bindings={})
+    caplog.set_level(logging.INFO)
+
+    result = LlmPlanner()._propose(refused, candidate, 1, None)
+
+    assert result is refused
+    assert _dropped(caplog) == ["planner_proposal_dropped reason=no_refusal_error"]
+
+
+async def test_verifier_rejection_drop_is_logged(caplog):
+    # Kiểm tra verifier bác ứng viên → log reason=verifier (Planner), không pending_plan.
+    unclear = {"verdict": "unclear", "metric": None, "quote": None}
+    caplog.set_level(logging.INFO)
+    record = await _proposal_service(PROPOSAL_ANALYSIS, unclear).create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+
+    _assert_no_proposal(record)
+    assert _dropped(caplog) == ["planner_proposal_dropped reason=verifier"]
+
+
+async def test_last_turn_drop_is_logged_with_ticket_id(caplog):
+    # Kiểm tra lượt làm rõ thứ 3 ra proposal → log reason=clarification_limit kèm id ticket, chỉ 1 lần, xóa pending.
+    service = _service(needs_clarification(), needs_clarification(), needs_clarification(), proposing())
+    ticket_id = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
+    caplog.set_level(logging.INFO)
+    for i in range(3):
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=f"Lựa chọn {i}"), MGR)
+
+    assert (record.error.proposal, record.pending_plan, record.pending_bindings) == (None, None, {})
+    assert _dropped(caplog) == [f"planner_proposal_dropped reason=clarification_limit id={ticket_id}"]
+
+
 async def test_confirm_rejects_joined_question_over_limit():
     """Review PR #124 mục 1: câu gốc dài + dòng "Xác nhận: …" vượt 2000 ký tự → 422, ticket không đổi, không tính lượt.
 
@@ -1849,3 +1986,437 @@ async def test_confirmed_ticket_view_hides_pending_and_shows_confirm_line():
     assert view.ticket.status == "awaiting_plan_approval"
     assert view.clarifications == ["Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026?"]
     assert view.plan is None and "pending" not in view.model_dump_json()
+
+
+# ----- #133: bấm chip mang giá trị → đủ slot → Gate 1 -----
+
+_ASK_PERIOD = {"status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."]}
+_ASK_METRIC = {"status": "needs_clarification", "suggestions": ["Xác nhận một chỉ số thực tế cần lấy trong kỳ."]}
+
+
+def _asks_period(metric: str, domains: list[str]) -> dict:
+    return {**_ASK_PERIOD, "intent": "query_metric", "metrics": [metric], "domains": domains}
+
+
+def _ready(metric: str, domains: list[str], **extra) -> dict:
+    return {"status": "ready", "intent": "query_metric", "metrics": [metric], "domains": domains, **extra}
+
+
+def _match(metric: str) -> dict:
+    return {"verdict": "match", "metric": metric, "quote": None}
+
+
+def _scripted_planner_service(*responses: dict) -> TicketService:
+    """Build a service whose real Planner reads scripted classifier / verifier outputs in order."""
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    from src.services.ticket_service import LlmPlanner
+
+    outputs = iter(responses)
+    llm = RunnableLambda(lambda _: AIMessage(content=json.dumps(next(outputs))))
+    return TicketService(InMemoryTicketRepository(), LlmPlanner(llm), report_reviser=FakeReviser(), now=_clock())
+
+
+_VALUE_CHIP_FLOWS = [
+    pytest.param(
+        "ROAS bao nhiêu?",
+        [
+            _ASK_PERIOD,
+            _asks_period("reported_roas", ["marketing"]),
+            _ready("reported_roas", ["marketing"]), _match("reported_roas"),
+        ],
+        [
+            (["Dùng ROAS đối soát.", "Dùng ROAS báo cáo."], "Dùng ROAS báo cáo."),
+            (["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"], "Tháng 11/2026"),
+        ],
+        "reported_roas", "2026-11",
+        id="roas_metric_then_period",
+    ),
+    pytest.param(
+        "Chi phí quảng cáo là bao nhiêu?",
+        [_asks_period("ad_spend", ["marketing"]), _ready("ad_spend", ["marketing"]), _match("ad_spend")],
+        [(["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"], "Tháng 11/2026")],
+        "ad_spend", "2026-11",
+        id="ad_spend_period",
+    ),
+    pytest.param(
+        "Tháng 10 thế nào?",
+        [
+            _ASK_METRIC,
+            _asks_period("ad_spend", ["marketing"]),
+            _ready("ad_spend", ["marketing"]), _match("ad_spend"),
+        ],
+        [
+            ([
+                "Dùng chi phí quảng cáo.", "Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát.",
+                "Dùng ROAS báo cáo.", "Dùng ROAS đối soát.",
+            ], "Dùng chi phí quảng cáo."),
+            (["Tháng 10/2026"], "Tháng 10/2026"),
+        ],
+        "ad_spend", "2026-10",
+        id="bare_month_metric_then_year",
+    ),
+    pytest.param(
+        "Chi phí quảng cáo kênh Email tháng 10/2026",
+        [
+            _ready("ad_spend", ["marketing"], filters={"channels": ["email"]}),
+            {"verdict": "other_metric", "metric": "ad_spend", "quote": None},
+            _ready("ad_spend", ["marketing"], filters={"channels": ["email"]}), _match("ad_spend"),
+        ],
+        [(["Dùng chi phí quảng cáo."], "Dùng chi phí quảng cáo.")],
+        "ad_spend", "2026-10",
+        id="verifier_other_metric_same_as_planner",
+    ),
+]
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(("question", "responses", "turns", "metric", "period"), _VALUE_CHIP_FLOWS)
+async def test_value_chip_click_reaches_plan_approval(question, responses, turns, metric, period):
+    """Kiểm tra mỗi lượt hiện đúng chip giá trị; bấm chip → lượt cuối ra plan đúng metric / kỳ."""
+    service = _scripted_planner_service(*responses)
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+
+    for chips, choice in turns:
+        assert record.ticket.status == "needs_clarification"
+        assert record.error.suggestions == chips
+        assert record.error.proposal is None
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=choice), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].op == "query_metric"
+    assert plan.operations[-1].args["metric"] == metric
+    assert {query.period for query in plan.queries} == {period}
+
+
+@pytest.mark.real_coverage
+async def test_each_value_chip_click_counts_one_clarification():
+    """Kiểm tra mỗi lần bấm chip tính đúng 1 lượt clarifications và nối đúng 1 dòng vào câu cho Planner."""
+    service = _scripted_planner_service(
+        _ASK_PERIOD,
+        _asks_period("reported_roas", ["marketing"]),
+        _ready("reported_roas", ["marketing"]), _match("reported_roas"),
+    )
+    ticket_id = (await service.create(TicketCreate(question="ROAS bao nhiêu?"), MGR)).ticket.ticket_id
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Dùng ROAS báo cáo."), MGR)
+    assert record.ticket.status == "needs_clarification"
+    assert record.clarifications == ["Dùng ROAS báo cáo."]
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 11/2026"), MGR)
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert record.clarifications == ["Dùng ROAS báo cáo.", "Tháng 11/2026"]
+    assert len(record.clarifications) < ticket_service.MAX_CLARIFICATIONS
+    assert record.ticket.question == "ROAS bao nhiêu?"  # câu Manager gõ giữ nguyên
+
+
+# ----- #127: chip kênh mang giá trị — bấm chip qua service → Planner đọc ra phạm vi kênh, không hỏi lại -----
+
+TRU_QUESTION = "Chi phí quảng cáo tháng 10/2026 tru gg ra"
+# LLM đọc ngược "tru gg ra" thành chỉ lấy Google → guard kênh không tin, hỏi lại; chiều kênh mâu thuẫn → không proposal
+# (không gọi verifier), chỉ chip.
+TRU_MISREAD = {
+    "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+    "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01", "channels": ["Google"],
+                "exclude_channels": None},
+    "suggestions": [],
+}
+
+
+@pytest.mark.parametrize(
+    ("chip", "channels", "excluded"),
+    [("Không tính Google", None, ["google"]), ("Tất cả kênh", None, None)],
+    ids=["exclude_google", "all_channels"],
+)
+async def test_clicking_channel_chip_reaches_plan_approval(chip, channels, excluded):
+    """Kiểm tra vòng bấm chip: hỏi lại có chip → gửi đúng 1 chip → awaiting_plan_approval, kênh theo chip.
+
+    Lượt 2 LLM vẫn đọc ngược (channels=[Google]) nhưng chip Manager bấm thắng; clarifications giữ dòng chip.
+    """
+    service = _proposal_service(TRU_MISREAD, MATCH_AD_SPEND, TRU_MISREAD, MATCH_AD_SPEND)
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    assert record.ticket.status == "needs_clarification"
+    assert chip in record.error.suggestions
+
+    record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice=chip), MGR)
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert (record.plan.params.channels, record.plan.params.exclude_channels) == (channels, excluded)
+    assert record.clarifications == [chip]
+    assert record.error is None
+
+
+async def test_tru_include_misread_keeps_llm_reading_chip():
+    """Kiểm tra "tru gg ra" bị LLM đọc ngược (channels=[Google]) → không proposal, chip "Chỉ lấy Google" vẫn đứng đầu.
+
+    Chiều kênh mâu thuẫn → không dựng ứng viên, không gọi verifier: LLM giả chỉ trả lượt classify.
+    """
+    service = _proposal_service(TRU_MISREAD)
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None and record.pending_plan is None
+    assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
+
+
+async def test_last_clarification_turn_keeps_llm_reading_chip():
+    """Kiểm tra "tru gg ra" đọc ngược qua mọi lượt làm rõ: không lượt nào có proposal, chip theo cách hiểu LLM vẫn còn.
+
+    Chiều kênh mâu thuẫn → không có ứng viên, không gọi verifier → LLM giả chỉ trả lượt classify.
+    """
+    from src.services.ticket_service import MAX_CLARIFICATIONS
+
+    service = _proposal_service(*[TRU_MISREAD] * (MAX_CLARIFICATIONS + 1))
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    for turn in range(MAX_CLARIFICATIONS):
+        assert record.error.proposal is None and record.pending_plan is None
+        assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
+        record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice=f"ý tôi là vậy {turn}"), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert (record.pending_plan, record.pending_bindings) == (None, {})
+    assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
+
+
+async def test_llm_gets_folded_question_but_ticket_keeps_original():
+    """Kiểm tra bấm chip: Planner và verifier nhận câu 1 dòng đã viết lại; ticket.question / clarifications giữ nguyên.
+
+    Lượt tạo ticket chưa có chip → LLM nhận đúng câu gốc (chỉ normalize "gg" → "Google"), như develop.
+    """
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    from src.services.ticket_service import LlmPlanner
+
+    sent = []
+    # Lượt tạo: chiều kênh mâu thuẫn → không proposal, không gọi verifier. Lượt chip: chip thắng → READY → verifier.
+    queue = iter([TRU_MISREAD, TRU_MISREAD, MATCH_AD_SPEND])
+
+    def reply(messages):
+        payload = json.loads(messages[-1].content)
+        sent.append(payload.get("ticket", payload))
+        return AIMessage(content=json.dumps(next(queue)))
+
+    service = TicketService(InMemoryTicketRepository(), LlmPlanner(RunnableLambda(reply)), now=_clock())
+    record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
+    record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice="Không tính Google"), MGR)
+
+    assert [("planner_metric" in payload, payload["question"]) for payload in sent] == [
+        (False, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
+        (False, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
+        (True, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
+    ]
+    assert record.ticket.status == "awaiting_plan_approval"
+    assert (record.ticket.question, record.clarifications) == (TRU_QUESTION, ["Không tính Google"])
+    assert record.plan.params.exclude_channels == ["google"]
+
+
+# ----- #120: 2 lượt /clarification đồng thời trên ticket có proposal (khóa theo ticket_id) -----
+
+STILL_VAGUE = {
+    "status": "needs_clarification", "intent": None, "domains": [], "metrics": [], "filters": None,
+    "suggestions": ["Cho biết kênh cần lấy."],
+}
+CHAT_MORE = ClarificationAnswer(choice="Tính cả email nữa")
+
+
+def _llm_steps(*steps):
+    """Build a fake LLM answering each call with the next step: a JSON dict, or an exception to raise.
+
+    Args:
+        *steps: Classifier / verifier payloads in call order; an ``Exception`` instance makes that
+            call fail like a provider error. A call past the last step raises ``StopIteration``.
+
+    Returns:
+        A runnable usable as ``LlmPlanner(llm=...)``.
+    """
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+
+    queue = iter(steps)
+
+    def answer(_):
+        step = next(queue)
+        if isinstance(step, Exception):
+            raise step
+        return AIMessage(content=json.dumps(step))
+
+    return RunnableLambda(answer)
+
+
+async def _proposal_ticket(*later_steps):
+    """Create a ticket that carries a proposal, with a counting store and extra LLM steps for later turns.
+
+    Returns:
+        ``(service, record)``: record in needs_clarification with ``error.proposal`` and ``pending_plan``.
+    """
+    from src.services.ticket_service import LlmPlanner
+
+    planner = LlmPlanner(_llm_steps(PROPOSAL_ANALYSIS, MATCH_AD_SPEND, *later_steps))
+    service = TicketService(CountingRepository(), planner, now=_clock())
+    record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
+    assert record.error.proposal is not None and record.pending_plan is not None
+    return service, record
+
+
+async def test_double_confirm_uses_pending_plan_once(caplog):
+    # Kiểm tra 2 lần bấm [Đúng] cùng lúc: đúng 1 lần sang Gate 1 với pending_plan, lần kia 409, chỉ 1 dòng "Xác nhận".
+    service, record = await _proposal_ticket()  # không còn bước LLM nào: gọi LLM thêm là StopIteration
+    ticket_id, pending_plan, pending_bindings = record.ticket.ticket_id, record.pending_plan, record.pending_bindings
+    interpretation = record.error.proposal.interpretation
+    saves = service.store.saves
+    caplog.set_level(logging.INFO, logger="ai20k.tickets")
+
+    outcomes = await asyncio.gather(
+        service.clarify(ticket_id, CONFIRM, MGR),
+        service.clarify(ticket_id, CONFIRM, MGR),
+        return_exceptions=True,
+    )
+
+    conflicts = [o for o in outcomes if isinstance(o, TicketConflictError)]
+    assert len(conflicts) == 1 and "awaiting_plan_approval" in conflicts[0].message
+    final = service.get(ticket_id, MGR)
+    assert final.ticket.status == "awaiting_plan_approval"
+    assert (final.plan, final.bindings, final.error) == (pending_plan, pending_bindings, None)
+    assert (final.pending_plan, final.pending_bindings) == (None, {})
+    assert final.clarifications == [f"Xác nhận: {interpretation}"]
+    assert service.store.saves - saves == 1
+    assert caplog.text.count("ticket_proposal_confirmed") == 1
+
+
+async def test_chat_more_then_confirm_waits_for_lock_and_finds_no_proposal():
+    # Kiểm tra "Chat thêm" (await Planner trong lock) chạy trước [Đúng]: [Đúng] chờ khóa, thấy proposal đã bị bỏ → 409.
+    service, record = await _proposal_ticket(STILL_VAGUE)
+    ticket_id = record.ticket.ticket_id
+
+    chat, confirm = await asyncio.gather(
+        service.clarify(ticket_id, CHAT_MORE, MGR),
+        service.clarify(ticket_id, CONFIRM, MGR),
+        return_exceptions=True,
+    )
+
+    assert isinstance(confirm, TicketConflictError) and confirm.message == "Không có đề xuất để xác nhận"
+    assert chat.ticket.status == "needs_clarification" and chat.error.proposal is None
+    final = service.get(ticket_id, MGR)
+    assert (final.plan, final.pending_plan, final.pending_bindings) == (None, None, {})
+    assert final.clarifications == [CHAT_MORE.choice]  # [Đúng] không ghi thêm dòng nào
+
+
+async def test_confirm_then_chat_more_skips_planner():
+    # Kiểm tra [Đúng] chạy trước "Chat thêm": ticket đã sang Gate 1 → "Chat thêm" 409, không gọi Planner / LLM.
+    service, record = await _proposal_ticket()  # gọi LLM thêm là StopIteration → test vỡ
+    ticket_id, pending_plan = record.ticket.ticket_id, record.pending_plan
+
+    confirm, chat = await asyncio.gather(
+        service.clarify(ticket_id, CONFIRM, MGR),
+        service.clarify(ticket_id, CHAT_MORE, MGR),
+        return_exceptions=True,
+    )
+
+    assert confirm.ticket.status == "awaiting_plan_approval" and confirm.plan == pending_plan
+    assert isinstance(chat, TicketConflictError) and "awaiting_plan_approval" in chat.message
+    assert len(service.get(ticket_id, MGR).clarifications) == 1
+
+
+async def test_planner_error_in_chat_more_keeps_proposal_confirmable():
+    # Kiểm tra lỗi giữa luồng: "Chat thêm" gặp LLM lỗi (PlannerError) → ticket không đổi, [Đúng] chờ sau vẫn dùng được pending.
+    from src.agents.planner import PlannerError
+
+    service, record = await _proposal_ticket(RuntimeError("provider down"))
+    ticket_id, pending_plan = record.ticket.ticket_id, record.pending_plan
+    interpretation = record.error.proposal.interpretation  # record bị mutate sau confirm → lấy trước
+    saves = service.store.saves
+
+    chat, confirm = await asyncio.gather(
+        service.clarify(ticket_id, CHAT_MORE, MGR),
+        service.clarify(ticket_id, CONFIRM, MGR),
+        return_exceptions=True,
+    )
+
+    assert isinstance(chat, PlannerError) and str(chat) == "provider_request_failed"
+    assert confirm.ticket.status == "awaiting_plan_approval" and confirm.plan == pending_plan
+    final = service.get(ticket_id, MGR)
+    assert final.clarifications == [f"Xác nhận: {interpretation}"]  # lượt lỗi không ghi gì
+    assert service.store.saves - saves == 1
+
+
+# ----- #133: đủ slot mà LLM vẫn hỏi lại → proposal dựng từ slot code đọc (luồng #124) -----
+
+_UNCLEAR = {"verdict": "unclear", "metric": None, "quote": None}
+
+_SLOT_PROPOSAL_FLOWS = [
+    pytest.param(
+        "Chi phí quảng cáo là bao nhiêu?",
+        [
+            _asks_period("ad_spend", ["marketing"]),
+            _asks_period("ad_spend", ["marketing"]),  # đo LLM thật: bấm chip kỳ xong vẫn hỏi kỳ
+            _match("ad_spend"),  # verifier chạy trên ứng viên đề xuất
+        ],
+        ["Tháng 11/2026"],
+        "ad_spend", "2026-11",
+        id="ad_spend_after_period_chip",
+    ),
+    pytest.param(
+        "ROAS bao nhiêu?",
+        [
+            _ASK_PERIOD,
+            _asks_period("reported_roas", ["marketing"]),
+            _asks_period("reported_roas", ["marketing"]),
+            _match("reported_roas"),
+        ],
+        ["Dùng ROAS báo cáo.", "Tháng 11/2026"],
+        "reported_roas", "2026-11",
+        id="roas_after_metric_and_period_chips",
+    ),
+]
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(("question", "responses", "choices", "metric", "period"), _SLOT_PROPOSAL_FLOWS)
+async def test_llm_still_asking_with_full_slots_gets_confirmable_proposal(question, responses, choices, metric, period):
+    """Kiểm tra bấm đủ chip mà LLM vẫn hỏi lại → error.proposal từ slot code đọc → [Đúng] → Gate 1 đúng metric / kỳ."""
+    service = _scripted_planner_service(*responses)
+    record = await service.create(TicketCreate(question=question), MGR)
+    ticket_id = record.ticket.ticket_id
+    for choice in choices:
+        assert record.error.proposal is None
+        record = await service.clarify(ticket_id, ClarificationAnswer(choice=choice), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is not None
+    assert record.error.proposal.slots.metric == metric
+
+    record = await service.clarify(ticket_id, CONFIRM, MGR)  # không còn phản hồi LLM nào: gọi thêm là StopIteration
+
+    assert record.ticket.status == "awaiting_plan_approval"
+    plan = service.get_plan(ticket_id, ANA)
+    assert plan.operations[-1].args["metric"] == metric
+    assert {query.period for query in plan.queries} == {period}
+    assert (plan.params.channels, plan.params.exclude_channels) == (None, None)
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    ("question", "verifier"),
+    [
+        pytest.param("Chi phí quảng cáo kênh Google là bao nhiêu?", None, id="channel_named"),
+        pytest.param("Chi phí quảng cáo so với tháng trước là bao nhiêu?", None, id="comparison_word"),
+        pytest.param("Chi phí quảng cáo là bao nhiêu?", _UNCLEAR, id="verifier_rejects_candidate"),
+    ],
+)
+async def test_full_slots_without_safe_proposal_keep_llm_ask_back(question, verifier):
+    """Kiểm tra câu có kênh / từ so sánh, hoặc verifier bác ứng viên → không proposal, giữ lời hỏi lại của LLM."""
+    responses = [_asks_period("ad_spend", ["marketing"]), _asks_period("ad_spend", ["marketing"])]
+    service = _scripted_planner_service(*responses, *([verifier] if verifier else []))
+    ticket_id = (await service.create(TicketCreate(question=question), MGR)).ticket.ticket_id
+
+    record = await service.clarify(ticket_id, ClarificationAnswer(choice="Tháng 11/2026"), MGR)
+
+    assert record.ticket.status == "needs_clarification"
+    assert record.error.proposal is None
+    assert record.error.suggestions == _ASK_PERIOD["suggestions"]
+    assert (record.plan, record.pending_plan) == (None, None)

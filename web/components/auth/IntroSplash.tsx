@@ -1,9 +1,13 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
+import { BrandAI } from "@/components/shell/BrandWordmark";
 
-/** Mốc thời gian (ms): logo vẽ 400–1700, chữ 1700–2500, giữ tới 2800, rời màn 2800 → gỡ ở ~3400. Khớp delay trong app/globals.css (.intro-*). */
-const LEAVE_AT = 2800;
+/**
+ * Mốc thời gian (ms): logo vẽ 400–1700, chữ 1700–2500, sao cam bật vào 2450–3050 (vòng sáng 2780–3480, lấp lánh 3100–3900),
+ * rời màn 3900 → gỡ ở ~4500. Khớp delay trong app/globals.css (.intro-*).
+ */
+const LEAVE_AT = 3900;
 const LEAVE_MS = 600;
 const SKIP_MS = 250;
 
@@ -65,13 +69,13 @@ export function IntroSplash({ onDone }: { onDone(): void }) {
       <p className="sr-only">MeshQuery AI đang mở. Nhấn phím bất kỳ để bỏ qua.</p>
 
       <div className={cn("relative flex items-center transition-[transform,opacity] ease-[cubic-bezier(0.22,1,0.36,1)]", leave && "scale-[1.08] opacity-0", fade)} aria-hidden>
-        {/* Logo: glow → ô xanh than nở từ giữa → nút tròn lần lượt → đường nối tự vẽ. */}
-        <div className="relative size-20 shrink-0 sm:size-24">
-          <span className="intro-glow absolute inset-0 rounded-[26px] bg-[#0A5BD8] blur-2xl" />
-          <span className="intro-tile absolute inset-0 rounded-[24px] bg-[#1E3A5F] shadow-[0_20px_60px_-20px_rgb(10_91_216/0.6)] ring-1 ring-white/10 sm:rounded-[28px]" />
+        {/* Logo: glow → ô xanh than nở từ giữa → nút tròn lần lượt → đường nối tự vẽ. 96/120px; mobile co theo vw để cả cụm không tràn màn 360px. */}
+        <div className="relative size-[min(96px,22vw)] shrink-0 sm:size-[120px]">
+          <span className="intro-glow absolute inset-0 rounded-[30px] bg-[#0A5BD8] blur-2xl" />
+          <span className="intro-tile absolute inset-0 rounded-[28px] bg-[#1E3A5F] shadow-[0_20px_60px_-20px_rgb(10_91_216/0.6)] ring-1 ring-white/10 sm:rounded-[34px]" />
           <svg
             viewBox="0 0 24 24"
-            className="absolute inset-0 m-auto size-10 overflow-visible text-white sm:size-12"
+            className="absolute inset-0 m-auto size-[min(48px,11vw)] overflow-visible text-white sm:size-[60px]"
             fill="none"
             stroke="currentColor"
             strokeWidth={2.25}
@@ -89,10 +93,14 @@ export function IntroSplash({ onDone }: { onDone(): void }) {
 
         {/* Chữ: cột rộng 0 → đủ chữ (logo dịch sang trái về giữa cụm), chữ trượt ra từ sau logo; "AI" hiện sau; vệt sáng quét 1 lần. */}
         <div className="intro-word-wrap grid grid-cols-[1fr]">
-          <div className="min-w-0 overflow-hidden">
-            <p className="intro-word flex items-baseline gap-[0.25em] pr-[0.1em] pl-4 text-4xl leading-tight font-semibold tracking-tight whitespace-nowrap sm:pl-5 sm:text-5xl">
+          {/* py-8 -my-8 / pr-8 -mr-8: nới vùng cắt lên / xuống / sang phải 32px để ngôi sao trên chữ "I" và vòng sáng toả ra
+              (≈1em quanh tâm sao) + glow không bị overflow-hidden cắt; bố cục giữ nguyên. */}
+          <div className="-my-8 -mr-8 min-w-0 overflow-hidden py-8 pr-8">
+            <p className="intro-word flex items-baseline gap-[0.25em] pl-5 text-[length:min(44px,10vw)] leading-tight font-semibold tracking-tight whitespace-nowrap sm:pl-6 sm:text-[60px]">
               <span className="intro-shine">MeshQuery</span>
-              <span className="intro-ai text-[1.05em] font-bold italic text-[#5F6B80] dark:text-[#A9C1DE]">AI</span>
+              {/* BrandAI tự chừa đệm phải (pr-[0.42em]) cho ngôi sao + nét nghiêng của chữ I → khung overflow-hidden không cắt.
+                  `intro`: sao hiện sau chữ ở cuối animation. */}
+              <BrandAI intro className="intro-ai text-[#5F6B80] dark:text-[#A9C1DE]" />
             </p>
           </div>
         </div>

@@ -1,0 +1,22 @@
+{
+  "id": "clarify-proposal",
+  "description": "Ticket needs_clarification CÓ proposal (contract mục 1 #19): LLM điền đủ slot nhưng guard không kiểm được \"ROAS thật\" = reconciled_roas. [Đúng] gửi {confirm: true} → plan dựng từ proposal.slots (confirm_to + vá params theo slot), tính 1 lượt; [Chat thêm] / chip gửi {choice} như clarify thường.",
+  "match": ["roas that", "ngoai facebook"],
+  "planner": {
+    "outcome": "needs_clarification",
+    "error": {
+      "code": "needs_clarification",
+      "message": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+      "suggestions": ["ROAS đối soát tháng 10/2026, mọi kênh", "ROAS nền tảng tự báo tháng 10/2026, không tính Facebook"],
+      "proposal": {
+        "interpretation": "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?",
+        "slots": { "metric": "reconciled_roas", "period": "2026-10", "channels": null, "exclude_channels": ["facebook"] }
+      }
+    },
+    "confirm_to": "uc03-happy",
+    "next_by_choice": {
+      "ROAS đối soát tháng 10/2026, mọi kênh": "uc03-happy",
+      "ROAS nền tảng tự báo tháng 10/2026, không tính Facebook": "uc03-happy"
+    }
+  }
+}

@@ -50,7 +50,7 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
   if (!draft)
     return (
       <GateFrame>
-        <div className="space-y-3 px-(--gate-x) pt-2">
+        <div className="space-y-3 px-(--gate-x)">
           <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           {forbidden ? <ForbiddenPanel error={forbidden} /> : <Skeleton className="h-24 w-full" />}
         </div>
@@ -308,7 +308,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
   if (forbidden)
     return (
       <GateFrame>
-        <div className="space-y-3 px-(--gate-x) pt-2">
+        <div className="space-y-3 px-(--gate-x)">
           <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           <ForbiddenPanel error={forbidden} />
         </div>
@@ -317,95 +317,98 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
 
   return (
     <GateFrame contained className={entering ? "gate-enter" : undefined}>
-      <div ref={top} className="shrink-0 space-y-3 px-(--gate-x) pt-2 pb-[18px]">
+      <div ref={top} className="shrink-0 space-y-3 px-(--gate-x) pb-[18px]">
         <GateTicketBar
           ticket={view.ticket}
           clarifications={view.clarifications}
           version={`Plan revision ${ev.plan_revision}${draftRevision !== undefined ? ` · Bản nháp ${draftRevision}` : ""}`}
         />
-        <GateBox
-          title="Lời diễn giải"
-          icon={BookOpenText}
-          look="report"
-          aside={<span className="truncate text-xs font-normal text-report-muted">{SUMMARY_LABEL[mode]}</span>}
-          reopen={summaryError !== null}
-          right={(open) =>
-            !unavailable && (
-              // Thu gọn mà lời còn lỗi / còn thiếu → badge vàng nhắc.
-              <span
-                className={cn(
-                  BOXED_TAG,
-                  "tabular-nums",
-                  !open && (summaryError !== null || missingSummary) ? "border-transparent bg-warning text-white" : "border-report-line bg-report-chip text-report-label",
-                )}
-              >
-                {summary.length} / {EDITED_SUMMARY_MAX}
-              </span>
-            )
-          }
-          bodyClassName={cn(
-            "flex flex-1 flex-col gap-3 px-4 pb-4 [&_textarea]:text-justify",
+        {/* Lời diễn giải: ngoài lưới, luôn hiện ở mọi tab; kiểu khối Tóm tắt Gate 1 (PlanSummary). */}
+        <section
+          aria-labelledby="gate2-summary"
+          className={cn(
+            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-5 py-4",
             // Ô lời trong khung chung (nền / viền theo token report, bo 8px, chữ 16px); lỗi vẫn giữ viền đỏ của Textarea.
-            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
+            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
             "[&_textarea:not([aria-invalid])]:border-report-line! [&_textarea:not([aria-invalid]):focus]:border-report-title! [&_textarea:not([aria-invalid]):focus]:ring-report-title/10!",
-            // Ô lời cao theo chữ, có giới hạn → bảng số bên dưới luôn còn chỗ.
-            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[26vh] [&_textarea]:min-h-16",
+            // Ô lời cao theo chữ, tối đa ~6 dòng (6 × 28px + đệm + viền) rồi cuộn.
+            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[190px] [&_textarea]:min-h-16",
           )}
         >
-          {unavailable && (
-            <Banner tone="warning" title="Báo cáo chỉ số / xếp hạng / lọc / xu hướng chưa có lời tự động nên không duyệt được.">
-              <p className="text-xs text-fg-subtle">{unavailableHint(regenerable, failedCheck)}</p>
-            </Banner>
-          )}
-          {mode === "required" &&
-            (ev.checks.number === "fail" ? (
-              <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
-            ) : (
-              // summary_text = null khi backend chưa nối bước viết lời (Number check "skipped").
-              <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
-            ))}
-          {locked && (
-            <Banner tone="info" title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được.">
-              <p className="text-xs text-fg-subtle">
-                Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
-              </p>
-            </Banner>
-          )}
-          {!unavailable && (
-            <>
-              <label htmlFor="edited-summary" className="sr-only">
+          <BookOpenText className="mt-1 size-5 shrink-0 text-report-title" aria-hidden />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id="gate2-summary" className="shrink-0 text-base leading-7 font-semibold text-report-title">
                 Lời diễn giải
-              </label>
-              <Textarea
-                id="edited-summary"
-                value={summary}
-                onChange={editSummary}
-                max={EDITED_SUMMARY_MAX}
-                hideCounter
-                fill
-                rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
-                disabled={locked}
-                invalid={summaryError !== null || (mode === "required" && !summary.trim())}
-              />
-              {summaryError && (
-                <div role="alert" className="space-y-0.5 text-xs">
-                  <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
-                  <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng kết quả{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Duyệt lại.</p>
-                </div>
+              </h2>
+              <span className="min-w-0 truncate text-xs text-report-muted">{SUMMARY_LABEL[mode]}</span>
+              {!unavailable && (
+                <span
+                  className={cn(
+                    BOXED_TAG,
+                    "ml-auto shrink-0 tabular-nums",
+                    summaryError !== null ? "border-transparent bg-warning text-white" : "border-report-line bg-report-chip text-report-label",
+                  )}
+                >
+                  {summary.length} / {EDITED_SUMMARY_MAX}
+                </span>
               )}
-              {/* Chỉ còn nút "Bản gốc" (căn phải) khi lời đã sửa; không sửa thì không có hàng này. */}
-              {typeable && dirty && (
-                <div className="flex shrink-0 justify-end text-xs">
-                  <button type="button" onClick={() => editSummary(original ?? "")} className="inline-flex items-center gap-1 text-fg-subtle hover:text-fg">
-                    <RotateCcw className="size-3.5" aria-hidden />
-                    Bản gốc
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </GateBox>
-        <div className="flex">
+            </div>
+            {unavailable && (
+              <Banner tone="warning" title="Báo cáo chỉ số / xếp hạng / lọc / xu hướng chưa có lời tự động nên không duyệt được.">
+                <p className="text-xs text-fg-subtle">{unavailableHint(regenerable, failedCheck)}</p>
+              </Banner>
+            )}
+            {mode === "required" &&
+              (ev.checks.number === "fail" ? (
+                <Banner tone="warning" title="Số trong lời diễn giải do AI viết không khớp kết quả, nên đã bị bỏ. Hãy tự viết lời." />
+              ) : (
+                // summary_text = null khi backend chưa nối bước viết lời (Number check "skipped").
+                <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
+              ))}
+            {locked && (
+              <Banner tone="info" title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được.">
+                <p className="text-xs text-fg-subtle">
+                  Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
+                </p>
+              </Banner>
+            )}
+            {!unavailable && (
+              <>
+                <label htmlFor="edited-summary" className="sr-only">
+                  Lời diễn giải
+                </label>
+                <Textarea
+                  id="edited-summary"
+                  value={summary}
+                  onChange={editSummary}
+                  max={EDITED_SUMMARY_MAX}
+                  hideCounter
+                  fill
+                  rows={locked ? Math.min(10, Math.max(3, summary.split("\n").length + 1)) : 5}
+                  disabled={locked}
+                  invalid={summaryError !== null || (mode === "required" && !summary.trim())}
+                />
+                {summaryError && (
+                  <div role="alert" className="space-y-0.5 text-xs">
+                    <p className="font-medium text-danger">✕ Lời đã sửa chưa được chấp nhận: {summaryError}</p>
+                    <p className="text-fg-subtle">Bản nháp giữ nguyên. Sửa lại cho khớp bảng kết quả{dirty ? " (hoặc bấm “Bản gốc”)" : ""} rồi Duyệt lại.</p>
+                  </div>
+                )}
+                {/* Chỉ còn nút "Bản gốc" (căn phải) khi lời đã sửa; không sửa thì không có hàng này. */}
+                {typeable && dirty && (
+                  <div className="flex shrink-0 justify-end text-xs">
+                    <button type="button" onClick={() => editSummary(original ?? "")} className="inline-flex items-center gap-1 text-fg-subtle hover:text-fg">
+                      <RotateCcw className="size-3.5" aria-hidden />
+                      Bản gốc
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+        <div className="mt-6 flex">
           <PartTabs ticketId={id} part={part} parts={GATE2_TABS} label="Phần hiển thị của Gate 2" />
         </div>
         {stale && (
@@ -432,93 +435,97 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
         )}
       </div>
 
-      {dashboard && <DraftDashboard evidence={ev} />}
-      <EvidenceView ticketId={id} evidence={ev} hidden={!evidence} />
-      {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
-      <GateColumns
-        hidden={dashboard || evidence}
-        layoutKey="gate2_layout_v2"
-        roomy
-        only={report ? "right" : undefined}
-        stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
-        columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
-        leftDefault={LEFT_DEFAULT}
-        left={(divider) => (
-          <div className="contents">
-            <GateBox
-              title="Dữ liệu thô"
-              icon={DatabaseZap}
-              look="report"
-              view={part}
-              bodyClassName="divide-y divide-border"
-            >
-              {ev.domain_results.map((d) => (
-                <RawResult key={d.query_id} r={d} title={rawTitle(d, ev.domain_results)} />
-              ))}
-            </GateBox>
-            {part === "all" && divider(0, "Đổi chiều cao Dữ liệu thô và Plan đã chạy")}
-            <ExecutedPlan ticketId={id} revision={ev.plan_revision} />
-          </div>
-        )}
-        rightDefault={RIGHT_DEFAULT}
-        // Nhiều kỳ: mỗi kỳ 1 bảng, cột cuộn.
-        fitRight={periods.length <= 1}
-        right={(divider) => (
-          <div className="contents">
-            {periods.length === 0 && (
-              <GateBox title="Kết quả" icon={Table2} look="report" clearFab bodyClassName={cn("p-4", TABLE_TEXT)}>
-                {deterministic ? (
-                  <MetricResult metricTable={ev.metric_table} trendTable={ev.trend_table} operation={metricOp} />
-                ) : (
-                  <ResultSection rows={ev.rows} comparisons={ev.comparisons} emptyTitle={empty.title} emptyHint={empty.hint} />
-                )}
+      {/* Vùng nội dung theo tab (bước tour "part-content"). Khung flex cột trong suốt: không đổi bố cục bên trong. */}
+      <div data-tour="part-content" className="flex flex-1 flex-col @min-[900px]:min-h-0">
+        {dashboard && <DraftDashboard evidence={ev} />}
+        <EvidenceView ticketId={id} evidence={ev} hidden={!evidence} />
+        {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
+        <GateColumns
+          hidden={dashboard || evidence}
+          layoutKey="gate2_layout_v2"
+          roomy
+          only={report ? "right" : undefined}
+          // Tab Báo cáo: chỉ cột kết quả; 2 bảng (ROAS + so sánh kỳ) đủ rộng thì cạnh nhau.
+          stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
+          columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
+          leftDefault={LEFT_DEFAULT}
+          left={(divider) => (
+            <div className="contents">
+              <GateBox
+                title="Dữ liệu thô"
+                icon={DatabaseZap}
+                look="report"
+                view={part}
+                bodyClassName="divide-y divide-border"
+              >
+                {ev.domain_results.map((d) => (
+                  <RawResult key={d.query_id} r={d} title={rawTitle(d, ev.domain_results)} />
+                ))}
               </GateBox>
-            )}
-            {/* Kỳ mới nhất đứng đầu và kèm bảng so sánh kỳ. */}
-            {periods.map(([period, rows], i) => {
-              const threshold = ev.thresholds?.[period];
-              return (
-                <Fragment key={period}>
-                  <GateBox
-                    title={`ROAS theo campaign ${periodTitle(period)}`}
-                    icon={Table2}
-                    look="report"
-                    index={i === 0 ? 0 : i + 1}
-                    clearFab
-                    right={
-                      <span className={cn(BOXED_BADGE, "border-report-line bg-report-chip text-report-label")}>
-                        <Lock className="size-3" aria-hidden />
-                        Đã khóa
-                      </span>
-                    }
-                    action={threshold && <FlagPill on={onlyFlagged} onToggle={() => setOnlyFlagged((v) => !v)} />}
-                    bodyClassName={TABLE_TEXT}
-                  >
-                    <RoasTable rows={rows} threshold={threshold} onlyFlagged={onlyFlagged && !!threshold} embedded />
-                    {threshold && <ThresholdSentence t={threshold} className="space-y-1 border-t border-report-divider bg-report-sub px-4 py-2.5 text-xs text-report-muted" />}
-                  </GateBox>
-                  {i === 0 && comparison && (
-                    <>
-                      {periods.length === 1 && !report && divider(0, "Đổi chiều cao bảng ROAS và bảng so sánh kỳ")}
-                      <GateBox
-                        title="So sánh kỳ"
-                        icon={ArrowLeftRight}
-                        look="report"
-                        index={1}
-                        clearFab
-                        aside={<span className="truncate text-xs text-fg-subtle">{comparisonTitle(comparison)}</span>}
-                        bodyClassName={cn(TABLE_TEXT, report && "@min-[1100px]:[&_table]:min-w-0")}
-                      >
-                        <ComparisonTable items={ev.comparisons!} rows={ev.rows} embedded />
-                      </GateBox>
-                    </>
+              {part === "all" && divider(0, "Đổi chiều cao Dữ liệu thô và Plan đã chạy")}
+              <ExecutedPlan ticketId={id} revision={ev.plan_revision} />
+            </div>
+          )}
+          rightDefault={RIGHT_DEFAULT}
+          // Nhiều kỳ: mỗi kỳ 1 bảng, cột cuộn.
+          fitRight={periods.length <= 1}
+          right={(divider) => (
+            <div className="contents">
+              {periods.length === 0 && (
+                <GateBox title="Kết quả" icon={Table2} look="report" clearFab bodyClassName={cn("p-4", TABLE_TEXT)}>
+                  {deterministic ? (
+                    <MetricResult metricTable={ev.metric_table} trendTable={ev.trend_table} operation={metricOp} />
+                  ) : (
+                    <ResultSection rows={ev.rows} comparisons={ev.comparisons} emptyTitle={empty.title} emptyHint={empty.hint} />
                   )}
-                </Fragment>
-              );
-            })}
-          </div>
-        )}
-      />
+                </GateBox>
+              )}
+              {/* Kỳ mới nhất đứng đầu và kèm bảng so sánh kỳ. */}
+              {periods.map(([period, rows], i) => {
+                const threshold = ev.thresholds?.[period];
+                return (
+                  <Fragment key={period}>
+                    <GateBox
+                      title={`ROAS theo campaign ${periodTitle(period)}`}
+                      icon={Table2}
+                      look="report"
+                      index={i === 0 ? 0 : i + 1}
+                      clearFab
+                      right={
+                        <span className={cn(BOXED_BADGE, "border-report-line bg-report-chip text-report-label")}>
+                          <Lock className="size-3" aria-hidden />
+                          Đã khóa
+                        </span>
+                      }
+                      action={threshold && <FlagPill on={onlyFlagged} onToggle={() => setOnlyFlagged((v) => !v)} />}
+                      bodyClassName={TABLE_TEXT}
+                    >
+                      <RoasTable rows={rows} threshold={threshold} onlyFlagged={onlyFlagged && !!threshold} embedded />
+                      {threshold && <ThresholdSentence t={threshold} className="space-y-1 border-t border-report-divider bg-report-sub px-4 py-2.5 text-xs text-report-muted" />}
+                    </GateBox>
+                    {i === 0 && comparison && (
+                      <>
+                        {periods.length === 1 && !report && divider(0, "Đổi chiều cao bảng ROAS và bảng so sánh kỳ")}
+                        <GateBox
+                          title="So sánh kỳ"
+                          icon={ArrowLeftRight}
+                          look="report"
+                          index={1}
+                          clearFab
+                          aside={<span className="truncate text-xs text-fg-subtle">{comparisonTitle(comparison)}</span>}
+                          bodyClassName={cn(TABLE_TEXT, report && "@min-[1100px]:[&_table]:min-w-0")}
+                        >
+                          <ComparisonTable items={ev.comparisons!} rows={ev.rows} embedded />
+                        </GateBox>
+                      </>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </div>
+          )}
+        />
+      </div>
 
       <GateActionBar
         approveLabel="Duyệt & gửi"
