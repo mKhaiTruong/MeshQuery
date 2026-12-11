@@ -50,7 +50,7 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
   if (!draft)
     return (
       <GateFrame>
-        <div className="space-y-3 px-(--gate-x) pt-2">
+        <div className="space-y-3 px-(--gate-x)">
           <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           {forbidden ? <ForbiddenPanel error={forbidden} /> : <Skeleton className="h-24 w-full" />}
         </div>
@@ -308,7 +308,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
   if (forbidden)
     return (
       <GateFrame>
-        <div className="space-y-3 px-(--gate-x) pt-2">
+        <div className="space-y-3 px-(--gate-x)">
           <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} />
           <ForbiddenPanel error={forbidden} />
         </div>
@@ -317,7 +317,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
 
   return (
     <GateFrame contained className={entering ? "gate-enter" : undefined}>
-      <div ref={top} className="shrink-0 space-y-3 px-(--gate-x) pt-2 pb-[18px]">
+      <div ref={top} className="shrink-0 space-y-3 px-(--gate-x) pb-[18px]">
         <GateTicketBar
           ticket={view.ticket}
           clarifications={view.clarifications}
@@ -408,7 +408,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
             )}
           </div>
         </section>
-        <div className="flex">
+        <div className="mt-6 flex">
           <PartTabs ticketId={id} part={part} parts={GATE2_TABS} label="Phần hiển thị của Gate 2" />
         </div>
         {stale && (
@@ -435,94 +435,97 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
         )}
       </div>
 
-      {dashboard && <DraftDashboard evidence={ev} />}
-      <EvidenceView ticketId={id} evidence={ev} hidden={!evidence} />
-      {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
-      <GateColumns
-        hidden={dashboard || evidence}
-        layoutKey="gate2_layout_v2"
-        roomy
-        only={report ? "right" : undefined}
-        // Tab Báo cáo: chỉ cột kết quả; 2 bảng (ROAS + so sánh kỳ) đủ rộng thì cạnh nhau.
-        stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
-        columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
-        leftDefault={LEFT_DEFAULT}
-        left={(divider) => (
-          <div className="contents">
-            <GateBox
-              title="Dữ liệu thô"
-              icon={DatabaseZap}
-              look="report"
-              view={part}
-              bodyClassName="divide-y divide-border"
-            >
-              {ev.domain_results.map((d) => (
-                <RawResult key={d.query_id} r={d} title={rawTitle(d, ev.domain_results)} />
-              ))}
-            </GateBox>
-            {part === "all" && divider(0, "Đổi chiều cao Dữ liệu thô và Plan đã chạy")}
-            <ExecutedPlan ticketId={id} revision={ev.plan_revision} />
-          </div>
-        )}
-        rightDefault={RIGHT_DEFAULT}
-        // Nhiều kỳ: mỗi kỳ 1 bảng, cột cuộn.
-        fitRight={periods.length <= 1}
-        right={(divider) => (
-          <div className="contents">
-            {periods.length === 0 && (
-              <GateBox title="Kết quả" icon={Table2} look="report" clearFab bodyClassName={cn("p-4", TABLE_TEXT)}>
-                {deterministic ? (
-                  <MetricResult metricTable={ev.metric_table} trendTable={ev.trend_table} operation={metricOp} />
-                ) : (
-                  <ResultSection rows={ev.rows} comparisons={ev.comparisons} emptyTitle={empty.title} emptyHint={empty.hint} />
-                )}
+      {/* Vùng nội dung theo tab (bước tour "part-content"). Khung flex cột trong suốt: không đổi bố cục bên trong. */}
+      <div data-tour="part-content" className="flex flex-1 flex-col @min-[900px]:min-h-0">
+        {dashboard && <DraftDashboard evidence={ev} />}
+        <EvidenceView ticketId={id} evidence={ev} hidden={!evidence} />
+        {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
+        <GateColumns
+          hidden={dashboard || evidence}
+          layoutKey="gate2_layout_v2"
+          roomy
+          only={report ? "right" : undefined}
+          // Tab Báo cáo: chỉ cột kết quả; 2 bảng (ROAS + so sánh kỳ) đủ rộng thì cạnh nhau.
+          stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
+          columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
+          leftDefault={LEFT_DEFAULT}
+          left={(divider) => (
+            <div className="contents">
+              <GateBox
+                title="Dữ liệu thô"
+                icon={DatabaseZap}
+                look="report"
+                view={part}
+                bodyClassName="divide-y divide-border"
+              >
+                {ev.domain_results.map((d) => (
+                  <RawResult key={d.query_id} r={d} title={rawTitle(d, ev.domain_results)} />
+                ))}
               </GateBox>
-            )}
-            {/* Kỳ mới nhất đứng đầu và kèm bảng so sánh kỳ. */}
-            {periods.map(([period, rows], i) => {
-              const threshold = ev.thresholds?.[period];
-              return (
-                <Fragment key={period}>
-                  <GateBox
-                    title={`ROAS theo campaign ${periodTitle(period)}`}
-                    icon={Table2}
-                    look="report"
-                    index={i === 0 ? 0 : i + 1}
-                    clearFab
-                    right={
-                      <span className={cn(BOXED_BADGE, "border-report-line bg-report-chip text-report-label")}>
-                        <Lock className="size-3" aria-hidden />
-                        Đã khóa
-                      </span>
-                    }
-                    action={threshold && <FlagPill on={onlyFlagged} onToggle={() => setOnlyFlagged((v) => !v)} />}
-                    bodyClassName={TABLE_TEXT}
-                  >
-                    <RoasTable rows={rows} threshold={threshold} onlyFlagged={onlyFlagged && !!threshold} embedded />
-                    {threshold && <ThresholdSentence t={threshold} className="space-y-1 border-t border-report-divider bg-report-sub px-4 py-2.5 text-xs text-report-muted" />}
-                  </GateBox>
-                  {i === 0 && comparison && (
-                    <>
-                      {periods.length === 1 && !report && divider(0, "Đổi chiều cao bảng ROAS và bảng so sánh kỳ")}
-                      <GateBox
-                        title="So sánh kỳ"
-                        icon={ArrowLeftRight}
-                        look="report"
-                        index={1}
-                        clearFab
-                        aside={<span className="truncate text-xs text-fg-subtle">{comparisonTitle(comparison)}</span>}
-                        bodyClassName={cn(TABLE_TEXT, report && "@min-[1100px]:[&_table]:min-w-0")}
-                      >
-                        <ComparisonTable items={ev.comparisons!} rows={ev.rows} embedded />
-                      </GateBox>
-                    </>
+              {part === "all" && divider(0, "Đổi chiều cao Dữ liệu thô và Plan đã chạy")}
+              <ExecutedPlan ticketId={id} revision={ev.plan_revision} />
+            </div>
+          )}
+          rightDefault={RIGHT_DEFAULT}
+          // Nhiều kỳ: mỗi kỳ 1 bảng, cột cuộn.
+          fitRight={periods.length <= 1}
+          right={(divider) => (
+            <div className="contents">
+              {periods.length === 0 && (
+                <GateBox title="Kết quả" icon={Table2} look="report" clearFab bodyClassName={cn("p-4", TABLE_TEXT)}>
+                  {deterministic ? (
+                    <MetricResult metricTable={ev.metric_table} trendTable={ev.trend_table} operation={metricOp} />
+                  ) : (
+                    <ResultSection rows={ev.rows} comparisons={ev.comparisons} emptyTitle={empty.title} emptyHint={empty.hint} />
                   )}
-                </Fragment>
-              );
-            })}
-          </div>
-        )}
-      />
+                </GateBox>
+              )}
+              {/* Kỳ mới nhất đứng đầu và kèm bảng so sánh kỳ. */}
+              {periods.map(([period, rows], i) => {
+                const threshold = ev.thresholds?.[period];
+                return (
+                  <Fragment key={period}>
+                    <GateBox
+                      title={`ROAS theo campaign ${periodTitle(period)}`}
+                      icon={Table2}
+                      look="report"
+                      index={i === 0 ? 0 : i + 1}
+                      clearFab
+                      right={
+                        <span className={cn(BOXED_BADGE, "border-report-line bg-report-chip text-report-label")}>
+                          <Lock className="size-3" aria-hidden />
+                          Đã khóa
+                        </span>
+                      }
+                      action={threshold && <FlagPill on={onlyFlagged} onToggle={() => setOnlyFlagged((v) => !v)} />}
+                      bodyClassName={TABLE_TEXT}
+                    >
+                      <RoasTable rows={rows} threshold={threshold} onlyFlagged={onlyFlagged && !!threshold} embedded />
+                      {threshold && <ThresholdSentence t={threshold} className="space-y-1 border-t border-report-divider bg-report-sub px-4 py-2.5 text-xs text-report-muted" />}
+                    </GateBox>
+                    {i === 0 && comparison && (
+                      <>
+                        {periods.length === 1 && !report && divider(0, "Đổi chiều cao bảng ROAS và bảng so sánh kỳ")}
+                        <GateBox
+                          title="So sánh kỳ"
+                          icon={ArrowLeftRight}
+                          look="report"
+                          index={1}
+                          clearFab
+                          aside={<span className="truncate text-xs text-fg-subtle">{comparisonTitle(comparison)}</span>}
+                          bodyClassName={cn(TABLE_TEXT, report && "@min-[1100px]:[&_table]:min-w-0")}
+                        >
+                          <ComparisonTable items={ev.comparisons!} rows={ev.rows} embedded />
+                        </GateBox>
+                      </>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </div>
+          )}
+        />
+      </div>
 
       <GateActionBar
         approveLabel="Duyệt & gửi"

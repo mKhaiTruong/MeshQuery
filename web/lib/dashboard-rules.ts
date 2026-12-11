@@ -8,6 +8,12 @@ import { decimalNumber, metricLabel } from "./metric";
 
 export type DashUnit = MetricUnit | "count" | "percent";
 
+/**
+ * Cỡ chữ (px) trong biểu đồ SVG, theo thang cỡ chữ ở app/globals.css (--text-type-*): trục, nhãn giá trị, nhãn danh mục 11px
+ * (không nhỏ hơn), tooltip 12px như legend.
+ */
+export const CHART_TYPE = { axis: 11, value: 11, category: 11, tooltip: 12 } as const;
+
 export interface DashCard {
   label: string;
   value: number | null;

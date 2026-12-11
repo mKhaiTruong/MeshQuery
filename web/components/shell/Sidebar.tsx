@@ -1,15 +1,14 @@
 "use client";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronsUpDown, Inbox, LogOut, MessageSquareText, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, Waypoints } from "lucide-react";
+import { Check, ChevronsUpDown, Inbox, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, Waypoints } from "lucide-react";
 import { DOMAINS, type DomainId, type TicketStatus, type TicketView } from "@/lib/contract";
 import { DEMO_USERS, homePath } from "@/lib/demo-users";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useTickets } from "@/hooks/tickets";
-import { reachedAnalyst, sortRecent } from "@/lib/ticket-selectors";
-import { domainLabel, ticketBadge, type Tone } from "@/lib/copy";
-import { STATUS_DOT } from "@/lib/status-colors";
+import { reachedAnalyst } from "@/lib/ticket-selectors";
+import { domainLabel, type Tone } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { hideReport, useHiddenReports } from "@/lib/hidden-reports";
 import { captureRows, captureTickets, flyBack } from "@/lib/ticket-flight";
@@ -20,6 +19,22 @@ import { setGatePart } from "@/lib/gate-part";
 import { RailTooltip } from "./RailTooltip";
 import { QueuePanel, QueueRail } from "@/components/analyst/QueuePanel";
 import { TourButton } from "@/components/onboarding/ProductTour";
+import { managerNotifications, useNotifications } from "@/lib/notifications";
+import { NotificationBell } from "./NotificationBell";
+import { BrandAI } from "./BrandWordmark";
+import {
+  RailDivider,
+  RailStatusButton,
+  SectionDivider,
+  SectionLabel,
+  StatusAccordion,
+  StatusIcon,
+  newestFirst,
+  statusLayout,
+  ticketRowClass,
+  useStatusAccordion,
+  type StatusGroup,
+} from "./StatusSections";
 
 /* Giao diện theo v0 (app-sidebar.tsx); màu qua token sidebar-* (sáng/tối ở app/globals.css). Logic giữ như cũ. */
 
@@ -28,165 +43,33 @@ const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset
 /** Vòng focus vẽ vào trong (mục nằm sát mép / trong vùng cuộn). */
 const FOCUS_IN = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-accent";
 
-/** Nhãn mục in hoa giãn chữ ("KHÔNG GIAN LÀM VIỆC", "GẦN ĐÂY"), có thể kèm phần bên phải. */
-function SectionLabel({ id, children, trailing, hidden }: { id: string; children: ReactNode; trailing?: ReactNode; hidden?: boolean }) {
-  return (
-    <div className="flex h-6 items-center justify-between gap-2 px-3">
-      <h2 id={id} className={cn("text-[11px] font-semibold tracking-[0.16em] whitespace-nowrap text-sidebar-muted uppercase", hidden && "sr-only")}>
-        {children}
-      </h2>
-      {trailing}
-    </div>
-  );
-}
-
 function Divider() {
   return <div className="mx-3 h-px shrink-0 bg-sidebar-line" aria-hidden />;
 }
 
-/** Nhãn trạng thái ngắn theo góc nhìn Manager (nhãn đầy đủ nằm ở thẻ nổi). */
-const RECENT_LABEL: Record<Exclude<TicketStatus, "needs_clarification" | "unsupported">, string> = {
-  published: "Có kết quả",
-  awaiting_plan_approval: "Chờ duyệt",
-  awaiting_report_review: "Chờ duyệt",
-  failed: "Lỗi",
-  rejected: "Từ chối",
-};
-
-/** Màu chấm của nhóm trong "Gần đây": dùng chung với chip trạng thái ở "Ticket của tôi" (lib/status-colors.ts). */
-const GROUP_DOT: Record<Tone, string> = STATUS_DOT;
-
-/** Các nhóm có thể lọc ở "Gần đây", theo thứ tự hiện; chấm màu như tiêu đề nhóm. */
-const FILTER_GROUPS: { label: string; dot: string }[] = [
-  { label: "Có kết quả", dot: GROUP_DOT.published },
-  { label: "Chờ duyệt", dot: GROUP_DOT.gate1 },
-  { label: "Lỗi", dot: GROUP_DOT.failed },
-  { label: "Từ chối", dot: GROUP_DOT.closed },
-];
-const ALL_FILTER = "all";
-const FILTER_KEY = "recent_filter";
-
 /**
- * Tiêu đề "Gần đây" kiêm nút lọc: "GẦN ĐÂY ▾" (đang lọc: "GẦN ĐÂY ● ▾", chấm màu của nhóm), menu (kiểu menu user) "Tất cả" + các nhóm có chấm màu và số.
- * Nhóm không có ticket thì mờ và không chọn được. Bàn phím: ↑ ↓ đi giữa mục, Enter / Space chọn, Esc / Tab đóng.
+ * Nhóm trạng thái của Manager (khu "Trạng thái" + icon ở cột thu gọn), theo thứ tự hiện.
+ * Icon / màu dùng chung với thẻ thông báo và chip "Ticket của tôi" (lib/status-colors.ts).
  */
-function RecentFilter({ value, counts, total, onChange }: { value: string; counts: Record<string, number>; total: number; onChange(v: string): void }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const options = [{ label: ALL_FILTER, dot: "" }, ...FILTER_GROUPS];
-  const text = (v: string) => (v === ALL_FILTER ? "Tất cả" : v);
-
-  useEffect(() => {
-    if (!open) return;
-    // Mở ra → focus mục đang chọn.
-    menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-    const close = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
-
-  const shut = () => {
-    setOpen(false);
-    btn.current?.focus();
-  };
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]:not([aria-disabled=true])") ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") {
-      e.preventDefault();
-      shut();
-    } else if (e.key === "Tab") setOpen(false);
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      items[(at + step + items.length) % items.length]?.focus();
-    } else if (e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      items[e.key === "Home" ? 0 : items.length - 1]?.focus();
-    }
-  };
-
-  return (
-    <div ref={wrap} className="relative min-w-0">
-      <button
-        ref={btn}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Gần đây, lọc: ${text(value)}`}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-        className={cn(
-          // -ml-1.5 bù lề trong → chữ "GẦN ĐÂY" thẳng hàng các nhãn khác của sidebar.
-          "-ml-1.5 flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-[11px] font-medium tracking-[0.16em] whitespace-nowrap text-sidebar-muted uppercase transition-colors hover:bg-sidebar-hover hover:text-sidebar-fg aria-expanded:bg-sidebar-hover aria-expanded:text-sidebar-fg",
-          FOCUS_IN,
-        )}
-      >
-        <span className="shrink-0">Gần đây</span>
-        {/* Đang lọc 1 nhóm: chỉ thêm chấm màu của nhóm (tên nhóm nằm trong aria-label); "Tất cả" thì không có chấm. */}
-        {value !== ALL_FILTER && <span className={cn("size-2 shrink-0 rounded-full", FILTER_GROUPS.find((g) => g.label === value)?.dot)} aria-hidden />}
-        <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-200", open && "rotate-180")} aria-hidden />
-      </button>
-      {open && (
-        <div
-          ref={menu}
-          role="menu"
-          aria-label="Lọc theo trạng thái"
-          onKeyDown={onKeyDown}
-          className="animate-fade-in absolute top-full -left-1.5 z-50 mt-1.5 flex w-48 flex-col gap-0.5 rounded-xl border border-sidebar-line bg-sidebar-card p-1.5 text-sm text-sidebar-fg shadow-[0_12px_32px_-8px_rgb(24_24_27/0.18)]"
-        >
-          {options.map((o) => {
-            const n = o.label === ALL_FILTER ? total : (counts[o.label] ?? 0);
-            const empty = o.label !== ALL_FILTER && n === 0;
-            const on = value === o.label;
-            return (
-              <button
-                key={o.label}
-                type="button"
-                role="menuitemradio"
-                aria-checked={on}
-                aria-disabled={empty || undefined}
-                tabIndex={-1}
-                onClick={() => {
-                  if (empty) return;
-                  onChange(o.label);
-                  shut();
-                }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors duration-150",
-                  empty ? "cursor-default opacity-45" : "hover:bg-sidebar-hover focus-visible:bg-sidebar-hover",
-                  on && "font-medium",
-                  FOCUS_IN,
-                )}
-              >
-                {o.dot ? <span className={cn("size-2 shrink-0 rounded-full", o.dot)} aria-hidden /> : <span className="size-2 shrink-0" aria-hidden />}
-                <span className="min-w-0 flex-1 truncate">{text(o.label)}</span>
-                <span className="font-mono text-[11px] text-sidebar-muted tabular-nums">{n}</span>
-                <Check className={cn("size-3.5 shrink-0 text-accent", !on && "invisible")} aria-hidden />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
+type GroupId = "published" | "pending" | "failed" | "rejected";
+const STATUS_GROUPS: { id: GroupId; label: string; tone: Tone; statuses: TicketStatus[] }[] = [
+  { id: "published", label: "Có kết quả", tone: "published", statuses: ["published"] },
+  { id: "pending", label: "Chờ duyệt", tone: "gate1", statuses: ["awaiting_plan_approval", "awaiting_report_review"] },
+  { id: "failed", label: "Lỗi", tone: "failed", statuses: ["failed"] },
+  { id: "rejected", label: "Từ chối", tone: "closed", statuses: ["rejected"] },
+];
+const GROUP_IDS = STATUS_GROUPS.map((g) => g.id);
+const groupOf = (v: TicketView) => STATUS_GROUPS.find((g) => g.statuses.includes(v.ticket.status));
+/** Các dòng accordion đang mở, nhớ trên trình duyệt này. */
+const OPEN_KEY = "recent_open_groups";
 /**
  * Ruột mục ticket Manager: chỉ câu hỏi 1 dòng (xem đủ ở thẻ nổi; analyst / thời gian đã có ở màn bên phải).
- * Một con duy nhất: hiệu ứng bay chỉ đo con đầu (câu hỏi), dòng phụ thứ 2 là tùy chọn (`meta?.` / `children[1]?.`).
+ * Con đầu là câu hỏi: hiệu ứng bay đo con đầu; con thứ 2 (icon trạng thái ở "Gần đây") là tùy chọn và mờ đi khi bay.
  */
-function RecentBody({ question, label, current }: { question: string; label: string; current: boolean }) {
+function RecentBody({ question, label, current, className }: { question: string; label: string; current: boolean; className?: string }) {
   return (
-    // Ticket khác: medium, màu chữ chính; ticket đang mở: semibold để nổi hơn. Trạng thái đọc cho trình đọc màn hình.
-    <span className={cn("text-fade block text-sidebar-fg", current ? "font-semibold" : "font-medium")}>
+    // Thang chữ: 14px regular, ticket đang mở semibold để nổi hơn. Trạng thái đọc cho trình đọc màn hình.
+    <span className={cn("text-fade block text-sidebar-fg", current ? "font-semibold" : "font-normal", className)}>
       {question}
       <span className="sr-only">, {label}</span>
     </span>
@@ -248,9 +131,7 @@ export function Sidebar() {
                 </span>
                 <span className="flex min-w-0 items-center gap-[0.25em] text-[17px] font-semibold tracking-tight whitespace-nowrap text-sidebar-fg">
                   <span className="truncate">MeshQuery</span>
-                  <span className="shrink-0 pr-[0.05em] text-[1.05em] font-bold tracking-tight text-sidebar-muted italic">
-                    AI
-                  </span>
+                  <BrandAI className="text-sidebar-muted" />
                 </span>
               </Link>
               <button
@@ -302,7 +183,7 @@ export function Sidebar() {
                         if (path === "/tickets") fly(e, captureRows);
                       }}
                       className={cn(
-                        "group flex h-10 items-center gap-2.5 overflow-hidden rounded-lg bg-brand-logo px-3 text-sm font-medium text-white transition-[background-color,transform] duration-200 ease-out-soft hover:bg-[#17304F] active:scale-[0.97] dark:bg-[#1E4E8C] dark:hover:bg-[#2A5E9E]",
+                        "group flex h-10 items-center gap-2.5 overflow-hidden rounded-lg bg-brand-logo px-3 text-type-ui font-medium text-white transition-[background-color,transform] duration-200 ease-out-soft hover:bg-[#17304F] active:scale-[0.97] dark:bg-[#1E4E8C] dark:hover:bg-[#2A5E9E]",
                         FOCUS,
                       )}
                     >
@@ -312,7 +193,6 @@ export function Sidebar() {
                   </RailTooltip>
                   <RailTooltip enabled={collapsed} label="Ticket của tôi">
                     <Link
-                      data-tour="my-tickets"
                       href="/tickets"
                       onClick={(e) => {
                         if (collapsed) expand();
@@ -321,8 +201,8 @@ export function Sidebar() {
                       aria-current={ticketsActive ? "page" : undefined}
                       className={cn(
                         // Viền 1px như khung nút; px-[11px] bù viền → icon thẳng hàng icon "Câu hỏi mới" (thu gọn: ô vuông 40px ôm icon).
-                        "flex h-10 items-center gap-2.5 overflow-hidden rounded-lg border border-sidebar-line px-[11px] text-sm transition-colors duration-150",
-                        ticketsActive ? "bg-sidebar-hover font-medium" : "hover:bg-sidebar-hover",
+                        "flex h-10 items-center gap-2.5 overflow-hidden rounded-lg border border-sidebar-line px-[11px] text-type-ui font-medium transition-colors duration-150",
+                        ticketsActive ? "bg-sidebar-hover" : "hover:bg-sidebar-hover",
                         FOCUS,
                       )}
                     >
@@ -353,12 +233,14 @@ export function Sidebar() {
 }
 
 /**
- * Manager: 8 ticket, chia nhóm theo trạng thái, có kết quả (published) đứng trước, bấm mở báo cáo; còn lại không bấm được.
- * Ticket chưa sang Analyst thì không hiện.
- * Chỉ ticket đang mở sổ các phần (Dashboard / Bảng chi tiết / Toàn bộ).
- * Nháy đúp vào ticket có kết quả → ẩn khỏi đây; chỉ hiện lại trong lúc báo cáo đó đang mở.
- * Trỏ / focus vào mục → thẻ nổi có đủ câu hỏi + trạng thái.
- * Thu gọn: mỗi nhóm trạng thái là một ô icon có chấm màu nhóm, tooltip "Nhóm · số ticket"; bấm → mở rộng + cuộn tới nhóm.
+ * Phần giữa sidebar Manager, cuộn chung (khung dùng chung với Analyst: components/shell/StatusSections.tsx):
+ * - "Trạng thái": 4 dòng accordion (Có kết quả · Chờ duyệt · Lỗi · Từ chối), bấm → thả danh sách ticket của trạng thái đó.
+ *   Mở 1 dòng tại một thời điểm (mở dòng khác → dòng cũ thu lại), nhớ trong localStorage; dòng chứa ticket đang mở tự mở; trạng thái 0 ticket không mở được. Chuông bên phải nhãn.
+ * - "Gần đây": mọi ticket, mới nhất trên, không chia nhóm, icon trạng thái nhỏ bên phải.
+ * Ticket chưa sang Analyst thì không hiện. Chỉ ticket có kết quả bấm được (mở báo cáo; bấm lại ticket đang mở → về /ask).
+ * Nháy đúp ticket ở "Gần đây" → ẩn khỏi "Gần đây" (vẫn còn trong "Trạng thái"); chỉ hiện lại trong lúc báo cáo đó đang mở.
+ * Trỏ / focus vào mục → thẻ nổi có đủ câu hỏi + trạng thái + giờ.
+ * Thu gọn: chuông + 4 icon trạng thái; bấm icon → mở rộng, mở đúng dòng đó và cuộn tới.
  */
 function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand(): void }) {
   const q = useTickets();
@@ -366,10 +248,11 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
   const hidden = useHiddenReports(user?.id);
   const router = useRouter();
   const path = usePathname();
-  const headingId = useId();
+  const statusId = useId();
+  const recentId = useId();
   // Màn đang xem trước cú bấm đầu của nháy đúp (cú đó đã mở báo cáo).
   const before = useRef(path);
-  const all = sortRecent((q.data ?? []).filter(reachedAnalyst));
+  const all = newestFirst((q.data ?? []).filter(reachedAnalyst));
   const isOpen = (v: TicketView) => path === `/tickets/${v.ticket.ticket_id}`;
   // Mở báo cáo → tab Dashboard (thanh tab ở màn kết quả); rời báo cáo → "Toàn bộ". Trước khi vẽ → không nháy "Toàn bộ".
   const openId = path.match(/^\/tickets\/([^/]+)$/)?.[1];
@@ -378,69 +261,27 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     setGatePart(openId, "dashboard");
     return () => setGatePart(openId, "all");
   }, [openId]);
-  const items = all.filter((v) => isOpen(v) || !hidden.includes(v.ticket.ticket_id)).filter((v, i) => i < 8 || isOpen(v));
-  const { tipProps, onScroll, tip } = useTicketTip(items, "manager");
-  // Lọc theo nhóm trạng thái (chỉ khi mở rộng), nhớ trong localStorage.
-  const [filter, setFilter] = useState(ALL_FILTER);
-  useLayoutEffect(() => {
-    try {
-      const saved = localStorage.getItem(FILTER_KEY);
-      if (saved && (saved === ALL_FILTER || FILTER_GROUPS.some((g) => g.label === saved))) setFilter(saved);
-    } catch {}
-  }, []);
-  const pickFilter = (v: string) => {
-    setFilter(v);
-    try {
-      localStorage.setItem(FILTER_KEY, v);
-    } catch {}
-  };
-  // Vừa rời "Ticket của tôi": các dòng trong bảng bay về đây (thu gọn: không có danh sách → bỏ qua).
+  // Chuông: ticket của mình có kết quả / bị từ chối / lỗi mà chưa xem (mở ticket → tự tính đã xem).
+  const allNotes = useMemo(() => managerNotifications(q.data ?? []), [q.data]);
+  const notes = useNotifications("manager", allNotes, openId);
+  const recent = all.filter((v) => isOpen(v) || !hidden.includes(v.ticket.ticket_id));
+  const groups: StatusGroup<GroupId>[] = STATUS_GROUPS.map((g) => ({ ...g, items: all.filter((v) => groupOf(v)?.id === g.id) }));
+  const { tipProps, onScroll, tip } = useTicketTip(all, "manager");
+  const current = all.find(isOpen);
+  const acc = useStatusAccordion({ storageKey: OPEN_KEY, ids: GROUP_IDS, currentId: current?.ticket.ticket_id, currentGroup: current && groupOf(current)?.id, collapsed, onExpand });
+  const statusMin = statusLayout(groups, (g) => acc.expanded.includes(g.id)).minHeight;
+
+  // Vừa rời "Ticket của tôi": các dòng trong bảng bay về "Gần đây" (thu gọn: không có danh sách → bỏ qua).
   useLayoutEffect(flyBack, []);
-  // Bấm icon nhóm ở cột thu gọn: mở rộng rồi cuộn tới nhóm đó + nháy nhẹ tiêu đề nhóm.
-  const [target, setTarget] = useState<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  useEffect(() => {
-    if (collapsed || !target) return;
-    document.getElementById(`${headingId}-${target}`)?.closest("[role=group]")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    setFlash(target);
-    setTarget(null);
-  }, [collapsed, target, headingId]);
-  useEffect(() => {
-    if (!flash) return;
-    const t = window.setTimeout(() => setFlash(null), 1200);
-    return () => window.clearTimeout(t);
-  }, [flash]);
-  const openGroup = (label: string) => {
-    // Đang lọc nhóm khác → bỏ lọc để nhóm cần tới có trong danh sách.
-    if (filter !== ALL_FILTER && filter !== label) pickFilter(ALL_FILTER);
-    setTarget(label);
-    onExpand();
-  };
 
-  // Chia nhóm theo nhãn trạng thái ("Có kết quả" trước, giữ thứ tự trong nhóm).
-  const groups: { label: string; dot: string; items: TicketView[] }[] = [];
-  for (const v of items) {
-    const label = RECENT_LABEL[v.ticket.status as keyof typeof RECENT_LABEL] ?? v.ticket.status;
-    const g = groups.find((x) => x.label === label);
-    if (g) g.items.push(v);
-    else groups.push({ label, dot: GROUP_DOT[ticketBadge(v.ticket.status, "manager").tone], items: [v] });
-  }
-  // Trong mỗi nhóm: mới nhất lên đầu (updated_at, thiếu thì created_at; bằng nhau → id giảm dần). Thứ tự nhóm giữ nguyên.
-  const time = (v: TicketView) => Date.parse(v.ticket.updated_at || v.ticket.created_at) || 0;
-  for (const g of groups) g.items.sort((a, b) => time(b) - time(a) || b.ticket.ticket_id.localeCompare(a.ticket.ticket_id));
-  const counts = Object.fromEntries(groups.map((g) => [g.label, g.items.length]));
-  // Ticket bị lọc không render → không có [data-recent-id] → hiệu ứng bay tự bỏ qua.
-  const shown = filter === ALL_FILTER ? groups : groups.filter((g) => g.label === filter);
-
-  /** Bấm ticket có kết quả: mở báo cáo; nháy đúp: ẩn khỏi "Gần đây". */
   /**
    * Bấm ticket: mở báo cáo. Bấm lại ticket đang mở: đóng, về /ask (ticket thu lại).
-   * Nháy đúp (ẩn ticket) vẫn đúng: cú 1 đã mở / đóng, cú 2 bị chặn, rồi onDoubleClick ẩn và về màn trước cú 1
+   * Ở "Gần đây", nháy đúp (ẩn ticket) vẫn đúng: cú 1 đã mở / đóng, cú 2 bị chặn, rồi onDoubleClick ẩn và về màn trước cú 1
    * (cú 1 bấm ticket đang mở → `before` = chính nó → về /ask, khớp với cú 1).
    */
-  const linkHandlers = (id: string, href: string, current: boolean) => ({
+  const linkHandlers = (id: string, href: string, current: boolean, hideable: boolean) => ({
     onClick: (e: ReactMouseEvent) => {
-      if (e.detail > 1) return e.preventDefault(); // cú bấm thứ hai của nháy đúp
+      if (hideable && e.detail > 1) return e.preventDefault(); // cú bấm thứ hai của nháy đúp
       before.current = path;
       // Ctrl / Cmd / Shift + bấm (mở tab mới…) → để trình duyệt xử lý như thường.
       if (current && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
@@ -448,40 +289,38 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
         router.push("/ask");
       }
     },
-    onDoubleClick: () => {
-      if (!user) return;
-      hideReport(user.id, id);
-      router.replace(before.current === href ? "/ask" : before.current);
-    },
+    onDoubleClick: hideable
+      ? () => {
+          if (!user) return;
+          hideReport(user.id, id);
+          router.replace(before.current === href ? "/ask" : before.current);
+        }
+      : undefined,
   });
 
-  /**
-   * Mục ticket (v0 ticket-card): không chọn → không khung, rê chuột nền nhạt; đang chọn → thẻ trắng bo 12px, viền mảnh,
-   * bóng nhẹ, vạch accent trái. Link con nằm ngoài thẻ, ngay dưới, thụt vào có đường dọc.
-   * Nền / viền đặt trên chính phần tử [data-recent-id] (2 con: câu hỏi + mã) → hiệu ứng bay chụp đúng thẻ.
-   */
-  const row = (v: TicketView, label: string) => {
+  /** Mục ticket. `recent`: mục ở "Gần đây" (có [data-recent-id] cho hiệu ứng bay + icon trạng thái bên phải). */
+  const row = (v: TicketView, recent: boolean) => {
     const id = v.ticket.ticket_id;
+    const g = groupOf(v);
+    const label = g?.label ?? v.ticket.status;
     const clickable = v.ticket.status === "published";
     const href = `/tickets/${id}`;
-    const current = isOpen(v);
+    const cur = isOpen(v);
     const common = {
       ...tipProps(id),
-      "data-recent-id": id,
-      className: cn(
-        "group relative flex flex-col gap-1 rounded-xl border px-3 py-1.5 text-sm leading-5 transition-[background-color,box-shadow,border-color] duration-200 ease-out-soft",
-        current
-          ? "border-sidebar-line bg-sidebar-card shadow-[0_2px_8px_-4px_rgb(24_24_27/0.14)] before:absolute before:inset-y-2 before:-left-px before:w-[3px] before:rounded-r-full before:bg-brand-accent"
-          : "border-transparent",
-        clickable ? !current && "hover:bg-sidebar-hover" : "cursor-default",
-        FOCUS_IN,
-      ),
+      ...(recent ? { "data-recent-id": id } : {}),
+      className: ticketRowClass({ current: cur, clickable, inline: recent }),
     };
-    const body = <RecentBody question={v.ticket.question} label={label} current={current} />;
+    const body = (
+      <>
+        <RecentBody question={v.ticket.question} label={label} current={cur} className={recent ? "min-w-0 flex-1" : undefined} />
+        {recent && g && <StatusIcon tone={g.tone} className="size-3" />}
+      </>
+    );
     return (
       <li key={id} className="flex flex-col">
         {clickable ? (
-          <Link href={href} aria-current={current ? "page" : undefined} {...linkHandlers(id, href, current)} {...common}>
+          <Link href={href} aria-current={cur ? "page" : undefined} {...linkHandlers(id, href, cur, recent)} {...common}>
             {body}
           </Link>
         ) : (
@@ -494,60 +333,23 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     );
   };
 
-  /** Thu gọn: mỗi nhóm trạng thái 1 ô icon (chấm màu nhóm), tooltip "Nhóm · số ticket". Bấm → mở rộng + cuộn tới nhóm. */
-  const railGroup = (g: (typeof groups)[number]) => {
-    const current = g.items.some(isOpen);
-    const label = `${g.label} · ${g.items.length}`;
-    return (
-      <li key={g.label}>
-        <RailTooltip
-          enabled
-          label={
-            <>
-              <span className={cn("size-2 rounded-full", g.dot)} />
-              {label}
-            </>
-          }
-        >
-          <button
-            type="button"
-            onClick={() => openGroup(g.label)}
-            aria-label={`${g.label}, ${g.items.length} ticket. Mở rộng sidebar`}
-            aria-current={current ? "true" : undefined}
-            className={cn(
-              "relative flex size-10 items-center justify-center rounded-lg transition-[background-color,box-shadow,transform] duration-200 ease-out-soft active:scale-95",
-              current
-                ? "bg-sidebar-card text-sidebar-fg shadow-[0_0_0_1px_var(--color-sidebar-line),0_2px_8px_-4px_rgb(24_24_27/0.12)]"
-                : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-fg",
-              FOCUS_IN,
-            )}
-          >
-            <MessageSquareText className={cn("size-4", current && "text-brand-accent")} aria-hidden />
-            <span className={cn("absolute top-2 right-2 size-1.5 rounded-full ring-2", g.dot, current ? "ring-sidebar-card" : "ring-sidebar")} aria-hidden />
-          </button>
-        </RailTooltip>
-      </li>
-    );
-  };
-
   if (collapsed)
     return (
-      <section aria-label="Gần đây" className="flex min-h-0 flex-1 flex-col pt-5">
-        {/* Bấm vùng trống của cột → mở rộng (chuột; bàn phím dùng các nút). */}
+      <section aria-label="Trạng thái" className="flex min-h-0 flex-1 flex-col pt-5">
+        {/* Bấm vùng trống của cột → mở rộng (chuột; bàn phím dùng các nút).
+            Không px-3: rail 64px trừ viền 1px còn 63px, 12 + 40 + 12 tràn 1px → thanh cuộn ngang; căn giữa bằng items-center + chặn cuộn ngang. */}
         <div
-          className="scrollbar-sidebar flex min-h-0 flex-1 cursor-pointer flex-col items-center gap-3 overflow-y-auto px-3 pb-5"
+          className="scrollbar-sidebar flex min-h-0 flex-1 cursor-pointer flex-col items-center gap-3 overflow-x-hidden overflow-y-auto pb-5"
           onClick={(e) => e.target === e.currentTarget && onExpand()}
         >
           <ul className="flex flex-col items-center gap-1">
-            {groups.map((g, i) => (
-              <Fragment key={g.label}>
-                {i > 0 && (
-                  <li className="flex justify-center py-1.5" aria-hidden>
-                    <span className="h-px w-4 bg-sidebar-line" />
-                  </li>
-                )}
-                {railGroup(g)}
-              </Fragment>
+            {/* Chuông trên các icon trạng thái; bấm → mở drawer thông báo (không cần mở rộng sidebar). */}
+            <li>
+              <NotificationBell variant="rail" role="manager" items={notes} />
+            </li>
+            <RailDivider />
+            {groups.map((g) => (
+              <RailStatusButton key={g.id} group={g} current={g.items.some(isOpen)} onClick={() => acc.openFromRail(g.id)} />
             ))}
           </ul>
         </div>
@@ -555,64 +357,45 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     );
 
   return (
-    <section data-tour="recent-groups" aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-3 pt-5">
-      {/* Tiêu đề phải nằm ngay trước [data-recent-list] (hiệu ứng bay dùng previousElementSibling). */}
-      <div className="shrink-0 px-3">
-        {/* Chính chữ "GẦN ĐÂY" là nút lọc (menu Tất cả / các nhóm). Chưa có ticket → chỉ là nhãn. */}
-        {items.length > 0 ? (
-          <div className="flex h-6 items-center px-3">
-            <h2 id={headingId} className="flex min-w-0">
-              <RecentFilter value={filter} counts={counts} total={items.length} onChange={pickFilter} />
-            </h2>
-          </div>
-        ) : (
-          <SectionLabel id={headingId}>Gần đây</SectionLabel>
-        )}
-      </div>
-      <div data-recent-list onScroll={onScroll} className="scrollbar-sidebar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 pb-5">
-        {items.length === 0 ? (
+    // Khung giữa không cuộn, là size container (100cqh cho statusLayout). Thiếu chỗ nhả theo thứ tự: "Gần đây" co còn tiêu đề
+    // (sát khối user) → ô nhóm đang mở 6 → 2 → 1 ticket → khu "Trạng thái" tự cuộn (dự phòng cuối).
+    // pb-4: khi "Gần đây" còn tiêu đề, khoảng dưới tiêu đề (tới viền khối user) = khoảng trên (vạch ngăn my-4) = 16px.
+    // pt-3 + pt-2 trong khu "Trạng thái" = 20px như cũ: đệm nằm trong vùng cuộn để badge chuông (nhô ~8px trên nhãn) không bị cắt.
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-3 pb-4 [container-type:size]">
+      <section data-tour="status-groups" aria-labelledby={statusId} onScroll={onScroll} style={{ minHeight: statusMin }} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-initial flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2 transition-[min-height] duration-200 ease-out-soft motion-reduce:transition-none">
+        <SectionLabel id={statusId} trailing={<NotificationBell role="manager" items={notes} className="-mr-1.5" />}>
+          Trạng thái
+        </SectionLabel>
+        <StatusAccordion
+          idPrefix={acc.idPrefix}
+          groups={groups}
+          expanded={acc.expanded}
+          flash={acc.flash}
+          onToggle={acc.setGroupOpen}
+          renderRow={(v) => row(v, false)}
+          onScroll={onScroll}
+        />
+      </section>
+
+      <SectionDivider />
+
+      {/* flex-1 (cơ sở 0): chỉ nhận phần còn lại sau "Trạng thái" → co trước, thấp nhất còn tiêu đề. */}
+      <section aria-labelledby={recentId} className="flex min-h-6 flex-1 flex-col gap-2">
+        {/* Tiêu đề phải nằm ngay trước [data-recent-list] (hiệu ứng bay dùng previousElementSibling). */}
+        <SectionLabel id={recentId}>Gần đây</SectionLabel>
+        {recent.length === 0 ? (
           <p className="mx-1 rounded-lg border border-dashed border-sidebar-line px-4 py-6 text-center text-sm leading-relaxed text-sidebar-muted">
             Chưa có ticket nào. Câu hỏi bạn gửi sẽ xuất hiện ở đây.
           </p>
-        ) : shown.length === 0 ? (
-          <p className="mx-1 rounded-lg border border-dashed border-sidebar-line px-4 py-6 text-center text-sm leading-relaxed text-sidebar-muted">
-            Không có ticket “{filter}” trong mục gần đây.{" "}
-            <button type="button" onClick={() => pickFilter(ALL_FILTER)} className={cn("font-medium text-accent underline-offset-2 hover:underline", FOCUS)}>
-              Xem tất cả
-            </button>
-          </p>
         ) : (
-          shown.map((g, i) => (
-            <div
-              key={g.label}
-              role="group"
-              aria-labelledby={`${headingId}-${g.label}`}
-              className={cn(
-                "relative flex flex-col gap-1",
-                // Kẻ ngăn giữa 2 nhóm: nằm giữa khoảng gap-6 (24px) → cách đều 12px trên/dưới; thụt theo lề danh sách (12px mỗi bên).
-                i > 0 && "before:pointer-events-none before:absolute before:inset-x-0 before:-top-3 before:h-px before:bg-[#D6E2F0] dark:before:bg-white/10",
-              )}
-            >
-              {/* Đang lọc 1 trạng thái: tiêu đề trùng nút lọc → chỉ giữ cho trình đọc màn hình (vẫn đặt tên nhóm + đích cuộn). */}
-              <div
-                className={cn(
-                  filter === ALL_FILTER ? "-mx-1 flex items-center gap-2 rounded-md px-4 pb-0.5 transition-colors duration-500" : "sr-only",
-                  // Vừa bấm icon nhóm ở cột thu gọn → nháy nhẹ tiêu đề nhóm.
-                  flash === g.label && "bg-sidebar-hover",
-                )}
-              >
-                <span className={cn("size-2 shrink-0 rounded-full", g.dot)} aria-hidden />
-                <h3 id={`${headingId}-${g.label}`} className="text-xs font-medium text-sidebar-muted">
-                  {g.label}
-                </h3>
-              </div>
-              <ul className="flex flex-col gap-0.5">{g.items.map((v) => row(v, g.label))}</ul>
-            </div>
-          ))
+          // Danh sách tự cuộn (tiêu đề đứng yên); -mx-3 px-3 để thanh cuộn nằm sát mép sidebar như trước.
+          <ul data-recent-list onScroll={onScroll} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain px-3">
+            {recent.map((v) => row(v, true))}
+          </ul>
         )}
-      </div>
+      </section>
       {tip}
-    </section>
+    </div>
   );
 }
 
@@ -641,7 +424,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 
   return (
     // Analyst: cao bằng thanh hành động Gate → 2 kẻ ngang thẳng hàng (kẻ ngang vẽ bằng after, thụt 12px như v0).
-    // before: khoảng hở 8px + 20px mờ dần phủ mép dưới danh sách (danh sách chừa đáy 20px → thẻ cuối cuộn lên xem đủ).
+    // before: lớp mờ 16px (8px đặc + 8px mờ dần) chỉ phủ khoảng đệm đáy pb-4 của phần giữa → không đè tiêu đề "Gần đây" khi nó bị đẩy sát đáy.
     <div
       ref={ref}
       data-user-block
@@ -650,7 +433,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         collapsed ? "flex-col gap-1" : "gap-1",
         user?.role === "analyst" && "min-h-(--gate-bar-h)",
         "after:absolute after:inset-x-3 after:top-0 after:h-px after:bg-sidebar-line",
-        "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-7 before:bg-linear-to-t before:from-sidebar before:from-[8px] before:to-transparent",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-sidebar before:from-[8px] before:to-transparent",
       )}
     >
       {open && (
@@ -706,8 +489,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         title={user ? `${user.id} · ${user.label}` : undefined}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex items-center gap-3 overflow-hidden rounded-lg px-1 py-1.5 text-left transition-colors duration-150 hover:bg-sidebar-hover aria-expanded:bg-sidebar-hover",
-          collapsed ? "w-full" : "min-w-0 flex-1",
+          // Viền 1px như "Ticket của tôi". Mở rộng: cao 44px, avatar cách viền đều 6px (5px + viền); thu gọn: ô vuông 40px ôm avatar.
+          "flex items-center gap-3 overflow-hidden rounded-lg border border-sidebar-line text-left transition-colors duration-150 hover:bg-sidebar-hover aria-expanded:bg-sidebar-hover",
+          collapsed ? "size-10 shrink-0 justify-center" : "min-w-0 flex-1 py-[5px] pr-2.5 pl-[5px]",
           FOCUS_IN,
         )}
       >
@@ -717,8 +501,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           <span className="sr-only">, đang trực tuyến</span>
         </span>
         <span className={cn("flex min-w-0 flex-1 flex-col whitespace-nowrap", collapsed && "sr-only")}>
-          <span className="truncate text-sm font-semibold text-sidebar-fg">{user?.id}</span>
-          <span className="truncate text-xs text-sidebar-muted">{role}</span>
+          <span className="truncate text-type-ui font-semibold text-sidebar-fg">{user?.id}</span>
+          <span className="truncate text-type-meta text-sidebar-muted">{role}</span>
         </span>
         {!collapsed && <ChevronsUpDown className="size-4 shrink-0 text-sidebar-muted" aria-hidden />}
       </button>

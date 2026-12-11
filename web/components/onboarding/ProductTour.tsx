@@ -7,7 +7,7 @@ import "./tour.css";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { cn } from "@/lib/cn";
 import { RailTooltip } from "@/components/shell/RailTooltip";
-import { TOUR_STEPS, tourKey, type TourRole, type TourStep } from "./tour-steps";
+import { MAX_TOUR_STEPS, TOUR_STEPS, tourKey, type TourRole, type TourStep } from "./tour-steps";
 
 /** Chờ màn chính vẽ xong (danh sách, ô hỏi) rồi mới tự chạy lần đầu. */
 const AUTO_DELAY = 1200;
@@ -32,10 +32,20 @@ function visibleTarget(step: TourStep): Element | null {
 /** Chạy tour của vai `role` với các bước đang có trên màn. Không còn bước nào → không chạy (và không đánh dấu đã xem). */
 export function startTour(role: TourRole) {
   if (active) return;
-  const steps: DriveStep[] = TOUR_STEPS[role].flatMap((s) => {
+  // Bước có trên màn; nhóm thay thế chỉ lấy bước đầu; bước dự phòng chỉ bù khi bước chính chưa đủ MAX_TOUR_STEPS (giữ thứ tự khai báo).
+  const seen = new Set<string>();
+  const found = TOUR_STEPS[role].flatMap((s) => {
+    if (s.group && seen.has(s.group)) return [];
     const el = visibleTarget(s);
-    return el ? [{ element: el, popover: { title: s.title, description: s.description, side: s.side, align: "start" as const } }] : [];
+    if (!el) return [];
+    if (s.group) seen.add(s.group);
+    return [{ s, el }];
   });
+  let room = MAX_TOUR_STEPS - found.filter((f) => !f.s.fallback).length;
+  const steps: DriveStep[] = found
+    .filter((f) => !f.s.fallback || room-- > 0)
+    .slice(0, MAX_TOUR_STEPS)
+    .map(({ s, el }) => ({ element: el, popover: { title: s.title, description: s.description, side: s.side, align: "start" as const } }));
   if (!steps.length) return;
 
   const dark = document.documentElement.classList.contains("dark");

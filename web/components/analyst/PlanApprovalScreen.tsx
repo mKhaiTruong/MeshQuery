@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Gauge } from "lucide-react";
+import { AlertTriangle, Gauge, Sparkles } from "lucide-react";
 import type { ApiError, PlanDecision, PreparedQuery, QueryPlan, TicketView } from "@/lib/contract";
 import type { usePlan } from "@/hooks/tickets";
 import { usePlanDecision, useReloadTicket } from "@/hooks/mutations";
@@ -51,7 +51,7 @@ export function PlanApprovalScreen({ view, planQ, entering }: { view: TicketView
 
   return (
     <GateFrame contained className={entering ? "gate-enter" : undefined}>
-      <div className="shrink-0 space-y-3 px-(--gate-x) pt-2">
+      <div className="shrink-0 space-y-3 px-(--gate-x)">
         <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} version={planQ.data && `Revision ${planQ.data.revision}`} />
         {forbidden ? (
           <ForbiddenPanel error={forbidden} />
@@ -118,6 +118,8 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
   const failed = view.ticket.status === "failed";
   const variants = variantQueries(plan);
   const canApprove = canApprovePlan(view, plan, ticked) && !stale;
+  // Biến thể (do AI tạo) chưa tick xác nhận → icon Sparkles cam trên tab "Truy vấn"; tick đủ thì mất.
+  const pendingVariants = failed ? 0 : variants.filter((q) => !ticked.has(q.query_id)).length;
   // Truy vấn cần kiểm tra đứng trước; trong mỗi nhóm, plan so sánh kỳ xếp kỳ mới nhất trước.
   const byPeriod = hasOp(plan, "compare_period") ? groupQueries(plan.queries).flatMap(([, qs]) => qs) : plan.queries;
   const queries = [...byPeriod.filter((q) => q.kind === "variant"), ...byPeriod.filter((q) => q.kind !== "variant")];
@@ -175,8 +177,14 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
       {/* Khe: Tóm tắt → Tham số 24px (gap 12 + mt-3), các banner 12px; Tham số → hàng cột dưới 24px (pb-[18px] + pt-1.5 của GateColumns). */}
       <div ref={top} className="flex shrink-0 flex-col gap-3 px-(--gate-x) pt-5 pb-[18px]">
         <PlanSummary plan={plan} />
-        <div className="flex">
-          <PartTabs ticketId={id} part={part} parts={GATE1_TABS} label="Phần hiển thị của Gate 1" />
+        <div className="mt-6 flex">
+          <PartTabs
+            ticketId={id}
+            part={part}
+            parts={GATE1_TABS}
+            label="Phần hiển thị của Gate 1"
+            badges={pendingVariants ? { queries: { icon: Sparkles, label: `có ${pendingVariants} biến thể cần duyệt`, title: "Có biến thể AI cần duyệt" } } : undefined}
+          />
         </div>
         {/* Tham số: rộng toàn khung dưới Tóm tắt; thuộc phần "Kế hoạch" → ẩn khi chỉ xem truy vấn (chỉ ẩn, giữ thu / mở). */}
         <PlanParams plan={plan} hidden={part === "queries"} className="mt-3" />
@@ -217,55 +225,58 @@ function PlanBody({ view, plan }: { view: TicketView; plan: QueryPlan }) {
         )}
       </div>
 
-      <GateColumns
-        // Kích thước kéo khi chỉ xem truy vấn lưu riêng → không đổi kích thước ở "Toàn bộ".
-        // v3: cột trái chỉ còn "Các bước" (Tóm tắt, Tham số nằm rộng phía trên) → không đọc tỉ lệ đã lưu của bản cũ.
-        layoutKey={part === "queries" ? "gate1_queries_layout_v3" : "gate1_layout_v3"}
-        only={part === "plan" ? "left" : part === "queries" ? "right" : undefined}
-        columnsLabel="Đổi độ rộng cột kế hoạch và cột truy vấn"
-        leftDefault={LEFT_DEFAULT}
-        left={() => (
-          <PlanOverview plan={plan} boxed />
-        )}
-        rightDefault={RIGHT_DEFAULT}
-        fitRight={fit}
-        // Mỗi domain 1 bảng.
-        right={(divider) => (
-          <QueryBlocks
-            queries={queries}
-            boxed
-            divider={fit ? (i) => divider(i, "Đổi chiều cao 2 bảng truy vấn") : undefined}
-            render={(q, i) => {
-              const overBudget = plan.status === "too_broad" && q.est_cost.rows_scanned > OVER_BUDGET_ROWS;
-              return (
-                <QueryRow
-                  key={q.query_id}
-                  query={q}
-                  boxed
-                  // 1–2 bảng: bảng nào cũng mở sẵn truy vấn đầu. Nhiều hơn: chỉ mở truy vấn cần kiểm tra (không có thì mở truy vấn đầu).
-                  defaultOpen={
-                    q.kind === "variant" ||
-                    overBudget ||
-                    broken.includes(q) ||
-                    (fit ? queries.findIndex((x) => x.domain === q.domain) === i : variants.length === 0 && i === 0)
-                  }
-                  overBudget={overBudget}
-                  ticked={ticked.has(q.query_id)}
-                  highlight={highlight.has(q.query_id)}
-                  readonly={failed}
-                  onTick={(v) => {
-                    const next = new Set(ticked);
-                    if (v) next.add(q.query_id);
-                    else next.delete(q.query_id);
-                    setTicked(next);
-                    if (v) setHighlight((h) => new Set([...h].filter((x) => x !== q.query_id)));
-                  }}
-                />
-              );
-            }}
-          />
-        )}
-      />
+      {/* Vùng nội dung theo tab (bước tour "part-content"). Khung flex cột trong suốt: không đổi bố cục bên trong. */}
+      <div data-tour="part-content" className="flex flex-1 flex-col @min-[900px]:min-h-0">
+        <GateColumns
+          // Kích thước kéo khi chỉ xem truy vấn lưu riêng → không đổi kích thước ở "Toàn bộ".
+          // v3: cột trái chỉ còn "Các bước" (Tóm tắt, Tham số nằm rộng phía trên) → không đọc tỉ lệ đã lưu của bản cũ.
+          layoutKey={part === "queries" ? "gate1_queries_layout_v3" : "gate1_layout_v3"}
+          only={part === "plan" ? "left" : part === "queries" ? "right" : undefined}
+          columnsLabel="Đổi độ rộng cột kế hoạch và cột truy vấn"
+          leftDefault={LEFT_DEFAULT}
+          left={() => (
+            <PlanOverview plan={plan} boxed />
+          )}
+          rightDefault={RIGHT_DEFAULT}
+          fitRight={fit}
+          // Mỗi domain 1 bảng.
+          right={(divider) => (
+            <QueryBlocks
+              queries={queries}
+              boxed
+              divider={fit ? (i) => divider(i, "Đổi chiều cao 2 bảng truy vấn") : undefined}
+              render={(q, i) => {
+                const overBudget = plan.status === "too_broad" && q.est_cost.rows_scanned > OVER_BUDGET_ROWS;
+                return (
+                  <QueryRow
+                    key={q.query_id}
+                    query={q}
+                    boxed
+                    // 1–2 bảng: bảng nào cũng mở sẵn truy vấn đầu. Nhiều hơn: chỉ mở truy vấn cần kiểm tra (không có thì mở truy vấn đầu).
+                    defaultOpen={
+                      q.kind === "variant" ||
+                      overBudget ||
+                      broken.includes(q) ||
+                      (fit ? queries.findIndex((x) => x.domain === q.domain) === i : variants.length === 0 && i === 0)
+                    }
+                    overBudget={overBudget}
+                    ticked={ticked.has(q.query_id)}
+                    highlight={highlight.has(q.query_id)}
+                    readonly={failed}
+                    onTick={(v) => {
+                      const next = new Set(ticked);
+                      if (v) next.add(q.query_id);
+                      else next.delete(q.query_id);
+                      setTicked(next);
+                      if (v) setHighlight((h) => new Set([...h].filter((x) => x !== q.query_id)));
+                    }}
+                  />
+                );
+              }}
+            />
+          )}
+        />
+      </div>
 
       <GateActionBar
         approveLabel="Duyệt & chạy"
