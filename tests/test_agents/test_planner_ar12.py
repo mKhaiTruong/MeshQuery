@@ -140,3 +140,63 @@ async def test_unaccented_low_ratio_is_read():
     )
     assert analysis.status == "ready"
     assert analysis.filters.low_ratio == 0.6
+
+
+# ----- 2. Dùng chung năm + "giữa tháng A và tháng B" + so sánh kỳ của một kênh -----
+
+
+def _compare(**filters):
+    return _ready("compare_period", ["ad_spend"], ["marketing"], **filters)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("So sánh chi phí quảng cáo tháng 7 với tháng 8/2026", id="voi_dung_chung_nam"),
+        pytest.param("chi phi quang cao t7 voi t8/26 thay doi the nao", id="t_voi_t_khong_dau"),
+    ],
+)
+async def test_shared_year_with_voi(question):
+    """Kiểm tra "tháng A với tháng B/YYYY": tháng A mượn năm của tháng B → ready, không hỏi lại năm."""
+    analysis = await _analyze(question, _compare())
+    assert analysis.status == "ready"
+    assert (analysis.filters.compare_start, analysis.filters.period_start) == (date(2026, 7, 1), date(2026, 8, 1))
+
+
+async def test_giua_two_months_is_comparison_not_half_month():
+    """Kiểm tra "giữa tháng 7 và tháng 10/2026" = giữa hai kỳ → ready, không hỏi "cả tháng chứa khoảng ngày"."""
+    analysis = await _analyze("Đối chiếu chi phí quảng cáo giữa tháng 7 và tháng 10/2026", _compare())
+    assert analysis.status == "ready"
+    assert (analysis.filters.compare_start, analysis.filters.period_start) == (date(2026, 7, 1), date(2026, 10, 1))
+
+
+async def test_giua_thang_alone_still_asks_back():
+    """Đối chứng: "giữa tháng 9/2026" đứng một mình vẫn là nửa tháng → hỏi lại như cũ."""
+    analysis = await _analyze(
+        "Chi phí quảng cáo giữa tháng 9/2026",
+        _ready("query_metric", ["ad_spend"], ["marketing"]),
+        {"verdict": "match", "metric": "ad_spend", "quote": "Chi phí quảng cáo"},
+    )
+    assert analysis.status == "needs_clarification"
+
+
+async def test_single_channel_period_comparison_keeps_channel():
+    """Kiểm tra so sánh KỲ của một kênh ("so sánh … Google tháng 9 và tháng 10") → ready, giữ channels=[google]."""
+    analysis = await _analyze(
+        "so sanh chi phi quang cao Google thang 9 va thang 10/2026", _compare(channels=["google"]),
+    )
+    assert analysis.status == "ready"
+    assert analysis.filters.channels == ["google"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("So sánh chi phí quảng cáo Google và Facebook tháng 9 và tháng 10/2026", id="hai_kenh"),
+        pytest.param("So sánh chi phí quảng cáo Google với tổng tháng 9 và tháng 10/2026", id="kenh_voi_tong"),
+    ],
+)
+async def test_channel_comparison_still_asks_back(question):
+    """Đối chứng: so sánh giữa các kênh / kênh với tổng → không tin channels của LLM, hỏi lại như cũ."""
+    analysis = await _analyze(question, _compare(channels=["google"]))
+    assert analysis.status == "needs_clarification"

@@ -216,9 +216,9 @@ _CHANNEL_SCOPE = re.compile(
     re.IGNORECASE,
 )
 # Tháng thiếu năm mượn năm của tháng ngay sau nó: "tháng 8 và tháng 9 năm 2026", "T8 + T9/2026",
-# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026".
+# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026", "tháng 9 với tháng 10/2026" (AR12).
 _SHARED_MONTH_YEAR = re.compile(
-    r"\s*(?:và|so\s+với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
+    r"\s*(?:và|so\s+với|với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
     re.IGNORECASE,
 )
 _ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
@@ -237,8 +237,10 @@ _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|an
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
 # (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
+# "giữa tháng 8 và tháng 11/2026" là GIỮA HAI KỲ (so sánh), không phải nửa tháng 8 (AR12) → không tính là kỳ lẻ.
 _PARTIAL_MONTH = re.compile(
-    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
+    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa(?!\s+tháng\s+\d{1,2}(?:\s*/\s*\d{2,4})?\s+(?:và|với)\s+(?:tháng\s+|t)\d)"
+    r"|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
     r"|\d+\s+(?:ngày|ngay)\s+(?:đầu|cuối|dau|cuoi))\b",
     re.IGNORECASE,
 )
@@ -839,13 +841,28 @@ def _joined_to_unknown_name(question: str, match: re.Match[str]) -> bool:
     return question[word_start].isupper() and _CHANNEL_MENTION.match(question, word_start) is None
 
 
+# Từ so sánh ("so sánh / đối chiếu") chỉ là so sánh KÊNH khi câu nhắc ≥ 2 kênh hoặc nói tới kênh khác / tổng.
+# "So sánh ROAS Google tháng 10 và tháng 11" (một kênh) là so sánh KỲ của kênh đó (AR12).
+_OTHER_CHANNEL_SIDE = re.compile(
+    r"(?<!\w)(?:kênh|channels?|tổng|toàn\s+bộ|tất\s+cả|còn\s+lại|khác|các\s+bên)(?!\w)", re.IGNORECASE,
+)
+
+
+def _compares_channels(question: str, mentions: list[re.Match[str]]) -> bool:
+    if _CHANNEL_COMPARISON.search(question) is None:
+        return False
+    named = {canonical_channel(match[0]) for match in mentions}
+    return len(named) != 1 or _OTHER_CHANNEL_SIDE.search(question) is not None
+
+
 def _unverified_include_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
     """Return whether channels outside any channel clause still match an include-only LLM answer.
 
     For "team Facebook với TikTok" or "ben google" (no "chỉ / kênh / bên" clause), accept
     the LLM's ``channels`` only when the question has no exclusion word, no hedge
     ("không chỉ"), no "hoặc", no channel comparison ("so sánh Google và Facebook",
-    "từng kênh"), no negated channel mention ("ngoài Google", "Google thì thôi"), no
+    "từng kênh"; one channel with no other side, as in "so sánh ROAS Google tháng 10 và
+    tháng 11", compares periods and is allowed), no negated channel mention ("ngoài Google", "Google thì thôi"), no
     channel joined to an unknown capitalized name ("Facebook với MySpace"), and the
     channels it names (catalog names and aliases) are exactly the LLM's ``channels``.
     Any missing or extra channel is not accepted.
@@ -856,10 +873,11 @@ def _unverified_include_matches(question: str, included: set[str], excluded: lis
         _EXCLUSION_WORDS.search(question)
         or _UNCERTAIN_SCOPE.search(question.casefold())
         or _OR_WORDS.search(question)
-        or _CHANNEL_COMPARISON.search(question)
     ):
         return False
     mentions = list(_CHANNEL_MENTION.finditer(question))
+    if _compares_channels(question, mentions):
+        return False
     if any(_negated(question, match) or _joined_to_unknown_name(question, match) for match in mentions):
         return False
     return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in included}
