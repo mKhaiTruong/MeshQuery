@@ -308,7 +308,7 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
       >
         {charts.map((c, i) => (
           <Panel
-            key={c.title}
+            key={c.id}
             chart={c}
             className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2", oneRow && "@min-[960px]:col-span-1")}
           />
