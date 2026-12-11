@@ -34,3 +34,10 @@ def test_planner_llm_rejects_unknown_value():
     """Kiểm tra giá trị lạ (gõ nhầm) bị chặn thay vì rơi im lặng về provider thật."""
     with pytest.raises(ValidationError):
         Settings(_env_file=None, planner_llm="mock")
+
+
+def test_dashboard_llm_is_opt_in(monkeypatch):
+    monkeypatch.delenv("DASHBOARD_LLM", raising=False)
+    assert Settings(_env_file=None).dashboard_llm is False
+    monkeypatch.setenv("DASHBOARD_LLM", "true")
+    assert Settings(_env_file=None).dashboard_llm is True

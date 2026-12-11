@@ -277,11 +277,22 @@ export interface TrendTable {
   totals: (DecimalString | null)[]; // tổng mỗi kỳ (ROAS = Σ doanh thu / Σ spend); kỳ rỗng → null
 }
 
+/** #144/#148: metadata only; chart IDs/kinds come from the backend allowlist. */
+export type ChartKind = "kpi" | "hbar" | "hbar_grouped" | "column" | "column_grouped" | "diverging_bar" | "line" | "donut" | "histogram" | "table";
+export type ChartIntent = "single_value" | "ranking" | "comparison" | "change_over_time" | "part_to_whole" | "distribution" | "correlation" | "deviation" | "lookup";
+export interface ChartChoice {
+  id: string;
+  kind: ChartKind;
+  intent: ChartIntent;
+  source: "llm" | "fallback";
+}
+
 export interface DraftReport {
   report_id: string; // đổi mỗi lần Gate 2 revise trình bày lại (stub giữ nguyên)
   revision?: number; // ≥ 1, tách khỏi plan_revision: draft mới sau Gate 1 = 1, mỗi lần Gate 2 revise + 1. Vắng ở backend trước PR #31 → FE không gửi report_revision (backend cũ trả 422 extra_forbidden)
   summary_text: string | null; // null khi checks.number = fail
   evidence: EvidenceBundle;
+  chart_choice?: ChartChoice | null; // ticket cũ / DASHBOARD_LLM=false → null hoặc vắng
 }
 
 export interface SourceRef {
@@ -299,6 +310,7 @@ export interface PublishedReport {
   thresholds?: Record<string, Threshold>;
   metric_table?: MetricTable | null; // đóng băng từ evidence; report publish trước PR #63 → null / vắng
   trend_table?: TrendTable | null; // đóng băng từ evidence (PR #66)
+  chart_choice?: ChartChoice | null; // đóng băng từ draft đã duyệt ở Gate 2, không gọi LLM khi Manager đọc
   sources: SourceRef[]; // không có sql
   approved_by: string;
   published_at: string;

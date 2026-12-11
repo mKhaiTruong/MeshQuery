@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # cho toàn app (đếm in-memory, 1 instance). Vượt trần → HTTP 429 `rate_limited`, không gọi LLM.
     llm_max_tokens: int = Field(default=1024, ge=1, le=16384)
     llm_daily_cap: int = Field(default=150, ge=0)
+    # #144/#148: optional chart choice after query execution; off until evaluated.
+    dashboard_llm: bool = False
     # Route boilerplate /chat, /chat/resume, /status: không role, không qua LLM_DAILY_CAP, dùng model_generate.
     # BFF chuyển mọi path nên mặc định TẮT (404); chỉ bật khi demo local.
     legacy_chat_enabled: bool = False

@@ -370,6 +370,7 @@ Manager ──POST /tickets──▶ Ticket
 | `revision` | `int` ≥ 1 | ✅ (mặc định `1`) | A | Revision của draft, tách khỏi `plan_revision`: draft mới sau Gate 1 approve = `1`, mỗi lần Gate 2 `revise` trình bày lại `+ 1` |
 | `summary_text` | `string \| null` | ✅ (nullable) | B (writer template cho UC03) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
 | `evidence` | `EvidenceBundle` | ✅ | B | |
+| `chart_choice` | `ChartChoice \| null` | optional | C | #144/#148: lựa chọn đã kiểm theo allowlist của draft; cờ tắt hoặc không có dữ liệu → `null`; ticket cũ được phép thiếu field |
 
 ### `PublishedReport` (Manager đọc)
 
@@ -382,8 +383,34 @@ Manager ──POST /tickets──▶ Ticket
 | `thresholds` | như `EvidenceBundle.thresholds` | optional | B | Copy từ evidence khi có `flag_roas_gap`, để Manager biết "cao" / "thấp" nghĩa là gì |
 | `metric_table` | `MetricTable \| null` | optional | A | Copy từ evidence khi plan `query_metric` / `rank_metric` / `filter_metric`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
 | `trend_table` | `TrendTable \| null` | optional | A | Copy từ evidence khi plan `trend_analysis`, **đóng băng**; report publish trước khi có field này đọc ra `null` |
+| `chart_choice` | `ChartChoice \| null` | optional | C | Copy nguyên từ draft đã duyệt ở Gate 2, **đóng băng**; không gọi LLM khi publish hoặc Manager đọc |
 | `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
 | `approved_by` / `published_at` | `string` | ✅ | A | Audit |
+
+### `ChartChoice` — #144/#148
+
+Backend triển khai đề xuất `chart_choice` của PR #148 (`docs/chart-rules.md` tại `8c223011`),
+thay cho bản phác thảo nhiều panel `dashboard_spec` trong #144. Không có hai field song song.
+
+| Field | Type | Ghi chú |
+|---|---|---|
+| `id` | `string` | ID ổn định, nằm trong `allowed_charts` của đúng report |
+| `kind` | `kpi`, `hbar`, `hbar_grouped`, `column`, `column_grouped`, `diverging_bar`, `line`, `donut`, `histogram`, `table` | Khớp hậu tố ID; không có scatter khi FE chưa hỗ trợ |
+| `intent` | `single_value`, `ranking`, `comparison`, `change_over_time`, `part_to_whole`, `distribution`, `correlation`, `deviation`, `lookup` | Ý câu hỏi; lỗi output không có intent hợp lệ thì dùng intent của biểu đồ dự phòng |
+| `source` | `"llm" \| "fallback"` | `fallback` khi hết quota, lỗi/timeout provider, JSON sai hoặc ID ngoài allowlist |
+
+- `DASHBOARD_LLM=false` mặc định: không gọi LLM chọn biểu đồ, `chart_choice=null`; mock Planner cũng không gọi bước này.
+- Khi bật: sau query và build draft thành công, gọi `model_classify` tối đa một lần, temperature 0, không SDK retry;
+  timeout 10 giây, tính vào `LLM_DAILY_CAP` hiện có. Hết cap thì dùng rule, không biến báo cáo đã chạy thành lỗi 429.
+- Prompt chỉ chứa câu hỏi gốc và danh sách `{id, kind, intents, title}` do code sinh; không gửi SQL, giá trị query,
+  tên campaign, toàn bộ evidence hoặc lời diễn giải. LLM chỉ trả `{chart_id, intent}`; không nhận thêm field.
+- ROAS không có donut/tổng theo kênh; line cần ≥ 3 kỳ; line campaign tối đa 6 đường;
+  donut cần 2–5 phần dương; bảng ở cuối allowlist; report rỗng không gọi LLM.
+- Fallback ưu tiên theo intent hợp lệ, sau đó biểu đồ đầu không phải KPI/table, sau đó phần tử đầu của allowlist.
+- Gate 2 revise chỉ trình bày lại giữ lựa chọn khi evidence không đổi; chọn lại biểu đồ theo feedback để Future Work.
+  Replan bỏ draft cũ như trước. Gate 1/Gate 2, RBAC và kiểm số giữ nguyên.
+- FE nối `chart_choice?.id` vào `buildDashboard()` ở PR tích hợp sau #148. KPI/table không đổi cách dựng dashboard.
+  Không tự coi backend đã hoàn tất tích hợp UI hoặc đã đo tỷ lệ phù hợp bằng LLM thật.
 
 ### `Error` / `HealthResponse`
 

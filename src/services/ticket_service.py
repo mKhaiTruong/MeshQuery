@@ -70,6 +70,7 @@ from src.models.schemas import (
     TicketStatus,
     TicketView,
 )
+from src.services.chart_selection import ChartSelector
 from src.services.executor import (
     DEV_MAX_ROWS_SCANNED,
     Connector,
@@ -576,12 +577,14 @@ class TicketService:
         *,
         report_builder: ReportBuilder | None = None,
         report_reviser: ReportReviser | None = None,
+        chart_selector: ChartSelector | None = None,
         now: Callable[[], datetime] = _utc_now,
         locks: defaultdict[str, asyncio.Lock] | None = None,
     ):
         self.store = store
         self._planner = planner
         self._report_reviser = report_reviser if report_reviser is not None else LlmReportReviser()
+        self._chart_selector = chart_selector
         self._report_builder = report_builder if report_builder is not None else ReportBuilderAdapter(
             ReconciliationEngine().reconcile, fallback=ReconciledReportBuilder(),
         )
@@ -808,6 +811,10 @@ class TicketService:
             # execute_plan gọi DB đồng bộ → chạy ở thread riêng để không chặn event loop.
             results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
             self._apply_results(record, plan, results, viewer)
+            if record.draft_report is not None and self._chart_selector is not None:
+                record.draft_report.chart_choice = await self._chart_selector.select(
+                    record.ticket.question, record.draft_report.evidence,
+                )
             self.store.save(record)
             _log_decision("gate1", record, decision.action, viewer)
             return record
@@ -873,6 +880,7 @@ class TicketService:
                 thresholds=evidence.thresholds,
                 metric_table=evidence.metric_table,
                 trend_table=evidence.trend_table,
+                chart_choice=draft.chart_choice,
                 sources=self._report_builder.sources(plan),
                 approved_by=viewer.user_id,
                 published_at=now,
@@ -986,7 +994,9 @@ class TicketService:
             )
 
         revision = result.revision if result.revision is not None else draft.revision + 1
-        record.draft_report = result.draft.model_copy(update={"revision": revision})
+        # Presentation-only revise keeps the chart the Analyst already saw; changing charts via feedback is future work.
+        choice = draft.chart_choice if result.draft.evidence == draft.evidence else None
+        record.draft_report = result.draft.model_copy(update={"revision": revision, "chart_choice": choice})
         record.ticket = _with(record.ticket, updated_at=self._now())
         logger.info(
             "report revised id=%s report=%s revision=%s->%s",

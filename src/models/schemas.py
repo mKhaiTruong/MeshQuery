@@ -790,6 +790,32 @@ class EvidenceBundle(BaseModel):
         return self
 
 
+ChartKind = Literal[
+    "kpi", "hbar", "hbar_grouped", "column", "column_grouped", "diverging_bar", "line", "donut", "histogram", "table",
+]
+ChartIntent = Literal[
+    "single_value", "ranking", "comparison", "change_over_time", "part_to_whole",
+    "distribution", "correlation", "deviation", "lookup",
+]
+
+
+class ChartChoice(BaseModel):
+    """A validated chart ID, frozen with the draft; never contains query values or LLM-generated titles."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(min_length=1, max_length=120, pattern=r"^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$")
+    kind: ChartKind
+    intent: ChartIntent
+    source: Literal["llm", "fallback"]
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> Self:
+        if self.id.rsplit(":", 1)[1] != self.kind:
+            raise ValueError("chart ID suffix must match kind")
+        return self
+
+
 class DraftReport(BaseModel):
     """Mô tả report chờ Gate 2; `summary_text = null` thì Analyst tự viết qua `edited_summary`."""
 
@@ -799,6 +825,7 @@ class DraftReport(BaseModel):
     )
     summary_text: str | None = Field(description="Bắt buộc có key; null khi chưa có / không qua Number check")
     evidence: EvidenceBundle
+    chart_choice: ChartChoice | None = Field(default=None, description="Optional chart choice; absent in old tickets")
 
     @model_validator(mode="after")
     def _check_number(self) -> Self:
@@ -829,6 +856,7 @@ class PublishedReport(BaseModel):
     thresholds: dict[str, Threshold] | None = None
     metric_table: MetricTable | None = Field(default=None, description="Copy từ evidence; ticket cũ không có")
     trend_table: TrendTable | None = Field(default=None, description="Copy từ evidence; ticket cũ không có")
+    chart_choice: ChartChoice | None = Field(default=None, description="Frozen copy of the choice reviewed at Gate 2")
     sources: list[SourceRef] = Field(min_length=1)
     approved_by: str = Field(..., min_length=1)
     published_at: AwareDatetime

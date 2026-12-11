@@ -43,6 +43,7 @@ from src.models.schemas import (
     TicketStatus,
     TicketView,
 )
+from src.services.chart_selection import LlmChartSelector
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, ForbiddenDomainsError
 from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
@@ -274,6 +275,7 @@ def get_ticket_service(
         store,
         LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
         report_reviser=LlmReportReviser(llm, stub=stub),
+        chart_selector=LlmChartSelector(enabled=settings.dashboard_llm, stub=stub),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
     )
