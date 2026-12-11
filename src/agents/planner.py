@@ -639,6 +639,38 @@ def _metric_clarification(
     )
 
 
+# "Top 5 chiến dịch tháng 11/2026" (AR12): xếp hạng chiến dịch mà không nêu chỉ số → hỏi chỉ số, không unsupported.
+_RANK_SUBJECT = re.compile(
+    r"(?<!\w)(?:top|bottom|xếp\s+hạng)\s*\d{1,3}\s+(?:các\s+)?(?:chiến\s+dịch|campaigns?)(?!\w)", re.IGNORECASE,
+)
+_RANK_FILLER_WORDS = _METRIC_REQUEST_WORDS | frozenset(
+    "nào những các danh sách liệt kê đứng đầu nhất của trong ở tại theo kênh tháng tuần quý năm".split()
+)
+
+
+def _rank_without_metric(question: str, vocabulary: _MetricVocabulary) -> PlannerAnalysis | None:
+    """Ask which metric to rank by when the question is only "top N chiến dịch" + period / channels.
+
+    Returns None when a clarification line was already sent, a metric label is named, or any
+    other word remains (e.g. "top 5 sản phẩm bán chạy" stays with the LLM's answer).
+    """
+    if "\n" in question or (subject := _RANK_SUBJECT.search(question)) is None:
+        return None
+    if _metric_label_matches(_metric_text(question), vocabulary)[0]:
+        return None
+    rest = question[:subject.start()] + " " + question[subject.end():]
+    rest = _CHANNEL_MENTION.sub(" ", PERIOD_TOKEN.sub(" ", rest))
+    words = re.findall(r"[^\W\d_]+", rest.casefold())
+    if any(word not in _RANK_FILLER_WORDS for word in words):
+        return None
+    accepts = CAPABILITY_REGISTRY[PlannerIntent.RANK_METRIC].accepts_metrics
+    chips = _metric_chips([name for name in METRIC_REGISTRY if accepts([name])], vocabulary)
+    if not chips:
+        return None
+    logger.info("planner_rank_without_metric")
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)
+
+
 def _metric_in_family(metric: str, term: str, vocabulary: _MetricVocabulary) -> bool:
     family = vocabulary.ambiguous.get(term)
     if family is not None:
@@ -2145,6 +2177,11 @@ def _validate_analysis(
             raise ValueError("clarification_requires_suggestions")
     elif result.suggestions:
         raise ValueError("unexpected_suggestions")
+
+    if result.status != PlannerStatus.READY and (
+        rank_issue := _rank_without_metric(ticket.question, _metric_vocabulary(knowledge_scope))
+    ):
+        return rank_issue
 
     if result.status != PlannerStatus.READY:
         explicit_gap = _explicit_roas_gap(ticket)

@@ -335,3 +335,49 @@ async def test_filter_chip_leads_to_one_threshold():
     )
     assert analysis.status == "ready"
     assert (analysis.threshold.operator, str(analysis.threshold.value)) == ("lt", "1.2")
+
+
+# ----- 7. Xếp hạng thiếu metric → hỏi metric, không unsupported -----
+
+_UNSUPPORTED = {"status": "unsupported", "intent": None, "domains": [], "metrics": [], "filters": None,
+                "suggestions": []}
+_RANK_CHIPS = [
+    "Dùng chi phí quảng cáo.", "Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát.",
+    "Dùng ROAS báo cáo.", "Dùng ROAS đối soát.",
+]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("Top 3 chiến dịch tháng 10/2026.", id="top_n"),
+        pytest.param("xep hang 10 campaign Google thang 9/2026", id="xep_hang_kenh_khong_dau"),
+    ],
+)
+async def test_rank_without_metric_asks_metric(question):
+    """Kiểm tra "Top N chiến dịch" + kỳ, không nêu chỉ số, LLM unsupported → hỏi chỉ số bằng chip."""
+    analysis = await _analyze(question, _UNSUPPORTED)
+    assert analysis.status == "needs_clarification"
+    assert analysis.suggestions == _RANK_CHIPS
+
+
+async def test_rank_metric_chip_leads_to_ready_ranking():
+    """Kiểm tra bấm chip chỉ số → rank_metric ready, "top" = giảm dần."""
+    analysis = await _analyze(
+        "Top 3 chiến dịch tháng 10/2026.\nDùng chi phí quảng cáo.", _ready("rank_metric", ["ad_spend"], ["marketing"]),
+    )
+    assert analysis.status == "ready"
+    assert (analysis.ranking.limit, analysis.ranking.direction) == (3, "desc")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("Top 5 sản phẩm bán chạy tháng 10/2026", id="khong_phai_chien_dich"),
+        pytest.param("Top 5 chiến dịch nhiều lượt click nhất tháng 10/2026", id="chi_so_ngoai_catalog"),
+    ],
+)
+async def test_rank_out_of_scope_stays_unsupported(question):
+    """Đối chứng: còn danh từ / chỉ số khác ngoài catalog → giữ unsupported của LLM."""
+    analysis = await _analyze(question, _UNSUPPORTED)
+    assert analysis.status == "unsupported"
