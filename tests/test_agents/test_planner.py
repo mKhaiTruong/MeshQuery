@@ -23,7 +23,9 @@ from src.agents.planner import (
     PlannerTicket,
     _channel_scope_chips,
     _expand_short_years,
+    _has_roas_gap_evidence,
     _llm_question,
+    _named_roas_metrics,
     _parse_channel_chip,
     _prompt,
     _read_channel_chip,
@@ -3220,6 +3222,39 @@ async def test_uc03_naming_one_roas_becomes_query_metric(monkeypatch, question, 
     assert run.analysis.filters.exclude_channels == filters.get("exclude_channels")
     assert run.analysis.filters.low_ratio is None
     assert client.ainvoke.await_count == 2  # classifier + verifier (đi tiếp guard như ready thường)
+
+
+ISSUE_130_I1 = (
+    "Chiến dịch nào có ROAS báo cáo cao nhưng ROAS thực tế sau đối soát thấp trong tháng 10/2026, ngoại trừ Facebook?"
+)
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["ROAS thực tế sau đối soát", "ROAS thực tế", "roas thực tế sau đối soát"],
+)
+def test_roas_thuc_te_names_reconciled_roas(label):
+    # Kiểm tra "ROAS thực tế (sau đối soát)" là nhãn ROAS đối soát → câu đối lập nêu đủ 2 loại ROAS là bằng chứng UC03.
+    question = f"ROAS báo cáo cao nhưng {label} thấp tháng 10/2026"
+
+    assert _named_roas_metrics(question) == ["reported_roas", "reconciled_roas"]
+    assert _has_roas_gap_evidence(question)
+
+
+async def test_issue_130_i1_keeps_uc03_with_excluded_facebook(monkeypatch):
+    # Kiểm tra #130 I1: LLM trả UC03 + loại Facebook → giữ UC03 ready, không hạ xuống query_metric rồi hỏi lại ROAS nào.
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(_uc03_output("2026-10-01", "2026-11-01", exclude_channels=["Facebook"]))
+
+    run = await analyze_ticket(PlannerTicket(question=ISSUE_130_I1), llm=client)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.intent == "UC03"
+    assert run.analysis.metrics == ["reported_roas", "reconciled_roas"]
+    assert run.analysis.filters.exclude_channels == ["facebook"]
+    assert run.analysis.filters.channels is None
+    assert (run.analysis.filters.period_start, run.analysis.filters.period_end) == (date(2026, 10, 1), date(2026, 11, 1))
+    assert client.ainvoke.await_count == 1  # UC03 không qua verifier query_metric
 
 
 async def test_uc03_one_roas_with_ascii_tru_asks_back_with_proposal(monkeypatch):
