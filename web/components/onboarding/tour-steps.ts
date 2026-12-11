@@ -25,8 +25,10 @@ export const MAX_TOUR_STEPS = 4;
  * Đã xem xong (Hoàn tất / Bỏ qua / Esc) → "true", không tự chạy lại. Nút "?" ở sidebar vẫn chạy lại được.
  * v2: tour theo sidebar mới (Trạng thái / Gần đây / chuông). v3: Analyst bỏ "Tìm ticket", thêm "Nội dung từng phần".
  * v4: Manager bỏ "Ticket của tôi", thêm "Nội dung từng phần" → người đã xem bản cũ thấy lại 1 lần.
+ * v5 (chỉ Manager): thêm "Nghe lời diễn giải". Analyst giữ v4 (tour của Analyst không đổi → không hiện lại).
  */
-export const tourKey = (role: TourRole) => `has_completed_onboarding_tour_v4_${role}`;
+const TOUR_VERSION: Record<TourRole, number> = { manager: 5, analyst: 4 };
+export const tourKey = (role: TourRole) => `has_completed_onboarding_tour_v${TOUR_VERSION[role]}_${role}`;
 
 /**
  * Bước nào chưa có trên màn hiện tại (vd tab báo cáo khi chưa mở báo cáo, Gate 1 khi chưa mở ticket) thì tự bỏ qua
@@ -38,6 +40,14 @@ export const TOUR_STEPS: Record<TourRole, TourStep[]> = {
     { target: "ask-input", title: "Hỏi bằng ngôn ngữ tự nhiên", description: "Gõ câu hỏi về số liệu, Analyst kiểm duyệt rồi gửi báo cáo cho bạn.", side: "bottom", fallback: true },
     { target: "status-groups", title: "Theo dõi theo trạng thái", description: "Ticket chia theo trạng thái, bấm từng dòng để mở danh sách.", side: "right", sidebar: true },
     { target: "notifications", title: "Thông báo", description: "Báo khi có kết quả hoặc ticket bị từ chối.", side: "right" },
+    // Nút Nghe ở "Lời diễn giải" (màn báo cáo đã gửi; chỉ có khi đang rảnh và trình duyệt đọc được).
+    {
+      target: "read-aloud",
+      title: "Nghe lời diễn giải",
+      description:
+        "Bấm Nghe để AI đọc lời diễn giải: câu đang đọc được tô sáng, biểu đồ liên quan được làm nổi. Chọn được tốc độ, bấm vào một câu để nghe từ câu đó, phím K để nghe / tạm dừng.",
+      side: "bottom",
+    },
     { target: "part-tabs", title: "Đọc báo cáo theo phần", description: "Chuyển giữa Dashboard, Bảng chi tiết và Toàn bộ.", side: "bottom" },
     // Khung nội dung dưới thanh tab ở màn kết quả (cùng id "part-content" với Analyst).
     { target: "part-content", title: "Nội dung từng phần", description: "Bấm tab ở trên để xem số liệu, biểu đồ và bảng tại đây.", side: "top" },
