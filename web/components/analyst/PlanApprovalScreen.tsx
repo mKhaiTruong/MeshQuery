@@ -51,7 +51,7 @@ export function PlanApprovalScreen({ view, planQ, entering }: { view: TicketView
 
   return (
     <GateFrame contained className={entering ? "gate-enter" : undefined}>
-      <div className="shrink-0 space-y-3 px-(--gate-x) pt-2">
+      <div className="shrink-0 space-y-3 px-(--gate-x)">
         <GateTicketBar ticket={view.ticket} clarifications={view.clarifications} version={planQ.data && `Revision ${planQ.data.revision}`} />
         {forbidden ? (
           <ForbiddenPanel error={forbidden} />
