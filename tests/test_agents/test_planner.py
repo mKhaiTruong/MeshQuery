@@ -2507,10 +2507,11 @@ _TRU_PERIOD = (date(2026, 10, 1), date(2026, 11, 1))
 )
 @pytest.mark.parametrize("field", ["channels", "exclude_channels"])
 async def test_ascii_tru_before_channel_asks_back_with_proposal(question, named, field):
-    """Kiểm tra "tru <kênh>" không dấu: LLM điền channels hay exclude_channels đều không ready → hỏi lại + proposal.
+    """Kiểm tra "tru <kênh>" không dấu: LLM điền channels hay exclude_channels đều không ready → hỏi lại.
 
     Probe: 3/12 ca LLM hiểu ngược "tru gg ra" thành channels=[google] → READY ra số chỉ kênh Google. Giờ guard
-    không tin fallback nào, trả needs_clarification kèm ứng viên READY theo đúng phạm vi LLM đã điền.
+    không tin fallback nào, trả needs_clarification. Proposal chỉ giữ khi đúng chiều (exclude_channels);
+    ứng viên channels=[kênh] có thể ngược chiều → bỏ proposal (reason=channel_polarity), chỉ còn chip.
     """
     channels = [named] if field == "channels" else None
     filters = {"exclude_channels": [named]} if field == "exclude_channels" else {}
@@ -2519,11 +2520,13 @@ async def test_ascii_tru_before_channel_asks_back_with_proposal(question, named,
     assert run.analysis.status == "needs_clarification"
     assert is_channel_ask_back(run.analysis.suggestions)
     proposed = run.analysis.proposed
+    if field == "channels":
+        assert proposed is None
+        return
     assert proposed is not None
     assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["ad_spend"])
     assert (proposed.filters.period_start, proposed.filters.period_end) == _TRU_PERIOD
-    scope = proposed.filters.channels if field == "channels" else proposed.filters.exclude_channels
-    assert scope == [canonical_channel(named)]
+    assert proposed.filters.exclude_channels == [canonical_channel(named)]
 
 
 @pytest.mark.parametrize(
@@ -3898,6 +3901,63 @@ async def test_clicked_chip_stops_channel_ask_back_across_turns(question, channe
 def test_llm_question_folds_channel_chip_into_one_line(question, expected):
     """Kiểm tra câu gửi LLM (#127): có chip → 1 dòng, bỏ "tru <kênh> ra", chip thành mệnh đề; không chip → y hệt."""
     assert _llm_question(question) == expected
+
+
+_POLARITY_TRU_QUESTION = "roas bc t11/26 tru gg ra thi dc bn"
+
+
+def _roas_bc_output(**filters) -> dict:
+    """Return a ready query_metric reported_roas answer for 11/2026 with the given channel filters."""
+    return {
+        "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["reported_roas"],
+        "filters": {"period_start": "2026-11-01", "period_end": "2026-12-01", **filters}, "suggestions": [],
+    }
+
+
+async def test_ascii_tru_with_included_channel_drops_proposal_keeps_chips(monkeypatch, caplog):
+    """Kiểm tra "tru gg ra" mà LLM điền channels=["gg"] (ngược chiều) → không proposal, vẫn có chip loại Google."""
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(_roas_bc_output(channels=["gg"]))
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(PlannerTicket(question=_POLARITY_TRU_QUESTION), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None
+    assert "Không tính Google" in run.analysis.suggestions
+    assert "planner_proposal_dropped reason=channel_polarity" in caplog.text
+    assert client.ainvoke.await_count == 1  # không có ứng viên → không gọi verifier
+
+
+async def test_negated_channel_kept_as_included_drops_proposal(caplog):
+    """Kiểm tra "đừng lấy email" mà LLM điền channels=["email"] → không proposal (ngược chiều nguy hiểm hơn hỏi lại)."""
+    output = {
+        "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+        "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01", "channels": ["email"]},
+        "suggestions": [],
+    }
+    with caplog.at_level(logging.INFO, logger="ai20k.planner"):
+        run = await analyze_ticket(
+            PlannerTicket(question="Chi phí tháng 10/2026 đừng lấy email"), llm=provider(output, VERIFIER_MATCH),
+        )
+
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.proposed is None
+    assert "planner_proposal_dropped reason=channel_polarity" in caplog.text
+
+
+async def test_ascii_tru_with_excluded_channel_keeps_right_way_proposal(monkeypatch):
+    """Đối chứng: "tru gg ra" mà LLM điền exclude_channels=["gg"] (đúng chiều) → vẫn hỏi lại kèm proposal loại Google."""
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    client = provider(
+        _roas_bc_output(exclude_channels=["gg"]), {"verdict": "match", "metric": "reported_roas", "quote": "roas bc"},
+    )
+    run = await analyze_ticket(PlannerTicket(question=_POLARITY_TRU_QUESTION), llm=client)
+
+    assert run.analysis.status == "needs_clarification"
+    proposed = run.analysis.proposed
+    assert proposed is not None
+    assert (proposed.status, proposed.intent, proposed.metrics) == ("ready", "query_metric", ["reported_roas"])
+    assert (proposed.filters.channels, proposed.filters.exclude_channels) == (None, ["google"])
 
 
 @pytest.mark.real_coverage

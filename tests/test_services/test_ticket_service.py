@@ -1688,21 +1688,26 @@ async def test_too_broad_candidate_gets_no_proposal():
 @pytest.mark.parametrize(
     ("filters", "sentence"),
     [
-        # LLM hiểu NGƯỢC chiều: guard không kiểm được chiều → không ra ready, câu đề xuất lộ ra cho Manager thấy sai.
-        ({"channels": ["email"], "exclude_channels": None}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, chỉ kênh Email?"),
+        # LLM hiểu NGƯỢC chiều (lấy kênh bị phủ định): proposal ngược chiều nguy hiểm hơn hỏi lại → chỉ chip.
+        ({"channels": ["email"], "exclude_channels": None}, None),
         ({"channels": None, "exclude_channels": ["email"]}, "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email?"),
     ],
     ids=["llm_nguoc_chieu", "llm_dung_chieu"],
 )
-async def test_unchecked_polarity_is_proposed_not_ready(filters, sentence):
-    """Kiểm tra "đừng lấy email" (guard không đọc được chiều): cả 2 cách LLM hiểu đều thành proposal, không READY."""
+async def test_unchecked_polarity_is_never_ready(filters, sentence):
+    """Kiểm tra "đừng lấy email" (guard không đọc được chiều): không READY; chỉ cách hiểu đúng chiều ra proposal."""
     question = "Tổng chi phí quảng cáo tháng 11/2026, đừng lấy email"
     service = _proposal_service(_analysis_with(**filters), MATCH_AD_SPEND)
     record = await service.create(TicketCreate(question=question), MGR)
 
     assert record.ticket.status == "needs_clarification"
+    assert record.plan is None
+    if sentence is None:
+        assert record.error.proposal is None and record.pending_plan is None
+        assert "Không tính Email" in record.error.suggestions
+        return
     assert record.error.message == record.error.proposal.interpretation == sentence
-    assert record.plan is None and record.pending_plan is not None
+    assert record.pending_plan is not None
 
 
 async def test_next_planner_result_clears_pending_plan():
@@ -2111,7 +2116,8 @@ async def test_each_value_chip_click_counts_one_clarification():
 # ----- #127: chip kênh mang giá trị — bấm chip qua service → Planner đọc ra phạm vi kênh, không hỏi lại -----
 
 TRU_QUESTION = "Chi phí quảng cáo tháng 10/2026 tru gg ra"
-# LLM đọc ngược "tru gg ra" thành chỉ lấy Google → guard kênh không tin, hỏi lại kèm proposal.
+# LLM đọc ngược "tru gg ra" thành chỉ lấy Google → guard kênh không tin, hỏi lại; chiều kênh mâu thuẫn → không proposal
+# (không gọi verifier), chỉ chip.
 TRU_MISREAD = {
     "status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
     "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01", "channels": ["Google"],
@@ -2143,25 +2149,31 @@ async def test_clicking_channel_chip_reaches_plan_approval(chip, channels, exclu
     assert record.error is None
 
 
-async def test_verifier_rejection_keeps_llm_reading_chip():
-    """Kiểm tra verifier bác proposal → không proposal, nhưng chip theo cách hiểu của LLM ("Chỉ lấy Google") vẫn còn."""
-    unclear = {"verdict": "unclear", "metric": None, "quote": None}
-    service = _proposal_service(TRU_MISREAD, unclear)
+async def test_tru_include_misread_keeps_llm_reading_chip():
+    """Kiểm tra "tru gg ra" bị LLM đọc ngược (channels=[Google]) → không proposal, chip "Chỉ lấy Google" vẫn đứng đầu.
+
+    Chiều kênh mâu thuẫn → không dựng ứng viên, không gọi verifier: LLM giả chỉ trả lượt classify.
+    """
+    service = _proposal_service(TRU_MISREAD)
     record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
 
     assert record.ticket.status == "needs_clarification"
-    assert record.error.proposal is None
+    assert record.error.proposal is None and record.pending_plan is None
     assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
 
 
 async def test_last_clarification_turn_keeps_llm_reading_chip():
-    """Kiểm tra lượt làm rõ cuối: service bỏ proposal (không bấm [Đúng] được) nhưng vẫn còn chip theo cách hiểu của LLM."""
+    """Kiểm tra "tru gg ra" đọc ngược qua mọi lượt làm rõ: không lượt nào có proposal, chip theo cách hiểu LLM vẫn còn.
+
+    Chiều kênh mâu thuẫn → không có ứng viên, không gọi verifier → LLM giả chỉ trả lượt classify.
+    """
     from src.services.ticket_service import MAX_CLARIFICATIONS
 
-    service = _proposal_service(*[TRU_MISREAD, MATCH_AD_SPEND] * (MAX_CLARIFICATIONS + 1))
+    service = _proposal_service(*[TRU_MISREAD] * (MAX_CLARIFICATIONS + 1))
     record = await service.create(TicketCreate(question=TRU_QUESTION), MGR)
     for turn in range(MAX_CLARIFICATIONS):
-        assert record.error.proposal is not None  # các lượt trước lượt cuối vẫn còn proposal
+        assert record.error.proposal is None and record.pending_plan is None
+        assert record.error.suggestions == ["Chỉ lấy Google", "Không tính Google", "Tất cả kênh"]
         record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice=f"ý tôi là vậy {turn}"), MGR)
 
     assert record.ticket.status == "needs_clarification"
@@ -2181,7 +2193,8 @@ async def test_llm_gets_folded_question_but_ticket_keeps_original():
     from src.services.ticket_service import LlmPlanner
 
     sent = []
-    queue = iter([TRU_MISREAD, MATCH_AD_SPEND, TRU_MISREAD, MATCH_AD_SPEND])
+    # Lượt tạo: chiều kênh mâu thuẫn → không proposal, không gọi verifier. Lượt chip: chip thắng → READY → verifier.
+    queue = iter([TRU_MISREAD, TRU_MISREAD, MATCH_AD_SPEND])
 
     def reply(messages):
         payload = json.loads(messages[-1].content)
@@ -2194,7 +2207,6 @@ async def test_llm_gets_folded_question_but_ticket_keeps_original():
 
     assert [("planner_metric" in payload, payload["question"]) for payload in sent] == [
         (False, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
-        (True, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
         (False, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
         (True, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
     ]

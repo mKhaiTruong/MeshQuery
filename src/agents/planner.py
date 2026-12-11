@@ -1886,6 +1886,12 @@ def _channel_scope_candidate(
     A question that names a channel ("spend gg", "Google ấy") but a candidate with neither
     ``channels`` nor ``exclude_channels`` is dropped: the proposal sentence would have no
     channel clause, so the Manager could not see the channel was lost.
+
+    A candidate is also dropped when its ``channels`` (include) may be reversed: the question
+    has a plain ASCII "tru" before a channel ("tru gg ra", see ``_ascii_tru_before_channel``),
+    or names an included channel negated ("đừng lấy email", see ``_negated``). A wrong-way
+    proposal is worse than asking back; an exclude-only candidate ("tru gg" → exclude
+    google) keeps its proposal.
     """
     try:
         candidate = _validate_analysis(result, ticket, knowledge_scope=knowledge_scope, trust_channel_scope=True)
@@ -1902,6 +1908,15 @@ def _channel_scope_candidate(
     filters = candidate.filters or AnalysisFilters()
     if _mentioned_channels(ticket.question) and not (filters.channels or filters.exclude_channels):
         logger.info("planner_proposal_dropped reason=channel_missing")
+        return None
+    # Proposal ngược chiều ("tru gg ra", "đừng lấy email" mà ứng viên lại CHỈ LẤY kênh đó) nguy hiểm hơn hỏi lại.
+    # Ứng viên loại trừ ("tru gg" → exclude google) là đúng chiều → giữ.
+    included = set(filters.channels or [])
+    if (included and _ascii_tru_before_channel(ticket.question)) or any(
+        canonical_channel(match[0]) in included and _negated(ticket.question, match)
+        for match in _CHANNEL_MENTION.finditer(ticket.question)
+    ):
+        logger.info("planner_proposal_dropped reason=channel_polarity")
         return None
     return candidate
 
