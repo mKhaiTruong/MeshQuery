@@ -23,6 +23,7 @@ tests/
 data/
 *.md
 !requirements.txt
+!prompts/chart_selection.md
 # Runtime knowledge validation reads these provenance sources.
 docs/**
 !docs/api_contract.md
