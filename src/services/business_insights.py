@@ -5,15 +5,25 @@ import json
 import logging
 import re
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
-from typing import Literal, Self
+from uuid import NAMESPACE_URL, uuid5
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableLambda
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.agents.prompts import load_prompt
-from src.models.schemas import EvidenceBundle, QueryPlan, QueryPlanStatus
+from src.models.schemas import (
+    BusinessInsight,
+    BusinessInsights,
+    EvidenceBundle,
+    InsightContent,
+    InsightOperand,
+    InsightVerdict,
+    QueryPlan,
+    QueryPlanStatus,
+)
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.verified_claim_catalog import VerifiedClaimCatalog, build_verified_claim_catalog
 
@@ -33,34 +43,6 @@ LIMITS = (
     "Catalog là tập claim chọn lọc, không đại diện cho toàn bộ quan sát hoặc thứ hạng.",
     "Evidence không xác lập nguyên nhân, lợi nhuận hoặc hiệu quả phân bổ ngân sách.",
 )
-
-
-InsightVerdict = Literal["supported", "uncertain", "unsupported"]
-
-
-class InsightContent(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    text: str = Field(min_length=1, max_length=8000, pattern=r"\S")
-    claim_refs: tuple[str, ...] = Field(min_length=1, max_length=32)
-    next_analysis: str | None = Field(default=None, min_length=1, max_length=8000, pattern=r"\S")
-
-    @model_validator(mode="after")
-    def distinct_references(self) -> Self:
-        if any(not ref.strip() for ref in self.claim_refs) or len(set(self.claim_refs)) != len(self.claim_refs):
-            raise ValueError("claim_refs must be nonblank and distinct")
-        return self
-
-
-class BusinessInsight(InsightContent):
-    verdict: InsightVerdict
-
-
-class BusinessInsights(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    evidence_id: str = Field(min_length=1)
-    insights: tuple[BusinessInsight, ...] = Field(min_length=1)
 
 
 class Synthesis(BaseModel):
@@ -148,6 +130,39 @@ def insight_verdict(insight: InsightContent, catalog: VerifiedClaimCatalog) -> I
         return "unsupported"
     # Valid references verify structured claims. Analyst review will assess the prose.
     return "uncertain"
+
+
+def insight_content_hash(insight: InsightContent) -> str:
+    """Hash nội dung DA thấy (text, next_analysis, claim_refs); verify phải gửi đúng hash này."""
+    payload = json.dumps(
+        insight.model_dump(mode="json", include={"text", "next_analysis", "claim_refs"}),
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()
+
+
+def insight_operands(refs: tuple[str, ...], catalog: VerifiedClaimCatalog) -> tuple[InsightOperand, ...]:
+    claims = {claim.claim_id: claim for claim in catalog.claims}
+    return tuple(
+        InsightOperand(claim_ref=ref, subject=operand.subject, metric=operand.metric, periods=operand.periods)
+        for ref in refs if ref in claims for operand in claims[ref].operands
+    )
+
+
+def bind_insights(
+    insights: BusinessInsights, *, report_id: str, revision: int, catalog: VerifiedClaimCatalog,
+) -> BusinessInsights:
+    """Gắn insight vào 1 revision của draft; mọi xác minh cũ mất hiệu lực (review_status=pending)."""
+    return insights.model_copy(update={"insights": tuple(
+        item.model_copy(update={
+            "insight_id": item.insight_id or uuid5(NAMESPACE_URL, f"{report_id}/{revision}/{index}").hex,
+            "report_revision": revision,
+            "content_hash": insight_content_hash(item),
+            "review_status": "pending",
+            "verification": None,
+            "operands": insight_operands(item.claim_refs, catalog),
+        }) for index, item in enumerate(insights.insights)
+    )})
 
 
 class BusinessInsightService:
