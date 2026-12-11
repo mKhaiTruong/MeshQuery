@@ -217,7 +217,8 @@ _QUERY_METRIC_COMPATIBILITY_LABELS = {
     "attributed_revenue": r"attributed[_ ]revenue|doanh thu quy gán|doanh thu do nền tảng (?:báo cáo|quy gán)",
     "reconciled_revenue": r"reconciled[_ ]revenue|doanh thu đối soát|doanh thu sau đối soát",
     "reported_roas": r"reported[_ ]roas|roas báo cáo|roas nền tảng",
-    "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát",
+    # "ROAS thực tế (sau đối soát)" (#130 I1): cụm dài đứng trước để span phủ cả "sau đối soát".
+    "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát|roas thực tế sau đối soát|roas thực tế",
 }
 # Bằng chứng câu thật sự hỏi UC03 (ROAS gap): nhắc CẢ 2 loại ROAS, hoặc "ROAS gap" / "UC03", "chênh (lệch)",
 # "lệch", hay đối lập "<tốt> … nhưng … <xấu>" ("trông lãi nhưng … lỗ" — planner_examples AR02_26/27, SYN_15).
