@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useState, type ReactNode, type UIEventHandler } from "react";
 import { ChevronDown } from "lucide-react";
 import type { TicketView } from "@/lib/contract";
 import type { Tone } from "@/lib/copy";
@@ -34,6 +34,38 @@ export function SectionLabel({ id, children, trailing, hidden }: { id: string; c
   );
 }
 
+/**
+ * Thứ tự nhả chỗ ở phần giữa sidebar (khung giữa là size container `[container-type:size]`, 100cqh = chiều cao trong của nó):
+ * 1. "Gần đây" (flex-1, cơ sở 0) chỉ nhận phần còn lại → danh sách nhóm dài thì nó co trước, còn tiêu đề (min-h-6) sát khối user;
+ * 2. ô danh sách nhóm đang mở co 6 → 2 → 1 ticket (sàn 1 ticket, nhóm ít hơn thì theo nội dung);
+ * 3. cuối cùng khu "Trạng thái" tự cuộn (min-height của nó không vượt phần còn lại sau vạch + tiêu đề "Gần đây").
+ * Danh sách nhóm ngắn → "Gần đây" nhận hết phần còn lại như thường.
+ * Số đo theo class: đệm trên pt-2 của khu (chỗ cho badge chuông) + nhãn 24 + khe 8, dòng nhóm h-11 + khe 2, vạch ngăn my-4 + 1px, tiêu đề "Gần đây" min-h-6, mục ticket 46 + khe 2 (+ đệm 2 / 6).
+ */
+const LABEL_H = 40; // pt-2 + nhãn h-6 + gap-2
+const ROW_H = 44;
+const ROW_GAP = 2;
+const DIVIDER_H = 33;
+const RECENT_MIN_H = 24; // = min-h-6 của khu "Gần đây" (đúng chiều cao tiêu đề h-6)
+const listH = (n: number) => n * 48 + 6;
+
+export function statusLayout<Id extends string>(groups: StatusGroup<Id>[], openOf: (g: StatusGroup<Id>) => boolean) {
+  const list = groups.length * ROW_H + (groups.length - 1) * ROW_GAP;
+  const rows = LABEL_H + list;
+  const open = groups.filter((g) => g.items.length > 0 && openOf(g));
+  const floor = (n: number) => `${Math.min(54, listH(n))}px`;
+  const floors = open.map((g) => floor(g.items.length));
+  const cap = `calc(100cqh - ${DIVIDER_H + RECENT_MIN_H}px)`;
+  return {
+    /** Sàn khi co của ô danh sách nhóm `g` (đang mở). */
+    floor: (g: StatusGroup<Id>) => floor(g.items.length),
+    /** min-height của danh sách accordion: dòng nhóm + sàn các nhóm mở (min-height tự động của flex cột = cao tự nhiên → phải đặt tay). */
+    listMin: floors.length ? `calc(${list}px + ${floors.join(" + ")})` : `${list}px`,
+    /** min-height của khu "Trạng thái": dòng nhóm + sàn các nhóm mở, không vượt phần còn lại (vượt thì khu tự cuộn). */
+    minHeight: `min(${floors.length ? `calc(${rows}px + ${floors.join(" + ")})` : `${rows}px`}, ${cap})`,
+  };
+}
+
 /** Vạch ngăn giữa khu "Trạng thái" và "Gần đây". */
 export function SectionDivider() {
   return <div className="mx-3 my-4 h-px shrink-0 bg-sidebar-line" aria-hidden />;
@@ -65,10 +97,10 @@ const lastSelected = new Map<string, string>();
 
 /**
  * Trạng thái accordion + mở từ cột thu gọn:
- * - `expanded`: các dòng đang mở, nhớ trong localStorage (`storageKey`, riêng mỗi vai).
+ * - `expanded`: dòng đang mở (tối đa 1: mở dòng khác → dòng cũ thu lại), nhớ trong localStorage (`storageKey`, riêng mỗi vai).
  * - `currentId` / `currentGroup`: chọn ticket mới (route đổi sang ticket đó, từ accordion, "Gần đây", thông báo hay tìm kiếm)
- *   → chỉ giữ mở nhóm chứa nó, đóng các nhóm khác, ghi vào localStorage. Sau đó vẫn mở thêm nhóm bằng tay được;
- *   chỉ thu gọn lại khi chọn ticket khác (mount lại cùng ticket, vd mở rộng sidebar Analyst, không thu gọn).
+ *   → mở nhóm chứa nó, đóng các nhóm khác, ghi vào localStorage. Mount lại cùng ticket (vd mở rộng sidebar Analyst) không đổi gì.
+ *   Ngoại lệ: Analyst đang tìm kiếm → StatusAccordion `isOpen` mở mọi nhóm có kết quả (không lưu); hết tìm thì về 1 nhóm.
  * - `reveal(id)`: mở dòng, chờ dòng thả xuống xong rồi cuộn tới + nháy nền (`flash`).
  * - `openFromRail(id)`: bấm icon trạng thái ở cột thu gọn (cùng component) → `reveal` + mở rộng sidebar.
  */
@@ -94,14 +126,16 @@ export function useStatusAccordion<Id extends string>({
   useLayoutEffect(() => {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-      if (Array.isArray(saved)) setExpanded(ids.filter((id) => saved.includes(id)));
+      // Chỉ 1 nhóm mở tại một thời điểm: bản lưu cũ (nhiều nhóm) → giữ nhóm đầu.
+      if (Array.isArray(saved)) setExpanded(ids.filter((id) => saved.includes(id)).slice(0, 1));
     } catch {}
   }, [storageKey, ids]);
   const setGroupOpen = useCallback(
     (id: Id, open: boolean) => {
       setExpanded((xs) => {
         if (xs.includes(id) === open) return xs;
-        const next = open ? [...xs, id] : xs.filter((x) => x !== id);
+        // Mở nhóm này → thu gọn mọi nhóm khác (kể cả nhóm chứa ticket đang xem).
+        const next = open ? [id] : xs.filter((x) => x !== id);
         try {
           localStorage.setItem(storageKey, JSON.stringify(next));
         } catch {}
@@ -166,6 +200,7 @@ export function StatusAccordion<Id extends string>({
   onToggle,
   isOpen,
   renderRow,
+  onScroll,
 }: {
   idPrefix: string;
   groups: StatusGroup<Id>[];
@@ -174,15 +209,27 @@ export function StatusAccordion<Id extends string>({
   onToggle(id: Id, open: boolean): void;
   isOpen?(id: Id): boolean;
   renderRow(v: TicketView): ReactNode;
+  /** Cuộn danh sách ticket trong 1 nhóm (vd ẩn thẻ nổi đang mở). */
+  onScroll?: UIEventHandler<HTMLElement>;
 }) {
+  const openOf = (g: StatusGroup<Id>) => (isOpen ? isOpen(g.id) : expanded.includes(g.id));
+  const layout = statusLayout(groups, openOf);
   return (
-    <ul className="flex flex-col gap-0.5">
+    // Chuỗi co (thiếu chỗ): ul này → nhóm đang mở → khung thả xuống → danh sách ticket, mỗi tầng min-h-0; dòng nhóm và nhóm đóng shrink-0
+    // → chỉ ô danh sách của nhóm đang mở thấp lại (tới sàn 1 ticket), các dòng nhóm luôn hiện đủ.
+    <ul className="flex flex-col gap-0.5" style={{ minHeight: layout.listMin }}>
       {groups.map((g) => {
         const empty = g.items.length === 0;
-        const open = !empty && (isOpen ? isOpen(g.id) : expanded.includes(g.id));
+        const open = !empty && openOf(g);
         const panelId = `${idPrefix}-${g.id}-panel`;
         return (
-          <li key={g.id} id={`${idPrefix}-${g.id}`} className={cn("rounded-lg transition-colors duration-500", flash === g.id && "bg-sidebar-hover")}>
+          <li
+            key={g.id}
+            id={`${idPrefix}-${g.id}`}
+            className={cn("flex flex-col rounded-lg transition-colors duration-500", !open && "shrink-0", flash === g.id && "bg-sidebar-hover")}
+            // Nhóm mở co được tới dòng nhóm + sàn ô danh sách (không đè lên nhóm bên dưới).
+            style={open ? { minHeight: `calc(${ROW_H}px + ${layout.floor(g)})` } : undefined}
+          >
             <button
               type="button"
               aria-expanded={open}
@@ -191,7 +238,7 @@ export function StatusAccordion<Id extends string>({
               disabled={empty}
               onClick={() => onToggle(g.id, !open)}
               className={cn(
-                "flex h-11 w-full items-center gap-3.5 rounded-lg px-3 text-left text-type-nav transition-colors duration-150",
+                "flex h-11 w-full shrink-0 items-center gap-3.5 rounded-lg px-3 text-left text-type-nav transition-colors duration-150",
                 empty ? "cursor-default" : "hover:bg-sidebar-hover",
                 FOCUS_IN,
               )}
@@ -206,11 +253,21 @@ export function StatusAccordion<Id extends string>({
             <div
               id={panelId}
               inert={!open}
-              className={cn("grid transition-[grid-template-rows] duration-200 ease-out-soft motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}
+              // grid-cols-[minmax(0,1fr)]: cột mặc định `auto` giãn theo bề rộng chữ nowrap (text-fade) của ticket dài → tràn ngang.
+              // min-h-0 + min-height (sàn 1 ticket khi mở, 0 khi đóng) chuyển động cùng grid-rows → mở / đóng vẫn trượt mượt, và co được khi thiếu chỗ.
+              className={cn(
+                "grid min-h-0 grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,min-height] duration-200 ease-out-soft motion-reduce:transition-none",
+                open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+              )}
+              style={{ minHeight: open ? layout.floor(g) : 0 }}
             >
-              <div className="min-h-0 overflow-hidden">
-                {/* Thụt 36px: chữ ticket (px-3 của mục) thẳng hàng chữ tên trạng thái (px-3 + icon 22px + gap 14px). */}
-                <ul className="flex flex-col gap-0.5 pt-0.5 pb-1.5 pl-[36px]">{g.items.map(renderRow)}</ul>
+              {/* pt / pb nằm ngoài vùng cuộn: mục ticket bị cắt ở mép dưới ô cuộn vẫn cách dòng nhóm kế 6px, không dính sát che mép trên dòng đó. */}
+              <div className="flex min-h-0 flex-col overflow-hidden pt-0.5 pb-1.5">
+                {/* Thụt 36px: chữ ticket (px-3 của mục) thẳng hàng chữ tên trạng thái (px-3 + icon 22px + gap 14px).
+                    Cao tối đa ~6 dòng ticket (17.5rem); thiếu chỗ thì co tới sàn 2 ticket, tự cuộn bên trong. */}
+                <ul onScroll={onScroll} className="scrollbar-sidebar flex max-h-[17rem] min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain pl-[36px]">
+                  {g.items.map(renderRow)}
+                </ul>
               </div>
             </div>
           </li>

@@ -30,6 +30,7 @@ import {
   StatusAccordion,
   StatusIcon,
   newestFirst,
+  statusLayout,
   ticketRowClass,
   useStatusAccordion,
   type StatusGroup,
@@ -234,7 +235,7 @@ export function Sidebar() {
 /**
  * Phần giữa sidebar Manager, cuộn chung (khung dùng chung với Analyst: components/shell/StatusSections.tsx):
  * - "Trạng thái": 4 dòng accordion (Có kết quả · Chờ duyệt · Lỗi · Từ chối), bấm → thả danh sách ticket của trạng thái đó.
- *   Mở được nhiều dòng, nhớ trong localStorage; dòng chứa ticket đang mở tự mở; trạng thái 0 ticket không mở được. Chuông bên phải nhãn.
+ *   Mở 1 dòng tại một thời điểm (mở dòng khác → dòng cũ thu lại), nhớ trong localStorage; dòng chứa ticket đang mở tự mở; trạng thái 0 ticket không mở được. Chuông bên phải nhãn.
  * - "Gần đây": mọi ticket, mới nhất trên, không chia nhóm, icon trạng thái nhỏ bên phải.
  * Ticket chưa sang Analyst thì không hiện. Chỉ ticket có kết quả bấm được (mở báo cáo; bấm lại ticket đang mở → về /ask).
  * Nháy đúp ticket ở "Gần đây" → ẩn khỏi "Gần đây" (vẫn còn trong "Trạng thái"); chỉ hiện lại trong lúc báo cáo đó đang mở.
@@ -268,6 +269,7 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
   const { tipProps, onScroll, tip } = useTicketTip(all, "manager");
   const current = all.find(isOpen);
   const acc = useStatusAccordion({ storageKey: OPEN_KEY, ids: GROUP_IDS, currentId: current?.ticket.ticket_id, currentGroup: current && groupOf(current)?.id, collapsed, onExpand });
+  const statusMin = statusLayout(groups, (g) => acc.expanded.includes(g.id)).minHeight;
 
   // Vừa rời "Ticket của tôi": các dòng trong bảng bay về "Gần đây" (thu gọn: không có danh sách → bỏ qua).
   useLayoutEffect(flyBack, []);
@@ -355,8 +357,12 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     );
 
   return (
-    <div onScroll={onScroll} className="scrollbar-sidebar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-5 pb-5">
-      <section data-tour="status-groups" aria-labelledby={statusId} className="flex shrink-0 flex-col gap-2">
+    // Khung giữa không cuộn, là size container (100cqh cho statusLayout). Thiếu chỗ nhả theo thứ tự: "Gần đây" co còn tiêu đề
+    // (sát khối user) → ô nhóm đang mở 6 → 2 → 1 ticket → khu "Trạng thái" tự cuộn (dự phòng cuối).
+    // pb-4: khi "Gần đây" còn tiêu đề, khoảng dưới tiêu đề (tới viền khối user) = khoảng trên (vạch ngăn my-4) = 16px.
+    // pt-3 + pt-2 trong khu "Trạng thái" = 20px như cũ: đệm nằm trong vùng cuộn để badge chuông (nhô ~8px trên nhãn) không bị cắt.
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pt-3 pb-4 [container-type:size]">
+      <section data-tour="status-groups" aria-labelledby={statusId} onScroll={onScroll} style={{ minHeight: statusMin }} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-initial flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2 transition-[min-height] duration-200 ease-out-soft motion-reduce:transition-none">
         <SectionLabel id={statusId} trailing={<NotificationBell role="manager" items={notes} className="-mr-1.5" />}>
           Trạng thái
         </SectionLabel>
@@ -367,12 +373,14 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
           flash={acc.flash}
           onToggle={acc.setGroupOpen}
           renderRow={(v) => row(v, false)}
+          onScroll={onScroll}
         />
       </section>
 
       <SectionDivider />
 
-      <section aria-labelledby={recentId} className="flex shrink-0 flex-col gap-2">
+      {/* flex-1 (cơ sở 0): chỉ nhận phần còn lại sau "Trạng thái" → co trước, thấp nhất còn tiêu đề. */}
+      <section aria-labelledby={recentId} className="flex min-h-6 flex-1 flex-col gap-2">
         {/* Tiêu đề phải nằm ngay trước [data-recent-list] (hiệu ứng bay dùng previousElementSibling). */}
         <SectionLabel id={recentId}>Gần đây</SectionLabel>
         {recent.length === 0 ? (
@@ -380,7 +388,8 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
             Chưa có ticket nào. Câu hỏi bạn gửi sẽ xuất hiện ở đây.
           </p>
         ) : (
-          <ul data-recent-list className="flex flex-col gap-0.5">
+          // Danh sách tự cuộn (tiêu đề đứng yên); -mx-3 px-3 để thanh cuộn nằm sát mép sidebar như trước.
+          <ul data-recent-list onScroll={onScroll} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain px-3">
             {recent.map((v) => row(v, true))}
           </ul>
         )}
@@ -415,7 +424,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
 
   return (
     // Analyst: cao bằng thanh hành động Gate → 2 kẻ ngang thẳng hàng (kẻ ngang vẽ bằng after, thụt 12px như v0).
-    // before: khoảng hở 8px + 20px mờ dần phủ mép dưới danh sách (danh sách chừa đáy 20px → thẻ cuối cuộn lên xem đủ).
+    // before: lớp mờ 16px (8px đặc + 8px mờ dần) chỉ phủ khoảng đệm đáy pb-4 của phần giữa → không đè tiêu đề "Gần đây" khi nó bị đẩy sát đáy.
     <div
       ref={ref}
       data-user-block
@@ -424,7 +433,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         collapsed ? "flex-col gap-1" : "gap-1",
         user?.role === "analyst" && "min-h-(--gate-bar-h)",
         "after:absolute after:inset-x-3 after:top-0 after:h-px after:bg-sidebar-line",
-        "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-7 before:bg-linear-to-t before:from-sidebar before:from-[8px] before:to-transparent",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-sidebar before:from-[8px] before:to-transparent",
       )}
     >
       {open && (

@@ -122,10 +122,11 @@ export function PublishedReportBody({
     // Khung cao full: vùng nội dung cuộn riêng + chân trang "Kết luận nhanh" cố định ngoài vùng cuộn → nội dung không chui dưới thanh.
     <div className="app-bg flex min-h-0 min-w-0 flex-1 flex-col">
       <section ref={scroller} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto" aria-label="Báo cáo">
-        <div className={cn("@container mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-5 sm:px-6 lg:px-8 lg:pt-7", take ? "pb-8" : "pb-5 lg:pb-7")}>
+        <div className={cn("@container mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 sm:px-6 lg:px-8", take ? "pb-8" : "pb-5 lg:pb-7")}>
           {/* Đầu trang: icon · câu hỏi · trạng thái · người duyệt · giờ gửi. */}
-          {/* Đầu trang 1 hàng: icon · câu hỏi (co lại, 1 dòng) | trạng thái · người duyệt · giờ. Màn hẹp: phần phải xuống dòng, thụt thẳng chữ. Kẻ mảnh dưới. */}
-          <header className="-mb-1 flex min-w-0 flex-col gap-x-6 gap-y-1.5 border-b border-ink-line pb-4 md:flex-row md:items-center">
+          {/* Đầu trang 1 hàng: icon · câu hỏi (co lại, 1 dòng) | trạng thái · người duyệt · giờ. Màn hẹp: phần phải xuống dòng, thụt thẳng chữ. Kẻ mảnh dưới.
+              Sát mép trên, cao đúng h-16 như thanh logo sidebar → vạch kẻ dưới thẳng hàng đáy thanh logo (màn hẹp 2 hàng: tối thiểu h-16, đệm dọc). */}
+          <header className="-mb-1 flex min-h-16 min-w-0 shrink-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line py-2.5 md:h-16 md:flex-row md:items-center md:py-0">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <OutlineBars className="size-[22px] shrink-0 text-report-icon" />
               <h1 className="min-w-0 truncate text-type-page font-semibold tracking-tight text-accent-strong" title={view.ticket.question}>

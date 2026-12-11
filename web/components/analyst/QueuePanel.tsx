@@ -24,6 +24,7 @@ import {
   StatusAccordion,
   StatusIcon,
   newestFirst,
+  statusLayout,
   ticketRowClass,
   useStatusAccordion,
   type StatusGroup,
@@ -183,7 +184,10 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
         </p>
       </div>
 
-      <div onScroll={onScroll} className="scrollbar-sidebar mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-5">
+      {/* Như sidebar Manager: khung không cuộn (size container); thiếu chỗ nhả theo thứ tự "Gần đây" còn tiêu đề
+          → ô nhóm đang mở 6 → 2 → 1 ticket → khu "Trạng thái" tự cuộn. */}
+      {/* mt-3 + pt-2 trong khu "Trạng thái" = 20px như cũ: đệm nằm trong vùng cuộn để badge chuông không bị cắt. */}
+      <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-4 [container-type:size]">
         {q.isLoading ? (
           <div className="space-y-2 px-1">
             {[0, 1, 2, 3].map((i) => (
@@ -210,7 +214,11 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
           </div>
         ) : (
           <>
-            <section data-tour="status-groups" aria-labelledby={statusId} className="flex flex-col gap-2">
+            <section
+              data-tour="status-groups"
+              aria-labelledby={statusId}
+              onScroll={onScroll}
+              style={{ minHeight: statusLayout(groups, (g) => !!term || acc.expanded.includes(g.id)).minHeight }} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-initial flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2 transition-[min-height] duration-200 ease-out-soft motion-reduce:transition-none">
               <SectionLabel id={statusId} trailing={<NotificationBell role="analyst" items={notes} className="-mr-1.5" />}>
                 Trạng thái
               </SectionLabel>
@@ -223,19 +231,22 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
                 // Đang tìm: mọi nhóm có kết quả tự mở (không lưu).
                 isOpen={term ? () => true : undefined}
                 renderRow={(v) => row(v, false)}
+                onScroll={onScroll}
               />
             </section>
 
             <SectionDivider />
 
-            <section aria-labelledby={recentId} className="flex flex-col gap-2">
+            <section aria-labelledby={recentId} className="flex min-h-6 flex-1 flex-col gap-2">
               <SectionLabel id={recentId}>Gần đây</SectionLabel>
               {shown.length === 0 ? (
                 <p className="mx-1 rounded-lg border border-dashed border-sidebar-line px-4 py-6 text-center text-sm leading-relaxed text-sidebar-muted">
                   Chưa có ticket nào trong hàng đợi.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-0.5">{shown.map((v) => row(v, true))}</ul>
+                <ul onScroll={onScroll} className="scrollbar-sidebar -mx-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain px-3">
+                  {shown.map((v) => row(v, true))}
+                </ul>
               )}
             </section>
           </>
