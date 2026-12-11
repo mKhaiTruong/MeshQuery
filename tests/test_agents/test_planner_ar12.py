@@ -1,0 +1,142 @@
+"""AR12 "Yellow": câu dễ nhưng code deterministic (alias / regex / guard) xử lý sai.
+
+Câu trong file này viết TƯƠNG TỰ các mẫu AR12, không chép nguyên văn (AR12 là bộ đo, không phải dữ liệu tune).
+LLM là fixture trả đúng nhãn → test chỉ đo phần code chạy sau LLM, không gọi provider.
+"""
+
+import json
+from datetime import date
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.question_aliases import normalize_question
+
+
+def provider(*outputs):
+    return Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=json.dumps(value)) for value in outputs]))
+
+
+def _ready(intent, metrics, domains, **filters):
+    return {
+        "status": "ready", "intent": intent, "domains": domains, "metrics": metrics,
+        "filters": {"grain": "month", **filters}, "suggestions": [],
+    }
+
+
+async def _analyze(question, *outputs):
+    return (await analyze_ticket(PlannerTicket(question=question), llm=provider(*outputs))).analysis
+
+
+# ----- 1. Alias không dấu -----
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        # Từ nối kỳ + năm 2 số sau "tháng N/"
+        pytest.param("dt qg gg thang 8/26", "doanh thu quy gán Google tháng 8/2026", id="thang_short_year"),
+        pytest.param("so sanh chi phi quang cao thang 8 va thang 9/2026",
+                     "so sánh chi phí quảng cáo tháng 8/2026 và tháng 9/2026", id="so_sanh_va"),
+        pytest.param("roas bc tu thang 7 den thang 10/2026", "ROAS báo cáo từ tháng 7 đến tháng 10/2026",
+                     id="tu_den_thang"),
+        # "tN" trơn trước một tháng có năm
+        pytest.param("cp qc t7 so voi t8/26", "chi phí quảng cáo tháng 7 so với tháng 8/2026", id="t_so_voi_t"),
+        pytest.param("dt qg tu t7 den t9/2026", "doanh thu quy gán từ tháng 7 đến tháng 9/2026", id="tu_t_den_t"),
+        pytest.param("xu huong cp ads t7-t10/26", "xu huong chi phí quảng cáo từ tháng 7 đến hết tháng 10/2026",
+                     id="t_gach_t"),
+        # Xếp hạng / toán tử / tiền
+        pytest.param("xep hang 5 campaign roas bc thap nhat", "xếp hạng 5 campaign ROAS báo cáo thấp nhất",
+                     id="xep_hang"),
+        pytest.param("campaign co dt doi soat duoi 40 trieu", "campaign co doanh thu đối soát dưới 40 triệu", id="duoi_trieu"),
+        pytest.param("roas thuc te lon hon 3", "ROAS thực tế lớn hơn 3", id="roas_thuc_te"),
+        pytest.param("roas doi soat thuc te khong qua 1", "ROAS đối soát không quá 1", id="roas_doi_soat_thuc_te"),
+        pytest.param("doanh thu nen tang bao cao cua Google", "doanh thu quy gán cua Google", id="dt_nen_tang"),
+        # Loại kênh: "bo" / "tru kenh" trước kênh, "ngoai tru", "ko lay"
+        pytest.param("chi phi thang 9/2026 bo Email", "chi phi tháng 9/2026 bỏ Email", id="bo_kenh"),
+        pytest.param("chi phi thang 9/2026, tru kenh fb", "chi phi tháng 9/2026, trừ kênh Facebook", id="tru_kenh"),
+        pytest.param("lay tat ca kenh ngoai tru Email", "lay tat ca kênh ngoại trừ Email", id="ngoai_tru"),
+        pytest.param("ko lay TikTok", "không lấy TikTok", id="ko_lay"),
+        # UC03: "nhung" trước chỉ số → "nhưng"; "nguong"; "chenh lech"
+        pytest.param("roas bc cao nhung roas ds thap", "ROAS báo cáo cao nhưng ROAS đối soát thấp", id="nhung_uc03"),
+        pytest.param("chenh lech roas, nguong 60%", "chênh lệch roas, ngưỡng 60%", id="nguong"),
+    ],
+)
+def test_unaccented_aliases(question, expected):
+    """Kiểm tra alias không dấu AR12 đổi đúng sang chữ có dấu mà regex Planner đọc được."""
+    from src.agents.planner import _expand_short_years
+
+    assert _expand_short_years(normalize_question(question)) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # J32: "tru" trơn trước kênh (không có "kênh") giữ nguyên → guard _ascii_tru vẫn hỏi lại kèm proposal.
+        pytest.param("roas bc thang 11/2026 tru gg ra", id="J32_tru_tron"),
+        pytest.param("chi phi toan bo Google", id="toan_bo"),
+        pytest.param("chi phi bo phan Google", id="bo_phan"),
+        pytest.param("nhung chien dich nao", id="nhung_la_nhung"),
+        pytest.param("tháng 9/99", id="nam_ngoai_khoang"),
+        pytest.param("T10 thế nào", id="t_tron_mot_minh"),
+    ],
+)
+def test_unaccented_aliases_keep_ambiguous_words(question):
+    """Kiểm tra từ đa nghĩa không có ngữ cảnh rõ được giữ nguyên."""
+    kept = normalize_question(question)
+    for word in ("tru", "toan bo", "bo phan", "nhung", "9/99", "T10"):
+        if word in question:
+            assert word in kept
+
+
+async def test_j32_plain_tru_still_asks_back_with_proposal():
+    """J32 giữ nguyên: "tru gg ra" không dấu → hỏi lại kênh kèm proposal (không ready thẳng)."""
+    llm = _ready("query_metric", ["ad_spend"], ["marketing"], exclude_channels=["google"])
+    verdict = {"verdict": "match", "metric": "ad_spend", "quote": "chi phi quang cao"}
+    analysis = await _analyze("chi phi quang cao thang 10/2026 tru gg ra", llm, verdict)
+    assert analysis.status == "needs_clarification"
+    assert analysis.proposed is not None
+    assert analysis.proposed.filters.exclude_channels == ["google"]
+
+
+async def test_unaccented_rank_question_is_ready():
+    """Kiểm tra "xep hang … cao nhat" không dấu → rank_metric đọc được chiều + số lượng."""
+    analysis = await _analyze(
+        "xep hang 7 chien dich co chi phi quang cao cao nhat thang 10/2026",
+        _ready("rank_metric", ["ad_spend"], ["marketing"]),
+    )
+    assert analysis.status == "ready"
+    assert (analysis.ranking.limit, analysis.ranking.direction) == (7, "desc")
+
+
+async def test_unaccented_threshold_question_is_ready():
+    """Kiểm tra "duoi 40 trieu" không dấu → filter_metric đọc được toán tử + đơn vị."""
+    analysis = await _analyze(
+        "campaign nao dt doi soat duoi 40 trieu thang 10/2026",
+        _ready("filter_metric", ["reconciled_revenue"], ["sales"]),
+    )
+    assert analysis.status == "ready"
+    assert analysis.threshold.operator == "lt"
+
+
+async def test_unaccented_exclude_with_bo_is_ready():
+    """Kiểm tra "bo Email" không dấu → mệnh đề loại kênh đọc được, không hỏi chip kênh."""
+    analysis = await _analyze(
+        "theo doi ROAS thuc te cua cac kenh tu t7 den t10/2026, bo Email",
+        _ready("trend_analysis", ["reconciled_roas"], ["marketing", "sales"], exclude_channels=["email"]),
+    )
+    assert analysis.status == "ready"
+    assert analysis.filters.exclude_channels == ["email"]
+    assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 7, 1), date(2026, 11, 1))
+
+
+async def test_unaccented_low_ratio_is_read():
+    """Kiểm tra "nguong 50%" không dấu → low_ratio 0.5 cho UC03."""
+    analysis = await _analyze(
+        "kiem tra chenh lech roas bao cao va roas doi soat thang 9/2026, nguong 60%",
+        _ready("UC03", ["reported_roas", "reconciled_roas"], ["marketing", "sales"]),
+    )
+    assert analysis.status == "ready"
+    assert analysis.filters.low_ratio == 0.6
