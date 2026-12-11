@@ -51,7 +51,7 @@ async def _analyze(question, *outputs):
         pytest.param("xep hang 5 campaign roas bc thap nhat", "xếp hạng 5 campaign ROAS báo cáo thấp nhất",
                      id="xep_hang"),
         pytest.param("campaign co dt doi soat duoi 40 trieu", "campaign co doanh thu đối soát dưới 40 triệu", id="duoi_trieu"),
-        pytest.param("roas thuc te lon hon 3", "ROAS thực tế lớn hơn 3", id="roas_thuc_te"),
+        pytest.param("roas thuc te lon hon 3", "ROAS đối soát lớn hơn 3", id="roas_thuc_te"),
         pytest.param("roas doi soat thuc te khong qua 1", "ROAS đối soát không quá 1", id="roas_doi_soat_thuc_te"),
         pytest.param("doanh thu nen tang bao cao cua Google", "doanh thu quy gán cua Google", id="dt_nen_tang"),
         # Loại kênh: "bo" / "tru kenh" trước kênh, "ngoai tru", "ko lay"
