@@ -29,6 +29,7 @@ from src.agents.planner import (
     _parse_channel_chip,
     _prompt,
     _read_channel_chip,
+    _spell_out_periods,
     _validate_channel_scope,
     analyze_ticket,
     asks_cumulative_range,
@@ -3946,6 +3947,161 @@ async def test_clicked_chip_stops_channel_ask_back_across_turns(question, channe
 def test_llm_question_folds_channel_chip_into_one_line(question, expected):
     """Kiểm tra câu gửi LLM (#127): có chip → 1 dòng, bỏ "tru <kênh> ra", chip thành mệnh đề; không chip → y hệt."""
     assert _llm_question(question) == expected
+
+
+# ----- _spell_out_periods: viết lại các kiểu ghi kỳ parser bỏ sót thành dạng parser đọc được -----
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Chi phí quảng cáo tháng 9 và 10 năm 2026", "Chi phí quảng cáo tháng 9/2026 và tháng 10/2026"),
+        ("Chi phí quảng cáo tháng 8, 9, 10 và 11 năm 2026",
+         "Chi phí quảng cáo tháng 8/2026, tháng 9/2026, tháng 10/2026 và tháng 11/2026"),
+        ("Chi phí quảng cáo T11.2026", "Chi phí quảng cáo tháng 11/2026"),
+        ("Chi phí quảng cáo từ đầu quý IV/2026 đến hết tháng 11",
+         "Chi phí quảng cáo từ tháng 10 đến hết tháng 11/2026"),
+        ("Chi phí quảng cáo tháng 8 tới hết tháng 10/2026", "Chi phí quảng cáo từ tháng 8 đến hết tháng 10/2026"),
+        # Đã đúng dạng parser đọc được / không nhắc kỳ → giữ nguyên.
+        ("Chi phí quảng cáo tháng 11/2026", "Chi phí quảng cáo tháng 11/2026"),
+        ("Chi phí quảng cáo từ tháng 8 đến hết tháng 10/2026", "Chi phí quảng cáo từ tháng 8 đến hết tháng 10/2026"),
+        ("Chi phí quảng cáo theo kênh", "Chi phí quảng cáo theo kênh"),
+    ],
+)
+def test_spell_out_periods(question, expected):
+    """Kiểm tra 4 kiểu viết kỳ parser bỏ sót được viết lại thành dạng parser đọc; câu khác giữ nguyên."""
+    assert _spell_out_periods(question) == expected
+
+
+def test_spell_out_periods_keeps_quarter_ending_before_it_starts():
+    """Kiểm tra "quý IV/2026 đến tháng 3": tháng cuối trước tháng đầu quý → không đoán, giữ nguyên câu."""
+    question = "Chi phí quảng cáo từ đầu quý IV/2026 đến hết tháng 3"
+    assert _spell_out_periods(question) == question
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Chi phí quảng cáo tháng mười một năm 2026", "Chi phí quảng cáo tháng 11 năm 2026"),
+        ("Chi phí quảng cáo tháng mười năm 2026", "Chi phí quảng cáo tháng 10 năm 2026"),
+        ("Chi phí quảng cáo tháng năm năm 2026", "Chi phí quảng cáo tháng 5 năm 2026"),
+        ("Chi phí quảng cáo tháng giêng năm 2026", "Chi phí quảng cáo tháng 1 năm 2026"),
+        ("Chi phí quảng cáo Tháng Mười Hai năm 2026", "Chi phí quảng cáo tháng 12 năm 2026"),
+        ("Chi phí quảng cáo tháng chạp năm 2026", "Chi phí quảng cáo tháng 12 năm 2026"),
+        ("Chi phí quảng cáo tháng tư năm 2026", "Chi phí quảng cáo tháng 4 năm 2026"),
+        # Chữ đổi xong mới chạy rule liệt kê tháng → "tháng chín và tháng mười năm 2026" vẫn tách đúng 2 tháng.
+        ("Chi phí quảng cáo tháng chín và tháng mười năm 2026", "Chi phí quảng cáo tháng 9/2026 và tháng 10/2026"),
+        # "tháng năm 2026" = "tháng, năm 2026": không có "năm <số năm>" ngay sau → không đổi thành tháng 5.
+        ("Chi phí quảng cáo theo tháng năm 2026", "Chi phí quảng cáo theo tháng năm 2026"),
+    ],
+)
+def test_spell_out_periods_month_words(question, expected):
+    """Kiểm tra tên tháng viết bằng chữ đổi sang số, "mười một"/"mười hai" không bị cắt thành "mười"."""
+    assert _spell_out_periods(question) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "start", "end"),
+    [
+        ("Chi phí quảng cáo tháng mười một năm 2026", date(2026, 11, 1), date(2026, 12, 1)),
+        ("Chi phí quảng cáo tháng mười năm 2026", date(2026, 10, 1), date(2026, 11, 1)),
+        ("Chi phí quảng cáo tháng năm năm 2026", date(2026, 5, 1), date(2026, 6, 1)),
+        ("Chi phí quảng cáo tháng giêng năm 2026", date(2026, 1, 1), date(2026, 2, 1)),
+    ],
+)
+def test_month_words_resolve_to_that_month_not_whole_year(question, start, end):
+    """Kiểm tra lỗi gốc: "tháng mười một năm 2026" từng bị đọc thành cả năm 2026 → giờ ra đúng tháng."""
+    target, base = resolve_periods(PlannerTicket(question=_expand_short_years(question)), False)
+    assert (target, base) == ((start, end), None)
+
+
+def test_month_word_list_resolves_to_both_months():
+    """Kiểm tra lý do _MONTH_WORD không đòi năm phía sau: "tháng chín" (không năm riêng) vẫn được đổi số.
+
+    Nếu chỉ đổi tháng có năm ngay sau, câu này chỉ còn tháng 10 → kỳ sai mà không báo.
+    """
+    question = _expand_short_years("Chi phí quảng cáo tháng chín và tháng mười năm 2026")
+    assert resolve_periods(PlannerTicket(question=question), False) == ((date(2026, 9, 1), date(2026, 11, 1)), None)
+
+
+def test_month_word_in_frequency_phrase_reads_no_period():
+    """Kiểm tra cái giá chấp nhận: "mỗi tháng hai lần" bị đổi thành "tháng 2" nhưng không có năm → không ra kỳ, không lỗi."""
+    question = _expand_short_years("Chi phí quảng cáo mỗi tháng hai lần")
+    assert resolve_periods(PlannerTicket(question=question), False) == (None, None)
+
+
+# ----- Câu held-out thật (H02 H06 H12 H22 J18): đi đúng đường analyze_ticket tiền xử lý trước khi đọc kỳ -----
+
+
+def _preprocessed_ticket(question: str) -> PlannerTicket:
+    """Return the ticket analyze_ticket hands to the period parser (normalize_question, then _expand_short_years)."""
+    return PlannerTicket(question=_expand_short_years(normalize_question(question)))
+
+
+@pytest.mark.parametrize(
+    ("question", "start", "end"),
+    [
+        pytest.param(
+            "Cho chị xin tổng doanh thu quy gán của Facebook trong hai tháng 9 và 10 năm 2026.",
+            date(2026, 9, 1),
+            date(2026, 11, 1),
+            id="H02",
+        ),
+        pytest.param(
+            "ROAS báo cáo của Facebook biến động ra sao qua các tháng 8, 9, 10 và 11 năm 2026?",
+            date(2026, 8, 1),
+            date(2026, 12, 1),
+            id="H06",
+        ),
+        pytest.param("xin số dt quy gán email T11.2026", date(2026, 11, 1), date(2026, 12, 1), id="H12"),
+        pytest.param(
+            "Tiền ads email tháng 8 tới hết tháng 10/2026 tổng thiệt hại mấy củ rồi mn?",
+            date(2026, 8, 1),
+            date(2026, 11, 1),
+            id="H22",
+        ),
+        pytest.param(
+            "Tính từ đầu quý IV/2026 đến hết tháng 11 thì ROAS báo cáo bên Email đạt bao nhiêu?",
+            date(2026, 10, 1),
+            date(2026, 12, 1),
+            id="J18",
+        ),
+    ],
+)
+def test_resolve_periods_reads_spelled_out_held_out_periods(question, start, end):
+    """Kiểm tra 5 câu held-out (trên develop ra (None, None)) nay đọc ra đúng 1 kỳ chính, không kỳ đối chiếu."""
+    assert resolve_periods(_preprocessed_ticket(question), False) == ((start, end), None)
+
+
+def test_resolve_periods_still_rejects_non_contiguous_month_list():
+    """Kiểm tra đối chứng: "tháng 8 và 10" sau khi viết lại vẫn bị báo non_contiguous_periods (không cộng tháng rời)."""
+    ticket = _preprocessed_ticket("Tổng chi phí quảng cáo tháng 8 và 10 năm 2026")
+
+    assert ticket.question == "Tổng chi phí quảng cáo tháng 8/2026 và tháng 10/2026"
+    with pytest.raises(ValueError, match="non_contiguous_periods"):
+        resolve_periods(ticket, False)
+
+
+def test_resolve_periods_ignores_number_after_full_month():
+    """Kiểm tra đối chứng: số "10" sau "tháng 9/2026 và" không phải tháng → chỉ ra tháng 9."""
+    ticket = _preprocessed_ticket("ROAS tháng 9/2026 và 10 kênh")
+
+    assert resolve_periods(ticket, False) == ((date(2026, 9, 1), date(2026, 10, 1)), None)
+
+
+def test_mid_month_range_is_not_rewritten_into_full_month_range():
+    """Kiểm tra lỗi gốc #142: "giữa tháng 8 tới …" không bị chèn "từ" (tách "giữa" khỏi "tháng")."""
+    question = "Tiền ads email giữa tháng 8 tới hết tháng 10/2026"
+    assert _spell_out_periods(question) == question
+
+
+@pytest.mark.parametrize(
+    "question",
+    [pytest.param("Tiền ads email từ giữa tháng 8 tới hết tháng 10/2026 tổng bao nhiêu?", id="giua_t8_range")],
+)
+def test_partial_month_range_reads_no_main_period(question):
+    """Kiểm tra "giữa tháng 8 tới …" không ra kỳ từ ngày 1/8 → (None, None), luồng hỏi lại kỳ như develop."""
+    assert resolve_periods(_preprocessed_ticket(question), False) == (None, None)
 
 
 _POLARITY_TRU_QUESTION = "roas bc t11/26 tru gg ra thi dc bn"
