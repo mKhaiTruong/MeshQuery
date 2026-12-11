@@ -74,9 +74,7 @@ function OpenTicket({ view, planQ }: { view: TicketView; planQ: ReturnType<typeo
 
   const screen = screenFor("analyst", view);
   if (screen === "A1") return <PlanApprovalScreen view={view} planQ={planQ} entering={entering} />;
-  // Key gồm draft revision: stub giữ nguyên report_id khi Gate 2 revise → vẫn phải remount để reset lời đã sửa.
-  if (screen === "A2")
-    return <ReportApprovalScreen key={`${view.draft_report?.report_id}-${view.draft_report?.revision ?? 1}`} view={view} entering={entering} />;
+  if (screen === "A2") return <ReportApprovalScreen view={view} entering={entering} />;
   // Đã gửi: xem đầy đủ báo cáo như phần "Toàn bộ" của màn kết quả Manager, chỉ xem.
   if (view.ticket.status === "published" && view.published_report) return <PublishedReportBody view={view} report={view.published_report} audience="analyst" />;
   return <ReadonlyTicket view={view} />;

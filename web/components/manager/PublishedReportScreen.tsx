@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, BookOpenText, CheckCircle2, Database, FileSearch, Lightbulb, Loader2, Pause, Square, Table2, Volume2 } from "lucide-react";
-import type { PublishedReport, TicketView } from "@/lib/contract";
+import type { EvidenceRow, PublishedReport, TicketView } from "@/lib/contract";
 import { useTicket } from "@/hooks/tickets";
 import { PIPER_CREDIT, useReportReader, type ReportReader } from "@/hooks/useReportReader";
 import { SummaryText } from "@/components/manager/SummaryText";
@@ -22,6 +22,7 @@ import { ResultSection } from "@/components/report/ResultSection";
 import { ComparisonTable, RoasTable, ThresholdSentence, comparisonTitle } from "@/components/report/RoasTable";
 import { DashboardCards, DashboardCharts, FlagPill, OutlineBars, ReportBox, periodTitle } from "@/components/report/Dashboard";
 import { MetricResult } from "@/components/report/MetricResult";
+import { PublishedInsights } from "./PublishedInsights";
 
 /** M2 — Manager đọc PublishedReport. Không SQL, không bảng thô. */
 export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
@@ -65,15 +66,45 @@ const CARD =
 const CELL = "flex min-w-0 flex-col gap-3";
 
 /** Kết luận nhanh: campaign bị cờ chênh (reported − reconciled) lớn nhất. Không có campaign bị cờ → null (ẩn khối). */
-function quickTake(r: PublishedReport) {
-  let top: PublishedReport["rows"][number] | undefined;
+export function quickTake(rows: readonly EvidenceRow[]) {
+  let top: EvidenceRow | undefined;
   let gap = -Infinity;
-  for (const row of r.rows) {
+  for (const row of rows) {
     if (!row.flagged || row.reported_roas === null || row.reconciled_roas === null) continue;
     const g = row.reported_roas - row.reconciled_roas;
     if (g > gap) [top, gap] = [row, g];
   }
   return top;
+}
+
+/** Thẻ "Kết luận nhanh" (màn Manager, chân trang; Gate 2 tab Dashboard). */
+export function QuickTakeCard({ take }: { take: EvidenceRow }) {
+  // Số ROAS do mình ghép vào câu → tô cam trực tiếp, không cần tách bằng regex.
+  const from = formatRoas(take.reported_roas!);
+  const to = formatRoas(take.reconciled_roas!);
+  const sentence = `${take.campaign_name} có mức chênh lớn (${from} → ${to}), cần kiểm tra đo lường và đối soát đơn hàng.`;
+  return (
+    <section
+      className="relative flex items-center gap-3.5 overflow-hidden rounded-[14px] border border-[#FED7AA] bg-[#FFF7ED] py-3 pr-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-brand-accent sm:pr-5 dark:border-report-line dark:bg-report-card"
+      aria-labelledby="report-take"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white" aria-hidden>
+        <Lightbulb className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 id="report-take" className="text-type-meta font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
+          Kết luận nhanh
+        </h2>
+        <p className="mt-0.5 line-clamp-2 text-type-body font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]" title={sentence}>
+          {take.campaign_name} có mức chênh lớn (
+          <span className="font-bold text-[#C2410C] dark:text-[#FDBA74]">
+            {from} → {to}
+          </span>
+          ), cần kiểm tra đo lường và đối soát đơn hàng.
+        </p>
+      </div>
+    </section>
+  );
 }
 
 /** Nút nhỏ trong hàng tiêu đề "Lời diễn giải". */
@@ -329,7 +360,7 @@ export function PublishedReportBody({
   // Có thể so nhiều chỉ số: mỗi chỉ số một bảng.
   const comparisons = [...new Set(r.comparisons?.map((c) => c.metric))].map((m) => r.comparisons!.filter((c) => c.metric === m));
   const paired = comparisons.length > 0;
-  const take = quickTake(r);
+  const take = quickTake(r.rows);
   const showDash = part !== "tables";
 
   return (
@@ -379,6 +410,7 @@ export function PublishedReportBody({
 
           {/* Lời diễn giải: luôn hiện, mọi tab. */}
           <SummarySection text={r.summary_text} reader={reader} />
+          <PublishedInsights report={r} />
 
           {/* Tab cách "Lời diễn giải" xa hơn các khoảng khác (gap 20px + mt-4 = 36px). */}
           {!noNumbers && (
@@ -473,34 +505,7 @@ export function PublishedReportBody({
         <div className="relative shrink-0">
           <div className="app-bg-fade pointer-events-none absolute inset-x-0 bottom-full h-8" aria-hidden />
           <div className="mx-auto w-full max-w-[1600px] px-4 py-3 sm:px-6 lg:px-8">
-            <section
-              className="relative flex items-center gap-3.5 overflow-hidden rounded-[14px] border border-[#FED7AA] bg-[#FFF7ED] py-3 pr-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-brand-accent sm:pr-5 dark:border-report-line dark:bg-report-card"
-              aria-labelledby="report-take"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white" aria-hidden>
-                <Lightbulb className="size-4" />
-              </span>
-              {(() => {
-                // Số ROAS do mình ghép vào câu → tô cam trực tiếp, không cần tách bằng regex.
-                const from = formatRoas(take.reported_roas!);
-                const to = formatRoas(take.reconciled_roas!);
-                const sentence = `${take.campaign_name} có mức chênh lớn (${from} → ${to}), cần kiểm tra đo lường và đối soát đơn hàng.`;
-                return (
-                  <div className="min-w-0 flex-1">
-                    <h2 id="report-take" className="text-type-meta font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
-                      Kết luận nhanh
-                    </h2>
-                    <p className="mt-0.5 line-clamp-2 text-type-body font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]" title={sentence}>
-                      {take.campaign_name} có mức chênh lớn (
-                      <span className="font-bold text-[#C2410C] dark:text-[#FDBA74]">
-                        {from} → {to}
-                      </span>
-                      ), cần kiểm tra đo lường và đối soát đơn hàng.
-                    </p>
-                  </div>
-                );
-              })()}
-            </section>
+            <QuickTakeCard take={take} />
           </div>
         </div>
       )}

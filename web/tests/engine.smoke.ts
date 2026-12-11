@@ -40,7 +40,8 @@ ok(engine.listTickets(mgr).length === 8, "mgr_01 thấy 8 ticket seed");
 ok(status(() => engine.listTickets(null)) === 401, "không user → 401");
 
 // UC03 đủ 2 gate
-const v1 = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" });
+const uc03Question = "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?";
+const v1 = engine.createTicket(mgr, { question: uc03Question });
 const id = v1.ticket.ticket_id;
 ok(v1.ticket.status === "awaiting_plan_approval" && v1.plan === null, "tạo ticket → awaiting_plan_approval, manager không thấy plan");
 ok(status(() => engine.getPlan(mgr, id)) === 403, "manager gọi /plan → 403 (sai role)");
@@ -54,11 +55,22 @@ const v2 = engine.planDecision(all, id, { action: "approve", revision: 1 });
 ok(v2.ticket.status === "awaiting_report_review" && !!v2.draft_report, "Gate 1 approve → awaiting_report_review + draft");
 ok(v2.draft_report!.evidence.rows.find((r) => r.flagged)?.campaign_id === "tt_3007", "TikTok Awareness bị cờ");
 ok(status(() => engine.reportDecision(mkt, id, { action: "approve", revision: 1 })) === 403, "ana_mkt Gate 2 → 403");
+const insights = v2.draft_report?.business_insights?.insights ?? [];
+ok(insights.length === 4 && insights.every((item) => item.review_status === "pending" && item.operands?.length), "UC03 tự sinh nhận định chờ xác minh sau Gate 1, có operands");
+ok(status(() => engine.reportDecision(all, id, { action: "approve", revision: 1 })) === 422, "Có nhận định: thiếu report_revision → 422");
+const first = insights[0];
+if (first) {
+  const reviewed = engine.reportDecision(all, id, {
+    action: "revise", revision: 1, report_revision: 1,
+    insight_review: { action: "verify", insight_id: first.insight_id, content_hash: first.content_hash, evidence_refs: first.claim_refs },
+  });
+  ok(reviewed.draft_report?.revision === 1 && reviewed.draft_report.business_insights?.insights[0].review_status === "verified", "Xác minh nhận định supported và giữ revision");
+}
 // Grounding Gate 2 (PR #48 / #50): số không có trong evidence → 422 invalid_request, ticket + draft không đổi.
 const flaggedRow = v2.draft_report!.evidence.rows.find((r) => r.flagged)!;
 const groundErr = (() => {
   try {
-    engine.reportDecision(all, id, { action: "approve", revision: 1, edited_summary: "Reconciled ROAS của TikTok Awareness là 987.65 lần" });
+    engine.reportDecision(all, id, { action: "approve", revision: 1, report_revision: 1, edited_summary: "Reconciled ROAS của TikTok Awareness là 987.65 lần" });
   } catch (e) {
     return e instanceof ApiRequestError ? e : null;
   }
@@ -70,12 +82,35 @@ ok(afterGround.ticket.status === "awaiting_report_review" && afterGround.draft_r
 const v3 = engine.reportDecision(all, id, {
   action: "approve",
   revision: 1,
+  report_revision: 1,
   edited_summary: `Lời đã sửa: Reconciled ROAS của ${flaggedRow.campaign_name} là ${String(flaggedRow.reconciled_roas).replace(".", ",")} lần`,
 });
 ok(v3.ticket.status === "published", "Gate 2 approve → published");
 const mv = engine.getTicket(mgr, id);
 ok(mv.published_report?.summary_text.startsWith("Lời đã sửa: Reconciled ROAS") &&mv.plan === null && mv.draft_report === null, "manager thấy PublishedReport, không plan/draft");
 ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
+const publishedInsights = mv.published_report?.business_insights;
+ok(publishedInsights?.length === 1 && publishedInsights[0].insight_id === first?.insight_id && publishedInsights[0].operands?.length, "Approve cùng edited_summary; chỉ xuất bản nhận định đã xác minh và operands");
+
+const fallbackId = engine.createTicket(mgr, { question: uc03Question }).ticket.ticket_id;
+engine.devToggleRateLimited();
+const fallback = engine.planDecision(all, fallbackId, { action: "approve", revision: 1 });
+engine.devToggleRateLimited();
+ok(fallback.ticket.status === "awaiting_report_review" && fallback.draft_report && !("business_insights" in fallback.draft_report), "Hết lượt sinh nhận định vẫn tới Gate 2, không có key business_insights");
+ok(engine.reportDecision(all, fallbackId, { action: "approve", revision: 1 }).ticket.status === "published", "Draft thiếu nhận định vẫn duyệt được");
+
+const regenerationId = engine.createTicket(mgr, { question: uc03Question }).ticket.ticket_id;
+const beforeRegeneration = engine.planDecision(all, regenerationId, { action: "approve", revision: 1 }).draft_report!;
+const regenerated = engine.reportDecision(all, regenerationId, {
+  action: "revise", revision: 1, report_revision: 1, feedback: "Tập trung vào thay đổi",
+  insight_review: { action: "regenerate" },
+});
+ok(regenerated.ticket.status === "awaiting_report_review" && regenerated.draft_report?.revision === 2 &&
+  regenerated.draft_report.summary_text === beforeRegeneration.summary_text &&
+  regenerated.draft_report.business_insights?.insights[0].insight_id !== beforeRegeneration.business_insights?.insights[0].insight_id,
+"Tạo lại nhận định giữ lời diễn giải và Gate 2, dùng revision và ID mới");
+const publishedWithoutVerification = engine.reportDecision(all, regenerationId, { action: "approve", revision: 1, report_revision: 2 }).published_report;
+ok(publishedWithoutVerification && !("business_insights" in publishedWithoutVerification), "Duyệt khi mọi nhận định còn pending → báo cáo không có key business_insights");
 
 // Clarify
 const c = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });

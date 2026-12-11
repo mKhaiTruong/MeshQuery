@@ -76,6 +76,53 @@ export interface ReportDecision {
   report_revision?: number; // = DraftReport.revision; có gửi mà lệch → 409, không gửi thì bỏ qua. Chỉ gửi khi draft có `revision`
   feedback?: string; // bắt buộc khi revise / reject; ≤ 2000 ký tự (FEEDBACK_MAX)
   edited_summary?: string; // sửa lời diễn giải; không sửa được số; 1–8000 ký tự (EDITED_SUMMARY_MAX)
+  insight_review?: InsightReview;
+}
+
+export type InsightReview =
+  | { action: "edit"; insight_id: string; text: string; next_analysis: string | null; claim_refs: string[] }
+  | { action: "verify"; insight_id: string; reason?: string | null; content_hash: string; evidence_refs: string[] }
+  | { action: "remove"; insight_id?: string | null }
+  | { action: "regenerate" };
+
+export interface PublishedInsight {
+  insight_id: string;
+  text: string;
+  next_analysis?: string | null;
+  claim_refs: string[];
+  operands?: { claim_ref: string; subject: string; metric: string; periods: string[] }[];
+}
+
+export interface DraftInsight extends PublishedInsight {
+  verdict: "supported" | "uncertain" | "unsupported";
+  content_hash: string;
+  report_revision: number;
+  review_status: "pending" | "verified";
+  /**
+   * Biên nhận xác minh. PR #153 chỉ xuất bản nhận định có biên nhận khớp bản nháp.
+   * Các trường snapshot có thể vắng trong dữ liệu frontend cũ.
+   */
+  verification?: {
+    verified_by: string;
+    verified_at: string;
+    reason?: string | null;
+    evidence_id?: string;
+    evidence_refs?: string[];
+    report_revision?: number;
+    content_hash?: string;
+  } | null;
+}
+
+export interface InsightEvidence {
+  report_revision: number;
+  evidence_id: string;
+  verified_claims: Record<string, {
+    operation: string;
+    relation: string;
+    expected?: { value?: string; state: string };
+    result_unit?: string;
+    operands: Array<{ subject: string; metric: string; periods: string[]; measure?: { value?: string; state: string }; unit: string }>;
+  }>;
 }
 
 /* ───────────────────────── Trạng thái (contract mục 3) ───────────────────────── */
@@ -293,6 +340,7 @@ export interface DraftReport {
   summary_text: string | null; // null khi checks.number = fail
   evidence: EvidenceBundle;
   chart_choice?: ChartChoice | null; // ticket cũ / DASHBOARD_LLM=false → null hoặc vắng
+  business_insights?: { evidence_id: string; insights: DraftInsight[] } | null;
 }
 
 export interface SourceRef {
@@ -314,6 +362,7 @@ export interface PublishedReport {
   sources: SourceRef[]; // không có sql
   approved_by: string;
   published_at: string;
+  business_insights?: PublishedInsight[] | null;
 }
 
 /* ───────────────────────── Lỗi (contract mục 5 › Error) ───────────────────────── */

@@ -1,6 +1,7 @@
 import type {
   ClarificationAnswer,
   HealthResponse,
+  InsightEvidence,
   PlanDecision,
   QueryPlan,
   ReportDecision,
@@ -20,6 +21,8 @@ export interface TicketApi {
   getPlan(id: string): Promise<QueryPlan>;
   planDecision(id: string, body: PlanDecision): Promise<TicketView>;
   reportDecision(id: string, body: ReportDecision): Promise<TicketView>;
+  /** Business Insights (issue #146): claim đã kiểm của draft đang chờ Gate 2, để Analyst đối chiếu trước khi xác minh. */
+  getInsightEvidence(id: string): Promise<InsightEvidence>;
   health(): Promise<HealthResponse>;
 }
 
@@ -59,6 +62,7 @@ export const httpApi: TicketApi = {
   getPlan: (id) => call(`/api/v1/tickets/${id}/plan`),
   planDecision: (id, b) => call(`/api/v1/tickets/${id}/plan/decision`, post(b)),
   reportDecision: (id, b) => call(`/api/v1/tickets/${id}/report/decision`, post(b)),
+  getInsightEvidence: (id) => call(`/api/v1/tickets/${id}/report/insights/evidence`),
   health: () => call("/api/health"),
 };
 
@@ -94,7 +98,10 @@ export const mockApi: TicketApi = {
   clarify: (id, b) => mock(true, (e) => e.clarify(getDemoUser(), id, b)),
   getPlan: (id) => mock(false, (e) => e.getPlan(getDemoUser(), id)),
   planDecision: (id, b) => mock(b.action === "approve" || b.action === "revise", (e) => e.planDecision(getDemoUser(), id, b)),
-  reportDecision: (id, b) => mock(b.action === "revise", (e) => e.reportDecision(getDemoUser(), id, b)),
+  // verify / edit / remove không gọi LLM → nhanh; regenerate và revise thường mới chậm như LLM.
+  reportDecision: (id, b) =>
+    mock(b.action === "revise" && (!b.insight_review || b.insight_review.action === "regenerate"), (e) => e.reportDecision(getDemoUser(), id, b)),
+  getInsightEvidence: (id) => mock(false, (e) => e.getInsightEvidence(getDemoUser(), id)),
   health: async () => ({ status: "ok" }),
 };
 

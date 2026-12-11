@@ -18,12 +18,12 @@ export const REPORT_TABS: PartTab[] = [DASHBOARD, { id: "tables", label: "Bảng
 /** Gate 1 (cả ticket lỗi). */
 export const GATE1_TABS: PartTab[] = [{ id: "plan", label: "Kế hoạch", icon: CalendarDays }, { id: "queries", label: "Truy vấn", icon: Database }, ALL];
 /** Gate 2. */
-export const GATE2_TABS: PartTab[] = [{ id: "report", label: "Báo cáo", icon: FileText }, { id: "evidence", label: "Đối chiếu", icon: TableProperties }, DASHBOARD, ALL];
+export const GATE2_TABS: PartTab[] = [{ id: "report", label: "Kết quả truy vấn", icon: FileText }, { id: "evidence", label: "Nhận định", icon: TableProperties }, DASHBOARD];
 
 
 /**
  * Thanh tab dạng segmented (thay link con dưới ticket ở sidebar trước đây): màn kết quả (Dashboard · Bảng chi tiết · Toàn bộ),
- * Gate 1 (Kế hoạch · Truy vấn · Toàn bộ), Gate 2 (Báo cáo · Đối chiếu · Dashboard · Toàn bộ).
+ * Gate 1 (Kế hoạch · Truy vấn · Toàn bộ), Gate 2 (Kết quả truy vấn · Nhận định · Dashboard).
  * Cùng store gate-part → đổi tab là đổi phần hiện bên dưới. Phím ←/→ chuyển tab (roving tabindex).
  * `badges` (tuỳ chọn): dấu báo theo id tab; không truyền thì không đổi gì.
  */
