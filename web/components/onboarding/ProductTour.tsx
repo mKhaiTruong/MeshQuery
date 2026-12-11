@@ -15,6 +15,8 @@ const AUTO_DELAY = 1200;
 const COLLAPSED_MAX = 120;
 
 let active = false;
+/** Tour đang mở (để phím tắt của màn khác nhường, vd phím K của "Nghe báo cáo"). */
+export const isTourOpen = () => active;
 
 /** Phần tử đang hiện thật (có kích thước, không bị ẩn) và không nằm trong sidebar thu gọn nếu bước cần sidebar mở. */
 function visibleTarget(step: TourStep): Element | null {

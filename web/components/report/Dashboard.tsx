@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, ChevronUp, Database, Flag, Hash, Layers, Sigma, Target, TrendingUp, Trophy, type LucideProps } from "lucide-react";
 import { CHART_TYPE, type DashCard, type DashChart, type DashUnit } from "@/lib/dashboard-rules";
+import type { SentenceLink } from "@/lib/sentence-charts";
 import { formatInt, formatMoneyCompact, formatMoneyFull, formatMoneyM, formatRoas, type MoneyScale } from "@/lib/format";
 import { MISSING } from "@/lib/metric";
 import { cn } from "@/lib/cn";
@@ -293,8 +294,14 @@ const maxHeight = (c: DashChart) => (c.kind === "hbar" ? c.data.length * (c.seri
 /**
  * Lưới biểu đồ: 1 cột → 2 cột → 3 biểu đồ cùng một hàng. Khung cao theo nội dung, giãn vào chỗ trống còn lại của màn.
  * Khung rộng, hoặc khung lẻ một mình trên hàng → hết bề ngang.
+ *
+ * `focus` ("Nghe báo cáo": biểu đồ của câu đang đọc, xem lib/sentence-charts). Rỗng / không có → y như thường.
+ * Có → biểu đồ trong focus rõ (biểu đồ đầu có viền accent; cả hai có aria-current), biểu đồ khác mờ ~45%; trong biểu đồ đang focus,
+ * điểm (thanh, cột, lát donut) / series (đường, nhóm cột) câu nhắc tới giữ màu, phần còn lại mờ.
+ * Làm nổi bằng CSS (class cố định trên Cell / Line / Bar + luật <style> theo khung), KHÔNG đổi props của recharts:
+ * đổi props (Cell, fillOpacity…) làm recharts tạo lượt animation mới (ẩn nhãn số trong lúc chạy) mỗi lần sang câu.
  */
-export function DashboardCharts({ charts }: { charts: DashChart[] }) {
+export function DashboardCharts({ charts, focus }: { charts: DashChart[]; focus?: readonly SentenceLink[] }) {
   const wide = charts.map((c) => columnsWidth(c) > 340);
   const rest = wide.filter((w) => !w).length;
   const firstNarrow = wide.indexOf(false);
@@ -310,24 +317,148 @@ export function DashboardCharts({ charts }: { charts: DashChart[] }) {
           <Panel
             key={c.id}
             chart={c}
+            focus={focusOf(c, focus)}
             className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2", oneRow && "@min-[960px]:col-span-1")}
           />
         ))}
       </div>
+      <style>{FOCUS_TRANSITION_CSS}</style>
     </div>
   );
 }
 
-function Panel({ chart: raw, className }: { chart: DashChart; className?: string }) {
-  // Đổi màu sang bảng màu xanh ngay đầu → mọi phần (chú thích, thanh, donut) cùng màu.
-  const chart: DashChart =
-    raw.kind === "donut" ? { ...raw, color: recolor(raw.color) } : { ...raw, series: raw.series.map((s) => ({ ...s, color: seriesColor(s, raw.series.length) })) };
+/* ───────────── focus ("Nghe báo cáo") ───────────── */
+
+/**
+ * Focus của 1 khung: none = không có focus nào; dim = có focus nhưng không phải khung này; on = khung này (primary = link đầu).
+ * `points` / `series`: vị trí điểm / series được nhắc; `cells`: ô chính xác [điểm, series]; `reference`: đường trung vị.
+ */
+type PanelFocus =
+  | { state: "none" }
+  | { state: "dim" }
+  | { state: "on"; primary: boolean; points: number[]; series: number[]; cells: [number, number][]; reference: boolean };
+
+function focusOf(c: DashChart, focus: readonly SentenceLink[] | undefined): PanelFocus {
+  if (!focus?.length) return { state: "none" };
+  const at = focus.findIndex((l) => l.chartId === c.id);
+  if (at < 0) return { state: "dim" };
+  const link = focus[at];
+  const names = c.data.map((d) => d.name);
+  const series = c.kind === "donut" ? [] : c.series.map((s) => s.name);
+  const cells = (link.cells ?? []).map(({ point, series: sr }) => [names.indexOf(point), series.indexOf(sr)] as [number, number]).filter(([i, k]) => i >= 0 && k >= 0);
+  return {
+    state: "on",
+    primary: at === 0,
+    points: link.points.map((p) => names.indexOf(p)).filter((i) => i >= 0),
+    series: (link.series ?? []).map((n) => series.indexOf(n)).filter((i) => i >= 0),
+    cells,
+    reference: !!link.reference && "reference" in c && c.reference !== undefined,
+  };
+}
+
+/**
+ * Class cố định gắn vào phần tử recharts (không phụ thuộc focus → không làm recharts vẽ lại / chạy lại animation):
+ * thanh / cột / lát thứ i của series k, nhãn số của ô đó (nhãn có thể bị recharts đưa ra lớp khác → mang cả điểm lẫn series),
+ * layer của series k (Bar / Line), đường trung vị.
+ */
+const cellClass = (i: number, k?: number) => `dash-p dash-p-${i}${k === undefined ? "" : ` dash-c-${i}-${k}`}`;
+const labelClass = (i: number, k: number) => `dash-l dash-l-${i}-${k} dash-lp-${i} dash-ls-${k}`;
+const seriesClass = (k: number) => `dash-s dash-s-${k}`;
+const REFERENCE_CLASS = "dash-ref";
+
+/** Mỗi lần focus của 1 khung đổi → số mới → tên keyframes mới → hiệu ứng "pop" chạy lại 1 lần (không remount biểu đồ). */
+let popSeq = 0;
+
+/**
+ * Luật CSS cho 1 khung đang focus, giới hạn trong khung bằng [data-dash-focus=…]:
+ * - có `cells`: chỉ các ô đó rõ (fill-opacity), mọi thanh khác — kể cả series kia của cùng điểm — mờ ~30%; nhãn số theo cùng ô;
+ * - không: điểm khác mờ (fill-opacity, giữ màu phân kỳ), series khác mờ (opacity của layer); đường được nhắc dày hơn;
+ * - `reference`: đường trung vị dày hơn; nếu chỉ có nó thì mọi thanh mờ để đường nổi lên.
+ * Phần tử vừa được làm nổi chạy "pop" (sáng lên rồi về) 1 lần; giảm chuyển động → không pop.
+ */
+function focusCss(scope: string, f: Extract<PanelFocus, { state: "on" }>, pop: number): string {
+  const sel = `[data-dash-focus="${scope}"]`;
+  const rules: string[] = [];
+  const popTargets: string[] = [];
+  const dim = (level: number) => {
+    rules.push(`${sel} .dash-p{fill-opacity:${level}}`, `${sel} .dash-l{opacity:${level}}`);
+  };
+  if (f.cells.length) {
+    dim(0.3);
+    for (const [i, k] of f.cells) {
+      rules.push(`${sel} .dash-c-${i}-${k}{fill-opacity:1}`, `${sel} .dash-l-${i}-${k}{opacity:1}`);
+      popTargets.push(`.dash-c-${i}-${k}`);
+    }
+  } else if (f.points.length || f.series.length) {
+    if (f.points.length) {
+      dim(0.35);
+      for (const i of f.points) rules.push(`${sel} .dash-p-${i}{fill-opacity:1}`);
+    }
+    if (f.series.length) {
+      rules.push(`${sel} .dash-s{opacity:.35}`);
+      for (const k of f.series) rules.push(`${sel} .dash-s-${k}{opacity:1}`);
+      rules.push(`${sel} :is(${f.series.map((k) => `.dash-s-${k}`).join(",")}) .recharts-line-curve{stroke-width:3px}`);
+    }
+    // Nhãn số: rõ khi thuộc điểm và series được nhắc.
+    if (!f.points.length) rules.push(`${sel} .dash-l{opacity:.35}`);
+    const ps = f.points.length ? f.points.map((i) => `.dash-lp-${i}`) : [""];
+    const ss = f.series.length ? f.series.map((k) => `.dash-ls-${k}`) : [""];
+    for (const a of ps) for (const b of ss) rules.push(`${sel} .dash-l${a}${b}{opacity:1}`);
+    if (f.points.length) popTargets.push(...f.points.map((i) => (f.series.length ? f.series.map((k) => `.dash-c-${i}-${k}`).join(",") : `.dash-p-${i}`)));
+    else popTargets.push(...f.series.map((k) => `.dash-s-${k} .recharts-line-curve,.dash-s-${k} .dash-p`));
+  }
+  if (f.reference) {
+    if (!f.cells.length && !f.points.length && !f.series.length) dim(0.3);
+    rules.push(`${sel} .${REFERENCE_CLASS} line{stroke-width:2.5px}`);
+    popTargets.push(`.${REFERENCE_CLASS}`);
+  }
+  if (popTargets.length) {
+    const name = `dash-pop-${pop}`;
+    rules.push(
+      `@media (prefers-reduced-motion: no-preference){@keyframes ${name}{0%{filter:brightness(1.45) saturate(1.25)}100%{filter:none}}` +
+        `${sel} :is(${popTargets.join(",")}){animation:${name} 350ms ease-out 1}}`,
+    );
+  }
+  return rules.join("\n");
+}
+
+/** Chuyển 200 ms khi đổi vế; giảm chuyển động → đổi ngay. Luôn có (không đổi gì khi không focus). */
+const FOCUS_TRANSITION_CSS =
+  ".dash-p{transition:fill-opacity .2s}.dash-l,.dash-s{transition:opacity .2s}.dash-s .recharts-line-curve,.dash-ref line{transition:stroke-width .2s}" +
+  "@media (prefers-reduced-motion: reduce){.dash-p,.dash-l,.dash-s,.dash-s .recharts-line-curve,.dash-ref line{transition:none}}";
+
+function Panel({ chart: raw, focus, className }: { chart: DashChart; focus: PanelFocus; className?: string }) {
+  // Đổi màu sang bảng màu xanh ngay đầu → mọi phần (chú thích, thanh, donut) cùng màu. Memo: giữ nguyên đối tượng khi chỉ focus đổi.
+  const chart: DashChart = useMemo(
+    () =>
+      raw.kind === "donut" ? { ...raw, color: recolor(raw.color) } : { ...raw, series: raw.series.map((s) => ({ ...s, color: seriesColor(s, raw.series.length) })) },
+    [raw],
+  );
+  const scope = useId();
+  const on = focus.state === "on" ? focus : null;
+  // Khóa của focus trong khung: đổi → số pop mới (pop chạy lại 1 lần). Không đổi (vd tạm dừng, render lại) → giữ số cũ.
+  const focusKey = on ? JSON.stringify([on.points, on.series, on.cells, on.reference]) : "";
+  const pop = useMemo(() => (focusKey ? ++popSeq : 0), [focusKey]);
+  const css = on ? focusCss(scope, on, pop) : "";
   const legend = chart.kind !== "donut" && chart.series.length > 1 ? chart.series : [];
   // Trung vị ghi ở chú thích (nhãn trên đường dễ bị cắt khi đường gần mép).
   const reference = chart.kind === "hbar" ? chart.reference : undefined;
   const { main, period } = splitTitle(chart.title);
   return (
-    <section className={cn(CARD, "flex max-h-(--panel-max) min-h-(--panel-min) min-w-0 flex-col px-4 pt-4 pb-4", className)}>
+    <section
+      className={cn(
+        CARD,
+        "flex max-h-(--panel-max) min-h-(--panel-min) min-w-0 flex-col px-4 pt-4 pb-4 transition-[opacity,box-shadow,transform] duration-300 ease-out motion-reduce:transition-none",
+        focus.state === "dim" && "opacity-45",
+        // Khung chính: phóng nhẹ (chỉ transform, không đổi lưới), nổi trên khung bên cạnh. 1 cột → phóng ít hơn; giảm chuyển động → không phóng.
+        on?.primary &&
+          "relative z-10 origin-center scale-[1.015] shadow-[0_18px_40px_-18px_rgb(0_0_0/0.45)] ring-2 ring-accent/60 motion-reduce:scale-100 @min-[620px]:scale-[1.025]",
+        className,
+      )}
+      data-dash-focus={on ? scope : undefined}
+      aria-current={on ? "true" : undefined}
+    >
+      {css && <style>{css}</style>}
       <header className="w-full text-center">
         <h2 className="line-clamp-2 w-full text-type-section font-semibold text-ink">{period ? `${main} ${periodTitle(period)}` : main}</h2>
         {chart.note && <p className="mt-0.5 text-type-meta text-ink-muted">{chart.note}</p>}
@@ -352,16 +483,23 @@ function Panel({ chart: raw, className }: { chart: DashChart; className?: string
           )}
         </ul>
       )}
-      <figure className="mt-3 flex flex-1 flex-col">
-        <figcaption className="sr-only">
-          {chart.title}
-          {chart.kind === "hbar" && chart.reference && `. ${chart.reference.label}: ${format(chart.reference.value, chart.unit)}`}. Số liệu ở bảng chi tiết.
-        </figcaption>
-        {chart.kind === "donut" ? <Donut chart={chart} /> : chart.kind === "line" ? <Lines chart={chart} /> : chart.kind === "hbar" ? <HBars chart={chart} /> : <Columns chart={chart} />}
-      </figure>
+      <ChartFigure chart={chart} />
     </section>
   );
 }
+
+/** Phần vẽ của khung. memo: đổi focus chỉ render lại khung ngoài, không render lại recharts (không chạy lại animation). */
+const ChartFigure = memo(function ChartFigure({ chart }: { chart: DashChart }) {
+  return (
+    <figure className="mt-3 flex flex-1 flex-col">
+      <figcaption className="sr-only">
+        {chart.title}
+        {chart.kind === "hbar" && chart.reference && `. ${chart.reference.label}: ${format(chart.reference.value, chart.unit)}`}. Số liệu ở bảng chi tiết.
+      </figcaption>
+      {chart.kind === "donut" ? <Donut chart={chart} /> : chart.kind === "line" ? <Lines chart={chart} /> : chart.kind === "hbar" ? <HBars chart={chart} /> : <Columns chart={chart} />}
+    </figure>
+  );
+});
 
 /** Vùng vẽ: cao tối thiểu `min`, giãn theo khung. */
 function Plot({ min, onSize, children }: { min: number; onSize?(w: number, h: number): void; children: ReactNode }) {
@@ -407,6 +545,7 @@ function ValueLabel(p: {
   unit: DashUnit;
   signed?: boolean;
   top?: boolean;
+  className?: string;
 }) {
   if (typeof p.value !== "number") return null;
   const [x, y, w, h] = [p.x, p.y, p.width, p.height].map(Number);
@@ -415,7 +554,7 @@ function ValueLabel(p: {
     ? { x: x + w / 2, y: y - 6, textAnchor: "middle" as const }
     : { x: negative ? Math.min(x, x + w) - 6 : Math.max(x, x + w) + 6, y: y + h / 2, dy: "0.35em", textAnchor: negative ? ("end" as const) : ("start" as const) };
   return (
-    <text {...at} fontSize={CHART_TYPE.value} fill="var(--color-report-label)" stroke="var(--color-report-card)" strokeWidth={3} paintOrder="stroke">
+    <text {...at} className={p.className} fontSize={CHART_TYPE.value} fill="var(--color-report-label)" stroke="var(--color-report-card)" strokeWidth={3} paintOrder="stroke">
       {format(p.value, p.unit, p.signed)}
     </text>
   );
@@ -454,7 +593,7 @@ function MedianPill({ viewBox, text, width }: { viewBox?: unknown; text: string;
   const cx = Math.min(Math.max(box.x, w / 2 + 1), width - w / 2 - 1);
   const top = box.y - h - 2;
   return (
-    <g aria-hidden>
+    <g aria-hidden className={REFERENCE_CLASS}>
       <rect x={cx - w / 2} y={top} width={w} height={h} rx={6} fill={MEDIAN_RED} fillOpacity={0.9} />
       <text x={cx} y={top + h / 2} dy="0.35em" textAnchor="middle" fontSize={CHART_TYPE.value} fontWeight={700} fill="var(--dash-median-fg)">
         {text}
@@ -507,15 +646,23 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
         />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit, chart.diverging), name]} cursor={CURSOR} isAnimationActive={still} />
         {chart.diverging && <ReferenceLine x={0} stroke={DASH.axis} />}
-        {chart.series.map((s) => (
-          <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[0, 4, 4, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
-            {chart.diverging && chart.data.map((d) => <Cell key={d.name} fill={Number(d[s.key]) < 0 ? DASH.orange : DASH.navy} />)}
-            <LabelList dataKey={s.key} content={(p) => <ValueLabel {...p} unit={chart.unit} signed={chart.diverging} />} />
+        {chart.series.map((s, k) => (
+          <Bar key={s.key} className={seriesClass(k)} dataKey={s.key} name={s.name} fill={s.color} radius={[0, 4, 4, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
+            {/* Class cố định theo vị trí điểm (CSS focus chọn theo class); diverging thêm màu theo dấu như trước. */}
+            {chart.data.map((d, i) =>
+              chart.diverging ? (
+                <Cell key={d.name} className={cellClass(i, k)} fill={Number(d[s.key]) < 0 ? DASH.orange : DASH.navy} />
+              ) : (
+                <Cell key={d.name} className={cellClass(i, k)} />
+              ),
+            )}
+            <LabelList dataKey={s.key} content={(p) => <ValueLabel {...p} className={labelClass(Number((p as { index?: number }).index), k)} unit={chart.unit} signed={chart.diverging} />} />
           </Bar>
         ))}
         {/* Trung vị: đường đứt đỏ, đỉnh có pill đỏ ghi giá trị; tên đầy đủ ở chú thích phía trên. */}
         {chart.reference && (
           <ReferenceLine
+            className={REFERENCE_CLASS}
             x={chart.reference.value}
             stroke={MEDIAN_RED}
             strokeWidth={1.5}
@@ -562,9 +709,12 @@ function Columns({ chart }: { chart: BarsChart }) {
         />
         <YAxis hide={labelled} domain={labelled ? fitDomain() : undefined} width={axis} {...AXIS} allowDecimals={chart.unit !== "count"} tickFormatter={(v: number) => format(v, chart.unit, false, scale)} />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} cursor={CURSOR} isAnimationActive={still} />
-        {chart.series.map((s) => (
-          <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
-            {labelled && <LabelList dataKey={s.key} content={(p) => <ValueLabel {...p} unit={chart.unit} top />} />}
+        {chart.series.map((s, k) => (
+          <Bar key={s.key} className={seriesClass(k)} dataKey={s.key} name={s.name} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
+            {chart.data.map((d, i) => (
+              <Cell key={d.name} className={cellClass(i, k)} />
+            ))}
+            {labelled && <LabelList dataKey={s.key} content={(p) => <ValueLabel {...p} className={labelClass(Number((p as { index?: number }).index), k)} unit={chart.unit} top />} />}
           </Bar>
         ))}
       </BarChart>
@@ -582,9 +732,10 @@ function Lines({ chart }: { chart: Of<"line"> }) {
         <XAxis dataKey="name" {...AXIS} padding={{ left: 24, right: 24 }} />
         <YAxis width={chart.unit === "VND" ? 62 : 36} {...AXIS} tickFormatter={(v: number) => format(v, chart.unit, false, scale)} />
         <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
-        {chart.series.map((s) => (
+        {chart.series.map((s, k) => (
           <Line
             key={s.key}
+            className={seriesClass(k)}
             dataKey={s.key}
             name={s.name}
             stroke={s.color}
@@ -618,7 +769,7 @@ function Donut({ chart }: { chart: Of<"donut"> }) {
             <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
             <Pie data={chart.data} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="var(--color-report-card)" strokeWidth={2} isAnimationActive={still}>
               {chart.data.map((d, i) => (
-                <Cell key={d.name} fill={shade(i)} />
+                <Cell key={d.name} className={cellClass(i)} fill={shade(i)} />
               ))}
             </Pie>
           </PieChart>

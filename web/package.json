@@ -14,6 +14,7 @@
     "sync:contract": "node scripts/sync-contract.mjs"
   },
   "dependencies": {
+    "@diffusionstudio/vits-web": "1.0.3",
     "@tanstack/react-query": "^5.90.0",
     "driver.js": "^1.14.0",
     "lucide-react": "^0.540.0",

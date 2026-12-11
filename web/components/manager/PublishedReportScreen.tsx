@@ -1,14 +1,18 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, BookOpenText, CheckCircle2, Database, FileSearch, Lightbulb, Table2 } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CheckCircle2, Database, FileSearch, Lightbulb, Loader2, Pause, Square, Table2, Volume2 } from "lucide-react";
 import type { PublishedReport, TicketView } from "@/lib/contract";
 import { useTicket } from "@/hooks/tickets";
+import { PIPER_CREDIT, useReportReader, type ReportReader } from "@/hooks/useReportReader";
+import { SummaryText } from "@/components/manager/SummaryText";
+import { isTourOpen } from "@/components/onboarding/ProductTour";
 import { ApiRequestError } from "@/lib/api-error";
 import { formatDateTimeFull, formatRoas } from "@/lib/format";
 import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
 import { buildDashboard } from "@/lib/dashboard-rules";
+import { linkSentences, refineLinks, type SentenceLink } from "@/lib/sentence-charts";
 import { setGatePart, useGatePart } from "@/lib/gate-part";
 import { PartTabs, REPORT_TABS } from "@/components/shell/PartTabs";
 import { isDeterministicReport } from "@/lib/metric";
@@ -72,6 +76,197 @@ function quickTake(r: PublishedReport) {
   return top;
 }
 
+/** Nút nhỏ trong hàng tiêu đề "Lời diễn giải". */
+const READ_BTN =
+  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-type-ui font-medium text-report-label hover:bg-report-hover hover:text-report-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-report-title";
+
+/** Ghi nguồn giọng đọc (không hiện ra màn hình; nằm trong title của nút Nghe). Piper VAIS1000 là CC BY 4.0 → bắt buộc ghi nguồn. */
+function voiceCredit(reader: ReportReader): string {
+  if (reader.engine === "viettel") return `Giọng AI: Viettel AI${reader.viettelVoice ? `, ${reader.viettelVoice}` : ""}`;
+  if (reader.engine === "piper") return `Giọng AI: ${PIPER_CREDIT}`;
+  return "Giọng đọc của trình duyệt";
+}
+
+/**
+ * Nút nghe lời diễn giải, nằm ở mép phải hàng tiêu đề (ml-auto; nhóm dồn phải, nút đổi khi đọc chỉ nới sang trái).
+ * Rảnh: Nghe. Đang đọc: Tạm dừng / Tiếp · Dừng · "Câu i/n" (hoặc tiến độ tải / tạo giọng). Tốc độ cố định (READER_RATE),
+ * nguồn giọng ở title của nút Nghe. Không có lời diễn giải hoặc chưa xét xong engine → không hiện gì; giọng trình duyệt không có
+ * tiếng Việt → chỉ chú thích nhỏ (sau khi danh sách giọng đã tải, tránh nháy chữ).
+ */
+function ReadAloud({ reader }: { reader: ReportReader }) {
+  if (!reader.total || reader.engine === "checking") return null;
+  const group = "ml-auto flex flex-wrap items-center justify-end gap-1";
+  if (reader.engine === "browser" && (!reader.supported || !reader.hasVietnameseVoice)) {
+    return reader.voicesReady ? <span className={cn(group, "text-type-meta text-report-muted")}>Trình duyệt chưa có giọng tiếng Việt</span> : null;
+  }
+  if (reader.status === "idle")
+    return (
+      <div className={group}>
+        <button
+          type="button"
+          data-tour="read-aloud"
+          className={READ_BTN}
+          onClick={() => reader.play()}
+          aria-label="Nghe lời diễn giải"
+          title={`Nghe (phím K) · ${voiceCredit(reader)}`}
+          aria-keyshortcuts="K"
+        >
+          <Volume2 className="size-4" aria-hidden />
+          Nghe
+        </button>
+      </div>
+    );
+  const downloading = reader.status === "downloading";
+  const loading = reader.status === "loading";
+  const paused = reader.status === "paused";
+  return (
+    <div className={group}>
+      {downloading ? (
+        // Lần đầu: tải model (~60 MB) rồi lưu trên máy; lần sau đọc ngay.
+        <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-type-ui font-medium text-report-label" role="status">
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+          Đang tải giọng đọc…{reader.progress !== null && <span className="tabular-nums">{reader.progress}%</span>}
+          {reader.progress !== null && (
+            <span className="h-1 w-16 overflow-hidden rounded-full bg-report-line" aria-hidden>
+              <span className="block h-full rounded-full bg-report-label transition-[width]" style={{ width: `${reader.progress}%` }} />
+            </span>
+          )}
+        </span>
+      ) : loading ? (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-type-ui font-medium text-report-label" role="status">
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+          Đang tạo giọng…
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={READ_BTN}
+          onClick={paused ? reader.resume : reader.pause}
+          aria-label={paused ? "Tiếp tục nghe lời diễn giải" : "Tạm dừng nghe lời diễn giải"}
+          title={paused ? "Tiếp (phím K)" : "Tạm dừng (phím K)"}
+          aria-keyshortcuts="K"
+        >
+          {paused ? <Volume2 className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
+          {paused ? "Tiếp" : "Tạm dừng"}
+        </button>
+      )}
+      <button type="button" className={READ_BTN} onClick={reader.stop} aria-label="Dừng nghe lời diễn giải" title="Dừng (Shift+K)" aria-keyshortcuts="Shift+K">
+        <Square className="size-3.5" aria-hidden />
+        Dừng
+      </button>
+      <span className="text-type-meta tabular-nums text-report-muted">
+        Câu {reader.index + 1}/{reader.total}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Khối "Lời diễn giải": nút điều khiển (ReadAloud) và đoạn văn chia câu (SummaryText: tô câu đang đọc, bấm câu để nghe từ câu đó).
+ * Bộ đọc (`reader`) do PublishedReportBody tạo, dùng chung với dashboard (làm nổi biểu đồ của câu đang đọc).
+ */
+function SummarySection({ text, reader }: { text: string | null; reader: ReportReader }) {
+  const announce = useReaderAnnouncements(reader);
+  return (
+    <section className="flex gap-3 rounded-xl border border-report-line bg-report-summary px-5 py-4" aria-labelledby="report-summary">
+      <BookOpenText className="mt-0.5 size-5 shrink-0 text-report-title dark:text-report-icon" aria-hidden />
+      <div className="min-w-0 text-type-body text-report-body dark:text-report-summary-fg">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 id="report-summary" className="text-type-section font-semibold text-report-title">
+            Lời diễn giải
+          </h2>
+          {text?.trim() && <ReadAloud reader={reader} />}
+        </div>
+        <SummaryText text={text ?? ""} reader={reader} className="mt-1 font-medium whitespace-pre-line text-report-summary-fg" />
+        {/* Thông báo cho trình đọc màn hình: chỉ khi trạng thái đọc đổi, không đọc nội dung câu. */}
+        <p className="sr-only" aria-live="polite" aria-atomic="true">
+          {announce}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Câu thông báo (aria-live) khi trạng thái bộ đọc đổi — không theo từng câu:
+ * bắt đầu tạo giọng (1 lần mỗi lượt) · bắt đầu / tiếp tục đọc · tạm dừng · người dùng dừng · đọc xong · chuyển giọng dự phòng.
+ * Cùng câu lặp lại (vd tạm dừng 2 lần) → thêm / bỏ ký tự rỗng để trình đọc màn hình đọc lại.
+ */
+function useReaderAnnouncements(reader: ReportReader): string {
+  const [msg, setMsg] = useState("");
+  const say = (text: string) => setMsg((m) => (m.replace(/\u200b$/, "") === text && !m.endsWith("\u200b") ? `${text}\u200b` : text));
+  const { status, engine, ended } = reader;
+  const prevStatus = useRef(status);
+  const saidReading = useRef(false);
+  useEffect(() => {
+    const prev = prevStatus.current;
+    prevStatus.current = status;
+    if (prev === status) return;
+    if ((status === "loading" || status === "downloading") && (prev === "idle" || prev === "downloading" || prev === "loading")) {
+      if (prev === "idle") say("Đang tạo giọng đọc…");
+    } else if (status === "playing" && !saidReading.current) {
+      saidReading.current = true;
+      say("Đang đọc lời diễn giải");
+    } else if (status === "paused") {
+      saidReading.current = false;
+      say("Đã tạm dừng");
+    }
+    if (status === "idle") saidReading.current = false;
+  }, [status]);
+  // Dừng / đọc xong: theo tín hiệu của bộ đọc (dừng nội bộ khi bấm Nghe lại / bấm câu không tính). Chỉ chạy khi có lần kết thúc mới.
+  const endN = ended?.n ?? 0;
+  useEffect(() => {
+    if (ended) say(ended.reason === "finished" ? "Đã đọc xong" : "Đã dừng");
+  }, [endN]);
+  // Engine đổi trong lúc đang đọc = giọng chính lỗi, đã chuyển sang dự phòng (lúc mới mở trang engine đổi khi đang rảnh → bỏ qua).
+  const prevEngine = useRef(engine);
+  useEffect(() => {
+    const prev = prevEngine.current;
+    prevEngine.current = engine;
+    if (prev !== engine && prev !== "checking" && status !== "idle") say("Giọng chính lỗi, chuyển sang giọng dự phòng");
+  }, [engine]);
+  return msg;
+}
+
+/** Đang có hộp thoại / menu / tour mở → phím tắt nhường cho nó. */
+const overlayOpen = () =>
+  isTourOpen() || document.body.classList.contains("driver-active") || document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]') !== null;
+
+/** Đang gõ trong ô nhập → không bắt phím. */
+const typing = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null);
+
+/**
+ * Phím tắt "Nghe báo cáo" (chỉ màn báo cáo của Manager, khi đọc được): K = Nghe / Tạm dừng / Tiếp, Shift+K = Dừng.
+ * Bỏ qua khi đang gõ, giữ Ctrl / Meta / Alt, giữ phím (repeat), đang soạn IME, hoặc có tour / hộp thoại / menu mở.
+ * 1 listener cho cả màn; đọc trạng thái mới nhất qua ref (không gắn lại mỗi lần đổi trạng thái).
+ */
+function useReaderShortcuts(reader: ReportReader, enabled: boolean) {
+  const latest = useRef(reader);
+  useEffect(() => {
+    latest.current = reader;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "KeyK" && e.key.toLowerCase() !== "k") return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.defaultPrevented) return;
+      if (typing(e.target) || overlayOpen()) return;
+      const r = latest.current;
+      if (!r.ready) return;
+      e.preventDefault();
+      if (e.shiftKey) {
+        if (r.status !== "idle") r.stop();
+      } else if (r.status === "idle") r.play();
+      else if (r.status === "paused") r.resume();
+      else if (r.status === "playing") r.pause();
+      // downloading / loading: chưa có gì để tạm dừng → bỏ qua (Shift+K vẫn dừng được).
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled]);
+}
+
 /**
  * Thân màn báo cáo đã gửi (thanh đầu · Lời diễn giải · dashboard · bảng · Nguồn dữ liệu · Kết luận nhanh), chỉ xem.
  * Dùng ở màn kết quả Manager (M2) và màn Analyst xem ticket "Đã gửi". `audience` chỉ đổi chữ: chip trạng thái,
@@ -105,7 +300,26 @@ export function PublishedReportBody({
   }, [part]);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
 
-  const { cards, charts } = buildDashboard(r);
+  // Memo: giữ nguyên đối tượng biểu đồ khi chỉ trạng thái đọc đổi (khung biểu đồ không vẽ lại).
+  const { cards, charts } = useMemo(() => buildDashboard(r), [r]);
+  // "Nghe báo cáo": 1 bộ đọc cho cả màn; mỗi câu nối tới biểu đồ nó nói tới → dashboard làm nổi biểu đồ của câu đang đọc.
+  // "Nghe báo cáo" chỉ cho Manager: Analyst → tắt hẳn bộ đọc (không gọi /api/tts, không nút, không bấm câu, không phím tắt).
+  const listen = audience === "manager";
+  const reader = useReportReader(listen ? r.summary_text : null, { disabled: !listen });
+  useReaderShortcuts(reader, listen);
+  const links = useMemo(() => linkSentences(reader.sentences, charts), [reader.sentences, charts]);
+  const reading = reader.status !== "idle";
+  // Focus theo VẾ đang đọc: link của câu thu hẹp về đúng điểm / series / ô mà vế nhắc tới (refineLinks).
+  // Tạm dừng giữ focus; dừng / đọc xong (idle) → [] (dashboard như thường).
+  const { part: readingPart, sentences } = reader;
+  const focus: SentenceLink[] = useMemo(() => {
+    if (!reading) return [];
+    const sentenceLinks = links[reader.index] ?? [];
+    if (!readingPart || !sentenceLinks.length) return sentenceLinks;
+    const sentence = sentences[readingPart.sentence] ?? "";
+    const at = sentence.indexOf(readingPart.source);
+    return refineLinks(sentenceLinks, readingPart.source, charts, at > 0 ? sentence.slice(0, at) : "");
+  }, [reading, links, reader.index, readingPart, sentences, charts]);
   const deterministic = isDeterministicReport(r);
   // So sánh kỳ 1 domain: backend chỉ gửi lời diễn giải, không gửi số nào.
   const noNumbers = !deterministic && !r.rows.length && !r.comparisons?.length;
@@ -164,15 +378,7 @@ export function PublishedReportBody({
           </header>
 
           {/* Lời diễn giải: luôn hiện, mọi tab. */}
-          <section className="flex gap-3 rounded-xl border border-report-line bg-report-summary px-5 py-4" aria-labelledby="report-summary">
-            <BookOpenText className="mt-0.5 size-5 shrink-0 text-report-title dark:text-report-icon" aria-hidden />
-            <div className="min-w-0 text-type-body text-report-body dark:text-report-summary-fg">
-              <h2 id="report-summary" className="text-type-section font-semibold text-report-title">
-                Lời diễn giải
-              </h2>
-              <p className="mt-1 font-medium whitespace-pre-line text-report-summary-fg">{r.summary_text}</p>
-            </div>
-          </section>
+          <SummarySection text={r.summary_text} reader={reader} />
 
           {/* Tab cách "Lời diễn giải" xa hơn các khoảng khác (gap 20px + mt-4 = 36px). */}
           {!noNumbers && (
@@ -196,7 +402,7 @@ export function PublishedReportBody({
             {showDash && (cards.length > 0 || charts.length > 0) && (
               <div className="flex flex-col gap-3">
                 <DashboardCards cards={cards} />
-                {charts.length > 0 && <DashboardCharts charts={charts} />}
+                {charts.length > 0 && <DashboardCharts charts={charts} focus={focus} />}
               </div>
             )}
 
