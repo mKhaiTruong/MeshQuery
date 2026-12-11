@@ -118,6 +118,7 @@ RAW_TRACE_KEYS = frozenset({"planner_run", "builder_result", "errors", "proposal
 
 async def run_runtime_case(
     payload: dict, *, llm=None, knowledge_scope=None, knowledge_retriever=None, validator=None, max_rows_scanned=None,
+    read_gate1_plan=False,
 ):
     """Use runtime dependencies, with serial evaluator-only hooks for stage observations."""
     trace = {
@@ -194,7 +195,14 @@ async def run_runtime_case(
         def observe_response(content, seconds):
             call["responses"].append({"raw": content, "provider_ms": seconds * 1000})
 
-        return await classify(messages, runnable, decode, **{**kwargs, "observe_response": observe_response})
+        try:
+            result = await classify(messages, runnable, decode, **{**kwargs, "observe_response": observe_response})
+        except planner.PlannerError as exc:
+            call["attempts"] = exc.attempts
+            call["error"] = str(exc)
+            raise
+        call["attempts"] = result[1]
+        return result
 
     def observe_provider(task, **kwargs):
         model = provider(task, **kwargs)
@@ -220,6 +228,13 @@ async def run_runtime_case(
             response = await client.post(
                 "/api/v1/tickets", json=payload, headers={"x-role": "manager", "x-user": MANAGER_ID},
             )
+            if read_gate1_plan and response.is_success:
+                ticket_id = response.json()["ticket"]["ticket_id"]
+                plan_response = await client.get(
+                    f"/api/v1/tickets/{ticket_id}/plan", headers={"x-role": "analyst", "x-user": "ana_all"},
+                )
+                trace["plan_http_status"] = plan_response.status_code
+                trace["plan_response"] = plan_response.json()
     trace["http_status"] = response.status_code
     trace["response"] = response.json()
     return trace
