@@ -43,6 +43,24 @@ def _invalid_schema(exc: ValidationError) -> GroundingResult:
     return GroundingResult(False, "invalid_schema", f"Invalid fields: {', '.join(fields)}")
 
 
+def validate_report_artifacts(plan: QueryPlan, evidence: EvidenceBundle) -> GroundingResult:
+    from src.services.report_artifact_validation import validate_artifacts
+    from src.services.report_builder import _grain_check
+
+    if evidence.checks.grain != "pass":
+        return GroundingResult(False, "invalid_evidence", "The evidence has a failed grain or Number Check.")
+    if not _has_provenance(evidence, plan):
+        return GroundingResult(False, "invalid_provenance", "Required query/domain results are missing or invalid.")
+    if evidence.plan_revision != plan.revision:
+        return GroundingResult(False, "invalid_evidence", "Evidence revision does not match the plan.")
+    if any(len(row) != len(result.columns) for result in evidence.domain_results for row in result.rows):
+        return GroundingResult(False, "invalid_evidence", "Source rows do not match their columns.")
+    if _grain_check(plan, evidence.domain_results) != "pass":
+        return GroundingResult(False, "invalid_evidence", "Source periods or keys do not match the plan.")
+
+    return validate_artifacts(plan, evidence)
+
+
 def _validate_summary_against_evidence(
     summary: str, evidence: EvidenceBundle, plan: QueryPlan | None, *, require_all_periods: bool = False
 ) -> GroundingResult:

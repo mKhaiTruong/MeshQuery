@@ -30,6 +30,8 @@ docs/**
 !catalog/marketing_contract.md
 !catalog/sales_contract.md
 !prompts/planner.md
+!prompts/verified_claim_synthesis.md
+!prompts/verified_claim_synthesis_examples.json
 .dockerignore
 Dockerfile
 docker-compose.yml
