@@ -704,6 +704,37 @@ def unavailable_channels(question: str) -> list[str]:
     return list(names.values())
 
 
+SALES_CHANNEL_FILTER_MESSAGE = (
+    "Doanh thu đối soát chưa lọc được theo kênh (dữ liệu Sales chưa gắn kênh quảng cáo). "
+    "Bỏ điều kiện kênh để xem toàn bộ, hoặc hỏi doanh thu quy gán / ROAS đối soát theo kênh."
+)
+_METRIC_LABELS = {
+    metric: re.compile(rf"(?<!\w)(?:{label})(?!\w)", re.IGNORECASE)
+    for metric, label in _QUERY_METRIC_COMPATIBILITY_LABELS.items()
+}
+
+
+def _sales_only(metrics: Iterable[str]) -> bool:
+    metrics = list(metrics)
+    return bool(metrics) and all(METRIC_REGISTRY[metric].domains == {"sales"} for metric in metrics)
+
+
+def sales_channel_filter_issue(question: str, metrics: Iterable[str] = (), *, filtered: bool = False) -> PlannerAnalysis | None:
+    """Refuse early a Sales-only metric with a channel condition (AR12: "doanh thu đối soát … trừ TikTok").
+
+    Sales SQL has no channel column, so the plan builder refuses it anyway; asking channel
+    or threshold chips first only leads to the same refusal. Read from the question (the only
+    metric label named is Sales-only and a catalog channel is named) or from the LLM answer
+    (``metrics`` Sales-only and ``filtered``: it set channels / exclude_channels).
+    ``reconciled_roas`` spans Marketing + Sales, so it is never refused here.
+    """
+    named = {metric for metric, pattern in _METRIC_LABELS.items() if pattern.search(question)}
+    from_question = _sales_only(named) and bool(_mentioned_channels(question))
+    if from_question or (filtered and _sales_only(metrics)):
+        return PlannerAnalysis.unsupported(SALES_CHANNEL_FILTER_MESSAGE)
+    return None
+
+
 def unavailable_channel_message(names: list[str]) -> str:
     """Return the refusal shown when a request names channels without data.
 
@@ -2026,6 +2057,14 @@ def _validate_analysis(
     # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
     if missing := unavailable_channels(ticket.question):
         return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
+    # LLM hỏi lại câu Sales-only + lọc kênh: chip nào cũng dẫn tới cùng lời từ chối của builder → báo luôn (AR12).
+    # LLM READY giữ luồng cũ (builder từ chối) trừ khi guard bên dưới sắp hỏi lại.
+    if (
+        result.status == PlannerStatus.NEEDS_CLARIFICATION
+        and _read_channel_chip(ticket.question) is None
+        and (sales_issue := sales_channel_filter_issue(ticket.question))
+    ):
+        return sales_issue
     domains = set(result.domains)
     if len(result.domains) != len(domains):
         raise ValueError("duplicate_domains")
@@ -2175,6 +2214,8 @@ def _validate_analysis(
         return result
     if not trust_channel_scope and chip_scope is None:
         if not _validate_channel_scope(ticket.question, channels, excluded):
+            if sales_issue := sales_channel_filter_issue(ticket.question, result.metrics, filtered=True):
+                return sales_issue
             return PlannerAnalysis(
                 status=PlannerStatus.NEEDS_CLARIFICATION,
                 suggestions=_channel_scope_chips(ticket.question, channels, excluded),
@@ -2253,6 +2294,10 @@ def _validate_analysis(
         unit = "tuần" if grain == "week" else "tháng"
         suggestions.append(f"App đang tính theo {unit} — bạn muốn xem cả {unit} chứa khoảng ngày này không?")
 
+    if suggestions and (
+        sales_issue := sales_channel_filter_issue(ticket.question, result.metrics, filtered=bool(channels or excluded))
+    ):
+        return sales_issue
     period_start, period_end = target or (None, None)
     compare_start, compare_end = base or (None, None)
     resolved_filters = AnalysisFilters(

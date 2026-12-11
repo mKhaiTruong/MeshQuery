@@ -226,3 +226,54 @@ async def test_tiktok_is_not_read_as_tiki():
     from src.agents.planner import unavailable_channels
 
     assert unavailable_channels("Chi phí TikTok tháng 10/2026") == []
+
+
+# ----- 4. Sales-only + lọc kênh → báo chưa hỗ trợ sớm, không hỏi chip kênh / ngưỡng -----
+
+_ASK = {"status": "needs_clarification", "suggestions": ["Xác nhận danh sách kênh cần lấy và kênh cần loại trừ."]}
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("doanh thu doi soat thang 10/2026, lay het tru kenh Email", id="tru_kenh"),
+        pytest.param("dt doi soat gg t9 voi t10/26 the nao", id="so_sanh_mot_kenh"),
+        pytest.param("Chiến dịch nào có doanh thu đối soát trên 40 triệu tháng 10/2026, không tính Facebook?",
+                     id="nguong_khong_tinh"),
+    ],
+)
+async def test_sales_only_with_channel_is_refused_early_when_llm_asks(question):
+    """Kiểm tra LLM hỏi lại câu doanh thu đối soát + kênh → unsupported với message rõ, không chip."""
+    from src.agents.planner import SALES_CHANNEL_FILTER_MESSAGE
+
+    analysis = await _analyze(question, _ASK)
+    assert analysis.status == "unsupported"
+    assert analysis.unsupported_message == SALES_CHANNEL_FILTER_MESSAGE
+
+
+async def test_sales_only_with_channel_is_refused_instead_of_threshold_chip():
+    """Kiểm tra LLM READY filter_metric Sales + loại kênh nhưng thiếu ngưỡng rõ → unsupported thay vì chip ngưỡng."""
+    analysis = await _analyze(
+        "Chiến dịch nào có doanh thu đối soát cao tháng 10/2026, không tính Facebook?",
+        _ready("filter_metric", ["reconciled_revenue"], ["sales"], exclude_channels=["facebook"]),
+    )
+    assert analysis.status == "unsupported"
+
+
+async def test_reconciled_roas_with_channel_is_not_refused():
+    """Đối chứng: ROAS đối soát (Marketing + Sales) lọc kênh ở Marketing vẫn hợp lệ → ready."""
+    verdict = {"verdict": "match", "metric": "reconciled_roas", "quote": "ROAS đối soát"}
+    analysis = await _analyze(
+        "ROAS đối soát tháng 10/2026, không tính Email",
+        _ready("query_metric", ["reconciled_roas"], ["marketing", "sales"], exclude_channels=["email"]), verdict,
+    )
+    assert analysis.status == "ready"
+    assert analysis.filters.exclude_channels == ["email"]
+
+
+async def test_sales_only_without_channel_is_untouched():
+    """Đối chứng: doanh thu đối soát không nhắc kênh → LLM hỏi lại thì vẫn hỏi lại như cũ."""
+    analysis = await _analyze("Doanh thu đối soát thế nào?", {
+        "status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."],
+    })
+    assert analysis.status == "needs_clarification"
