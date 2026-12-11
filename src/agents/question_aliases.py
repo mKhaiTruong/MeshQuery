@@ -127,6 +127,7 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
         (bo_before_channel, "bỏ"),
         (tru_before_labelled_channel, "trừ"),
         (_TU_DEN_BEFORE_MONTH, lambda match: _TU_DEN[match[0].casefold()]),
+        (_SPENT_BUDGET, _expand_spent_budget),
         (_NHUNG_BEFORE_METRIC, "nhưng"),
         (_BN_AT_QUESTION_END, "bao nhiêu"),
         (channel, lambda match: _channel_display(catalog.channels[_key(match[0])])),
@@ -166,6 +167,23 @@ _NHUNG_BEFORE_METRIC = re.compile(
     r"(?<!\w)nhung(?=\s+(?:roas|dt|doanh|chi\s+phí|chi\s+phi|cp|lại|lai|thấp|thap|thực|thuc|đối|doi)(?!\w))",
     re.IGNORECASE,
 )
+# "tiêu nhiều ngân sách nhất" / "chi ít tiền nhất" (đã chi, AR12) = chi phí quảng cáo cao / thấp nhất.
+# "ngân sách dự kiến / kế hoạch" là ngân sách chưa chi → ngoài phạm vi, giữ nguyên để Planner từ chối.
+_SPENT_BUDGET = re.compile(
+    r"(?<!\w)(?:tiêu(?:\s+tốn)?|chi|tieu(?:\s+ton)?)\s+(?P<amount>nhiều|nhieu|ít|it)?\s*"
+    r"(?:ngân\s+sách|ngan\s+sach|tiền|tien)(?!\w)(?!\s+(?:dự\s+kiến|kế\s+hoạch|du\s+kien|ke\s+hoach))"
+    r"(?P<most>\s+nhất|\s+nhat)?",
+    re.IGNORECASE,
+)
+_LESS = {"ít", "it"}
+
+
+def _expand_spent_budget(match: re.Match[str]) -> str:
+    if match["most"]:
+        return "chi phí quảng cáo " + ("thấp nhất" if (match["amount"] or "").casefold() in _LESS else "cao nhất")
+    return "chi phí quảng cáo"
+
+
 _CHANNEL_FILLERS = ("kenh", "kênh", "cac", "các", "ben", "bên", "cua", "của", "di", "đi")
 
 

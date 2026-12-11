@@ -381,3 +381,33 @@ async def test_rank_out_of_scope_stays_unsupported(question):
     """Đối chứng: còn danh từ / chỉ số khác ngoài catalog → giữ unsupported của LLM."""
     analysis = await _analyze(question, _UNSUPPORTED)
     assert analysis.status == "unsupported"
+
+
+# ----- 8. "Tiêu nhiều ngân sách nhất" = chi phí quảng cáo (đã chi) -----
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("4 chiến dịch tiêu nhiều ngân sách nhất", "4 chiến dịch chi phí quảng cáo cao nhất", id="nhieu"),
+        pytest.param("3 campaign chi it tien nhat", "3 campaign chi phí quảng cáo thấp nhất", id="it_khong_dau"),
+        pytest.param("chiến dịch tiêu tốn ngân sách", "chiến dịch chi phí quảng cáo", id="khong_nhat"),
+        pytest.param("ngân sách dự kiến tháng 12", "ngân sách dự kiến tháng 12", id="du_kien_giu"),
+        pytest.param("tiêu ngân sách kế hoạch", "tiêu ngân sách kế hoạch", id="ke_hoach_giu"),
+        pytest.param("chi phí quảng cáo", "chi phí quảng cáo", id="chi_phi_khong_doi"),
+    ],
+)
+def test_spent_budget_alias(question, expected):
+    """Kiểm tra "tiêu/chi … ngân sách/tiền" (đã chi) → chi phí quảng cáo; ngân sách dự kiến / kế hoạch giữ nguyên."""
+    assert normalize_question(question) == expected
+
+
+async def test_spent_budget_rank_is_ready():
+    """Kiểm tra "4 chiến dịch tiêu nhiều ngân sách nhất … chỉ xét Facebook và Google" → rank ad_spend desc 4."""
+    analysis = await _analyze(
+        "Cần 4 chiến dịch tiêu nhiều ngân sách nhất tháng 9/2026, chỉ xét Facebook và Google.",
+        _ready("rank_metric", ["ad_spend"], ["marketing"], channels=["facebook", "google"]),
+    )
+    assert analysis.status == "ready"
+    assert (analysis.ranking.limit, analysis.ranking.direction) == (4, "desc")
+    assert analysis.filters.channels == ["facebook", "google"]
