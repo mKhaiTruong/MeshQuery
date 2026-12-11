@@ -247,6 +247,16 @@ async def test_verifier_uses_its_own_short_prompt():
     assert run.analysis.status == "ready"
 
 
+def test_prompt_catalog_uses_neutral_channel_ids_key():
+    # Issue #130 (I2): danh mục kênh dùng cho cả lấy lẫn loại, không chỉ để loại trừ.
+    prompt = _prompt()
+    catalog_line = prompt.split("Danh mục cho phép:\n", 1)[1].splitlines()[0]
+    catalog = json.loads(catalog_line)
+    assert "exclusion_channel_ids" not in prompt
+    assert "exclusion_channel_ids" not in catalog
+    assert catalog["channel_ids"] == sorted(planner.EXCLUSION_CHANNELS)
+
+
 @pytest.mark.parametrize(
     ("metric", "shown"),
     [

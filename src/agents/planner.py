@@ -1052,7 +1052,7 @@ def _prompt() -> str:
         "domains": sorted(DOMAIN_REGISTRY),
         "intents": sorted(CAPABILITY_REGISTRY),
         "metrics": {name: sorted(metric.domains) for name, metric in METRIC_REGISTRY.items()},
-        "exclusion_channel_ids": sorted(EXCLUSION_CHANNELS),
+        "channel_ids": sorted(EXCLUSION_CHANNELS),
     }
     return (
         load_prompt("planner.md")
