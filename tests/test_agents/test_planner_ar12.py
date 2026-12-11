@@ -200,3 +200,29 @@ async def test_channel_comparison_still_asks_back(question):
     """Đối chứng: so sánh giữa các kênh / kênh với tổng → không tin channels của LLM, hỏi lại như cũ."""
     analysis = await _analyze(question, _compare(channels=["google"]))
     assert analysis.status == "needs_clarification"
+
+
+# ----- 3. Kênh không có dữ liệu: sàn TMĐT -----
+
+
+@pytest.mark.parametrize(
+    ("question", "name"),
+    [
+        pytest.param("doanh thu cua Tiki thang 9 tang bao nhieu", "Tiki", id="tiki"),
+        pytest.param("Chi phí quảng cáo Sendo tháng 10/2026", "Sendo", id="sendo"),
+        pytest.param("doanh thu lazada thang 11/2026", "lazada", id="lazada"),
+    ],
+)
+async def test_marketplace_channels_are_unsupported(question, name):
+    """Kiểm tra Lazada / Tiki / Sendo → unsupported với message kênh chưa có dữ liệu (kể cả khi LLM hỏi lại)."""
+    asks = {"status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."]}
+    analysis = await _analyze(question, asks)
+    assert analysis.status == "unsupported"
+    assert f"Chưa có dữ liệu kênh {name}." in analysis.unsupported_message
+
+
+async def test_tiktok_is_not_read_as_tiki():
+    """Đối chứng: "TikTok" không bị nhận nhầm là "Tiki"."""
+    from src.agents.planner import unavailable_channels
+
+    assert unavailable_channels("Chi phí TikTok tháng 10/2026") == []
