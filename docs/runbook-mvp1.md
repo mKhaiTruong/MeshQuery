@@ -119,7 +119,7 @@ Ngưỡng kỳ `2026-10`: trung vị Reported ROAS **5.5**, tỷ lệ thấp **0
 |---|---|
 | Quay khi `NEXT_PUBLIC_USE_MOCK=1` (`npm run dev` với `web/.env.local` mặc định) | Mock dùng số placeholder + Dev panel → không phải dữ liệu thật |
 | Quay khi `PLANNER_LLM=stub` | Plan có nhãn `[MOCK PLANNER]`, không phải Planner LLM thật |
-| Bấm **Revise** ở Gate 1 / Gate 2 | Backend chưa làm (trả 501), chỉ hiện thông báo |
+| ~~Bấm **Revise** ở Gate 1 / Gate 2~~ | ✅ Đã có ở #30 + #31, không còn trả 501 |
 | Demo câu hỏi mơ hồ → chọn chip hỏi lại | Gợi ý của Planner là câu hướng dẫn, chọn xong ticket vẫn kẹt ở "cần làm rõ" (lỗi phía Planner) |
 | Demo câu hỏi theo tuần / khoảng ngày / so sánh 2 kỳ | Planner gắn nhãn kỳ chưa đúng hoặc lỗi 500 (mục 8) |
 | Xóa trắng lời tóm tắt rồi gửi | Gate 2 bắt buộc có lời diễn giải (422) |
@@ -164,7 +164,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 - [ ] `ana_mkt` bị chặn vì thiếu quyền Sales
 - [ ] Gate 2: lời tóm tắt tự động, bảng đối soát 4 campaign, chỉ `tt_awareness` bị cờ (6,5 → 2,6)
 - [ ] Manager thấy báo cáo đã publish + nguồn / định nghĩa metric, không thấy SQL / bảng thô
-- [ ] Nói rõ phần chưa có: Revise, SQL Guard `EXPLAIN`, Gate 1 hash, Number check (đang `skipped`)
+- [ ] Nói rõ phần chưa có: SQL Guard `EXPLAIN`, Gate 1 hash, Number check (đang `skipped`)
 
 ### Sau khi quay
 
@@ -180,7 +180,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 | # | Giới hạn | Chủ trì |
 |---|---|---|
 | 1 | Number check luôn `skipped` (chưa so số trong lời tóm tắt với bảng) | B |
-| 2 | `revise` ở 2 Gate trả 501 | A |
+| 2 | ~~`revise` ở 2 Gate trả 501~~ ✅ Đã xong ở #30 #31 | A |
 | 3 | Gợi ý clarification không chọn được thành kỳ cụ thể → kẹt `needs_clarification` | B |
 | 4 | Câu hỏi theo tuần ra grain tháng (nhãn `2026-10`); khoảng ngày bị gắn nhãn cả tháng | B |
 | 5 | Câu so sánh 2 kỳ trả 500 `plan_build_error` | B |
