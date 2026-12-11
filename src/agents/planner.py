@@ -30,6 +30,8 @@ from src.agents.agentic_rag.planner_context import (
     retrieve_business_context,
 )
 from src.agents.capability_parameters import (
+    OPERATORS,
+    THRESHOLD,
     RankingParameters,
     ThresholdParameters,
     extract_ranking,
@@ -304,6 +306,60 @@ _ROAS_GAP_CHOICES = (
     "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
     "Campaign nào có ROAS báo cáo cao nhưng ROAS đối soát thấp",
 )
+
+
+# UC03 kèm ngưỡng ROAS tuyệt đối ("ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1", AR12): UC03 không lọc
+# theo số tuyệt đối, chạy thẳng là lờ mất điều kiện → hỏi lại trước khi gọi LLM. "ngưỡng 60%" / số có % là
+# low_ratio, số kèm đơn vị tiền là chuyện khác → không tính.
+ROAS_GAP_STANDARD_CHIP = "Dùng chuẩn ROAS gap: ROAS báo cáo cao, ROAS đối soát < 70% ROAS báo cáo"
+# Không mở đầu bằng "chỉ": guard kênh đọc "chỉ …" thành mệnh đề kênh (xem _ROAS_GAP_CHOICES).
+_ROAS_FILTER_CHIP = "Lọc ROAS đối soát {symbol} {value}"
+_ROAS_FILTER_CHIP_LINE = re.compile(r"^Lọc ROAS đối soát (?:<=|>=|<|>|=) \d+(?:[.,]\d+)?$", re.MULTILINE)
+_ABSOLUTE_ROAS_OPERATORS = frozenset(OPERATORS) - {"từ", "bằng", "=", "hơn", "vượt"}
+_OPERATOR_SYMBOL = {"gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "eq": "="}
+_RATIO_WORD_BEFORE = re.compile(r"(?:ngưỡng|low[_ ]ratio|tỷ\s+lệ|tỉ\s+lệ)\s*[^\d\n]{0,12}$", re.IGNORECASE)
+_RECONCILED_SIDE = re.compile(r"(?<!\w)(?:đối\s+soát|thực\s+tế|reconciled)(?!\w)", re.IGNORECASE)
+
+
+def _absolute_roas_thresholds(text: str) -> list[re.Match[str]]:
+    return [
+        match for match in THRESHOLD.finditer(text)
+        if match["operator"].casefold() in _ABSOLUTE_ROAS_OPERATORS
+        and match["unit"] in {None, "lần"}
+        and not _RATIO_WORD_BEFORE.search(text, 0, match.start())
+    ]
+
+
+def roas_gap_absolute_threshold_issue(question: str) -> "PlannerAnalysis | None":
+    """Ask back when a ROAS-gap (UC03) question also sets an absolute ROAS number.
+
+    Example: "ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1 tháng 10/2026" → chips
+    ``[ROAS_GAP_STANDARD_CHIP, "Lọc ROAS đối soát < 1"]``. Skipped once a chip was clicked
+    (a clarification line holds one) and for relative thresholds ("ngưỡng 60%").
+    """
+    first, *clarifications = question.split("\n")
+    if any(line.strip() == ROAS_GAP_STANDARD_CHIP or _ROAS_FILTER_CHIP_LINE.match(line.strip())
+           for line in clarifications):
+        return None
+    if not _has_roas_gap_evidence(first):
+        return None
+    matches = _absolute_roas_thresholds(first)
+    if not matches:
+        return None
+    side = _RECONCILED_SIDE.search(first)
+    after = [match for match in matches if side is not None and match.start() > side.start()]
+    chosen = (after or matches)[-1 if not after else 0]
+    chips = [ROAS_GAP_STANDARD_CHIP, _ROAS_FILTER_CHIP.format(
+        symbol=_OPERATOR_SYMBOL[OPERATORS[chosen["operator"].casefold()]], value=chosen["number"],
+    )]
+    logger.info("planner_roas_gap_absolute_threshold")
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)
+
+
+def roas_filter_chip_threshold(question: str, metric: str) -> ThresholdParameters | None:
+    """Read the threshold of a clicked "Lọc ROAS đối soát < 1" chip (the original question has two numbers)."""
+    chips = _ROAS_FILTER_CHIP_LINE.findall(question)
+    return extract_threshold(chips[-1], metric) if chips else None
 
 
 def _named_roas_metrics(question: str) -> list[str]:
@@ -2247,7 +2303,12 @@ def _validate_analysis(
 
     grain = ticket.grain or filters.grain or "month"
     suggestions = []
-    if result.intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC, PlannerIntent.TREND_ANALYSIS}:
+    # Chip "Lọc ROAS đối soát < X" đã chốt chỉ số: câu gốc nhắc cả 2 ROAS nhưng không hỏi lại "ROAS nào".
+    roas_filter_chip = (
+        result.intent == PlannerIntent.FILTER_METRIC and result.metrics == ["reconciled_roas"]
+        and roas_filter_chip_threshold(ticket.question, "reconciled_roas") is not None
+    )
+    if result.intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC, PlannerIntent.TREND_ANALYSIS} and not roas_filter_chip:
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope), single_value=False):
             return issue
     if result.intent == PlannerIntent.RANK_METRIC:
@@ -2256,6 +2317,8 @@ def _validate_analysis(
             suggestions.append("Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất.")
     if result.intent == PlannerIntent.FILTER_METRIC:
         threshold = extract_threshold(ticket.question, result.metrics[0])
+        if roas_filter_chip:
+            threshold = roas_filter_chip_threshold(ticket.question, "reconciled_roas")
         if threshold is None or (result.threshold is not None and result.threshold != threshold):
             suggestions.append("Ghi một toán tử, giá trị ngưỡng và đơn vị phù hợp với chỉ số.")
     low_ratio = None
@@ -2532,6 +2595,10 @@ async def analyze_ticket(
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
     ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+    # UC03 kèm ngưỡng ROAS tuyệt đối: hỏi lại bằng code, không tốn lượt LLM (AR12; trước đây LLM lờ điều kiện
+    # hoặc trả output sai schema 3 lần → 502). Kênh chưa có dữ liệu vẫn được báo trước.
+    if not unavailable_channels(ticket.question) and (issue := roas_gap_absolute_threshold_issue(ticket.question)):
+        return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
     context = None

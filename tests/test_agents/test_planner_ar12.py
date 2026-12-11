@@ -277,3 +277,61 @@ async def test_sales_only_without_channel_is_untouched():
         "status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."],
     })
     assert analysis.status == "needs_clarification"
+
+
+# ----- 5. UC03 kèm ngưỡng ROAS tuyệt đối → hỏi lại, không lờ điều kiện -----
+
+_UC03 = _ready("UC03", ["reported_roas", "reconciled_roas"], ["marketing", "sales"])
+_GAP_Q = "Liệt kê chiến dịch có ROAS báo cáo trên 6 nhưng ROAS đối soát dưới 1.2 trong tháng 9/2026."
+
+
+@pytest.mark.parametrize(
+    ("question", "chip"),
+    [
+        pytest.param(_GAP_Q, "Lọc ROAS đối soát < 1.2", id="tren_duoi"),
+        pytest.param("campaign co roas bao cao > 4 va roas thuc te < 0.7 thang 10/2026", "Lọc ROAS đối soát < 0.7",
+                     id="ky_hieu_khong_dau"),
+        pytest.param("Campaign Facebook nào báo ROAS tốt nhưng đối soát lại thấp hơn 2 trong tháng 9/2026?",
+                     "Lọc ROAS đối soát < 2", id="doi_lap_khong_nhan"),
+    ],
+)
+async def test_roas_gap_with_absolute_threshold_asks_back_without_llm(question, chip):
+    """Kiểm tra UC03 + số ROAS tuyệt đối → hỏi lại với 2 chip, KHÔNG gọi LLM (tránh 502 / lờ điều kiện)."""
+    from src.agents.planner import ROAS_GAP_STANDARD_CHIP
+
+    llm = provider()  # gọi LLM sẽ StopAsyncIteration
+    run = await analyze_ticket(PlannerTicket(question=question), llm=llm)
+    assert run.analysis.status == "needs_clarification"
+    assert run.analysis.suggestions == [ROAS_GAP_STANDARD_CHIP, chip]
+    llm.ainvoke.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("Chiến dịch nào ROAS báo cáo cao nhưng ROAS đối soát thấp tháng 9/2026, ngưỡng 60%", id="nguong_pt"),
+        pytest.param("Campaign ROAS báo cáo cao nhưng ROAS đối soát thấp tháng 9/2026, chi phí trên 10 triệu",
+                     id="so_tien"),
+    ],
+)
+async def test_roas_gap_with_relative_threshold_runs_as_before(question):
+    """Đối chứng: "ngưỡng 60%" (low_ratio) / số tiền không phải ngưỡng ROAS tuyệt đối → UC03 như cũ."""
+    analysis = await _analyze(question, _UC03)
+    assert (analysis.status, analysis.intent) == ("ready", "UC03")
+
+
+async def test_standard_chip_leads_to_uc03():
+    """Kiểm tra bấm chip chuẩn ROAS gap → không hỏi lại nữa, ra UC03."""
+    from src.agents.planner import ROAS_GAP_STANDARD_CHIP
+
+    analysis = await _analyze(f"{_GAP_Q}\n{ROAS_GAP_STANDARD_CHIP}", _UC03)
+    assert (analysis.status, analysis.intent) == ("ready", "UC03")
+
+
+async def test_filter_chip_leads_to_one_threshold():
+    """Kiểm tra bấm chip "Lọc ROAS đối soát < 1.2" → filter_metric đọc ngưỡng từ dòng chip (câu gốc có 2 số)."""
+    analysis = await _analyze(
+        f"{_GAP_Q}\nLọc ROAS đối soát < 1.2", _ready("filter_metric", ["reconciled_roas"], ["marketing", "sales"]),
+    )
+    assert analysis.status == "ready"
+    assert (analysis.threshold.operator, str(analysis.threshold.value)) == ("lt", "1.2")
