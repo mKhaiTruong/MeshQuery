@@ -1916,6 +1916,45 @@ def period_coverage_issue(
     )
 
 
+# Từ được phép còn lại trong câu "metric + kỳ + phạm vi kênh" (AR12 N90): từ hỏi + từ phạm vi kênh + kênh catalog.
+_COVERAGE_ONLY_WORDS = _METRIC_REQUEST_WORDS | frozenset(
+    "không tính gồm chỉ lấy riêng trừ tru ngoại loại ngoài bỏ ra và với kênh của các nhé nha ạ số liệu".split()
+) | frozenset(CHANNEL_DISPLAY)
+
+
+def _unsupported_period_coverage_issue(
+    ticket: PlannerTicket, vocabulary: _MetricVocabulary,
+) -> PlannerAnalysis | None:
+    """Turn an LLM ``unsupported`` back into a period ask-back when the only problem is coverage (AR12 N90).
+
+    Live: "chi phí quảng cáo quý 3/2026, không tính email và tru Facebook" came back
+    ``unsupported`` although Q3/2026 only lies partly outside the data (08–11/2026), which the
+    contract answers with an ask-back. Only a question made of nothing but catalog metric
+    labels, explicit periods and channel scope words qualifies; any other word (forecast,
+    write, SQL, a threshold, "top", an unknown subject) keeps the LLM refusal. Sales-only
+    metrics with a channel filter stay refused too.
+
+    Returns:
+        The ``period_coverage_issue`` ask-back, or None to keep ``unsupported``.
+    """
+    question = _metric_text(ticket.question)
+    if _outside_single_metric(question):
+        return None
+    metrics, covered = _metric_label_matches(question, vocabulary)
+    if not metrics or sales_channel_filter_issue(question, metrics):
+        return None
+    rest = "".join(" " if any(start <= i < end for start, end in covered) else char for i, char in enumerate(question))
+    words = PERIOD_TOKEN.sub(" ", rest).replace(",", " ").replace(".", " ").split()
+    if not set(word.strip("!?;:") for word in words) <= _COVERAGE_ONLY_WORDS:
+        return None
+    try:
+        windows, _, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    domains = {str(domain) for metric in metrics for domain in METRIC_REGISTRY[metric].domains}
+    return period_coverage_issue(domains, windows)
+
+
 _MAX_PERIOD_CHIPS = 3
 
 
@@ -2172,6 +2211,9 @@ def _validate_analysis(
             or result.metric_scope or result.ranking or result.threshold or result.trend_periods
         ):
             raise ValueError("unsupported_has_analysis")
+        # LLM từ chối câu chỉ có metric + kỳ ngoài coverage + phạm vi kênh → hỏi lại kỳ như contract (AR12 N90).
+        if coverage_issue := _unsupported_period_coverage_issue(ticket, _metric_vocabulary(knowledge_scope)):
+            return coverage_issue
     if result.status == PlannerStatus.NEEDS_CLARIFICATION:
         if not any(suggestion.strip() for suggestion in result.suggestions):
             raise ValueError("clarification_requires_suggestions")

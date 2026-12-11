@@ -411,3 +411,64 @@ async def test_spent_budget_rank_is_ready():
     assert analysis.status == "ready"
     assert (analysis.ranking.limit, analysis.ranking.direction) == (4, "desc")
     assert analysis.filters.channels == ["facebook", "google"]
+
+
+# ----- 9. LLM trả unsupported cho câu chỉ có metric + kỳ ngoài coverage → hỏi lại kỳ -----
+
+_UNSUPPORTED = {"status": "unsupported", "intent": None, "domains": [], "metrics": [], "filters": None, "suggestions": []}
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("chi phi ads thang 9/2026", "chi phí quảng cáo tháng 9/2026", id="khong_dau"),
+        pytest.param("Chi phí ads quý 4/2026", "chi phí quảng cáo quý 4/2026", id="co_dau"),
+    ],
+)
+def test_chi_phi_ads_alias(question, expected):
+    """Kiểm tra "chi phi ads" / "chi phí ads" → chi phí quảng cáo (trước đây không được chuẩn hóa)."""
+    assert normalize_question(question).casefold() == expected
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("cp ads quy 3/2026, ko tinh gg va tru tiktok", id="kenh_khong_dau"),
+        pytest.param("Chi phí ads tháng 7/2026 không tính Email nhé", id="thang_7"),
+        pytest.param("roas doi soat quy 3/2026", id="hai_domain"),
+    ],
+)
+async def test_unsupported_outside_coverage_asks_period(question):
+    """Kiểm tra LLM trả unsupported cho câu chỉ metric + kỳ ngoài coverage (08–11/2026) → hỏi lại kỳ hợp lệ."""
+    analysis = await _analyze(question, _UNSUPPORTED)
+    assert analysis.status == "needs_clarification"
+    assert analysis.suggestions == ["Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này."]
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("Dự báo chi phí ads quý 3/2026", id="du_bao"),
+        pytest.param("du doan chi phi ads thang 12/2026", id="du_doan"),
+        pytest.param("Lấy chi phí ads tháng 6/2026 rồi cập nhật vào hệ thống", id="ghi"),
+        pytest.param("xoa chi phi ads quy 3/2026", id="xoa"),
+        pytest.param("SELECT chi phí quảng cáo tháng 7/2026 FROM ads", id="sql"),
+        pytest.param("chi phí ads quý 3/2026 của Zalo", id="kenh_chua_co"),
+        pytest.param("doanh thu đối soát quý 3/2026 không tính TikTok", id="sales_loc_kenh"),
+        pytest.param("chi phí ads quý 3/2026 của từng nhân viên", id="chu_de_la"),
+        pytest.param("lợi nhuận tháng 7/2026", id="khong_metric"),
+    ],
+)
+async def test_unsupported_with_other_reason_stays_unsupported(question):
+    """Kiểm tra câu có lý do ngoài phạm vi khác (dự báo, ghi, SQL, kênh chưa có, Sales lọc kênh…) vẫn unsupported."""
+    analysis = await _analyze(question, _UNSUPPORTED)
+    assert analysis.status == "unsupported"
+
+
+@pytest.mark.real_coverage
+async def test_unsupported_inside_coverage_stays_unsupported():
+    """Kiểm tra kỳ nằm trong coverage → không có gì để hỏi lại, giữ unsupported của LLM."""
+    analysis = await _analyze("chi phi ads thang 10/2026", _UNSUPPORTED)
+    assert analysis.status == "unsupported"

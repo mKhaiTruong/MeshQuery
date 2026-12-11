@@ -35,7 +35,7 @@ metrics:
   # "ROAS báo cáo hay đối soát?" khi thấy "thực tế" → đổi thẳng sang tên chuẩn.
   ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te]
   chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
-                      cp qc, cp ads, cp quang cao]
+                      cp qc, cp ads, cp quang cao, chi phi ads, chi phí ads]
 
 # Phủ định / loại trừ: tên chuẩn -> alias. Thay vô điều kiện.
 negations:
