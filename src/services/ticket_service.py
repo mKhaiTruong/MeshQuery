@@ -43,6 +43,7 @@ from src.agents.plan_builder import (
 from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import (
     PlannerAnalysis,
+    PlannerError,
     PlannerTicket,
     analyze_ticket,
     metric_display_name,
@@ -292,6 +293,23 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
     return validate_final_report_grounding(edited, draft, plan=plan)
 
 
+# Chip khi Planner không đọc được output LLM sau mọi lượt retry (trước đây 502 `invalid_planner_output`).
+REPHRASE_SUGGESTION = (
+    "Hệ thống chưa xử lý được câu này. Bạn thử diễn đạt lại, ghi rõ chỉ số và kỳ, ví dụ 'Chi phí quảng cáo tháng 10/2026'."
+)
+
+
+# Lỗi Pydantic chỉ về GIÁ TRỊ số (vượt khoảng / sai kiểu số), không phải field lạ hay guard ngữ nghĩa.
+_VALUE_ERROR_TYPES = frozenset({
+    "less_than", "less_than_equal", "greater_than", "greater_than_equal",
+    "float_type", "float_parsing", "int_type", "int_parsing", "finite_number",
+})
+
+
+def _value_errors_only(errors: tuple[str, ...]) -> bool:
+    return bool(errors) and all(set(error.split(",")) <= _VALUE_ERROR_TYPES for error in errors)
+
+
 class LlmPlanner:
     """Planner thật: `analyze_ticket` (B02, LLM classify) → `build_query_plan` (B03).
 
@@ -331,7 +349,19 @@ class LlmPlanner:
         Có ứng viên đề xuất (#120) thì kết quả vẫn `needs_clarification` nhưng mang `plan` /
         `bindings` của ứng viên + `error.proposal` (xem `_propose`).
         """
-        run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
+        try:
+            run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
+        except PlannerError as exc:
+            # AR12 (N34): LLM điền số sai ràng buộc mọi lượt (vd low_ratio = 1.5 > 1) → hỏi lại, không 502 cho câu
+            # hợp lệ. Field lạ (vd "sql" — output độc, redteam RT2-SQL), guard ngữ nghĩa, lỗi provider / mạng
+            # vẫn raise như cũ (502, không lưu ticket).
+            if str(exc) != "invalid_planner_output" or not _value_errors_only(exc.validation_errors):
+                raise
+            logger.warning(
+                "planner_invalid_output_ask_back attempts=%s errors=%s", exc.attempts, ",".join(exc.validation_errors),
+            )
+            analysis = PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[REPHRASE_SUGGESTION])
+            return self._label(self._build(analysis, revision))
         built = self._build(run.analysis, revision)
         if run.analysis.proposed is not None:
             built = self._propose(built, run.analysis.proposed, revision, knowledge_scope)
