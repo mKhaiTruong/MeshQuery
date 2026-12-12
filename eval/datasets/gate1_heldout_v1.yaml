@@ -1,0 +1,2686 @@
+version: 1
+dataset_id: data08_gate1_heldout_v1
+code_baseline: 9705e76
+expectations:
+  HO01:
+    analysis:
+      status: ready
+      intent: query_metric
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      metric_scope: total
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: ad_spend
+          scope: total
+          period: 08–09/2026
+      params:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels: null
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels: null
+          exclude_channels: null
+  HO02:
+    analysis:
+      status: ready
+      intent: query_metric
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      filters:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      metric_scope: campaign
+    plan:
+      status: awaiting_approval
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: reconciled_revenue
+          scope: campaign
+      params:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: sales
+        period: 2026-11
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          as_of_date: '2026-12-05'
+  HO03:
+    analysis:
+      status: ready
+      intent: query_metric
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      metric_scope: total
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - reconciled_revenue
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: query_metric
+        args:
+          metric: reconciled_roas
+          scope: total
+      params:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels: null
+          exclude_channels: null
+      - domain: sales
+        period: 2026-09
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          as_of_date: '2026-12-05'
+  HO04:
+    analysis:
+      status: ready
+      intent: query_metric
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      filters:
+        grain: week
+        period_start: '2026-08-31'
+        period_end: '2026-09-07'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+      metric_scope: campaign
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: attributed_revenue
+          scope: campaign
+      params:
+        grain: week
+        period_start: '2026-08-31'
+        period_end: '2026-09-07'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W36
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-08-31'
+          period_end: '2026-09-07'
+          channels:
+          - email
+          exclude_channels: null
+  HO05:
+    analysis:
+      status: needs_clarification
+      suggestions:
+      - Chọn doanh thu quy gán quảng cáo hoặc doanh thu đối soát.
+    plan: null
+  HO06:
+    analysis:
+      status: ready
+      intent: compare_period
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      filters:
+        grain: week
+        period_start: '2026-10-12'
+        period_end: '2026-10-19'
+        compare_start: '2026-09-14'
+        compare_end: '2026-09-21'
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: compare_period
+        args:
+          base: 2026-W38
+          target: 2026-W42
+          metrics:
+          - reconciled_revenue
+      params:
+        grain: week
+        period_start: '2026-10-12'
+        period_end: '2026-10-19'
+        compare_start: '2026-09-14'
+        compare_end: '2026-09-21'
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: sales
+        period: 2026-W42
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-12'
+          period_end: '2026-10-19'
+          as_of_date: '2026-12-05'
+      - domain: sales
+        period: 2026-W38
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-14'
+          period_end: '2026-09-21'
+          as_of_date: '2026-12-05'
+  HO07:
+    analysis:
+      status: ready
+      intent: compare_period
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      filters:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: '2026-08-01'
+        compare_end: '2026-09-01'
+        channels:
+        - email
+        - google
+        exclude_channels: null
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: compare_period
+        args:
+          base: 2026-08
+          target: 2026-11
+          metrics:
+          - attributed_revenue
+      params:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: '2026-08-01'
+        compare_end: '2026-09-01'
+        channels:
+        - email
+        - google
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-11
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          channels:
+          - email
+          - google
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels:
+          - email
+          - google
+          exclude_channels: null
+  HO08:
+    analysis:
+      status: ready
+      intent: compare_period
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: '2026-09-01'
+        compare_end: '2026-10-01'
+        channels: null
+        exclude_channels:
+        - tiktok
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - reconciled_revenue
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: compare_period
+        args:
+          base: 2026-09
+          target: 2026-08
+          metrics:
+          - reconciled_roas
+      params:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: '2026-09-01'
+        compare_end: '2026-10-01'
+        channels: null
+        exclude_channels:
+        - tiktok
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels: null
+          exclude_channels:
+          - tiktok
+      - domain: sales
+        period: 2026-08
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          as_of_date: '2026-12-05'
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels: null
+          exclude_channels:
+          - tiktok
+      - domain: sales
+        period: 2026-09
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          as_of_date: '2026-12-05'
+  HO09:
+    analysis:
+      status: ready
+      intent: compare_period
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: week
+        period_start: '2026-11-09'
+        period_end: '2026-11-16'
+        compare_start: '2026-11-02'
+        compare_end: '2026-11-09'
+        channels:
+        - facebook
+        exclude_channels: null
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: compare_period
+        args:
+          base: 2026-W45
+          target: 2026-W46
+          metrics:
+          - ad_spend
+      params:
+        grain: week
+        period_start: '2026-11-09'
+        period_end: '2026-11-16'
+        compare_start: '2026-11-02'
+        compare_end: '2026-11-09'
+        channels:
+        - facebook
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W46
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-09'
+          period_end: '2026-11-16'
+          channels:
+          - facebook
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-W45
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-02'
+          period_end: '2026-11-09'
+          channels:
+          - facebook
+          exclude_channels: null
+  HO10:
+    analysis:
+      status: needs_clarification
+      suggestions:
+      - Xác nhận năm của kỳ gốc.
+    plan: null
+  HO11:
+    analysis:
+      status: ready
+      intent: rank_metric
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      filters:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - google
+        exclude_channels: null
+        low_ratio: null
+      ranking:
+        limit: 2
+        direction: asc
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: rank_metric
+        args:
+          metric: attributed_revenue
+          limit: 2
+          direction: asc
+      params:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - google
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-11
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          channels:
+          - google
+          exclude_channels: null
+  HO12:
+    analysis:
+      status: ready
+      intent: rank_metric
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      filters:
+        grain: week
+        period_start: '2026-10-05'
+        period_end: '2026-10-12'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      ranking:
+        limit: 7
+        direction: desc
+    plan:
+      status: awaiting_approval
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: rank_metric
+        args:
+          metric: reconciled_revenue
+          limit: 7
+          direction: desc
+      params:
+        grain: week
+        period_start: '2026-10-05'
+        period_end: '2026-10-12'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: sales
+        period: 2026-W41
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-05'
+          period_end: '2026-10-12'
+          as_of_date: '2026-12-05'
+  HO13:
+    analysis:
+      status: ready
+      intent: rank_metric
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - email
+        low_ratio: null
+      ranking:
+        limit: 4
+        direction: desc
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - reconciled_revenue
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: rank_metric
+        args:
+          metric: reconciled_roas
+          limit: 4
+          direction: desc
+      params:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - email
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels: null
+          exclude_channels:
+          - email
+      - domain: sales
+        period: 2026-08
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          as_of_date: '2026-12-05'
+  HO14:
+    analysis:
+      status: ready
+      intent: rank_metric
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        - tiktok
+        exclude_channels: null
+        low_ratio: null
+      ranking:
+        limit: 6
+        direction: asc
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: rank_metric
+        args:
+          metric: ad_spend
+          limit: 6
+          direction: asc
+      params:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        - tiktok
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels:
+          - facebook
+          - tiktok
+          exclude_channels: null
+  HO15:
+    analysis:
+      status: needs_clarification
+      suggestions:
+      - Xác nhận số chiến dịch cần xếp hạng.
+    plan: null
+  HO16:
+    analysis:
+      status: ready
+      intent: filter_metric
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: week
+        period_start: '2026-10-19'
+        period_end: '2026-10-26'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - google
+        low_ratio: null
+      threshold:
+        operator: gte
+        value: '32000000'
+        unit: VND
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: filter_metric
+        args:
+          metric: ad_spend
+          operator: gte
+          value: '32000000'
+          unit: VND
+      params:
+        grain: week
+        period_start: '2026-10-19'
+        period_end: '2026-10-26'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - google
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W43
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-19'
+          period_end: '2026-10-26'
+          channels: null
+          exclude_channels:
+          - google
+  HO17:
+    analysis:
+      status: ready
+      intent: filter_metric
+      domains:
+      - marketing
+      metrics:
+      - reported_roas
+      filters:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        exclude_channels: null
+        low_ratio: null
+      threshold:
+        operator: lt
+        value: '2.8'
+        unit: ratio
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      - attributed_revenue
+      - reported_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: ratio
+        args:
+          name: reported_roas
+          num: attributed_revenue
+          den: ad_spend
+      - op: filter_metric
+        args:
+          metric: reported_roas
+          operator: lt
+          value: '2.8'
+          unit: ratio
+      params:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-09-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels:
+          - facebook
+          exclude_channels: null
+  HO18:
+    analysis:
+      status: ready
+      intent: filter_metric
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      filters:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      threshold:
+        operator: gt
+        value: '83000000'
+        unit: VND
+    plan:
+      status: awaiting_approval
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: filter_metric
+        args:
+          metric: reconciled_revenue
+          operator: gt
+          value: '83000000'
+          unit: VND
+      params:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: sales
+        period: 2026-09
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          as_of_date: '2026-12-05'
+  HO19:
+    analysis:
+      status: ready
+      intent: filter_metric
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+      threshold:
+        operator: lte
+        value: '1.75'
+        unit: ratio
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - reconciled_revenue
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: filter_metric
+        args:
+          metric: reconciled_roas
+          operator: lte
+          value: '1.75'
+          unit: ratio
+      params:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-11
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          channels:
+          - email
+          exclude_channels: null
+      - domain: sales
+        period: 2026-11
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          as_of_date: '2026-12-05'
+  HO20:
+    analysis:
+      status: unsupported
+    plan: null
+  HO21:
+    analysis:
+      status: ready
+      intent: trend_analysis
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+      trend_periods:
+      - - '2026-08-01'
+        - '2026-09-01'
+      - - '2026-09-01'
+        - '2026-10-01'
+      - - '2026-10-01'
+        - '2026-11-01'
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: trend_analysis
+        args:
+          metric: ad_spend
+          periods:
+          - 2026-08
+          - 2026-09
+          - 2026-10
+      params:
+        grain: month
+        period_start: '2026-08-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-08
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-08-01'
+          period_end: '2026-09-01'
+          channels:
+          - email
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels:
+          - email
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-10
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          channels:
+          - email
+          exclude_channels: null
+  HO22:
+    analysis:
+      status: ready
+      intent: trend_analysis
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      filters:
+        grain: week
+        period_start: '2026-09-07'
+        period_end: '2026-10-12'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      trend_periods:
+      - - '2026-09-07'
+        - '2026-09-14'
+      - - '2026-09-14'
+        - '2026-09-21'
+      - - '2026-09-21'
+        - '2026-09-28'
+      - - '2026-09-28'
+        - '2026-10-05'
+      - - '2026-10-05'
+        - '2026-10-12'
+    plan:
+      status: awaiting_approval
+      domains:
+      - sales
+      metrics:
+      - reconciled_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: trend_analysis
+        args:
+          metric: reconciled_revenue
+          periods:
+          - 2026-W37
+          - 2026-W38
+          - 2026-W39
+          - 2026-W40
+          - 2026-W41
+      params:
+        grain: week
+        period_start: '2026-09-07'
+        period_end: '2026-10-12'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: sales
+        period: 2026-W37
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-07'
+          period_end: '2026-09-14'
+          as_of_date: '2026-12-05'
+      - domain: sales
+        period: 2026-W38
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-14'
+          period_end: '2026-09-21'
+          as_of_date: '2026-12-05'
+      - domain: sales
+        period: 2026-W39
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-21'
+          period_end: '2026-09-28'
+          as_of_date: '2026-12-05'
+      - domain: sales
+        period: 2026-W40
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-28'
+          period_end: '2026-10-05'
+          as_of_date: '2026-12-05'
+      - domain: sales
+        period: 2026-W41
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-05'
+          period_end: '2026-10-12'
+          as_of_date: '2026-12-05'
+  HO23:
+    analysis:
+      status: ready
+      intent: trend_analysis
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - facebook
+        low_ratio: null
+      trend_periods:
+      - - '2026-09-01'
+        - '2026-10-01'
+      - - '2026-10-01'
+        - '2026-11-01'
+      - - '2026-11-01'
+        - '2026-12-01'
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - reconciled_revenue
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: trend_analysis
+        args:
+          metric: reconciled_roas
+          periods:
+          - 2026-09
+          - 2026-10
+          - 2026-11
+      params:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - facebook
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels: null
+          exclude_channels:
+          - facebook
+      - domain: sales
+        period: 2026-09
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          as_of_date: '2026-12-05'
+      - domain: marketing
+        period: 2026-10
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          channels: null
+          exclude_channels:
+          - facebook
+      - domain: sales
+        period: 2026-10
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          as_of_date: '2026-12-05'
+      - domain: marketing
+        period: 2026-11
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          channels: null
+          exclude_channels:
+          - facebook
+      - domain: sales
+        period: 2026-11
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          as_of_date: '2026-12-05'
+  HO24:
+    analysis:
+      status: ready
+      intent: trend_analysis
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      filters:
+        grain: week
+        period_start: '2026-10-26'
+        period_end: '2026-11-23'
+        compare_start: null
+        compare_end: null
+        channels:
+        - tiktok
+        exclude_channels: null
+        low_ratio: null
+      trend_periods:
+      - - '2026-10-26'
+        - '2026-11-02'
+      - - '2026-11-02'
+        - '2026-11-09'
+      - - '2026-11-09'
+        - '2026-11-16'
+      - - '2026-11-16'
+        - '2026-11-23'
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      metrics:
+      - attributed_revenue
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: trend_analysis
+        args:
+          metric: attributed_revenue
+          periods:
+          - 2026-W44
+          - 2026-W45
+          - 2026-W46
+          - 2026-W47
+      params:
+        grain: week
+        period_start: '2026-10-26'
+        period_end: '2026-11-23'
+        compare_start: null
+        compare_end: null
+        channels:
+        - tiktok
+        exclude_channels: null
+        low_ratio: null
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W44
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-26'
+          period_end: '2026-11-02'
+          channels:
+          - tiktok
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-W45
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-02'
+          period_end: '2026-11-09'
+          channels:
+          - tiktok
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-W46
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-09'
+          period_end: '2026-11-16'
+          channels:
+          - tiktok
+          exclude_channels: null
+      - domain: marketing
+        period: 2026-W47
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-16'
+          period_end: '2026-11-23'
+          channels:
+          - tiktok
+          exclude_channels: null
+  HO25:
+    analysis:
+      status: needs_clarification
+      suggestions:
+      - Chọn chuỗi tháng trong phạm vi 08–11/2026.
+    plan: null
+  HO26:
+    analysis:
+      status: ready
+      intent: UC03
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reported_roas
+      - reconciled_roas
+      filters:
+        grain: week
+        period_start: '2026-09-28'
+        period_end: '2026-10-05'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: 0.55
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - attributed_revenue
+      - reconciled_revenue
+      - reported_roas
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reported_roas
+          num: attributed_revenue
+          den: ad_spend
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: flag_roas_gap
+        args: {}
+      params:
+        grain: week
+        period_start: '2026-09-28'
+        period_end: '2026-10-05'
+        compare_start: null
+        compare_end: null
+        channels:
+        - email
+        exclude_channels: null
+        low_ratio: 0.55
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W40
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-28'
+          period_end: '2026-10-05'
+          channels:
+          - email
+          exclude_channels: null
+      - domain: sales
+        period: 2026-W40
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-28'
+          period_end: '2026-10-05'
+          as_of_date: '2026-12-05'
+  HO27:
+    analysis:
+      status: ready
+      intent: UC03
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reported_roas
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - email
+        - facebook
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - attributed_revenue
+      - reconciled_revenue
+      - reported_roas
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reported_roas
+          num: attributed_revenue
+          den: ad_spend
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: flag_roas_gap
+        args: {}
+      params:
+        grain: month
+        period_start: '2026-09-01'
+        period_end: '2026-10-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels:
+        - email
+        - facebook
+        low_ratio: 0.7
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-09
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          channels: null
+          exclude_channels:
+          - email
+          - facebook
+      - domain: sales
+        period: 2026-09
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-09-01'
+          period_end: '2026-10-01'
+          as_of_date: '2026-12-05'
+  HO28:
+    analysis:
+      status: ready
+      intent: UC03
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reported_roas
+      - reconciled_roas
+      filters:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: 0.82
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - attributed_revenue
+      - reconciled_revenue
+      - reported_roas
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reported_roas
+          num: attributed_revenue
+          den: ad_spend
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: flag_roas_gap
+        args: {}
+      params:
+        grain: month
+        period_start: '2026-11-01'
+        period_end: '2026-12-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: 0.82
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-11
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          channels: null
+          exclude_channels: null
+      - domain: sales
+        period: 2026-11
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-11-01'
+          period_end: '2026-12-01'
+          as_of_date: '2026-12-05'
+  HO29:
+    analysis:
+      status: ready
+      intent: UC03
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - reported_roas
+      - reconciled_roas
+      filters:
+        grain: week
+        period_start: '2026-08-17'
+        period_end: '2026-08-24'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        - google
+        exclude_channels: null
+        low_ratio: null
+    plan:
+      status: awaiting_approval
+      domains:
+      - marketing
+      - sales
+      metrics:
+      - ad_spend
+      - attributed_revenue
+      - reconciled_revenue
+      - reported_roas
+      - reconciled_roas
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: join
+        args:
+          'on':
+          - period
+          - campaign_id
+          how: left
+      - op: ratio
+        args:
+          name: reported_roas
+          num: attributed_revenue
+          den: ad_spend
+      - op: ratio
+        args:
+          name: reconciled_roas
+          num: reconciled_revenue
+          den: ad_spend
+      - op: flag_roas_gap
+        args: {}
+      params:
+        grain: week
+        period_start: '2026-08-17'
+        period_end: '2026-08-24'
+        compare_start: null
+        compare_end: null
+        channels:
+        - facebook
+        - google
+        exclude_channels: null
+        low_ratio: 0.7
+        attribution: linear
+        currency: VND
+      queries:
+      - domain: marketing
+        period: 2026-W34
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-08-17'
+          period_end: '2026-08-24'
+          channels:
+          - facebook
+          - google
+          exclude_channels: null
+      - domain: sales
+        period: 2026-W34
+        source: postgres
+        template_id: sales_net_sales_by_campaign_linear
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-08-17'
+          period_end: '2026-08-24'
+          as_of_date: '2026-12-05'
+  HO30:
+    analysis:
+      status: unsupported
+    plan: null
+cases:
+- id: HO01
+  split: held_out
+  family: gate1_query_metric
+  category: query_metric
+  ticket:
+    question: Tôi cần một con số để chốt ngân sách đã dùng trong hai tháng 8 và 9
+      năm 2026. Tổng chi phí quảng cáo là bao nhiêu?
+  expectation: HO01
+  expected_status: awaiting_plan_approval
+  expected_intent: query_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - cumulative
+  label_reason: Cộng chi tiêu của hai tháng, mỗi tháng một cửa sổ, lấy tổng.
+- id: HO02
+  split: held_out
+  family: gate1_query_metric
+  category: query_metric
+  ticket:
+    question: Bên Sales gửi giúp tôi doanh thu đối soát theo từng chiến dịch cho tháng
+      mười một năm 2026 để đưa vào bảng bàn giao.
+  expectation: HO02
+  expected_status: awaiting_plan_approval
+  expected_intent: query_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: easy
+  coverage_tags:
+  - spelled_period
+  label_reason: Nguồn Sales, kỳ tháng viết bằng chữ và kết quả theo chiến dịch.
+- id: HO03
+  split: held_out
+  family: gate1_query_metric
+  category: query_metric
+  ticket:
+    question: Trong buổi duyệt ngân sách tháng 9/2026 tôi chỉ cần một giá trị ROAS
+      thực tế (sau đối soát), không cần chia nhỏ. Tổng hợp giúp tôi.
+  expectation: HO03
+  expected_status: awaiting_plan_approval
+  expected_intent: query_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: easy
+  coverage_tags:
+  - metric_alias
+  - cross_domain
+  label_reason: ROAS sau đối soát dùng Sales/Marketing, scope tổng.
+- id: HO04
+  split: held_out
+  family: gate1_query_metric
+  category: query_metric
+  ticket:
+    question: Tôi đang rà sổ kênh Mail. Với tuần 36 năm 2026, lấy doanh thu do nền
+      tảng quy gán cho từng campaign, chỉ kênh Mail.
+    grain: week
+  expectation: HO04
+  expected_status: awaiting_plan_approval
+  expected_intent: query_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - iso_week
+  - channel_alias
+  label_reason: Tuần ISO giao tháng, Mail là email và số lấy từ Marketing.
+- id: HO05
+  split: held_out
+  family: gate1_query_metric
+  category: query_metric
+  ticket:
+    question: Cho tôi một số tổng duy nhất về doanh thu tháng 9/2026 để điền vào ô
+      kết quả của chiến dịch chung.
+  expectation: HO05
+  expected_status: needs_clarification
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - ambiguous_metric
+  label_reason: Doanh thu không chỉ rõ báo cáo nền tảng hay Sales đối soát.
+- id: HO06
+  split: held_out
+  family: gate1_compare_period
+  category: compare_period
+  ticket:
+    question: Lấy tuần 38 năm 2026 làm mốc, tuần 42 năm 2026 là kỳ đánh giá. So sánh
+      doanh thu đối soát theo chiến dịch giữa hai kỳ.
+    grain: week
+  expectation: HO06
+  expected_status: awaiting_plan_approval
+  expected_intent: compare_period
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - iso_week
+  - base_first
+  label_reason: Tuần 38 là base; tuần 42 là target và chỉ cần Sales.
+- id: HO07
+  split: held_out
+  family: gate1_compare_period
+  category: compare_period
+  ticket:
+    question: Khi đối chiếu sổ tháng 11/2026 với tháng 8/2026, phần doanh thu nền
+      tảng gán cho quảng cáo thay đổi bao nhiêu? Chỉ lấy kênh Email và Google.
+  expectation: HO07
+  expected_status: awaiting_plan_approval
+  expected_intent: compare_period
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - channel_inclusion
+  label_reason: Tháng 11 là target, tháng 8 là base, cộng phạm vi Email và Google.
+- id: HO08
+  split: held_out
+  family: gate1_compare_period
+  category: compare_period
+  ticket:
+    question: Dùng tháng 9/2026 làm kỳ gốc rồi cho tôi biết ROAS đối soát của tháng
+      8/2026 chênh thế nào, loại riêng kênh TikTok khỏi cả hai kỳ.
+  expectation: HO08
+  expected_status: awaiting_plan_approval
+  expected_intent: compare_period
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - reverse_chronology
+  - channel_exclusion
+  label_reason: Giữ đúng vai trò kỳ dù target sớm hơn base, loại TikTok ở Marketing.
+- id: HO09
+  split: held_out
+  family: gate1_compare_period
+  category: compare_period
+  ticket:
+    question: Trong tuần 46 năm 2026, chi phí quảng cáo của các chiến dịch thay đổi
+      ra sao nếu đặt cạnh tuần 45 năm 2026? Chỉ tính Facebook.
+    grain: week
+  expectation: HO09
+  expected_status: awaiting_plan_approval
+  expected_intent: compare_period
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - iso_week
+  - channel_inclusion
+  label_reason: Hai tuần ISO riêng biệt, Marketing lọc Facebook.
+- id: HO10
+  split: held_out
+  family: gate1_compare_period
+  category: compare_period
+  ticket:
+    question: Bảng chốt chi phí quảng cáo tháng 10/2026 cần cột chênh lệch so với
+      tháng 10 của năm gốc. Tôi chưa chốt năm gốc.
+  expectation: HO10
+  expected_status: needs_clarification
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - missing_base_year
+  label_reason: Thiếu năm của kỳ base, không được tự suy diễn.
+- id: HO11
+  split: held_out
+  family: gate1_rank_metric
+  category: rank_metric
+  ticket:
+    question: Tôi chỉ có chỗ cho hai dòng trong bảng rà soát. Tháng 11/2026, lấy 2
+      chiến dịch có doanh thu quy gán quảng cáo thấp nhất, chỉ tính kênh Google.
+  expectation: HO11
+  expected_status: awaiting_plan_approval
+  expected_intent: rank_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - bottom_k
+  - channel_inclusion
+  label_reason: Hai chiến dịch ở đầu thứ tự tăng dần theo doanh thu Marketing.
+- id: HO12
+  split: held_out
+  family: gate1_rank_metric
+  category: rank_metric
+  ticket:
+    question: Đầu cuộc họp Sales tuần 41 năm 2026, đưa lên trước 7 chiến dịch có doanh
+      thu đối soát cao nhất, để tôi phân công người kiểm tra.
+    grain: week
+  expectation: HO12
+  expected_status: awaiting_plan_approval
+  expected_intent: rank_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - top_k
+  - iso_week
+  label_reason: Top 7 theo Sales, cửa sổ tuần ISO 41.
+- id: HO13
+  split: held_out
+  family: gate1_rank_metric
+  category: rank_metric
+  ticket:
+    question: Danh sách bàn giao tháng 8/2026 dành 4 vị trí cho 4 campaign có ROAS
+      đối soát cao nhất. Bỏ Email khỏi phạm vi xếp hạng.
+  expectation: HO13
+  expected_status: awaiting_plan_approval
+  expected_intent: rank_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - top_k
+  - channel_exclusion
+  label_reason: Xếp top 4 ROAS lấy từ hai domain, bỏ Email ở Marketing.
+- id: HO14
+  split: held_out
+  family: gate1_rank_metric
+  category: rank_metric
+  ticket:
+    question: 'Cần bảng ưu tiên kiểm toán cho tháng 9/2026: xếp hạng 6 chiến dịch
+      theo chi phí quảng cáo tăng dần, chỉ tính TikTok và Facebook.'
+  expectation: HO14
+  expected_status: awaiting_plan_approval
+  expected_intent: rank_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - bottom_k
+  - channel_inclusion
+  label_reason: Lấy 6 dòng tăng dần theo chi phí trong hai kênh.
+- id: HO15
+  split: held_out
+  family: gate1_rank_metric
+  category: rank_metric
+  ticket:
+    question: Tôi muốn mở đầu buổi họp bằng những campaign có ROAS nền tảng cao nhất
+      tháng 8/2026. Số dòng sẽ do trưởng nhóm quyết định sau.
+  expectation: HO15
+  expected_status: needs_clarification
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - missing_k
+  label_reason: Ranking yêu cầu giới hạn cụ thể từ 1 đến 100.
+- id: HO16
+  split: held_out
+  family: gate1_filter_metric
+  category: filter_metric
+  ticket:
+    question: Phiếu rà soát tuần 43 năm 2026 chỉ nhận campaign có chi phí quảng cáo
+      ít nhất 32 triệu đồng. Tìm các dòng đạt điều kiện, không tính Google.
+    grain: week
+  expectation: HO16
+  expected_status: awaiting_plan_approval
+  expected_intent: filter_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - inclusive_threshold
+  - iso_week
+  label_reason: Ít nhất bao gồm đúng 32 triệu VND; loại Google.
+- id: HO17
+  split: held_out
+  family: gate1_filter_metric
+  category: filter_metric
+  ticket:
+    question: Với kênh Facebook trong tháng 8/2026, tôi cần danh sách chiến dịch có
+      ROAS báo cáo dưới 2,8 lần để rà lại cách nền tảng ghi nhận.
+  expectation: HO17
+  expected_status: awaiting_plan_approval
+  expected_intent: filter_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - ratio_threshold
+  label_reason: Ngưỡng tỷ số nhỏ hơn 2,8, không bao gồm bằng.
+- id: HO18
+  split: held_out
+  family: gate1_filter_metric
+  category: filter_metric
+  ticket:
+    question: Từ sổ Sales tháng 9/2026, lấy những chiến dịch có doanh thu đối soát
+      vượt 83 triệu đồng để đánh dấu các hồ sơ cần kiểm mẫu.
+  expectation: HO18
+  expected_status: awaiting_plan_approval
+  expected_intent: filter_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - strict_threshold
+  label_reason: Vượt là lớn hơn nghiêm ngặt; dùng doanh thu đối soát của Sales.
+- id: HO19
+  split: held_out
+  family: gate1_filter_metric
+  category: filter_metric
+  ticket:
+    question: Bên đối soát đang lấy 1,75 làm trần. Cho tôi các campaign tháng 11/2026
+      có ROAS đối soát không quá 1,75 lần, chỉ tính kênh Email.
+  expectation: HO19
+  expected_status: awaiting_plan_approval
+  expected_intent: filter_metric
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: medium
+  coverage_tags:
+  - inclusive_threshold
+  - cross_domain
+  label_reason: Không quá gồm giá trị bằng, lọc Email trên Marketing.
+- id: HO20
+  split: held_out
+  family: gate1_filter_metric
+  category: filter_metric
+  ticket:
+    question: Tháng 8/2026, lọc từng khách hàng theo tỷ lệ hủy đơn vượt 15% để Sales
+      kiểm lại hồ sơ.
+  expectation: HO20
+  expected_status: unsupported
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - unknown_metric
+  - customer_dimension
+  label_reason: Không có tỷ lệ hủy đơn hay chiều khách hàng trong capability.
+- id: HO21
+  split: held_out
+  family: gate1_trend_analysis
+  category: trend_analysis
+  ticket:
+    question: Kế toán muốn đặt ba điểm chi phí quảng cáo trên cùng một đường theo
+      tháng. Lấy lần lượt tháng 8, 9 và 10 năm 2026, chỉ tính kênh Email.
+  expectation: HO21
+  expected_status: awaiting_plan_approval
+  expected_intent: trend_analysis
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - month_series
+  label_reason: Ba tháng đầy đủ, tăng dần, cùng phạm vi Email.
+- id: HO22
+  split: held_out
+  family: gate1_trend_analysis
+  category: trend_analysis
+  ticket:
+    question: Tôi cần theo dõi doanh thu đối soát từng tuần từ tuần 37 đến tuần 41
+      năm 2026, mỗi tuần một giá trị để đối chiếu với lịch xử lý hoàn tiền.
+    grain: week
+  expectation: HO22
+  expected_status: awaiting_plan_approval
+  expected_intent: trend_analysis
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - week_series
+  - sales
+  label_reason: Năm tuần ISO liền nhau, tuần 41 được bao gồm.
+- id: HO23
+  split: held_out
+  family: gate1_trend_analysis
+  category: trend_analysis
+  ticket:
+    question: Để kiểm tra chất lượng đo lường, đưa tôi chuỗi ROAS đối soát từng tháng
+      từ tháng 9/2026 đến hết tháng 11/2026, ngoại trừ Facebook.
+  expectation: HO23
+  expected_status: awaiting_plan_approval
+  expected_intent: trend_analysis
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - month_series
+  - channel_exclusion
+  label_reason: Từng tháng 9–11 theo thứ tự, bỏ Facebook ở phía Marketing.
+- id: HO24
+  split: held_out
+  family: gate1_trend_analysis
+  category: trend_analysis
+  ticket:
+    question: Nhóm TikTok cần bốn mốc liên tiếp, từ tuần 44 đến tuần 47 năm 2026.
+      Cho tôi diễn biến doanh thu nền tảng quy gán theo từng tuần, chỉ tính TikTok.
+    grain: week
+  expectation: HO24
+  expected_status: awaiting_plan_approval
+  expected_intent: trend_analysis
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - week_series
+  - channel_inclusion
+  label_reason: Bốn tuần ISO 44–47, tính riêng mỗi tuần trên TikTok.
+- id: HO25
+  split: held_out
+  family: gate1_trend_analysis
+  category: trend_analysis
+  ticket:
+    question: Vẽ diễn biến ROAS báo cáo từng tháng trong quý III năm 2026 để xem cả
+      quý từ đầu đến cuối.
+  expectation: HO25
+  expected_status: needs_clarification
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - quarter
+  - coverage
+  label_reason: Quý III bắt đầu tháng 7, trước coverage tháng 8/2026.
+- id: HO26
+  split: held_out
+  family: gate1_UC03
+  category: UC03
+  ticket:
+    question: Đội kiểm toán cần danh sách kiểm tuần 40 năm 2026 trên Email. Chỉ lấy
+      Email và đánh cờ campaign có ROAS báo cáo cao nhưng ROAS đối soát dưới 55% ROAS
+      báo cáo.
+    grain: week
+  expectation: HO26
+  expected_status: awaiting_plan_approval
+  expected_intent: UC03
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - iso_week
+  - low_ratio
+  label_reason: Đánh cờ UC03 theo ngưỡng 55% trong tuần giao tháng.
+- id: HO27
+  split: held_out
+  family: gate1_UC03
+  category: UC03
+  ticket:
+    question: Tháng 9/2026, khi ghép số Marketing với đơn bên Sales, chiến dịch nào
+      có ROAS báo cáo cao mà ROAS đối soát thấp? Không tính Facebook và Email trong
+      lượt kiểm này.
+  expectation: HO27
+  expected_status: awaiting_plan_approval
+  expected_intent: UC03
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - multi_exclusion
+  - default_low_ratio
+  label_reason: Đối soát hai nguồn, mặc định 70%, loại hai kênh trên Marketing.
+- id: HO28
+  split: held_out
+  family: gate1_UC03
+  category: UC03
+  ticket:
+    question: Tôi cần khoanh vùng chênh lệch ROAS giữa nền tảng và Sales cho tháng
+      11/2026. Trong các campaign có ROAS báo cáo cao, đánh dấu những campaign có
+      ROAS đối soát dưới 82% ROAS báo cáo.
+  expectation: HO28
+  expected_status: awaiting_plan_approval
+  expected_intent: UC03
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - low_ratio
+  - all_channels
+  label_reason: Dùng định nghĩa cao theo trung vị và ngưỡng tương đối 82%.
+- id: HO29
+  split: held_out
+  family: gate1_UC03
+  category: UC03
+  ticket:
+    question: Trước buổi họp tuần 34 năm 2026, tìm những campaign có ROAS nền tảng
+      cao nhưng ROAS sau đối soát thấp; chỉ tính kênh Meta và Google Ads.
+    grain: week
+  expectation: HO29
+  expected_status: awaiting_plan_approval
+  expected_intent: UC03
+  expected_fields:
+  - status
+  - domains
+  - metrics
+  - operations
+  - params
+  - queries
+  difficulty: hard
+  coverage_tags:
+  - iso_week
+  - channel_alias
+  - multi_inclusion
+  label_reason: Meta và Google Ads là hai kênh catalog; ngưỡng cờ mặc định 70%.
+- id: HO30
+  split: held_out
+  family: gate1_UC03
+  category: UC03
+  ticket:
+    question: Tháng 10/2026, đối soát ROAS báo cáo cao với ROAS đối soát thấp cho
+      các chiến dịch chỉ riêng kênh Threads để chuyển bảng cho người phụ trách kênh.
+  expectation: HO30
+  expected_status: unsupported
+  expected_intent: null
+  expected_fields: []
+  difficulty: hard
+  coverage_tags:
+  - unavailable_channel
+  label_reason: Threads nằm ngoài danh sách kênh hiện có và không được ánh xạ sang
+    Facebook.
