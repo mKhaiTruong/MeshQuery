@@ -236,15 +236,4 @@
 
 ---
 
-## 2026-12-12
-
-| Member | Task | Status | Output | Commits |
-|--------|------|--------|--------|------|
-| A Khuê | Redeploy `f75d00f` (#135–#158) lên Railway, bật `BUSINESS_INSIGHTS_ENABLED` | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
-| A Khuê | Redeploy web `e4dd809` (#160 landing) lên Railway | ✅ Done | [Live URL](https://web-production-242c229d.up.railway.app) | — |
-
-**Tổng kết ngày:** Live trên Railway đã có `develop` tới #160, bật Business Insights ở Gate 2.
-
----
-
 <!-- Format: copy block trên cho mỗi ngày làm việc -->
