@@ -281,4 +281,8 @@ P-168/
 - **Phần tiếp theo theo roadmap MVP2:** nối kiểm tra AST PostgreSQL và `EXPLAIN` với ngưỡng vào đường chạy API, hoàn thiện luồng clarification. API hiện dùng `DevQueryValidator` với guard SELECT-only và estimate bằng 0; validator PostgreSQL thực nằm trong công cụ eval riêng. Revise ở cả hai Gate đã chạy được (PR #29, #32).
 - **Giới hạn khi demo:** trạng thái lưu RAM nếu không đặt `TICKET_DB_URL` (bản live đã đặt), phân quyền dùng danh tính demo, và dữ liệu seed có phạm vi thời gian hẹp. Dùng một tiến trình backend và câu hỏi UC03 tháng 10/2026 để tái lập demo đã kiểm chứng. Các mốc trong tài liệu kiến trúc là kế hoạch, còn trạng thái xác minh ở đây dựa trên checkout và evidence của dự án.
 
+## Ghi công
+
+Trang giới thiệu (`/`, `web/app/(marketing)` và `web/components/landing`) port từ template **Astrolus by Tailus UI** (giấy phép MIT) sang React + Tailwind. Không dùng ảnh, logo hay icon của template; ảnh ở `web/public/landing` là ảnh chụp UI thật của MeshQuery AI ở mock mode.
+
 [Kiến trúc và roadmap](docs/architecture_diagram.md) · [Đặc tả UC03](docs/uc03_specification.md) · [Runbook demo](docs/runbook-mvp1.md) · [Giấy phép MIT](LICENSE)
