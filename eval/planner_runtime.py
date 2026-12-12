@@ -118,7 +118,7 @@ RAW_TRACE_KEYS = frozenset({"planner_run", "builder_result", "errors", "proposal
 
 async def run_runtime_case(
     payload: dict, *, llm=None, knowledge_scope=None, knowledge_retriever=None, validator=None, max_rows_scanned=None,
-    read_gate1_plan=False,
+    read_gate1_plan=False, continue_ticket=None, connector=None, insight_llm=None, enable_insights=False,
 ):
     """Use runtime dependencies, with serial evaluator-only hooks for stage observations."""
     trace = {
@@ -217,7 +217,19 @@ async def run_runtime_case(
     overrides = {routes.get_ticket_repository: lambda: store}
     if llm is not None:
         overrides[routes.get_planner_llm] = lambda: llm
+    if connector is not None:
+        overrides[routes.get_connector] = lambda: connector
+    if enable_insights or (continue_ticket is not None and llm is not None):
+        settings_update = {"business_insights_enabled": True} if enable_insights else {}
+        if llm is not None:
+            settings_update["dashboard_llm"] = False
+        overrides[get_settings] = lambda: get_settings().model_copy(update=settings_update)
     with ExitStack() as stack:
+        if insight_llm is not None:
+            service = routes.BusinessInsightService
+            stack.enter_context(patch.object(
+                routes, "BusinessInsightService", lambda *, timeout, stub: service(timeout=timeout, llm=insight_llm),
+            ))
         stack.enter_context(patch.dict(app.dependency_overrides, overrides))
         stack.enter_context(patch.object(ticket_service, "analyze_ticket", observe_analysis))
         stack.enter_context(patch.object(ticket_service, "build_query_plan", observe_build))
@@ -225,18 +237,22 @@ async def run_runtime_case(
         stack.enter_context(patch.object(planner, "get_llm", observe_provider))
         stack.enter_context(tracing_context(enabled=False))
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://evaluator") as client:
+            started = perf_counter()
             response = await client.post(
                 "/api/v1/tickets", json=payload, headers={"x-role": "manager", "x-user": MANAGER_ID},
             )
+            trace["http_status"] = response.status_code
+            trace["response"] = response.json()
             if read_gate1_plan and response.is_success:
-                ticket_id = response.json()["ticket"]["ticket_id"]
+                ticket_id = trace["response"]["ticket"]["ticket_id"]
                 plan_response = await client.get(
                     f"/api/v1/tickets/{ticket_id}/plan", headers={"x-role": "analyst", "x-user": "ana_all"},
                 )
                 trace["plan_http_status"] = plan_response.status_code
                 trace["plan_response"] = plan_response.json()
-    trace["http_status"] = response.status_code
-    trace["response"] = response.json()
+            if continue_ticket is not None:
+                trace["create_ms"] = (perf_counter() - started) * 1000
+                await continue_ticket(client, trace)
     return trace
 
 
