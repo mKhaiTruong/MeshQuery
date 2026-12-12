@@ -33,6 +33,14 @@ from eval.backend_e2e_fixture import (
 )
 from eval.backend_e2e_insights import OPERATIONS, expects_insights, independent_facts, mock_insight_model, score_insight
 from eval.backend_e2e_postgres import postgres_fixture
+from eval.cost_latency import (
+    attach_cost_report,
+    cost_markdown,
+    load_pricing,
+    measure_case,
+    measure_suite,
+    repository_snapshot,
+)
 from eval.planner_runtime import MANAGER_ID, override_rag_flags, run_runtime_case, runtime_snapshot
 from eval.run_ticket_semantics import latency, load_cases, plan_snapshot, rate
 from src.agents.planner import PlannerError
@@ -131,6 +139,10 @@ def mock_planner(case):
     messages = [analysis]
     if case["intent"] == "query_metric":
         messages.append({"verdict": "match", "metric": analysis["metrics"][0], "quote": case["ticket"]["question"]})
+    if case.get("report_regeneration"):
+        messages.append({"status": "ready", "presentation": {
+            "detail": "explain", "language": "technical", "layout": "bullets",
+        }})
     pending = iter(messages)
     return RunnableLambda(lambda _: AIMessage(content=json.dumps(next(pending))))
 
@@ -257,6 +269,13 @@ def summary_claims(summary, case):
         values = [[row["reported_roas_median"], row["low_ratio"]] for row in facts["thresholds"].values()]
         total += max(len(values), len(threshold_lines))
         hits += sum(compare(want, numeric_text(line, "ratio")) for want, line in zip(values, threshold_lines))
+        for line in lines:
+            count = re.fullmatch(r"Bằng chứng dùng (\d+) chiến dịch có chi tiêu để xác định trung vị\.", line)
+            if count:
+                total += 1
+                hits += len(facts["thresholds"]) == 1 and int(count[1]) == next(
+                    iter(facts["thresholds"].values())
+                )["campaigns_with_spend"]
     for line in lines[1:]:
         if ":" not in line:
             continue
@@ -443,6 +462,19 @@ async def continue_case(client, trace, result, case, connector):
                 return
         else:
             event.update(verdict="SKIPPED", reason="No reconciliation required")
+    if case.get("report_regeneration"):
+        with stage(result, "report_regeneration", {"revision": draft.revision + 1, "same_evidence": True}) as event:
+            decision = ReportDecision(action="revise", revision=plan.revision, report_revision=draft.revision,
+                                      feedback="Giải thích số chiến dịch dùng để tính trung vị, giữ nguyên dữ liệu.")
+            response = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+            if response.status_code != 200:
+                return api_failure(event, response)
+            revised = TicketView.model_validate(response.json()).draft_report
+            if not finish(event, bool(revised and revised.revision == draft.revision + 1
+                                      and revised.evidence == draft.evidence
+                                      and revised.summary_text and revised.summary_text != draft.summary_text), response.json()):
+                return
+            draft = revised
     with stage(result, "insight", {"operations": sorted(OPERATIONS[case["intent"]]),
                                   "fixture_operands": len(case["insight_facts"]),
                                   "review": "verified" if expects_insights(case) else "no_comparative_claim"}) as event:
@@ -496,6 +528,7 @@ async def continue_case(client, trace, result, case, connector):
                and final.approved_by == ANALYST["x-user"], response.json())
 
 
+@measure_case
 async def run_case(case, mode, timeout, iteration, *, connector_factory=FixtureConnector):
     result = {"id": case["id"], "source": case["source"], "iteration": iteration, "question": case["ticket"]["question"],
               "intent": case["intent"], "coverage_tags": case["coverage_tags"], "rationale": case["rationale"],
@@ -512,6 +545,7 @@ async def run_case(case, mode, timeout, iteration, *, connector_factory=FixtureC
             async def proceed(client, trace):
                 result["knowledge_retrieval"] = trace["retrieval"]
                 result["planner_calls"] = len(trace["calls"])
+                result["retry_count"] = sum(max(0, call.get("attempts", 0) - 1) for call in trace["calls"])
                 await continue_case(client, trace, result, case, connector)
 
             async with asyncio.timeout(timeout):
@@ -633,6 +667,7 @@ def summarize(rows, prices=None):
     }
 
 
+@measure_suite
 async def run_suite(cases, mode, repeat, timeout, *, connector_factory=FixtureConnector, prices=None):
     flags = {"PLANNER_RAG_EXAMPLES": "0"} if mode == "mock" else {}
     with override_rag_flags(flags):
@@ -668,11 +703,14 @@ def main(argv=None):
     parser.add_argument("--case-id")
     parser.add_argument("--insight-lifecycle", choices=("edit-remove", "regenerate"),
                         help="Run one separate deterministic Insight lifecycle scenario (E2E01 fixture)")
+    parser.add_argument("--report-regeneration", action="store_true",
+                        help="Run E2E01 separately with a Gate 2 presentation revision")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sql-engine", choices=("postgres", "sqlite"), default="postgres")
     parser.add_argument("--prices", type=Path, help="JSON model -> {input, output} USD per million tokens")
+    parser.add_argument("--pricing-config", type=Path, help="Sourced USD rates for per-attempt cost telemetry")
     args = parser.parse_args(argv)
     if args.repeat < 1 or not 0 < args.timeout < float("inf"):
         parser.error("repeat and timeout must be positive and finite")
@@ -683,26 +721,37 @@ def main(argv=None):
         parser.error("live requires PLANNER_LLM=openai and OPENAI_API_KEY")
     if args.insight_lifecycle and (args.mode != "mock" or args.case_id not in (None, "E2E01")):
         parser.error("Insight lifecycle scenarios run separately using E2E01 in mock mode")
+    if args.report_regeneration and (args.insight_lifecycle or args.case_id not in (None, "E2E01")):
+        parser.error("Report regeneration runs separately using E2E01")
     cases, hashes = load_dataset()
     cases = [case for case in cases if args.case_id is None or case["id"] == args.case_id]
     if args.insight_lifecycle:
         cases = [{**case, "insight_lifecycle": args.insight_lifecycle} for case in cases if case["id"] == "E2E01"]
+    if args.report_regeneration:
+        cases = [{**case, "report_regeneration": True} for case in cases if case["id"] == "E2E01"]
     if not cases:
         parser.error("unknown case ID")
     prices = json.loads(args.prices.read_text(encoding="utf-8")) if args.prices else None
+    try:
+        pricing = load_pricing(args.pricing_config)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        parser.error(f"Invalid pricing configuration: {exc}")
+    repository = repository_snapshot()
     fixture = postgres_fixture() if args.sql_engine == "postgres" else nullcontext(FixtureConnector)
     with fixture as connector_factory:
         report = asyncio.run(run_suite(cases, args.mode, args.repeat, args.timeout,
                                        connector_factory=connector_factory, prices=prices))
     report["sql_engine"] = args.sql_engine
     report["insight_lifecycle"] = args.insight_lifecycle
+    report["report_regeneration"] = args.report_regeneration
     report["insight_oracle_sha256"] = digest(HERE / "backend_e2e_insights.py")
     report["sha256"] = hashes
+    attach_cost_report(report, pricing, repository)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(report, out, ensure_ascii=False, indent=2, default=str)
     with args.output.with_suffix(".md").open("x", encoding="utf-8") as out:
-        out.write(markdown(report))
+        out.write(markdown(report) + cost_markdown(report))
     print(json.dumps(report["summary"]["outcomes"]))
     return 2 if report["summary"]["outcomes"].get("ERROR") else int(bool(report["summary"]["outcomes"].get("FAIL")))
 
