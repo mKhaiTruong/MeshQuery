@@ -61,7 +61,7 @@ async def test_real_routes_approvals_grounding_and_final_view(cases, monkeypatch
         if path.endswith("/plan/decision"):
             wrong = httpx.Request("POST", request.url, headers=runner.MANAGER, content=body)
             assert (await original(transport, wrong)).status_code == 403
-        if path.endswith("/report/decision"):
+        if path.endswith("/report/decision") and json.loads(body)["action"] == "approve":
             bad = {**json.loads(body), "edited_summary": "Doanh thu tăng chắc chắn 999999999 VND."}
             wrong = httpx.Request("POST", request.url, headers=runner.ANALYST, json=bad)
             assert (await original(transport, wrong)).status_code == 422
@@ -73,9 +73,30 @@ async def test_real_routes_approvals_grounding_and_final_view(cases, monkeypatch
     row = report["cases"][0]
     assert row["verdict"] == "PASS"
     assert row["stages"]["reconciliation"]["verdict"] == "PASS"
-    assert row["stages"]["insight"]["verdict"] == "SKIPPED"
-    assert [item[2] for item in calls] == ["mgr_01", "ana_all", "ana_all", "ana_all", "mgr_01"]
+    assert row["stages"]["insight"]["verdict"] == "PASS"
+    assert [item[2] for item in calls] == ["mgr_01", *["ana_all"] * (len(calls) - 2), "mgr_01"]
+    assert any(path.endswith("/report/insights/evidence") for _, path, _ in calls)
     assert calls[-1][1] == calls[1][1].removesuffix("/plan")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", ["edit-remove", "regenerate"])
+async def test_insight_lifecycle_through_ticket_api(cases, scenario):
+    case = {**cases[0], "insight_lifecycle": scenario}
+    report = await runner.run_suite([case], "mock", 1, 15)
+    row = report["cases"][0]
+    assert row["verdict"] == "PASS", row["stages"]["insight"]
+    insight = row["stages"]["insight"]["actual"]
+    assert [event["http"] for event in insight["reviews"]][2:4] == [409, 422]
+    published = row["stages"]["final"]["actual"]["published_report"]["business_insights"]
+    assert len(published) == (1 if scenario == "edit-remove" else 2)
+    assert all(" | " in item["text"] for item in published)
+    if scenario == "regenerate":
+        assert {item["insight_id"] for item in published}.isdisjoint(
+            item["insight_id"] for item in insight["generated"]["insights"]
+        )
+    else:
+        assert published[0]["insight_id"] == insight["generated"]["insights"][0]["insight_id"]
 
 
 @pytest.mark.asyncio

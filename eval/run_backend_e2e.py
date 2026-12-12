@@ -31,6 +31,7 @@ from eval.backend_e2e_fixture import (
     total_metric,
     values_by_period,
 )
+from eval.backend_e2e_insights import OPERATIONS, expects_insights, independent_facts, mock_insight_model, score_insight
 from eval.backend_e2e_postgres import postgres_fixture
 from eval.planner_runtime import MANAGER_ID, override_rag_flags, run_runtime_case, runtime_snapshot
 from eval.run_ticket_semantics import latency, load_cases, plan_snapshot, rate
@@ -106,7 +107,7 @@ def load_dataset():
             grain = plan["params"]["grain"]
             analysis, plan = (shift_period(label, step, grain) for label in (analysis, plan))
         raw = source_truth(plan["queries"])
-        cases.append({
+        case = {
             "id": item["id"], "source": item["source"], "ticket": TicketCreate.model_validate(ticket).model_dump(mode="json"),
             "intent": analysis["intent"], "analysis": analysis, "plan": plan, "data": raw, "facts": report_truth(plan, raw),
             "domain": plan["domains"],
@@ -115,7 +116,9 @@ def load_dataset():
             "final_status": "published",
             "coverage_tags": [analysis["intent"], plan["params"]["grain"], *plan["domains"]],
             "rationale": source.get("label_reason", "Áp dụng contract nghiệp vụ và fixture tổng hợp độc lập."),
-        })
+        }
+        case["insight_facts"] = independent_facts(case)
+        cases.append(case)
     if len({case["id"] for case in cases}) != 30 or len(cases) != 30 or sorted(Counter(
         case["intent"] for case in cases
     ).values()) != [5] * 6:
@@ -296,6 +299,96 @@ class RAGWarnings(logging.Handler):
             self.events.append(record.getMessage())
 
 
+async def review_insights(client, ticket, plan, draft, case, event):
+    response = await client.get(f"{ticket}/report/insights/evidence", headers=ANALYST)
+    if response.status_code != 200:
+        return api_failure(event, response), draft
+    evidence = response.json()
+    insights = draft.business_insights
+    actual = {"evidence": evidence, "generated": insights.model_dump(mode="json"), "reviews": []}
+    if evidence["evidence_id"] != insights.evidence_id or evidence["report_revision"] != draft.revision:
+        return finish(event, False, actual, "Insight evidence ID or revision mismatch"), draft
+    actual["scores"] = [
+        score_insight(item, evidence["verified_claims"], case["insight_facts"], OPERATIONS[case["intent"]])
+        for item in insights.insights
+    ]
+    if set(actual["scores"]) != {"supported"}:
+        return finish(event, False, actual, "Insight claims missing, unsupported or require human review"), draft
+
+    async def revise(action, *, revision=None, feedback=None):
+        decision = ReportDecision(
+            action="revise", revision=plan.revision, report_revision=revision or draft.revision,
+            insight_review=action, feedback=feedback,
+        )
+        reply = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+        actual["reviews"].append({"action": action, "http": reply.status_code, "response": reply.json()})
+        return reply
+
+    def verify_action(item):
+        return {"action": "verify", "insight_id": item.insight_id, "content_hash": item.content_hash,
+                "evidence_refs": item.claim_refs}
+
+    if scenario := case.get("insight_lifecycle"):
+        if len(insights.insights) < 2:
+            return finish(event, False, actual, "Lifecycle scenario needs two Insight items"), draft
+        original, removed = insights.insights[:2]
+        response = await revise(verify_action(original))
+        if response.status_code != 200:
+            return finish(event, False, actual, "Initial verification failed"), draft
+        prior = draft.revision
+        if scenario == "regenerate":
+            action = {"action": "regenerate"}
+            response = await revise(action, feedback="Trình bày lại cùng bằng chứng, dùng dấu phân cách khác.")
+        else:
+            action = {"action": "edit", "insight_id": original.insight_id,
+                      "text": original.text.replace("; ", " | "), "claim_refs": original.claim_refs}
+            response = await revise(action)
+        if response.status_code != 200:
+            return finish(event, False, actual, "Lifecycle revision failed"), draft
+        draft = TicketView.model_validate(response.json()).draft_report
+        changed = draft.business_insights.insights
+        stale = await revise(verify_action(original), revision=prior)
+        stale_hash = await revise(verify_action(original))
+        if (draft.revision != prior + 1 or stale.status_code != 409 or stale_hash.status_code != 422
+                or not changed or any(item.review_status != "pending" or item.verification is not None for item in changed)
+                or not all(score_insight(item, evidence["verified_claims"], case["insight_facts"],
+                                         OPERATIONS[case["intent"]]) == "supported" for item in changed)
+                or changed[0].content_hash == original.content_hash):
+            return finish(event, False, actual, "Stale approval, revised content or revision mismatch"), draft
+        if scenario == "edit-remove":
+            prior = draft.revision
+            response = await revise({"action": "remove", "insight_id": removed.insight_id})
+            if response.status_code != 200:
+                return finish(event, False, actual, "Remove failed"), draft
+            draft = TicketView.model_validate(response.json()).draft_report
+            remaining = draft.business_insights.insights
+            if (draft.revision != prior + 1 or len(remaining) != 1
+                    or remaining[0].insight_id != original.insight_id or remaining[0].text != action["text"]):
+                return finish(event, False, actual, "Removed item survived or revised text was lost"), draft
+
+    insights = draft.business_insights
+    expected_revision = draft.revision
+    for item in insights.insights:
+        response = await revise(verify_action(item))
+        if response.status_code != 200:
+            return finish(event, False, actual, f"Insight review HTTP {response.status_code}",
+                          error=response.status_code >= 500), draft
+        draft = TicketView.model_validate(response.json()).draft_report
+    verified = draft.business_insights.insights
+    actual["verified"] = [item.model_dump(mode="json") for item in verified]
+    ok = len(verified) == len(insights.insights) and all(
+        current.insight_id == original.insight_id and current.content_hash == original.content_hash
+        and current.review_status == "verified" and current.verification
+        and current.verification.verified_by == ANALYST["x-user"]
+        and current.verification.evidence_id == evidence["evidence_id"]
+        and current.verification.report_revision == draft.revision == expected_revision
+        and current.verification.content_hash == current.content_hash
+        and set(current.verification.evidence_refs) == set(current.claim_refs)
+        for current, original in zip(verified, insights.insights)
+    )
+    return finish(event, ok, actual), draft
+
+
 async def continue_case(client, trace, result, case, connector):
     with stage(result, "create", case["lifecycle"][0]) as event:
         event["latency_ms"] = trace.get("create_ms")
@@ -350,17 +443,24 @@ async def continue_case(client, trace, result, case, connector):
                 return
         else:
             event.update(verdict="SKIPPED", reason="No reconciliation required")
+    with stage(result, "insight", {"operations": sorted(OPERATIONS[case["intent"]]),
+                                  "fixture_operands": len(case["insight_facts"]),
+                                  "review": "verified" if expects_insights(case) else "no_comparative_claim"}) as event:
+        if draft.business_insights is None:
+            if expects_insights(case):
+                finish(event, False, None, "No Business Insights returned for this case")
+            else:
+                event.update(verdict="SKIPPED", reason="Single observed campaign has no supported comparative candidate")
+        else:
+            _, draft = await review_insights(client, ticket, plan, draft, case, event)
     with stage(result, "report", {"facts": case["facts"], "summary": "present"}) as event:
         result["claims"] = summary_claims(draft.summary_text, case)
         complete = compare(case["facts"], facts) and result["claims"]["complete"]
         result["report_complete"] = complete
-        if not finish(event, complete, {"facts": facts, "summary": draft.summary_text},
-                      "Missing or incomplete report facts or summary" if not complete else None):
-            return
-    result["stages"]["insight"] = {
-        "expected": "Business Insights when exposed by the ticket API", "actual": None, "verdict": "SKIPPED",
-        "reason": "BusinessInsightService is not wired to ticket routes",
-    }
+        finish(event, complete, {"facts": facts, "summary": draft.summary_text},
+               "Missing or incomplete report facts or summary" if not complete else None)
+    if not complete or result["stages"]["insight"]["verdict"] in {"FAIL", "ERROR"}:
+        return
     with stage(result, "grounding", {"production_grain": "pass", "independent": case["grounding"]}) as event:
         checks = evidence["checks"]
         claim_check = result["claims"]["hits"] == result["claims"]["total"]
@@ -386,8 +486,13 @@ async def continue_case(client, trace, result, case, connector):
         final = published.published_report
         final_facts = report_facts(final.model_dump(mode="json"), case["facts"]) if final else None
         domains = sorted({ref.domain for ref in final.sources}) if final else []
+        fields = {"insight_id", "text", "claim_refs", "next_analysis", "operands"}
+        verified = draft.business_insights.insights if draft.business_insights else ()
+        expected_insights = [item.model_dump(include=fields) for item in verified]
+        actual_insights = [item.model_dump(include=fields) for item in (final.business_insights or ())] if final else []
         finish(event, published.ticket.status == case["final_status"] and compare(case["facts"], final_facts)
                and domains == sorted(case["domain"]) and final.summary_text == draft.summary_text
+               and expected_insights == actual_insights
                and final.approved_by == ANALYST["x-user"], response.json())
 
 
@@ -413,6 +518,7 @@ async def run_case(case, mode, timeout, iteration, *, connector_factory=FixtureC
                 await run_runtime_case(
                     case["ticket"], llm=mock_planner(case) if mode == "mock" else None,
                     connector=connector, continue_ticket=proceed,
+                    enable_insights=True, insight_llm=mock_insight_model(case) if mode == "mock" else None,
                 )
         except Exception as exc:
             checkpoint = next(reversed(result["stages"]), "create")
@@ -433,7 +539,7 @@ async def run_case(case, mode, timeout, iteration, *, connector_factory=FixtureC
         "sql": {"queries": len(case["plan"]["queries"]), "status": "ok"}, "data": case["data"],
         "reconciliation": {key: case["facts"][key] for key in ("rows", "thresholds", "comparisons")},
         "report": {"facts": case["facts"], "summary": "present"}, "grounding": case["grounding"],
-        "insight": "Business Insights when exposed by the ticket API", "gate2": case["final_status"],
+        "insight": "Independently supported Insights with Analyst verification", "gate2": case["final_status"],
         "final": {"status": case["final_status"], "facts": case["facts"], "domains": case["domain"]},
     }
     for key in STAGES:
@@ -458,6 +564,8 @@ def summarize(rows, prices=None):
         }
     planned = [row["planning"] for row in rows if "planning" in row]
     claims = [row["claims"] for row in rows if row.get("claims", {}).get("total")]
+    insight_scores = Counter(score for row in rows
+                             for score in (row["stages"]["insight"]["actual"] or {}).get("scores", []))
     numbers = Counter()
     for row in rows:
         numbers.update(row.get("data_counts", {}))
@@ -473,12 +581,14 @@ def summarize(rows, prices=None):
 
     def signature(row):
         stages = row["stages"]
+        insight = (stages["insight"]["actual"] or {}).get("verified", [])
         return json.dumps({
             "verdicts": [stages[name]["verdict"] for name in STAGES],
             "ticket_status": (stages["create"]["actual"] or {}).get("ticket", {}).get("status"),
             "plan": stages["plan"]["actual"], "data": stages["data"]["actual"],
             "reconciliation": stages["reconciliation"]["actual"], "report": stages["report"]["actual"],
             "grounding": stages["grounding"]["actual"],
+            "insights": [(item["text"], item["claim_refs"], item["operands"]) for item in insight],
         }, sort_keys=True, default=str)
 
     return {
@@ -493,7 +603,10 @@ def summarize(rows, prices=None):
         "sql_execution_success_rate": outcome("sql"), "data_exact_match": outcome("data"),
         "numeric_accuracy": rate(numbers["number_hits"], numbers["numbers"]),
         "row_accuracy": rate(numbers["row_hits"], numbers["rows"]),
-        "reconciliation_accuracy": outcome("reconciliation"), "insight_accuracy": rate(0, 0),
+        "reconciliation_accuracy": outcome("reconciliation"), "insight_accuracy": outcome("insight"),
+        "insight_item_verdicts": dict(insight_scores),
+        "insight_item_accuracy": rate(insight_scores["supported"],
+                                      sum(insight_scores.values()) - insight_scores["human_review_required"]),
         "claim_accuracy": rate(sum(item["hits"] for item in claims), sum(item["total"] for item in claims)),
         "unsupported_claim_rate": rate(sum(item["total"] - item["hits"] for item in claims), sum(item["total"] for item in claims)),
         "grounding_pass_rate": outcome("grounding"), "report_completeness": outcome("report"), "final_report_accuracy": outcome("final"),
@@ -553,6 +666,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
     parser.add_argument("--case-id")
+    parser.add_argument("--insight-lifecycle", choices=("edit-remove", "regenerate"),
+                        help="Run one separate deterministic Insight lifecycle scenario (E2E01 fixture)")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--output", type=Path, required=True)
@@ -566,8 +681,12 @@ def main(argv=None):
     settings = get_settings()
     if args.mode == "live" and (settings.planner_llm != "openai" or not settings.openai_api_key):
         parser.error("live requires PLANNER_LLM=openai and OPENAI_API_KEY")
+    if args.insight_lifecycle and (args.mode != "mock" or args.case_id not in (None, "E2E01")):
+        parser.error("Insight lifecycle scenarios run separately using E2E01 in mock mode")
     cases, hashes = load_dataset()
     cases = [case for case in cases if args.case_id is None or case["id"] == args.case_id]
+    if args.insight_lifecycle:
+        cases = [{**case, "insight_lifecycle": args.insight_lifecycle} for case in cases if case["id"] == "E2E01"]
     if not cases:
         parser.error("unknown case ID")
     prices = json.loads(args.prices.read_text(encoding="utf-8")) if args.prices else None
@@ -576,6 +695,8 @@ def main(argv=None):
         report = asyncio.run(run_suite(cases, args.mode, args.repeat, args.timeout,
                                        connector_factory=connector_factory, prices=prices))
     report["sql_engine"] = args.sql_engine
+    report["insight_lifecycle"] = args.insight_lifecycle
+    report["insight_oracle_sha256"] = digest(HERE / "backend_e2e_insights.py")
     report["sha256"] = hashes
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
