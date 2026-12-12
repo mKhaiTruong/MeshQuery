@@ -15,7 +15,10 @@ COPY docs/frontend/contract /repo/docs/frontend/contract
 COPY web/ ./
 # NEXT_PUBLIC_* được nhúng lúc build: 0 = gọi API thật qua BFF (/api/v1 → BACKEND_URL), không dùng mock.
 ARG NEXT_PUBLIC_USE_MOCK=0
+# Giọng đọc báo cáo: viettel | piper | browser (Railway truyền biến vào build qua ARG).
+ARG NEXT_PUBLIC_TTS_ENGINE=viettel
 ENV NEXT_PUBLIC_USE_MOCK=$NEXT_PUBLIC_USE_MOCK \
+    NEXT_PUBLIC_TTS_ENGINE=$NEXT_PUBLIC_TTS_ENGINE \
     NEXT_TELEMETRY_DISABLED=1
 # prebuild tự chạy scripts/sync-contract.mjs (copy contract + mock data từ docs/).
 # Không `npm prune --omit=dev`: `next start` cần typescript (devDependency) để đọc next.config.ts.
