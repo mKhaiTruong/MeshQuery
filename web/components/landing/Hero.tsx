@@ -23,8 +23,12 @@ export function Hero() {
         <div className="h-32 bg-gradient-to-r from-cyan-400 to-sky-300 blur-[106px]" />
       </div>
       <Container className="relative pt-36 text-center md:pt-44">
-        <h1 className="mx-auto max-w-[900px] text-5xl leading-[1.05] font-bold tracking-tight text-balance text-fg md:text-6xl xl:text-7xl">
-          Hỏi dữ liệu. Nhận báo cáo <span className="text-indigo-600">đã kiểm chứng.</span>
+        {/* md+: đúng 2 dòng "Hỏi dữ liệu." / "Nhận báo cáo đã kiểm chứng."; mobile tự xuống dòng. */}
+        <h1 className="mx-auto text-5xl leading-[1.05] font-bold tracking-tight text-balance text-fg md:text-5xl lg:text-6xl xl:text-7xl">
+          Hỏi dữ liệu. <br className="hidden md:block" />
+          <span className="md:whitespace-nowrap">
+            Nhận báo cáo <span className="text-indigo-600">đã kiểm chứng.</span>
+          </span>
         </h1>
         <p className="mx-auto mt-8 max-w-[680px] text-lg leading-relaxed text-fg-subtle">
           MeshQuery AI hiểu câu hỏi tiếng Việt, lập kế hoạch truy vấn trên dữ liệu Marketing và Sales, và chỉ gửi báo cáo cho

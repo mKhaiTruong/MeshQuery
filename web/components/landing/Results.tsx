@@ -3,12 +3,12 @@ import { AccuracyChart } from "./AccuracyChart";
 
 /**
  * Số liệu (nguồn: eval/results/planner_ar11_v1.md, eval/results/planner_rag_ablation.md, PR #154, pytest develop):
- * AR11 26/30 · AR12 74/107 → 95/107 · test tự động 2.500+.
+ * AR11 26/30 · PR #123 188 lượt, WRONG sau builder = 0 · AR12 74/107 → 95/107 · test tự động 2.500+.
  */
 const STATS = [
   { value: "86,7%", caption: "30 câu chưa từng thấy (AR11)", accent: true },
   { value: "88,8%", caption: "107 câu khó (AR12), từ 69%", accent: true },
-  { value: "0", caption: "plan sai / 188 lượt", accent: false },
+  { value: "0", caption: "số sai / 188 lượt", accent: false },
   { value: "2.500+", caption: "test tự động", accent: false },
 ] as const;
 
