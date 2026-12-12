@@ -332,7 +332,7 @@ export function PublishedReportBody({
   const [onlyFlagged, setOnlyFlagged] = useState(false);
 
   // Memo: giữ nguyên đối tượng biểu đồ khi chỉ trạng thái đọc đổi (khung biểu đồ không vẽ lại).
-  const { cards, charts } = useMemo(() => buildDashboard(r), [r]);
+  const { cards, charts } = useMemo(() => buildDashboard(r, r.chart_choice?.id), [r]);
   // "Nghe báo cáo": 1 bộ đọc cho cả màn; mỗi câu nối tới biểu đồ nó nói tới → dashboard làm nổi biểu đồ của câu đang đọc.
   // "Nghe báo cáo" chỉ cho Manager: Analyst → tắt hẳn bộ đọc (không gọi /api/tts, không nút, không bấm câu, không phím tắt).
   const listen = audience === "manager";

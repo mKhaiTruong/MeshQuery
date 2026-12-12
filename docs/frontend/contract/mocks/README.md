@@ -38,6 +38,8 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 
 **RBAC không phải kịch bản riêng:** đăng nhập `ana_mkt` rồi mở bất kỳ ticket nào có `sales` trong `plan.domains` → `403`.
 
+Để thử #144, duyệt Gate 1 cho “Xu hướng chi phí quảng cáo 3 tháng gần nhất” (`metric-trend`) để thấy đường tổng đứng đầu, nhãn “AI gợi ý”. Với “Tổng chi phí quảng cáo tháng 10/2026” (`metric-query`), Gate 2 hiện thanh theo campaign và nhãn “Theo rule”. Duyệt Gate 2 để Manager thấy cùng biểu đồ chính.
+
 ## Cấu trúc một kịch bản (chỉ dùng cho mock)
 
 Để file ngắn, kịch bản phụ tham chiếu plan / draft của `uc03-happy` rồi vá (`*_ref` + `*_patch`).

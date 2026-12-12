@@ -11,7 +11,8 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "sync:contract": "node scripts/sync-contract.mjs"
+    "sync:contract": "node scripts/sync-contract.mjs",
+    "test:charts": "npm run sync:contract && tsc --module commonjs --target ES2022 --lib ESNext,DOM --strict --resolveJsonModule --esModuleInterop --skipLibCheck --rootDir .. --outDir .next/chart-tests tests/chart-rules.test.ts tests/engine.smoke.ts && node --test .next/chart-tests/web/tests/chart-rules.test.js .next/chart-tests/web/tests/engine.smoke.js"
   },
   "dependencies": {
     "@diffusionstudio/vits-web": "1.0.3",

@@ -26,7 +26,7 @@ import { quickTake, QuickTakeCard } from "@/components/manager/PublishedReportSc
 import { MetricResult } from "@/components/report/MetricResult";
 import { isDeterministicReport, metricOperation } from "@/lib/metric";
 import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
-import { buildDashboard } from "@/lib/dashboard-rules";
+import { buildDashboard, type Dashboard } from "@/lib/dashboard-rules";
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { DecisionDialog, ForbiddenPanel, GATE_PILL, GateActionBar, GateFrame, GateTicketBar, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { BOX_PILL, GateBox, GateColumns, REPORT_BOX, SCROLL_BODY, TABLE_TEXT, autoBoxes } from "./GateBoxes";
@@ -77,13 +77,16 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
   );
 }
 
-/** Memo: giữ nguyên đối tượng biểu đồ khi chỉ focus đổi (recharts không vẽ lại / chạy lại animation). */
-const useDashboard = (evidence: EvidenceBundle) => useMemo(() => buildDashboard(evidence), [evidence]);
-
 /** Thẻ số + biểu đồ như Manager sẽ thấy, không có lời diễn giải. */
-function DraftDashboard({ evidence, focus, quick }: { evidence: EvidenceBundle; focus?: readonly SentenceLink[]; /** Tab Dashboard: thêm thẻ "Kết luận nhanh". */ quick?: boolean }) {
-  const { cards, charts } = useDashboard(evidence);
-  const take = quick ? quickTake(evidence.rows) : undefined;
+function DraftDashboard({ dashboard, rows, aiSuggested, focus, quick }: {
+  dashboard: Dashboard;
+  rows: EvidenceBundle["rows"];
+  aiSuggested: boolean;
+  focus?: readonly SentenceLink[];
+  quick?: boolean;
+}) {
+  const { cards, charts } = dashboard;
+  const take = quick ? quickTake(rows) : undefined;
   return (
     // Co biểu đồ cho vừa phần còn lại của vùng nội dung (không phải cuộn); quá thấp (dưới ~200px / khung) mới cuộn.
     <div className={cn("flex flex-col gap-1.5 px-(--gate-x) pt-1.5 pb-3", SCROLL_BODY)}>
@@ -94,7 +97,14 @@ function DraftDashboard({ evidence, focus, quick }: { evidence: EvidenceBundle; 
         </div>
       )}
       <DashboardCards cards={cards} />
-      {charts.length > 0 && <DashboardCharts charts={charts} focus={focus} fit />}
+      {charts.length > 0 && (
+        <>
+          <span className="shrink-0 self-start rounded-full border border-ink-line px-2 py-0.5 text-xs text-fg-subtle">
+            {aiSuggested ? "AI gợi ý" : "Theo rule"}
+          </span>
+          <DashboardCharts charts={charts} focus={focus} fit />
+        </>
+      )}
       {take && (
         <div className="shrink-0">
           <QuickTakeCard take={take} />
@@ -230,7 +240,9 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
   const draft = view.draft_report!;
   const ev = draft.evidence;
   const insights = draft.business_insights;
-  const { charts: dashCharts } = useDashboard(ev);
+  const chartId = draft.chart_choice?.id;
+  const dash = useMemo(() => buildDashboard(ev, chartId), [ev, chartId]);
+  const aiSuggested = draft.chart_choice?.source === "llm" && dash.charts[0]?.id === chartId;
   const id = view.ticket.ticket_id;
   const { user } = useDemoUser();
   const decide = useReportDecision(id);
@@ -539,7 +551,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
               await reload();
               setStale(false);
             }}
-            charts={dashCharts}
+            charts={dash.charts}
             onFocus={setInsightFocus}
             onSubmit={(review: InsightReview, feedback, handlers) =>
               send({ action: "revise", insight_review: review, ...(feedback ? { feedback } : {}) }, handlers)
@@ -551,7 +563,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
       {/* Vùng nội dung theo tab (bước tour "part-content"). Rộng: nửa dưới cột phải (flex-1 cạnh khối nhận định → 50 / 50), tự cuộn bên trong. */}
       {/* Tab Báo cáo: bảng kết quả trên, bảng thô dưới, cao vừa nội dung, cả vùng cuộn chung (không chia đôi để trống). */}
       <div data-tour="part-content" className={cn("order-4 flex flex-1 flex-col @min-[900px]:min-h-0", report && "@min-[900px]:gap-4")}>
-        {(dashboard || evidence) && <DraftDashboard evidence={ev} focus={evidence ? insightFocus : undefined} quick={dashboard} />}
+        {(dashboard || evidence) && <DraftDashboard dashboard={dash} rows={ev.rows} aiSuggested={aiSuggested} focus={evidence ? insightFocus : undefined} quick={dashboard} />}
         {/* Bảng thô: chỉ tab Kết quả truy vấn (dưới bảng kết quả). */}
         <EvidenceView ticketId={id} evidence={ev} hidden={!report} compact={report} className={report ? "order-last" : undefined} onPick={setRawPicked} />
         {/* Chỉ ẩn → giữ bảng đang thu gọn. */}

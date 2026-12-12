@@ -9,6 +9,7 @@ import { canApproveReport, canRegenerateReport, channelScope, reportSummaryMode 
 import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
 import { formatMoneyFull } from "../lib/format";
 import { emptyResultCopy } from "../lib/evidence";
+import { buildDashboard } from "../lib/dashboard-rules";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const all: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
@@ -284,6 +285,17 @@ for (const [question, scenario, op] of INT02) {
   ok(status(() => engine.reportDecision(all, tid, { action: "approve", revision: 1 })) === 200, `${op}: approve lời gốc → published`);
   const pub = engine.getTicket(mgr, tid).published_report!;
   ok(isDeterministicReport(pub) && pub.summary_text === d.summary_text, `${op}: PublishedReport đóng băng bảng + lời gốc`);
+  if (op === "trend_analysis" || op === "query_metric") {
+    const isTrend = op === "trend_analysis";
+    const expectedId = isTrend ? "trend_total:line" : "metric_by_campaign:hbar";
+    ok(d.chart_choice?.source === (isTrend ? "llm" : "fallback") && d.chart_choice.id === expectedId, `${op}: draft có chart_choice mock`);
+    ok(JSON.stringify(pub.chart_choice) === JSON.stringify(d.chart_choice), `${op}: giữ chart_choice khi publish`);
+    ok(
+      buildDashboard(d.evidence, d.chart_choice?.id).charts[0]?.id === expectedId &&
+        buildDashboard(pub, pub.chart_choice?.id).charts[0]?.id === expectedId,
+      `${op}: Analyst và Manager có cùng biểu đồ chính`,
+    );
+  }
 }
 const trendPlan = engine.getPlan(all, engine.createTicket(mgr, { question: "Xu hướng chi phí quảng cáo" }).ticket.ticket_id);
 ok(
