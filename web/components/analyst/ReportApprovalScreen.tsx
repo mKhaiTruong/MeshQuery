@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, BookOpenText, CheckCircle2, ChevronDown, ChevronRight, ChevronsUp, ClipboardList, DatabaseZap, Lock, MinusCircle, RotateCcw, Table2, XCircle } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, CheckCircle2, ChevronDown, ChevronRight, ChevronsUp, ClipboardList, DatabaseZap, Info, Lock, MinusCircle, RotateCcw, Table2, XCircle } from "lucide-react";
 import type { ApiError, CheckResult, DomainResult, EvidenceBundle, InsightReview, ReportDecision, Ticket, TicketView } from "@/lib/contract";
 import { EDITED_SUMMARY_MAX } from "@/lib/contract";
 import { usePlan } from "@/hooks/tickets";
@@ -13,7 +13,7 @@ import { markForbidden } from "@/lib/forbidden";
 import { setGatePart, useGatePart, useScrollToPart } from "@/lib/gate-part";
 import { toast } from "@/lib/toast";
 import { canApproveReport, canRegenerateReport, reportSummaryMode, type SummaryMode } from "@/lib/ticket-selectors";
-import { cellNumber, formatCell, formatDateTimeFull } from "@/lib/format";
+import { cellNumber, formatCell, formatDateTimeFull, formatSummaryMoney } from "@/lib/format";
 import { DOMAIN_CLASS, TONE_CLASS, domainLabel, ticketBadge } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { Banner, Button, Skeleton, Textarea } from "@/components/ui";
@@ -22,11 +22,12 @@ import { GATE2_TABS } from "@/components/shell/PartTabs";
 import { VerticalPartTabs } from "@/components/report/VerticalPartTabs";
 import { ComparisonTable, comparisonTitle, RoasTable, ThresholdSentence } from "@/components/report/RoasTable";
 import { DashboardCards, DashboardCharts, FlagPill, periodTitle } from "@/components/report/Dashboard";
-import { quickTake, QuickTakeCard } from "@/components/manager/PublishedReportScreen";
+import { QuickTakeBar } from "@/components/manager/PublishedReportScreen";
 import { MetricResult } from "@/components/report/MetricResult";
 import { isDeterministicReport, metricOperation } from "@/lib/metric";
 import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
-import { buildDashboard } from "@/lib/dashboard-rules";
+import { buildDashboard, type Dashboard } from "@/lib/dashboard-rules";
+import { reportQuickTake } from "@/lib/report-quick-take";
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { DecisionDialog, ForbiddenPanel, GATE_PILL, GateActionBar, GateFrame, GateTicketBar, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { BOX_PILL, GateBox, GateColumns, REPORT_BOX, SCROLL_BODY, TABLE_TEXT, autoBoxes } from "./GateBoxes";
@@ -77,13 +78,16 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
   );
 }
 
-/** Memo: giữ nguyên đối tượng biểu đồ khi chỉ focus đổi (recharts không vẽ lại / chạy lại animation). */
-const useDashboard = (evidence: EvidenceBundle) => useMemo(() => buildDashboard(evidence), [evidence]);
-
 /** Thẻ số + biểu đồ như Manager sẽ thấy, không có lời diễn giải. */
-function DraftDashboard({ evidence, focus, quick }: { evidence: EvidenceBundle; focus?: readonly SentenceLink[]; /** Tab Dashboard: thêm thẻ "Kết luận nhanh". */ quick?: boolean }) {
-  const { cards, charts } = useDashboard(evidence);
-  const take = quick ? quickTake(evidence.rows) : undefined;
+function DraftDashboard({ dashboard, evidence, aiSuggested, focus, quick }: {
+  dashboard: Dashboard;
+  evidence: EvidenceBundle;
+  aiSuggested: boolean;
+  focus?: readonly SentenceLink[];
+  quick?: boolean;
+}) {
+  const { cards, charts } = dashboard;
+  const take = quick ? reportQuickTake(evidence) : null;
   return (
     // Co biểu đồ cho vừa phần còn lại của vùng nội dung (không phải cuộn); quá thấp (dưới ~200px / khung) mới cuộn.
     <div className={cn("flex flex-col gap-1.5 px-(--gate-x) pt-1.5 pb-3", SCROLL_BODY)}>
@@ -94,10 +98,17 @@ function DraftDashboard({ evidence, focus, quick }: { evidence: EvidenceBundle; 
         </div>
       )}
       <DashboardCards cards={cards} />
-      {charts.length > 0 && <DashboardCharts charts={charts} focus={focus} fit />}
+      {charts.length > 0 && (
+        <>
+          <span className="shrink-0 self-start rounded-full border border-ink-line px-2 py-0.5 text-xs text-fg-subtle">
+            {aiSuggested ? "AI gợi ý" : "Theo rule"}
+          </span>
+          <DashboardCharts charts={charts} focus={focus} fit />
+        </>
+      )}
       {take && (
         <div className="shrink-0">
-          <QuickTakeCard take={take} />
+          <QuickTakeBar take={take} headingId="draft-report-take" />
         </div>
       )}
     </div>
@@ -230,7 +241,9 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
   const draft = view.draft_report!;
   const ev = draft.evidence;
   const insights = draft.business_insights;
-  const { charts: dashCharts } = useDashboard(ev);
+  const chartId = draft.chart_choice?.id;
+  const dash = useMemo(() => buildDashboard(ev, chartId), [ev, chartId]);
+  const aiSuggested = draft.chart_choice?.source === "llm" && dash.charts[0]?.id === chartId;
   const id = view.ticket.ticket_id;
   const { user } = useDemoUser();
   const decide = useReportDecision(id);
@@ -411,9 +424,10 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
         <section
           aria-labelledby="gate2-summary"
           className={cn(
-            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-5 py-4 @min-[1200px]:min-h-0 @min-[1200px]:flex-1",
+            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-2 py-4 @min-[1200px]:min-h-0 @min-[1200px]:flex-1",
             // Ô lời trong khung chung (nền / viền theo token report, bo 8px, chữ 16px); lỗi vẫn giữ viền đỏ của Textarea.
-            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
+            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-2! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:font-semibold [&_textarea]:text-report-title!",
+            "[&_textarea:disabled]:opacity-100! [&_textarea:disabled]:[-webkit-text-fill-color:currentColor]",
             "[&_textarea:not([aria-invalid])]:border-report-line! [&_textarea:not([aria-invalid]):focus]:border-report-title! [&_textarea:not([aria-invalid]):focus]:ring-report-title/10!",
             // Ô lời cao theo chữ, tối đa ~6 dòng rồi cuộn; ≥1200px: giãn hết chiều cao khối (khối giãn tới tab dọc), dư thì cuộn trong ô.
             "[&_textarea]:field-sizing-content [&_textarea]:max-h-[190px] [&_textarea]:min-h-16 @min-[1200px]:[&_textarea]:field-sizing-fixed @min-[1200px]:[&_textarea]:max-h-none",
@@ -425,7 +439,6 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
               <h2 id="gate2-summary" className="shrink-0 text-base leading-7 font-semibold text-report-title">
                 Lời diễn giải
               </h2>
-              <span className="min-w-0 truncate text-xs text-report-muted">{SUMMARY_LABEL[mode]}</span>
               {!unavailable && (
                 <span
                   className={cn(
@@ -451,16 +464,10 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
                 <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
               ))}
             {locked && (
-              <Banner
-                tone="info"
-                title={insights ? "Bản nháp có nhận định kinh doanh nên lời diễn giải không sửa tay được." : "Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được."}
-              >
-                {!insights && (
-                  <p className="text-xs text-fg-subtle">
-                    Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
-                  </p>
-                )}
-              </Banner>
+              <p className="flex w-fit max-w-full shrink-0 items-start gap-1 rounded border border-report-line px-1 py-0.5 text-xs leading-4 text-report-label">
+                <Info className="mt-0.5 size-3 shrink-0" aria-hidden />
+                <span>Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.</span>
+              </p>
             )}
             {!unavailable && (
               <>
@@ -469,7 +476,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
                 </label>
                 <Textarea
                   id="edited-summary"
-                  value={summary}
+                  value={locked ? formatSummaryMoney(summary) : summary}
                   onChange={editSummary}
                   max={EDITED_SUMMARY_MAX}
                   hideCounter
@@ -539,7 +546,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
               await reload();
               setStale(false);
             }}
-            charts={dashCharts}
+            charts={dash.charts}
             onFocus={setInsightFocus}
             onSubmit={(review: InsightReview, feedback, handlers) =>
               send({ action: "revise", insight_review: review, ...(feedback ? { feedback } : {}) }, handlers)
@@ -551,7 +558,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
       {/* Vùng nội dung theo tab (bước tour "part-content"). Rộng: nửa dưới cột phải (flex-1 cạnh khối nhận định → 50 / 50), tự cuộn bên trong. */}
       {/* Tab Báo cáo: bảng kết quả trên, bảng thô dưới, cao vừa nội dung, cả vùng cuộn chung (không chia đôi để trống). */}
       <div data-tour="part-content" className={cn("order-4 flex flex-1 flex-col @min-[900px]:min-h-0", report && "@min-[900px]:gap-4")}>
-        {(dashboard || evidence) && <DraftDashboard evidence={ev} focus={evidence ? insightFocus : undefined} quick={dashboard} />}
+        {(dashboard || evidence) && <DraftDashboard dashboard={dash} evidence={ev} aiSuggested={aiSuggested} focus={evidence ? insightFocus : undefined} quick={dashboard} />}
         {/* Bảng thô: chỉ tab Kết quả truy vấn (dưới bảng kết quả). */}
         <EvidenceView ticketId={id} evidence={ev} hidden={!report} compact={report} className={report ? "order-last" : undefined} onPick={setRawPicked} />
         {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
@@ -876,13 +883,6 @@ function RawTable({ r, large }: { r: DomainResult; large?: boolean }) {
     </div>
   );
 }
-
-const SUMMARY_LABEL: Record<SummaryMode, string> = {
-  editable: "(sửa được)",
-  required: "(bắt buộc)",
-  locked: "(tự động, khóa)",
-  unavailable: "(chưa có)",
-};
 
 /**
  * Hướng dẫn khi draft không trình bày lại được (409), chỉ gợi ý việc UI + backend cho làm (issue #77):

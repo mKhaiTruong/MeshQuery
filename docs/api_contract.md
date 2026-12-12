@@ -472,8 +472,8 @@ thay cho bản phác thảo nhiều panel `dashboard_spec` trong #144. Không c�
 - Fallback ưu tiên theo intent hợp lệ, sau đó biểu đồ đầu không phải KPI/table, sau đó phần tử đầu của allowlist.
 - Gate 2 revise chỉ trình bày lại giữ lựa chọn khi evidence không đổi; chọn lại biểu đồ theo feedback để Future Work.
   Replan bỏ draft cũ như trước. Gate 1/Gate 2, RBAC và kiểm số giữ nguyên.
-- FE nối `chart_choice?.id` vào `buildDashboard()` ở PR tích hợp sau #148. KPI/table không đổi cách dựng dashboard.
-  Không tự coi backend đã hoàn tất tích hợp UI hoặc đã đo tỷ lệ phù hợp bằng LLM thật.
+- Gate 2 và màn Manager truyền `chart_choice?.id` vào `buildDashboard()`. KPI/table dùng dashboard mặc định.
+  Gate 2 ghi “AI gợi ý” khi biểu đồ chính đang hiển thị đến từ lựa chọn của LLM, và “Theo rule” khi dùng rule.
 
 ### `Error` / `HealthResponse`
 

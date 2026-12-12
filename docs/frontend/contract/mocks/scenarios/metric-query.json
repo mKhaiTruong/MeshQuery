@@ -44,6 +44,7 @@
     "draft_ref": "uc03-happy",
     "draft_patch": {
       "report_id": "rp_metric_query",
+      "chart_choice": { "id": "metric_by_campaign:hbar", "kind": "hbar", "intent": "ranking", "source": "fallback" },
       "summary_text": "Chi phí quảng cáo kỳ 2026-10 trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là 1000000000 VND.",
       "checks": {
         "grain": "pass",

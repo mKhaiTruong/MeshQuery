@@ -40,6 +40,14 @@ export function formatMoneyFull(n: number | null | undefined, currency = "VND"):
   return `${nfInt.format(n)} ${currency === "VND" ? "₫" : currency}`;
 }
 
+/** Nhóm số tiền trong lời diễn giải, kể cả chuỗi xu hướng chỉ ghi đơn vị ở cuối dòng. */
+export function formatSummaryMoney(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{N}_.,/])(\d{4,})(?:[.,](\d+))?(?=(?:[\t \u00a0]*→[\t \u00a0]*(?:[+−-]?\d+(?:[.,]\d+)*|[–—]))*[\t \u00a0]*(?:VND|đồng|đ|₫)(?![\p{L}\p{N}_]))/giu,
+    (_, integer: string, fraction?: string) => `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${fraction ? `,${fraction}` : ""}`,
+  );
+}
+
 /** 6.5 → "6,5" · 0 → "0" · null → "—" */
 export function formatRoas(n: number | null | undefined): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";

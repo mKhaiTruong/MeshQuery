@@ -21,8 +21,6 @@ export interface DashCard {
   /** Hiện dấu + / − (thẻ "thay đổi"). */
   signed?: boolean;
   note?: string;
-  /** Tooltip của dòng note khi note là bản rút gọn (vd đủ danh sách campaign bị gắn cờ). */
-  noteTitle?: string;
   /** So với kỳ cũ. `good`: thay đổi này tốt / xấu / không phán xét (chi phí). */
   delta?: { value: number; unit: DashUnit; base: string; good: boolean | null };
   /** Thẻ "Cần chú ý". */
@@ -205,12 +203,9 @@ function flagWhy(r: EvidenceRow): string | null {
   return null;
 }
 
-/** Thẻ "Cần chú ý": 1 campaign → tên campaign; nhiều → "Tên đầu và N campaign khác". Tooltip liệt kê đủ "Tên · kênh · lý do". */
-function flaggedNote(flagged: EvidenceRow[]): Pick<DashCard, "note" | "noteTitle"> {
-  const line = (r: EvidenceRow) => [r.campaign_name, r.channel, flagWhy(r)].filter(Boolean).join(" · ");
-  const noteTitle = flagged.map(line).join("\n");
-  if (flagged.length === 1) return { note: flagged[0].campaign_name, noteTitle };
-  return { note: `${flagged[0].campaign_name} và ${flagged.length - 1} campaign khác`, noteTitle };
+/** Nội dung thẻ "Cần chú ý", mỗi campaign một dòng. */
+function flaggedNote(flagged: EvidenceRow[]): string {
+  return flagged.map((r) => [r.campaign_name, r.channel, flagWhy(r)].filter(Boolean).join(" · ")).join("\n");
 }
 
 function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): DashCard[] {
@@ -231,7 +226,7 @@ function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): 
     card("Doanh thu đối soát", "reconciled", "VND", true),
     card("Reported ROAS", "reportedRoas", "ratio", true),
     card("Reconciled ROAS", "reconciledRoas", "ratio", true),
-    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, ...flaggedNote(flagged) }] : []),
+    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, note: flaggedNote(flagged) }] : []),
   ];
 }
 
@@ -368,15 +363,22 @@ function trendDashboard(t: TrendTable): Built {
   const best = totals.reduce<number | null>((b, v, i) => (v !== null && (b === null || v > totals[b]!) ? i : b), null);
   const diff = now !== null && before !== null ? now - before : null;
   const knownTotals = totals.filter((v) => v !== null).length;
+  const drawable = t.rows
+    .map((row) => {
+      const values = row.values.map(decimalNumber);
+      return { row, values, lastKnown: values.findLastIndex((value) => value !== null) };
+    })
+    .filter((series) => series.lastKnown !== -1);
+  if (!drawable.length && !knownTotals) return { cards: [], charts: [], extra: [] };
 
   const latest = t.rows
     .map((r) => ({ name: campaignName(r), channel: r.channel, value: decimalNumber(r.values[last]) }))
     .filter(notNull)
     .sort(byValue);
-  // Quá LINE_MAX_SERIES đường → vẽ các campaign cao nhất ở kỳ mới nhất, giữ thứ tự bảng để màu không đổi theo hạng.
-  const rank = [...t.rows].sort((a, b) => (decimalNumber(b.values[last]) ?? -Infinity) - (decimalNumber(a.values[last]) ?? -Infinity));
+  // Ưu tiên kỳ gần nhất có số rồi xếp theo giá trị. Giữ thứ tự bảng để màu không đổi theo hạng.
+  const rank = [...drawable].sort((a, b) => b.lastKnown - a.lastKnown || b.values[b.lastKnown]! - a.values[a.lastKnown]!);
   const chosen = new Set(rank.slice(0, LINE_MAX_SERIES));
-  const lines = t.rows.filter((r) => chosen.has(r));
+  const lines = drawable.filter((series) => chosen.has(series));
 
   // Tổng mỗi kỳ: 1 campaign thì trùng ý với đường theo campaign → bỏ.
   const totalTitle = isAdditive(t.metric) ? `Tổng ${label.toLowerCase()} mỗi kỳ` : `${label} chung mỗi kỳ`;
@@ -408,18 +410,18 @@ function trendDashboard(t: TrendTable): Built {
     ],
     charts: present([
       // Line cần ≥ 3 kỳ; ít hơn thì cột tổng mỗi kỳ đã đủ.
-      t.periods.length < LINE_MIN_POINTS
+      t.periods.length < LINE_MIN_POINTS || !lines.length
         ? null
         : {
             id: "trend_by_campaign:line",
             kind: "line",
             title: `${label} theo campaign`,
             unit: t.unit,
-            note: t.rows.length > LINE_MAX_SERIES ? `${LINE_MAX_SERIES}/${t.rows.length} campaign` : undefined,
-            data: t.periods.map((p, i) => ({ name: p, ...Object.fromEntries(lines.map((r, k) => [`c${k}`, decimalNumber(r.values[i])])) })),
-            series: lines.map((r, k) => ({
+            note: drawable.length > LINE_MAX_SERIES ? `${LINE_MAX_SERIES}/${drawable.length} campaign` : undefined,
+            data: t.periods.map((p, i) => ({ name: p, ...Object.fromEntries(lines.map((series, k) => [`c${k}`, series.values[i]])) })),
+            series: lines.map(({ row }, k) => ({
               key: `c${k}`,
-              name: campaignName(r),
+              name: campaignName(row),
               color: CAMPAIGN_COLORS[k % CAMPAIGN_COLORS.length],
               dashed: k >= CAMPAIGN_COLORS.length,
             })),

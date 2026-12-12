@@ -194,6 +194,7 @@ function buildDraft(id: string): DraftReport {
   const p = ex.draft_patch;
   if (!p) return base;
   if (p.report_id) base.report_id = p.report_id;
+  if ("chart_choice" in p) base.chart_choice = p.chart_choice;
   if ("summary_text" in p) base.summary_text = p.summary_text;
   if (p.checks) base.evidence.checks = p.checks;
   if (p.comparisons) base.evidence.comparisons = p.comparisons;
@@ -589,6 +590,7 @@ function publish(mt: MockTicket, user: DemoUser, summary: string, insights?: Pub
     ...(d.evidence.thresholds ? { thresholds: clone(d.evidence.thresholds) } : {}),
     ...(d.evidence.metric_table ? { metric_table: clone(d.evidence.metric_table) } : {}),
     ...(d.evidence.trend_table ? { trend_table: clone(d.evidence.trend_table) } : {}),
+    ...(d.chart_choice !== undefined ? { chart_choice: d.chart_choice } : {}),
     sources: buildSources(mt.scenario),
     approved_by: user.id,
     published_at: now(),

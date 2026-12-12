@@ -238,6 +238,12 @@ export type SpeechOptions = {
   english?: "phonetic" | "keep";
 };
 
+const CURRENCY = String.raw`(?:VND|USD|đồng|đ|₫)(?![\p{L}\p{N}_])`;
+const SERIES_VALUE = String.raw`(?:[+−-]?\d+(?:[.,]\d+)*(?:[ \t]*(?:tỷ|triệu|nghìn|tr|k)(?![\p{L}\p{N}_]))?|[–—])(?:[ \t]*${CURRENCY})?`;
+const NUMERIC_SERIES = new RegExp(String.raw`(?<![\p{L}\p{N}_.,/-])${SERIES_VALUE}(?:[ \t]*[→←↑↓][ \t]*${SERIES_VALUE})+`, "giu");
+const HAS_CURRENCY = new RegExp(String.raw`(?<![\p{L}_])${CURRENCY}`, "iu");
+const EMPTY_SERIES_VALUE = new RegExp(String.raw`(^|[\s:(→←↑↓])[–—](?=\s*(?:[→←↑↓]|$|[,;)]|${CURRENCY}))`, "giu");
+
 /**
  * 1 câu hiển thị → câu để đọc. `english: "keep"` chỉ áp dụng mục "translate" của từ điển cùng các luật số / ký hiệu / ngày tháng;
  * bỏ qua mục "phonetic" và luật đánh vần viết tắt.
@@ -249,6 +255,10 @@ export function toSpeech(text: string, { english = "phonetic" }: SpeechOptions =
 
   // 0. Dấu đầu dòng của danh sách ("- FB…").
   s = s.replace(/^\s*[-•*]\s+/, "");
+  // Đơn vị tiền có thể chỉ xuất hiện ở cuối cả chuỗi. Chuyển mũi tên trước khi đọc số và thay tên đơn vị.
+  s = s.replace(NUMERIC_SERIES, (series) => HAS_CURRENCY.test(series)
+    ? series.replace(EMPTY_SERIES_VALUE, "$1trống").replace(/[→↑]/g, " lên ").replace(/[←↓]/g, " xuống ")
+    : series);
   // 0. Số thứ tự đầu câu ("1. FB…", "2) B…") → "một, …" (nghỉ ngắn bằng dấu phẩy, không thành câu "một." riêng).
   s = s.replace(/^\s*(\d{1,3})[.)]\s+/, (_, n: string) => `${numberToWords(Number(n))}, `);
   // 0. Mã campaign "fb_1024" → "mã phây búc một không hai bốn" (tiền tố theo từ điển hoặc đánh vần, số đọc từng chữ số).
@@ -289,9 +299,9 @@ export function toSpeech(text: string, { english = "phonetic" }: SpeechOptions =
 
   // 4. Ký hiệu.
   // Gạch đứng một mình làm ô trống của chuỗi số ("– → – → 200"): đọc "trống" thay vì ngắt nghỉ.
-  s = s.replace(/(^|[\s:(])[–—](?=\s*(?:→|$|[,;)]))/gu, "$1trống");
+  s = s.replace(EMPTY_SERIES_VALUE, "$1trống");
   s = s.replace(/=/g, " bằng ");
-  s = s.replace(/→/g, " sang ");
+  s = s.replace(/[→←↑↓]/g, " sang ");
   // "/" giữa hai chữ ("Reported / Reconciled") là "hay"; giữa hai số đã thành "trên" ở bước 3.
   s = s.replace(/\s*\/\s*/g, " hay ");
   s = s.replace(/["“”'‘’]/g, ""); // bỏ ngoặc kép, giữ chữ bên trong
@@ -369,7 +379,7 @@ export function splitDisplayClauses(sentence: string): string[] {
   // 1. Ranh giới cứng: vị trí bắt đầu vế mới.
   const hard = new Set<number>();
   for (const m of sentence.matchAll(/[:;](?=\s)/g)) hard.add(m.index + 1);
-  for (const m of sentence.matchAll(/\s[—–](?=\s)(?!\s*(?:→|$|[,;)]))/gu)) {
+  for (const m of sentence.matchAll(/\s[—–](?=\s)(?!\s*(?:[→←↑↓]|$|[,;)]))/gu)) {
     if (/[\p{L}\p{N})]\s*$/u.test(sentence.slice(0, m.index + 1))) hard.add(m.index);
   }
   const cuts = [0, ...[...hard].sort((a, b) => a - b), sentence.length];

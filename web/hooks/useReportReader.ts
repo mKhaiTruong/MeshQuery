@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { splitDisplayClauses, toSpeech } from "@/lib/speech-text";
+import { splitDisplayClauses, toSpeech } from "../lib/speech-text";
 
 /** "downloading": tải model Piper lần đầu · "loading": đang tạo audio của câu sắp phát. */
 export type ReaderStatus = "idle" | "downloading" | "loading" | "playing" | "paused";
@@ -60,6 +60,11 @@ export function splitSentences(text: string | null | undefined): string[] {
   }
   push(text.length);
   return out;
+}
+
+export function reportReaderSentences(summary: string | null, conclusion: string | null) {
+  const summarySentences = splitSentences(summary);
+  return { summarySentences, sentences: [...summarySentences, ...splitSentences(conclusion)] };
 }
 
 const synth = () => (typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window ? window.speechSynthesis : null);
@@ -221,8 +226,11 @@ const buildParts = (sentences: string[], engine: ReaderEngine): Part[] => {
  * `supported` / `hasVietnameseVoice` / `voicesReady` nói về giọng trình duyệt; `voicesReady` = đã kiểm xong (giọng đã tải, hoặc biết
  * là không hỗ trợ) — để không hiện "chưa có giọng tiếng Việt" quá sớm.
  */
-export function useReportReader(text: string | null, { disabled = false }: { disabled?: boolean } = {}) {
-  const sentences = useMemo(() => splitSentences(text), [text]);
+export function useReportReader(
+  text: string | null,
+  { disabled = false, conclusion = null }: { disabled?: boolean; conclusion?: string | null } = {},
+) {
+  const { summarySentences, sentences } = useMemo(() => reportReaderSentences(text, conclusion), [text, conclusion]);
   const [engine, setEngine] = useState<ReaderEngine>("checking");
   const parts = useMemo(() => buildParts(sentences, engine), [sentences, engine]);
   const [viettelVoice, setViettelVoice] = useState<string | null>(null);
@@ -628,7 +636,7 @@ export function useReportReader(text: string | null, { disabled = false }: { dis
   }, [status, playAudio, speakFrom, fallback]);
 
   // Đổi văn bản (đổi ticket) hoặc unmount → im ngay, không đọc tiếp nội dung cũ.
-  useEffect(() => stop, [text, stop]);
+  useEffect(() => stop, [text, conclusion, stop]);
 
   // Rời trang / tải lại: trình duyệt có thể đọc tiếp sau khi trang đã đóng.
   useEffect(() => {
@@ -650,6 +658,8 @@ export function useReportReader(text: string | null, { disabled = false }: { dis
     index,
     total: sentences.length,
     sentences,
+    summarySentences,
+    readingConclusion: status !== "idle" && index >= summarySentences.length && index < sentences.length,
     /** Part đang đọc (vế gốc `source` + chữ đọc `text`), null khi rảnh; `partIndex` = vị trí của nó. */
     part: partIndex >= 0 ? (parts[partIndex] ?? null) : null,
     partIndex,

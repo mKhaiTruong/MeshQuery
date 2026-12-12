@@ -1,12 +1,12 @@
 # Đặc tả luật chọn biểu đồ cho dashboard
 
 > **Người đọc:** nhóm backend (agent chọn biểu đồ) và frontend (dashboard dự phòng).
-> **Trạng thái:** đề xuất, chưa có trong [api_contract.md](api_contract.md). Phần "Hợp đồng đề xuất" cần hai bên thống nhất trước khi code.
+> **Trạng thái:** `chart_choice` được ghi trong [api_contract.md](api_contract.md#chartchoice--144148) và dùng ở Gate 2 và màn Manager. `DASHBOARD_LLM` mặc định tắt đến khi đánh giá theo #144.
 > **Bản cài đặt dự phòng ở frontend:** [web/lib/dashboard-rules.ts](../web/lib/dashboard-rules.ts), đã dùng đúng các ngưỡng trong tài liệu này.
 
 ## 1. Mục tiêu
 
-Dashboard của report phải chọn biểu đồ **theo ý câu hỏi**, nhưng không được vẽ biểu đồ sai nghĩa (donut cho ROAS, line chỉ có 2 điểm…).
+Dashboard của report phải chọn biểu đồ **theo ý câu hỏi**, đồng thời tránh biểu đồ sai nghĩa như donut cho ROAS hoặc line cho báo cáo chỉ có 2 kỳ.
 
 ```
 allowed_charts(report)          → danh sách biểu đồ hợp lệ      (luật cứng, code, mục 3–6)
@@ -32,7 +32,7 @@ LLM **không bao giờ** được vẽ biểu đồ ngoài danh sách luật c�
 | Đưa danh sách vào prompt, LLM trả `{ id, intent }` | Backend (agent) |
 | Lưu biểu đồ đã chọn vào report (mục 9) | Backend + cập nhật api_contract.md |
 | Mọi `id` ở mục 8 đều dựng được (`allowedCharts()`), `buildDashboard(report, chartId)` đưa biểu đồ được chọn lên đầu | Frontend — **đã xong** |
-| Truyền `chart_choice.id` từ report vào `buildDashboard()` | Frontend — sau khi có field trong contract |
+| Truyền `chart_choice.id` từ report vào `buildDashboard()` | Frontend — Gate 2 và Manager |
 
 ## 3. Ngưỡng
 
@@ -43,7 +43,7 @@ Hai bên **phải dùng cùng giá trị**. Đổi ngưỡng thì đổi cả t�
 | `MIN_CATEGORIES` | 2 | Dưới 2 nhóm có giá trị → thẻ số, không vẽ biểu đồ |
 | `MAX_CATEGORIES` | 10 | Cột / thanh vẽ tối đa 10 nhóm, ghi chú "10/N"; bảng luôn đủ |
 | `LINE_MIN_POINTS` | 3 | Line cần ≥ 3 kỳ; 2 kỳ → cột |
-| `LINE_MAX_SERIES` | 6 | Quá 6 đường → chỉ vẽ 6 campaign cao nhất ở kỳ mới nhất, ghi chú "6/N campaign" |
+| `LINE_MAX_SERIES` | 6 | Bỏ campaign toàn `null`, ưu tiên kỳ gần nhất có số rồi giá trị cao nhất. Nếu vượt giới hạn, ghi "6/N campaign" với N là số campaign có dữ liệu. |
 | `DONUT_MAX_SLICES` | 5 | Donut 2–5 phần; nhiều hơn → thanh ngang |
 | `HISTOGRAM_MIN_VALUES` | 6 | Histogram cần ≥ 6 giá trị |
 | `HISTOGRAM_MAX_BINS` | 6 | Tối đa 6 khoảng chia đều; bước thử lần lượt 0,5 / 1 / 2 / 5 / 10 / 20 / 50 / 100 |
@@ -136,7 +136,7 @@ Mỗi phần tử: `{ id, kind, intents, title, truncated }`. `id` là khóa ổ
 | `id` | `kind` | `intents` | Điều kiện |
 |---|---|---|---|
 | `trend_latest:kpi` | kpi | single_value | Luôn có |
-| `trend_by_campaign:line` | line | change_over_time | ≥ 3 kỳ, có dòng; `truncated` = số dòng − 6 |
+| `trend_by_campaign:line` | line | change_over_time | ≥ 3 kỳ và ≥ 1 campaign có giá trị; `truncated` = số campaign có dữ liệu vượt giới hạn 6 |
 | `trend_total:line` | line | change_over_time | ≥ 3 kỳ, ≥ 2 campaign, ≥ 3 tổng khác null (1 campaign thì trùng ý với line theo campaign) |
 | `trend_total:column` | column | change_over_time, comparison | ≥ 2 kỳ, ≥ 2 campaign, ≥ 2 tổng khác null |
 | `trend_latest_by_campaign:hbar` | hbar | ranking, comparison | ≥ 2 campaign có giá trị kỳ mới nhất |
@@ -161,7 +161,7 @@ Chỉ số dùng để vẽ: `reconciled_roas` nếu có, nếu không thì ch�
 
 | `id` | `kind` | `intents` | Điều kiện |
 |---|---|---|---|
-| `comparison:kpi` | kpi | single_value, comparison | Luôn có |
+| `comparison:kpi` | kpi | single_value, comparison | Có dòng ở kỳ đích để dựng thẻ KPI |
 | `comparison_by_campaign:column_grouped` | column_grouped | comparison, change_over_time | ≥ 1 campaign có giá trị ở ít nhất 1 kỳ |
 | `comparison_diff:diverging_bar` | diverging_bar | deviation, ranking | ≥ 2 `diff` khác null; quá 10 → giữ 10 campaign đổi nhiều nhất (theo trị tuyệt đối) |
 | `ad_spend_by_channel:donut` / `:hbar` | donut / hbar | part_to_whole | Luật tỷ trọng theo kênh, trên `rows` của kỳ đích |
@@ -181,7 +181,7 @@ Kỳ dùng để vẽ: kỳ mới nhất trong `rows`.
 
 Mọi nhánh: thêm `detail:table` (`table`, `lookup`) ở cuối. Report không có số liệu → danh sách rỗng.
 
-## 9. Hợp đồng đề xuất (cần thống nhất)
+## 9. Hợp đồng
 
 **Prompt cho LLM** nhận: câu hỏi gốc + danh sách `{ id, kind, intents, title }`. LLM trả:
 
@@ -189,7 +189,7 @@ Mọi nhánh: thêm `detail:table` (`table`, `lookup`) ở cuối. Report không
 { "chart_id": "metric_by_campaign:hbar", "intent": "ranking" }
 ```
 
-**Field mới trên `DraftReport` và `PublishedReport`** (đề xuất, không bắt buộc, ticket cũ không có):
+**Field tùy chọn trên `DraftReport` và `PublishedReport`** (ticket cũ có thể không có):
 
 ```json
 "chart_choice": {
@@ -235,14 +235,29 @@ Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phầ
 
 - [ ] Chỉ số ROAS không bao giờ có `donut` hay biểu đồ tổng theo kênh.
 - [ ] `trend_table` có < 3 kỳ không có `line`.
-- [ ] `trend_by_campaign:line` với > 6 campaign có `truncated` = số campaign − 6.
+- [ ] `trend_by_campaign:line` bỏ chuỗi toàn `null`; nếu > 6 campaign còn lại thì `truncated` = số campaign còn lại − 6.
 - [ ] Donut chỉ xuất hiện khi có 2–5 kênh, mọi kênh > 0.
 - [ ] `check_choice` trả về rỗng / lỗi với id không có trong danh sách (ví dụ LLM chọn `reconciled_roas_by_channel:donut`).
 - [ ] LLM lỗi hoặc chọn sai → `chart_choice.source = "fallback"`, biểu đồ lấy từ `default_chart`.
 - [ ] Danh sách luôn kết thúc bằng `detail:table`; report rỗng → danh sách rỗng.
 - [ ] `scatter` không có trong danh sách gửi LLM cho tới khi frontend vẽ được.
 
-## 12. Nguồn tham khảo
+## 12. Đánh giá trước khi bật cờ (#144)
+
+Chạy câu hỏi trên môi trường thử nghiệm với dữ liệu đủ để các biểu đồ dự kiến xuất hiện. Dùng cùng một báo cáo đã tính để so lựa chọn của `model_classify` và biểu đồ chính khi gọi `buildDashboard(report)` không truyền ID. Người chấm kiểm tra biểu đồ có trả lời đúng ý câu hỏi hay không. Với câu hỏi tra cứu, chấm cả bảng chi tiết có sẵn trong dashboard.
+
+| Loại báo cáo | Câu hỏi mẫu | Kết quả để đối chiếu |
+|---|---|---|
+| `query_metric` | “Chi phí quảng cáo tháng 10/2026 chia theo kênh thế nào?” / “Campaign nào chi nhiều nhất tháng 10/2026?” | Tỷ trọng theo kênh / thanh theo campaign |
+| `rank_metric` | “Top 5 campaign chi nhiều nhất tháng 10/2026?” / “5 campaign có Reconciled ROAS thấp nhất tháng 10/2026?” | Thanh theo campaign giữ thứ tự xếp hạng của bảng |
+| `filter_metric` | “Những campaign nào có Reconciled ROAS dưới 2 trong tháng 10/2026?” / “Chi phí của từng campaign có chi từ 250 triệu trở lên tháng 10/2026?” | Bảng tra cứu / thanh theo campaign thuộc tập đã lọc |
+| `trend_analysis` | “Tổng chi phí quảng cáo từng tháng từ tháng 8 đến tháng 10/2026 biến động thế nào?” / “Chi phí từng campaign thay đổi thế nào trong ba tháng đó?” | Line tổng / line theo campaign |
+| `compare_period` | “Chi phí từng campaign tháng 10/2026 so với tháng 9/2026 thế nào?” / “Campaign nào có chi phí tăng hoặc giảm nhiều nhất giữa hai tháng đó?” | Cột nhóm hai kỳ / thanh chênh lệch |
+| UC03 | “Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?” / “Phân phối Reconciled ROAS giữa các campaign tháng 10/2026 như thế nào?” | Thanh nhóm hai ROAS / histogram khi đủ dữ liệu |
+
+Ghi lại tỷ lệ lựa chọn qua validator (mục tiêu ≥ 90%), tỷ lệ dùng fallback, độ phù hợp với câu hỏi của cả hai cách, số biểu đồ sai dữ liệu tới Gate 2 (mục tiêu 0) và thời gian tăng thêm mỗi báo cáo. Kiểm tra Analyst và Manager thấy cùng biểu đồ chính sau publish. Fixture chung ở `tests/fixtures/chart-rules.json` kiểm luật cứng và ca biên, còn bảng câu hỏi trên dùng cho lượt đánh giá LLM thật.
+
+## 13. Nguồn tham khảo
 
 - Gene Zelazny, *Say It With Charts* (McKinsey): xác định ý cần nói trước khi chọn biểu đồ; 5 kiểu so sánh.
 - Financial Times, *Visual Vocabulary*: 9 nhóm ý định (chênh lệch, tương quan, xếp hạng, phân phối, thời gian, độ lớn, phần–tổng…).

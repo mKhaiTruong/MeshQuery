@@ -229,7 +229,7 @@ function cardLook(c: DashCard, i: number): { Icon: ComponentType<LucideProps>; t
   return { Icon: Hash, tone: turn };
 }
 
-/** Hàng thẻ số thấp gọn, rộng bằng nhau (5 thẻ / hàng khi đủ chỗ): nền nhạt theo tông · icon 26px bên trái · số đậm · nhãn ngay dưới. Hẹp thì xuống hàng. */
+/** Các thẻ rộng bằng nhau, với nhãn và chú thích xuống dòng theo chiều rộng thẻ. */
 export function DashboardCards({ cards }: { cards: DashCard[] }) {
   if (!cards.length) return null;
   return (
@@ -241,7 +241,7 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
           <div key={c.label} className={cn("flex min-h-14 min-w-0 items-center gap-3 px-4 py-2.5", CARD_FRAME)}>
             <Icon className={cn("size-[26px] shrink-0", TONES[tone].icon)} strokeWidth={2} aria-hidden />
             <div className="flex min-w-0 flex-col">
-              <dt className="truncate text-type-ui text-report-label" title={c.label}>
+              <dt className="text-type-ui text-report-label [overflow-wrap:anywhere]">
                 {keepPeriods(c.label)}
               </dt>
               <dd className={cn("-order-1 flex items-baseline gap-1 text-type-kpi font-semibold tracking-tight tabular-nums", TONES[tone].num)}>
@@ -249,13 +249,12 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
                 {suffix && <span>{suffix}</span>}
               </dd>
               {c.delta ? (
-                <dd className="truncate text-type-note text-ink-muted">
+                <dd className="text-type-note text-ink-muted [overflow-wrap:anywhere]">
                   <Delta {...c.delta} />
                 </dd>
               ) : (
-                // Note dài (vd tên campaign bị gắn cờ): mờ dần cuối dòng, 1 dòng → thẻ không cao lệch; đủ nội dung ở tooltip.
                 c.note && (
-                  <dd className="text-fade text-type-note text-ink-muted" title={c.noteTitle ?? c.note}>
+                  <dd className="text-type-note whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
                     {c.note}
                   </dd>
                 )
@@ -460,6 +459,7 @@ function Panel({ chart: raw, focus, fit, className }: { chart: DashChart; focus:
         className,
       )}
       data-dash-focus={on ? scope : undefined}
+      data-dash-primary={on?.primary ? "" : undefined}
       aria-current={on ? "true" : undefined}
     >
       {css && <style>{css}</style>}
