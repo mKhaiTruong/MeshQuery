@@ -15,8 +15,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, so `python eval/<this>.py` works
 
-from eval.run_planner_rag import _checks  # noqa: E402
 from eval.planner_runtime import override_rag_flags, runtime_snapshot  # noqa: E402
+from eval.run_planner_rag import _checks  # noqa: E402
 from eval.run_ticket_semantics import DATASET, load_cases, run_case, summarize  # noqa: E402
 from src.agents.example_retriever import ExampleRetriever  # noqa: E402
 from src.config import get_settings  # noqa: E402

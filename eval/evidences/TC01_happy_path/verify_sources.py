@@ -9,7 +9,6 @@ from sqlalchemy import text
 from src.agents.query_registry import Domain
 from src.services.db_connectors import ConnectorRegistry
 
-
 MARKETING_SQL = """
 SELECT c.campaign_id, c.campaign_name, c.channel,
        SUM(s.spend) AS ad_spend, SUM(s.attributed_revenue) AS attributed_revenue
