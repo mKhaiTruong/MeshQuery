@@ -5,7 +5,8 @@
 import { engine, pickScenario } from "../lib/mock/engine";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser, DraftReport } from "../lib/contract";
-import { canApproveReport, canRegenerateReport, channelScope, reportSummaryMode } from "../lib/ticket-selectors";
+import { canApproveReport, canRegenerateReport, channelScope, managerTicketHref, reportSummaryMode } from "../lib/ticket-selectors";
+import { managerNotifications } from "../lib/notifications";
 import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
 import { formatMoneyFull, formatSummaryMoney } from "../lib/format";
 import { emptyResultCopy } from "../lib/evidence";
@@ -223,6 +224,17 @@ const rj = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Report
 ok(status(() => engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1 })) === 422, "reject không lý do → 422");
 const rv = engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Thiếu UTM" });
 ok(rv.ticket.status === "rejected" && engine.getTicket(mgr, rj.ticket.ticket_id).ticket.feedback === "Thiếu UTM", "reject → Manager thấy lý do");
+for (const view of [gv, rv]) {
+  const href = `/tickets?ticket=${view.ticket.ticket_id}`;
+  ok(
+    managerTicketHref(view.ticket) === href && managerNotifications([view])[0]?.href === href,
+    `${view.ticket.status}: sidebar và thông báo mở đúng dòng trong Ticket của tôi`,
+  );
+}
+ok(
+  managerTicketHref(mv.ticket) === `/tickets/${mv.ticket.ticket_id}` && managerTicketHref(ge.ticket) === null,
+  "Manager: ticket đã gửi mở báo cáo và ticket chờ duyệt không có link ở sidebar",
+);
 
 // 422 Pydantic (backend LLM10 / LLM01) — formatter dùng chung cho httpApi + mock
 function body(fn: () => unknown) {

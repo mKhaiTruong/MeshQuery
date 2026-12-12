@@ -3,6 +3,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Role, TicketView } from "./contract";
 import type { Tone } from "./copy";
 import { domainLabel } from "./copy";
+import { managerTicketHref } from "./ticket-selectors";
 
 /**
  * Thông báo ở chuông sidebar, tính hoàn toàn từ danh sách ticket đang có (useTickets), không gọi API mới.
@@ -124,7 +125,8 @@ const MANAGER: Partial<Record<TicketView["ticket"]["status"], Pick<Notification,
 export function managerNotifications(xs: TicketView[]): Notification[] {
   return xs.flatMap((v) => {
     const m = MANAGER[v.ticket.status];
-    return m ? [{ ...base(v), ...m, href: `/tickets/${v.ticket.ticket_id}` }] : [];
+    const href = managerTicketHref(v.ticket);
+    return m && href ? [{ ...base(v), ...m, href }] : [];
   });
 }
 

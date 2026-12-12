@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, ChevronsUp, CircleSlash, CornerDownLeft, Database, Flag, Inbox, ListFilter, Loader2, MessageSquareText, RefreshCw, ShieldCheck, X } from "lucide-react";
@@ -12,6 +12,7 @@ import { ApiRequestError } from "@/lib/api-error";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst, sortMine } from "@/lib/ticket-selectors";
+import { managerNotifications, useNotifications } from "@/lib/notifications";
 import { ticketBadge } from "@/lib/copy";
 import { StatusIcon } from "@/components/shell/StatusSections";
 import { cn } from "@/lib/cn";
@@ -53,12 +54,12 @@ export function ManagerAskScreen() {
 }
 
 /** Màn "Ticket của tôi" (/tickets): chỉ danh sách ticket, ô hỏi ở màn /ask. */
-export function ManagerTicketsScreen() {
+export function ManagerTicketsScreen({ focusTicketId }: { focusTicketId?: string }) {
   const router = useRouter();
   return (
     <div className="hero-bg scrollbar-none flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1600px] px-4 pt-10 pb-10 sm:px-6 lg:px-8">
-        <MyTicketList onSuggest={(q) => router.push(`/ask?q=${encodeURIComponent(q)}`)} />
+        <MyTicketList key={focusTicketId ?? ""} focusTicketId={focusTicketId} onSuggest={(q) => router.push(`/ask?q=${encodeURIComponent(q)}`)} />
       </div>
     </div>
   );
@@ -364,7 +365,7 @@ const BOX =
   "rounded-xl border border-report-line bg-report-card shadow-[0_1px_2px_rgb(24_24_27/0.04),0_4px_12px_rgb(24_24_27/0.05)] dark:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)]";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
-function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
+function MyTicketList({ focusTicketId, onSuggest }: { focusTicketId?: string; onSuggest(q: string): void }) {
   const q = useTickets();
   const [status, setStatus] = useState<TicketStatus | "all">("all");
   const [range, setRange] = useState<TimeRange>("all");
@@ -376,6 +377,16 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
   const sorted = sortMine(all); // mới nhất trước
   if (!newestFirst) sorted.reverse();
   const items = sorted.filter((v) => (status === "all" || ticketBadge(v.ticket.status, "manager").label === ticketBadge(status, "manager").label) && inTimeRange(v.ticket.created_at, range, from, to));
+  const focusTicket = items.find((item) => item.ticket.ticket_id === focusTicketId);
+  const focusNotes = useMemo(() => focusTicket ? managerNotifications([focusTicket]) : [], [focusTicket]);
+  useNotifications("manager", focusNotes, focusTicketId);
+  const visibleTicketId = focusTicket?.ticket.ticket_id;
+  useEffect(() => {
+    if (!visibleTicketId) return;
+    const row = document.getElementById(`ticket-${visibleTicketId}`);
+    row?.scrollIntoView({ block: "center", inline: "nearest" });
+    row?.focus({ preventScroll: true });
+  }, [visibleTicketId]);
   const filtered = status !== "all" || range !== "all";
   const clearFilters = () => {
     setStatus("all");
@@ -517,7 +528,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
                 </thead>
                 <tbody className="divide-y divide-report-divider">
                   {items.map((v) => (
-                    <MyTicketRow key={v.ticket.ticket_id} view={v} />
+                    <MyTicketRow key={v.ticket.ticket_id} view={v} focused={v.ticket.ticket_id === visibleTicketId} />
                   ))}
                 </tbody>
               </table>
@@ -529,7 +540,7 @@ function MyTicketList({ onSuggest }: { onSuggest(q: string): void }) {
   );
 }
 
-function MyTicketRow({ view }: { view: TicketView }) {
+function MyTicketRow({ view, focused }: { view: TicketView; focused: boolean }) {
   const router = useRouter();
   const t = view.ticket;
   // Điều hướng giữ như cũ: chỉ ticket đã công bố có trang chi tiết.
@@ -539,9 +550,10 @@ function MyTicketRow({ view }: { view: TicketView }) {
   return (
     <tr
       id={`ticket-${t.ticket_id}`}
+      tabIndex={focused ? -1 : undefined}
       // Cả hàng bấm được; bỏ qua khi bấm vào link / nút bên trong (link câu hỏi, chip chọn kỳ).
       onClick={href ? (e) => !(e.target as HTMLElement).closest("a,button") && router.push(href) : undefined}
-      className={cn("h-14 transition-colors hover:bg-report-hover", href && "cursor-pointer")}
+      className={cn("h-14 transition-colors", focused ? "bg-accent-soft outline-none" : "hover:bg-report-hover", href && "cursor-pointer")}
     >
       <td className="px-4 py-3">
         {href ? (
