@@ -9,7 +9,7 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 |---|---|
 | `users.json` | 3 user giả lập (contract mục 1 › User mock): **mgr_01** (Manager), **ana_all** (Analyst, Marketing + Sales), **ana_mkt** (Analyst, chỉ Marketing) |
 | `seed-tickets.json` | 8 ticket có sẵn, đủ mọi `Ticket.status`, để mở app là thấy hàng đợi và danh sách M1 |
-| `scenarios/*.json` | 15 kịch bản (bảng dưới) |
+| `scenarios/*.json` | 20 kịch bản (bảng dưới) |
 
 ## Kịch bản
 
@@ -27,13 +27,14 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 | `source-error` | `[demo] source` | như `uc03-happy` | `failed` (`source_error`) | A1 |
 | `grain-error` | `[demo] grain` | như `uc03-happy` | `failed` (`grain_error`) | A1 |
 | `number-check-failed` | `[demo] number` | như `uc03-happy` | Draft `summary_text = null`, `checks.number = fail` | A2 |
+| `uc03-insights` | Fixture nhận định dùng tự động cho `uc03-happy` sau Gate 1 | như `uc03-happy` | 4 nhận định gắn với số liệu UC03 tháng 10 (mục 12) | A2, M2 |
 | `compare-period-single` | "chi phi quang cao thang 10 so voi thang 9", "so sanh ky chi marketing" | plan chỉ Marketing, 2 query (1 / kỳ) + `compare_period` (PR #52) | Draft `rows = []`, **không** `comparisons`, lời template, `checks.number = skipped` (backend `RawReportBuilder` chưa tính chênh lệch) | A1, A2, M2 |
 | `metric-trend` | "xu huong", "3 thang gan nhat" | plan Marketing, op `trend_analysis` 08 → 10/2026, 3 query (1 / kỳ) | Draft `rows = []` + `trend_table` (có kỳ `null`); lời khóa sửa | A1, A2, M2 |
 | `metric-rank` | "top 3", "xep hang" | plan 2 domain, op `rank_metric` (top 3 Reconciled ROAS, desc) | Draft `rows = []` + `metric_table` theo hạng; lời khóa sửa | A1, A2, M2 |
 | `metric-filter` | "loc chien dich", "chien dich co chi phi" | plan Marketing, op `filter_metric` (`ad_spend` ≥ 250.000.000 VND) | Draft `rows = []` + `metric_table` giảm dần; lời khóa sửa | A1, A2, M2 |
 | `metric-query` | "tong chi phi quang cao", "chi phi quang cao thang" | plan Marketing, op `query_metric` (`ad_spend`, scope `total`) | Draft `rows = []` + `metric_table` theo `campaign_id`; lời khóa sửa | A1, A2, M2 |
 
-`compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). 2 kịch bản thiếu slot (#133) đứng sau `clarify-proposal`, trước `clarify` (câu "tháng 10/2026 thế nào" chứa "the nao"). Gate 2: `edited_summary` khác bản render → `422 invalid_request` (backend chỉ nhận đúng y lời render).
+`compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). 2 kịch bản thiếu slot (#133) đứng sau `clarify-proposal`, trước `clarify` (câu "tháng 10/2026 thế nào" chứa "the nao"). Gate 2 trả `422 invalid_request` nếu `edited_summary` khác bản render của `query_metric`, `rank_metric`, `filter_metric` hoặc `trend_analysis`.
 
 **RBAC không phải kịch bản riêng:** đăng nhập `ana_mkt` rồi mở bất kỳ ticket nào có `sales` trong `plan.domains` → `403`.
 
@@ -64,6 +65,10 @@ interface MockScenario {
   sources?: SourceRef[];                     // hoặc sources_ref → PublishedReport.sources
   sources_ref?: string;
   revise_to?: string;                        // Revise ở Gate 1 / Gate 2 → dùng plan của kịch bản này (revision + 1)
+  insight_evidence?: {                       // Business Insights: catalog claim đã kiểm, trả ở GET /report/insights/evidence
+    evidence_id: string;
+    verified_claims: InsightEvidence["verified_claims"];
+  };
 }
 
 interface PlanPatch {
@@ -93,6 +98,7 @@ interface DraftPatch {
   trend_table?: TrendTable;                  // INT-02 trend
   domain_results?: DomainResult[];           // thay toàn bộ (trend: 1 kết quả / kỳ)
   domains_keep?: DomainId[];                 // giữ domain_results của các domain này
+  business_insights?: { evidence_id: string; insights: DraftInsight[] }; // issue #146
 }
 ```
 
@@ -132,3 +138,26 @@ interface DraftPatch {
 9. **Seed:** khởi động thì dựng 8 ticket từ `seed-tickets.json` bằng cách chạy đồng bộ (không trễ) kịch bản tới `final_status`.
 10. **Lưu trữ:** `Map<ticket_id, MockTicket>` ở module scope. Reload trang là mất, seed dựng lại (giống `SessionStore` in-memory).
 11. **Giới hạn đã biết:** số liệu không đổi theo kỳ / kênh trong câu hỏi; Revise Gate 1 không thật sự áp góp ý (chỉ tăng revision và thêm "Đã áp dụng góp ý: …" vào `summary`); Revise Gate 2 chỉ đổi lời theo từ khóa, số giữ nguyên. Backend `PLANNER_LLM=stub` khác mock: bỏ qua feedback, revise 2 cổng luôn `200` (Gate 2 giữ nguyên `report_id` + lời, chỉ tăng `revision`).
+
+12. **Business Insights** (issue #146, backend PR #153; logic mock ở `web/lib/mock/insights.ts`). Ticket `uc03-happy` mới nhận fixture `uc03-insights` sau Gate 1. Mock bỏ key `business_insights` khi kịch bản thiếu fixture phù hợp hoặc Dev Panel đang giả lập hết lượt AI. Các ticket đã có trong trình duyệt vẫn dùng bản nháp đã lưu.
+    - **Dữ liệu:** 4 nhận định (`report_revision = 1`, `content_hash` = sha256 thật của JSON `{claim_refs, next_analysis, text}` sort khóa, không khoảng trắng, giữ Unicode):
+
+      | # | `verdict` | `review_status` | Nội dung (rút gọn) | Claim |
+      |---|---|---|---|---|
+      | 1 | `supported` | `pending` | TikTok Awareness: Reported 6,5 → Reconciled 2,6, chênh 3,9; dưới ngưỡng 0,7 × 6,5 = 4,55 → bị gắn cờ | roas_gap, threshold lt, cờ = true |
+      | 2 | `uncertain` | `pending` | FB Q4 Retarget: Reported 6,0 > trung vị 5,5 nhưng Reconciled 4,5 ≥ 0,7 × 6,0 = 4,2 → không gắn cờ | uc03_condition × 2, cờ = false |
+      | 3 | `uncertain` | `pending` | Cân nhắc dời ngân sách TikTok Awareness sang FB Q4 Retarget (Reconciled 4,5 so với 2,6) | roas_gap TikTok, uc03_condition FB |
+      | 4 | `unsupported` | `pending` | "Mọi campaign có Reported ROAS trên trung vị 5,5 đều bị gắn cờ" — sai vì FB Q4 Retarget 6,0 không bị gắn cờ | uc03_condition × 2, cờ FB = false |
+
+      `insight_evidence` có 10 claim (`ac1_…`, `evidence_id = ev1_…`), operand `{kind, metric, subject = campaign_id | campaigns_with_spend, subject_kind, periods, unit, measure, numerator?, denominator?, decision?}`, số là chuỗi decimal như backend (`mode="json"`).
+    - **`GET /tickets/{id}/report/insights/evidence`** (analyst, RBAC như `/plan`): ticket không ở `awaiting_report_review` hoặc draft không có insight → `409 conflict` "Ticket chưa có Business Insights chờ duyệt."; trả `{report_revision, evidence_id, verified_claims}`.
+    - **Draft có `business_insights`:** mọi `POST /report/decision` thiếu `report_revision` → `422 invalid_request` "Business Insights yêu cầu report_revision.".
+    - **`insight_review`** (validator Pydantic, `422 validation`, ticket không đổi): chỉ đi với `action = "revise"` + `report_revision`, không kèm `edited_summary`; `regenerate` bắt buộc `feedback`; các action khác **không** cần `feedback`. Field: `text` / `next_analysis` 1–8000 không trắng, `claim_refs` / `evidence_refs` 1–32 (claim_refs không trùng, không trắng), `insight_id` ≤ 80, `content_hash` 64 hex, `reason` 1–2000.
+    - Ticket luôn giữ `awaiting_report_review`. `insight_id` lạ → `422` "Business Insight không thuộc bản nháp này.".
+      - `verify`: item phải khớp snapshot (`insight_id`, `report_revision`, `content_hash`), `content_hash` + tập `evidence_refs` phải đúng của item, item `unsupported` → `422`. **Không tăng `revision`**; item thành `verified` với biên nhận `{verified_by, verified_at, reason, evidence_id, evidence_refs, report_revision, content_hash}`.
+      - `edit` / `remove` (có `insight_id` = bỏ 1, không có = bỏ hết) / `regenerate`: draft `revision + 1`, **mọi** item gắn lại revision mới: hash tính lại, `review_status = pending`, xóa xác minh, giữ `insight_id` và `verdict`. `edit` đổi nội dung thì `verdict` tính lại (UC03 → `uncertain`; chỉ câu "X chiếm N% chi phí … của tập báo cáo" sai số mới thành `unsupported`); `claim_refs` ngoài catalog → `422`.
+      - `regenerate` dùng lại bằng chứng hiện tại và giữ nguyên kế hoạch, lời diễn giải. Mock tạo nhận định mới từ fixture. Hết lượt → `429`, không có kết quả → `502`.
+    - **Revise trình bày thường** (không `insight_review`) trên draft có insight: như mục 7, đồng thời gắn insight sang revision mới (xóa mọi xác minh).
+    - **Approve:** `edited_summary` đi qua bước kiểm tra lời diễn giải theo loại báo cáo. Chỉ xuất bản nhận định đã xác minh đúng snapshot và có verdict hợp lệ, gồm `{insight_id, text, next_analysis, claim_refs, operands}`. Nếu không có nhận định đủ điều kiện thì vẫn duyệt báo cáo và bỏ key `business_insights`.
+    - **Quyền xem:** Manager thấy `published_report.business_insights`; Analyst thiếu domain thấy `business_insights = null`.
+    - **Lưu trữ:** draft / report nằm trong `localStorage` (`meshquery_mock_store_v1`). Để thử luồng, tạo ticket UC03 bằng câu hỏi về campaign có Reported ROAS cao và Reconciled ROAS thấp, duyệt Gate 1, rồi mở tab Nhận định ở Gate 2.

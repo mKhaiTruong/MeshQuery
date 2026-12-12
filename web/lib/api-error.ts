@@ -43,7 +43,7 @@ interface PydanticIssue {
   type?: string;
   loc?: (string | number)[];
   msg?: string;
-  ctx?: { max_length?: number; min_length?: number };
+  ctx?: { max_length?: number; min_length?: number; pattern?: string };
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -58,7 +58,23 @@ const FIELD_LABELS: Record<string, string> = {
   report_revision: "Revision bản nháp",
   confirmed_variants: "Biến thể đã xác nhận",
   action: "Thao tác",
+  // Business Insights (insight_review, issue #146)
+  insight_review: "Nhận định kinh doanh",
+  edit: "Sửa nhận định",
+  verify: "Xác minh nhận định",
+  remove: "Bỏ nhận định",
+  regenerate: "Tạo lại nhận định",
+  insight_id: "Mã nhận định",
+  text: "Nội dung nhận định",
+  next_analysis: "Bước kiểm tra tiếp theo",
+  claim_refs: "Claim đã kiểm chứng",
+  evidence_refs: "Claim dùng để xác minh",
+  content_hash: "Mã nội dung nhận định",
+  reason: "Lý do xác minh",
 };
+
+/** Pattern `\S` của backend (feedback, choice, edited_summary, text…): chuỗi chỉ có khoảng trắng. */
+const NON_BLANK_PATTERN = "\\S";
 
 function issueToText(i: PydanticIssue): string {
   const field = [...(i.loc ?? [])].reverse().find((p): p is string => typeof p === "string" && p !== "body");
@@ -71,7 +87,14 @@ function issueToText(i: PydanticIssue): string {
     case "missing":
       return `${label ?? "Nội dung"} không được để trống`;
     case "string_pattern_mismatch":
-      return `${label ?? "Nội dung"} không được chỉ chứa khoảng trắng`;
+      // Chỉ pattern `\S` mới là lỗi "toàn khoảng trắng"; pattern khác (vd content_hash 64 hex) là sai định dạng.
+      return i.ctx?.pattern === NON_BLANK_PATTERN
+        ? `${label ?? "Nội dung"} không được chỉ chứa khoảng trắng`
+        : `${label ?? "Nội dung"} không đúng định dạng`;
+    case "too_short":
+      return `${label ?? "Danh sách"} cần ít nhất ${i.ctx?.min_length ?? 1} mục`;
+    case "too_long":
+      return `${label ?? "Danh sách"} tối đa ${i.ctx?.max_length ?? "giới hạn"} mục`;
     case "extra_forbidden":
       return `Backend không nhận trường "${field ?? "?"}" (frontend và backend lệch phiên bản)`;
     case "value_error": {

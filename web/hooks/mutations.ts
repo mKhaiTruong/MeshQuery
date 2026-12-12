@@ -58,7 +58,14 @@ export function useReportDecision(id: string) {
       const prev = qc.getQueryData<TicketView>(keys.ticket(user?.id, id))?.draft_report;
       apply(v, true);
       if (b.action === "approve") toast("Đã gửi Manager", "success");
-      if (b.action === "revise") toast(...reportReviseToast(v, prev ?? null));
+      if (b.action === "revise") {
+        // Duyệt nhận định giữ ticket ở Gate 2, kể cả khi tạo lại nhận định.
+        if (b.insight_review && v.ticket.status === "awaiting_report_review") {
+          toast(b.insight_review.action === "verify" ? "Đã xác minh nhận định" : "Đã cập nhật nhận định kinh doanh", "success");
+        } else {
+          toast(...reportReviseToast(v, prev ?? null));
+        }
+      }
     },
   });
 }
