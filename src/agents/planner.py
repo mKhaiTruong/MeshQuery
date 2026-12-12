@@ -30,6 +30,8 @@ from src.agents.agentic_rag.planner_context import (
     retrieve_business_context,
 )
 from src.agents.capability_parameters import (
+    OPERATORS,
+    THRESHOLD,
     RankingParameters,
     ThresholdParameters,
     extract_ranking,
@@ -216,9 +218,9 @@ _CHANNEL_SCOPE = re.compile(
     re.IGNORECASE,
 )
 # Tháng thiếu năm mượn năm của tháng ngay sau nó: "tháng 8 và tháng 9 năm 2026", "T8 + T9/2026",
-# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026".
+# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026", "tháng 9 với tháng 10/2026" (AR12).
 _SHARED_MONTH_YEAR = re.compile(
-    r"\s*(?:và|so\s+với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
+    r"\s*(?:và|so\s+với|với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
     re.IGNORECASE,
 )
 _ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
@@ -237,8 +239,10 @@ _CHANNEL_LIST_SEPARATOR = re.compile(r"\s*(?:,\s*(?:(?:và|and)\s+)?|\b(?:và|an
 _UNCERTAIN_SCOPE = re.compile(r"\b(?:không\s+(?:phải\s+)?chỉ|không\s+(?:cần\s+)?loại|not\s+only)\b")
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
 # (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
+# "giữa tháng 8 và tháng 11/2026" là GIỮA HAI KỲ (so sánh), không phải nửa tháng 8 (AR12) → không tính là kỳ lẻ.
 _PARTIAL_MONTH = re.compile(
-    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
+    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa(?!\s+tháng\s+\d{1,2}(?:\s*/\s*\d{2,4})?\s+(?:và|với)\s+(?:tháng\s+|t)\d)"
+    r"|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
     r"|\d+\s+(?:ngày|ngay)\s+(?:đầu|cuối|dau|cuoi))\b",
     re.IGNORECASE,
 )
@@ -302,6 +306,60 @@ _ROAS_GAP_CHOICES = (
     "Một con số ROAS báo cáo tổng cho đúng kỳ đã hỏi",
     "Campaign nào có ROAS báo cáo cao nhưng ROAS đối soát thấp",
 )
+
+
+# UC03 kèm ngưỡng ROAS tuyệt đối ("ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1", AR12): UC03 không lọc
+# theo số tuyệt đối, chạy thẳng là lờ mất điều kiện → hỏi lại trước khi gọi LLM. "ngưỡng 60%" / số có % là
+# low_ratio, số kèm đơn vị tiền là chuyện khác → không tính.
+ROAS_GAP_STANDARD_CHIP = "Dùng chuẩn ROAS gap: ROAS báo cáo cao, ROAS đối soát < 70% ROAS báo cáo"
+# Không mở đầu bằng "chỉ": guard kênh đọc "chỉ …" thành mệnh đề kênh (xem _ROAS_GAP_CHOICES).
+_ROAS_FILTER_CHIP = "Lọc ROAS đối soát {symbol} {value}"
+_ROAS_FILTER_CHIP_LINE = re.compile(r"^Lọc ROAS đối soát (?:<=|>=|<|>|=) \d+(?:[.,]\d+)?$", re.MULTILINE)
+_ABSOLUTE_ROAS_OPERATORS = frozenset(OPERATORS) - {"từ", "bằng", "=", "hơn", "vượt"}
+_OPERATOR_SYMBOL = {"gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "eq": "="}
+_RATIO_WORD_BEFORE = re.compile(r"(?:ngưỡng|low[_ ]ratio|tỷ\s+lệ|tỉ\s+lệ)\s*[^\d\n]{0,12}$", re.IGNORECASE)
+_RECONCILED_SIDE = re.compile(r"(?<!\w)(?:đối\s+soát|thực\s+tế|reconciled)(?!\w)", re.IGNORECASE)
+
+
+def _absolute_roas_thresholds(text: str) -> list[re.Match[str]]:
+    return [
+        match for match in THRESHOLD.finditer(text)
+        if match["operator"].casefold() in _ABSOLUTE_ROAS_OPERATORS
+        and match["unit"] in {None, "lần"}
+        and not _RATIO_WORD_BEFORE.search(text, 0, match.start())
+    ]
+
+
+def roas_gap_absolute_threshold_issue(question: str) -> "PlannerAnalysis | None":
+    """Ask back when a ROAS-gap (UC03) question also sets an absolute ROAS number.
+
+    Example: "ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1 tháng 10/2026" → chips
+    ``[ROAS_GAP_STANDARD_CHIP, "Lọc ROAS đối soát < 1"]``. Skipped once a chip was clicked
+    (a clarification line holds one) and for relative thresholds ("ngưỡng 60%").
+    """
+    first, *clarifications = question.split("\n")
+    if any(line.strip() == ROAS_GAP_STANDARD_CHIP or _ROAS_FILTER_CHIP_LINE.match(line.strip())
+           for line in clarifications):
+        return None
+    if not _has_roas_gap_evidence(first):
+        return None
+    matches = _absolute_roas_thresholds(first)
+    if not matches:
+        return None
+    side = _RECONCILED_SIDE.search(first)
+    after = [match for match in matches if side is not None and match.start() > side.start()]
+    chosen = (after or matches)[-1 if not after else 0]
+    chips = [ROAS_GAP_STANDARD_CHIP, _ROAS_FILTER_CHIP.format(
+        symbol=_OPERATOR_SYMBOL[OPERATORS[chosen["operator"].casefold()]], value=chosen["number"],
+    )]
+    logger.info("planner_roas_gap_absolute_threshold")
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)
+
+
+def roas_filter_chip_threshold(question: str, metric: str) -> ThresholdParameters | None:
+    """Read the threshold of a clicked "Lọc ROAS đối soát < 1" chip (the original question has two numbers)."""
+    chips = _ROAS_FILTER_CHIP_LINE.findall(question)
+    return extract_threshold(chips[-1], metric) if chips else None
 
 
 def _named_roas_metrics(question: str) -> list[str]:
@@ -581,6 +639,38 @@ def _metric_clarification(
     )
 
 
+# "Top 5 chiến dịch tháng 11/2026" (AR12): xếp hạng chiến dịch mà không nêu chỉ số → hỏi chỉ số, không unsupported.
+_RANK_SUBJECT = re.compile(
+    r"(?<!\w)(?:top|bottom|xếp\s+hạng)\s*\d{1,3}\s+(?:các\s+)?(?:chiến\s+dịch|campaigns?)(?!\w)", re.IGNORECASE,
+)
+_RANK_FILLER_WORDS = _METRIC_REQUEST_WORDS | frozenset(
+    "nào những các danh sách liệt kê đứng đầu nhất của trong ở tại theo kênh tháng tuần quý năm".split()
+)
+
+
+def _rank_without_metric(question: str, vocabulary: _MetricVocabulary) -> PlannerAnalysis | None:
+    """Ask which metric to rank by when the question is only "top N chiến dịch" + period / channels.
+
+    Returns None when a clarification line was already sent, a metric label is named, or any
+    other word remains (e.g. "top 5 sản phẩm bán chạy" stays with the LLM's answer).
+    """
+    if "\n" in question or (subject := _RANK_SUBJECT.search(question)) is None:
+        return None
+    if _metric_label_matches(_metric_text(question), vocabulary)[0]:
+        return None
+    rest = question[:subject.start()] + " " + question[subject.end():]
+    rest = _CHANNEL_MENTION.sub(" ", PERIOD_TOKEN.sub(" ", rest))
+    words = re.findall(r"[^\W\d_]+", rest.casefold())
+    if any(word not in _RANK_FILLER_WORDS for word in words):
+        return None
+    accepts = CAPABILITY_REGISTRY[PlannerIntent.RANK_METRIC].accepts_metrics
+    chips = _metric_chips([name for name in METRIC_REGISTRY if accepts([name])], vocabulary)
+    if not chips:
+        return None
+    logger.info("planner_rank_without_metric")
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)
+
+
 def _metric_in_family(metric: str, term: str, vocabulary: _MetricVocabulary) -> bool:
     family = vocabulary.ambiguous.get(term)
     if family is not None:
@@ -700,6 +790,37 @@ def unavailable_channels(question: str) -> list[str]:
     for _, name in found:
         names.setdefault(name.casefold(), name)
     return list(names.values())
+
+
+SALES_CHANNEL_FILTER_MESSAGE = (
+    "Doanh thu đối soát chưa lọc được theo kênh (dữ liệu Sales chưa gắn kênh quảng cáo). "
+    "Bỏ điều kiện kênh để xem toàn bộ, hoặc hỏi doanh thu quy gán / ROAS đối soát theo kênh."
+)
+_METRIC_LABELS = {
+    metric: re.compile(rf"(?<!\w)(?:{label})(?!\w)", re.IGNORECASE)
+    for metric, label in _QUERY_METRIC_COMPATIBILITY_LABELS.items()
+}
+
+
+def _sales_only(metrics: Iterable[str]) -> bool:
+    metrics = list(metrics)
+    return bool(metrics) and all(METRIC_REGISTRY[metric].domains == {"sales"} for metric in metrics)
+
+
+def sales_channel_filter_issue(question: str, metrics: Iterable[str] = (), *, filtered: bool = False) -> PlannerAnalysis | None:
+    """Refuse early a Sales-only metric with a channel condition (AR12: "doanh thu đối soát … trừ TikTok").
+
+    Sales SQL has no channel column, so the plan builder refuses it anyway; asking channel
+    or threshold chips first only leads to the same refusal. Read from the question (the only
+    metric label named is Sales-only and a catalog channel is named) or from the LLM answer
+    (``metrics`` Sales-only and ``filtered``: it set channels / exclude_channels).
+    ``reconciled_roas`` spans Marketing + Sales, so it is never refused here.
+    """
+    named = {metric for metric, pattern in _METRIC_LABELS.items() if pattern.search(question)}
+    from_question = _sales_only(named) and bool(_mentioned_channels(question))
+    if from_question or (filtered and _sales_only(metrics)):
+        return PlannerAnalysis.unsupported(SALES_CHANNEL_FILTER_MESSAGE)
+    return None
 
 
 def unavailable_channel_message(names: list[str]) -> str:
@@ -839,13 +960,28 @@ def _joined_to_unknown_name(question: str, match: re.Match[str]) -> bool:
     return question[word_start].isupper() and _CHANNEL_MENTION.match(question, word_start) is None
 
 
+# Từ so sánh ("so sánh / đối chiếu") chỉ là so sánh KÊNH khi câu nhắc ≥ 2 kênh hoặc nói tới kênh khác / tổng.
+# "So sánh ROAS Google tháng 10 và tháng 11" (một kênh) là so sánh KỲ của kênh đó (AR12).
+_OTHER_CHANNEL_SIDE = re.compile(
+    r"(?<!\w)(?:kênh|channels?|tổng|toàn\s+bộ|tất\s+cả|còn\s+lại|khác|các\s+bên)(?!\w)", re.IGNORECASE,
+)
+
+
+def _compares_channels(question: str, mentions: list[re.Match[str]]) -> bool:
+    if _CHANNEL_COMPARISON.search(question) is None:
+        return False
+    named = {canonical_channel(match[0]) for match in mentions}
+    return len(named) != 1 or _OTHER_CHANNEL_SIDE.search(question) is not None
+
+
 def _unverified_include_matches(question: str, included: set[str], excluded: list[str] | None) -> bool:
     """Return whether channels outside any channel clause still match an include-only LLM answer.
 
     For "team Facebook với TikTok" or "ben google" (no "chỉ / kênh / bên" clause), accept
     the LLM's ``channels`` only when the question has no exclusion word, no hedge
     ("không chỉ"), no "hoặc", no channel comparison ("so sánh Google và Facebook",
-    "từng kênh"), no negated channel mention ("ngoài Google", "Google thì thôi"), no
+    "từng kênh"; one channel with no other side, as in "so sánh ROAS Google tháng 10 và
+    tháng 11", compares periods and is allowed), no negated channel mention ("ngoài Google", "Google thì thôi"), no
     channel joined to an unknown capitalized name ("Facebook với MySpace"), and the
     channels it names (catalog names and aliases) are exactly the LLM's ``channels``.
     Any missing or extra channel is not accepted.
@@ -856,10 +992,11 @@ def _unverified_include_matches(question: str, included: set[str], excluded: lis
         _EXCLUSION_WORDS.search(question)
         or _UNCERTAIN_SCOPE.search(question.casefold())
         or _OR_WORDS.search(question)
-        or _CHANNEL_COMPARISON.search(question)
     ):
         return False
     mentions = list(_CHANNEL_MENTION.finditer(question))
+    if _compares_channels(question, mentions):
+        return False
     if any(_negated(question, match) or _joined_to_unknown_name(question, match) for match in mentions):
         return False
     return {canonical_channel(match[0]) for match in mentions} == {canonical_channel(name) for name in included}
@@ -1779,6 +1916,45 @@ def period_coverage_issue(
     )
 
 
+# Từ được phép còn lại trong câu "metric + kỳ + phạm vi kênh" (AR12 N90): từ hỏi + từ phạm vi kênh + kênh catalog.
+_COVERAGE_ONLY_WORDS = _METRIC_REQUEST_WORDS | frozenset(
+    "không tính gồm chỉ lấy riêng trừ tru ngoại loại ngoài bỏ ra và với kênh của các nhé nha ạ số liệu".split()
+) | frozenset(CHANNEL_DISPLAY)
+
+
+def _unsupported_period_coverage_issue(
+    ticket: PlannerTicket, vocabulary: _MetricVocabulary,
+) -> PlannerAnalysis | None:
+    """Turn an LLM ``unsupported`` back into a period ask-back when the only problem is coverage (AR12 N90).
+
+    Live: "chi phí quảng cáo quý 3/2026, không tính email và tru Facebook" came back
+    ``unsupported`` although Q3/2026 only lies partly outside the data (08–11/2026), which the
+    contract answers with an ask-back. Only a question made of nothing but catalog metric
+    labels, explicit periods and channel scope words qualifies; any other word (forecast,
+    write, SQL, a threshold, "top", an unknown subject) keeps the LLM refusal. Sales-only
+    metrics with a channel filter stay refused too.
+
+    Returns:
+        The ``period_coverage_issue`` ask-back, or None to keep ``unsupported``.
+    """
+    question = _metric_text(ticket.question)
+    if _outside_single_metric(question):
+        return None
+    metrics, covered = _metric_label_matches(question, vocabulary)
+    if not metrics or sales_channel_filter_issue(question, metrics):
+        return None
+    rest = "".join(" " if any(start <= i < end for start, end in covered) else char for i, char in enumerate(question))
+    words = PERIOD_TOKEN.sub(" ", rest).replace(",", " ").replace(".", " ").split()
+    if not set(word.strip("!?;:") for word in words) <= _COVERAGE_ONLY_WORDS:
+        return None
+    try:
+        windows, _, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    domains = {str(domain) for metric in metrics for domain in METRIC_REGISTRY[metric].domains}
+    return period_coverage_issue(domains, windows)
+
+
 _MAX_PERIOD_CHIPS = 3
 
 
@@ -2008,6 +2184,14 @@ def _validate_analysis(
     # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
     if missing := unavailable_channels(ticket.question):
         return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
+    # LLM hỏi lại câu Sales-only + lọc kênh: chip nào cũng dẫn tới cùng lời từ chối của builder → báo luôn (AR12).
+    # LLM READY giữ luồng cũ (builder từ chối) trừ khi guard bên dưới sắp hỏi lại.
+    if (
+        result.status == PlannerStatus.NEEDS_CLARIFICATION
+        and _read_channel_chip(ticket.question) is None
+        and (sales_issue := sales_channel_filter_issue(ticket.question))
+    ):
+        return sales_issue
     domains = set(result.domains)
     if len(result.domains) != len(domains):
         raise ValueError("duplicate_domains")
@@ -2027,11 +2211,19 @@ def _validate_analysis(
             or result.metric_scope or result.ranking or result.threshold or result.trend_periods
         ):
             raise ValueError("unsupported_has_analysis")
+        # LLM từ chối câu chỉ có metric + kỳ ngoài coverage + phạm vi kênh → hỏi lại kỳ như contract (AR12 N90).
+        if coverage_issue := _unsupported_period_coverage_issue(ticket, _metric_vocabulary(knowledge_scope)):
+            return coverage_issue
     if result.status == PlannerStatus.NEEDS_CLARIFICATION:
         if not any(suggestion.strip() for suggestion in result.suggestions):
             raise ValueError("clarification_requires_suggestions")
     elif result.suggestions:
         raise ValueError("unexpected_suggestions")
+
+    if result.status != PlannerStatus.READY and (
+        rank_issue := _rank_without_metric(ticket.question, _metric_vocabulary(knowledge_scope))
+    ):
+        return rank_issue
 
     if result.status != PlannerStatus.READY:
         explicit_gap = _explicit_roas_gap(ticket)
@@ -2157,6 +2349,8 @@ def _validate_analysis(
         return result
     if not trust_channel_scope and chip_scope is None:
         if not _validate_channel_scope(ticket.question, channels, excluded):
+            if sales_issue := sales_channel_filter_issue(ticket.question, result.metrics, filtered=True):
+                return sales_issue
             return PlannerAnalysis(
                 status=PlannerStatus.NEEDS_CLARIFICATION,
                 suggestions=_channel_scope_chips(ticket.question, channels, excluded),
@@ -2188,7 +2382,12 @@ def _validate_analysis(
 
     grain = ticket.grain or filters.grain or "month"
     suggestions = []
-    if result.intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC, PlannerIntent.TREND_ANALYSIS}:
+    # Chip "Lọc ROAS đối soát < X" đã chốt chỉ số: câu gốc nhắc cả 2 ROAS nhưng không hỏi lại "ROAS nào".
+    roas_filter_chip = (
+        result.intent == PlannerIntent.FILTER_METRIC and result.metrics == ["reconciled_roas"]
+        and roas_filter_chip_threshold(ticket.question, "reconciled_roas") is not None
+    )
+    if result.intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC, PlannerIntent.TREND_ANALYSIS} and not roas_filter_chip:
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope), single_value=False):
             return issue
     if result.intent == PlannerIntent.RANK_METRIC:
@@ -2197,6 +2396,8 @@ def _validate_analysis(
             suggestions.append("Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất.")
     if result.intent == PlannerIntent.FILTER_METRIC:
         threshold = extract_threshold(ticket.question, result.metrics[0])
+        if roas_filter_chip:
+            threshold = roas_filter_chip_threshold(ticket.question, "reconciled_roas")
         if threshold is None or (result.threshold is not None and result.threshold != threshold):
             suggestions.append("Ghi một toán tử, giá trị ngưỡng và đơn vị phù hợp với chỉ số.")
     low_ratio = None
@@ -2235,6 +2436,10 @@ def _validate_analysis(
         unit = "tuần" if grain == "week" else "tháng"
         suggestions.append(f"App đang tính theo {unit} — bạn muốn xem cả {unit} chứa khoảng ngày này không?")
 
+    if suggestions and (
+        sales_issue := sales_channel_filter_issue(ticket.question, result.metrics, filtered=bool(channels or excluded))
+    ):
+        return sales_issue
     period_start, period_end = target or (None, None)
     compare_start, compare_end = base or (None, None)
     resolved_filters = AnalysisFilters(
@@ -2469,6 +2674,10 @@ async def analyze_ticket(
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
     ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+    # UC03 kèm ngưỡng ROAS tuyệt đối: hỏi lại bằng code, không tốn lượt LLM (AR12; trước đây LLM lờ điều kiện
+    # hoặc trả output sai schema 3 lần → 502). Kênh chưa có dữ liệu vẫn được báo trước.
+    if not unavailable_channels(ticket.question) and (issue := roas_gap_absolute_threshold_issue(ticket.question)):
+        return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
     context = None

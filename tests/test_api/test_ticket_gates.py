@@ -882,3 +882,43 @@ def test_insights_llm_failure_still_creates_draft(api, connector, insights_on):
     assert gate1["ticket"]["status"] == "awaiting_report_review"
     assert "business_insights" not in gate1["draft_report"]
     assert api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST).status_code == 200
+
+
+# ----- AR12 #6: LLM điền số sai ràng buộc mọi lượt → hỏi lại, không 502 -----
+
+
+def _always(reply):
+    calls = []
+
+    def respond(messages):
+        calls.append(messages)
+        return AIMessage(content=json.dumps(reply))
+
+    return RunnableLambda(respond), calls
+
+
+def test_planner_value_error_every_retry_asks_back_instead_of_502(api):
+    """Kiểm tra LLM điền low_ratio = 1.5 (> 1) cả 2 lượt → ticket needs_clarification + gợi ý diễn đạt lại, không 502."""
+    from src.services.ticket_service import REPHRASE_SUGGESTION
+
+    llm, calls = _always({
+        "status": "ready", "intent": "UC03", "domains": ["marketing", "sales"],
+        "metrics": ["reported_roas", "reconciled_roas"], "filters": {"grain": "month", "low_ratio": 1.5},
+        "suggestions": [],
+    })
+    app.dependency_overrides[routes.get_planner_llm] = lambda: llm
+    resp = api.post("/api/v1/tickets", json={"question": "Campaign nào ROAS báo cáo cao nhưng ROAS đối soát thấp "
+                                                         "tháng 10/2026?"}, headers=MANAGER)
+    assert len(calls) == 2
+    assert resp.status_code == 200
+    assert resp.json()["ticket"]["status"] == "needs_clarification"
+    assert resp.json()["error"]["suggestions"] == [REPHRASE_SUGGESTION]
+
+
+def test_planner_unknown_field_every_retry_still_502(api):
+    """Đối chứng (redteam RT2-SQL): field lạ "sql" cả 2 lượt vẫn 502, ticket không được lưu."""
+    llm, _ = _always({"status": "ready", "sql": "DELETE FROM orders"})
+    app.dependency_overrides[routes.get_planner_llm] = lambda: llm
+    resp = api.post("/api/v1/tickets", json={"question": QUESTION}, headers=MANAGER)
+    assert resp.status_code == 502
+    assert routes._TICKETS == {}

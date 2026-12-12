@@ -54,7 +54,8 @@ def load_aliases(path: Path = ALIASES_PATH) -> AliasCatalog:
 
     Args:
         path: YAML file with ``channels``, ``metrics``, ``negations``, ``question_words``,
-            ``keep_tails``, ``money_units``, ``money_leads``, ``period_phrases`` and ``period_words`` sections.
+            ``keep_tails``, ``money_units``, ``money_leads``, ``period_phrases`` and ``period_words`` sections;
+            ``unaccented_words`` is optional.
 
     Returns:
         The indexed catalog, with aliases keyed by their casefolded spelling.
@@ -69,6 +70,7 @@ def load_aliases(path: Path = ALIASES_PATH) -> AliasCatalog:
         phrases=MappingProxyType({
             **_invert(data["metrics"]), **_invert(data["negations"]), **_invert(data["question_words"]),
             **_invert(data["keep_tails"]), **_invert(data["period_phrases"]),
+            **_invert(data.get("unaccented_words") or {}),
         }),
         money_units=MappingProxyType(_invert(data["money_units"])),
         money_leads=tuple(_key(word) for word in data["money_leads"]),
@@ -107,14 +109,32 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
         flags,
     )
     money_lead_before = re.compile(rf"(?<!\w)(?:{_alternation(catalog.money_leads)})\s*$", flags)
+    names = _alternation(_channel_names(catalog))
+    # "bo Email", "bo kenh gg": "bo" không dấu chỉ là "bỏ" khi ngay sau là kênh (có thể qua 1–2 từ đệm).
+    # Không đổi từ ghép "toan bo" (toàn bộ); "bo phan" (bộ phận) bị loại vì "phan" không nằm trong tập đệm.
+    bo_before_channel = re.compile(
+        rf"(?<!\w)(?<!toan )(?<!toàn )bo(?=\s+(?:(?:{'|'.join(_CHANNEL_FILLERS)})\s+){{0,2}}(?:{names})(?!\w))", flags,
+    )
+    # "tru kenh gg": chỉ khi có chữ "kênh" ngay trước kênh. "tru gg ra" trơn giữ nguyên (J32: guard
+    # _ascii_tru_before_channel của Planner hỏi lại kèm proposal).
+    tru_before_labelled_channel = re.compile(rf"(?<!\w)tru(?=\s+(?:kenh|kênh)\s+(?:{names})(?!\w))", flags)
     return (
+        # Tháng trơn nối với tháng có năm ("t8 den t10/2026", "t8-t11/26") chạy trước khi "t10/2026" bị nở.
+        (_BARE_T_BEFORE_PERIOD, _expand_bare_t),
         # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
         (_ABBREVIATED_PERIOD, _expand_abbreviated_period),
         (phrase, lambda match: catalog.phrases[_key(match[0])]),
+        (bo_before_channel, "bỏ"),
+        (tru_before_labelled_channel, "trừ"),
+        (_TU_DEN_BEFORE_MONTH, lambda match: _TU_DEN[match[0].casefold()]),
+        (_SPENT_BUDGET, _expand_spent_budget),
+        (_NHUNG_BEFORE_METRIC, "nhưng"),
         (_BN_AT_QUESTION_END, "bao nhiêu"),
         (channel, lambda match: _channel_display(catalog.channels[_key(match[0])])),
         (period, lambda match: catalog.period_words[_key(match[0])][0]),
         (period_after_number, lambda match: f"{match['lead']}{catalog.period_words[_key(match['word'])][0]}"),
+        # "tháng 9/26" (năm 2 số sau "/") → "tháng 9/2026"; chạy sau khi "thang" đã thành "tháng".
+        (_MONTH_SHORT_YEAR, _expand_month_short_year),
         (money, lambda match: f"{match['lead']} {catalog.money_units[_key(match['unit'])]}"),
         # Luật "k" chạy cuối: kỳ không dấu đã thành "tháng 10" nên _K_AFTER_PERIOD chỉ cần chữ có dấu.
         (_K_WORD, lambda match: _replace_k(match, money_lead_before)),
@@ -128,6 +148,59 @@ _ABBREVIATED_PERIOD = re.compile(
     re.IGNORECASE,
 )
 _PERIOD_WORD = {"t": "tháng", "q": "quý"}
+# "t8" trơn (chưa có năm) đứng trước từ nối + một tháng khác có năm: "t8 den t10/2026", "t8-t11/26",
+# "t10 voi t11/26", "t9 và tháng 10/2026". Nở thành "tháng 8" để luật dùng chung năm của Planner đọc được;
+# "-" giữa hai tháng thành "đến" (khoảng tháng). "T10" đứng một mình vẫn giữ (mơ hồ, xem _ABBREVIATED_PERIOD).
+_BARE_T_BEFORE_PERIOD = re.compile(
+    r"(?<!\w)t(?P<number>1[0-2]|0?[1-9])(?![\w/])"
+    r"(?P<joiner>\s*(?:-|–|—)\s*|\s+(?:den|đến|toi|tới|va|và|voi|với|so\s+voi|so\s+với)\s+|\s*,\s*)"
+    r"(?=(?:t|tháng\s+|thang\s+)(?:1[0-2]|0?[1-9])\s*/\s*[0-9]{2,4}(?!\w))",
+    re.IGNORECASE,
+)
+# "tháng 9/26": năm 2 số sau "/" (PERIOD_TOKEN của Planner chỉ nhận đủ 4 số ở dạng "tháng N/YYYY").
+_MONTH_SHORT_YEAR = re.compile(r"(?<!\w)(tháng\s+)(1[0-2]|0?[1-9])\s*/\s*([0-9]{2})(?![\w/])(?!-\d)", re.IGNORECASE)
+# "tu thang 8 den thang 11", "tu t8 den t10": "tu" / "den" chỉ là "từ" / "đến" ngay trước tháng.
+_TU_DEN = {"tu": "từ", "den": "đến"}
+_TU_DEN_BEFORE_MONTH = re.compile(r"(?<!\w)(?:tu|den)(?=\s+(?:tháng|thang|t)\s*(?:1[0-2]|0?[1-9])(?!\d))", re.IGNORECASE)
+# "nhung" vừa là "nhưng" vừa là "những" ("nhung chien dich"): chỉ đổi khi ngay sau là một chỉ số / vế đối lập.
+_NHUNG_BEFORE_METRIC = re.compile(
+    r"(?<!\w)nhung(?=\s+(?:roas|dt|doanh|chi\s+phí|chi\s+phi|cp|lại|lai|thấp|thap|thực|thuc|đối|doi)(?!\w))",
+    re.IGNORECASE,
+)
+# "tiêu nhiều ngân sách nhất" / "chi ít tiền nhất" (đã chi, AR12) = chi phí quảng cáo cao / thấp nhất.
+# "ngân sách dự kiến / kế hoạch" là ngân sách chưa chi → ngoài phạm vi, giữ nguyên để Planner từ chối.
+_SPENT_BUDGET = re.compile(
+    r"(?<!\w)(?:tiêu(?:\s+tốn)?|chi|tieu(?:\s+ton)?)\s+(?P<amount>nhiều|nhieu|ít|it)?\s*"
+    r"(?:ngân\s+sách|ngan\s+sach|tiền|tien)(?!\w)(?!\s+(?:dự\s+kiến|kế\s+hoạch|du\s+kien|ke\s+hoach))"
+    r"(?P<most>\s+nhất|\s+nhat)?",
+    re.IGNORECASE,
+)
+_LESS = {"ít", "it"}
+
+
+def _expand_spent_budget(match: re.Match[str]) -> str:
+    if match["most"]:
+        return "chi phí quảng cáo " + ("thấp nhất" if (match["amount"] or "").casefold() in _LESS else "cao nhất")
+    return "chi phí quảng cáo"
+
+
+_CHANNEL_FILLERS = ("kenh", "kênh", "cac", "các", "ben", "bên", "cua", "của", "di", "đi")
+
+
+def _channel_names(catalog: AliasCatalog) -> set[str]:
+    return set(catalog.channels) | set(catalog.channels.values()) | {name.casefold() for name in CHANNEL_DISPLAY.values()}
+
+
+def _expand_bare_t(match: re.Match[str]) -> str:
+    joiner = match["joiner"]
+    if joiner.strip() in {"-", "–", "—"}:
+        joiner = " đến "
+    return f"tháng {int(match['number'])}{joiner}"
+
+
+def _expand_month_short_year(match: re.Match[str]) -> str:
+    year = short_year(match[3])
+    return match[0] if year is None else f"{match[1]}{int(match[2])}/{year}"
 
 
 def short_year(digits: str) -> int | None:

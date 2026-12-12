@@ -55,6 +55,8 @@ CHANNEL_ALIASES = MappingProxyType({
 # "x" chỉ tính khi đứng sau từ chỉ kênh ("kênh x", "trên X"), xem _UNAVAILABLE_X ở planner.
 UNAVAILABLE_CHANNELS = frozenset({
     "ig", "insta", "instagram", "twitter", "threads", "youtube", "yt", "zalo", "shopee",
+    # Sàn TMĐT (AR12): chưa có dữ liệu → báo thẳng, không hỏi lại.
+    "lazada", "tiki", "sendo",
 })
 
 
