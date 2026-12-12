@@ -8,6 +8,7 @@ from langchain_core.runnables import RunnableLambda
 
 from eval.planner_runtime import assert_runtime_compatible, run_runtime_case, runtime_snapshot
 from src.agents import planner
+from src.agents.agentic_rag import planner_context
 from src.agents.example_retriever import load_examples
 from src.api import routes
 from src.main import app
@@ -17,6 +18,9 @@ from src.main import app
 async def test_evaluator_payload_and_retrieval_match_runtime(monkeypatch, rag):
     monkeypatch.setenv("PLANNER_RAG_ENABLED", rag)
     monkeypatch.setenv("PLANNER_RAG_EXAMPLES", rag)
+    # Loading the real knowledge files can exceed the production deadline on CI.
+    # This test compares payloads. The retrieval tests cover the timeout fallback.
+    monkeypatch.setattr(planner_context, "RETRIEVAL_TIMEOUT_SECONDS", 10.0)
     captured = []
     settings = routes.get_settings()
     monkeypatch.setattr(settings, "planner_llm", "openai")
