@@ -143,9 +143,9 @@ def _metric_charts(table: MetricTable) -> list[AllowedChart]:
 def _trend_charts(table: TrendTable) -> list[AllowedChart]:
     if not table.rows or not table.periods:
         return []
-    values = [_number(value) for row in table.rows for value in row.values]
+    drawable_rows = sum(any(_number(value) is not None for value in row.values) for row in table.rows)
     totals = [_number(value) for value in table.totals]
-    if not any(value is not None for value in [*values, *totals]):
+    if not drawable_rows and all(value is None for value in totals):
         return []
     label = _LABELS.get(table.metric, table.metric)
     charts = [_option("trend_latest:kpi", "kpi", ("single_value",), f"{label} kỳ mới nhất")]
@@ -153,10 +153,10 @@ def _trend_charts(table: TrendTable) -> list[AllowedChart]:
     has_totals = len(table.rows) >= MIN_CATEGORIES
     known_totals = sum(value is not None for value in totals)
     latest = [(row.channel, value) for row in table.rows if (value := _number(row.values[-1])) is not None]
-    if enough_periods and any(value is not None for value in values):
+    if enough_periods and drawable_rows:
         charts.append(_option(
             "trend_by_campaign:line", "line", ("change_over_time",), f"{label} theo campaign",
-            len(table.rows), limit=LINE_MAX_SERIES,
+            drawable_rows, limit=LINE_MAX_SERIES,
         ))
     if len(table.periods) >= MIN_CATEGORIES and has_totals and known_totals >= MIN_CATEGORIES:
         charts.append(_option(
@@ -198,7 +198,7 @@ def allowed_charts(report: EvidenceBundle | PublishedReport | DraftReport) -> li
                 c for c in all_comparisons if c.metric == metric
                 and (_number(c.base_value) is not None or _number(c.target_value) is not None)
             ]
-            charts = [_option("comparison:kpi", "kpi", ("single_value", "comparison"), "So sánh hai kỳ")] if rows or items else []
+            charts = [_option("comparison:kpi", "kpi", ("single_value", "comparison"), "So sánh hai kỳ")] if rows else []
             if items:
                 charts.append(_option(
                     "comparison_by_campaign:column_grouped", "column_grouped", ("comparison", "change_over_time"),

@@ -1,6 +1,8 @@
 """PR #148 sections 10–11, boundary data and fallback semantics; no LLM or database."""
 
+import json
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -26,6 +28,25 @@ def evidence(**fields) -> EvidenceBundle:
         domain_results=[DomainResult(query_id="synthetic", domain="marketing", status="ok", columns=[], rows=[], elapsed_ms=0)],
         checks=ReportChecks(grain="pass", number="skipped"), **({"rows": []} | fields),
     )
+
+
+CHART_FIXTURES = json.loads((Path(__file__).parents[1] / "fixtures" / "chart-rules.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", CHART_FIXTURES, ids=lambda case: case["name"])
+def test_chart_rules_shared_with_frontend(case):
+    charts = allowed_charts(evidence(**case["report"]))
+    assert [chart.id for chart in charts if chart.kind not in {"kpi", "table"}] == case["visual_ids"]
+    assert [chart.id for chart in charts if chart.kind == "kpi"] == case["kpi_ids"]
+    if charts:
+        assert charts[-1].id == "detail:table"
+    if "selected_id" in case:
+        chosen = check_choice(case["selected_id"], charts)
+        assert (chosen.id if chosen else None) == (
+            case["selected_id"] if case["selected_id"] in case["visual_ids"] + case["kpi_ids"] else None
+        )
+    if "truncated_lines" in case:
+        assert check_choice("trend_by_campaign:line", charts).truncated == case["truncated_lines"]
 
 
 def metric_report(n=7, metric="ad_spend", channels=4, values=None):

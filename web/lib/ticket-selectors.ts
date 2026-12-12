@@ -1,4 +1,4 @@
-import type { DraftReport, EvidenceBundle, Operation, PlanParams, QueryPlan, Role, TicketView } from "./contract";
+import type { DraftReport, EvidenceBundle, Operation, PlanParams, QueryPlan, Role, Ticket, TicketView } from "./contract";
 import { GATE_BY_STATUS } from "./contract";
 import { isDeterministicReport } from "./metric";
 
@@ -6,6 +6,13 @@ export type Screen = "M1" | "M2" | "A1" | "A2" | "readonly";
 
 export const screenFor = (role: Role, v: TicketView): Screen =>
   role === "manager" ? (v.ticket.status === "published" ? "M2" : "M1") : (GATE_BY_STATUS[v.ticket.status] ?? "readonly");
+
+export function managerTicketHref(ticket: Pick<Ticket, "ticket_id" | "status">): string | null {
+  const id = encodeURIComponent(ticket.ticket_id);
+  if (ticket.status === "published") return `/tickets/${id}`;
+  if (ticket.status === "failed" || ticket.status === "rejected") return `/tickets?ticket=${id}`;
+  return null;
+}
 
 export const variantQueries = (p: QueryPlan) => p.queries.filter((q) => q.kind === "variant");
 export const hasOp = (p: QueryPlan, op: Operation["op"]) => p.operations.some((o) => o.op === op);

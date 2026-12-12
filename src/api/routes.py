@@ -43,6 +43,7 @@ from src.models.schemas import (
     TicketStatus,
     TicketView,
 )
+from src.services.business_insights import BusinessInsightService
 from src.services.chart_selection import LlmChartSelector
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, ForbiddenDomainsError
@@ -276,6 +277,10 @@ def get_ticket_service(
         LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
         report_reviser=LlmReportReviser(llm, stub=stub),
         chart_selector=LlmChartSelector(enabled=settings.dashboard_llm, stub=stub),
+        business_insights=(
+            BusinessInsightService(timeout=settings.business_insights_timeout_seconds, stub=stub)
+            if settings.business_insights_enabled else None
+        ),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
     )
@@ -450,6 +455,15 @@ async def decide_plan(
     """
     try:
         return service.view(await service.decide_plan(ticket_id, decision, user, connector), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.get("/tickets/{ticket_id}/report/insights/evidence", response_model=None)
+async def get_insight_evidence(ticket_id: str, user: Analyst, service: Service) -> dict | JSONResponse:
+    """Claim đã kiểm chứng cho Business Insights của draft (#146); `409` khi draft không có insight."""
+    try:
+        return service.insight_evidence(ticket_id, user)
     except _HANDLED_ERRORS as exc:
         return _error_response(exc, ticket_id)
 

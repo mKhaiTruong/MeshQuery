@@ -5,10 +5,15 @@
 import { engine, pickScenario } from "../lib/mock/engine";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser, DraftReport } from "../lib/contract";
-import { canApproveReport, canRegenerateReport, channelScope, reportSummaryMode } from "../lib/ticket-selectors";
+import { canApproveReport, canRegenerateReport, channelScope, managerTicketHref, reportSummaryMode } from "../lib/ticket-selectors";
+import { managerNotifications } from "../lib/notifications";
 import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
-import { formatMoneyFull } from "../lib/format";
+import { formatMoneyFull, formatSummaryMoney } from "../lib/format";
 import { emptyResultCopy } from "../lib/evidence";
+import { buildDashboard } from "../lib/dashboard-rules";
+import { reportQuickTake } from "../lib/report-quick-take";
+import { reportReaderSentences } from "../hooks/useReportReader";
+import { toSpeech } from "../lib/speech-text";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const all: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
@@ -40,7 +45,8 @@ ok(engine.listTickets(mgr).length === 8, "mgr_01 thấy 8 ticket seed");
 ok(status(() => engine.listTickets(null)) === 401, "không user → 401");
 
 // UC03 đủ 2 gate
-const v1 = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" });
+const uc03Question = "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?";
+const v1 = engine.createTicket(mgr, { question: uc03Question });
 const id = v1.ticket.ticket_id;
 ok(v1.ticket.status === "awaiting_plan_approval" && v1.plan === null, "tạo ticket → awaiting_plan_approval, manager không thấy plan");
 ok(status(() => engine.getPlan(mgr, id)) === 403, "manager gọi /plan → 403 (sai role)");
@@ -54,11 +60,29 @@ const v2 = engine.planDecision(all, id, { action: "approve", revision: 1 });
 ok(v2.ticket.status === "awaiting_report_review" && !!v2.draft_report, "Gate 1 approve → awaiting_report_review + draft");
 ok(v2.draft_report!.evidence.rows.find((r) => r.flagged)?.campaign_id === "tt_3007", "TikTok Awareness bị cờ");
 ok(status(() => engine.reportDecision(mkt, id, { action: "approve", revision: 1 })) === 403, "ana_mkt Gate 2 → 403");
+const insights = v2.draft_report?.business_insights?.insights ?? [];
+ok(insights.length === 4 && insights.every((item) => item.review_status === "pending" && item.operands?.length), "UC03 tự sinh nhận định chờ xác minh sau Gate 1, có operands");
+ok(status(() => engine.reportDecision(all, id, { action: "approve", revision: 1 })) === 422, "Có nhận định: thiếu report_revision → 422");
+const first = insights[0];
+if (first) {
+  const reviewed = engine.reportDecision(all, id, {
+    action: "revise", revision: 1, report_revision: 1,
+    insight_review: { action: "verify", insight_id: first.insight_id, content_hash: first.content_hash, evidence_refs: first.claim_refs },
+  });
+  ok(reviewed.draft_report?.revision === 1 && reviewed.draft_report.business_insights?.insights[0].review_status === "verified", "Xác minh nhận định supported và giữ revision");
+}
 // Grounding Gate 2 (PR #48 / #50): số không có trong evidence → 422 invalid_request, ticket + draft không đổi.
 const flaggedRow = v2.draft_report!.evidence.rows.find((r) => r.flagged)!;
+const otherFlagged = { ...flaggedRow, campaign_id: "another_campaign", campaign_name: "Campaign thứ hai" };
+const flaggedCard = buildDashboard({ rows: [flaggedRow, otherFlagged] }).cards.find((card) => card.attention);
+const flaggedNotes = flaggedCard?.note?.split("\n") ?? [];
+ok(
+  flaggedNotes.length === 2 && flaggedNotes[0].includes(flaggedRow.campaign_name) && flaggedNotes[1].includes(otherFlagged.campaign_name),
+  "Dashboard: thẻ Cần chú ý liệt kê đủ campaign trên từng dòng",
+);
 const groundErr = (() => {
   try {
-    engine.reportDecision(all, id, { action: "approve", revision: 1, edited_summary: "Reconciled ROAS của TikTok Awareness là 987.65 lần" });
+    engine.reportDecision(all, id, { action: "approve", revision: 1, report_revision: 1, edited_summary: "Reconciled ROAS của TikTok Awareness là 987.65 lần" });
   } catch (e) {
     return e instanceof ApiRequestError ? e : null;
   }
@@ -70,12 +94,36 @@ ok(afterGround.ticket.status === "awaiting_report_review" && afterGround.draft_r
 const v3 = engine.reportDecision(all, id, {
   action: "approve",
   revision: 1,
+  report_revision: 1,
   edited_summary: `Lời đã sửa: Reconciled ROAS của ${flaggedRow.campaign_name} là ${String(flaggedRow.reconciled_roas).replace(".", ",")} lần`,
 });
 ok(v3.ticket.status === "published", "Gate 2 approve → published");
 const mv = engine.getTicket(mgr, id);
 ok(mv.published_report?.summary_text.startsWith("Lời đã sửa: Reconciled ROAS") &&mv.plan === null && mv.draft_report === null, "manager thấy PublishedReport, không plan/draft");
 ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
+ok(reportQuickTake(mv.published_report!)?.before.includes(flaggedRow.campaign_name), "UC03: kết luận nhanh vẫn nêu campaign bị cờ");
+const publishedInsights = mv.published_report?.business_insights;
+ok(publishedInsights?.length === 1 && publishedInsights[0].insight_id === first?.insight_id && publishedInsights[0].operands?.length, "Approve cùng edited_summary; chỉ xuất bản nhận định đã xác minh và operands");
+
+const fallbackId = engine.createTicket(mgr, { question: uc03Question }).ticket.ticket_id;
+engine.devToggleRateLimited();
+const fallback = engine.planDecision(all, fallbackId, { action: "approve", revision: 1 });
+engine.devToggleRateLimited();
+ok(fallback.ticket.status === "awaiting_report_review" && fallback.draft_report && !("business_insights" in fallback.draft_report), "Hết lượt sinh nhận định vẫn tới Gate 2, không có key business_insights");
+ok(engine.reportDecision(all, fallbackId, { action: "approve", revision: 1 }).ticket.status === "published", "Draft thiếu nhận định vẫn duyệt được");
+
+const regenerationId = engine.createTicket(mgr, { question: uc03Question }).ticket.ticket_id;
+const beforeRegeneration = engine.planDecision(all, regenerationId, { action: "approve", revision: 1 }).draft_report!;
+const regenerated = engine.reportDecision(all, regenerationId, {
+  action: "revise", revision: 1, report_revision: 1, feedback: "Tập trung vào thay đổi",
+  insight_review: { action: "regenerate" },
+});
+ok(regenerated.ticket.status === "awaiting_report_review" && regenerated.draft_report?.revision === 2 &&
+  regenerated.draft_report.summary_text === beforeRegeneration.summary_text &&
+  regenerated.draft_report.business_insights?.insights[0].insight_id !== beforeRegeneration.business_insights?.insights[0].insight_id,
+"Tạo lại nhận định giữ lời diễn giải và Gate 2, dùng revision và ID mới");
+const publishedWithoutVerification = engine.reportDecision(all, regenerationId, { action: "approve", revision: 1, report_revision: 2 }).published_report;
+ok(publishedWithoutVerification && !("business_insights" in publishedWithoutVerification), "Duyệt khi mọi nhận định còn pending → báo cáo không có key business_insights");
 
 // Clarify
 const c = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" });
@@ -176,6 +224,17 @@ const rj = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Report
 ok(status(() => engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1 })) === 422, "reject không lý do → 422");
 const rv = engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Thiếu UTM" });
 ok(rv.ticket.status === "rejected" && engine.getTicket(mgr, rj.ticket.ticket_id).ticket.feedback === "Thiếu UTM", "reject → Manager thấy lý do");
+for (const view of [gv, rv]) {
+  const href = `/tickets?ticket=${view.ticket.ticket_id}`;
+  ok(
+    managerTicketHref(view.ticket) === href && managerNotifications([view])[0]?.href === href,
+    `${view.ticket.status}: sidebar và thông báo mở đúng dòng trong Ticket của tôi`,
+  );
+}
+ok(
+  managerTicketHref(mv.ticket) === `/tickets/${mv.ticket.ticket_id}` && managerTicketHref(ge.ticket) === null,
+  "Manager: ticket đã gửi mở báo cáo và ticket chờ duyệt không có link ở sidebar",
+);
 
 // 422 Pydantic (backend LLM10 / LLM01) — formatter dùng chung cho httpApi + mock
 function body(fn: () => unknown) {
@@ -249,7 +308,62 @@ for (const [question, scenario, op] of INT02) {
   ok(status(() => engine.reportDecision(all, tid, { action: "approve", revision: 1 })) === 200, `${op}: approve lời gốc → published`);
   const pub = engine.getTicket(mgr, tid).published_report!;
   ok(isDeterministicReport(pub) && pub.summary_text === d.summary_text, `${op}: PublishedReport đóng băng bảng + lời gốc`);
+  if (op === "trend_analysis" || op === "query_metric") {
+    const isTrend = op === "trend_analysis";
+    const expectedId = isTrend ? "trend_total:line" : "metric_by_campaign:hbar";
+    ok(d.chart_choice?.source === (isTrend ? "llm" : "fallback") && d.chart_choice.id === expectedId, `${op}: draft có chart_choice mock`);
+    ok(JSON.stringify(pub.chart_choice) === JSON.stringify(d.chart_choice), `${op}: giữ chart_choice khi publish`);
+    ok(
+      buildDashboard(d.evidence, d.chart_choice?.id).charts[0]?.id === expectedId &&
+        buildDashboard(pub, pub.chart_choice?.id).charts[0]?.id === expectedId,
+      `${op}: Analyst và Manager có cùng biểu đồ chính`,
+    );
+    const take = reportQuickTake(pub);
+    ok(take?.value === formatMoneyFull(1_000_000_000), `${op}: Manager có kết luận nhanh từ bảng đã xuất bản`);
+    if (take) {
+      const conclusion = `Kết luận nhanh: ${take.before}${take.value}${take.after}`;
+      const { summarySentences, sentences } = reportReaderSentences(pub.summary_text, conclusion);
+      ok(
+        summarySentences.length > 0 && sentences.length === summarySentences.length + 1 &&
+          sentences[summarySentences.length] === conclusion && !summarySentences.includes(conclusion),
+        `${op}: bộ đọc phát kết luận sau lời diễn giải và giữ nguyên các câu tô sáng`,
+      );
+    }
+    if (pub.trend_table) {
+      const displaySummary = formatSummaryMoney(pub.summary_text);
+      ok(
+        displaySummary.includes("630.000.000 → 730.000.000 → 1.000.000.000 VND") &&
+          displaySummary.includes("FB Q4 Retarget (fb_1024): 250.000.000 → 280.000.000 → 300.000.000 VND"),
+        "trend: phân cách mọi số tiền trong chuỗi, giữ mã campaign",
+      );
+      ok(take?.after.includes(formatMoneyFull(730_000_000)) && take.after.includes("2026-09"), "trend: so kỳ có số liền trước");
+      const { trend_table: table } = pub;
+      const missing = reportQuickTake({ rows: [], trend_table: { ...table, totals: ["0", null, null] } });
+      ok(missing?.value === formatMoneyFull(0) && missing.before.includes("2026-08") && missing.after === ".", "trend: bỏ kỳ thiếu và giữ số 0");
+    }
+  }
 }
+ok(reportQuickTake({ rows: [] }) === null, "không có số liệu: ẩn kết luận nhanh");
+ok(reportReaderSentences("Chỉ có lời diễn giải.", null).sentences.length === 1, "bộ đọc không thêm phần kết luận rỗng");
+ok(
+  toSpeech("1 → 2 ← 1 VND") === "một lên hai xuống một đồng" &&
+    toSpeech("1↑2↓1 VND") === "một lên hai xuống một đồng" &&
+    toSpeech("1 ← – ← 2 VND") === "một xuống trống xuống hai đồng" &&
+    toSpeech("1 → 2 lần") === "một sang hai lần" &&
+    toSpeech("2026-08 → 2026-09 → 2026-10") ===
+      ["2026-08", "2026-09", "2026-10"].map((period) => toSpeech(period)).join(" sang "),
+  "bộ đọc chỉ dùng lên/xuống cho số tiền và dùng sang cho các tháng",
+);
+const rawMoneySummary = "Kỳ 2026-10, ROAS là 2,75. Chi phí là 1000000000 VND.";
+ok(
+  formatSummaryMoney(rawMoneySummary) === "Kỳ 2026-10, ROAS là 2,75. Chi phí là 1.000.000.000 VND." &&
+    formatSummaryMoney("850.000 ₫ và 1234567.50 VND") === "850.000 ₫ và 1.234.567,50 VND" &&
+    formatSummaryMoney("2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1234 → – → -54321 VND") ===
+      "2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1.234 → – → -54.321 VND" &&
+    reportReaderSentences(rawMoneySummary, null).sentences[1] === "Chi phí là 1000000000 VND." &&
+    toSpeech("Chi phí là 1000000000 VND.") === toSpeech("Chi phí là 1.000.000.000 VND."),
+  "lời diễn giải: phân cách hàng nghìn, giữ kỳ, ROAS và văn bản gốc của bộ đọc",
+);
 const trendPlan = engine.getPlan(all, engine.createTicket(mgr, { question: "Xu hướng chi phí quảng cáo" }).ticket.ticket_id);
 ok(
   trendPlan.queries.map((q) => `${q.query_id}:${q.period}`).join(",") === "q_mkt_1:2026-08,q_mkt_2:2026-09,q_mkt_3:2026-10" &&

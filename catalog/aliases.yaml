@@ -5,6 +5,8 @@
 # Mọi alias khớp không phân biệt hoa/thường, có ranh giới từ, cụm dài thay trước.
 # KHÔNG thêm từ đa nghĩa: "dt" đứng một mình, "doanh thu" trơn, "ROAS" trơn, "tt",
 # "tru" ("ROAS báo cáo … trừ gg" khiến LLM đọc thành phép trừ UC03 — held-out 6 J32).
+# "tru" / "bo" / "tu" / "den" / "nhung" / "t<N>" chỉ đổi theo ngữ cảnh: luật riêng ở question_aliases.py
+# (AR12): "tru kenh gg" → "trừ kênh Google", "bo Email" → "bỏ Email"; "tru gg ra" trơn vẫn giữ (J32).
 
 # Kênh: alias -> tên catalog. normalize_question thay alias bằng tên hiển thị
 # (question_aliases.CHANNEL_DISPLAY: "gg ads" -> "Google") để LLM / verifier không phải đoán
@@ -26,16 +28,23 @@ channels:
 # Metric: tên chuẩn -> alias. Thay vô điều kiện.
 metrics:
   doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat]
-  doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan]
+  doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan,
+                      doanh thu nền tảng báo cáo, doanh thu nen tang bao cao]
   ROAS báo cáo: [roas bc, roas bao cao]
-  ROAS đối soát: [roas đs, roas doi soat]
-  chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao]
+  # "ROAS thực tế" = ROAS đối soát (planner._QUERY_METRIC_COMPATIBILITY_LABELS); live AR12: LLM hỏi lại
+  # "ROAS báo cáo hay đối soát?" khi thấy "thực tế" → đổi thẳng sang tên chuẩn.
+  ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te]
+  chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
+                      cp qc, cp ads, cp quang cao, chi phi ads, chi phí ads]
 
 # Phủ định / loại trừ: tên chuẩn -> alias. Thay vô điều kiện.
 negations:
   # "k tính" không đặt ở đây: chữ "k" do luật riêng question_aliases._replace_k xử lý (chốt A).
   không tính: [ko tinh, khong tinh, ko tính]
   không gồm: [khong gom, ko gồm]
+  không lấy: [khong lay, ko lay]
+  ngoại trừ: [ngoai tru]
+  loại trừ: [loai tru]
   ngoài: [ngoai]
 
 # Từ hỏi không dấu: tên chuẩn -> alias. Thay vô điều kiện, chạy trước money_units
@@ -59,7 +68,7 @@ keep_tails:
 
 # Đơn vị tiền: tên chuẩn -> alias. Chỉ thay khi đứng ngay sau một số hoặc một từ trong money_leads.
 money_units:
-  triệu: [củ, tr]
+  triệu: [củ, tr, trieu]
   # "k" (nghìn / không) tách ra luật riêng question_aliases._replace_k — phụ thuộc ngữ cảnh kỳ / số tiền.
   tỷ: [tỉ]
 money_leads: [mấy, bao nhiêu]
@@ -67,6 +76,28 @@ money_leads: [mấy, bao nhiêu]
 # Cụm kỳ không dấu: tên chuẩn -> alias. Thay vô điều kiện.
 period_phrases:
   cuối năm: [cuoi nam]
+
+# Từ nối / xếp hạng / toán tử / UC03 không dấu (AR12): tên chuẩn -> alias. Thay vô điều kiện, cụm dài trước.
+# Regex kỳ, chiều xếp hạng, toán tử ngưỡng, low_ratio của Planner chỉ đọc chữ có dấu.
+unaccented_words:
+  và: [va]
+  với: [voi]
+  so với: [so voi]
+  so sánh: [so sanh]
+  cao nhất: [cao nhat]
+  thấp nhất: [thap nhat]
+  xếp hạng: [xep hang]
+  dưới: [duoi]
+  trên: [tren]
+  lớn hơn: [lon hon]
+  nhỏ hơn: [nho hon]
+  ít nhất: [it nhat]
+  tối đa: [toi da]
+  không quá: [khong qua, ko qua]
+  ngưỡng: [nguong]
+  thấp: [thap]
+  chênh lệch: [chenh lech]
+  kênh: [kenh]
 
 # Từ kỳ không dấu: chỉ thay khi có số đi kèm — số đứng sau khớp `number` (regex), hoặc một số
 # nguyên đứng ngay trước ("6 thang" -> "6 tháng").

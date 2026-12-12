@@ -1,27 +1,31 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, BookOpenText, CheckCircle2, Database, FileSearch, Lightbulb, Loader2, Pause, Square, Table2, Volume2 } from "lucide-react";
 import type { PublishedReport, TicketView } from "@/lib/contract";
 import { useTicket } from "@/hooks/tickets";
 import { PIPER_CREDIT, useReportReader, type ReportReader } from "@/hooks/useReportReader";
+import { useReportReadingLayout } from "@/hooks/useReportReadingLayout";
 import { SummaryText } from "@/components/manager/SummaryText";
 import { isTourOpen } from "@/components/onboarding/ProductTour";
 import { ApiRequestError } from "@/lib/api-error";
-import { formatDateTimeFull, formatRoas } from "@/lib/format";
+import { formatDateTimeFull } from "@/lib/format";
 import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
 import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, refineLinks, type SentenceLink } from "@/lib/sentence-charts";
 import { setGatePart, useGatePart } from "@/lib/gate-part";
 import { PartTabs, REPORT_TABS } from "@/components/shell/PartTabs";
 import { isDeterministicReport } from "@/lib/metric";
+import { reportQuickTake, type QuickTake } from "@/lib/report-quick-take";
 import { cn } from "@/lib/cn";
 import { Banner, Button, DomainChip, EmptyState, Skeleton } from "@/components/ui";
 import { ResultSection } from "@/components/report/ResultSection";
 import { ComparisonTable, RoasTable, ThresholdSentence, comparisonTitle } from "@/components/report/RoasTable";
 import { DashboardCards, DashboardCharts, FlagPill, OutlineBars, ReportBox, periodTitle } from "@/components/report/Dashboard";
 import { MetricResult } from "@/components/report/MetricResult";
+import { PublishedInsights } from "./PublishedInsights";
 
 /** M2 — Manager đọc PublishedReport. Không SQL, không bảng thô. */
 export function PublishedReportScreen({ ticketId }: { ticketId: string }) {
@@ -64,18 +68,6 @@ const CARD =
   "rounded-2xl border border-ink-line bg-report-card shadow-[0_1px_2px_rgb(24_24_27/0.04),0_4px_16px_-8px_rgb(24_24_27/0.10)] dark:border-report-line dark:shadow-[0_6px_20px_-8px_rgb(0_0_0/0.45)]";
 const CELL = "flex min-w-0 flex-col gap-3";
 
-/** Kết luận nhanh: campaign bị cờ chênh (reported − reconciled) lớn nhất. Không có campaign bị cờ → null (ẩn khối). */
-function quickTake(r: PublishedReport) {
-  let top: PublishedReport["rows"][number] | undefined;
-  let gap = -Infinity;
-  for (const row of r.rows) {
-    if (!row.flagged || row.reported_roas === null || row.reconciled_roas === null) continue;
-    const g = row.reported_roas - row.reconciled_roas;
-    if (g > gap) [top, gap] = [row, g];
-  }
-  return top;
-}
-
 /** Nút nhỏ trong hàng tiêu đề "Lời diễn giải". */
 const READ_BTN =
   "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-type-ui font-medium text-report-label hover:bg-report-hover hover:text-report-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-report-title";
@@ -107,7 +99,7 @@ function ReadAloud({ reader }: { reader: ReportReader }) {
           data-tour="read-aloud"
           className={READ_BTN}
           onClick={() => reader.play()}
-          aria-label="Nghe lời diễn giải"
+          aria-label="Nghe báo cáo"
           title={`Nghe (phím K) · ${voiceCredit(reader)}`}
           aria-keyshortcuts="K"
         >
@@ -142,7 +134,7 @@ function ReadAloud({ reader }: { reader: ReportReader }) {
           type="button"
           className={READ_BTN}
           onClick={paused ? reader.resume : reader.pause}
-          aria-label={paused ? "Tiếp tục nghe lời diễn giải" : "Tạm dừng nghe lời diễn giải"}
+          aria-label={paused ? "Tiếp tục nghe báo cáo" : "Tạm dừng nghe báo cáo"}
           title={paused ? "Tiếp (phím K)" : "Tạm dừng (phím K)"}
           aria-keyshortcuts="K"
         >
@@ -150,7 +142,7 @@ function ReadAloud({ reader }: { reader: ReportReader }) {
           {paused ? "Tiếp" : "Tạm dừng"}
         </button>
       )}
-      <button type="button" className={READ_BTN} onClick={reader.stop} aria-label="Dừng nghe lời diễn giải" title="Dừng (Shift+K)" aria-keyshortcuts="Shift+K">
+      <button type="button" className={READ_BTN} onClick={reader.stop} aria-label="Dừng nghe báo cáo" title="Dừng (Shift+K)" aria-keyshortcuts="Shift+K">
         <Square className="size-3.5" aria-hidden />
         Dừng
       </button>
@@ -165,25 +157,88 @@ function ReadAloud({ reader }: { reader: ReportReader }) {
  * Khối "Lời diễn giải": nút điều khiển (ReadAloud) và đoạn văn chia câu (SummaryText: tô câu đang đọc, bấm câu để nghe từ câu đó).
  * Bộ đọc (`reader`) do PublishedReportBody tạo, dùng chung với dashboard (làm nổi biểu đồ của câu đang đọc).
  */
-function SummarySection({ text, reader }: { text: string | null; reader: ReportReader }) {
+function SummarySection({ text, reader, compact, followActive }: {
+  text: string | null;
+  reader: ReportReader;
+  compact: boolean;
+  followActive: boolean;
+}) {
   const announce = useReaderAnnouncements(reader);
   return (
-    <section className="flex gap-3 rounded-xl border border-report-line bg-report-summary px-5 py-4" aria-labelledby="report-summary">
+    <section className={cn("flex gap-3 rounded-xl border border-report-line bg-report-summary px-5", compact ? "py-2" : "py-4")} aria-labelledby="report-summary">
       <BookOpenText className="mt-0.5 size-5 shrink-0 text-report-title dark:text-report-icon" aria-hidden />
       <div className="min-w-0 text-type-body text-report-body dark:text-report-summary-fg">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 id="report-summary" className="text-type-section font-semibold text-report-title">
             Lời diễn giải
           </h2>
-          {text?.trim() && <ReadAloud reader={reader} />}
+          <ReadAloud reader={reader} />
         </div>
-        <SummaryText text={text ?? ""} reader={reader} className="mt-1 font-medium whitespace-pre-line text-report-summary-fg" />
+        <SummaryText text={text ?? ""} reader={reader} followActive={followActive} className="mt-1 font-semibold whitespace-pre-line text-report-summary-fg" />
         {/* Thông báo cho trình đọc màn hình: chỉ khi trạng thái đọc đổi, không đọc nội dung câu. */}
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {announce}
         </p>
       </div>
     </section>
+  );
+}
+
+export function QuickTakeBar({ take, headingId, reader }: { take: QuickTake; headingId: string; reader?: ReportReader }) {
+  return (
+    <section
+      className={cn(
+        "relative flex items-center gap-3.5 overflow-hidden rounded-[14px] border border-[#FED7AA] bg-[#FFF7ED] pr-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-brand-accent sm:pr-5 dark:border-report-line dark:bg-report-card",
+        reader ? "items-start px-5 py-6 sm:gap-5 sm:px-8 sm:py-8" : "py-3",
+      )}
+      aria-labelledby={headingId}
+    >
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-brand-accent text-white", reader ? "size-10 sm:size-12" : "size-8")} aria-hidden>
+        <Lightbulb className={reader ? "size-5 sm:size-6" : "size-4"} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 id={headingId} className="text-type-meta font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
+          Kết luận nhanh
+        </h2>
+        <p
+          className={cn(
+            "font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]",
+            reader ? "mt-2 text-lg leading-relaxed sm:text-2xl" : "mt-0.5 line-clamp-2 text-type-body",
+          )}
+          title={`${take.before}${take.value}${take.after}`}
+        >
+          {take.before}
+          <span className="font-bold text-[#C2410C] dark:text-[#FDBA74]">{take.value}</span>
+          {take.after}
+        </p>
+        {reader && <div className="mt-4"><ReadAloud reader={reader} /></div>}
+      </div>
+    </section>
+  );
+}
+
+function QuickTakeFocus({ take, reader }: { take: QuickTake; reader: ReportReader }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="report-take-focus"
+      className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-4xl overflow-y-auto rounded-[14px] bg-transparent p-0 shadow-2xl backdrop:bg-black/35 backdrop:backdrop-blur-md motion-safe:animate-fade-in dark:backdrop:bg-black/55"
+      onCancel={(event) => {
+        event.preventDefault();
+        reader.stop();
+      }}
+    >
+      <QuickTakeBar take={take} headingId="report-take-focus" reader={reader} />
+    </dialog>,
+    document.body,
   );
 }
 
@@ -206,7 +261,7 @@ function useReaderAnnouncements(reader: ReportReader): string {
       if (prev === "idle") say("Đang tạo giọng đọc…");
     } else if (status === "playing" && !saidReading.current) {
       saidReading.current = true;
-      say("Đang đọc lời diễn giải");
+      say("Đang đọc báo cáo");
     } else if (status === "paused") {
       saidReading.current = false;
       say("Đã tạm dừng");
@@ -289,6 +344,8 @@ export function PublishedReportBody({
   useLayoutEffect(() => (audience === "analyst" ? () => setGatePart(id, "all") : undefined), [audience, id]);
   const scroller = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const dashboardRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   // Đổi phần: nếu đã cuộn quá đầu phần nội dung thì đưa nó về đầu khung.
   const shown = useRef(part);
   useEffect(() => {
@@ -301,13 +358,17 @@ export function PublishedReportBody({
   const [onlyFlagged, setOnlyFlagged] = useState(false);
 
   // Memo: giữ nguyên đối tượng biểu đồ khi chỉ trạng thái đọc đổi (khung biểu đồ không vẽ lại).
-  const { cards, charts } = useMemo(() => buildDashboard(r), [r]);
+  const { cards, charts } = useMemo(() => buildDashboard(r, r.chart_choice?.id), [r]);
+  const take = useMemo(() => reportQuickTake(r), [r]);
   // "Nghe báo cáo": 1 bộ đọc cho cả màn; mỗi câu nối tới biểu đồ nó nói tới → dashboard làm nổi biểu đồ của câu đang đọc.
   // "Nghe báo cáo" chỉ cho Manager: Analyst → tắt hẳn bộ đọc (không gọi /api/tts, không nút, không bấm câu, không phím tắt).
   const listen = audience === "manager";
-  const reader = useReportReader(listen ? r.summary_text : null, { disabled: !listen });
+  const reader = useReportReader(listen ? r.summary_text : null, {
+    disabled: !listen,
+    conclusion: listen && take ? `Kết luận nhanh: ${take.before}${take.value}${take.after}` : null,
+  });
   useReaderShortcuts(reader, listen);
-  const links = useMemo(() => linkSentences(reader.sentences, charts), [reader.sentences, charts]);
+  const links = useMemo(() => linkSentences(reader.summarySentences, charts), [reader.summarySentences, charts]);
   const reading = reader.status !== "idle";
   // Focus theo VẾ đang đọc: link của câu thu hẹp về đúng điểm / series / ô mà vế nhắc tới (refineLinks).
   // Tạm dừng giữ focus; dừng / đọc xong (idle) → [] (dashboard như thường).
@@ -329,25 +390,25 @@ export function PublishedReportBody({
   // Có thể so nhiều chỉ số: mỗi chỉ số một bảng.
   const comparisons = [...new Set(r.comparisons?.map((c) => c.metric))].map((m) => r.comparisons!.filter((c) => c.metric === m));
   const paired = comparisons.length > 0;
-  const take = quickTake(r);
   const showDash = part !== "tables";
+  const focusCharts = showDash ? focus.map((link) => link.chartId).join("|") : "";
+  const { compact, footerHidden } = useReportReadingLayout({
+    reading, focusedCharts: focusCharts, sentence: reader.index, scroller, dashboard: dashboardRef, footer: footerRef,
+  });
 
   return (
     // Khung cao full: vùng nội dung cuộn riêng + chân trang "Kết luận nhanh" cố định ngoài vùng cuộn → nội dung không chui dưới thanh.
     <div className="app-bg flex min-h-0 min-w-0 flex-1 flex-col">
-      <section ref={scroller} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto" aria-label="Báo cáo">
-        <div className={cn("@container mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 sm:px-6 lg:px-8", take ? "pb-8" : "pb-5 lg:pb-7")}>
-          {/* Đầu trang: icon · câu hỏi · trạng thái · người duyệt · giờ gửi. */}
-          {/* Đầu trang 1 hàng: icon · câu hỏi (co lại, 1 dòng) | trạng thái · người duyệt · giờ. Màn hẹp: phần phải xuống dòng, thụt thẳng chữ. Kẻ mảnh dưới.
-              Sát mép trên, cao đúng h-16 như thanh logo sidebar → vạch kẻ dưới thẳng hàng đáy thanh logo (màn hẹp 2 hàng: tối thiểu h-16, đệm dọc). */}
-          <header className="-mb-1 flex min-h-16 min-w-0 shrink-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line py-2.5 md:h-16 md:flex-row md:items-center md:py-0">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <OutlineBars className="size-[22px] shrink-0 text-report-icon" />
-              <h1 className="min-w-0 truncate text-type-page font-semibold tracking-tight text-accent-strong" title={view.ticket.question}>
+      <section ref={scroller} className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto", reading && "[overflow-anchor:none]")} aria-label="Báo cáo">
+        <div className={cn("@container mx-auto flex w-full max-w-[1600px] flex-col px-4 sm:px-6 lg:px-8", compact ? "gap-2 pb-3" : take ? "gap-5 pb-8" : "gap-5 pb-5 lg:pb-7")}>
+          <header className={cn("-mb-1 flex min-w-0 shrink-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line @min-[1040px]:flex-row @min-[1040px]:items-center", compact ? "min-h-11 py-1.5" : "min-h-16 py-2.5")}>
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <OutlineBars className="mt-0.5 size-[22px] shrink-0 text-report-icon" />
+              <h1 className="min-w-0 text-type-page leading-snug font-semibold tracking-tight whitespace-pre-wrap text-accent-strong [overflow-wrap:anywhere]">
                 {view.ticket.question}
               </h1>
             </div>
-            <p className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 pl-8 text-type-meta text-ink-muted md:pl-0">
+            <p className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 pl-8 text-type-meta text-ink-muted [overflow-wrap:anywhere] @min-[1040px]:max-w-[46%] @min-[1040px]:justify-end @min-[1040px]:pl-0">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF8EF] px-2.5 py-0.5 font-semibold text-[#15803D] dark:border dark:border-[#4ADE80]/40 dark:bg-[#30D158]/15 dark:text-[#4ADE80]">
                 <CheckCircle2 className="size-3.5" aria-hidden />
                 {audience === "analyst" ? "Đã gửi" : "Đã có kết quả"}
@@ -378,11 +439,11 @@ export function PublishedReportBody({
           </header>
 
           {/* Lời diễn giải: luôn hiện, mọi tab. */}
-          <SummarySection text={r.summary_text} reader={reader} />
+          <SummarySection text={r.summary_text} reader={reader} compact={compact} followActive={!focusCharts} />
+          <PublishedInsights report={r} />
 
-          {/* Tab cách "Lời diễn giải" xa hơn các khoảng khác (gap 20px + mt-4 = 36px). */}
           {!noNumbers && (
-            <div className="mt-4">
+            <div className={compact ? undefined : "mt-4"}>
               <PartTabs ticketId={id} part={part} parts={REPORT_TABS} label="Phần hiển thị của báo cáo" />
             </div>
           )}
@@ -396,11 +457,11 @@ export function PublishedReportBody({
             </div>
           )}
 
-          <div ref={panelRef} data-tour="part-content" className="flex flex-col gap-5">
+          <div ref={panelRef} data-tour="part-content" className={cn("flex flex-col", compact ? "gap-2" : "gap-5")}>
             {/* Nhóm dashboard: thẻ số + biểu đồ xích gần nhau (12px); cách "Lời diễn giải" và bảng 20px để tách nhóm.
                 Tab "Bảng chi tiết": ẩn cả nhóm (thẻ số lẫn biểu đồ). */}
             {showDash && (cards.length > 0 || charts.length > 0) && (
-              <div className="flex flex-col gap-3">
+              <div ref={dashboardRef} className={cn("flex flex-col", compact ? "gap-1.5" : "gap-3")}>
                 <DashboardCards cards={cards} />
                 {charts.length > 0 && <DashboardCharts charts={charts} focus={focus} />}
               </div>
@@ -467,43 +528,29 @@ export function PublishedReportBody({
         </div>
       </section>
 
-      {/* Kết luận nhanh: chỉ khi có campaign bị cờ. Chân trang cố định (ngoài vùng cuộn), mọi tab, nền đặc cùng nền trang.
+      {/* Kết luận nhanh cố định ngoài vùng cuộn, dùng chung cho mọi tab.
           Lớp mờ 32px ngay trên chân trang (phủ mép dưới vùng cuộn): nội dung mờ dần về nền trang trước khi tới thanh. */}
       {take && (
-        <div className="relative shrink-0">
-          <div className="app-bg-fade pointer-events-none absolute inset-x-0 bottom-full h-8" aria-hidden />
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-3 sm:px-6 lg:px-8">
-            <section
-              className="relative flex items-center gap-3.5 overflow-hidden rounded-[14px] border border-[#FED7AA] bg-[#FFF7ED] py-3 pr-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-brand-accent sm:pr-5 dark:border-report-line dark:bg-report-card"
-              aria-labelledby="report-take"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent text-white" aria-hidden>
-                <Lightbulb className="size-4" />
-              </span>
-              {(() => {
-                // Số ROAS do mình ghép vào câu → tô cam trực tiếp, không cần tách bằng regex.
-                const from = formatRoas(take.reported_roas!);
-                const to = formatRoas(take.reconciled_roas!);
-                const sentence = `${take.campaign_name} có mức chênh lớn (${from} → ${to}), cần kiểm tra đo lường và đối soát đơn hàng.`;
-                return (
-                  <div className="min-w-0 flex-1">
-                    <h2 id="report-take" className="text-type-meta font-semibold tracking-[0.08em] text-[#C2410C] uppercase dark:text-[#FDBA74]">
-                      Kết luận nhanh
-                    </h2>
-                    <p className="mt-0.5 line-clamp-2 text-type-body font-semibold text-[#0B1220] tabular-nums dark:text-[#F1F5FA]" title={sentence}>
-                      {take.campaign_name} có mức chênh lớn (
-                      <span className="font-bold text-[#C2410C] dark:text-[#FDBA74]">
-                        {from} → {to}
-                      </span>
-                      ), cần kiểm tra đo lường và đối soát đơn hàng.
-                    </p>
-                  </div>
-                );
-              })()}
-            </section>
+        <div
+          ref={footerRef}
+          aria-hidden={footerHidden || undefined}
+          className={cn(
+            "relative grid shrink-0 transition-[grid-template-rows] duration-300 ease-in-out motion-reduce:transition-none",
+            footerHidden ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+          )}
+        >
+          <div className={cn("app-bg-fade pointer-events-none absolute inset-x-0 bottom-full h-8 transition-opacity duration-300 motion-reduce:transition-none", footerHidden && "opacity-0")} aria-hidden />
+          <div className="min-h-0 overflow-hidden">
+            <div className={cn(
+              "mx-auto w-full max-w-[1600px] px-4 py-3 transition-[translate,opacity] duration-300 ease-in-out motion-reduce:transition-none sm:px-6 lg:px-8",
+              footerHidden && "translate-y-full opacity-0",
+            )}>
+              <QuickTakeBar take={take} headingId="report-take" />
+            </div>
           </div>
         </div>
       )}
+      {take && reader.readingConclusion && <QuickTakeFocus take={take} reader={reader} />}
     </div>
   );
 }

@@ -82,7 +82,8 @@ Manager ──POST /tickets──▶ Ticket
 | `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ). `confirm: true` → dựng plan từ `error.proposal` đã lưu, không gọi LLM (mục 1 #19) |
 | `GET` | `/api/v1/tickets/{ticket_id}/plan` | `analyst` | — | `QueryPlan` | Plan hiện tại (revision mới nhất) + `PreparedQuery[]` có SQL. **Check RBAC** (mục 1 #15) |
 | `POST` | `/api/v1/tickets/{ticket_id}/plan/decision` | `analyst` | `PlanDecision` | `TicketView` | **Gate 1.** **Check RBAC** lại (mục 1 #15). `approve` → chạy query → trả `DraftReport` (đồng bộ). `revise` → Planner sửa plan theo `feedback` (đồng bộ): `200` plan `revision + 1`, hoặc `422` body `Error` (plan cũ giữ nguyên) |
-| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport`. `revise` → trình bày lại draft (`200`, `DraftReport.revision + 1`, vẫn Gate 2), hoặc feedback đòi đổi dữ liệu → revise plan như Gate 1 (`200`, về `awaiting_plan_approval`); không dùng được → `422` |
+| `POST` | `/api/v1/tickets/{ticket_id}/report/decision` | `analyst` | `ReportDecision` | `TicketView` | **Gate 2.** **Check RBAC** (mục 1 #15). `approve` → `PublishedReport`. `revise` → trình bày lại draft (`200`, `DraftReport.revision + 1`, vẫn Gate 2), hoặc feedback đòi đổi dữ liệu → revise plan như Gate 1 (`200`, về `awaiting_plan_approval`); không dùng được → `422`. Có `insight_review` → duyệt Business Insight (mục 5 › Business Insights) |
+| `GET` | `/api/v1/tickets/{ticket_id}/report/insights/evidence` | `analyst` | — | `InsightEvidence` | **#146.** Claim đã kiểm chứng để DA đối chiếu từng insight. **Check RBAC**. Ticket không ở `awaiting_report_review` hoặc draft không có `business_insights` (kể cả khi cờ tắt) → `409` |
 
 > **Đã bỏ** so với bản 17/11: `POST /query`, `POST /query/{session_id}/decision`, `GET /catalog`.
 > `POST /chat`, `/chat/resume` (template) vẫn **deprecated**, xóa khi B thay graph.
@@ -98,11 +99,11 @@ Manager ──POST /tickets──▶ Ticket
 | `401` | Thiếu / sai `X-Role` hoặc `X-User` |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
-| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi), hoặc `confirm: true` khi ticket không có `error.proposal`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`, hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
-| `422` | Body sai schema (Pydantic); `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
+| `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi), hoặc `confirm: true` khi ticket không có `error.proposal`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`; `GET /report/insights/evidence` khi draft không có `business_insights` (#146); hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
+| `422` | Body sai schema (Pydantic); `confirmed_variants` sai; Gate 2 approve thiếu `edited_summary` khi `summary_text = null`; Gate 2 decision trên draft có `business_insights` mà thiếu `report_revision`; `insight_review` sai (`verify` sai `content_hash` / `evidence_refs`, insight `unsupported`, `insight_id` không thuộc draft, `claim_refs` ngoài catalog, cờ tắt / draft không có insight) (#146); Gate 1 `revise` mà Planner không dựng được plan mới từ `feedback` (body `Error{code: needs_clarification \| unsupported, suggestions}` kèm mẫu feedback, ticket + plan cũ không đổi); Gate 2 `revise` mà feedback mơ hồ, hoặc đòi đổi dữ liệu nhưng Planner không hiểu (body `Error`, ticket + draft cũ không đổi) |
 | `429` | Hết trần số lần gọi LLM trong ngày (`LLM_DAILY_CAP`) ở `POST /tickets`, `/clarification`, `revise` 2 cổng: **không gọi LLM**, ticket / plan / draft không đổi (mục 10 #9). Ngoại lệ: hết trần đúng ở bước verifier của ứng viên đề xuất (#120) → **không** `429`, bỏ proposal và trả hỏi lại như thường |
 | `500` | Lỗi không lường trước; SQL mẫu trong ngân hàng không parse được (bug của nhóm) |
-| `502` | LLM của Planner lỗi kết nối / HTTP / cấu hình ở `POST /tickets`, `/clarification`, `revise` 2 cổng (`POST /tickets`, `/clarification` còn gồm output JSON sai sau retry); LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi). Output Planner sai sau retry khi `revise` (giá trị không bám `feedback`, field lạ...) **không** ra `502` mà ra `422 needs_clarification` (dòng `422` ở trên) |
+| `502` | LLM của Planner lỗi kết nối / HTTP / cấu hình ở `POST /tickets`, `/clarification`, `revise` 2 cổng (`POST /tickets`, `/clarification` còn gồm output JSON sai sau retry); LLM tạo lại báo cáo lỗi ở Gate 2 `revise` (ticket không được lưu / không đổi). Output Planner sai sau retry khi `revise` (giá trị không bám `feedback`, field lạ...) **không** ra `502` mà ra `422 needs_clarification` (dòng `422` ở trên). `POST /tickets`, `/clarification` mà output sai **chỉ vì giá trị số** vượt ràng buộc cả 2 lượt (vd `low_ratio = 1.5` > 1) → `200` ticket `needs_clarification`, `error.suggestions` = gợi ý diễn đạt lại (AR12); field lạ (vd `sql`) vẫn `502` |
 
 ### Body lỗi tầng API
 
@@ -215,9 +216,10 @@ Manager ──POST /tickets──▶ Ticket
 |-------|------|----------|---------|
 | `action` | `"approve" \| "revise" \| "reject"` | ✅ | `revise` → `regenerate_report` (B) phân loại `feedback`: **trình bày lại** (cùng `evidence`, `DraftReport.revision + 1`, `report_id` mới, vẫn `awaiting_report_review`); **đòi đổi dữ liệu** (`requires_replan`) → server tự revise plan với cùng `feedback` như Gate 1 (plan `revision + 1`, plan cũ `superseded`, bỏ draft, về `awaiting_plan_approval`); **mơ hồ** → `422` (mục 2). Lỗi `422` thì draft cũ giữ nguyên |
 | `revision` | `int` | ✅ | Revision của **plan** đã sinh ra `DraftReport` (= `evidence.plan_revision`), lệch → `409`. Không đổi khi revise chỉ trình bày lại draft |
-| `report_revision` | `int \| null` | optional | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
+| `report_revision` | `int \| null` | optional; **bắt buộc** khi có `insight_review`, hoặc khi draft có `business_insights` — mọi `action` (thiếu → `422`) | Revision của **draft** (= `DraftReport.revision`). Có gửi mà lệch → `409` (draft đã được trình bày lại); không gửi thì bỏ qua check. FE nên gửi để không approve nhầm draft cũ |
 | `feedback` | `string` (≤ 2000) | bắt buộc khi `revise` / `reject` | `reject`: lưu vào `Ticket.feedback` cho Manager |
 | `edited_summary` | `string` (1–8000) | optional; **bắt buộc** khi `approve` mà `DraftReport.summary_text = null` (thiếu → `422`) | Analyst sửa lời diễn giải trước khi publish; **không** sửa được số |
+| `insight_review` | `InsightReview \| null` | optional (#146) | Duyệt 1 Business Insight. Chỉ đi với `action = "revise"` + `report_revision`, **không** kèm `edited_summary` (sai → `422` schema). Khi có field này, `feedback` **không** qua `regenerate_report` (summary giữ nguyên). Xem mục 5 › Business Insights |
 
 ---
 
@@ -371,6 +373,7 @@ Manager ──POST /tickets──▶ Ticket
 | `summary_text` | `string \| null` | ✅ (nullable) | B (writer template cho UC03) | `null` khi `checks.number = fail` → Analyst tự viết qua `edited_summary` |
 | `evidence` | `EvidenceBundle` | ✅ | B | |
 | `chart_choice` | `ChartChoice \| null` | optional | C | #144/#148: lựa chọn đã kiểm theo allowlist của draft; cờ tắt hoặc không có dữ liệu → `null`; ticket cũ được phép thiếu field |
+| `business_insights` | `BusinessInsights` | optional (#146) | B | **Vắng hẳn key** khi cờ `BUSINESS_INSIGHTS_ENABLED` tắt, LLM lỗi / timeout / hết `LLM_DAILY_CAP` / trả rỗng → FE phải xử lý cả trường hợp không có key. Xem mục 5 › Business Insights |
 
 ### `PublishedReport` (Manager đọc)
 
@@ -386,6 +389,66 @@ Manager ──POST /tickets──▶ Ticket
 | `chart_choice` | `ChartChoice \| null` | optional | C | Copy nguyên từ draft đã duyệt ở Gate 2, **đóng băng**; không gọi LLM khi publish hoặc Manager đọc |
 | `sources` | `{domain, tables: string[], metric_definition, template_id}[]` | ✅ | B (catalog) | `tables` là mảng vì 1 query đọc nhiều bảng (vd Sales: `orders`, `refunds`, `order_attribution`). **Không có `sql`** (Manager không cần) |
 | `approved_by` / `published_at` | `string` | ✅ | A | Audit |
+| `business_insights` | `PublishedInsight[]` | optional (#146) | B / Analyst | Chỉ insight DA đã `verified` đúng `report_revision` + `content_hash` (bản đã sửa nếu DA edit), **đóng băng**. Vắng hẳn key khi không có insight nào được verify. Manager thấy y hệt Analyst |
+
+### Business Insights — #146
+
+Bổ sung **tùy chọn** cho draft sau Gate 1, sinh bằng **1 lượt** `get_llm("generate")` từ claim đã kiểm chứng
+(`verified_claim_catalog.py`), không tăng lượt LLM của Planner. Bật bằng env `BUSINESS_INSIGHTS_ENABLED=1`
+(mặc định **tắt** → mọi response y hệt trước #146), timeout `BUSINESS_INSIGHTS_TIMEOUT_SECONDS` (mặc định 15s).
+Lỗi LLM **không bao giờ chặn** Gate 1 / Gate 2: draft vẫn tạo, chỉ thiếu `business_insights`.
+
+**`BusinessInsights`** (trong `DraftReport`)
+
+| Field | Type | Ghi chú |
+|-------|------|---------|
+| `evidence_id` | `string` | Định danh bộ bằng chứng (claim catalog) mà insight bám vào |
+| `insights` | `BusinessInsight[]` | Có thể rỗng (DA đã `remove` hết) |
+
+**`BusinessInsight`**
+
+| Field | Type | Ghi chú |
+|-------|------|---------|
+| `insight_id` | `string` | Ổn định qua `edit`; đổi khi `regenerate` |
+| `text` | `string` (1–8000) | Lời insight |
+| `next_analysis` | `string \| null` | Gợi ý phân tích tiếp |
+| `claim_refs` | `string[]` (1–32, không trùng) | Khóa trong `verified_claims` của endpoint evidence |
+| `operands` | `{claim_ref, subject, metric, periods: string[]}[]` | Đối tượng / metric / kỳ của từng claim → FE **focus biểu đồ** khi đọc insight |
+| `verdict` | `"supported" \| "uncertain" \| "unsupported"` | Code tự chấm theo số liệu; `unsupported` **không verify được** (phải `edit` / `remove`) |
+| `review_status` | `"pending" \| "verified"` | |
+| `report_revision` | `int` | = `DraftReport.revision` lúc gắn insight |
+| `content_hash` | `string` (sha256 hex) | Hash nội dung (`text`, `next_analysis`, `claim_refs`); gửi lại khi `verify` |
+| `verification` | `{verified_by, verified_at, reason, evidence_id, evidence_refs, report_revision, content_hash} \| null` | Biên nhận khi DA verify |
+
+**`PublishedInsight`** (trong `PublishedReport`): `{insight_id, text, next_analysis, claim_refs, operands}`.
+
+**`InsightReview`** (`ReportDecision.insight_review`, phân biệt theo `action`)
+
+| `action` | Field | Kết quả |
+|----------|-------|---------|
+| `verify` | `insight_id`, `content_hash`, `evidence_refs` (= `claim_refs` của insight), `reason?` | Insight → `verified`, **giữ** `DraftReport.revision`. Sai `content_hash` / `evidence_refs`, hoặc insight `unsupported` → `422 invalid_request` |
+| `edit` | `insight_id`, `text`, `claim_refs`, `next_analysis?` | Thay nội dung (giữ `insight_id`, code chấm lại `verdict`); `claim_refs` ngoài catalog → `422` |
+| `remove` | `insight_id?` (`null` = bỏ hết) | Bỏ insight |
+| `regenerate` | — (bắt buộc `feedback` ở `ReportDecision`) | Gọi lại LLM insight với `feedback`; LLM không sinh được → `502 report_regeneration_error`, hết cap → `429`, draft cũ giữ nguyên |
+
+`edit` / `remove` / `regenerate` tạo `DraftReport.revision + 1` và đưa **mọi** insight về `pending` (phải verify lại).
+`revise` bằng `feedback` thường (không `insight_review`) mà cùng evidence → giữ insight nhưng về `pending`.
+
+**Publish**: draft có `business_insights` thì mọi decision Gate 2 (kể cả `approve` / `reject`) bắt buộc `report_revision`. Insight chưa verify / `unsupported`
+bị **lọc bỏ** khỏi `PublishedReport` (approve **không** bị chặn).
+
+**`InsightEvidence`** (`GET /report/insights/evidence`): `{report_revision, evidence_id, verified_claims: {<claim_ref>: {…claim, operands: [...]}}}`.
+
+Ví dụ body verify:
+
+```json
+{
+  "action": "revise", "revision": 1, "report_revision": 1,
+  "insight_review": {
+    "action": "verify", "insight_id": "3f2a…", "content_hash": "9b1c…(64 hex)", "evidence_refs": ["claim_01"]
+  }
+}
+```
 
 ### `ChartChoice` — #144/#148
 
@@ -409,8 +472,8 @@ thay cho bản phác thảo nhiều panel `dashboard_spec` trong #144. Không c�
 - Fallback ưu tiên theo intent hợp lệ, sau đó biểu đồ đầu không phải KPI/table, sau đó phần tử đầu của allowlist.
 - Gate 2 revise chỉ trình bày lại giữ lựa chọn khi evidence không đổi; chọn lại biểu đồ theo feedback để Future Work.
   Replan bỏ draft cũ như trước. Gate 1/Gate 2, RBAC và kiểm số giữ nguyên.
-- FE nối `chart_choice?.id` vào `buildDashboard()` ở PR tích hợp sau #148. KPI/table không đổi cách dựng dashboard.
-  Không tự coi backend đã hoàn tất tích hợp UI hoặc đã đo tỷ lệ phù hợp bằng LLM thật.
+- Gate 2 và màn Manager truyền `chart_choice?.id` vào `buildDashboard()`. KPI/table dùng dashboard mặc định.
+  Gate 2 ghi “AI gợi ý” khi biểu đồ chính đang hiển thị đến từ lựa chọn của LLM, và “Theo rule” khi dùng rule.
 
 ### `Error` / `HealthResponse`
 

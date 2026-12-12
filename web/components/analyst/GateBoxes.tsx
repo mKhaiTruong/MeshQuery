@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Circle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { LIFT } from "@/components/report/Dashboard";
@@ -157,6 +157,7 @@ export function GateBox({
   hidden,
   className,
   reopen,
+  fold,
   onOpen,
   clearFab,
   bodyClassName = "px-4 pt-2.5 pb-3",
@@ -179,6 +180,8 @@ export function GateBox({
   className?: string;
   /** Chuyển sang true → tự mở lại (vd có lỗi cần thấy bên trong). */
   reopen?: boolean;
+  /** true → tự thu gọn; về false → mở lại (vd tab Báo cáo: đang xem nguồn gốc bảng thô). Không truyền → không ảnh hưởng. */
+  fold?: boolean;
   onOpen?(): void;
   /** Bảng ở cột phải: bảng cuối chừa chỗ cho nút nổi Dev panel. */
   clearFab?: boolean;
@@ -191,6 +194,13 @@ export function GateBox({
   useEffect(() => {
     if (reopen) setOpens((o) => ({ ...o, [view]: true }));
   }, [reopen, view]);
+  // Chỉ phản ứng khi `fold` đổi (không ép mở lại lúc mount / đổi tab → giữ thu gọn tay của người dùng).
+  const prevFold = useRef(fold);
+  useEffect(() => {
+    if (fold === undefined || fold === prevFold.current) return;
+    prevFold.current = fold;
+    setOpens((o) => ({ ...o, [view]: !fold }));
+  }, [fold, view]);
   const report = look === "report";
   return (
     <section hidden={hidden} className={cn(report ? REPORT_BOX : BOX, FIT_BOX, className, clearFab && cn("tall:pb-0! tall:last:[&>div:last-child]:pb-12!", CLEAR_FAB_HEADER))} style={fitStyle(index)}>
@@ -266,6 +276,7 @@ export function GateColumns({
   stacked,
   hidden,
   roomy,
+  className,
 }: {
   layoutKey: string;
   /** Nhãn thanh kéo giữa 2 cột. */
@@ -284,6 +295,7 @@ export function GateColumns({
   hidden?: boolean;
   /** Khe giữa 2 cột (hoặc cột trên – cột dưới) 24px thay vì 16px (Gate 2, kiểu màn kết quả Manager). */
   roomy?: boolean;
+  className?: string;
 }) {
   const { layout, handle } = useGateLayout(layoutKey);
   const split = !only && !stacked;
@@ -297,6 +309,7 @@ export function GateColumns({
         roomy ? "gap-6" : "gap-4",
         stacked && !only ? "content-start @min-[900px]:grid-rows-[auto_minmax(200px,1fr)]" : "@min-[900px]:min-h-60 @min-[900px]:grid-rows-[minmax(0,1fr)]",
         split && "@min-[900px]:gap-x-(--column-gap) @min-[900px]:grid-cols-[minmax(260px,var(--left,34fr))_minmax(260px,var(--right,66fr))]",
+        className,
       )}
       style={layout.columns && ({ "--left": `${layout.columns[0]}fr`, "--right": `${layout.columns[1]}fr` } as CSSProperties)}
     >

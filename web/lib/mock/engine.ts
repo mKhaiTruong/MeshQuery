@@ -9,9 +9,11 @@ import type {
   DomainId,
   DraftReport,
   EvidenceRow,
+  InsightEvidence,
   Operation,
   PlanDecision,
   PreparedQuery,
+  PublishedInsight,
   PublishedReport,
   QueryPlan,
   ReportDecision,
@@ -24,6 +26,17 @@ import type {
 import { DOMAINS, EDITED_SUMMARY_MAX, FEEDBACK_MAX, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, VALIDATION_CODE, formatValidationDetail } from "../api-error";
 import { normalizeVi } from "../format";
+import {
+  type InsightCatalog,
+  type MockInsight,
+  type MockInsights,
+  bindInsights,
+  checkInsight,
+  insightContentHash,
+  insightVerdict,
+  publishInsights,
+  validateInsightReview,
+} from "./insights";
 import seedJson from "./data/seed-tickets.json";
 import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
@@ -44,6 +57,7 @@ import metricRank from "./data/scenarios/metric-rank.json";
 import metricFilter from "./data/scenarios/metric-filter.json";
 import metricTrend from "./data/scenarios/metric-trend.json";
 import compareSingle from "./data/scenarios/compare-period-single.json";
+import uc03Insights from "./data/scenarios/uc03-insights.json";
 
 /* ───────────── Kịch bản ───────────── */
 
@@ -72,6 +86,8 @@ interface Scenario {
   sources?: SourceRef[];
   sources_ref?: string;
   revise_to?: string;
+  /** Business Insights (issue #146): catalog claim đã kiểm cho draft của kịch bản → GET /report/insights/evidence. */
+  insight_evidence?: InsightCatalog;
 }
 
 /** Thứ tự = độ ưu tiên khi so khớp từ khóa. */
@@ -80,6 +96,8 @@ const ORDERED: Scenario[] = [
   sourceError,
   grainError,
   numberFail,
+  // Giữ id cho các ticket mock cũ; nhận định UC03 mới được sinh sau Gate 1.
+  uc03Insights,
   // Trước INT-02: câu demo có thể chứa từ khóa của metric-query (issue #77).
   metricNoSummary,
   // So sánh kỳ đơn domain (PR #52) trước INT-02: "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của metric-query.
@@ -104,6 +122,7 @@ const ORDERED: Scenario[] = [
 const SCENARIOS = new Map(ORDERED.map((s) => [s.id, s]));
 export const SCENARIO_IDS = ORDERED.map((s) => s.id);
 const DEFAULT_SCENARIO = "uc03-happy";
+const insightScenario = (id: string) => sc(id === DEFAULT_SCENARIO ? uc03Insights.id : id);
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
@@ -175,6 +194,7 @@ function buildDraft(id: string): DraftReport {
   const p = ex.draft_patch;
   if (!p) return base;
   if (p.report_id) base.report_id = p.report_id;
+  if ("chart_choice" in p) base.chart_choice = p.chart_choice;
   if ("summary_text" in p) base.summary_text = p.summary_text;
   if (p.checks) base.evidence.checks = p.checks;
   if (p.comparisons) base.evidence.comparisons = p.comparisons;
@@ -294,13 +314,21 @@ function runPlanner(mt: MockTicket, scenarioId: string, revision = 1) {
 }
 
 /** Gate 1 approve → chạy execution của kịch bản. */
-function runExecution(mt: MockTicket) {
+function runExecution(mt: MockTicket, generateInsights = true) {
   const ex = sc(mt.scenario).execution;
-  mt.plan!.status = "approved";
+  const plan = mt.plan!;
+  plan.status = "approved";
   if (!ex || ex.outcome === "ok") {
     const draft = buildDraft(ex ? mt.scenario : DEFAULT_SCENARIO);
-    draft.evidence.plan_revision = mt.plan!.revision;
+    draft.evidence.plan_revision = plan.revision;
     draft.revision = 1; // draft mới sau Gate 1 approve; Gate 2 revise trình bày lại → + 1
+    const scenario = insightScenario(mt.scenario);
+    const insights = scenario.execution?.draft_patch?.business_insights as MockInsights | undefined;
+    // Claim mẫu của UC03 áp dụng cho tập campaign đầy đủ, gồm cả Facebook và TikTok.
+    const { channels, exclude_channels } = plan.params;
+    if (generateInsights && !llmExhausted && insights && scenario.insight_evidence && !channels?.length && !exclude_channels?.length) {
+      draft.business_insights = bindInsights(insights, draft.report_id, draft.revision, scenario.insight_evidence);
+    }
     mt.draft = draft;
     mt.error = null;
     setStatus(mt, "awaiting_report_review");
@@ -382,7 +410,15 @@ function reviseReport(mt: MockTicket, feedback: string) {
   if (grain !== "pass" || number === "fail") err(409, "conflict", cannotRegenerateMessage(mt.plan));
   spendLlmCall();
   if (has(feedback, PRESENTATION)) {
-    mt.draft = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
+    // Bằng chứng giữ nguyên: gắn insight sang revision mới và xóa các biên nhận cũ.
+    const insights = draftInsights(d);
+    const next: DraftReport = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
+    const catalog = insightScenario(mt.scenario).insight_evidence;
+    if (insights) {
+      if (catalog) next.business_insights = bindInsights(insights, next.report_id, next.revision!, catalog);
+      else delete next.business_insights;
+    }
+    mt.draft = next;
     mt.ticket.updated_at = now();
     return;
   }
@@ -393,6 +429,107 @@ function reviseReport(mt: MockTicket, feedback: string) {
   err(422, "needs_clarification", "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh.", {
     suggestions: [...REPORT_REVISE_SUGGESTIONS],
   });
+}
+
+/* ── Business Insights (issue #146) — mô phỏng `_review_insights` / `_publish_insights` / `insight_evidence` của backend ── */
+
+const draftInsights = (d: DraftReport) => (d.business_insights ?? null) as MockInsights | null;
+const planPeriods = (mt: MockTicket) => [...new Set((mt.plan?.queries ?? []).map((q) => q.period))].sort();
+
+/** `_insight_catalog`: catalog của kịch bản phải khớp bản nháp. */
+function insightCatalog(mt: MockTicket, d: DraftReport): InsightCatalog {
+  const catalog = insightScenario(mt.scenario).insight_evidence;
+  if (!catalog) err(422, "invalid_request", "Bằng chứng Business Insights không còn hợp lệ.");
+  if (d.business_insights && d.business_insights.evidence_id !== catalog.evidence_id)
+    err(422, "invalid_request", "Evidence ID của Business Insights không khớp bản nháp.");
+  return catalog;
+}
+
+/** PR #153 tạo lại nhận định trên cùng bản dữ liệu, giữ nguyên lời diễn giải và kế hoạch. */
+function regenerateInsights(mt: MockTicket, catalog: InsightCatalog): MockInsight[] {
+  spendLlmCall();
+  const fresh = insightScenario(mt.scenario).execution?.draft_patch?.business_insights as MockInsights | undefined;
+  if (!fresh?.insights.length)
+    err(502, "report_regeneration_error", "Không tạo lại được báo cáo, vui lòng thử lại.");
+  if (fresh.evidence_id !== catalog.evidence_id) err(422, "invalid_request", "Evidence ID của insight tạo lại không khớp bản nháp.");
+  return fresh.insights.map(({ text, next_analysis, claim_refs }): MockInsight => ({
+    insight_id: "", // bind cấp id mới theo report_id / revision / index
+    text,
+    next_analysis: next_analysis ?? null,
+    claim_refs,
+    verdict: insightVerdict({ text, next_analysis, claim_refs }, catalog, planPeriods(mt)),
+    content_hash: "",
+    report_revision: 0,
+    review_status: "pending",
+    verification: null,
+  }));
+}
+
+/**
+ * Gate 2 revise + `insight_review`. Ticket giữ `awaiting_report_review`.
+ * verify: KHÔNG tăng revision, chỉ gắn biên nhận cho 1 item. edit / remove / regenerate: draft `revision + 1`,
+ * mọi item gắn lại revision mới (hash tính lại, review_status = pending, xóa xác minh). Lỗi → 422, draft không đổi.
+ */
+function reviewInsights(mt: MockTicket, user: DemoUser, body: ReportDecision) {
+  const action = body.insight_review!;
+  const d = mt.draft!;
+  const insights = draftInsights(d);
+  if (!insights) err(422, "invalid_request", "Bản nháp không có Business Insights.");
+  const rev = d.revision ?? 1;
+  const items = [...insights.insights];
+  const targetId = "insight_id" in action ? (action.insight_id ?? undefined) : undefined;
+  const catalog = insightCatalog(mt, d);
+  const target = items.find((i) => i.insight_id === targetId);
+  if (targetId != null && !target) err(422, "invalid_request", "Business Insight không thuộc bản nháp này.");
+  const periods = planPeriods(mt);
+
+  if (action.action === "verify") {
+    checkInsight(target!, rev, catalog);
+    const refs = new Set(action.evidence_refs);
+    if (
+      target!.content_hash !== action.content_hash ||
+      refs.size !== new Set(target!.claim_refs).size ||
+      !target!.claim_refs.every((r) => refs.has(r)) ||
+      action.evidence_refs.length !== target!.claim_refs.length
+    )
+      err(422, "invalid_request", "Xác minh phải dùng đúng nội dung và claim refs của insight.");
+    if (target!.verdict === "unsupported" || insightVerdict(target!, catalog, periods) === "unsupported")
+      err(422, "invalid_request", "Không thể xác minh insight có mâu thuẫn đã xác định.");
+    items[items.indexOf(target!)] = {
+      ...target!,
+      review_status: "verified",
+      verification: {
+        verified_by: user.id,
+        verified_at: now(),
+        reason: action.reason != null ? action.reason.trim() : null,
+        evidence_id: catalog.evidence_id,
+        evidence_refs: [...action.evidence_refs],
+        report_revision: rev,
+        content_hash: action.content_hash,
+      },
+    };
+    mt.draft = { ...d, business_insights: { ...insights, insights: items } };
+    mt.ticket.updated_at = now();
+    return;
+  }
+
+  const nextRev = rev + 1;
+  let next = items;
+  if (action.action === "remove") {
+    next = target ? items.filter((i) => i !== target) : [];
+  } else if (action.action === "edit") {
+    if (action.claim_refs.some((ref) => !(ref in catalog.verified_claims)))
+      err(422, "invalid_request", "Claim refs của Business Insight không khớp bằng chứng.");
+    const content = { text: action.text, next_analysis: action.next_analysis ?? null, claim_refs: [...action.claim_refs] };
+    // Giữ verdict máy khi nội dung không đổi; đổi nội dung → tính lại (UC03 không có claim tỷ trọng → luôn "uncertain").
+    const verdict = insightContentHash(content) === target!.content_hash ? target!.verdict : insightVerdict(content, catalog, periods);
+    next = items.map((i) => (i === target ? { ...i, ...content, verdict } : i));
+  } else {
+    next = regenerateInsights(mt, catalog);
+  }
+  const bound = bindInsights({ evidence_id: catalog.evidence_id, insights: next }, d.report_id, nextRev, catalog);
+  mt.draft = { ...d, revision: nextRev, business_insights: bound };
+  mt.ticket.updated_at = now();
 }
 
 function reject(mt: MockTicket, feedback: string) {
@@ -443,7 +580,7 @@ function checkEditedSummaryGrounding(d: DraftReport, edited: string) {
     err(422, "invalid_request", `Số ${[...new Set(bad)].join(", ")} trong lời tóm tắt đã sửa không có trong số liệu báo cáo`);
 }
 
-function publish(mt: MockTicket, user: DemoUser, summary: string) {
+function publish(mt: MockTicket, user: DemoUser, summary: string, insights?: PublishedInsight[]) {
   const d = mt.draft!;
   mt.published = {
     report_id: d.report_id,
@@ -453,9 +590,12 @@ function publish(mt: MockTicket, user: DemoUser, summary: string) {
     ...(d.evidence.thresholds ? { thresholds: clone(d.evidence.thresholds) } : {}),
     ...(d.evidence.metric_table ? { metric_table: clone(d.evidence.metric_table) } : {}),
     ...(d.evidence.trend_table ? { trend_table: clone(d.evidence.trend_table) } : {}),
+    ...(d.chart_choice !== undefined ? { chart_choice: d.chart_choice } : {}),
     sources: buildSources(mt.scenario),
     approved_by: user.id,
     published_at: now(),
+    // PR #153 bỏ key khi không có nhận định được xuất bản.
+    ...(insights !== undefined ? { business_insights: insights } : {}),
   };
   setStatus(mt, "published");
 }
@@ -530,7 +670,7 @@ function seedStore() {
     };
     runPlanner(mt, s.scenario);
     if (s.final_status === "awaiting_report_review" || s.final_status === "failed" || s.final_status === "published") {
-      runExecution(mt);
+      runExecution(mt, false);
     }
     if (s.final_status === "published") {
       publish(mt, { id: s.approved_by ?? "ana_all", role: "analyst", label: "", domains: [] }, mt.draft!.summary_text ?? "");
@@ -603,11 +743,14 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
     };
   }
   const allowed = deniedDomains(user, mt).length === 0;
+  const published = mt.published ? clone(mt.published) : null;
+  // Như backend `view`: Analyst thiếu domain thấy báo cáo đã publish nhưng không thấy Business Insights.
+  if (published && !allowed && published.business_insights) published.business_insights = null;
   return {
     ticket,
     plan: allowed && mt.plan ? clone(mt.plan) : null,
     draft_report: allowed && mt.draft && ticket.status === "awaiting_report_review" ? clone(mt.draft) : null,
-    published_report: mt.published ? clone(mt.published) : null,
+    published_report: published,
     error: mt.error ? clone(mt.error) : null,
     clarifications,
   };
@@ -771,6 +914,7 @@ const rawEngine = {
   reportDecision(u: DemoUser | null, id: string, body: ReportDecision): TicketView {
     validateText("feedback", body.feedback, FEEDBACK_MAX);
     validateText("edited_summary", body.edited_summary, EDITED_SUMMARY_MAX);
+    validateInsightReview(body);
     const user = requireUser(u);
     requireRole(user, "analyst");
     const mt = getOwned(user, id);
@@ -778,9 +922,15 @@ const rawEngine = {
     if (mt.ticket.status !== "awaiting_report_review" || !mt.draft) err(409, "wrong_status", "Ticket không ở trạng thái chờ Gate 2.");
     if (body.revision !== mt.draft.evidence.plan_revision) err(409, "revision_mismatch", "Kế hoạch đã có bản mới.");
     const draftRev = mt.draft.revision ?? 1;
+    if (mt.draft.business_insights && body.report_revision == null) err(422, "invalid_request", "Business Insights yêu cầu report_revision.");
     if (body.report_revision != null && body.report_revision !== draftRev)
       err(409, "conflict", `Báo cáo đã đổi sang revision ${draftRev}, hãy tải lại trước khi duyệt`);
     const fb = (body.feedback ?? "").trim();
+    if (body.action === "revise" && body.insight_review) {
+      reviewInsights(mt, user, body);
+      audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate2_insight_${body.insight_review.action}`, detail: `draft revision ${draftRev}` });
+      return viewFor(user, mt);
+    }
     if (body.action === "approve") {
       // Draft chưa có lời mà không gửi edited_summary → 422 invalid_request như backend (contract mục 2, issue #77).
       if (body.edited_summary == null && mt.draft.summary_text === null)
@@ -788,8 +938,9 @@ const rawEngine = {
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
       if (body.edited_summary?.trim()) checkEditedSummaryGrounding(mt.draft, body.edited_summary);
+      const insights = publishInsights(draftInsights(mt.draft), draftRev);
       audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve", detail: `draft revision ${draftRev}` });
-      publish(mt, user, summary);
+      publish(mt, user, summary, insights);
     } else {
       if (!fb) err(422, "validation", "Cần nhập góp ý / lý do.");
       if (body.action === "revise") reviseReport(mt, fb);
@@ -797,6 +948,20 @@ const rawEngine = {
       audit.push({ at: now(), user: user.id, ticket_id: id, action: `gate2_${body.action}`, detail: fb });
     }
     return viewFor(user, mt);
+  },
+
+  /** GET /tickets/{id}/report/insights/evidence (Analyst): claim đã kiểm cho Business Insights của draft đang chờ duyệt. */
+  getInsightEvidence(u: DemoUser | null, id: string): InsightEvidence {
+    const user = requireUser(u);
+    requireRole(user, "analyst");
+    const mt = getOwned(user, id);
+    if (!mt.plan) err(409, "conflict", `Ticket đang ở ${mt.ticket.status}, chưa có kế hoạch truy vấn`);
+    checkRbac(user, mt, "GET /report/insights/evidence");
+    const d = mt.draft;
+    if (mt.ticket.status !== "awaiting_report_review" || !d || !d.business_insights)
+      err(409, "conflict", "Ticket chưa có Business Insights chờ duyệt.");
+    const catalog = insightCatalog(mt, d);
+    return { report_revision: d.revision ?? 1, evidence_id: catalog.evidence_id, verified_claims: clone(catalog.verified_claims) };
   },
 
   /* ── Dev panel ── */

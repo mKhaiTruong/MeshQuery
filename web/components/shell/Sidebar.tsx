@@ -7,7 +7,7 @@ import { DOMAINS, type DomainId, type TicketStatus, type TicketView } from "@/li
 import { DEMO_USERS, homePath } from "@/lib/demo-users";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useTickets } from "@/hooks/tickets";
-import { reachedAnalyst } from "@/lib/ticket-selectors";
+import { managerTicketHref, reachedAnalyst } from "@/lib/ticket-selectors";
 import { domainLabel, type Tone } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { hideReport, useHiddenReports } from "@/lib/hidden-reports";
@@ -66,12 +66,17 @@ const OPEN_KEY = "recent_open_groups";
  * Ruột mục ticket Manager: chỉ câu hỏi 1 dòng (xem đủ ở thẻ nổi; analyst / thời gian đã có ở màn bên phải).
  * Con đầu là câu hỏi: hiệu ứng bay đo con đầu; con thứ 2 (icon trạng thái ở "Gần đây") là tùy chọn và mờ đi khi bay.
  */
-function RecentBody({ question, label, current, className }: { question: string; label: string; current: boolean; className?: string }) {
+function RecentBody({ question, label, current, unread, className }: {
+  question: string;
+  label: string;
+  current: boolean;
+  unread: boolean;
+  className?: string;
+}) {
   return (
-    // Thang chữ: 14px regular, ticket đang mở semibold để nổi hơn. Trạng thái đọc cho trình đọc màn hình.
-    <span className={cn("text-fade block text-sidebar-fg", current ? "font-semibold" : "font-normal", className)}>
+    <span className={cn("text-fade block text-sidebar-fg", unread ? "font-bold" : current ? "font-semibold" : "font-normal", className)}>
       {question}
-      <span className="sr-only">, {label}</span>
+      <span className="sr-only">, {label}{unread && ", chưa xem"}</span>
     </span>
   );
 }
@@ -125,7 +130,7 @@ export function Sidebar() {
             </span>
           ) : (
             <>
-              <Link href="/" onClick={(e) => path === "/tickets" && fly(e, captureRows)} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", FOCUS)}>
+              <Link href="/app" onClick={(e) => path === "/tickets" && fly(e, captureRows)} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", FOCUS)}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-logo text-white">
                   <Waypoints className="size-4" strokeWidth={2.25} aria-hidden />
                 </span>
@@ -237,7 +242,7 @@ export function Sidebar() {
  * - "Trạng thái": 4 dòng accordion (Có kết quả · Chờ duyệt · Lỗi · Từ chối), bấm → thả danh sách ticket của trạng thái đó.
  *   Mở 1 dòng tại một thời điểm (mở dòng khác → dòng cũ thu lại), nhớ trong localStorage; dòng chứa ticket đang mở tự mở; trạng thái 0 ticket không mở được. Chuông bên phải nhãn.
  * - "Gần đây": mọi ticket, mới nhất trên, không chia nhóm, icon trạng thái nhỏ bên phải.
- * Ticket chưa sang Analyst thì không hiện. Chỉ ticket có kết quả bấm được (mở báo cáo; bấm lại ticket đang mở → về /ask).
+ * Ticket có kết quả mở báo cáo; ticket lỗi hoặc bị từ chối mở đúng dòng trong "Ticket của tôi".
  * Nháy đúp ticket ở "Gần đây" → ẩn khỏi "Gần đây" (vẫn còn trong "Trạng thái"); chỉ hiện lại trong lúc báo cáo đó đang mở.
  * Trỏ / focus vào mục → thẻ nổi có đủ câu hỏi + trạng thái + giờ.
  * Thu gọn: chuông + 4 icon trạng thái; bấm icon → mở rộng, mở đúng dòng đó và cuộn tới.
@@ -299,28 +304,27 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
   });
 
   /** Mục ticket. `recent`: mục ở "Gần đây" (có [data-recent-id] cho hiệu ứng bay + icon trạng thái bên phải). */
-  const row = (v: TicketView, recent: boolean) => {
+  const row = (v: TicketView, recent: boolean, unread = false) => {
     const id = v.ticket.ticket_id;
     const g = groupOf(v);
     const label = g?.label ?? v.ticket.status;
-    const clickable = v.ticket.status === "published";
-    const href = `/tickets/${id}`;
+    const href = managerTicketHref(v.ticket);
     const cur = isOpen(v);
     const common = {
       ...tipProps(id),
       ...(recent ? { "data-recent-id": id } : {}),
-      className: ticketRowClass({ current: cur, clickable, inline: recent }),
+      className: ticketRowClass({ current: cur, clickable: !!href, inline: recent }),
     };
     const body = (
       <>
-        <RecentBody question={v.ticket.question} label={label} current={cur} className={recent ? "min-w-0 flex-1" : undefined} />
+        <RecentBody question={v.ticket.question} label={label} current={cur} unread={unread && !cur} className={recent ? "min-w-0 flex-1" : undefined} />
         {recent && g && <StatusIcon tone={g.tone} className="size-3" />}
       </>
     );
     return (
       <li key={id} className="flex flex-col">
-        {clickable ? (
-          <Link href={href} aria-current={cur ? "page" : undefined} {...linkHandlers(id, href, cur, recent)} {...common}>
+        {href ? (
+          <Link href={href} aria-current={cur ? "page" : undefined} {...(v.ticket.status === "published" ? linkHandlers(id, href, cur, recent) : {})} {...common}>
             {body}
           </Link>
         ) : (
@@ -371,8 +375,9 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
           groups={groups}
           expanded={acc.expanded}
           flash={acc.flash}
+          notifications={notes}
           onToggle={acc.setGroupOpen}
-          renderRow={(v) => row(v, false)}
+          renderRow={(v, unread) => row(v, false, unread)}
           onScroll={onScroll}
         />
       </section>

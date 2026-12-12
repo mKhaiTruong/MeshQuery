@@ -138,11 +138,12 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
     onScrolled?.();
   }, [scrollTo, onScrolled, reveal]);
 
-  const row = (v: TicketView, recent: boolean) => (
+  const row = (v: TicketView, recent: boolean, unread = false) => (
     <QueueRow
       key={v.ticket.ticket_id}
       view={v}
       active={v.ticket.ticket_id === activeId}
+      unread={unread && v.ticket.ticket_id !== activeId}
       locked={forbidden.includes(v.ticket.ticket_id)}
       showStatus={recent}
       tipProps={tipProps(v.ticket.ticket_id)}
@@ -227,10 +228,11 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
                 groups={groups}
                 expanded={acc.expanded}
                 flash={acc.flash}
+                notifications={notes}
                 onToggle={acc.setGroupOpen}
                 // Đang tìm: mọi nhóm có kết quả tự mở (không lưu).
                 isOpen={term ? () => true : undefined}
-                renderRow={(v) => row(v, false)}
+                renderRow={(v, unread) => row(v, false, unread)}
                 onScroll={onScroll}
               />
             </section>
@@ -268,12 +270,14 @@ const ICON_BTN =
 function QueueRow({
   view,
   active,
+  unread,
   locked,
   showStatus,
   tipProps,
 }: {
   view: TicketView;
   active: boolean;
+  unread: boolean;
   locked: boolean;
   showStatus: boolean;
   tipProps: ReturnType<ReturnType<typeof useTicketTip>["tipProps"]>;
@@ -283,9 +287,9 @@ function QueueRow({
   return (
     <li className="flex flex-col">
       <Link href={`/queue/${t.ticket_id}`} aria-current={active ? "page" : undefined} {...tipProps} className={ticketRowClass({ current: active, inline: true })}>
-        <span className={cn("text-fade block min-w-0 flex-1 text-sidebar-fg", active ? "font-semibold" : "font-medium")}>
+        <span className={cn("text-fade block min-w-0 flex-1 text-sidebar-fg", unread ? "font-bold" : active ? "font-semibold" : "font-medium")}>
           {t.question}
-          <span className="sr-only">, {group?.label ?? t.status}</span>
+          <span className="sr-only">, {group?.label ?? t.status}{unread && ", chưa xem"}</span>
         </span>
         {t.priority === "high" && (
           <span title="Ưu tiên cao" className="shrink-0 text-brand-accent">

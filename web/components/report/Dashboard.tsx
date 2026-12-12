@@ -229,7 +229,7 @@ function cardLook(c: DashCard, i: number): { Icon: ComponentType<LucideProps>; t
   return { Icon: Hash, tone: turn };
 }
 
-/** Hàng thẻ số thấp gọn, rộng bằng nhau (5 thẻ / hàng khi đủ chỗ): nền nhạt theo tông · icon 26px bên trái · số đậm · nhãn ngay dưới. Hẹp thì xuống hàng. */
+/** Các thẻ rộng bằng nhau, với nhãn và chú thích xuống dòng theo chiều rộng thẻ. */
 export function DashboardCards({ cards }: { cards: DashCard[] }) {
   if (!cards.length) return null;
   return (
@@ -241,7 +241,7 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
           <div key={c.label} className={cn("flex min-h-14 min-w-0 items-center gap-3 px-4 py-2.5", CARD_FRAME)}>
             <Icon className={cn("size-[26px] shrink-0", TONES[tone].icon)} strokeWidth={2} aria-hidden />
             <div className="flex min-w-0 flex-col">
-              <dt className="truncate text-type-ui text-report-label" title={c.label}>
+              <dt className="text-type-ui text-report-label [overflow-wrap:anywhere]">
                 {keepPeriods(c.label)}
               </dt>
               <dd className={cn("-order-1 flex items-baseline gap-1 text-type-kpi font-semibold tracking-tight tabular-nums", TONES[tone].num)}>
@@ -249,13 +249,12 @@ export function DashboardCards({ cards }: { cards: DashCard[] }) {
                 {suffix && <span>{suffix}</span>}
               </dd>
               {c.delta ? (
-                <dd className="truncate text-type-note text-ink-muted">
+                <dd className="text-type-note text-ink-muted [overflow-wrap:anywhere]">
                   <Delta {...c.delta} />
                 </dd>
               ) : (
-                // Note dài (vd tên campaign bị gắn cờ): mờ dần cuối dòng, 1 dòng → thẻ không cao lệch; đủ nội dung ở tooltip.
                 c.note && (
-                  <dd className="text-fade text-type-note text-ink-muted" title={c.noteTitle ?? c.note}>
+                  <dd className="text-type-note whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
                     {c.note}
                   </dd>
                 )
@@ -287,7 +286,7 @@ function Delta({ value, unit, base, good }: NonNullable<DashCard["delta"]>) {
 const columnsWidth = (c: DashChart) => (c.kind === "column" ? c.data.length * Math.max(...c.data.flatMap((d) => d.name.split(" ").map((w) => w.length))) * CHAR : 0);
 
 /** Khung thấp nhất / cao nhất (px): thiếu chỗ thì cả trang cuộn, dư chỗ thì không kéo biểu đồ quá loãng. */
-const PANEL = { min: 280, max: 620 };
+const PANEL = { min: 280, max: 620, fitMin: 200 };
 /** Thanh ngang: cao vừa số thanh. */
 const maxHeight = (c: DashChart) => (c.kind === "hbar" ? c.data.length * (c.series.length > 1 ? 110 : 64) + 90 : PANEL.max);
 
@@ -301,23 +300,25 @@ const maxHeight = (c: DashChart) => (c.kind === "hbar" ? c.data.length * (c.seri
  * Làm nổi bằng CSS (class cố định trên Cell / Line / Bar + luật <style> theo khung), KHÔNG đổi props của recharts:
  * đổi props (Cell, fillOpacity…) làm recharts tạo lượt animation mới (ẩn nhãn số trong lúc chạy) mỗi lần sang câu.
  */
-export function DashboardCharts({ charts, focus }: { charts: DashChart[]; focus?: readonly SentenceLink[] }) {
+export function DashboardCharts({ charts, focus, fit }: { charts: DashChart[]; focus?: readonly SentenceLink[]; /** Co các khung cho vừa chiều cao còn lại của vùng chứa (Gate 2, cột phải). */ fit?: boolean }) {
   const wide = charts.map((c) => columnsWidth(c) > 340);
   const rest = wide.filter((w) => !w).length;
   const firstNarrow = wide.indexOf(false);
   const oneRow = charts.length === 3 && rest === 3;
   const max = Math.max(PANEL.min, ...charts.map(maxHeight));
   return (
-    <div className="@container flex min-w-0 shrink-0 grow flex-col">
+    <div className={cn("@container flex min-w-0 grow flex-col", fit ? "min-h-0 shrink" : "shrink-0")}>
       <div
-        className={cn("grid grow grid-flow-dense gap-3 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
-        style={{ "--cols": charts.map((c) => `minmax(0, ${c.kind === "donut" ? 0.75 : 1}fr)`).join(" "), "--panel-min": `${PANEL.min}px`, "--panel-max": `${max}px` } as CSSProperties}
+        // fit: vùng chứa cuộn (overflow) cắt mọi thứ tràn ra ngoài → chừa đệm cho viền focus + bóng, khung không phóng to.
+        className={cn("grid grow grid-flow-dense gap-3 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", fit && "dash-fit min-h-0 p-1", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
+        style={{ "--cols": charts.map((c) => `minmax(0, ${c.kind === "donut" ? 0.75 : 1}fr)`).join(" "), "--panel-min": `${fit ? PANEL.fitMin : PANEL.min}px`, "--panel-max": `${max}px`, ...(fit ? { "--plot-min": "110px" } : {}) } as CSSProperties}
       >
         {charts.map((c, i) => (
           <Panel
             key={c.id}
             chart={c}
             focus={focusOf(c, focus)}
+            fit={fit}
             className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2", oneRow && "@min-[960px]:col-span-1")}
           />
         ))}
@@ -427,7 +428,7 @@ const FOCUS_TRANSITION_CSS =
   ".dash-p{transition:fill-opacity .2s}.dash-l,.dash-s{transition:opacity .2s}.dash-s .recharts-line-curve,.dash-ref line{transition:stroke-width .2s}" +
   "@media (prefers-reduced-motion: reduce){.dash-p,.dash-l,.dash-s,.dash-s .recharts-line-curve,.dash-ref line{transition:none}}";
 
-function Panel({ chart: raw, focus, className }: { chart: DashChart; focus: PanelFocus; className?: string }) {
+function Panel({ chart: raw, focus, fit, className }: { chart: DashChart; focus: PanelFocus; fit?: boolean; className?: string }) {
   // Đổi màu sang bảng màu xanh ngay đầu → mọi phần (chú thích, thanh, donut) cùng màu. Memo: giữ nguyên đối tượng khi chỉ focus đổi.
   const chart: DashChart = useMemo(
     () =>
@@ -452,10 +453,13 @@ function Panel({ chart: raw, focus, className }: { chart: DashChart; focus: Pane
         focus.state === "dim" && "opacity-45",
         // Khung chính: phóng nhẹ (chỉ transform, không đổi lưới), nổi trên khung bên cạnh. 1 cột → phóng ít hơn; giảm chuyển động → không phóng.
         on?.primary &&
-          "relative z-10 origin-center scale-[1.015] shadow-[0_18px_40px_-18px_rgb(0_0_0/0.45)] ring-2 ring-accent/60 motion-reduce:scale-100 @min-[620px]:scale-[1.025]",
+          (fit
+            ? "relative z-10 shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-2 ring-accent/60"
+            : "relative z-10 origin-center scale-[1.015] shadow-[0_18px_40px_-18px_rgb(0_0_0/0.45)] ring-2 ring-accent/60 motion-reduce:scale-100 @min-[620px]:scale-[1.025]"),
         className,
       )}
       data-dash-focus={on ? scope : undefined}
+      data-dash-primary={on?.primary ? "" : undefined}
       aria-current={on ? "true" : undefined}
     >
       {css && <style>{css}</style>}
@@ -491,7 +495,7 @@ function Panel({ chart: raw, focus, className }: { chart: DashChart; focus: Pane
 /** Phần vẽ của khung. memo: đổi focus chỉ render lại khung ngoài, không render lại recharts (không chạy lại animation). */
 const ChartFigure = memo(function ChartFigure({ chart }: { chart: DashChart }) {
   return (
-    <figure className="mt-3 flex flex-1 flex-col">
+    <figure className="mt-3 flex flex-1 flex-col [.dash-fit_&]:min-h-0">
       <figcaption className="sr-only">
         {chart.title}
         {chart.kind === "hbar" && chart.reference && `. ${chart.reference.label}: ${format(chart.reference.value, chart.unit)}`}. Số liệu ở bảng chi tiết.
@@ -504,7 +508,8 @@ const ChartFigure = memo(function ChartFigure({ chart }: { chart: DashChart }) {
 /** Vùng vẽ: cao tối thiểu `min`, giãn theo khung. */
 function Plot({ min, onSize, children }: { min: number; onSize?(w: number, h: number): void; children: ReactNode }) {
   return (
-    <div className="relative flex-1" style={{ minHeight: min }}>
+    // `--plot-min` (chế độ fit của DashboardCharts) hạ chiều cao tối thiểu để khung co theo vùng chứa.
+    <div className="relative flex-1" style={{ minHeight: `var(--plot-min, ${min}px)` }}>
       <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%" onResize={onSize}>
           {children as React.ReactElement}
@@ -762,8 +767,9 @@ function Donut({ chart }: { chart: Of<"donut"> }) {
   // "Chi phí quảng cáo theo kênh" → "Tổng chi phí quảng cáo".
   const what = splitTitle(chart.title).main.split(" theo ")[0];
   return (
-    <div className="flex flex-1 flex-col items-center gap-4">
-      <div className="relative aspect-square w-full max-w-[220px] shrink-0">
+    // .dash-fit (DashboardCharts fit): vòng donut co theo chiều cao còn lại của khung (chú thích luôn đủ), không tràn ra ngoài.
+    <div className="flex flex-1 flex-col items-center gap-4 [.dash-fit_&]:min-h-0 [.dash-fit_&]:gap-2">
+      <div className="relative aspect-square w-full max-w-[220px] shrink-0 [.dash-fit_&]:min-h-[90px] [.dash-fit_&]:w-auto [.dash-fit_&]:max-w-full [.dash-fit_&]:flex-1 [.dash-fit_&]:shrink [.dash-fit_&]:basis-0 [.dash-fit_&]:max-h-[220px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Tooltip {...TOOLTIP} formatter={(v, name) => [tooltipText(v, chart.unit), name]} isAnimationActive={still} />
@@ -782,7 +788,7 @@ function Donut({ chart }: { chart: Of<"donut"> }) {
           <span className="mt-0.5 max-w-[60%] text-type-label text-ink-muted">Tổng {what.charAt(0).toLowerCase() + what.slice(1)}</span>
         </div>
       </div>
-      <ul className="w-full min-w-0 space-y-1.5 text-type-meta">
+      <ul className="w-full min-w-0 shrink-0 space-y-1.5 text-type-meta [.dash-fit_&]:space-y-0.5">
         {chart.data.map((d, i) => (
           <li key={d.name} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: shade(i) }} aria-hidden />

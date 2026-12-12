@@ -1,8 +1,8 @@
 "use client";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeftRight, BookOpenText, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, DatabaseZap, Lock, MinusCircle, RotateCcw, Table2, XCircle } from "lucide-react";
-import type { ApiError, CheckResult, DomainResult, EvidenceBundle, ReportDecision, TicketView } from "@/lib/contract";
+import { ArrowLeftRight, BookOpenText, CheckCircle2, ChevronDown, ChevronRight, ChevronsUp, ClipboardList, DatabaseZap, Info, Lock, MinusCircle, RotateCcw, Table2, XCircle } from "lucide-react";
+import type { ApiError, CheckResult, DomainResult, EvidenceBundle, InsightReview, ReportDecision, Ticket, TicketView } from "@/lib/contract";
 import { EDITED_SUMMARY_MAX } from "@/lib/contract";
 import { usePlan } from "@/hooks/tickets";
 import { useReloadTicket, useReportDecision } from "@/hooks/mutations";
@@ -13,27 +13,34 @@ import { markForbidden } from "@/lib/forbidden";
 import { setGatePart, useGatePart, useScrollToPart } from "@/lib/gate-part";
 import { toast } from "@/lib/toast";
 import { canApproveReport, canRegenerateReport, reportSummaryMode, type SummaryMode } from "@/lib/ticket-selectors";
-import { cellNumber, formatCell } from "@/lib/format";
-import { DOMAIN_CLASS, domainLabel } from "@/lib/copy";
+import { cellNumber, formatCell, formatDateTimeFull, formatSummaryMoney } from "@/lib/format";
+import { DOMAIN_CLASS, TONE_CLASS, domainLabel, ticketBadge } from "@/lib/copy";
 import { cn } from "@/lib/cn";
 import { Banner, Button, Skeleton, Textarea } from "@/components/ui";
 import { ResultSection } from "@/components/report/ResultSection";
-import { GATE2_TABS, PartTabs } from "@/components/shell/PartTabs";
+import { GATE2_TABS } from "@/components/shell/PartTabs";
+import { VerticalPartTabs } from "@/components/report/VerticalPartTabs";
 import { ComparisonTable, comparisonTitle, RoasTable, ThresholdSentence } from "@/components/report/RoasTable";
 import { DashboardCards, DashboardCharts, FlagPill, periodTitle } from "@/components/report/Dashboard";
+import { QuickTakeBar } from "@/components/manager/PublishedReportScreen";
 import { MetricResult } from "@/components/report/MetricResult";
 import { isDeterministicReport, metricOperation } from "@/lib/metric";
 import { emptyResultCopy, groupByPeriod } from "@/lib/evidence";
-import { buildDashboard } from "@/lib/dashboard-rules";
+import { buildDashboard, type Dashboard } from "@/lib/dashboard-rules";
+import { reportQuickTake } from "@/lib/report-quick-take";
+import type { SentenceLink } from "@/lib/sentence-charts";
 import { DecisionDialog, ForbiddenPanel, GATE_PILL, GateActionBar, GateFrame, GateTicketBar, StaleBanner, dialogError, type Pending } from "./GateCommon";
 import { BOX_PILL, GateBox, GateColumns, REPORT_BOX, SCROLL_BODY, TABLE_TEXT, autoBoxes } from "./GateBoxes";
 import { BOXED_BADGE, BOXED_TAG, DOMAIN_ICON, PlanOverview, QueryBlocks, QueryRow, TableSource } from "./PlanParts";
+import { BusinessInsightReview, type InsightSubmitHandlers } from "./BusinessInsightReview";
 
 /** A2 — Gate 2 (W 3.1–3.4). */
 export function ReportApprovalScreen({ view, entering }: { view: TicketView; entering: boolean }) {
   const draft = view.draft_report;
   const id = view.ticket.ticket_id;
   const { user } = useDemoUser();
+  // Sửa nhận định có thể tăng revision mà không đổi lời diễn giải. Giữ lời chưa gửi qua lần remount đó.
+  const [summaryEdit, setSummaryEdit] = useState<{ reportId: string; original: string | null; text: string } | null>(null);
   // GET /tickets/{id} không trả 403 mà chỉ ẩn draft_report → gọi /plan để lấy 403 + denied_domains.
   const planQ = usePlan(id, !draft);
   const forbidden = planQ.error instanceof ApiRequestError && planQ.error.isForbiddenDomain ? planQ.error.body : null;
@@ -41,9 +48,9 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
   useEffect(() => {
     if (forbidden && user) markForbidden(user.id, id);
   }, [forbidden, user, id]);
-  // Mở ticket → "Báo cáo"; rời ticket → "Toàn bộ". Trước khi vẽ → không nháy "Toàn bộ".
+  // Mở ticket → "Dashboard" (nửa dưới cột phải); rời ticket → "Toàn bộ". Trước khi vẽ → không nháy "Toàn bộ".
   useLayoutEffect(() => {
-    setGatePart(id, "report");
+    setGatePart(id, "dashboard");
     return () => setGatePart(id, "all");
   }, [id]);
 
@@ -56,22 +63,54 @@ export function ReportApprovalScreen({ view, entering }: { view: TicketView; ent
         </div>
       </GateFrame>
     );
-  return <ReportBody view={view} entering={entering} />;
+  const summary = summaryEdit && summaryEdit.reportId === draft.report_id && summaryEdit.original === draft.summary_text
+    ? summaryEdit.text
+    : draft.summary_text ?? "";
+  return (
+    <ReportBody
+      key={`${draft.report_id}-${draft.revision ?? 1}`}
+      view={view}
+      entering={entering}
+      summary={summary}
+      setSummary={(text) => setSummaryEdit({ reportId: draft.report_id, original: draft.summary_text, text })}
+      clearSummary={() => setSummaryEdit(null)}
+    />
+  );
 }
 
 /** Thẻ số + biểu đồ như Manager sẽ thấy, không có lời diễn giải. */
-function DraftDashboard({ evidence }: { evidence: EvidenceBundle }) {
-  const { cards, charts } = buildDashboard(evidence);
+function DraftDashboard({ dashboard, evidence, aiSuggested, focus, quick }: {
+  dashboard: Dashboard;
+  evidence: EvidenceBundle;
+  aiSuggested: boolean;
+  focus?: readonly SentenceLink[];
+  quick?: boolean;
+}) {
+  const { cards, charts } = dashboard;
+  const take = quick ? reportQuickTake(evidence) : null;
   return (
+    // Co biểu đồ cho vừa phần còn lại của vùng nội dung (không phải cuộn); quá thấp (dưới ~200px / khung) mới cuộn.
     <div className={cn("flex flex-col gap-1.5 px-(--gate-x) pt-1.5 pb-3", SCROLL_BODY)}>
       {cards.length + charts.length === 0 && (
         <div className={cn(REPORT_BOX, "shrink-0 px-4 py-3 text-[13px] leading-5")}>
           <h2 className="font-semibold">Báo cáo này chưa có số liệu để vẽ dashboard</h2>
-          <p className="text-fg-subtle">Xem bảng thô của từng nguồn ở mục “Đối chiếu”.</p>
+          <p className="text-fg-subtle">Xem bảng thô của từng nguồn ở mục “Kết quả truy vấn”.</p>
         </div>
       )}
       <DashboardCards cards={cards} />
-      {charts.length > 0 && <DashboardCharts charts={charts} />}
+      {charts.length > 0 && (
+        <>
+          <span className="shrink-0 self-start rounded-full border border-ink-line px-2 py-0.5 text-xs text-fg-subtle">
+            {aiSuggested ? "AI gợi ý" : "Theo rule"}
+          </span>
+          <DashboardCharts charts={charts} focus={focus} fit />
+        </>
+      )}
+      {take && (
+        <div className="shrink-0">
+          <QuickTakeBar take={take} headingId="draft-report-take" />
+        </div>
+      )}
     </div>
   );
 }
@@ -80,13 +119,30 @@ function DraftDashboard({ evidence }: { evidence: EvidenceBundle }) {
  * Mục "Đối chiếu": chỉ các bảng thô, mỗi nguồn 1 cột. Bấm một bảng → bên dưới hiện kế hoạch và truy vấn đã tạo ra bảng đó.
  * Luôn giữ trong trang, chỉ ẩn → nhớ bảng đang chọn.
  */
-function EvidenceView({ ticketId, evidence, hidden }: { ticketId: string; evidence: EvidenceBundle; hidden: boolean }) {
+function EvidenceView({
+  ticketId,
+  evidence,
+  hidden,
+  compact,
+  className,
+  onPick,
+}: {
+  ticketId: string;
+  evidence: EvidenceBundle;
+  hidden: boolean;
+  /** Tab Báo cáo: nằm dưới bảng kết quả, chiếm ~45% chiều cao, 2 bảng giãn kín và cuộn khi dài. */
+  compact?: boolean;
+  className?: string;
+  onPick?(id: string | null): void;
+}) {
   const results = evidence.domain_results;
   const domains = [...new Set(results.map((r) => r.domain))];
   // 2 nguồn: bề ngang chia theo số cột của bảng. 1 nguồn nhiều kỳ: các kỳ cạnh nhau.
   const widths = domains.length > 1 ? domains.map((d) => Math.max(1, ...results.filter((r) => r.domain === d).map((r) => r.columns.length))) : results.slice(0, 2).map(() => 1);
 
   const [picked, setPicked] = useState<string | null>(null);
+  // Báo nơi dùng bảng thô nào đang mở nguồn gốc (tab Báo cáo: thu bảng ROAS).
+  useEffect(() => onPick?.(picked), [picked, onPick]);
   const before = useRef(picked);
   const current = results.findIndex((r) => r.query_id === picked);
   const planQ = usePlan(ticketId, current >= 0);
@@ -108,9 +164,9 @@ function EvidenceView({ ticketId, evidence, hidden }: { ticketId: string; eviden
   };
 
   return (
-    <div hidden={hidden} className={cn("px-(--gate-x) pt-1.5 pb-12", SCROLL_BODY)}>
+    <div hidden={hidden} className={cn("px-(--gate-x) pt-1.5", compact ? cn(SCROLL_BODY, "pb-12 @min-[900px]:flex-[45_1_0%]! @min-[900px]:pb-3") : cn("pb-12", SCROLL_BODY), className)}>
       <div
-        className="grid grid-flow-dense grid-cols-[minmax(0,1fr)] gap-4 @min-[900px]:grid-cols-(--cols)"
+        className={cn("grid grid-flow-dense grid-cols-[minmax(0,1fr)] gap-4 @min-[900px]:grid-cols-(--cols)", compact && "@min-[900px]:min-h-full")}
         style={{ "--cols": widths.map((w) => `minmax(0, ${w}fr)`).join(" ") } as CSSProperties}
       >
         {results.map((r, i) => {
@@ -173,23 +229,39 @@ function EvidenceView({ ticketId, evidence, hidden }: { ticketId: string; eviden
 /** Chưa kéo: bảng ROAS được ưu tiên hơn bảng so sánh. */
 const LEFT_DEFAULT = autoBoxes([1, 1], [1, 1]);
 const RIGHT_DEFAULT = autoBoxes([3, 1], [1, 10]);
+const GATE2_TABS_WITHOUT_INSIGHTS = GATE2_TABS.filter((tab) => tab.id !== "evidence");
 
-function ReportBody({ view, entering }: { view: TicketView; entering: boolean }) {
+function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
+  view: TicketView;
+  entering: boolean;
+  summary: string;
+  setSummary(text: string): void;
+  clearSummary(): void;
+}) {
   const draft = view.draft_report!;
   const ev = draft.evidence;
+  const insights = draft.business_insights;
+  const chartId = draft.chart_choice?.id;
+  const dash = useMemo(() => buildDashboard(ev, chartId), [ev, chartId]);
+  const aiSuggested = draft.chart_choice?.source === "llm" && dash.charts[0]?.id === chartId;
   const id = view.ticket.ticket_id;
   const { user } = useDemoUser();
   const decide = useReportDecision(id);
   const reload = useReloadTicket(id);
   const original = draft.summary_text;
-  const [summary, setSummary] = useState(original ?? "");
   const [dialog, setDialog] = useState<"revise" | "reject" | null>(null);
   const [stale, setStale] = useState(false);
   const [forbidden, setForbidden] = useState<ApiError | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
+  // Tab Báo cáo: bảng thô đang mở nguồn gốc → thu bảng ROAS.
+  const [rawPicked, setRawPicked] = useState<string | null>(null);
+  // Nhận định kinh doanh → phần dashboard làm bằng chứng (cùng cách làm nổi của "Nghe báo cáo").
+  const [insightFocus, setInsightFocus] = useState<SentenceLink[]>([]);
   // Phần đang xem, chọn ở thanh tab dưới thanh ticket.
-  const part = useGatePart(id);
+  // Gate 2 không có tab "Toàn bộ": store mặc định "all" (trước khi effect đặt "dashboard") → coi như Dashboard.
+  const rawPart = useGatePart(id);
+  const part = rawPart === "all" || (rawPart === "evidence" && !insights) ? "dashboard" : rawPart;
   const top = useScrollToPart(part);
   const report = part === "report";
   const evidence = part === "evidence";
@@ -201,6 +273,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
   // 422 khi approve (PR #48 / #50): edited_summary sai số so với evidence (`invalid_request`) hoặc sai schema
   // (`validation`). Hiện ngay dưới ô lời diễn giải, giữ chữ Analyst đã sửa; gõ tiếp thì xóa lỗi.
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [insightFormOpen, setInsightFormOpen] = useState(false);
   const editSummary = (v: string) => {
     setSummary(v);
     setSummaryError(null);
@@ -233,17 +306,20 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
   const periods = deterministic ? [] : groupByPeriod(ev.rows);
   const comparison = ev.comparisons?.[0];
   const missingSummary = typeable && !summary.trim();
-  const canApprove = canApproveReport(view, summary) && !stale;
+  const insightsPending = insights?.insights.some((i) => i.verdict === "unsupported" || i.review_status !== "verified");
+  const canApprove = canApproveReport(view, summary) && !stale && !insightFormOpen;
   // Việc Analyst cần biết, cạnh 2 nhãn check ở thanh đáy (kết quả check đã có ở nhãn).
   const notice = stale
     ? "Bản đang xem đã cũ, cần tải lại"
-    : unavailable
+    : insightFormOpen
+      ? "Lưu hoặc hủy chỉnh sửa nhận định trước khi gửi"
+      : unavailable
       ? "Không Duyệt được: báo cáo chưa có lời tự động"
       : missingSummary
         ? "Cần viết lời diễn giải trước khi gửi"
         : dirty
           ? "Lời diễn giải đã sửa"
-          : null;
+          : insightsPending ? "Chỉ nhận định đã xác minh hợp lệ được gửi" : null;
 
   /** 409 sau revise: ticket không đổi → draft không tạo lại được; đã đổi → người khác vừa xử lý (stale). */
   const handleReviseConflict = async (e: ApiRequestError) => {
@@ -270,7 +346,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
 
-  const send = (body: Omit<ReportDecision, "revision" | "report_revision">) => {
+  const send = (body: Omit<ReportDecision, "revision" | "report_revision">, insight?: InsightSubmitHandlers) => {
     // revision = plan đã sinh draft; report_revision = draft đang xem → không duyệt nhầm draft cũ (lệch → 409).
     const full: ReportDecision = {
       ...body,
@@ -279,14 +355,21 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
     };
     setPending(body.action);
     decide.mutate(full, {
-      onSettled: () => setPending(null),
+      onSettled: () => {
+        setPending(null);
+        insight?.onSettled();
+      },
       onSuccess: () => {
         // Toast revise nằm ở useReportDecision (màn này remount ngay sau revise).
         setDialog(null);
         setRefusal(null);
+        if (body.action === "revise" && !body.insight_review) clearSummary();
+        insight?.onSuccess();
         if (body.action === "reject") toast("Đã từ chối ticket — Manager sẽ thấy lý do", "info");
       },
       onError: (e) => {
+        // insight_review: 422 / 429 → hiện trong khung nhận định (giữ chữ đã gõ); 403 / 409 / lỗi khác → như revise thường.
+        if (insight && e instanceof ApiRequestError && (e.status === 422 || e.isRateLimited)) return insight.onRefused(e.body);
         // 422 revise bị từ chối / 422 Pydantic / 429 hết lượt AI: giữ dialog + chữ đã gõ, hiện lý do (+ chip).
         const inDialog = dialogError(e, body.action);
         if (inDialog) return setRefusal(inDialog);
@@ -297,7 +380,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
           return setForbidden(e.body);
         }
         if (e.status === 409) return body.action === "revise" ? void handleReviseConflict(e) : setStale(true);
-        if (body.action === "approve" && summaryRejected(e)) {
+        if (body.action === "approve" && body.edited_summary !== undefined && summaryRejected(e)) {
           return setSummaryError(e.message);
         }
         toast(e.message, "danger");
@@ -317,31 +400,45 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
 
   return (
     <GateFrame contained className={entering ? "gate-enter" : undefined}>
-      <div ref={top} className="shrink-0 space-y-3 px-(--gate-x) pb-[18px]">
-        <GateTicketBar
+      {/*
+        Bố cục (container của GateFrame):
+        ≥ 1200px — 2 cột như mockup kết quả Manager: trái minmax(320px,1fr) (đầu trang · Lời diễn giải · tab dọc, tự cuộn) |
+        phải minmax(0,4fr): Nhận định kinh doanh (nửa trên, ≥ 260px) trên phần theo tab (nửa dưới; hết cột khi không có nhận định).
+        < 1200px — 1 cột: aside / cột phải là `contents`, thứ tự bằng `order`: đầu trang + lời (1) → nhận định (2) → tab (3) → nội dung (4).
+      */}
+      <div
+        ref={top}
+        className="flex flex-1 flex-col gap-3 @min-[1200px]:grid @min-[1200px]:min-h-0 @min-[1200px]:grid-cols-[minmax(320px,1fr)_minmax(0,4fr)] @min-[1200px]:grid-rows-[minmax(0,1fr)] @min-[1200px]:gap-x-6 @min-[1200px]:px-6"
+      >
+      <aside
+        aria-label="Ticket và lời diễn giải"
+        className="scrollbar-subtle contents @min-[1200px]:flex @min-[1200px]:min-h-0 @min-[1200px]:flex-col @min-[1200px]:gap-4 @min-[1200px]:overflow-y-auto @min-[1200px]:py-5 @min-[1200px]:pr-5 @min-[1200px]:border-r @min-[1200px]:border-ink-line"
+      >
+      <div className="order-1 space-y-3 px-(--gate-x) pt-4 @min-[1200px]:flex @min-[1200px]:min-h-0 @min-[1200px]:flex-1 @min-[1200px]:flex-col @min-[1200px]:gap-4 @min-[1200px]:space-y-0 @min-[1200px]:px-0 @min-[1200px]:pt-0">
+        <ReportHeader
           ticket={view.ticket}
           clarifications={view.clarifications}
           version={`Plan revision ${ev.plan_revision}${draftRevision !== undefined ? ` · Bản nháp ${draftRevision}` : ""}`}
         />
-        {/* Lời diễn giải: ngoài lưới, luôn hiện ở mọi tab; kiểu khối Tóm tắt Gate 1 (PlanSummary). */}
+        {/* Lời diễn giải: luôn hiện ở mọi tab; kiểu khối Tóm tắt Gate 1 (PlanSummary). */}
         <section
           aria-labelledby="gate2-summary"
           className={cn(
-            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-5 py-4",
+            "flex gap-3 rounded-xl border border-report-line bg-report-summary bg-linear-to-r from-report-sub via-report-summary to-report-chip px-2 py-4 @min-[1200px]:min-h-0 @min-[1200px]:flex-1",
             // Ô lời trong khung chung (nền / viền theo token report, bo 8px, chữ 16px); lỗi vẫn giữ viền đỏ của Textarea.
-            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-3! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:text-report-title!",
+            "[&_textarea]:rounded-lg! [&_textarea]:bg-report-sub! [&_textarea]:px-2! [&_textarea]:py-2.5! [&_textarea]:text-justify [&_textarea]:text-base! [&_textarea]:leading-7! [&_textarea]:font-semibold [&_textarea]:text-report-title!",
+            "[&_textarea:disabled]:opacity-100! [&_textarea:disabled]:[-webkit-text-fill-color:currentColor]",
             "[&_textarea:not([aria-invalid])]:border-report-line! [&_textarea:not([aria-invalid]):focus]:border-report-title! [&_textarea:not([aria-invalid]):focus]:ring-report-title/10!",
-            // Ô lời cao theo chữ, tối đa ~6 dòng (6 × 28px + đệm + viền) rồi cuộn.
-            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[190px] [&_textarea]:min-h-16",
+            // Ô lời cao theo chữ, tối đa ~6 dòng rồi cuộn; ≥1200px: giãn hết chiều cao khối (khối giãn tới tab dọc), dư thì cuộn trong ô.
+            "[&_textarea]:field-sizing-content [&_textarea]:max-h-[190px] [&_textarea]:min-h-16 @min-[1200px]:[&_textarea]:field-sizing-fixed @min-[1200px]:[&_textarea]:max-h-none",
           )}
         >
-          <BookOpenText className="mt-1 size-5 shrink-0 text-report-title" aria-hidden />
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
             <div className="flex min-w-0 items-center gap-2">
+              <BookOpenText className="size-5 shrink-0 text-report-title" aria-hidden />
               <h2 id="gate2-summary" className="shrink-0 text-base leading-7 font-semibold text-report-title">
                 Lời diễn giải
               </h2>
-              <span className="min-w-0 truncate text-xs text-report-muted">{SUMMARY_LABEL[mode]}</span>
               {!unavailable && (
                 <span
                   className={cn(
@@ -367,11 +464,10 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
                 <Banner tone="info" title="Bản nháp chưa có lời diễn giải tự động. Hãy viết lời dựa trên bảng kết quả trước khi gửi Manager." />
               ))}
             {locked && (
-              <Banner tone="info" title="Lời diễn giải do hệ thống viết tự động từ bảng số nên không sửa được.">
-                <p className="text-xs text-fg-subtle">
-                  Với báo cáo chỉ số / xếp hạng / lọc / xu hướng, backend chỉ nhận đúng bản lời này. Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.
-                </p>
-              </Banner>
+              <p className="flex w-fit max-w-full shrink-0 items-start gap-1 rounded border border-report-line px-1 py-0.5 text-xs leading-4 text-report-label">
+                <Info className="mt-0.5 size-3 shrink-0" aria-hidden />
+                <span>Muốn đổi nội dung thì Yêu cầu sửa hoặc Từ chối.</span>
+              </p>
             )}
             {!unavailable && (
               <>
@@ -380,7 +476,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
                 </label>
                 <Textarea
                   id="edited-summary"
-                  value={summary}
+                  value={locked ? formatSummaryMoney(summary) : summary}
                   onChange={editSummary}
                   max={EDITED_SUMMARY_MAX}
                   hideCounter
@@ -408,9 +504,6 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
             )}
           </div>
         </section>
-        <div className="mt-6 flex">
-          <PartTabs ticketId={id} part={part} parts={GATE2_TABS} label="Phần hiển thị của Gate 2" />
-        </div>
         {stale && (
           <StaleBanner
             onReload={async () => {
@@ -434,22 +527,60 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
           </Banner>
         )}
       </div>
+      {/* Tab dọc dưới vạch mảnh, ≥1200px ghim đáy cột trái (khối trên flex-1). Hẹp: sau khối nhận định (order-3). */}
+      <div className="order-3 mt-3 px-(--gate-x) @min-[1200px]:mt-0 @min-[1200px]:shrink-0 @min-[1200px]:border-t @min-[1200px]:border-ink-line @min-[1200px]:px-0 @min-[1200px]:pt-4">
+        <VerticalPartTabs ticketId={id} part={part} parts={insights ? GATE2_TABS : GATE2_TABS_WITHOUT_INSIGHTS} label="Phần hiển thị của Gate 2" />
+      </div>
+      </aside>
 
-      {/* Vùng nội dung theo tab (bước tour "part-content"). Khung flex cột trong suốt: không đổi bố cục bên trong. */}
-      <div data-tour="part-content" className="flex flex-1 flex-col @min-[900px]:min-h-0">
-        {dashboard && <DraftDashboard evidence={ev} />}
-        <EvidenceView ticketId={id} evidence={ev} hidden={!evidence} />
+      {/* Cột phải (rộng): --gate-x = 0 vì cột đã có lề của lưới; hẹp: `contents`, các khối giữ lề --gate-x như cũ. */}
+      <div className="contents @min-[1200px]:flex @min-[1200px]:min-h-0 @min-[1200px]:flex-col @min-[1200px]:gap-4 @min-[1200px]:pt-5 @min-[1200px]:[--gate-x:0px]">
+      {insights && evidence && (
+        <div className="order-2 px-(--gate-x) @min-[1200px]:flex @min-[1200px]:min-h-0 @min-[1200px]:max-h-[55%] @min-[1200px]:flex-none @min-[1200px]:flex-col">
+          <BusinessInsightReview
+            draft={draft}
+            ticketId={id}
+            busy={stale || pending !== null}
+            onFormChange={setInsightFormOpen}
+            onReload={async () => {
+              await reload();
+              setStale(false);
+            }}
+            charts={dash.charts}
+            onFocus={setInsightFocus}
+            onSubmit={(review: InsightReview, feedback, handlers) =>
+              send({ action: "revise", insight_review: review, ...(feedback ? { feedback } : {}) }, handlers)
+            }
+          />
+        </div>
+      )}
+
+      {/* Vùng nội dung theo tab (bước tour "part-content"). Rộng: nửa dưới cột phải (flex-1 cạnh khối nhận định → 50 / 50), tự cuộn bên trong. */}
+      {/* Tab Báo cáo: bảng kết quả trên, bảng thô dưới, cao vừa nội dung, cả vùng cuộn chung (không chia đôi để trống). */}
+      <div data-tour="part-content" className={cn("order-4 flex flex-1 flex-col @min-[900px]:min-h-0", report && "@min-[900px]:gap-4")}>
+        {(dashboard || evidence) && <DraftDashboard dashboard={dash} evidence={ev} aiSuggested={aiSuggested} focus={evidence ? insightFocus : undefined} quick={dashboard} />}
+        {/* Bảng thô: chỉ tab Kết quả truy vấn (dưới bảng kết quả). */}
+        <EvidenceView ticketId={id} evidence={ev} hidden={!report} compact={report} className={report ? "order-last" : undefined} onPick={setRawPicked} />
         {/* Chỉ ẩn → giữ bảng đang thu gọn. */}
         <GateColumns
           hidden={dashboard || evidence}
           layoutKey="gate2_layout_v2"
           roomy
+          // Tab Báo cáo: khối kết quả ~55% chiều cao, bảng giãn kín ô (bỏ self-start / auto-rows-max của BELOW_COLUMN), cột tự cuộn khi dài.
+          className={
+            !report
+              ? undefined
+              : rawPicked !== null
+                ? // Bảng thô đang mở nguồn gốc → ROAS đã thu: khối chỉ cao bằng thanh tiêu đề, phần còn lại cho bảng thô.
+                  "@min-[900px]:min-h-0! @min-[900px]:flex-none! @min-[900px]:pb-0! @min-[900px]:[&>div]:pb-0"
+                : "@min-[900px]:min-h-0 @min-[900px]:flex-[55_1_0%]! @min-[900px]:pb-0! @min-[900px]:[&>div]:pb-0 @min-[900px]:[&>div]:auto-rows-fr @min-[900px]:[&>div>*]:self-stretch! @min-[900px]:[&>div>div>*]:self-stretch!"
+          }
           only={report ? "right" : undefined}
           // Tab Báo cáo: chỉ cột kết quả; 2 bảng (ROAS + so sánh kỳ) đủ rộng thì cạnh nhau.
           stacked={report && (periods.length === 1 && comparison ? "pair" : true)}
           columnsLabel="Đổi độ rộng cột dữ liệu nguồn và cột kết quả"
           leftDefault={LEFT_DEFAULT}
-          left={(divider) => (
+          left={() => (
             <div className="contents">
               <GateBox
                 title="Dữ liệu thô"
@@ -462,7 +593,6 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
                   <RawResult key={d.query_id} r={d} title={rawTitle(d, ev.domain_results)} />
                 ))}
               </GateBox>
-              {part === "all" && divider(0, "Đổi chiều cao Dữ liệu thô và Plan đã chạy")}
               <ExecutedPlan ticketId={id} revision={ev.plan_revision} />
             </div>
           )}
@@ -491,6 +621,7 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
                       look="report"
                       index={i === 0 ? 0 : i + 1}
                       clearFab
+                      fold={report ? rawPicked !== null : undefined}
                       right={
                         <span className={cn(BOXED_BADGE, "border-report-line bg-report-chip text-report-label")}>
                           <Lock className="size-3" aria-hidden />
@@ -525,6 +656,8 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
             </div>
           )}
         />
+      </div>
+      </div>
       </div>
 
       <GateActionBar
@@ -595,6 +728,49 @@ function ReportBody({ view, entering }: { view: TicketView; entering: boolean })
         document.body,
       )}
     </GateFrame>
+  );
+}
+
+/**
+ * Đầu cột trái (mockup kết quả Manager): trạng thái · ưu tiên · giờ tạo | câu hỏi lớn (xuống dòng) | "Đã làm rõ" | phiên bản · người tạo.
+ */
+function ReportHeader({ ticket, version, clarifications }: { ticket: Ticket; version: string; clarifications?: string[] }) {
+  const badge = ticketBadge(ticket.status, "analyst");
+  const clarified = clarifications?.filter((c) => c.trim()).join(" · ");
+  const dot = (
+    <span className="text-ink-muted/60" aria-hidden>
+      •
+    </span>
+  );
+  return (
+    <header className="space-y-2.5 border-b border-ink-line pb-4">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
+        {badge.label && <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold", TONE_CLASS[badge.tone])}>{badge.label}</span>}
+        {ticket.priority === "high" && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFEFF1] px-2.5 py-0.5 font-semibold text-[#E11D48] dark:bg-[#F87171]/15 dark:text-[#FCA5A5]">
+            <ChevronsUp className="size-3.5" aria-hidden />
+            Ưu tiên Cao
+          </span>
+        )}
+        <span className="tabular-nums">
+          <span className="sr-only">Tạo lúc </span>
+          {formatDateTimeFull(ticket.created_at)}
+        </span>
+      </p>
+      <h1 className="text-[28px] leading-9 font-bold tracking-tight break-words text-accent-strong">{ticket.question}</h1>
+      {clarified && (
+        <p className="text-xs leading-5 text-ink-muted">
+          <span className="font-medium">Đã làm rõ:</span> {clarified}
+        </p>
+      )}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+        <span className="whitespace-nowrap">{version}</span>
+        {dot}
+        <span>
+          Tạo bởi <b className="font-semibold text-accent-strong">{ticket.created_by}</b>
+        </span>
+      </p>
+    </header>
   );
 }
 
@@ -707,13 +883,6 @@ function RawTable({ r, large }: { r: DomainResult; large?: boolean }) {
     </div>
   );
 }
-
-const SUMMARY_LABEL: Record<SummaryMode, string> = {
-  editable: "(sửa được)",
-  required: "(bắt buộc)",
-  locked: "(tự động, khóa)",
-  unavailable: "(chưa có)",
-};
 
 /**
  * Hướng dẫn khi draft không trình bày lại được (409), chỉ gợi ý việc UI + backend cho làm (issue #77):

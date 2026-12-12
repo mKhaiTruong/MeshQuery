@@ -30,6 +30,8 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /repo/web/package.json /repo/web/next.config.ts ./
 COPY --from=build --chown=node:node /repo/web/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/web/.next ./.next
+# Ảnh tĩnh (landing page: public/landing/*.webp) — `next start` phục vụ từ ./public.
+COPY --from=build --chown=node:node /repo/web/public ./public
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \

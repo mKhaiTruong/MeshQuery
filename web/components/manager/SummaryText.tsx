@@ -2,13 +2,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { ReportReader } from "@/hooks/useReportReader";
 import { cn } from "@/lib/cn";
+import { formatSummaryMoney } from "@/lib/format";
 
 /**
  * Đoạn "Lời diễn giải" chia theo câu của bộ đọc: tô câu đang đọc, bấm một câu để nghe từ câu đó.
  *
- * Chữ hiển thị giữ y nguyên `text` (cùng ký tự, khoảng trắng, xuống dòng — whitespace-pre-line): mỗi câu của splitSentences
- * được tìm lại trong `text` theo thứ tự (indexOf từ con trỏ), phần giữa 2 câu in như chữ thường. Không tìm thấy (không nên xảy ra)
- * → in nguyên đoạn, không tô / không bấm.
+ * Tìm các câu trong văn bản gốc để giữ căn chỉnh với bộ đọc. Chỉ định dạng số tiền khi hiển thị.
  *
  * - Tô câu `reader.index` khi đang đọc / tạm dừng / đang tạo giọng (nền mềm bo góc bằng box-shadow: không đổi kích thước chữ,
  *   không xô dòng); `aria-current="true"`. Rảnh → không tô, trông như cũ.
@@ -17,8 +16,13 @@ import { cn } from "@/lib/cn";
  *   Bàn phím: roving tabindex — cả đoạn chỉ 1 điểm dừng Tab (câu đang đọc, hoặc câu đầu khi rảnh); mũi tên ←/→/↑/↓, Home/End
  *   chuyển giữa các câu.
  */
-export function SummaryText({ text, reader, className }: { text: string; reader: ReportReader; className?: string }) {
-  const { sentences, index, status, ready } = reader;
+export function SummaryText({ text, reader, className, followActive = true }: {
+  text: string;
+  reader: ReportReader;
+  className?: string;
+  followActive?: boolean;
+}) {
+  const { summarySentences: sentences, index, status, ready } = reader;
 
   /** [chữ giữa, câu, chữ giữa, câu, …, chữ cuối]; null khi không ghép được. */
   const pieces = useMemo(() => {
@@ -33,7 +37,7 @@ export function SummaryText({ text, reader, className }: { text: string; reader:
     return { out, tail: text.slice(cursor) };
   }, [text, sentences]);
 
-  const active = status !== "idle" && index >= 0 ? index : -1;
+  const active = status !== "idle" && index >= 0 && index < sentences.length ? index : -1;
   const refs = useRef<(HTMLSpanElement | null)[]>([]);
   /** Câu đang giữ điểm dừng Tab khi người dùng di chuyển bằng mũi tên; null → theo câu đang đọc. */
   const [focusIdx, setFocusIdx] = useState<number | null>(null);
@@ -41,16 +45,16 @@ export function SummaryText({ text, reader, className }: { text: string; reader:
 
   // Cuộn tới câu đang đọc khi nó ra khỏi màn hình (chỉ khi index đổi, không cuộn lúc tạm dừng / tiếp).
   useEffect(() => {
-    if (active < 0) return;
+    if (active < 0 || !followActive) return;
     const el = refs.current[active];
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (r.top >= 0 && r.bottom <= window.innerHeight) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
-  }, [active]);
+  }, [active, followActive]);
 
-  if (!pieces) return <p className={className}>{text}</p>;
+  if (!pieces) return <p className={className}>{formatSummaryMoney(text)}</p>;
 
   const interactive = ready && sentences.length > 0;
   const start = (i: number) => {
@@ -89,7 +93,7 @@ export function SummaryText({ text, reader, className }: { text: string; reader:
     >
       {pieces.out.map(({ gap, sentence }, i) => (
         <Fragment key={i}>
-          {gap}
+          {formatSummaryMoney(gap)}
           <span
             ref={(el) => {
               refs.current[i] = el;
@@ -109,11 +113,11 @@ export function SummaryText({ text, reader, className }: { text: string; reader:
               interactive && i !== active && "hover:bg-report-chip hover:shadow-[0_0_0_2px_var(--color-report-chip)]",
             )}
           >
-            {sentence}
+            {formatSummaryMoney(sentence)}
           </span>
         </Fragment>
       ))}
-      {pieces.tail}
+      {formatSummaryMoney(pieces.tail)}
     </p>
   );
 }
