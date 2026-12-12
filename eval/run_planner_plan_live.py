@@ -15,8 +15,8 @@ from pydantic import ValidationError
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope  # noqa: E402
 from eval.planner_runtime import run_runtime_case, runtime_snapshot  # noqa: E402
+from src.agents.agentic_rag.planner_context import KnowledgeRetriever, RetrievalScope  # noqa: E402
 from src.agents.plan_builder import QueryValidator  # noqa: E402
 from src.agents.planner import PlannerError  # noqa: E402
 from src.agents.query_registry import Domain  # noqa: E402
