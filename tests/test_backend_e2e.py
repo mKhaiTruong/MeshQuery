@@ -1,0 +1,136 @@
+"""Backend workflow coverage and independent fixture checks."""
+
+import json
+import logging
+import os
+from collections import Counter
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from eval import run_backend_e2e as runner
+from eval.backend_e2e_fixture import FixtureConnector, source_truth
+from eval.backend_e2e_postgres import postgres_fixture
+from src.agents import planner
+from src.agents.query_registry import Domain
+from src.services.db_connectors import ConnectorError
+
+
+@pytest.fixture(scope="module")
+def cases():
+    return runner.load_dataset()[0]
+
+
+def test_frozen_case_counts_and_oracle(cases):
+    assert len(cases) == len({case["id"] for case in cases}) == 30
+    assert set(Counter(case["intent"] for case in cases).values()) == {5}
+    assert all(case["final_status"] == "published" and case["rationale"] for case in cases)
+    assert all(case["data"] and case["facts"] for case in cases)
+    monthly = source_truth([{
+        "query_id": "test", "domain": "marketing", "period": "2026-08",
+        "bindings": {"period_start": "2026-08-01", "period_end": "2026-08-02", "channels": ["facebook"]},
+    }])
+    assert [(row["campaign_id"], row["ad_spend"]) for row in monthly["test"]["rows"]] == [
+        ("fb_a", 4_000_000), ("fb_b", 5_000_000),
+    ]
+
+
+def test_source_oracle_respects_refund_boundary_and_linear_attribution():
+    # Offset 7: 9M gross, 1M discount. Same-day and day-29 refunds
+    # are included; day-30 is excluded. The campaign receives half the net.
+    rows = source_truth([{
+        "query_id": "test", "domain": "sales", "period": "2026-08",
+        "bindings": {"period_start": "2026-08-08", "period_end": "2026-08-09", "as_of_date": "2026-12-05"},
+    }])["test"]["rows"]
+    assert next(row["reconciled_revenue"] for row in rows if row["campaign_id"] == "fb_a") == Decimal("3500000")
+
+
+@pytest.mark.asyncio
+async def test_real_routes_approvals_grounding_and_final_view(cases, monkeypatch):
+    calls = []
+    original = httpx.ASGITransport.handle_async_request
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Offline runner attempted to use the model provider")
+
+    async def capture(transport, request):
+        path = request.url.path
+        body = await request.aread()
+        calls.append((request.method, path, request.headers["x-user"]))
+        if path.endswith("/plan/decision"):
+            wrong = httpx.Request("POST", request.url, headers=runner.MANAGER, content=body)
+            assert (await original(transport, wrong)).status_code == 403
+        if path.endswith("/report/decision"):
+            bad = {**json.loads(body), "edited_summary": "Doanh thu tăng chắc chắn 999999999 VND."}
+            wrong = httpx.Request("POST", request.url, headers=runner.ANALYST, json=bad)
+            assert (await original(transport, wrong)).status_code == 422
+        return await original(transport, request)
+
+    monkeypatch.setattr(planner, "get_llm", forbidden)
+    monkeypatch.setattr(httpx.ASGITransport, "handle_async_request", capture)
+    report = await runner.run_suite(cases[:1], "mock", 1, 10)
+    row = report["cases"][0]
+    assert row["verdict"] == "PASS"
+    assert row["stages"]["reconciliation"]["verdict"] == "PASS"
+    assert row["stages"]["insight"]["verdict"] == "SKIPPED"
+    assert [item[2] for item in calls] == ["mgr_01", "ana_all", "ana_all", "ana_all", "mgr_01"]
+    assert calls[-1][1] == calls[1][1].removesuffix("/plan")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["sql", "number"])
+async def test_downstream_stages_are_blocked(cases, failure):
+    class ModifiedConnector(FixtureConnector):
+        def run_query(self, domain, sql, *, params=None):
+            result = super().run_query(domain, sql, params=params)
+            if failure == "sql":
+                self.executions[-1]["status"] = "source_error"
+                raise ConnectorError("fixture outage")
+            if domain == "marketing":
+                result.rows[0]["ad_spend"] += 1
+            return result
+
+    report = await runner.run_suite(cases[:1], "mock", 1, 10, connector_factory=ModifiedConnector)
+    row = report["cases"][0]
+    expected_failure = "sql" if failure == "sql" else "data"
+    assert row["stages"][expected_failure]["verdict"] == ("ERROR" if failure == "sql" else "FAIL")
+    assert row["stages"]["gate2"]["verdict"] == "SKIPPED"
+    assert report["summary"]["e2e_success_rate"]["total"] == 1
+    assert report["summary"]["final_report_accuracy"]["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_few_shot_warning_does_not_overwrite_success(cases, monkeypatch):
+    original = runner.run_runtime_case
+
+    async def warn(*args, **kwargs):
+        logging.getLogger("ai20k.planner").warning("planner_rag_retrieval_timeout after %.1fs", 1.5)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "run_runtime_case", warn)
+    report = await runner.run_suite(cases[:1], "mock", 2, 10)
+    assert report["summary"]["few_shot_rag_fallback_rate"]["hits"] == 2
+    assert report["summary"]["e2e_success_rate"]["hits"] == 2
+    assert report["summary"]["consistency_rate"]["hits"] == 1
+
+
+@pytest.mark.skipif(os.getenv("DATA08_E2E_POSTGRES_TEST") != "1", reason="Opt in to isolated Docker fixture")
+@pytest.mark.asyncio
+async def test_native_postgres_executes_emitted_sql_in_both_domains(cases):
+    with postgres_fixture() as connector_factory:
+        connector = connector_factory()
+        sql = runner.GOLDEN_SQL.read_text(encoding="utf-8")
+        marketing, sales = sql.split("-- marketing\n", 1)[1].split("-- sales\n", 1)
+        try:
+            for domain, golden in ((Domain.MARKETING, marketing), (Domain.SALES, sales)):
+                actual = connector.run_query(domain, golden).rows
+                query = {"query_id": "golden", "domain": domain, "period": "2026-08",
+                         "bindings": {"period_start": "2026-08-08", "period_end": "2026-08-09", "as_of_date": "2026-12-05"}}
+                truth = source_truth([query])["golden"]["rows"]
+                assert runner.compare([{key: row[key] for key in actual[0]} for row in truth], actual)
+        finally:
+            connector.close()
+        report = await runner.run_suite(cases[:1], "mock", 1, 20, connector_factory=connector_factory)
+    assert report["summary"]["e2e_success_rate"]["hits"] == 1
+    assert {item["domain"] for item in report["cases"][0]["stages"]["sql"]["actual"]} == {"marketing", "sales"}

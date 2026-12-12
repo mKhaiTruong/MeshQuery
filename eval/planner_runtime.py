@@ -118,6 +118,7 @@ RAW_TRACE_KEYS = frozenset({"planner_run", "builder_result", "errors", "proposal
 
 async def run_runtime_case(
     payload: dict, *, llm=None, knowledge_scope=None, knowledge_retriever=None, validator=None, max_rows_scanned=None,
+    continue_ticket=None, connector=None,
 ):
     """Use runtime dependencies, with serial evaluator-only hooks for stage observations."""
     trace = {
@@ -209,6 +210,10 @@ async def run_runtime_case(
     overrides = {routes.get_ticket_repository: lambda: store}
     if llm is not None:
         overrides[routes.get_planner_llm] = lambda: llm
+    if connector is not None:
+        overrides[routes.get_connector] = lambda: connector
+    if continue_ticket is not None and llm is not None:
+        overrides[get_settings] = lambda: get_settings().model_copy(update={"dashboard_llm": False})
     with ExitStack() as stack:
         stack.enter_context(patch.dict(app.dependency_overrides, overrides))
         stack.enter_context(patch.object(ticket_service, "analyze_ticket", observe_analysis))
@@ -217,11 +222,15 @@ async def run_runtime_case(
         stack.enter_context(patch.object(planner, "get_llm", observe_provider))
         stack.enter_context(tracing_context(enabled=False))
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://evaluator") as client:
+            started = perf_counter()
             response = await client.post(
                 "/api/v1/tickets", json=payload, headers={"x-role": "manager", "x-user": MANAGER_ID},
             )
-    trace["http_status"] = response.status_code
-    trace["response"] = response.json()
+            trace["http_status"] = response.status_code
+            trace["response"] = response.json()
+            if continue_ticket is not None:
+                trace["create_ms"] = (perf_counter() - started) * 1000
+                await continue_ticket(client, trace)
     return trace
 
 
