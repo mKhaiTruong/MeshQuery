@@ -2,7 +2,7 @@ import { Container, SectionTitle } from "./Container";
 
 /** Đội ngũ (thay Testimonials.astro): avatar chữ cái đầu, không dùng ảnh mẫu của template. */
 const MEMBERS = [
-  { initials: "KY", name: "Võ Thị Kim Ý", role: "Leader · Planner · Phó AI core", tone: "bg-indigo-100 text-indigo-700" },
+  { initials: "KY", name: "Võ Thị Kim Ý", role: "Leader · Planner · AI core", tone: "bg-indigo-100 text-indigo-700" },
   { initials: "MK", name: "Trương Đặng Minh Khuê", role: "Full-stack · AI core", tone: "bg-sky-100 text-sky-700" },
   { initials: "VL", name: "Đoàn Văn Long", role: "UI/UX · DevOps", tone: "bg-orange-100 text-orange-700" },
   { initials: "TS", name: "Giang Thái Sơn", role: "Data · Security · DevOps", tone: "bg-emerald-100 text-emerald-700" },
