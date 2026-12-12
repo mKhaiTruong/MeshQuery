@@ -130,7 +130,7 @@ export function Sidebar() {
             </span>
           ) : (
             <>
-              <Link href="/" onClick={(e) => path === "/tickets" && fly(e, captureRows)} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", FOCUS)}>
+              <Link href="/app" onClick={(e) => path === "/tickets" && fly(e, captureRows)} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", FOCUS)}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-logo text-white">
                   <Waypoints className="size-4" strokeWidth={2.25} aria-hidden />
                 </span>

@@ -15,7 +15,7 @@ export function RoleGuard({ children }: { children: ReactNode }) {
     !!user && ((user.role === "manager" && path.startsWith("/queue")) || (user.role === "analyst" && (path.startsWith("/tickets") || path.startsWith("/ask"))));
 
   useEffect(() => {
-    if (user && (path === "/" || wrongArea)) router.replace(homePath(user));
+    if (user && (path === "/app" || wrongArea)) router.replace(homePath(user));
   }, [user, path, wrongArea, router]);
 
   if (!ready)
@@ -26,6 +26,6 @@ export function RoleGuard({ children }: { children: ReactNode }) {
     );
   // Chưa đăng nhập: LoginGate (app/(app)/layout.tsx) đã thay cả khung app bằng màn đăng nhập.
   if (!user) return null;
-  if (path === "/" || wrongArea) return null;
+  if (path === "/app" || wrongArea) return null;
   return <>{children}</>;
 }
