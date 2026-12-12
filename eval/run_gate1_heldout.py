@@ -21,6 +21,14 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
+from eval.cost_latency import (
+    attach_cost_report,
+    cost_markdown,
+    load_pricing,
+    measure_case,
+    measure_suite,
+    repository_snapshot,
+)
 from eval.gate1_scoring import (
     CLARIFY,
     PLAN_FIELDS,
@@ -163,6 +171,7 @@ def observe(row, trace):
         row.update(error_kind="infrastructure", failure_reason=f"GET plan HTTP {trace['plan_http_status']}")
 
 
+@measure_case
 async def run_case(case, mode, timeout, iteration):
     row = {
         "case_id": case["id"], "category": case["category"], "iteration": iteration,
@@ -197,6 +206,7 @@ async def run_case(case, mode, timeout, iteration):
     return score(row)
 
 
+@measure_suite
 async def run_suite(cases, mode, repeat, timeout, prices=None):
     # Few-shot retrieval can embed questions, even with a mocked classifier.
     overrides = {"PLANNER_RAG_EXAMPLES": "0"} if mode == "mock" else {}
@@ -246,6 +256,7 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--output", type=Path, help="Result JSON path; a sibling Markdown table is also written")
     parser.add_argument("--prices", type=Path, help="Optional JSON model → {input, output} USD per million tokens")
+    parser.add_argument("--pricing-config", type=Path, help="Sourced USD rates for per-attempt cost telemetry")
     args = parser.parse_args(argv)
     if args.repeat < 1 or not 0 < args.timeout < float("inf"):
         parser.error("repeat and timeout must be positive and finite")
@@ -272,9 +283,15 @@ def main(argv=None):
                 raise ValueError("invalid price")
         except (OSError, TypeError, ValueError, AttributeError):
             parser.error("--prices requires finite nonnegative input and output prices per model")
+    try:
+        pricing = load_pricing(args.pricing_config)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        parser.error(f"Invalid pricing configuration: {exc}")
+    repository = repository_snapshot()
     result = asyncio.run(run_suite(selected, args.mode, args.repeat, args.timeout, prices))
     result["dataset_sha256"] = digest
-    table = summary_table(result["summary"])
+    attach_cost_report(result, pricing, repository)
+    table = summary_table(result["summary"]) + cost_markdown(result)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     if args.output:
