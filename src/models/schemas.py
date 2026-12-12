@@ -11,7 +11,7 @@ import unicodedata
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, Literal, NamedTuple, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -644,6 +644,113 @@ class PlanDecision(_Decision):
     )
 
 
+# ----- Business Insights (#146): bổ sung tùy chọn của DraftReport, DA duyệt từng insight ở Gate 2 -----
+
+InsightVerdict = Literal["supported", "uncertain", "unsupported"]
+_SHA256 = r"^[a-f0-9]{64}$"
+
+
+def _omit_none(value: object) -> bool:
+    # Cờ BUSINESS_INSIGHTS_ENABLED tắt → field vắng hẳn khỏi JSON, response giống hệt trước #146.
+    return value is None
+
+
+class InsightContent(BaseModel):
+    """Phần nội dung của 1 insight (LLM sinh hoặc DA sửa); `claim_refs` trỏ claim đã kiểm chứng."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=8000, pattern=r"\S")
+    claim_refs: tuple[str, ...] = Field(min_length=1, max_length=32)
+    next_analysis: str | None = Field(default=None, min_length=1, max_length=8000, pattern=r"\S")
+
+    @model_validator(mode="after")
+    def distinct_references(self) -> Self:
+        if any(not ref.strip() for ref in self.claim_refs) or len(set(self.claim_refs)) != len(self.claim_refs):
+            raise ValueError("claim_refs must be nonblank and distinct")
+        return self
+
+
+class InsightOperand(BaseModel):
+    """Đối tượng / metric / kỳ của 1 claim được insight trích → FE focus biểu đồ."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claim_ref: str
+    subject: str
+    metric: str
+    periods: tuple[str, ...]
+
+
+class InsightVerification(BaseModel):
+    """Biên nhận DA xác minh; chỉ còn hiệu lực khi khớp `report_revision` + `content_hash` hiện tại."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    verified_by: str = Field(min_length=1)
+    verified_at: AwareDatetime
+    reason: str | None = Field(default=None, min_length=1, pattern=r"\S")
+    evidence_id: str = Field(min_length=1)
+    evidence_refs: tuple[str, ...] = Field(min_length=1)
+    report_revision: int = Field(ge=1)
+    content_hash: str = Field(pattern=_SHA256)
+
+
+class BusinessInsight(InsightContent):
+    insight_id: str | None = None
+    report_revision: int | None = Field(default=None, ge=1)
+    content_hash: str | None = Field(default=None, pattern=_SHA256)
+    verdict: InsightVerdict = "uncertain"
+    review_status: Literal["pending", "verified"] = "pending"
+    verification: InsightVerification | None = None
+    operands: tuple[InsightOperand, ...] = ()
+
+
+class BusinessInsights(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_id: str = Field(min_length=1)
+    insights: tuple[BusinessInsight, ...]  # rỗng được: DA đã bỏ hết insight
+
+
+class PublishedInsight(InsightContent):
+    insight_id: str
+    operands: tuple[InsightOperand, ...] = ()
+
+
+class InsightEdit(InsightContent):
+    action: Literal["edit"]
+    insight_id: str = Field(min_length=1, max_length=80)
+
+
+class InsightRemove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["remove"]
+    insight_id: str | None = Field(default=None, min_length=1, max_length=80, description="null = bỏ hết insight")
+
+
+class InsightVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["verify"]
+    insight_id: str = Field(min_length=1, max_length=80)
+    content_hash: str = Field(pattern=_SHA256)
+    reason: str | None = Field(default=None, min_length=1, max_length=2000, pattern=r"\S")
+    evidence_refs: tuple[str, ...] = Field(min_length=1, max_length=32)
+
+
+class InsightRegenerate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["regenerate"]
+
+
+InsightReviewAction = Annotated[
+    InsightEdit | InsightRemove | InsightVerify | InsightRegenerate, Field(discriminator="action")
+]
+
+
 class ReportDecision(_Decision):
     """Nhận body Gate 2 `POST /tickets/{id}/report/decision`.
 
@@ -657,10 +764,23 @@ class ReportDecision(_Decision):
     )
     report_revision: int | None = Field(
         default=None, strict=True, ge=1,
-        description="Optional: có gửi mà ≠ DraftReport.revision hiện tại → 409; không gửi thì bỏ qua",
+        description="Có gửi mà ≠ DraftReport.revision hiện tại → 409; bắt buộc khi có insight_review",
+    )
+    insight_review: InsightReviewAction | None = Field(
+        default=None, description="Duyệt Business Insight (#146): chỉ đi với action=revise + report_revision",
     )
 
     _summary_to_nfc = field_validator("edited_summary", mode="before")(normalize_nfc)
+
+    @model_validator(mode="after")
+    def _check_feedback(self) -> Self:
+        if self.insight_review is None:
+            return super()._check_feedback()
+        if self.action != "revise" or self.edited_summary is not None or self.report_revision is None:
+            raise ValueError("insight_review cần action=revise và report_revision, không kèm edited_summary")
+        if isinstance(self.insight_review, InsightRegenerate) and not (self.feedback and self.feedback.strip()):
+            raise ValueError("regenerate bắt buộc có feedback")
+        return self
 
 
 class EvidenceRow(BaseModel):
@@ -826,6 +946,9 @@ class DraftReport(BaseModel):
     summary_text: str | None = Field(description="Bắt buộc có key; null khi chưa có / không qua Number check")
     evidence: EvidenceBundle
     chart_choice: ChartChoice | None = Field(default=None, description="Optional chart choice; absent in old tickets")
+    business_insights: BusinessInsights | None = Field(
+        default=None, exclude_if=_omit_none, description="#146; vắng khi cờ tắt hoặc LLM không sinh được",
+    )
 
     @model_validator(mode="after")
     def _check_number(self) -> Self:
@@ -860,6 +983,9 @@ class PublishedReport(BaseModel):
     sources: list[SourceRef] = Field(min_length=1)
     approved_by: str = Field(..., min_length=1)
     published_at: AwareDatetime
+    business_insights: tuple[PublishedInsight, ...] | None = Field(
+        default=None, exclude_if=_omit_none, description="#146: chỉ insight DA đã xác minh; vắng khi không có",
+    )
 
 
 # TicketView dùng forward ref tới 3 model trên → resolve sau khi đã khai báo đủ.

@@ -781,3 +781,104 @@ def test_api_text_fields_normalize_to_nfc(model, field, extra):
     parsed = getattr(schemas, model).model_validate({**extra, field: normalize("NFD", text)})
 
     assert getattr(parsed, field) == text
+
+
+# ----- Business Insights ở Gate 2 qua HTTP (#146) -----
+
+
+def _insight_llm(fail=False):
+    """LLM giả cho insight: trích claim đầu / cuối của catalog; `fail` → raise (giả provider lỗi)."""
+
+    def reply(messages):
+        if fail:
+            raise RuntimeError("provider down")
+        refs = list(json.loads(messages[1].content)["verified_claims"])
+        return AIMessage(content=json.dumps({"insights": [
+            {"text": "Reported ROAS cao hơn Reconciled ROAS.", "claim_refs": refs[:1]},
+            {"text": "Nên xem thêm kỳ trước.", "claim_refs": refs[-1:]},
+        ]}))
+
+    return RunnableLambda(reply)
+
+
+@pytest.fixture
+def insights_on(settings, monkeypatch):
+    """Bật cờ + thay LLM insight bằng bản giả (không gọi provider)."""
+    settings.business_insights_enabled = True
+    state = {"fail": False}
+    real = routes.BusinessInsightService
+    monkeypatch.setattr(
+        routes, "BusinessInsightService",
+        lambda *, timeout, stub: real(timeout=timeout, llm=_insight_llm(state["fail"])),
+    )
+    return state
+
+
+def test_insights_flag_off_keeps_responses_unchanged(api, connector):
+    """Cờ tắt (mặc định): không có key business_insights ở draft / publish, endpoint evidence 409."""
+    ticket_id = _create(api)
+    draft = _approve_gate1(api, ticket_id)["draft_report"]
+    assert "business_insights" not in draft
+    resp = api.get(_url(ticket_id, "/report/insights/evidence"), headers=ANALYST)
+    assert resp.status_code == 409
+    bad = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": 1, "insight_review": {"action": "regenerate"},
+        "feedback": "x",
+    })
+    assert bad.status_code == 422
+    assert api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST).status_code == 200
+    report = api.get(_url(ticket_id), headers=MANAGER).json()["published_report"]
+    assert "business_insights" not in report
+
+
+def test_insights_flag_on_review_and_publish_over_http(api, connector, insights_on):
+    """Cờ bật: draft có insight → evidence (Analyst) → verify 1 insight → publish chỉ insight đã verify."""
+    ticket_id = _create(api)
+    draft = _approve_gate1(api, ticket_id)["draft_report"]
+    items = draft["business_insights"]["insights"]
+    assert len(items) == 2
+    assert {item["review_status"] for item in items} == {"pending"}
+    assert all(item["operands"] and item["content_hash"] for item in items)
+    revision = draft["revision"]
+
+    assert api.get(_url(ticket_id, "/report/insights/evidence"), headers=MANAGER).status_code == 403
+    evidence = api.get(_url(ticket_id, "/report/insights/evidence"), headers=ANALYST)
+    assert evidence.status_code == 200
+    assert evidence.json()["report_revision"] == revision
+    assert set(items[0]["claim_refs"]) <= set(evidence.json()["verified_claims"])
+
+    first = items[0]
+    verify = {"action": "verify", "insight_id": first["insight_id"],
+              "content_hash": first["content_hash"], "evidence_refs": first["claim_refs"]}
+    stale = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": revision + 1, "insight_review": verify,
+    })
+    assert stale.status_code == 409
+    wrong_hash = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": revision,
+        "insight_review": {**verify, "content_hash": "0" * 64},
+    })
+    assert wrong_hash.status_code == 422
+    ok = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": revision, "insight_review": verify,
+    })
+    assert ok.status_code == 200
+    statuses = [item["review_status"] for item in ok.json()["draft_report"]["business_insights"]["insights"]]
+    assert statuses == ["verified", "pending"]
+
+    published = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST,
+                         json={**APPROVE, "report_revision": revision})
+    assert published.status_code == 200
+    report = api.get(_url(ticket_id), headers=MANAGER).json()["published_report"]
+    assert [item["insight_id"] for item in report["business_insights"]] == [first["insight_id"]]
+    assert report["business_insights"][0]["operands"] == first["operands"]
+
+
+def test_insights_llm_failure_still_creates_draft(api, connector, insights_on):
+    """Cờ bật nhưng LLM insight lỗi → Gate 1 vẫn ra draft, không có business_insights, approve như cũ."""
+    insights_on["fail"] = True
+    ticket_id = _create(api)
+    gate1 = _approve_gate1(api, ticket_id)
+    assert gate1["ticket"]["status"] == "awaiting_report_review"
+    assert "business_insights" not in gate1["draft_report"]
+    assert api.post(_url(ticket_id, "/report/decision"), json=APPROVE, headers=ANALYST).status_code == 200
