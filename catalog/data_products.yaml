@@ -1,0 +1,61 @@
+version: 2
+review_status: proposed_for_team_approval
+source_label: deterministic_synthetic_uc03
+shared_dimensions:
+  currency: VND
+  timezone: Asia/Ho_Chi_Minh
+  grain: [period, campaign_id]
+  period_grain: [week, month]
+  as_of_date: '2026-12-05'
+data_products:
+  marketing:
+    implementation_owner: person_c
+    business_owner: marketing_owner_pending_assignment
+    database_engine: postgresql
+    database_name: marketing
+    tables:
+      campaigns:
+        primary_key: [campaign_id]
+        columns: [campaign_id, campaign_name, channel]
+      ad_spend:
+        primary_key: [spend_id]
+        columns: [spend_id, spend_date, campaign_id, spend, attributed_revenue]
+        foreign_keys: {campaign_id: campaigns.campaign_id}
+    date_basis: spend_date
+    # Tháng có dữ liệu seed, tính cả hai đầu (docs/data_seed_coverage.md). Planner hỏi lại kỳ ngoài khoảng này.
+    coverage: {start: '2026-08', end: '2026-11'}
+    metrics:
+      ad_spend: SUM(spend)
+      attributed_revenue: SUM(attributed_revenue)
+  sales:
+    implementation_owner: person_c
+    business_owner: sales_owner_pending_assignment
+    database_engine: postgresql
+    database_name: sales
+    tables:
+      orders:
+        primary_key: [order_id]
+        columns: [order_id, order_date, order_status, gross_amount, discount_amount]
+      refunds:
+        primary_key: [refund_id]
+        columns: [refund_id, order_id, refunded_at, refund_amount]
+        foreign_keys: {order_id: orders.order_id}
+      order_attribution:
+        primary_key: [order_id, campaign_id]
+        columns: [order_id, campaign_id, credit_weight]
+        foreign_keys: {order_id: orders.order_id}
+    date_basis: order_date
+    # Tháng có dữ liệu seed, tính cả hai đầu (docs/data_seed_coverage.md). Planner hỏi lại kỳ ngoài khoảng này.
+    coverage: {start: '2026-08', end: '2026-11'}
+    completed_status: completed
+    attribution: linear
+    weight_rule: per_completed_order_sum_equals_1
+    metrics:
+      net_sales: gross_amount_minus_discount_amount_minus_refunds_within_30_days
+      reconciled_revenue: SUM(net_sales_times_credit_weight)
+cross_domain_join:
+  keys: [period, campaign_id]
+  aggregate_each_domain_first: true
+  method: left_join_from_marketing
+  marketing_without_sales: reconciled_revenue_zero
+  sales_without_marketing_spend: exclude_from_roas_but_report_unmatched

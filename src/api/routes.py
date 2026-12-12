@@ -3,20 +3,83 @@
 Vì sao đổi: graph v2 compile với MemorySaver — invoke bắt buộc có
 `config={"configurable": {"thread_id": ...}}`. Client giữ session_id,
 gửi lại kèm Command(resume=...) khi user duyệt/từ chối hành động rủi ro.
+
+Phần Ticket flow (docs/api_contract.md mục 2–5): route chỉ lo auth (X-Role / X-User + chặn
+role của từng endpoint) và map lỗi service → HTTP code; chuyển trạng thái nằm ở
+`src/services/ticket_service.py`. Store: `TICKET_DB_URL` rỗng → `InMemoryTicketRepository` (RAM,
+restart là mất); có → `PostgresTicketRepository` (`src/services/ticket_repository.py`).
 """
 
+import asyncio
+import json
 import logging
+from collections import defaultdict
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import lru_cache
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from langchain_core.runnables import Runnable
 from langgraph.types import Command
 from pydantic import BaseModel
 
 from src.agents.graph import agent
-from src.models.schemas import ChatRequest, ChatResponse
+from src.agents.plan_builder import PlanBuildError
+from src.agents.planner import PlannerError
+from src.agents.template_selector import TemplateError
+from src.config import Settings, get_settings
+from src.models.schemas import (
+    ChatRequest,
+    ChatResponse,
+    ClarificationAnswer,
+    Error,
+    PlanDecision,
+    QueryPlan,
+    ReportDecision,
+    TicketCreate,
+    TicketStatus,
+    TicketView,
+)
+from src.services.business_insights import BusinessInsightService
+from src.services.chart_selection import LlmChartSelector
+from src.services.db_connectors import ConnectorRegistry
+from src.services.executor import Connector, ForbiddenDomainsError
+from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
+from src.services.report_builder import DOMAIN_LABELS
+from src.services.report_regeneration import ReportRegenerationError
+from src.services.ticket_repository import PostgresTicketRepository
+from src.services.ticket_service import (
+    InMemoryTicketRepository,
+    InvalidTicketRequestError,
+    LlmPlanner,
+    LlmReportReviser,
+    RevisionRefusedError,
+    TicketConflictError,
+    TicketNotFoundError,
+    TicketRepository,
+    TicketService,
+    TicketServiceError,
+)
 
 logger = logging.getLogger("ai20k.api")
 
 router = APIRouter()
+
+
+def require_legacy_chat(settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Return 404 for the boilerplate agent routes unless LEGACY_CHAT_ENABLED is set.
+
+    Raises:
+        HTTPException: 404 Not Found when the flag is off, same body as an unknown path.
+    """
+    if not settings.legacy_chat_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+_LEGACY = [Depends(require_legacy_chat)]
 
 
 def _config(session_id: str) -> dict:
@@ -38,7 +101,7 @@ def _to_chat_response(result: dict, session_id: str) -> ChatResponse:
     return ChatResponse(response=result.get("response", ""), analysis=analysis, session_id=session_id)
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
 async def chat(request: ChatRequest) -> ChatResponse:
     """Chat với AI agent. Nếu agent đang chờ human review, response chứa hướng dẫn resume."""
     try:
@@ -54,7 +117,7 @@ class ResumeRequest(BaseModel):
     resume: str  # "approve" | "reject"
 
 
-@router.post("/chat/resume", response_model=ChatResponse)
+@router.post("/chat/resume", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
 async def chat_resume(request: ResumeRequest) -> ChatResponse:
     """Resume sau HITL interrupt — phê duyệt hoặc từ chối hành động rủi ro."""
     try:
@@ -65,7 +128,359 @@ async def chat_resume(request: ResumeRequest) -> ChatResponse:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@router.get("/status")
+@router.get("/status", dependencies=_LEGACY, include_in_schema=False)
 async def agent_status():
     """Kiểm tra trạng thái agent."""
     return {"status": "ready", "agent": "LangGraph Agent v2.0"}
+
+
+# ---------------------------------------------------------------------------
+# API contract MeshQuery — Ticket flow (docs/api_contract.md mục 2–5).
+# ---------------------------------------------------------------------------
+
+Role = Literal["manager", "analyst"]
+
+
+@dataclass(frozen=True)
+class MockUser:
+    """Mô tả 1 user mock của bảng "User mock" (contract mục 1)."""
+
+    user_id: str
+    role: Role
+    domains: frozenset[str]
+    knowledge_domains: frozenset[str] = frozenset()
+
+
+MOCK_USERS: dict[str, MockUser] = {
+    "mgr_01": MockUser("mgr_01", "manager", frozenset(), knowledge_domains=frozenset({"marketing", "sales"})),
+    "ana_all": MockUser("ana_all", "analyst", frozenset({"marketing", "sales"})),
+    "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
+}
+
+# Repository tạm trong RAM: ticket_id → TicketRecord. Restart server là mất.
+_TICKETS = InMemoryTicketRepository()
+# Khóa theo ticket sống cùng store (service tạo mới mỗi request, xem TicketService.locks).
+_TICKET_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+
+def current_user(
+    x_role: Annotated[str | None, Header()] = None,
+    x_user: Annotated[str | None, Header()] = None,
+) -> MockUser:
+    """Xác thực mock bằng header X-Role + X-User (contract mục 1 #11).
+
+    Args:
+        x_role: Header X-Role, `manager` hoặc `analyst`.
+        x_user: Header X-User, phải là 1 user trong `MOCK_USERS` có đúng role đó.
+
+    Returns:
+        User mock tương ứng.
+
+    Raises:
+        HTTPException: 401 nếu thiếu header, user không tồn tại hoặc role không khớp user.
+    """
+    user = MOCK_USERS.get(x_user or "")
+    if user is None or user.role != x_role:
+        raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-Role / X-User")
+    return user
+
+
+class WrongRoleError(Exception):
+    """Role trong X-Role không được gọi endpoint này (→ 403 `{code: wrong_role, message}`)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+async def wrong_role_handler(_request: Request, exc: WrongRoleError) -> JSONResponse:
+    """Trả 403 cùng dạng body `{code, message}` với lỗi service, thay cho `{detail}` mặc định của FastAPI.
+
+    Đăng ký ở `src/main.py` (APIRouter không gắn exception handler được).
+    """
+    return JSONResponse(status_code=403, content={"code": "wrong_role", "message": exc.message})
+
+
+def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+    """Chặn request không phải role `manager` (service không tự check role).
+
+    Raises:
+        WrongRoleError: Role là `analyst` (403).
+    """
+    if user.role != "manager":
+        raise WrongRoleError("Chỉ Manager được thực hiện thao tác này")
+    return user
+
+
+def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+    """Chặn request không phải role `analyst` (service không tự check role).
+
+    Raises:
+        WrongRoleError: Role là `manager` (403).
+    """
+    if user.role != "analyst":
+        raise WrongRoleError("Chỉ Analyst được thực hiện thao tác này")
+    return user
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def get_connector() -> Iterator[Connector]:
+    """Cấp `ConnectorRegistry` read-only cho 1 request, đóng pool khi xong (test override được)."""
+    with ConnectorRegistry() as registry:
+        yield registry
+
+
+def get_planner_llm(settings: Annotated[Settings, Depends(get_settings)]) -> Runnable | None:
+    """Trả LLM cho Planner theo `PLANNER_LLM`.
+
+    Returns:
+        `stub_planner_llm()` (MOCK, không gọi mạng) khi `planner_llm == "stub"`;
+        `None` = provider thật theo config. Test override bằng LLM giả.
+    """
+    return stub_planner_llm() if settings.planner_llm == "stub" else None
+
+
+@lru_cache(maxsize=1)
+def _postgres_tickets(url: str) -> PostgresTicketRepository:
+    # 1 repository (1 engine / connection pool) cho cả process, tạo lúc request đầu tiên.
+    return PostgresTicketRepository(url)
+
+
+def get_ticket_repository(settings: Annotated[Settings, Depends(get_settings)]) -> TicketRepository:
+    """Chọn store ticket theo `TICKET_DB_URL`.
+
+    Returns:
+        `PostgresTicketRepository` khi có URL; rỗng thì `_TICKETS` (RAM). Test API override về `_TICKETS`.
+    """
+    return _postgres_tickets(settings.ticket_db_url) if settings.ticket_db_url else _TICKETS
+
+
+def get_ticket_service(
+    llm: Annotated[Runnable | None, Depends(get_planner_llm)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    store: Annotated[TicketRepository, Depends(get_ticket_repository)],
+    response: Response,
+) -> TicketService:
+    """Dựng `TicketService` cho 1 request trên store (RAM hoặc Postgres) + lock dùng chung.
+
+    Khi `PLANNER_LLM=stub`: summary của plan có nhãn `[MOCK PLANNER — không gọi LLM]`
+    và response thành công có header `X-Planner-Mode: stub`.
+    """
+    stub = settings.planner_llm == "stub"
+    if stub:
+        response.headers["X-Planner-Mode"] = "stub"
+    return TicketService(
+        store,
+        LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
+        report_reviser=LlmReportReviser(llm, stub=stub),
+        chart_selector=LlmChartSelector(enabled=settings.dashboard_llm, stub=stub),
+        business_insights=(
+            BusinessInsightService(timeout=settings.business_insights_timeout_seconds, stub=stub)
+            if settings.business_insights_enabled else None
+        ),
+        now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
+        locks=_TICKET_LOCKS,
+    )
+
+
+Service = Annotated[TicketService, Depends(get_ticket_service)]
+Manager = Annotated[MockUser, Depends(require_manager)]
+Analyst = Annotated[MockUser, Depends(require_analyst)]
+AnyUser = Annotated[MockUser, Depends(current_user)]
+
+# Message 502 `planner_error`: provider_* (mạng / HTTP / cấu hình) vs output LLM sai sau retry.
+PLANNER_UNAVAILABLE_MESSAGE = "Planner tạm thời lỗi, vui lòng thử lại."
+INVALID_PLANNER_OUTPUT_MESSAGE = (
+    "Hệ thống chưa xử lý được câu này. Bạn thử diễn đạt lại, ghi rõ chỉ số và kỳ, "
+    "ví dụ 'Chi phí quảng cáo tháng 10/2026'."
+)
+
+# Lỗi service → (HTTP status, code); body `{code, message}` để UI hiện thẳng message.
+_SERVICE_ERRORS: tuple[tuple[type[TicketServiceError], int, str], ...] = (
+    (TicketNotFoundError, 404, "not_found"),
+    (TicketConflictError, 409, "conflict"),
+    (InvalidTicketRequestError, 422, "invalid_request"),
+)
+_HANDLED_ERRORS = (
+    TicketServiceError, ForbiddenDomainsError, PlannerError, PlanBuildError, TemplateError, ReportRegenerationError,
+    LLMBudgetExceededError,
+)
+
+
+def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONResponse:
+    """Map exception của service / Planner sang HTTP response và ghi 1 dòng log sự kiện.
+
+    Log chỉ gồm `ticket_id` + HTTP status + `code` (chấm pilot #43 mục 4), không ghi `message`
+    vì message có thể lặp lại input của người dùng.
+    """
+    response = _build_error_response(exc, ticket_id)
+    code = json.loads(response.body).get("code")
+    logger.info("api error ticket=%s status=%s code=%s", ticket_id, response.status_code, code)
+    return response
+
+
+def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse:
+    """Map exception của service / Planner sang HTTP response theo contract mục 2 › HTTP status code."""
+    if isinstance(exc, ForbiddenDomainsError):
+        error = Error(
+            code="forbidden",
+            message=(
+                f"Bạn chưa được cấp quyền domain {', '.join(DOMAIN_LABELS[d] for d in exc.denied_domains)}. "
+                "Ticket vẫn trong hàng đợi cho Analyst khác."
+            ),
+            denied_domains=exc.denied_domains,
+        )
+        return JSONResponse(status_code=403, content=error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, RevisionRefusedError):
+        # Body = `Error` (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
+        return JSONResponse(status_code=422, content=exc.error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, LLMBudgetExceededError):
+        # LLM10: hết trần LLM_DAILY_CAP của ngày → không gọi LLM, ticket / plan / draft không đổi.
+        logger.warning("llm daily cap reached ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(status_code=429, content={"code": "rate_limited", "message": RATE_LIMITED_MESSAGE})
+    if isinstance(exc, ReportRegenerationError):
+        logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(
+            status_code=502,
+            content={"code": "report_regeneration_error", "message": "Không tạo lại được báo cáo, vui lòng thử lại."},
+        )
+    if isinstance(exc, PlannerError):
+        # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
+        logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
+        # Output LLM sai sau retry: thường do câu hỏi khó hiểu → gợi ý diễn đạt lại; lỗi provider_* giữ message cũ.
+        message = (
+            INVALID_PLANNER_OUTPUT_MESSAGE if str(exc) == "invalid_planner_output" else PLANNER_UNAVAILABLE_MESSAGE
+        )
+        return JSONResponse(status_code=502, content={"code": "planner_error", "message": message})
+    if isinstance(exc, (PlanBuildError, TemplateError)):
+        logger.error("plan build failed ticket=%s reason=%s", ticket_id, exc)
+        return JSONResponse(
+            status_code=500, content={"code": "plan_build_error", "message": "Không dựng được kế hoạch truy vấn."}
+        )
+    for error_type, status_code, code in _SERVICE_ERRORS:
+        if isinstance(exc, error_type):
+            return JSONResponse(status_code=status_code, content={"code": code, "message": exc.message})
+    raise exc
+
+
+@router.post("/tickets", response_model=TicketView)
+async def create_ticket(request: TicketCreate, user: Manager, service: Service) -> TicketView | JSONResponse:
+    """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ.
+
+    Returns:
+        Ticket ở `awaiting_plan_approval` (plan có thể `too_broad`), `needs_clarification`
+        (kèm `error.suggestions`) hoặc `unsupported`; `502` / `500` khi Planner lỗi kỹ thuật
+        (ticket không được lưu).
+    """
+    try:
+        record = await service.create(request, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc)
+    return service.view(record, user)
+
+
+@router.get("/tickets", response_model=list[TicketView])
+async def list_tickets(user: AnyUser, service: Service, status: TicketStatus | None = None) -> list[TicketView]:
+    """Liệt kê ticket mới tạo trước: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
+
+    Args:
+        user: User lấy từ header.
+        service: Ticket service.
+        status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
+    """
+    return [service.view(record, user) for record in service.list_tickets(user, status)]
+
+
+@router.get("/tickets/{ticket_id}", response_model=TicketView)
+async def get_ticket(ticket_id: str, user: AnyUser, service: Service) -> TicketView | JSONResponse:
+    """Xem 1 ticket theo quyền xem (contract mục 5 › Quyền xem).
+
+    Returns:
+        `TicketView`; `404` nếu không tồn tại hoặc Manager xem ticket người khác.
+    """
+    try:
+        return service.view(service.get(ticket_id, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/clarification", response_model=TicketView)
+async def clarify_ticket(
+    ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service
+) -> TicketView | JSONResponse:
+    """Manager trả lời khi ticket `needs_clarification` (chọn chip hoặc tự gõ) → Planner chạy lại (đồng bộ).
+
+    Returns:
+        `TicketView` sau khi chạy lại Planner; `404` (không phải ticket của mình), `409` (ticket
+        không cần làm rõ), `422` (body sai schema: rỗng, > 2000 ký tự, ký tự ẩn; hoặc câu ghép
+        quá dài), `502` / `500` (Planner lỗi).
+    """
+    try:
+        return service.view(await service.clarify(ticket_id, answer, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.get("/tickets/{ticket_id}/plan", response_model=QueryPlan)
+async def get_ticket_plan(ticket_id: str, user: Analyst, service: Service) -> QueryPlan | JSONResponse:
+    """Analyst mở plan hiện tại (có SQL) — kiểm RBAC theo X-User (contract mục 1 #15).
+
+    Returns:
+        `QueryPlan`; `403` + `Error{forbidden, denied_domains}` khi thiếu domain (ticket giữ nguyên),
+        `404` không tồn tại, `409` ticket chưa có plan.
+    """
+    try:
+        return service.get_plan(ticket_id, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/plan/decision", response_model=TicketView)
+async def decide_plan(
+    ticket_id: str,
+    decision: PlanDecision,
+    user: Analyst,
+    service: Service,
+    connector: Annotated[Connector, Depends(get_connector)],
+) -> TicketView | JSONResponse:
+    """Gate 1: approve → chạy query thật → `DraftReport`; revise → plan `revision + 1`; reject → `rejected`.
+
+    Returns:
+        `TicketView` (`awaiting_report_review` / `failed` / `rejected`, hoặc `awaiting_plan_approval`
+        sau revise); `403` RBAC, `404`, `409` sai trạng thái / revision, `422` `confirmed_variants` sai
+        hoặc revise ra `needs_clarification` / `unsupported` (body `Error`, plan cũ giữ nguyên).
+    """
+    try:
+        return service.view(await service.decide_plan(ticket_id, decision, user, connector), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.get("/tickets/{ticket_id}/report/insights/evidence", response_model=None)
+async def get_insight_evidence(ticket_id: str, user: Analyst, service: Service) -> dict | JSONResponse:
+    """Claim đã kiểm chứng cho Business Insights của draft (#146); `409` khi draft không có insight."""
+    try:
+        return service.insight_evidence(ticket_id, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+
+
+@router.post("/tickets/{ticket_id}/report/decision", response_model=TicketView)
+async def decide_report(
+    ticket_id: str, decision: ReportDecision, user: Analyst, service: Service
+) -> TicketView | JSONResponse:
+    """Gate 2: approve → `PublishedReport` cho Manager; revise → draft `revision + 1`; reject → `rejected`.
+
+    Returns:
+        `TicketView` (`published` / `rejected` / `awaiting_report_review` sau revise, hoặc
+        `awaiting_plan_approval` khi feedback đòi đổi dữ liệu); `403` RBAC, `404`, `409` chưa có draft /
+        lệch `revision` / `report_revision`, `422` thiếu `edited_summary` hoặc feedback revise không dùng được
+        (body `Error`), `502` LLM tạo lại báo cáo lỗi.
+    """
+    try:
+        return service.view(await service.decide_report(ticket_id, decision, user), user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)

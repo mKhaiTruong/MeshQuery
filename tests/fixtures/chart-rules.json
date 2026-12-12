@@ -1,0 +1,93 @@
+[
+  {
+    "name": "sparse_trend_keeps_the_campaign_with_values",
+    "report": {
+      "rows": [],
+      "trend_table": {
+        "metric": "reconciled_roas", "unit": "ratio", "periods": ["2026-08", "2026-09", "2026-10"],
+        "totals": ["4", "5", null],
+        "rows": [
+          { "campaign_id": "a1", "values": [null, null, null] },
+          { "campaign_id": "a2", "values": [null, null, null] },
+          { "campaign_id": "a3", "values": [null, null, null] },
+          { "campaign_id": "a4", "values": [null, null, null] },
+          { "campaign_id": "a5", "values": [null, null, null] },
+          { "campaign_id": "a6", "values": [null, null, null] },
+          { "campaign_id": "z_valid", "values": ["4", "5", null] }
+        ]
+      }
+    },
+    "visual_ids": ["trend_by_campaign:line", "trend_total:column"],
+    "kpi_ids": ["trend_latest:kpi"],
+    "cards": 3,
+    "campaign_lines": ["z_valid"],
+    "selected_id": "trend_total:column",
+    "primary_id": "trend_total:column"
+  },
+  {
+    "name": "trend_limits_drawable_campaigns_and_prefers_recent_values",
+    "report": {
+      "rows": [],
+      "trend_table": {
+        "metric": "reconciled_roas", "unit": "ratio", "periods": ["2026-08", "2026-09", "2026-10"],
+        "totals": ["4", "5", "6"],
+        "rows": [
+          { "campaign_id": "nulls", "values": [null, null, null] },
+          { "campaign_id": "old", "values": ["90", null, null] },
+          { "campaign_id": "recent_2", "values": [null, "2", null] },
+          { "campaign_id": "recent_4", "values": [null, "4", null] },
+          { "campaign_id": "recent_8", "values": [null, "8", null] },
+          { "campaign_id": "recent_9", "values": [null, "9", null] },
+          { "campaign_id": "current_0", "values": [null, null, "0"] },
+          { "campaign_id": "current_5", "values": [null, null, "5"] }
+        ]
+      }
+    },
+    "visual_ids": ["trend_by_campaign:line", "trend_total:column", "trend_latest_by_campaign:hbar", "trend_total:line"],
+    "kpi_ids": ["trend_latest:kpi"],
+    "cards": 3,
+    "campaign_lines": ["recent_2", "recent_4", "recent_8", "recent_9", "current_0", "current_5"],
+    "truncated_lines": 1,
+    "selected_id": "trend_total:line",
+    "primary_id": "trend_total:line"
+  },
+  {
+    "name": "trend_with_only_null_values_has_no_dashboard",
+    "report": {
+      "rows": [],
+      "trend_table": {
+        "metric": "reconciled_roas", "unit": "ratio", "periods": ["2026-08", "2026-09", "2026-10"],
+        "totals": [null, null, null],
+        "rows": [{ "campaign_id": "a1", "values": [null, null, null] }]
+      }
+    },
+    "visual_ids": [],
+    "kpi_ids": [],
+    "cards": 0,
+    "selected_id": "trend_by_campaign:line",
+    "primary_id": null
+  },
+  {
+    "name": "comparison_with_only_base_data_has_no_kpi",
+    "report": {
+      "rows": [
+        {
+          "period": "2026-09", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook",
+          "ad_spend": 200, "attributed_revenue": 400, "reconciled_revenue": 300,
+          "reported_roas": 2, "reconciled_roas": 1.5, "currency": "VND"
+        }
+      ],
+      "comparisons": [
+        {
+          "campaign_id": "c1", "metric": "ad_spend", "base_period": "2026-09", "target_period": "2026-10",
+          "base_value": 200, "target_value": null, "diff": null
+        }
+      ]
+    },
+    "visual_ids": ["comparison_by_campaign:column_grouped"],
+    "kpi_ids": [],
+    "cards": 0,
+    "selected_id": "comparison:kpi",
+    "primary_id": "comparison_by_campaign:column_grouped"
+  }
+]

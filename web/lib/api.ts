@@ -1,0 +1,108 @@
+import type {
+  ClarificationAnswer,
+  HealthResponse,
+  InsightEvidence,
+  PlanDecision,
+  QueryPlan,
+  ReportDecision,
+  TicketCreate,
+  TicketStatus,
+  TicketView,
+} from "./contract";
+import { ApiRequestError, toApiError } from "./api-error";
+import { getDemoUser, getDemoUserId } from "./demo-users";
+
+/** Ranh giới mock ↔ thật. Component chỉ biết TicketApi. */
+export interface TicketApi {
+  createTicket(body: TicketCreate): Promise<TicketView>;
+  listTickets(status?: TicketStatus): Promise<TicketView[]>;
+  getTicket(id: string): Promise<TicketView>;
+  clarify(id: string, body: ClarificationAnswer): Promise<TicketView>;
+  getPlan(id: string): Promise<QueryPlan>;
+  planDecision(id: string, body: PlanDecision): Promise<TicketView>;
+  reportDecision(id: string, body: ReportDecision): Promise<TicketView>;
+  /** Business Insights (issue #146): claim đã kiểm của draft đang chờ Gate 2, để Analyst đối chiếu trước khi xác minh. */
+  getInsightEvidence(id: string): Promise<InsightEvidence>;
+  health(): Promise<HealthResponse>;
+}
+
+export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
+
+/* ───────── httpApi: fetch /api/v1/* qua BFF ───────── */
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  // Gửi user của TAB này (sessionStorage) cho BFF. Cookie demo_user dùng chung mọi tab nên
+  // mở 2 tab Manager / Analyst song song sẽ gửi nhầm user nếu chỉ dựa vào cookie.
+  const userId = getDemoUserId();
+  try {
+    res = await fetch(path, {
+      ...init,
+      headers: { "content-type": "application/json", ...(userId ? { "x-demo-user": userId } : {}) },
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch {
+    throw new ApiRequestError(502, { code: "bad_gateway", message: "Không kết nối được backend" });
+  }
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    throw new ApiRequestError(res.status, toApiError(res.status, body));
+  }
+  return res.json() as Promise<T>;
+}
+
+const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+export const httpApi: TicketApi = {
+  createTicket: (b) => call("/api/v1/tickets", post(b)),
+  listTickets: (s) => call(`/api/v1/tickets${s ? `?status=${s}` : ""}`),
+  getTicket: (id) => call(`/api/v1/tickets/${id}`),
+  clarify: (id, b) => call(`/api/v1/tickets/${id}/clarification`, post(b)),
+  getPlan: (id) => call(`/api/v1/tickets/${id}/plan`),
+  planDecision: (id, b) => call(`/api/v1/tickets/${id}/plan/decision`, post(b)),
+  reportDecision: (id, b) => call(`/api/v1/tickets/${id}/report/decision`, post(b)),
+  getInsightEvidence: (id) => call(`/api/v1/tickets/${id}/report/insights/evidence`),
+  health: () => call("/api/health"),
+};
+
+/* ───────── mockApi: engine trong browser ───────── */
+
+const LATENCY = Number(process.env.NEXT_PUBLIC_MOCK_LATENCY_MS ?? 800);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Ép kịch bản cho ticket kế tiếp (Dev panel). */
+let forcedScenario: string | null = null;
+export function forceNextScenario(id: string | null) {
+  forcedScenario = id;
+}
+export function getForcedScenario() {
+  return forcedScenario;
+}
+
+async function mock<T>(slow: boolean, fn: (e: typeof import("./mock/engine")["engine"]) => T): Promise<T> {
+  const { engine } = await import("./mock/engine");
+  await sleep(slow ? LATENCY : 120);
+  return fn(engine);
+}
+
+export const mockApi: TicketApi = {
+  createTicket: (b) =>
+    mock(true, (e) => {
+      const f = forcedScenario ?? undefined;
+      forcedScenario = null;
+      return e.createTicket(getDemoUser(), b, f);
+    }),
+  listTickets: (s) => mock(false, (e) => e.listTickets(getDemoUser(), s)),
+  getTicket: (id) => mock(false, (e) => e.getTicket(getDemoUser(), id)),
+  clarify: (id, b) => mock(true, (e) => e.clarify(getDemoUser(), id, b)),
+  getPlan: (id) => mock(false, (e) => e.getPlan(getDemoUser(), id)),
+  planDecision: (id, b) => mock(b.action === "approve" || b.action === "revise", (e) => e.planDecision(getDemoUser(), id, b)),
+  // verify / edit / remove không gọi LLM → nhanh; regenerate và revise thường mới chậm như LLM.
+  reportDecision: (id, b) =>
+    mock(b.action === "revise" && (!b.insight_review || b.insight_review.action === "regenerate"), (e) => e.reportDecision(getDemoUser(), id, b)),
+  getInsightEvidence: (id) => mock(false, (e) => e.getInsightEvidence(getDemoUser(), id)),
+  health: async () => ({ status: "ok" }),
+};
+
+export const api: TicketApi = USE_MOCK ? mockApi : httpApi;

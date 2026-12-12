@@ -1,0 +1,122 @@
+schema_version: 1
+bundle_version: 1
+documents:
+  - document_id: policy.query_metric
+    title: "Phạm vi truy vấn một metric"
+    content: >-
+      Chỉ truy vấn một metric trong một bucket tháng hoặc tuần. Phạm vi campaign trả giá trị
+      từng chiến dịch; phạm vi total chỉ tổng hợp trên tập thuộc nguồn và bộ lọc của plan.
+      Sales-only không có lọc kênh. Tổng doanh thu Sales trên các đơn chưa phân bổ,
+      xếp hạng, lọc giá trị và xu hướng nhiều kỳ chưa thuộc capability này.
+      Tập domain của plan phụ thuộc vào metric đã đăng ký.
+    category: "capability_policy"
+    domains: ["marketing","sales"]
+    related_intents: ["query_metric"]
+    related_metrics: []
+    aliases: []
+    capabilities: ["query_metric"]
+    source_refs:
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
+      - {"path":"src/agents/plan_builder.py","locator":"SQL mẫu Sales chưa hỗ trợ"}
+      - {"path":"src/agents/query_registry.py","locator":"METRIC_REGISTRY ="}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_metric_evidence"}
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    integration_status: "runtime_supported"
+    access_scope: "manager_analyst"
+  - document_id: domain.marketing
+    title: "Data product Marketing"
+    content: >-
+      Marketing cung cấp campaigns và ad_spend. Chiến dịch sở hữu tên và kênh. spend_date quyết định kỳ. Template đã đăng ký trả chi tiêu và doanh thu quy gán ở độ chi tiết kỳ × chiến dịch.
+    category: "domain_metadata"
+    domains: ["marketing"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: ["ad_spend","attributed_revenue"]
+    aliases: []
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"marketing:"}
+      - {"path":"db/marketing/init/00_schema.sql","locator":"CREATE TABLE ad_spend"}
+      - {"path":"catalog/template_manifest.yaml","locator":"mkt_spend_by_campaign"}
+
+  - document_id: domain.sales
+    title: "Data product Sales"
+    content: >-
+      Sales cung cấp orders, refunds và order_attribution. Kỳ dựa trên order_date của đơn hoàn tất. as_of_date là tham số của template Sales và lấy mặc định theo manifest. Sales giữ tham chiếu campaign_id ở mức nghiệp vụ.
+    category: "domain_metadata"
+    domains: ["sales"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: ["reconciled_revenue"]
+    aliases: []
+    owner: "sales_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"sales:"}
+      - {"path":"db/sales/init/00_schema.sql","locator":"CREATE TABLE order_attribution"}
+      - {"path":"catalog/template_manifest.yaml","locator":"as_of_date:"}
+
+  - document_id: policy.channels
+    title: "Lấy và loại kênh"
+    content: >-
+      include_channels là cách gọi nghiệp vụ của trường channels. channels null lấy toàn bộ tập, exclude_channels null không loại kênh nào. Tập kết quả là tập lấy trừ tập loại. Các mã loại trừ hiện có được giới hạn bởi EXCLUSION_CHANNELS trong registry. Trùng hai danh sách cần làm rõ. SQL Marketing lọc kênh, Sales-only có lọc kênh bị từ chối, hai kỳ so sánh dùng cùng bộ lọc.
+    category: "capability_policy"
+    domains: ["marketing"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: []
+    aliases: []
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    capabilities: ["UC03","compare_period"]
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"tập kênh lấy"}
+      - {"path":"src/agents/query_registry.py","locator":"EXCLUSION_CHANNELS ="}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"CAST(:exclude_channels AS text[])"}
+      - {"path":"src/agents/plan_builder.py","locator":"SQL mẫu Sales chưa hỗ trợ"}
+
+  - document_id: policy.periods
+    title: "Kỳ và bộ lọc được hỗ trợ"
+    content: >-
+      UC03 dùng một kỳ và có thể nhận low_ratio. So sánh cần hai kỳ khác nhau, một metric và cùng phạm vi lọc. Một khoảng ngày không được vượt bucket tháng hoặc tuần theo grain. Ngưỡng giá trị đơn và yêu cầu dùng bộ lọc khác nhau giữa hai kỳ nằm ngoài capability hiện tại.
+    category: "capability_policy"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: []
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    capabilities: ["UC03","compare_period"]
+    source_refs:
+      - {"path":"prompts/planner.md","locator":"hai kỳ dùng bộ lọc khác nhau"}
+      - {"path":"src/agents/plan_builder.py","locator":"Mỗi khoảng ngày phải nằm trong một kỳ"}
+      - {"path":"docs/api_contract.md","locator":"low_ratio"}
+
+  - document_id: policy.template_scope
+    title: "Ranh giới SQL và duyệt"
+    content: >-
+      Luồng ticket chỉ chuyển capability có runtime phù hợp vào builder template. Capability còn chờ A/C/D dừng ở proposal nội bộ. Truy vấn ghi và sinh SQL tùy ý nằm ngoài capability. Hai Analyst Approval Gate quyết định việc đọc dữ liệu và công bố báo cáo. Knowledge Base không cấp quyền domain.
+    category: "capability_policy"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03","compare_period","query_metric","rank_metric","filter_metric","trend_analysis"]
+    related_metrics: []
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "analyst_only"
+    capabilities: ["UC03","compare_period","query_metric","rank_metric","filter_metric","trend_analysis"]
+    source_refs:
+      - {"path":"src/agents/plan_builder.py","locator":"invalid_plan_intent"}
+      - {"path":"prompts/planner.md","locator":"yêu cầu ghi dữ liệu"}
+      - {"path":"src/services/ticket_service.py","locator":"results = await asyncio.to_thread(execute_plan"}
+      - {"path":"src/services/ticket_service.py","locator":"status=\"published\""}
+

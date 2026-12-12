@@ -1,0 +1,232 @@
+"""Lưu `TicketRecord` bền vào Postgres (bảng `tickets`, cột `data` JSONB) để redeploy không mất ticket.
+
+`TicketService` chỉ thấy `TicketRepository` (Protocol ở `ticket_service.py`); file này thêm:
+
+    record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
+    PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
+    PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
+
+Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date | str | ...`,
+`DomainResult.rows` chứa `Decimal` từ DB) mà dump JSON thường thì đọc lại thành `str` → mất kiểu.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from pydantic import TypeAdapter
+from sqlalchemy import Engine, create_engine, make_url, text
+
+from src.services.llm import LLMBudgetExceededError
+from src.services.ticket_service import TicketRecord
+
+logger = logging.getLogger("ai20k.tickets")
+
+_RECORD = TypeAdapter(TicketRecord)
+# 1 key duy nhất, tên không trùng field nào của schema → không lẫn với dict dữ liệu thật.
+_TAGS = {"__datetime__": datetime.fromisoformat, "__date__": date.fromisoformat, "__decimal__": Decimal}
+_TABLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def _encode(value: Any) -> Any:
+    # datetime là subclass của date → phải kiểm trước.
+    if isinstance(value, datetime):
+        return {"__datetime__": value.isoformat()}
+    if isinstance(value, date):
+        return {"__date__": value.isoformat()}
+    if isinstance(value, Decimal):
+        return {"__decimal__": str(value)}
+    if isinstance(value, dict):
+        return {key: _encode(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_encode(item) for item in value]
+    return value
+
+
+def _decode(value: Any) -> Any:
+    if isinstance(value, dict):
+        if len(value) == 1:
+            ((key, raw),) = value.items()
+            if key in _TAGS:
+                return _TAGS[key](raw)
+        return {key: _decode(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_decode(item) for item in value]
+    return value
+
+
+def record_to_json(record: TicketRecord) -> dict[str, Any]:
+    """Chuyển `TicketRecord` thành dict chỉ gồm kiểu JSON (ghi được vào cột JSONB).
+
+    Returns:
+        Dict theo field của `TicketRecord`; giá trị date / datetime / Decimal được gắn tag,
+        vd `{"__date__": "2026-10-01"}`, để `record_from_json` dựng lại đúng kiểu.
+    """
+    return _encode(_RECORD.dump_python(record, mode="python"))
+
+
+def record_from_json(data: dict[str, Any]) -> TicketRecord:
+    """Dựng lại `TicketRecord` từ output của `record_to_json` (chạy lại validator của mọi model).
+
+    Raises:
+        pydantic.ValidationError: Dữ liệu không còn khớp schema hiện tại.
+    """
+    return _RECORD.validate_python(_decode(data))
+
+
+def create_ticket_engine(url: str) -> Engine:
+    """Tạo engine cho ticket store, mặc định driver psycopg2 (driver duy nhất trong requirements).
+
+    URL không ghi driver (`postgresql://...`) thì SQLAlchemy tự chọn psycopg 3 → thiếu module.
+    URL đã ghi driver (`postgresql+psycopg2://...`) thì giữ nguyên.
+    """
+    parsed = make_url(url)
+    if parsed.drivername == "postgresql":
+        parsed = parsed.set(drivername="postgresql+psycopg2")
+    return create_engine(parsed, pool_pre_ping=True)
+
+
+class PostgresTicketRepository:
+    """`TicketRepository` trên Postgres: 1 dòng / ticket, toàn bộ record ở cột `data` JSONB.
+
+    `seq` (bigserial) giữ thứ tự tạo: upsert không đụng `seq` → `list_newest_first` ổn định
+    dù `created_at` của 2 ticket trùng nhau. `created_by`, `status`, `created_at` tách cột riêng
+    để sau này lọc / index được mà không cần đọc JSON.
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "tickets"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_ticket_engine(url)
+        self._table = table
+        with self._engine.begin() as connection:
+            connection.execute(text(f"""
+                CREATE TABLE IF NOT EXISTS {table} (
+                    ticket_id  text PRIMARY KEY,
+                    seq        bigserial NOT NULL,
+                    created_by text NOT NULL,
+                    status     text NOT NULL,
+                    created_at timestamptz NOT NULL,
+                    data       jsonb NOT NULL
+                )
+            """))
+
+    def get(self, ticket_id: str) -> TicketRecord | None:
+        """Trả record theo `ticket_id`, `None` nếu không có."""
+        with self._engine.connect() as connection:
+            data = connection.execute(
+                text(f"SELECT data FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id}
+            ).scalar_one_or_none()
+        return None if data is None else record_from_json(data)
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả mọi record đọc được theo `seq` giảm dần (ticket tạo sau đứng trước).
+
+        Dòng không dựng lại được (vd ticket cũ lệch schema hiện tại) bị bỏ qua + log `ticket_id`,
+        để 1 ticket hỏng không làm sập cả hàng đợi `GET /tickets`. `get` theo id vẫn raise.
+        """
+        with self._engine.connect() as connection:
+            rows = connection.execute(text(f"SELECT ticket_id, data FROM {self._table} ORDER BY seq DESC")).all()
+        records = []
+        for ticket_id, data in rows:
+            try:
+                records.append(record_from_json(data))
+            # ValidationError là ValueError; tag hỏng: date sai → ValueError, Decimal sai → ArithmeticError.
+            # Chỉ log tên lỗi: message của ValidationError chứa giá trị input (nội dung ticket).
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                logger.warning("skip unreadable ticket id=%s error=%s", ticket_id, type(exc).__name__)
+        return records
+
+    def save(self, record: TicketRecord) -> None:
+        """Upsert theo `ticket_id`; ticket đã có thì giữ nguyên `seq` (thứ tự tạo)."""
+        ticket = record.ticket
+        with self._engine.begin() as connection:
+            connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (ticket_id, created_by, status, created_at, data)
+                    VALUES (:ticket_id, :created_by, :status, :created_at, CAST(:data AS jsonb))
+                    ON CONFLICT (ticket_id) DO UPDATE SET
+                        created_by = EXCLUDED.created_by,
+                        status = EXCLUDED.status,
+                        created_at = EXCLUDED.created_at,
+                        data = EXCLUDED.data
+                """),
+                {
+                    "ticket_id": ticket.ticket_id,
+                    "created_by": ticket.created_by,
+                    "status": ticket.status,
+                    "created_at": ticket.created_at,
+                    "data": json.dumps(record_to_json(record), ensure_ascii=False),
+                },
+            )
+
+
+class PostgresLLMUsageStore:
+    """`LLMUsageStore` trên Postgres: 1 dòng / ngày, nhiều instance và restart dùng chung bộ đếm.
+
+    Trừ lượt bằng 1 câu upsert atomic: Postgres khóa dòng của ngày khi `ON CONFLICT`, nên 2 request
+    đồng thời không thể cùng vượt `cap` (không có bước đọc rồi ghi tách rời).
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "llm_daily_usage"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_ticket_engine(url)
+        self._table = table
+        with self._engine.begin() as connection:
+            connection.execute(text(f"CREATE TABLE IF NOT EXISTS {table} (day date PRIMARY KEY, used int NOT NULL)"))
+
+    def consume(self, day: date, cap: int) -> int:
+        """Trừ 1 lượt của `day` nếu `used < cap`, trả `used` sau khi trừ.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt (hoặc `cap <= 0`); không trừ thêm.
+        """
+        if cap <= 0:
+            raise LLMBudgetExceededError(f"llm_daily_cap_reached:{cap}")
+        with self._engine.begin() as connection:
+            used = connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (day, used) VALUES (:day, 1)
+                    ON CONFLICT (day) DO UPDATE SET used = {self._table}.used + 1
+                    WHERE {self._table}.used < :cap
+                    RETURNING used
+                """),
+                {"day": day, "cap": cap},
+            ).scalar_one_or_none()
+        if used is None:
+            raise LLMBudgetExceededError(f"llm_daily_cap_reached:{cap}")
+        return used
+
+    def used(self, day: date) -> int:
+        """Trả số lượt đã dùng của `day`, 0 nếu chưa có dòng."""
+        with self._engine.connect() as connection:
+            used = connection.execute(
+                text(f"SELECT used FROM {self._table} WHERE day = :day"), {"day": day}
+            ).scalar_one_or_none()
+        return used or 0

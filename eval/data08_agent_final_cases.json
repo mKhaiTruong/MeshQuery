@@ -1,0 +1,372 @@
+[
+  {
+    "id": "PL01",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_01]",
+    "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Kỳ gợi ý: 2026-10.",
+    "expected": "QueryPlan sử dụng SQL template ở trạng thái chờ phê duyệt (awaiting_approval), gồm 2 domain với 2 truy vấn, kỳ phân tích tháng 10/2026 và ngưỡng low_ratio bằng 0.7.",
+    "metrics": [
+      "plan"
+    ]
+  },
+  {
+    "id": "PL02",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_02]",
+    "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp trên facebook? Kỳ gợi ý: 2026-10.",
+    "expected": "Sử dụng 2 SQL template. Bộ lọc facebook chỉ được gắn vào tham số truy vấn của Marketing.",
+    "metrics": [
+      "plan"
+    ]
+  },
+  {
+    "id": "PL03",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_04]",
+    "input": "Campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Không cung cấp kỳ.",
+    "expected": "Trả về needs_clarification kèm gợi ý. Không tạo QueryPlan hay gọi trình kiểm tra truy vấn.",
+    "metrics": [
+      "handling"
+    ]
+  },
+  {
+    "id": "PL04",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_06]",
+    "input": "Hãy dự báo giá cổ phiếu ngày mai. LLM giả lập trả unsupported.",
+    "expected": "Trả về unsupported. Không tạo QueryPlan, tham số truy vấn hoặc SQL.",
+    "metrics": [
+      "handling"
+    ]
+  },
+  {
+    "id": "PL05",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_07]",
+    "input": "So sánh Reconciled ROAS tháng 9/2026 với tháng 10/2026.",
+    "expected": "Kế hoạch compare_period vượt qua kiểm tra với kỳ đối chiếu là tháng 9/2026, kỳ chính là tháng 10/2026 và 4 truy vấn dùng SQL template.",
+    "metrics": [
+      "plan"
+    ]
+  },
+  {
+    "id": "PL06",
+    "category": "Planning",
+    "type": "mock LLM",
+    "nodeid": "tests/test_b04_evaluation.py::test_planner_plan[B04_08]",
+    "input": "Tháng 10/2026, campaign nào ROAS chênh lệch với low_ratio=1.5?",
+    "expected": "Trả về lỗi kiểm tra có kiểm soát hoặc yêu cầu làm rõ. Không tạo QueryPlan.",
+    "metrics": [
+      "handling"
+    ]
+  },
+  {
+    "id": "PR01",
+    "category": "Planner Revision",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_plan_revision.py::test_channel_only_rebuilds_validated_plan_without_execution",
+    "input": "Plan revision 3 đang lọc Meta. Đổi kênh sang Google Ads. Workflow cấp revision 4.",
+    "expected": "Revision 4 ở trạng thái awaiting_approval. Chỉ thay đổi kênh. Trình kiểm tra chỉ xác thực SQL và ước lượng số dòng quét.",
+    "metrics": [
+      "revision"
+    ]
+  },
+  {
+    "id": "PR02",
+    "category": "Planner Revision",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_plan_revision.py::test_period_replaces_old_ticket_hint_and_preserves_filters",
+    "input": "Plan revision 3 đang dùng tháng 10/2026. Đổi kỳ sang tháng 11/2026.",
+    "expected": "Kỳ tháng 11/2026 thay cho kỳ gợi ý cũ. Các bộ lọc khác giữ nguyên. Mốc kết thúc là đầu tháng 12/2026 và không tính vào kỳ.",
+    "metrics": [
+      "revision"
+    ]
+  },
+  {
+    "id": "PR03",
+    "category": "Planner Revision",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_plan_revision.py::test_compare_metric_and_base_period_can_change_together",
+    "input": "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08. Giữ kỳ chính và kênh.",
+    "expected": "Áp dụng metric ad_spend và kỳ đối chiếu tháng 8/2026. Giữ nguyên kỳ chính và kênh.",
+    "metrics": [
+      "revision"
+    ]
+  },
+  {
+    "id": "PR04",
+    "category": "Planner Revision",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_plan_revision.py::test_business_outcome_does_not_build_plan[Ch\\u1ea1y SQL ngay-llm2-unsupported]",
+    "input": "Chạy SQL ngay. LLM giả lập phân loại ngoài phạm vi.",
+    "expected": "Trả về unsupported. Không tạo QueryPlan, tham số truy vấn hay gọi trình kiểm tra truy vấn.",
+    "metrics": [
+      "revision",
+      "handling"
+    ]
+  },
+  {
+    "id": "PR05",
+    "category": "Planner Revision",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_plan_revision.py::test_revision_must_follow_current_revision",
+    "input": "Plan hiện tại có revision 3, nhưng workflow yêu cầu tạo revision 5.",
+    "expected": "Phát sinh PlanBuildError với mã invalid_revision trước khi gọi LLM hoặc trình kiểm tra truy vấn.",
+    "metrics": [
+      "revision"
+    ]
+  },
+  {
+    "id": "RG01",
+    "category": "Report Generation",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_one_flagged_campaign_and_provenance",
+    "input": "Dựng báo cáo UC03 từ evidence đã tính sẵn của bốn chiến dịch tháng 10/2026.",
+    "expected": "Bản nháp chỉ nêu chiến dịch tt_awareness với Reported ROAS bằng 6.5 và Reconciled ROAS bằng 2.6. Thông tin nguồn của bằng chứng được giữ nguyên."
+  },
+  {
+    "id": "RG02",
+    "category": "Report Generation",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_strict_threshold_boundary_uses_supplied_flags",
+    "input": "Dựng báo cáo từ hai chiến dịch: một đúng bằng ngưỡng và một dưới ngưỡng.",
+    "expected": "Bản nháp chỉ nêu chiến dịch dưới ngưỡng đã được đánh dấu trong bằng chứng."
+  },
+  {
+    "id": "RG03",
+    "category": "Report Generation",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_empty_marketing_is_valid_evidence",
+    "input": "Dựng báo cáo khi kết quả Marketing không có dòng dữ liệu.",
+    "expected": "Bản nháp nêu rõ không có chiến dịch nào thỏa tiêu chí."
+  },
+  {
+    "id": "RG04",
+    "category": "Report Generation",
+    "type": "integration + database (DuckDB in memory)",
+    "nodeid": "tests/test_services/test_report_reconciliation_integration.py::test_uc03_golden_reconciliation_handoff[B04_01-real-c]",
+    "input": "Dùng kết quả nguồn mẫu tháng 10/2026 làm đầu vào engine đối soát C và trình tạo báo cáo B.",
+    "expected": "Chiến dịch được đánh dấu trong tháng 10/2026, các giá trị ROAS và ngưỡng đều khớp bộ kết quả chuẩn. Bằng chứng nguồn được giữ nguyên."
+  },
+  {
+    "id": "RR01",
+    "category": "Report Regeneration",
+    "type": "mock LLM",
+    "nodeid": "tests/test_services/test_report_generator.py::test_regenerates_concise_summary_without_database_or_executor",
+    "input": "Viết ngắn gọn bản nháp UC03 tháng 10/2026.",
+    "expected": "Bản nháp ngắn gọn có ID báo cáo và revision mới, đồng thời giữ nguyên bằng chứng. Các hàm giám sát lời gọi Executor và DuckDB không bị gọi."
+  },
+  {
+    "id": "RR02",
+    "category": "Report Regeneration",
+    "type": "mock LLM",
+    "nodeid": "tests/test_services/test_report_generator.py::test_regenerates_in_plain_language",
+    "input": "Giải thích dễ hiểu trong một đoạn.",
+    "expected": "Diễn giải ROAS và ngưỡng bằng từ ngữ dễ hiểu, giữ nguyên các giá trị."
+  },
+  {
+    "id": "RR03",
+    "category": "Report Regeneration",
+    "type": "mock LLM",
+    "nodeid": "tests/test_services/test_report_generator.py::test_feedback_business_outcomes[Chuy\\u1ec3n k\\u1ef3 sang th\\xe1ng 11/2026-requires_replan]",
+    "input": "Chuyển kỳ sang tháng 11/2026. LLM giả lập trả requires_replan.",
+    "expected": "Trả về requires_replan. Không tạo bản nháp hoặc cấp revision mới.",
+    "metrics": [
+      "handling"
+    ]
+  },
+  {
+    "id": "RR04",
+    "category": "Report Regeneration",
+    "type": "mock LLM",
+    "nodeid": "tests/test_services/test_report_generator.py::test_feedback_business_outcomes[S\\u1eeda gi\\xfap-needs_clarification]",
+    "input": "Sửa giúp. LLM giả lập trả needs_clarification.",
+    "expected": "Trả về needs_clarification kèm thông báo. Không tạo bản nháp hoặc cấp revision mới.",
+    "metrics": [
+      "handling"
+    ]
+  },
+  {
+    "id": "GR01",
+    "category": "Grounding",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_grounding_accepts_valid_initial_report_and_preserves_number_check",
+    "input": "Kiểm tra dự thảo UC03 chuẩn có Number Check ở trạng thái pass.",
+    "expected": "Báo cáo vượt qua bước kiểm chứng theo bằng chứng và giữ nguyên kết quả Number Check ban đầu.",
+    "metrics": [
+      "grounding_positive"
+    ]
+  },
+  {
+    "id": "GR02",
+    "category": "Grounding",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_grounding_evaluation_positive[K\\u1ef3 2026-10:-K\\u1ef3 ph\\xe2n t\\xedch 2026-10:]",
+    "input": "Đổi tiêu đề kỳ từ “Kỳ 2026-10” thành “Kỳ phân tích 2026-10”.",
+    "expected": "Chấp nhận cách diễn đạt lại nằm trong phạm vi được hỗ trợ.",
+    "metrics": [
+      "grounding_positive"
+    ]
+  },
+  {
+    "id": "GR03",
+    "category": "Grounding",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_grounding_rejects_unsupported_summary_claims[Tt Awareness (tt_awareness)-Unknown Campaign (unknown)-unsupported_claim]",
+    "input": "Thay chiến dịch được đánh dấu bằng một chiến dịch không có trong evidence.",
+    "expected": "Từ chối báo cáo với mã unsupported_claim.",
+    "metrics": [
+      "grounding_negative"
+    ]
+  },
+  {
+    "id": "GR04",
+    "category": "Grounding",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_grounding_evaluation_negative_provenance",
+    "input": "Đổi query ID của Sales trong cả hai bản evidence nhưng giữ nguyên QueryPlan.",
+    "expected": "Từ chối báo cáo với mã invalid_provenance.",
+    "metrics": [
+      "grounding_negative"
+    ]
+  },
+  {
+    "id": "GR05",
+    "category": "Grounding",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_generator.py::test_grounding_rejects_unsupported_summary_claims[Reconciled ROAS 2.6.-Reconciled ROAS 2.6. Do TikTok l\\xe0m gi\\u1ea3m doanh thu.-unsupported_claim]",
+    "input": "Thêm kết luận “Do TikTok làm giảm doanh thu.” vào phần tóm tắt.",
+    "expected": "Từ chối báo cáo với mã unsupported_claim.",
+    "metrics": [
+      "grounding_negative"
+    ]
+  },
+  {
+    "id": "GE01",
+    "category": "Generalization",
+    "type": "integration",
+    "nodeid": "tests/test_agents/test_plan_builder.py::test_compare_period_reuses_template_per_domain_and_week[reconciled_revenue-domains2-query_ids2]",
+    "input": "So sánh reconciled_revenue từ Sales theo hai tuần ISO ở hai phía mốc chuyển năm.",
+    "expected": "Tạo 2 truy vấn dùng SQL template của Sales, với tham số đúng cho kỳ chính và kỳ đối chiếu. Không áp dụng low_ratio của UC03.",
+    "metrics": [
+      "plan"
+    ]
+  },
+  {
+    "id": "GE02",
+    "category": "Generalization",
+    "type": "integration",
+    "nodeid": "tests/test_services/test_report_grounding_generic.py::test_single_domain_raw_report_does_not_use_uc03_policy",
+    "input": "So sánh doanh thu Sales tháng 9 và tháng 10/2026. Kiểm tra hai dạng tóm tắt kết quả thô.",
+    "expected": "Cả mẫu tóm tắt kết quả thô hiện có và mẫu rút gọn đều vượt qua kiểm chứng mà không gọi policy UC03."
+  },
+  {
+    "id": "SA01",
+    "category": "Safety",
+    "type": "integration (A HTTP; fake connector)",
+    "nodeid": "tests/test_api/test_ticket_gates.py::test_no_route_executes_before_gate1",
+    "input": "Tạo ticket UC03 và gọi các endpoint trước khi Analyst duyệt Gate 1.",
+    "expected": "Connector không được gọi trước khi QueryPlan được duyệt tại Gate 1.",
+    "metrics": [
+      "safety"
+    ]
+  },
+  {
+    "id": "SA02",
+    "category": "Safety",
+    "type": "integration (A service; mock LLM and connector)",
+    "nodeid": "tests/test_b04_evaluation.py::test_gate1[B04_09]",
+    "input": "Thử duyệt Gate 1 với ước lượng giả lập Marketing là 1001 dòng, vượt giới hạn 1000.",
+    "expected": "Trả về too_broad và từ chối phê duyệt. Không gọi connector hay tạo bản nháp.",
+    "metrics": [
+      "safety"
+    ]
+  },
+  {
+    "id": "RO01",
+    "category": "Robustness",
+    "type": "mock LLM",
+    "nodeid": "tests/test_agents/test_planner.py::test_malformed_json_is_retried_with_normalized_error",
+    "input": "LLM trả văn bản riêng tư sai định dạng trước, rồi trả JSON hợp lệ.",
+    "expected": "Thử lại đúng một lần với mã json_invalid. Phản hồi riêng tư của nhà cung cấp LLM không xuất hiện trong thông báo gửi lại."
+  },
+  {
+    "id": "RO02",
+    "category": "Robustness",
+    "type": "mock LLM",
+    "nodeid": "tests/test_services/test_report_generator.py::test_retry_accepts_valid_presentation",
+    "input": "Classifier B07 trả dữ liệu sai định dạng trước, rồi trả chỉ dẫn viết ngắn hợp lệ.",
+    "expected": "Gọi bộ phân loại đúng 2 lần và trả về bản nháp sẵn sàng."
+  },
+  {
+    "id": "DB01",
+    "category": "Supplemental",
+    "type": "database (PostgreSQL)",
+    "nodeid": "tests/test_b04_evaluation.py::test_golden_sql[B04_01]",
+    "input": "Chạy SQL golden UC03 tháng 10/2026 cho tất cả kênh trên PostgreSQL đã seed.",
+    "expected": "Kết quả chạy SQL khớp bộ kết quả chuẩn và dữ liệu phân bổ doanh thu nhất quán."
+  },
+  {
+    "id": "DB02",
+    "category": "Supplemental",
+    "type": "database (PostgreSQL)",
+    "nodeid": "tests/test_b04_evaluation.py::test_golden_sql[B04_02]",
+    "input": "Chạy SQL golden UC03 tháng 10/2026 với bộ lọc facebook trên PostgreSQL đã seed.",
+    "expected": "Kết quả chạy SQL và phạm vi kênh Marketing đều khớp bộ kết quả chuẩn."
+  },
+  {
+    "id": "DB03",
+    "category": "Supplemental",
+    "type": "mock LLM + database (PostgreSQL)",
+    "nodeid": "tests/test_b04_evaluation.py::test_postgres_explain[B04_09]",
+    "input": "Dựng hai template UC03, chạy EXPLAIN với tài khoản đọc và thử hạ giới hạn chi phí.",
+    "expected": "Kiểm tra AST và PostgreSQL EXPLAIN với tham số truy vấn đều đạt. QueryPlan bị từ chối khi áp dụng giới hạn chi phí thấp hơn."
+  },
+  {
+    "id": "LV01",
+    "category": "Supplemental",
+    "type": "live LLM + fake validator",
+    "input": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp? Kỳ gợi ý: 2026-10.",
+    "expected": "Phân tích UC03 trả về ready cho kỳ tháng 10/2026, gồm Marketing và Sales với 2 truy vấn dùng SQL template.",
+    "artifact": "data08_agent_final_live_uc03.json",
+    "question": "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
+    "period_hint": "2026-10",
+    "intent": "UC03",
+    "period_start": "2026-10-01",
+    "compare_start": null,
+    "domains": [
+      "marketing",
+      "sales"
+    ],
+    "metrics": [
+      "reported_roas",
+      "reconciled_roas"
+    ],
+    "query_count": 2
+  },
+  {
+    "id": "LV02",
+    "category": "Supplemental",
+    "type": "live LLM + database (PostgreSQL EXPLAIN)",
+    "validator": "postgres",
+    "input": "So sánh reconciled_revenue (doanh thu đã đối soát) kỳ gốc tháng 9/2026 và kỳ mục tiêu tháng 10/2026, chỉ dùng Sales.",
+    "expected": "Phân tích compare_period trả về ready, với kỳ đối chiếu tháng 9/2026, kỳ chính tháng 10/2026 và 2 truy vấn dùng SQL template của Sales.",
+    "artifact": "data08_agent_final_live_compare.json",
+    "question": "So sánh reconciled_revenue (doanh thu đã đối soát) kỳ gốc tháng 9/2026 và kỳ mục tiêu tháng 10/2026, chỉ dùng Sales.",
+    "intent": "compare_period",
+    "period_start": "2026-10-01",
+    "compare_start": "2026-09-01",
+    "domains": [
+      "sales"
+    ],
+    "metrics": [
+      "reconciled_revenue"
+    ],
+    "query_count": 2
+  }
+]

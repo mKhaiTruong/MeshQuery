@@ -1,0 +1,147 @@
+schema_version: 1
+bundle_version: 1
+documents:
+  - document_id: example.trend_analysis
+    title: "Ví dụ xu hướng doanh thu quy gán loại một kênh"
+    content: >-
+      Cho tôi xu hướng doanh thu quy gán theo tháng từ tháng 8 đến tháng 10/2026, loại kênh email.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["trend_analysis"]
+    related_metrics: ["attributed_revenue"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def trend_windows"}
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.TREND_ANALYSIS"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"CAST(:exclude_channels AS text[])"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    integration_status: "runtime_supported"
+    access_scope: "manager_analyst"
+
+  - document_id: example.filter_metric
+    title: "Ví dụ lọc chiến dịch theo ROAS báo cáo"
+    content: >-
+      Trong tháng 10/2026, lọc các chiến dịch có ROAS báo cáo không quá 4,5 lần.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["filter_metric"]
+    related_metrics: ["reported_roas"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_threshold"}
+      - {"path":"catalog/marketing_contract.md","locator":"`reported_roas = attributed_revenue / ad_spend`"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_filter_table"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    integration_status: "runtime_supported"
+    access_scope: "manager_analyst"
+
+  - document_id: example.rank_metric
+    title: "Ví dụ xếp hạng doanh thu quy gán thấp nhất"
+    content: >-
+      Xếp hạng 2 chiến dịch có doanh thu quy gán thấp nhất trong tháng 10/2026.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["rank_metric"]
+    related_metrics: ["attributed_revenue"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_parameters.py","locator":"def extract_ranking"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+      - {"path":"src/services/metric_evidence.py","locator":"def build_rank_table"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    integration_status: "runtime_supported"
+    access_scope: "manager_analyst"
+
+  - document_id: example.query_metric_campaign
+    title: "Ví dụ doanh thu quy gán theo chiến dịch"
+    content: >-
+      Liệt kê doanh thu quy gán theo từng chiến dịch trong tháng 8/2024.
+      Ví dụ độc lập này minh họa phạm vi campaign của query_metric với Marketing
+      và không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["query_metric"]
+    related_metrics: ["attributed_revenue"]
+    aliases: []
+    source_refs:
+      - {"path":"src/agents/capability_registry.py","locator":"PlannerIntent.QUERY_METRIC"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+  - document_id: example.uc03_week
+    title: "Ví dụ UC03 theo tuần ISO"
+    content: >-
+      Trong kỳ ISO 2024-W14 theo grain tuần, chiến dịch nào có ROAS báo cáo cao nhưng ROAS đối soát thấp? Ví dụ độc lập cho UC03 với Marketing và Sales, không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03"]
+    related_metrics: ["reported_roas","reconciled_roas"]
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/uc03_specification.md","locator":"Quy tắc đánh dấu campaign"}
+      - {"path":"src/agents/plan_builder.py","locator":"def _period_label"}
+
+  - document_id: example.uc03_exclude
+    title: "Ví dụ UC03 loại kênh"
+    content: >-
+      Tháng 2/2024, bỏ email khi tìm chiến dịch có ROAS báo cáo cao và ROAS đối soát thấp. Ví dụ độc lập cho danh sách loại áp dụng tại Marketing, không khẳng định có dữ liệu trong kỳ.
+    category: "question_example"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03"]
+    related_metrics: ["reported_roas","reconciled_roas"]
+    aliases: []
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"tập kênh lấy"}
+      - {"path":"src/agents/query_registry.py","locator":"EXCLUSION_CHANNELS ="}
+
+  - document_id: example.compare_spend
+    title: "Ví dụ so sánh chi phí Marketing"
+    content: >-
+      Đối chiếu chi phí quảng cáo kỳ chính tháng 4/2024 với kỳ gốc tháng 3/2024. Ví dụ độc lập cho một metric ad_spend với template Marketing cho mỗi kỳ.
+    category: "question_example"
+    domains: ["marketing"]
+    related_intents: ["compare_period"]
+    related_metrics: ["ad_spend"]
+    aliases: []
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"docs/api_contract.md","locator":"op\": \"compare_period"}
+      - {"path":"src/agents/query_registry.py","locator":"\"ad_spend\": MetricDefinition"}
+
+  - document_id: example.compare_sales
+    title: "Ví dụ so sánh doanh thu Sales"
+    content: >-
+      So doanh thu đối soát của tháng 1/2024 và tháng 3/2024. Ví dụ độc lập cho một metric reconciled_revenue của Sales với kỳ sớm hơn làm kỳ đối chiếu.
+    category: "question_example"
+    domains: ["sales"]
+    related_intents: ["compare_period"]
+    related_metrics: ["reconciled_revenue"]
+    aliases: []
+    owner: "sales_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"prompts/planner.md","locator":"kỳ sớm hơn làm kỳ đối chiếu"}
+      - {"path":"src/agents/query_registry.py","locator":"\"reconciled_revenue\": MetricDefinition"}
+

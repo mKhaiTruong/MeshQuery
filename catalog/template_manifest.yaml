@@ -1,0 +1,30 @@
+version: 1
+review_status: proposed_for_team_approval
+intent: UC03
+grain: [period, campaign_id]
+parameters:
+  grain: {type: enum, allowed: [week, month], default: month}
+  period_start: {type: date, inclusive: true}
+  period_end: {type: date, exclusive: true}
+  channels: {type: 'string[]', nullable: true, default: null}
+  exclude_channels: {type: 'string[]', nullable: true, default: null}
+  as_of_date: {type: date, default: '2026-12-05'}
+templates:
+  - template_id: mkt_spend_by_campaign
+    template_version: 1
+    demo_query_id: q_mkt_1
+    domain: marketing
+    tables: [campaigns, ad_spend]
+    source: postgres
+    kind: template
+    sql_file: golden/sql/mkt_spend_by_campaign.sql
+    output: [period, campaign_id, campaign_name, channel, ad_spend, attributed_revenue]
+  - template_id: sales_net_sales_by_campaign_linear
+    template_version: 1
+    demo_query_id: q_sales_1
+    domain: sales
+    tables: [orders, refunds, order_attribution]
+    source: postgres
+    kind: template
+    sql_file: golden/sql/sales_net_sales_by_campaign_linear.sql
+    output: [period, campaign_id, reconciled_revenue]

@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "issue": 116,
+  "tasks": [
+    1,
+    2,
+    4
+  ],
+  "audit_date": "2026-12-09",
+  "recorded_at_utc": "2026-12-09T11:37:55.335471+00:00",
+  "branch": "test/security-audit-and-runtime",
+  "base_commit": "31cac2697c4fa8f957d192d202533f81fc08ce56",
+  "source_state": "uncommitted audit tests on the stated base; application files unchanged",
+  "python": "3.11.9",
+  "pytest": "9.2.0",
+  "ruff": "0.17.5",
+  "new_test_file": "tests/test_api/test_security_audit_runtime.py",
+  "new_test_sha256": "9b615a68b2de62baaffbca4cfde51b1dbce5e028cf28f51fdb78f43cbb1976ad",
+  "full_suite": {
+    "command": ".venv/Scripts/python.exe -m pytest tests/ -q --tb=short --basetemp .pytest_cache/security-runtime-full-20261209 --junitxml logs/security-runtime-tests-20261209.xml",
+    "started_at": "2026-12-09T18:31:24.346208+07:00",
+    "duration_seconds": 64.142,
+    "passed": 2009,
+    "skipped": 17,
+    "failures": 0,
+    "errors": 0,
+    "environment": {
+      "APP_ENV": "test",
+      "OPENAI_API_KEY": "test placeholder; not a real key",
+      "TICKET_DB_URL": "empty",
+      "PLANNER_RAG_ENABLED": "0"
+    },
+    "raw_junit_local": "logs/security-runtime-tests-20261209.xml",
+    "skipped_by_reason": {
+      "collection skipped": 1,
+      "PostgreSQL marketing unavailable using the configured reader connection": 3,
+      "Requires local PostgreSQLs with issue #76 seed; set P168_SEED_INTEGRATION=1": 9,
+      "Ch\u01b0a \u0111\u1eb7t TICKET_DB_URL": 4
+    }
+  },
+  "new_audit_cases": {
+    "passed": 20,
+    "skipped": 0,
+    "failed": 0,
+    "names": [
+      "test_audit_create_identifies_saved_ticket_and_actor[ready]",
+      "test_audit_create_identifies_saved_ticket_and_actor[clarify]",
+      "test_audit_create_identifies_saved_ticket_and_actor[unsupported]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[approve-gate1]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[approve-gate2]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[revise-gate1]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[revise-gate2]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[reject-gate1]",
+      "test_audit_each_gate_decision_records_actor_action_and_result[reject-gate2]",
+      "test_audit_repeated_gate2_revise_preserves_revision_trace",
+      "test_audit_refused_revise_has_no_success_decision",
+      "test_audit_stale_revision_has_no_completed_decision",
+      "test_audit_domain_403_has_actor_and_http_event_without_state_change[plan]",
+      "test_audit_domain_403_has_actor_and_http_event_without_state_change[plan/decision]",
+      "test_audit_domain_403_has_actor_and_http_event_without_state_change[report/decision]",
+      "test_audit_quota_429_logs_denial_without_call_or_mutation[create]",
+      "test_audit_quota_429_logs_denial_without_call_or_mutation[gate1_revise]",
+      "test_audit_quota_429_logs_denial_without_call_or_mutation[gate2_revise]",
+      "test_audit_wrong_role_403_does_not_complete_decision",
+      "test_audit_proposal_confirm_logs_transition_without_spending_quota"
+    ]
+  },
+  "existing_global_quota_case": {
+    "nodeid": "tests/test_api/test_llm_rate_limit.py::test_cap_is_global_across_users",
+    "result": "passed"
+  },
+  "lint": {
+    "ci_scope": "ruff check src/ tests/",
+    "ci_scope_result": "PASS",
+    "whole_repository_findings": 11,
+    "whole_repository_files": {
+      "eval/evidences/TC01_happy_path/verify_sources.py": 1,
+      "eval/run_planner_plan_live.py": 1,
+      "eval/run_planner_rag_4cfg.py": 1,
+      "scripts/log_antigravity.py": 1,
+      "scripts/log_hook.py": 3,
+      "scripts/log_manual.py": 2,
+      "scripts/submit_log.py": 2
+    }
+  },
+  "scope": {
+    "new_tests_llm": "fake; no provider API key required",
+    "new_tests_connector": "fake; no DB connection",
+    "ticket_db_tests": "TICKET_DB_URL empty; real Postgres repository tests skipped",
+    "restart_and_multiworker": "code analysis only; no process crash/restart or recovery experiment",
+    "railway": "not accessed",
+    "production_changes": false,
+    "runtime_fixes_applied": false
+  }
+}

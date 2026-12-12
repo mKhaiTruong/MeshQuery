@@ -1,0 +1,20 @@
+# Override thêm service UI vào docker-compose.yml (task D04) — không sửa file compose gốc.
+# Chạy đủ 2 DB + API + UI:
+#   docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.yml up -d --build
+# Mở http://localhost:3000 · API docs http://localhost:8000/docs
+services:
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_USE_MOCK: "0"
+    ports:
+      - "3000:3000"
+    environment:
+      # BFF (web/app/api/*) gọi FastAPI qua mạng nội bộ của compose.
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

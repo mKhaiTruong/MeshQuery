@@ -1,17 +1,61 @@
+import asyncio
+import logging
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routes import router
+from src.agents.planner import warm_example_bank
+from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
+from src.services.db_connectors import check_data_coverage
+from src.services.llm import llm_budget
+from src.services.ticket_repository import PostgresLLMUsageStore
+
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+NOISY_LOGGERS = ("httpx", "openai")
+
+
+def configure_logging(level: str) -> None:
+    """Route app logs to stdout so the platform log (Railway) captures INFO events.
+
+    Uvicorn only attaches handlers to its own `uvicorn.*` loggers, so without this the
+    root logger has no handler and every `logger.info` in `src/` is dropped. A handler is
+    added only when root has none: `force=True` would also remove pytest's `caplog` handler.
+
+    Args:
+        level: Root level name from `Settings.log_level` (env `LOG_LEVEL`), e.g. `"INFO"`.
+    """
+    root = logging.getLogger()
+    if not root.handlers:
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        root.addHandler(handler)
+    root.setLevel(level)
+    for name in NOISY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+configure_logging(get_settings().log_level)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     print(f"Starting {settings.app_name} in {settings.app_env} mode")
+    if settings.ticket_db_url:
+        # LLM10: bộ đếm lượt LLM / ngày dùng chung Postgres với ticket → không về 0 khi redeploy.
+        llm_budget.attach_store(PostgresLLMUsageStore(settings.ticket_db_url))
+    # Coverage khai báo trong catalog/data_products.yaml vs tháng có dữ liệu thật: chạy nền, KHÔNG chặn startup,
+    # chỉ log (data_coverage_ok / _mismatch / _check_failed). Không cấu hình DB reader → bỏ qua im lặng.
+    coverage_check = asyncio.create_task(check_data_coverage(settings))
+    # Embed sẵn example bank (PLANNER_RAG_EXAMPLES=1) để ticket đầu sau deploy không quá timeout RAG; chạy nền.
+    rag_warm = asyncio.create_task(warm_example_bank())
     yield
+    rag_warm.cancel()
+    coverage_check.cancel()
+    llm_budget.attach_store(None)
     print("Shutting down...")
 
 
@@ -32,6 +76,7 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix="/api/v1")
+app.add_exception_handler(WrongRoleError, wrong_role_handler)
 
 
 @app.get("/health")

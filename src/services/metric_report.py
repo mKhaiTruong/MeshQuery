@@ -1,0 +1,110 @@
+"""B's standalone writer and grounding policy for proposed metric evidence."""
+
+import re
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from src.agents.capability_registry import MetricScope
+from src.agents.query_registry import METRIC_REGISTRY
+from src.services.report_grounding import GroundingResult
+
+METRIC_LABELS = {
+    "ad_spend": "Chi phí quảng cáo",
+    "attributed_revenue": "Doanh thu quy gán",
+    "reconciled_revenue": "Doanh thu đối soát",
+    "reported_roas": "Reported ROAS",
+    "reconciled_roas": "Reconciled ROAS",
+}
+COVERAGE_LABELS = {
+    "marketing_campaigns": "tập chiến dịch Marketing theo kế hoạch",
+    "sales_attributed_campaigns": "tập chiến dịch được Sales phân bổ doanh thu",
+    "marketing_left_join_sales": "tập chiến dịch Marketing đối soát với Sales",
+}
+
+
+def format_value(value: Decimal, unit: str) -> str:
+    """Format one summary number; VND amounts get Vietnamese thousand separators, ratios stay as is.
+
+    Proposal pending B's sign-off. Only money changes: "." groups thousands, "," marks
+    decimals and trailing zero decimals are dropped. Ratios ("lần") keep ``f"{value:f}"``.
+
+    Args:
+        value: Number from the evidence (never float).
+        unit: Unit label shown after the number, e.g. "VND" or "lần".
+
+    Returns:
+        The number text without the unit, e.g. ``Decimal("400000000.00")`` with "VND"
+        → "400.000.000", ``Decimal("1234.50")`` → "1.234,5", ``Decimal("2.50")`` with "lần" → "2.50".
+    """
+    if unit != "VND":
+        return f"{value:f}"
+    text = f"{value.normalize() if value == value.to_integral_value() else value:f}"
+    sign, text = ("-", text[1:]) if text.startswith("-") else ("", text)
+    whole, _, fraction = text.partition(".")
+    fraction = fraction.rstrip("0")
+    grouped = f"{int(whole):,}".replace(",", ".")
+    return f"{sign}{grouped},{fraction}" if fraction else f"{sign}{grouped}"
+
+
+class MetricReportInput(BaseModel):
+    """Input proposed for C/A. The writer consumes evidence and performs no aggregation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    metric: str
+    # 1 tháng / tuần ("2026-10", "2026-W40") hoặc khoảng cộng dồn ("Q3/2026", "08–09/2026", "11/2026–01/2027").
+    period: str = Field(
+        pattern=r"^(?:\d{4}-(?:0[1-9]|1[0-2]|W(?:0[1-9]|[1-4]\d|5[0-3]))"
+        r"|Q[1-4]/\d{4}|(?:0[1-9]|1[0-2])–(?:0[1-9]|1[0-2])/\d{4}|(?:0[1-9]|1[0-2])/\d{4}–(?:0[1-9]|1[0-2])/\d{4})$"
+    )
+    scope: MetricScope
+    coverage: Literal["marketing_campaigns", "sales_attributed_campaigns", "marketing_left_join_sales"]
+    campaign_count: int = Field(ge=0)
+    total_value: Decimal | None = Field(default=None, allow_inf_nan=False)
+    source_query_ids: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_evidence(self):
+        metric = METRIC_REGISTRY.get(self.metric)
+        # Khoảng cộng dồn ("Q3/2026") có 1 query / domain / tháng → số query là bội của số domain.
+        span = not re.fullmatch(r"\d{4}-(?:\d{2}|W\d{2})", self.period)
+        domain_count = len(metric.domains) if metric else 0
+        query_count = len(self.source_query_ids)
+        if (
+            metric is None
+            or (query_count != domain_count and not (span and query_count % domain_count == 0))
+            or len(set(self.source_query_ids)) != len(self.source_query_ids)
+            or any(not query_id.strip() for query_id in self.source_query_ids)
+        ):
+            raise ValueError("Missing or incompatible metric provenance")
+        expected_coverage = (
+            "marketing_left_join_sales" if len(metric.domains) > 1
+            else "sales_attributed_campaigns" if "sales" in metric.domains
+            else "marketing_campaigns"
+        )
+        if self.coverage != expected_coverage:
+            raise ValueError("Incompatible metric coverage")
+        if (self.scope == "campaign" or self.campaign_count == 0) and self.total_value is not None:
+            raise ValueError("Unexpected total value")
+        if self.scope == "total" and self.campaign_count and not metric.inputs and self.total_value is None:
+            raise ValueError("Missing total value")
+        return self
+
+
+def render_metric_summary(evidence: MetricReportInput) -> str:
+    prefix = f"{METRIC_LABELS[evidence.metric]} kỳ {evidence.period} trên {COVERAGE_LABELS[evidence.coverage]}."
+    if evidence.campaign_count == 0:
+        return f"{prefix} Không có dữ liệu."
+    if evidence.scope == "campaign":
+        return f"{prefix} Bảng kết quả có {evidence.campaign_count} chiến dịch."
+    if evidence.total_value is None:
+        return f"{prefix} Không xác định được giá trị tổng hợp."
+    unit = "lần" if METRIC_REGISTRY[evidence.metric].inputs else "VND"
+    return f"{prefix} Giá trị tổng hợp là {format_value(evidence.total_value, unit)} {unit}."
+
+
+def validate_metric_summary(summary: str, evidence: MetricReportInput) -> GroundingResult:
+    if summary.strip() == render_metric_summary(evidence):
+        return GroundingResult(True)
+    return GroundingResult(False, "unsupported_claim", "Metric summary does not match its evidence.")

@@ -1,0 +1,142 @@
+[
+  {
+    "input": {
+      "question": "Tháng 4, chi phí có tập trung vào cùng chiến dịch với doanh thu Marketing không?",
+      "scope": {"intent": "query_metric", "periods": ["2026-04"], "channels": ["search"]},
+      "verified_claims": {
+        "dev_q1": {"operation": "contribution_share", "subject": "hoa", "metric": "ad_spend", "value": "0.62"},
+        "dev_q2": {"operation": "contribution_share", "subject": "hoa", "metric": "attributed_revenue", "value": "0.28"}
+      }
+    },
+    "output": {"insights": [{"text": "Chi phí Search tháng 4 dồn vào hoa hơn doanh thu Marketing: 62% chi phí so với 28% doanh thu của nhóm.", "claim_refs": ["dev_q1", "dev_q2"], "next_analysis": "Tách hoa theo nhóm quảng cáo để xem chênh lệch tỷ trọng tập trung ở đâu."}]},
+    "counterexample": {"text": "Hoa chỉ sinh 28% lợi nhuận toàn công ty nên cần cắt ngân sách.", "why": "Đổi metric và phạm vi, rồi suy diễn về ngân sách."}
+  },
+  {
+    "input": {
+      "question": "Chi phí tháng 4 thay đổi thế nào so với tháng 3?",
+      "scope": {"intent": "compare_period", "periods": ["2026-03", "2026-04"]},
+      "verified_claims": {
+        "dev_c1": {"operation": "difference", "subject": "son", "target_minus_base_vnd": "420000"},
+        "dev_c2": {"operation": "difference", "subject": "may", "target_minus_base_vnd": "-180000"}
+      }
+    },
+    "output": {"insights": [{"text": "Biến động chi phí tháng 4 không cùng chiều: son tăng 420.000 VND trong khi may giảm 180.000 VND so với tháng 3.", "claim_refs": ["dev_c1", "dev_c2"], "next_analysis": "Tách chi phí hai chiến dịch theo tuần để xác định thay đổi xảy ra khi nào."}]},
+    "counterexample": {"text": "Chi phí tăng đều từ tháng 2 tới tháng 4 vì son mở rộng quảng cáo.", "why": "Thêm kỳ ngoài phạm vi, xu hướng và nguyên nhân chưa có evidence."}
+  },
+  {
+    "input": {
+      "question": "Điểm đáng chú ý trong hai chiến dịch có chi phí cao nhất tháng 4 là gì?",
+      "scope": {"intent": "rank_metric", "periods": ["2026-04"], "rank_limit": 2},
+      "verified_claims": {
+        "dev_r1": {"operation": "ranking", "ordered_subjects": ["nui", "song"]},
+        "dev_r2": {"operation": "difference", "ordered_subjects": ["nui", "song"], "value_vnd": "860000"}
+      }
+    },
+    "output": {"insights": [{"text": "Điểm nổi bật của nhóm đầu bảng tháng 4 là khoảng cách giữa hai vị trí: nui chi nhiều hơn song 860.000 VND.", "claim_refs": ["dev_r1", "dev_r2"]}]},
+    "counterexample": {"text": "Nui chiếm phần lớn chi phí toàn danh mục.", "why": "Top 2 không cung cấp tổng danh mục hay tỷ trọng."}
+  },
+  {
+    "input": {
+      "question": "Những chiến dịch nào đáng kiểm tra quanh ngưỡng chi tháng 4?",
+      "scope": {"intent": "filter_metric", "periods": ["2026-04"]},
+      "verified_claims": {
+        "dev_f1": {"operation": "threshold", "subject": "gio", "operator": "gte", "value_vnd": "750000", "threshold_vnd": "750000"},
+        "dev_f2": {"operation": "threshold", "subject": "lua", "operator": "gte", "value_vnd": "990000", "threshold_vnd": "750000"}
+      }
+    },
+    "output": {"insights": [{"text": "Gio vừa đủ điều kiện ở 750.000 VND, trong khi lua vượt ngưỡng. Trong hai chiến dịch, gio là ca cần rà soát nếu ngưỡng lọc thay đổi.", "claim_refs": ["dev_f1", "dev_f2"], "next_analysis": "Kiểm tra bộ lọc dùng chi phí gốc hay số hiển thị đã làm tròn."}]},
+    "counterexample": {"text": "Gio bị loại vì chi phí chưa vượt 750.000 VND.", "why": "Điều kiện gte bao gồm trường hợp bằng ngưỡng."}
+  },
+  {
+    "input": {
+      "question": "Reported ROAS tháng 2–4 có diễn biến gì đáng chú ý?",
+      "scope": {"intent": "trend_analysis", "periods": ["2026-02", "2026-03", "2026-04"]},
+      "verified_claims": {
+        "dev_t1": {"operation": "endpoint_change", "subject": "tre", "value_ratio": "-0.30"},
+        "dev_t2": {"operation": "reversal", "relation": "peak", "subject": "tre", "observations": ["2.1", "2.8", "1.8"]}
+      }
+    },
+    "output": {"insights": [{"text": "Reported ROAS của tre tăng lên đỉnh cục bộ vào tháng 3 rồi giảm. Đến tháng 4, ROAS thấp hơn tháng 2 là 0,30 điểm ROAS.", "claim_refs": ["dev_t1", "dev_t2"]}]},
+    "counterexample": {"text": "Reported ROAS của tre giảm đều suốt cả ba tháng.", "why": "Hai đầu kỳ giảm nhưng tháng giữa tăng."}
+  },
+  {
+    "input": {
+      "question": "Nên đối soát trường hợp nào trong báo cáo ROAS tháng 4?",
+      "scope": {"intent": "UC03", "periods": ["2026-04"]},
+      "verified_claims": {
+        "dev_u1": {"operation": "assertion", "subject": "dao", "metric": "reconciled_roas", "value": "0", "state": "imputed_zero"},
+        "dev_u2": {"operation": "roas_gap", "subject": "bai", "result": "1.7", "state": "observed"}
+      }
+    },
+    "output": {"insights": [{"text": "Hai trường hợp cần đối soát theo hai hướng: dao thiếu Sales nên ROAS đối soát được quy về 0; còn ở bai, Reported ROAS cao hơn Reconciled ROAS 1,7 điểm ROAS trên dữ liệu quan sát.", "claim_refs": ["dev_u1", "dev_u2"], "next_analysis": "Kiểm tra liên kết chiến dịch trong Sales cho dao và đối chiếu cửa sổ ghi nhận doanh thu giữa hai nguồn cho bai."}]},
+    "counterexample": {"text": "Dao không phát sinh doanh thu và bai bị thất thoát 170% doanh thu.", "why": "Nhầm giá trị quy về 0 với số quan sát và đổi chênh lệch ROAS thành thất thoát doanh thu."}
+  },
+  {
+    "input": {
+      "question": "Vì sao Reported ROAS của voi tháng 7 là 0?",
+      "scope": {"intent": "query_metric", "periods": ["2026-07"]},
+      "verified_claims": {
+        "dev_q3": {"operation": "assertion", "subject": "voi", "metric": "reported_roas", "value": null, "state": "undefined", "spend_vnd": "0"}
+      }
+    },
+    "output": {"insights": [{"text": "Reported ROAS của voi tháng 7 không xác định vì chi phí làm mẫu số bằng 0. Chưa có cơ sở đánh giá kết quả qua ROAS kỳ này.", "claim_refs": ["dev_q3"], "next_analysis": "Đối chiếu chi phí tháng 7 với dữ liệu gốc Marketing để xác nhận mẫu số."}]},
+    "counterexample": {"text": "Voi có ROAS bằng 0 nên không tạo doanh thu.", "why": "ROAS không xác định không cho biết doanh thu."}
+  },
+  {
+    "input": {
+      "question": "Chi phí của lan có tăng từ tháng 6 sang tháng 7 không?",
+      "scope": {"intent": "compare_period", "periods": ["2026-06", "2026-07"]},
+      "verified_claims": {
+        "dev_c3": {"operation": "assertion", "kind": "base_value", "subject": "lan", "metric": "ad_spend", "period": "2026-06", "state": "missing"}
+      }
+    },
+    "output": {"insights": [{"text": "Chưa xác định được chiều thay đổi chi phí của lan vì thiếu quan sát tháng 6 làm mốc.", "claim_refs": ["dev_c3"], "next_analysis": "Kiểm tra mã lan trong dữ liệu Marketing tháng 6 theo cùng phạm vi lọc."}]},
+    "counterexample": {"text": "Lan bắt đầu chạy từ tháng 7.", "why": "Thiếu quan sát tháng 6 không xác lập ngày bắt đầu."}
+  },
+  {
+    "input": {
+      "question": "Trong top 2 chi phí tháng 7 có chiến dịch nào bỏ xa đối thủ không?",
+      "scope": {"intent": "rank_metric", "periods": ["2026-07"], "rank_limit": 2},
+      "verified_claims": {
+        "dev_r3": {"operation": "ranking", "ordered_subjects": ["da", "suoi"], "values_vnd": ["480000", "480000"]}
+      }
+    },
+    "output": {"insights": []},
+    "counterexample": {"text": "Da bỏ xa suoi vì đứng đầu bảng.", "why": "Hai giá trị bằng nhau. Thứ tự hiển thị không chứng minh khoảng cách."}
+  },
+  {
+    "input": {
+      "question": "Có ngoại lệ nào trong nhóm Reported ROAS dưới 1 tháng 7?",
+      "scope": {"intent": "filter_metric", "periods": ["2026-07"], "operator": "lt", "threshold": "1"},
+      "verified_claims": {
+        "dev_f3": {"operation": "assertion", "kind": "match_count", "subject": "matched_campaigns", "metric": "reported_roas", "value": 0}
+      }
+    },
+    "output": {"insights": []},
+    "counterexample": {"text": "Mọi chiến dịch đều đạt ROAS từ 1 trở lên.", "why": "Tập lọc rỗng không chứng minh ROAS xác định cho mọi chiến dịch."}
+  },
+  {
+    "input": {
+      "question": "ROAS của du thay đổi thế nào từ tháng 5 đến tháng 7?",
+      "scope": {"intent": "trend_analysis", "periods": ["2026-05", "2026-06", "2026-07"]},
+      "verified_claims": {
+        "dev_t3": {"operation": "endpoint_change", "subject": "du", "metric": "reported_roas", "periods": ["2026-05", "2026-07"], "value_ratio": "-0.7"},
+        "dev_t4": {"operation": "assertion", "subject": "du", "metric": "reported_roas", "period": "2026-06", "state": "missing"}
+      }
+    },
+    "output": {"insights": [{"text": "ROAS của du tháng 7 thấp hơn tháng 5 là 0,7 điểm. Tháng 6 thiếu quan sát nên chưa biết mức giảm xảy ra ở đoạn nào.", "claim_refs": ["dev_t3", "dev_t4"], "next_analysis": "Kiểm tra dữ liệu chi phí và doanh thu Marketing của du trong tháng 6."}]},
+    "counterexample": {"text": "ROAS của du giảm liên tục qua cả hai bước tháng.", "why": "Chênh lệch hai đầu kỳ không mô tả bước đi qua kỳ thiếu."}
+  },
+  {
+    "input": {
+      "question": "ROAS Sales bằng 0 của gac tháng 7 có phải do thiếu Sales không?",
+      "scope": {"intent": "UC03", "periods": ["2026-07"]},
+      "verified_claims": {
+        "dev_u3": {"operation": "roas_gap", "subject": "gac", "reported_roas": "3.2", "reconciled_roas": "0", "gap": "3.2", "state": "observed"},
+        "dev_u4": {"operation": "threshold", "subject": "gac", "operator": "lt", "low_ratio": "0.7", "passed": true}
+      }
+    },
+    "output": {"insights": [{"text": "ROAS đối soát bằng 0 của gac là số quan sát, nằm dưới ngưỡng đối soát của báo cáo. Trường hợp này cần kiểm tra giá trị Sales đã ghi nhận.", "claim_refs": ["dev_u3", "dev_u4"], "next_analysis": "Kiểm tra các dòng Sales đã ghép với gac và khoản giảm trừ trong tháng 7."}]},
+    "counterexample": {"text": "Gac thiếu Sales và chắc chắn bị mất doanh thu.", "why": "Số 0 quan sát khác thiếu dữ liệu. Chênh lệch không chứng minh thất thoát."}
+  }
+]

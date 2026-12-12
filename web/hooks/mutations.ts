@@ -1,0 +1,97 @@
+"use client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ClarificationAnswer, DraftReport, PlanDecision, ReportDecision, TicketCreate, TicketView } from "@/lib/contract";
+import { api } from "@/lib/api";
+import { toast } from "@/lib/toast";
+import { reachedAnalyst } from "@/lib/ticket-selectors";
+import { useDemoUser } from "./useDemoUser";
+import { keys } from "./tickets";
+
+/** Sau mỗi mutation: ghi TicketView server trả về vào cache + làm mới danh sách. */
+function useApply() {
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
+  return (view: TicketView, dropPlan = false) => {
+    qc.setQueryData(keys.ticket(user?.id, view.ticket.ticket_id), view);
+    if (dropPlan) qc.removeQueries({ queryKey: keys.plan(user?.id, view.ticket.ticket_id) });
+    qc.invalidateQueries({ queryKey: keys.tickets(user?.id) });
+  };
+}
+
+export function useCreateTicket() {
+  const apply = useApply();
+  return useMutation({
+    mutationFn: (b: TicketCreate) => api.createTicket(b),
+    onSuccess: (v) => {
+      apply(v);
+      // Cần làm rõ / không hỗ trợ → màn gửi hiện ngay tại chỗ.
+      if (reachedAnalyst(v)) toast("Đã gửi ticket", "success");
+    },
+  });
+}
+
+export function useClarify(id: string) {
+  const apply = useApply();
+  return useMutation({
+    mutationFn: (b: ClarificationAnswer) => api.clarify(id, b),
+    onSuccess: (v) => apply(v),
+  });
+}
+
+export function usePlanDecision(id: string) {
+  const apply = useApply();
+  return useMutation({
+    mutationFn: (b: PlanDecision) => api.planDecision(id, b),
+    onSuccess: (v) => apply(v, true),
+  });
+}
+
+export function useReportDecision(id: string) {
+  const apply = useApply();
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
+  return useMutation({
+    mutationFn: (b: ReportDecision) => api.reportDecision(id, b),
+    onSuccess: (v, b) => {
+      // Toast revise đặt ở đây (không ở component): sau revise màn A2 remount (draft revision đổi)
+      // hoặc chuyển sang A1, callback của mutate() trong component có thể không chạy nữa.
+      const prev = qc.getQueryData<TicketView>(keys.ticket(user?.id, id))?.draft_report;
+      apply(v, true);
+      if (b.action === "approve") toast("Đã gửi Manager", "success");
+      if (b.action === "revise") {
+        // Duyệt nhận định giữ ticket ở Gate 2, kể cả khi tạo lại nhận định.
+        if (b.insight_review && v.ticket.status === "awaiting_report_review") {
+          toast(b.insight_review.action === "verify" ? "Đã xác minh nhận định" : "Đã cập nhật nhận định kinh doanh", "success");
+        } else {
+          toast(...reportReviseToast(v, prev ?? null));
+        }
+      }
+    },
+  });
+}
+
+/** Gate 2 revise thành công: trình bày lại (vẫn A2) hay feedback đòi đổi dữ liệu (về A1). */
+function reportReviseToast(v: TicketView, prev: DraftReport | null): [string, "success" | "info"] {
+  if (v.ticket.status === "awaiting_plan_approval") {
+    const rev = v.plan?.revision;
+    return [`Góp ý cần đổi dữ liệu — đã tạo kế hoạch${rev ? ` revision ${rev}` : " mới"}, ticket quay lại Gate 1`, "info"];
+  }
+  const d = v.draft_report;
+  if (!d) return ["Đã gửi góp ý", "success"];
+  const n = d.revision ?? (prev?.revision ?? 1) + 1;
+  return prev && d.summary_text === prev.summary_text
+    ? [`Đã tạo bản nháp ${n} (nội dung không đổi so với bản trước)`, "info"]
+    : [`Đã trình bày lại — bản nháp ${n}`, "success"];
+}
+
+/** Làm mới ticket + plan (nút "Tải lại" sau 409). */
+export function useReloadTicket(id: string) {
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.ticket(user?.id, id) }),
+      qc.invalidateQueries({ queryKey: keys.plan(user?.id, id) }),
+      qc.invalidateQueries({ queryKey: keys.tickets(user?.id) }),
+    ]);
+}

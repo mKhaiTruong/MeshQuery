@@ -1,0 +1,569 @@
+{
+  "loai": "Evidence tổng hợp theo file nguồn, không phải raw API response.",
+  "du_lieu_theo_file_nguon": {
+    "TC05_gate1_reject/after_reject.json": {
+      "ticket": {
+        "ticket_id": "f61025a4-5fe2-494f-9d9a-06f706f50381",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "rejected",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": "từ chối",
+        "created_at": "2026-11-22T16:24:58.630612Z",
+        "updated_at": "2026-11-22T16:26:19.826211Z"
+      },
+      "plan": {
+        "status": "rejected",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reported_roas",
+          "reconciled_roas"
+        ],
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-10-01",
+          "period_end": "2026-11-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "attribution": "linear",
+          "low_ratio": 0.7,
+          "currency": "VND"
+        },
+        "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          }
+        ]
+      },
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    },
+    "TC05_gate1_reject/after_reject_plan.json": {
+      "status": "rejected",
+      "revision": 1,
+      "domains": [
+        "marketing",
+        "sales"
+      ],
+      "metrics": [
+        "ad_spend",
+        "attributed_revenue",
+        "reconciled_revenue",
+        "reported_roas",
+        "reconciled_roas"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "join",
+          "args": {
+            "on": [
+              "period",
+              "campaign_id"
+            ],
+            "how": "left"
+          }
+        },
+        {
+          "op": "ratio",
+          "args": {
+            "name": "reported_roas",
+            "num": "attributed_revenue",
+            "den": "ad_spend"
+          }
+        },
+        {
+          "op": "ratio",
+          "args": {
+            "name": "reconciled_roas",
+            "num": "reconciled_revenue",
+            "den": "ad_spend"
+          }
+        },
+        {
+          "op": "flag_roas_gap",
+          "args": {}
+        }
+      ],
+      "params": {
+        "grain": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-11-01",
+        "compare_start": null,
+        "compare_end": null,
+        "channels": null,
+        "attribution": "linear",
+        "low_ratio": 0.7,
+        "currency": "VND"
+      },
+      "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+      "queries": [
+        {
+          "query_id": "q_mkt_1",
+          "domain": "marketing",
+          "period": "2026-10",
+          "source": "postgres",
+          "template_id": "mkt_spend_by_campaign",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 0
+          }
+        },
+        {
+          "query_id": "q_sales_1",
+          "domain": "sales",
+          "period": "2026-10",
+          "source": "postgres",
+          "template_id": "sales_net_sales_by_campaign_linear",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 0
+          }
+        }
+      ]
+    },
+    "TC05_gate1_reject/after_reject_plan_proxy_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381/plan",
+      "headers": {
+        "Cookie": "demo_user=ana_all"
+      }
+    },
+    "TC05_gate1_reject/after_reject_plan_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381/plan",
+      "headers": {
+        "X-Role": "analyst",
+        "X-User": "ana_all"
+      }
+    },
+    "TC05_gate1_reject/after_reject_proxy_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381",
+      "headers": {
+        "Cookie": "demo_user=ana_all"
+      }
+    },
+    "TC05_gate1_reject/after_reject_request.json": {
+      "method": "GET",
+      "url": "http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381",
+      "headers": {
+        "X-Role": "analyst",
+        "X-User": "ana_all"
+      }
+    },
+    "TC05_gate1_reject/backend_health.json": {
+      "status": "ok",
+      "env": "development"
+    },
+    "TC05_gate1_reject/before_reject.json": {
+      "ticket": {
+        "ticket_id": "f61025a4-5fe2-494f-9d9a-06f706f50381",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_plan_approval",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:24:58.630612Z",
+        "updated_at": "2026-11-22T16:24:58.630612Z"
+      },
+      "plan": {
+        "status": "awaiting_approval",
+        "revision": 1,
+        "domains": [
+          "marketing",
+          "sales"
+        ],
+        "metrics": [
+          "ad_spend",
+          "attributed_revenue",
+          "reconciled_revenue",
+          "reported_roas",
+          "reconciled_roas"
+        ],
+        "operations": [
+          {
+            "op": "aggregate",
+            "args": {
+              "by": [
+                "period",
+                "campaign_id"
+              ]
+            }
+          },
+          {
+            "op": "join",
+            "args": {
+              "on": [
+                "period",
+                "campaign_id"
+              ],
+              "how": "left"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reported_roas",
+              "num": "attributed_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "ratio",
+            "args": {
+              "name": "reconciled_roas",
+              "num": "reconciled_revenue",
+              "den": "ad_spend"
+            }
+          },
+          {
+            "op": "flag_roas_gap",
+            "args": {}
+          }
+        ],
+        "params": {
+          "grain": "month",
+          "period_start": "2026-10-01",
+          "period_end": "2026-11-01",
+          "compare_start": null,
+          "compare_end": null,
+          "channels": null,
+          "attribution": "linear",
+          "low_ratio": 0.7,
+          "currency": "VND"
+        },
+        "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+        "queries": [
+          {
+            "query_id": "q_mkt_1",
+            "domain": "marketing",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "mkt_spend_by_campaign",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          },
+          {
+            "query_id": "q_sales_1",
+            "domain": "sales",
+            "period": "2026-10",
+            "source": "postgres",
+            "template_id": "sales_net_sales_by_campaign_linear",
+            "template_version": 1,
+            "kind": "template",
+            "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+            "diff_from_template": null,
+            "variant_reason": null,
+            "est_cost": {
+              "rows_scanned": 0
+            }
+          }
+        ]
+      },
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    },
+    "TC05_gate1_reject/checks.json": {
+      "ticket_id": "f61025a4-5fe2-494f-9d9a-06f706f50381",
+      "before_status": "awaiting_plan_approval",
+      "after_status": "rejected",
+      "plan_status": "rejected",
+      "revision": 1,
+      "checks": {
+        "ticket_rejected": true,
+        "plan_rejected_and_revision_preserved": true,
+        "plan_unchanged_except_status": true,
+        "no_result_or_reports": true,
+        "direct_proxy_equal": true,
+        "source_read_counters_unchanged": true
+      }
+    },
+    "TC05_gate1_reject/db_counters_after.json": {
+      "marketing": [
+        {
+          "relname": "ad_spend",
+          "seq_scan": 3,
+          "seq_tup_read": 15,
+          "idx_scan": 32,
+          "idx_tup_fetch": 128
+        },
+        {
+          "relname": "campaigns",
+          "seq_scan": 35,
+          "seq_tup_read": 210,
+          "idx_scan": 0,
+          "idx_tup_fetch": 0
+        }
+      ],
+      "sales": [
+        {
+          "relname": "order_attribution",
+          "seq_scan": 13,
+          "seq_tup_read": 117,
+          "idx_scan": 198,
+          "idx_tup_fetch": 264
+        },
+        {
+          "relname": "orders",
+          "seq_scan": 34,
+          "seq_tup_read": 238,
+          "idx_scan": 33,
+          "idx_tup_fetch": 198
+        },
+        {
+          "relname": "refunds",
+          "seq_scan": 34,
+          "seq_tup_read": 136,
+          "idx_scan": 16,
+          "idx_tup_fetch": 8
+        }
+      ]
+    },
+    "TC05_gate1_reject/execution.log": "2026-11-22T23:24:55.588893+07:00 GET http://127.0.0.1:8000/health HTTP 200 planner_mode=None\r\n2026-11-22T23:24:55.658807+07:00 GET http://127.0.0.1:3000/api/health HTTP 200 planner_mode=None\r\n2026-11-22T23:24:55.830447+07:00 marketing PostgreSQL reachable; reader transaction read-only\r\n2026-11-22T23:24:55.894531+07:00 sales PostgreSQL reachable; reader transaction read-only\r\n2026-11-22T23:24:58.632150+07:00 POST http://127.0.0.1:8000/api/v1/tickets HTTP 200 planner_mode=None\r\n2026-11-22T23:24:58.666555+07:00 GET http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381 HTTP 200 planner_mode=None\r\n2026-11-22T23:24:58.671843+07:00 GET http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381/plan HTTP 200 planner_mode=None\r\n2026-11-22T23:24:58.735482+07:00 Pre-Reject counters saved; ticket=f61025a4-5fe2-494f-9d9a-06f706f50381 revision=1; no decision sent\r\n2026-11-22T23:27:27.810192+07:00 GET http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381 HTTP 200\r\n2026-11-22T23:27:27.833717+07:00 GET http://127.0.0.1:8000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381/plan HTTP 200\r\n2026-11-22T23:27:27.869119+07:00 GET http://127.0.0.1:3000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381 HTTP 200\r\n2026-11-22T23:27:27.894008+07:00 GET http://127.0.0.1:3000/api/v1/tickets/f61025a4-5fe2-494f-9d9a-06f706f50381/plan HTTP 200\r\n2026-11-22T23:27:28.101273+07:00 Post-Reject checks: {'ticket_rejected': True, 'plan_rejected_and_revision_preserved': True, 'plan_unchanged_except_status': True, 'no_result_or_reports': True, 'direct_proxy_equal': True, 'source_read_counters_unchanged': True}\r\n2026-11-22T23:27:54.5367827+07:00 Analyst UI verified: ana_all session, same ticket, rejected; screenshot saved. PASS.\r\n",
+    "TC05_gate1_reject/query_plan.json": {
+      "status": "awaiting_approval",
+      "revision": 1,
+      "domains": [
+        "marketing",
+        "sales"
+      ],
+      "metrics": [
+        "ad_spend",
+        "attributed_revenue",
+        "reconciled_revenue",
+        "reported_roas",
+        "reconciled_roas"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "join",
+          "args": {
+            "on": [
+              "period",
+              "campaign_id"
+            ],
+            "how": "left"
+          }
+        },
+        {
+          "op": "ratio",
+          "args": {
+            "name": "reported_roas",
+            "num": "attributed_revenue",
+            "den": "ad_spend"
+          }
+        },
+        {
+          "op": "ratio",
+          "args": {
+            "name": "reconciled_roas",
+            "num": "reconciled_revenue",
+            "den": "ad_spend"
+          }
+        },
+        {
+          "op": "flag_roas_gap",
+          "args": {}
+        }
+      ],
+      "params": {
+        "grain": "month",
+        "period_start": "2026-10-01",
+        "period_end": "2026-11-01",
+        "compare_start": null,
+        "compare_end": null,
+        "channels": null,
+        "attribution": "linear",
+        "low_ratio": 0.7,
+        "currency": "VND"
+      },
+      "summary": "Đối soát ROAS theo chiến dịch, kỳ 2026-10.",
+      "queries": [
+        {
+          "query_id": "q_mkt_1",
+          "domain": "marketing",
+          "period": "2026-10",
+          "source": "postgres",
+          "template_id": "mkt_spend_by_campaign",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(s.spend_date, 'IYYY-\"W\"IW')\n        ELSE to_char(s.spend_date, 'YYYY-MM') END AS period,\n    s.campaign_id,\n    c.campaign_name,\n    c.channel,\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nFROM ad_spend AS s\nJOIN campaigns AS c ON c.campaign_id = s.campaign_id\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))\nGROUP BY 1, 2, 3, 4\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 0
+          }
+        },
+        {
+          "query_id": "q_sales_1",
+          "domain": "sales",
+          "period": "2026-10",
+          "source": "postgres",
+          "template_id": "sales_net_sales_by_campaign_linear",
+          "template_version": 1,
+          "kind": "template",
+          "sql": "SELECT\n    CASE WHEN :grain = 'week'\n        THEN to_char(o.order_date, 'IYYY-\"W\"IW')\n        ELSE to_char(o.order_date, 'YYYY-MM') END AS period,\n    a.campaign_id,\n    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue\nFROM orders AS o\nJOIN order_attribution AS a ON a.order_id = o.order_id\nLEFT JOIN (\n    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d\n    FROM refunds AS rf\n    JOIN orders AS original_order ON original_order.order_id = rf.order_id\n    WHERE rf.refunded_at >= original_order.order_date\n      AND rf.refunded_at < original_order.order_date + INTERVAL '30 days'\n      AND rf.refunded_at <= :as_of_date\n    GROUP BY rf.order_id\n) AS r ON r.order_id = o.order_id\nWHERE o.order_status = 'completed'\n  AND o.order_date >= :period_start AND o.order_date < :period_end\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "diff_from_template": null,
+          "variant_reason": null,
+          "est_cost": {
+            "rows_scanned": 0
+          }
+        }
+      ]
+    },
+    "TC05_gate1_reject/request.json": {
+      "method": "POST",
+      "url": "http://127.0.0.1:8000/api/v1/tickets",
+      "headers": {
+        "X-Role": "manager",
+        "X-User": "mgr_01",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?"
+      }
+    },
+    "TC05_gate1_reject/response.json": {
+      "ticket": {
+        "ticket_id": "f61025a4-5fe2-494f-9d9a-06f706f50381",
+        "created_by": "mgr_01",
+        "question": "Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?",
+        "status": "awaiting_plan_approval",
+        "priority": "normal",
+        "grain": "month",
+        "period_hint": null,
+        "assigned_analyst": null,
+        "feedback": null,
+        "created_at": "2026-11-22T16:24:58.630612Z",
+        "updated_at": "2026-11-22T16:24:58.630612Z"
+      },
+      "plan": null,
+      "draft_report": null,
+      "published_report": null,
+      "error": null
+    }
+  },
+  "file_nguon_trung_noi_dung": {
+    "TC05_gate1_reject/after_reject_plan_proxy.json": "TC05_gate1_reject/after_reject_plan.json",
+    "TC05_gate1_reject/after_reject_proxy.json": "TC05_gate1_reject/after_reject.json",
+    "TC05_gate1_reject/db_counters_before.json": "TC05_gate1_reject/db_counters_after.json",
+    "TC05_gate1_reject/frontend_health.json": "TC05_gate1_reject/backend_health.json"
+  }
+}

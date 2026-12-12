@@ -1,0 +1,91 @@
+schema_version: 1
+bundle_version: 1
+documents:
+  - document_id: metric.ad_spend
+    title: "Chi phí quảng cáo"
+    content: >-
+      Chi quảng cáo Marketing được tổng hợp theo spend_date, kỳ và chiến dịch. Đơn vị VND.
+    category: "metric"
+    domains: ["marketing"]
+    related_intents: ["compare_period"]
+    related_metrics: ["ad_spend"]
+    aliases: [{"text":"chi phí quảng cáo","ambiguous":false},{"text":"ad spend","ambiguous":false}]
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"ad_spend: SUM(spend)"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.spend)"}
+
+  - document_id: metric.attributed_revenue
+    title: "Doanh thu do nền tảng quy gán"
+    content: >-
+      Doanh thu quảng cáo do nền tảng báo cáo, tổng hợp theo spend_date, kỳ và chiến dịch. Đơn vị VND.
+    category: "metric"
+    domains: ["marketing"]
+    related_intents: ["compare_period"]
+    related_metrics: ["attributed_revenue"]
+    aliases: [{"text":"doanh thu quy gán quảng cáo","ambiguous":false},{"text":"attributed revenue","ambiguous":false}]
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/data_products.yaml","locator":"attributed_revenue: SUM"}
+      - {"path":"golden/sql/mkt_spend_by_campaign.sql","locator":"SUM(s.attributed_revenue)"}
+
+  - document_id: metric.reconciled_revenue
+    title: "Doanh thu đối soát"
+    content: >-
+      Tổng Net Sales nhân trọng số phân bổ theo chiến dịch, tính theo order_date của đơn hoàn tất, đơn vị VND. Net Sales là gross_amount trừ discount_amount và hoàn tiền đủ điều kiện. Cửa sổ hoàn tiền gồm ngày đặt đơn, loại mốc order_date cộng 30 ngày và chỉ lấy khoản hoàn không muộn hơn as_of_date.
+    category: "metric"
+    domains: ["sales"]
+    related_intents: ["compare_period"]
+    related_metrics: ["reconciled_revenue"]
+    aliases: [{"text":"doanh thu đối soát","ambiguous":false},{"text":"reconciled revenue","ambiguous":false}]
+    owner: "sales_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"catalog/sales_contract.md","locator":"refund_30d"}
+      - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"INTERVAL '30 days'"}
+      - {"path":"golden/sql/sales_net_sales_by_campaign_linear.sql","locator":"rf.refunded_at <= :as_of_date"}
+
+  - document_id: metric.reported_roas
+    title: "ROAS báo cáo"
+    content: >-
+      Doanh thu quy gán quảng cáo chia cho chi phí quảng cáo, cùng lấy từ Marketing. Nếu chi phí bằng 0, tỷ lệ là null.
+    category: "metric"
+    domains: ["marketing"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: ["reported_roas"]
+    aliases: [{"text":"ROAS báo cáo","ambiguous":false},{"text":"Reported ROAS","ambiguous":false},{"text":"ROAS nền tảng","ambiguous":false}]
+    owner: "marketing_owner_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"src/agents/query_registry.py","locator":"\"reported_roas\": MetricDefinition"}
+      - {"path":"src/services/reconciliation.py","locator":"reported_roas=float"}
+      - {"path":"catalog/marketing_contract.md","locator":"A zero denominator yields null"}
+
+  - document_id: metric.reconciled_roas
+    title: "ROAS đối soát"
+    content: >-
+      Doanh thu đối soát Sales chia cho chi phí quảng cáo Marketing ở cùng kỳ và chiến dịch. Dòng Marketing thiếu Sales nhận doanh thu đối soát 0. Dòng Sales thiếu Marketing không vào ROAS. Nếu chi phí bằng 0, tỷ lệ là null.
+    category: "metric"
+    domains: ["marketing","sales"]
+    related_intents: ["UC03","compare_period"]
+    related_metrics: ["reconciled_roas"]
+    aliases: [{"text":"ROAS đối soát","ambiguous":false},{"text":"Reconciled ROAS","ambiguous":false}]
+    owner: "marketing_and_sales_business_owners_pending_assignment"
+    version: 1
+    approval_status: "approved"
+    access_scope: "manager_analyst"
+    source_refs:
+      - {"path":"src/agents/query_registry.py","locator":"\"reconciled_roas\": MetricDefinition"}
+      - {"path":"src/services/reconciliation.py","locator":"reconciled_roas=float"}
+      - {"path":"docs/api_contract.md","locator":"Left join từ Marketing"}
+

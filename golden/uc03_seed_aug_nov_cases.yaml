@@ -1,0 +1,102 @@
+# Independent expected aggregates for issue #76's synthetic extension.
+# Amounts are VND. Original October cases remain in uc03_cases.yaml.
+version: 1
+catalog: catalog/data_products.yaml
+manifest: catalog/template_manifest.yaml
+cases:
+  - id: UC03_AUG_2026
+    params: {grain: month, period_start: '2026-08-01', period_end: '2026-09-01', channels: null, exclude_channels: null, as_of_date: '2026-12-05'}
+    queries: &queries
+      marketing: golden/sql/mkt_spend_by_campaign.sql
+      sales: golden/sql/sales_net_sales_by_campaign_linear.sql
+    expected_by_domain:
+      marketing:
+        - {period: '2026-08', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 50000000, attributed_revenue: 250000000}
+        - {period: '2026-08', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 200000000, attributed_revenue: 1000000000}
+        - {period: '2026-08', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 300000000, attributed_revenue: 900000000}
+      sales:
+        - &aug_organic {period: '2026-08', campaign_id: email_organic, reconciled_revenue: 100000000}
+        - {period: '2026-08', campaign_id: fb_ret, reconciled_revenue: 700000000}
+        - {period: '2026-08', campaign_id: gg_brand, reconciled_revenue: 800000000}
+    expected_joined:
+      - {period: '2026-08', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 50000000, attributed_revenue: 250000000, reconciled_revenue: 0}
+      - {period: '2026-08', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 200000000, attributed_revenue: 1000000000, reconciled_revenue: 700000000}
+      - {period: '2026-08', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 300000000, attributed_revenue: 900000000, reconciled_revenue: 800000000}
+    expected_unmatched_sales: [*aug_organic]
+
+  - id: UC03_SEP_2026
+    params: {grain: month, period_start: '2026-09-01', period_end: '2026-10-01', channels: null, exclude_channels: null, as_of_date: '2026-12-05'}
+    queries: *queries
+    expected_by_domain:
+      marketing:
+        - {period: '2026-09', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 75000000, attributed_revenue: 375000000}
+        - {period: '2026-09', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 250000000, attributed_revenue: 1250000000}
+        - {period: '2026-09', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 350000000, attributed_revenue: 1050000000}
+        - {period: '2026-09', campaign_id: sept_only, campaign_name: September Campaign, channel: google, ad_spend: 50000000, attributed_revenue: 200000000}
+        - {period: '2026-09', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 150000000, attributed_revenue: 900000000}
+      sales:
+        - &sep_organic {period: '2026-09', campaign_id: email_organic, reconciled_revenue: 120000000}
+        - {period: '2026-09', campaign_id: fb_ret, reconciled_revenue: 1050000000}
+        - {period: '2026-09', campaign_id: gg_brand, reconciled_revenue: 1050000000}
+        - {period: '2026-09', campaign_id: tt_awareness, reconciled_revenue: 450000000}
+    expected_joined:
+      - {period: '2026-09', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 75000000, attributed_revenue: 375000000, reconciled_revenue: 0}
+      - {period: '2026-09', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 250000000, attributed_revenue: 1250000000, reconciled_revenue: 1050000000}
+      - {period: '2026-09', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 350000000, attributed_revenue: 1050000000, reconciled_revenue: 1050000000}
+      - {period: '2026-09', campaign_id: sept_only, campaign_name: September Campaign, channel: google, ad_spend: 50000000, attributed_revenue: 200000000, reconciled_revenue: 0}
+      - {period: '2026-09', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 150000000, attributed_revenue: 900000000, reconciled_revenue: 450000000}
+    expected_unmatched_sales: [*sep_organic]
+
+  - id: UC03_NOV_2026
+    params: &nov_params {grain: month, period_start: '2026-11-01', period_end: '2026-12-01', channels: null, exclude_channels: null, as_of_date: '2026-12-05'}
+    queries: *queries
+    expected_by_domain:
+      marketing: &nov_marketing
+        - {period: '2026-11', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 0, attributed_revenue: 100000000}
+        - {period: '2026-11', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 350000000, attributed_revenue: 2100000000}
+        - &nov_gg_marketing {period: '2026-11', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 450000000, attributed_revenue: 1575000000}
+        - &nov_tt_marketing {period: '2026-11', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 250000000, attributed_revenue: 1750000000}
+      sales: &nov_sales
+        - &nov_organic {period: '2026-11', campaign_id: email_organic, reconciled_revenue: 180000000}
+        - &nov_fb_sales {period: '2026-11', campaign_id: fb_ret, reconciled_revenue: 1150000000}
+        - &nov_gg_sales {period: '2026-11', campaign_id: gg_brand, reconciled_revenue: 1200000000}
+        - {period: '2026-11', campaign_id: tt_awareness, reconciled_revenue: 750000000}
+    expected_joined:
+      - &nov_prospect_joined {period: '2026-11', campaign_id: fb_prospect, campaign_name: FB Prospecting, channel: facebook, ad_spend: 0, attributed_revenue: 100000000, reconciled_revenue: 0}
+      - &nov_fb_joined {period: '2026-11', campaign_id: fb_ret, campaign_name: FB Q4 Retarget, channel: facebook, ad_spend: 350000000, attributed_revenue: 2100000000, reconciled_revenue: 1150000000}
+      - &nov_gg_joined {period: '2026-11', campaign_id: gg_brand, campaign_name: Google Search Brand, channel: google, ad_spend: 450000000, attributed_revenue: 1575000000, reconciled_revenue: 1200000000}
+      - &nov_tt_joined {period: '2026-11', campaign_id: tt_awareness, campaign_name: TikTok Awareness, channel: tiktok, ad_spend: 250000000, attributed_revenue: 1750000000, reconciled_revenue: 750000000}
+    expected_unmatched_sales: [*nov_organic]
+
+  - id: UC03_NOV_2026_AS_OF_DEC_07
+    params: {<<: *nov_params, as_of_date: '2026-12-07'}
+    queries: *queries
+    expected_by_domain:
+      marketing: *nov_marketing
+      sales:
+        - *nov_organic
+        - *nov_fb_sales
+        - *nov_gg_sales
+        - {period: '2026-11', campaign_id: tt_awareness, reconciled_revenue: 725000000}
+    expected_joined:
+      - *nov_prospect_joined
+      - *nov_fb_joined
+      - *nov_gg_joined
+      - {<<: *nov_tt_joined, reconciled_revenue: 725000000}
+    expected_unmatched_sales: [*nov_organic]
+
+  - id: UC03_NOV_2026_EXCLUDE_FACEBOOK
+    params: {<<: *nov_params, exclude_channels: [facebook]}
+    queries: *queries
+    expected_by_domain:
+      marketing: [*nov_gg_marketing, *nov_tt_marketing]
+      sales: *nov_sales
+    expected_joined: [*nov_gg_joined, *nov_tt_joined]
+    expected_unmatched_sales: [*nov_organic, *nov_fb_sales]
+
+  - id: UC03_JUL_2026_EMPTY
+    params: {grain: month, period_start: '2026-07-01', period_end: '2026-08-01', channels: null, exclude_channels: null, as_of_date: '2026-12-05'}
+    queries: *queries
+    expected_by_domain: {marketing: [], sales: []}
+    expected_joined: []
+    expected_unmatched_sales: []

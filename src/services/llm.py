@@ -13,13 +13,32 @@ router 2 tầng). `get_llm(task_type)` là điểm duy nhất quyết định mo
 Đổi model = đổi 1 dòng .env, không sửa code.
 """
 
-from typing import Literal
+import json
+import threading
+from collections.abc import Callable
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal, Protocol
 
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_openai import ChatOpenAI
 
 from src.config import get_settings
 
 TaskType = Literal["classify", "generate", "judge"]
+
+# Nhãn gắn trước QueryPlan.summary khi PLANNER_LLM=stub → Analyst thấy ngay ở Gate 1.
+STUB_PLANNER_LABEL = "[MOCK PLANNER — không gọi LLM] "
+
+# Output cố định của stub: luôn là UC03 (Reported vs Reconciled ROAS, 2 domain).
+# Không có `filters`: Planner thật (_validate_analysis) tự giải kỳ từ câu hỏi / period_hint,
+# thiếu kỳ thì vẫn ra needs_clarification như bình thường.
+_STUB_PLANNER_ANALYSIS = {
+    "status": "ready",
+    "intent": "UC03",
+    "domains": ["marketing", "sales"],
+    "metrics": ["reported_roas", "reconciled_roas"],
+}
 
 _TASK_TO_SETTING = {
     "classify": "model_classify",
@@ -28,11 +47,12 @@ _TASK_TO_SETTING = {
 }
 
 
-def get_llm(task_type: TaskType = "generate") -> ChatOpenAI:
+def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None) -> ChatOpenAI:
     """Trả về LLM phù hợp với loại task (cascade router).
 
     Args:
         task_type: "classify" | "generate" | "judge".
+        max_retries: số lần retry của SDK; None dùng mặc định của SDK.
 
     Raises:
         ValueError: nếu cấu hình để judge trùng model generate — đánh mất
@@ -55,4 +75,123 @@ def get_llm(task_type: TaskType = "generate") -> ChatOpenAI:
         model=model_name,
         api_key=settings.openai_api_key,
         temperature=temperature,
+        max_retries=max_retries,
+        max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
     )
+
+
+# Ngày tính quota theo giờ Việt Nam (UTC+7 cố định, không cần tzdata trên Windows).
+_VN_TZ = timezone(timedelta(hours=7))
+
+RATE_LIMITED_MESSAGE = "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai."
+
+
+def _vn_today() -> date:
+    return datetime.now(_VN_TZ).date()
+
+
+class LLMBudgetExceededError(RuntimeError):
+    """Báo đã hết lượt gọi LLM trong ngày; route map sang HTTP 429 `rate_limited`."""
+
+
+class LLMUsageStore(Protocol):
+    """Nơi lưu bền số lượt LLM theo ngày (vd Postgres) để nhiều instance / restart dùng chung 1 bộ đếm."""
+
+    def consume(self, day: date, cap: int) -> int:
+        """Trừ 1 lượt của `day` nếu chưa đủ `cap`, trả số lượt đã dùng sau khi trừ.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt của `day`; không trừ thêm.
+        """
+        ...
+
+    def used(self, day: date) -> int:
+        """Trả số lượt đã dùng của `day` (0 nếu chưa có)."""
+        ...
+
+
+class LLMDailyBudget:
+    """Đếm số lần gọi LLM thật trong ngày cho toàn app và chặn khi vượt trần (LLM10).
+
+    Không có `store`: đếm in-memory, chỉ đúng khi chạy 1 instance, restart là về 0.
+    Có `store` (vd `PostgresLLMUsageStore`): đếm bền theo ngày, mọi instance dùng chung.
+    Trần dùng chung mọi user (auth đang mock) → 1 người spam có thể làm hết lượt của người khác.
+
+    Args:
+        cap: Trần số lần gọi / ngày; None thì đọc `LLM_DAILY_CAP` từ settings mỗi lần kiểm.
+        today: Hàm trả ngày hiện tại, inject để test chuyển ngày.
+        store: Store bền cho bộ đếm; None thì đếm in-memory như cũ.
+    """
+
+    def __init__(
+        self, cap: int | None = None, *, today: Callable[[], date] = _vn_today, store: LLMUsageStore | None = None
+    ) -> None:
+        self._cap = cap
+        self._today = today
+        self._store = store
+        self._lock = threading.Lock()
+        self._day = today()
+        self._used = 0
+
+    def attach_store(self, store: LLMUsageStore | None) -> None:
+        """Gắn (hoặc gỡ khi `None`) store bền, dùng lúc khởi động app cho singleton `llm_budget`."""
+        with self._lock:
+            self._store = store
+
+    @property
+    def cap(self) -> int:
+        """Trần hiện hành."""
+        return self._cap if self._cap is not None else get_settings().llm_daily_cap
+
+    @property
+    def used(self) -> int:
+        """Số lần đã gọi trong ngày hiện tại."""
+        store = self._store
+        if store is not None:
+            return store.used(self._today())
+        with self._lock:
+            self._roll_day()
+            return self._used
+
+    def _roll_day(self) -> None:
+        today = self._today()
+        if today != self._day:
+            self._day, self._used = today, 0
+
+    def consume(self) -> None:
+        """Trừ 1 lượt trước khi gọi LLM.
+
+        Raises:
+            LLMBudgetExceededError: Đã dùng đủ `cap` lượt trong ngày; không trừ thêm.
+        """
+        store = self._store
+        if store is not None:
+            store.consume(self._today(), self.cap)
+            return
+        with self._lock:
+            self._roll_day()
+            if self._used >= self.cap:
+                raise LLMBudgetExceededError(f"llm_daily_cap_reached:{self.cap}")
+            self._used += 1
+
+    def reset(self) -> None:
+        """Đưa bộ đếm in-memory về 0 (dùng cho test); không xóa số trong store bền."""
+        with self._lock:
+            self._day, self._used = self._today(), 0
+
+
+# Singleton dùng chung cho Planner / revise / regenerate.
+llm_budget = LLMDailyBudget()
+
+
+def stub_planner_llm() -> Runnable:
+    """Trả LLM MOCK cho Planner (PLANNER_LLM=stub): không gọi mạng, luôn phân loại câu hỏi là UC03.
+
+    Chỉ thay bước LLM classify; build plan, SQL mẫu, Executor, DB vẫn chạy thật.
+    Dùng cho FE nối UI khi chưa có OPENAI_API_KEY, KHÔNG dùng cho demo / eval.
+
+    Returns:
+        Runnable mà `ainvoke(messages)` trả `AIMessage` chứa JSON `PlannerAnalysis` cố định.
+    """
+    content = json.dumps(_STUB_PLANNER_ANALYSIS)
+    return RunnableLambda(lambda _messages: AIMessage(content=content), name="stub_planner_llm")

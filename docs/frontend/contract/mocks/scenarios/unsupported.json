@@ -1,0 +1,9 @@
+{
+  "id": "unsupported",
+  "description": "Không câu hỏi mẫu nào đủ gần → ticket unsupported (kết thúc).",
+  "match": ["bat dong san", "ton kho", "nhan su"],
+  "planner": {
+    "outcome": "unsupported",
+    "error": { "code": "unsupported", "message": "Câu hỏi này chưa nằm trong nhóm câu hỏi hệ thống hỗ trợ (hiệu quả quảng cáo / ROAS theo campaign)." }
+  }
+}

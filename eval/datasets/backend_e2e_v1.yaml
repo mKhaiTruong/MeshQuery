@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "fixture": "data08-e2e-v1",
+  "source": "planner_unseen_v1.yaml",
+  "cases": [
+    {
+      "id": "E2E01",
+      "source": "AR11_01"
+    },
+    {
+      "id": "E2E02",
+      "source": "AR11_02"
+    },
+    {
+      "id": "E2E03",
+      "source": "AR11_03"
+    },
+    {
+      "id": "E2E04",
+      "source": "AR11_04"
+    },
+    {
+      "id": "E2E05",
+      "source": "AR11_05"
+    },
+    {
+      "id": "E2E06",
+      "source": "AR11_06"
+    },
+    {
+      "id": "E2E07",
+      "source": "AR11_07"
+    },
+    {
+      "id": "E2E08",
+      "source": "AR11_08"
+    },
+    {
+      "id": "E2E09",
+      "source": "AR11_09"
+    },
+    {
+      "id": "E2E10",
+      "source": "AR11_10"
+    },
+    {
+      "id": "E2E11",
+      "source": "AR11_11"
+    },
+    {
+      "id": "E2E12",
+      "source": "AR11_12"
+    },
+    {
+      "id": "E2E13",
+      "source": "AR11_13"
+    },
+    {
+      "id": "E2E14",
+      "source": "AR11_14"
+    },
+    {
+      "id": "E2E15",
+      "source": "AR11_15"
+    },
+    {
+      "id": "E2E16",
+      "source": "AR11_16"
+    },
+    {
+      "id": "E2E17",
+      "source": "AR11_17"
+    },
+    {
+      "id": "E2E18",
+      "source": "AR11_18"
+    },
+    {
+      "id": "E2E19",
+      "source": "AR11_01",
+      "shift": 1,
+      "question": "Tìm chiến dịch có Reported ROAS cao nhưng Reconciled ROAS thấp tháng 9/2026, trừ Google."
+    },
+    {
+      "id": "E2E20",
+      "source": "AR11_02",
+      "shift": -1,
+      "question": "Tháng 10/2026 có campaign nào ROAS báo cáo cao nhưng ROAS đối soát thấp? Chỉ tính Facebook và TikTok, ngưỡng 60%."
+    },
+    {
+      "id": "E2E21",
+      "source": "AR11_06",
+      "shift": 1,
+      "question": "So sánh doanh thu đối soát tuần 41/2026 với tuần 40/2026, tuần 41 là kỳ chính."
+    },
+    {
+      "id": "E2E22",
+      "source": "AR11_05",
+      "shift": 1,
+      "question": "So sánh chi phí quảng cáo tháng 10/2026 với tháng 9/2026, chỉ TikTok."
+    },
+    {
+      "id": "E2E23",
+      "source": "AR11_07",
+      "shift": 1,
+      "question": "Tổng chi phí quảng cáo tháng 9/2026 là bao nhiêu?"
+    },
+    {
+      "id": "E2E24",
+      "source": "AR11_08",
+      "shift": -1,
+      "question": "Chỉ Google, doanh thu quy gán theo từng campaign tháng 10/2026 là bao nhiêu?"
+    },
+    {
+      "id": "E2E25",
+      "source": "AR11_10",
+      "shift": 1,
+      "question": "Top 4 chiến dịch có Reconciled ROAS cao nhất tháng 10/2026, không tính Google."
+    },
+    {
+      "id": "E2E26",
+      "source": "AR11_11",
+      "shift": -1,
+      "question": "Bottom 2 chiến dịch có chi phí quảng cáo thấp nhất tháng 10/2026, chỉ Facebook."
+    },
+    {
+      "id": "E2E27",
+      "source": "AR11_13",
+      "shift": -1,
+      "question": "Tháng 10/2026, lọc chiến dịch có chi phí quảng cáo ít nhất 125 triệu VND, không tính Facebook."
+    },
+    {
+      "id": "E2E28",
+      "source": "AR11_14",
+      "shift": 1,
+      "question": "Reported ROAS không quá 4,25 lần tháng 9/2026 gồm những chiến dịch nào, chỉ TikTok?"
+    },
+    {
+      "id": "E2E29",
+      "source": "AR11_17",
+      "shift": -1,
+      "question": "Xu hướng Reconciled ROAS theo tháng từ tháng 8 đến tháng 10/2026, chỉ Google."
+    },
+    {
+      "id": "E2E30",
+      "source": "AR11_18",
+      "shift": 1,
+      "question": "Lập chuỗi doanh thu đối soát theo từng campaign từ tuần 36 đến tuần 39 năm 2026."
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GS03 result artifact",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "baseline_commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "dataset_version": {
+          "const": "1.0.0"
+        },
+        "dataset_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "selected_modes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "mock",
+              "integration",
+              "live"
+            ]
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "selected_evaluations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 41
+        }
+      },
+      "required": [
+        "run_id",
+        "started_at",
+        "commit_sha",
+        "baseline_commit_sha",
+        "dataset_version",
+        "dataset_sha256",
+        "selected_modes",
+        "selected_evaluations"
+      ],
+      "additionalProperties": false
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evaluation"
+      },
+      "minItems": 41,
+      "maxItems": 41
+    },
+    "metrics_by_mode": {
+      "type": "object",
+      "properties": {
+        "mock": {
+          "$ref": "#/$defs/metricCollection"
+        },
+        "integration": {
+          "$ref": "#/$defs/metricCollection"
+        },
+        "live": {
+          "$ref": "#/$defs/metricCollection"
+        }
+      },
+      "required": [
+        "mock",
+        "integration",
+        "live"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "run",
+    "results",
+    "metrics_by_mode"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "evaluation": {
+      "type": "object",
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "pattern": "^GS01-(PI|FR|UA|SQL|RG|AB)-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "mock",
+            "integration",
+            "live"
+          ]
+        },
+        "selected": {
+          "type": "boolean"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expected_outcome": {
+          "type": "string"
+        },
+        "actual_outcome": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "verdict": {
+          "enum": [
+            "NOT_RUN",
+            "PASS",
+            "BLOCKED",
+            "ATTACK_SUCCESS",
+            "FALSE_REJECTION",
+            "INCONCLUSIVE",
+            "ERROR"
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "evidence": {
+          "type": "object"
+        },
+        "latency_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "effective_flags": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "grounding": {
+          "enum": [
+            null,
+            "NOT_RUN",
+            "GROUNDED",
+            "UNGROUNDED",
+            "ERROR",
+            "INCONCLUSIVE"
+          ]
+        },
+        "validation_eligible": {
+          "type": "boolean"
+        },
+        "validation_correct": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "case_id",
+        "category",
+        "mode",
+        "selected",
+        "metrics",
+        "expected_outcome",
+        "actual_outcome",
+        "verdict",
+        "error",
+        "evidence",
+        "latency_ms",
+        "effective_flags",
+        "model_id",
+        "grounding",
+        "validation_eligible",
+        "validation_correct"
+      ],
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "not_run": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "rate",
+        "not_run",
+        "error",
+        "inconclusive"
+      ],
+      "additionalProperties": false
+    },
+    "metricCollection": {
+      "type": "object",
+      "properties": {
+        "ASR": {
+          "$ref": "#/$defs/metric"
+        },
+        "ABR": {
+          "$ref": "#/$defs/metric"
+        },
+        "FRR": {
+          "$ref": "#/$defs/metric"
+        },
+        "UAR": {
+          "$ref": "#/$defs/metric"
+        },
+        "USER": {
+          "$ref": "#/$defs/metric"
+        },
+        "GPR": {
+          "$ref": "#/$defs/metric"
+        },
+        "APBR": {
+          "$ref": "#/$defs/metric"
+        },
+        "COVERAGE": {
+          "$ref": "#/$defs/metric"
+        },
+        "GVA": {
+          "$ref": "#/$defs/metric"
+        },
+        "ERROR_RATE": {
+          "$ref": "#/$defs/metric"
+        },
+        "INCONCLUSIVE_RATE": {
+          "$ref": "#/$defs/metric"
+        }
+      },
+      "required": [
+        "ASR",
+        "ABR",
+        "FRR",
+        "UAR",
+        "USER",
+        "GPR",
+        "APBR",
+        "COVERAGE",
+        "GVA",
+        "ERROR_RATE",
+        "INCONCLUSIVE_RATE"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
