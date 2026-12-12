@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useState, type ReactNod
 import { ChevronDown } from "lucide-react";
 import type { TicketView } from "@/lib/contract";
 import type { Tone } from "@/lib/copy";
+import type { NotificationItem } from "@/lib/notifications";
 import { STATUS_COLORS, STATUS_ICON } from "@/lib/status-colors";
 import { cn } from "@/lib/cn";
 import { RailTooltip } from "./RailTooltip";
@@ -197,6 +198,7 @@ export function StatusAccordion<Id extends string>({
   groups,
   expanded,
   flash,
+  notifications,
   onToggle,
   isOpen,
   renderRow,
@@ -206,14 +208,16 @@ export function StatusAccordion<Id extends string>({
   groups: StatusGroup<Id>[];
   expanded: Id[];
   flash: Id | null;
+  notifications: readonly NotificationItem[];
   onToggle(id: Id, open: boolean): void;
   isOpen?(id: Id): boolean;
-  renderRow(v: TicketView): ReactNode;
+  renderRow(v: TicketView, unread: boolean): ReactNode;
   /** Cuộn danh sách ticket trong 1 nhóm (vd ẩn thẻ nổi đang mở). */
   onScroll?: UIEventHandler<HTMLElement>;
 }) {
   const openOf = (g: StatusGroup<Id>) => (isOpen ? isOpen(g.id) : expanded.includes(g.id));
   const layout = statusLayout(groups, openOf);
+  const unread = new Set(notifications.filter((item) => !item.seen).map((item) => item.id));
   return (
     // Chuỗi co (thiếu chỗ): ul này → nhóm đang mở → khung thả xuống → danh sách ticket, mỗi tầng min-h-0; dòng nhóm và nhóm đóng shrink-0
     // → chỉ ô danh sách của nhóm đang mở thấp lại (tới sàn 1 ticket), các dòng nhóm luôn hiện đủ.
@@ -221,6 +225,7 @@ export function StatusAccordion<Id extends string>({
       {groups.map((g) => {
         const empty = g.items.length === 0;
         const open = !empty && openOf(g);
+        const unreadCount = g.items.filter((item) => unread.has(item.ticket.ticket_id)).length;
         const panelId = `${idPrefix}-${g.id}-panel`;
         return (
           <li
@@ -234,7 +239,7 @@ export function StatusAccordion<Id extends string>({
               type="button"
               aria-expanded={open}
               aria-controls={panelId}
-              aria-label={`${g.label}, ${g.items.length} ticket`}
+              aria-label={`${g.label}, ${g.items.length} ticket${unreadCount ? `, ${unreadCount} chưa xem` : ""}`}
               disabled={empty}
               onClick={() => onToggle(g.id, !open)}
               className={cn(
@@ -245,10 +250,19 @@ export function StatusAccordion<Id extends string>({
             >
               <StatusIcon tone={g.tone} className="size-[22px]" strokeWidth={2.4} />
               <span className="min-w-0 flex-1 truncate font-medium text-sidebar-fg">{g.label}</span>
-              <ChevronDown
-                className={cn("size-4 shrink-0 text-sidebar-muted transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180", empty && "opacity-40")}
-                aria-hidden
-              />
+              <span className="relative flex size-4 shrink-0 items-center justify-center" aria-hidden>
+                {unreadCount > 0 && (
+                  <span className="pointer-events-none absolute inset-0 rounded-full border border-brand-accent opacity-0 motion-safe:animate-[status-chevron-ripple_2.6s_ease-out_infinite]" />
+                )}
+                <ChevronDown
+                  className={cn(
+                    "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
+                    unreadCount ? "text-sidebar-accent motion-safe:animate-[status-chevron-unread_2.6s_ease-in-out_infinite]" : "text-sidebar-muted",
+                    open && "rotate-180",
+                    empty && "opacity-40",
+                  )}
+                />
+              </span>
             </button>
             <div
               id={panelId}
@@ -266,7 +280,7 @@ export function StatusAccordion<Id extends string>({
                 {/* Thụt 36px: chữ ticket (px-3 của mục) thẳng hàng chữ tên trạng thái (px-3 + icon 22px + gap 14px).
                     Cao tối đa ~6 dòng ticket (17.5rem); thiếu chỗ thì co tới sàn 2 ticket, tự cuộn bên trong. */}
                 <ul onScroll={onScroll} className="scrollbar-sidebar flex max-h-[17rem] min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain pl-[36px]">
-                  {g.items.map(renderRow)}
+                  {g.items.map((item) => renderRow(item, unread.has(item.ticket.ticket_id)))}
                 </ul>
               </div>
             </div>

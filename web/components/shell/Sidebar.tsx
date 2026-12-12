@@ -66,12 +66,17 @@ const OPEN_KEY = "recent_open_groups";
  * Ruột mục ticket Manager: chỉ câu hỏi 1 dòng (xem đủ ở thẻ nổi; analyst / thời gian đã có ở màn bên phải).
  * Con đầu là câu hỏi: hiệu ứng bay đo con đầu; con thứ 2 (icon trạng thái ở "Gần đây") là tùy chọn và mờ đi khi bay.
  */
-function RecentBody({ question, label, current, className }: { question: string; label: string; current: boolean; className?: string }) {
+function RecentBody({ question, label, current, unread, className }: {
+  question: string;
+  label: string;
+  current: boolean;
+  unread: boolean;
+  className?: string;
+}) {
   return (
-    // Thang chữ: 14px regular, ticket đang mở semibold để nổi hơn. Trạng thái đọc cho trình đọc màn hình.
-    <span className={cn("text-fade block text-sidebar-fg", current ? "font-semibold" : "font-normal", className)}>
+    <span className={cn("text-fade block text-sidebar-fg", unread ? "font-bold" : current ? "font-semibold" : "font-normal", className)}>
       {question}
-      <span className="sr-only">, {label}</span>
+      <span className="sr-only">, {label}{unread && ", chưa xem"}</span>
     </span>
   );
 }
@@ -299,7 +304,7 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
   });
 
   /** Mục ticket. `recent`: mục ở "Gần đây" (có [data-recent-id] cho hiệu ứng bay + icon trạng thái bên phải). */
-  const row = (v: TicketView, recent: boolean) => {
+  const row = (v: TicketView, recent: boolean, unread = false) => {
     const id = v.ticket.ticket_id;
     const g = groupOf(v);
     const label = g?.label ?? v.ticket.status;
@@ -313,7 +318,7 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
     };
     const body = (
       <>
-        <RecentBody question={v.ticket.question} label={label} current={cur} className={recent ? "min-w-0 flex-1" : undefined} />
+        <RecentBody question={v.ticket.question} label={label} current={cur} unread={unread && !cur} className={recent ? "min-w-0 flex-1" : undefined} />
         {recent && g && <StatusIcon tone={g.tone} className="size-3" />}
       </>
     );
@@ -371,8 +376,9 @@ function RecentTickets({ collapsed, onExpand }: { collapsed: boolean; onExpand()
           groups={groups}
           expanded={acc.expanded}
           flash={acc.flash}
+          notifications={notes}
           onToggle={acc.setGroupOpen}
-          renderRow={(v) => row(v, false)}
+          renderRow={(v, unread) => row(v, false, unread)}
           onScroll={onScroll}
         />
       </section>

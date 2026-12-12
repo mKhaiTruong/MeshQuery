@@ -21,8 +21,6 @@ export interface DashCard {
   /** Hiện dấu + / − (thẻ "thay đổi"). */
   signed?: boolean;
   note?: string;
-  /** Tooltip của dòng note khi note là bản rút gọn (vd đủ danh sách campaign bị gắn cờ). */
-  noteTitle?: string;
   /** So với kỳ cũ. `good`: thay đổi này tốt / xấu / không phán xét (chi phí). */
   delta?: { value: number; unit: DashUnit; base: string; good: boolean | null };
   /** Thẻ "Cần chú ý". */
@@ -205,12 +203,9 @@ function flagWhy(r: EvidenceRow): string | null {
   return null;
 }
 
-/** Thẻ "Cần chú ý": 1 campaign → tên campaign; nhiều → "Tên đầu và N campaign khác". Tooltip liệt kê đủ "Tên · kênh · lý do". */
-function flaggedNote(flagged: EvidenceRow[]): Pick<DashCard, "note" | "noteTitle"> {
-  const line = (r: EvidenceRow) => [r.campaign_name, r.channel, flagWhy(r)].filter(Boolean).join(" · ");
-  const noteTitle = flagged.map(line).join("\n");
-  if (flagged.length === 1) return { note: flagged[0].campaign_name, noteTitle };
-  return { note: `${flagged[0].campaign_name} và ${flagged.length - 1} campaign khác`, noteTitle };
+/** Nội dung thẻ "Cần chú ý", mỗi campaign một dòng. */
+function flaggedNote(flagged: EvidenceRow[]): string {
+  return flagged.map((r) => [r.campaign_name, r.channel, flagWhy(r)].filter(Boolean).join(" · ")).join("\n");
 }
 
 function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): DashCard[] {
@@ -231,7 +226,7 @@ function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): 
     card("Doanh thu đối soát", "reconciled", "VND", true),
     card("Reported ROAS", "reportedRoas", "ratio", true),
     card("Reconciled ROAS", "reconciledRoas", "ratio", true),
-    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, ...flaggedNote(flagged) }] : []),
+    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, note: flaggedNote(flagged) }] : []),
   ];
 }
 

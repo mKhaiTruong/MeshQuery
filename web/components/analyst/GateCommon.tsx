@@ -66,25 +66,25 @@ function Dot() {
  * Sát mép trên (khung chứa không đệm trên), cao đúng h-16 như thanh logo sidebar → vạch kẻ dưới thẳng hàng đáy thanh logo; hẹp (2 hàng): tối thiểu h-16.
  */
 export function GateTicketBar({ ticket, version, clarifications }: { ticket: Ticket; version?: ReactNode; clarifications?: string[] }) {
-  // Câu Manager đã làm rõ (theo thứ tự), 1 dòng dưới câu hỏi; trỏ chuột thấy đủ.
+  // Câu Manager đã làm rõ, theo thứ tự, nằm dưới câu hỏi.
   const clarified = clarifications?.filter((c) => c.trim()).join(" · ");
   const high = ticket.priority === "high";
   return (
-    <header className="flex min-h-16 min-w-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line py-2.5 @min-[768px]:h-16 @min-[768px]:flex-row @min-[768px]:items-center @min-[768px]:py-0">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <OutlineBars className="size-[22px] shrink-0 text-report-body" />
+    <header className="flex min-h-16 min-w-0 flex-col justify-center gap-x-6 gap-y-1.5 border-b border-ink-line py-2.5 @min-[768px]:flex-row @min-[768px]:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <OutlineBars className="mt-0.5 size-[22px] shrink-0 text-report-body" />
         <div className="min-w-0">
-          <h1 title={ticket.question} className="truncate text-xl leading-7 font-bold tracking-tight text-report-title">
+          <h1 className="text-xl leading-7 font-bold tracking-tight whitespace-pre-wrap text-report-title [overflow-wrap:anywhere]">
             {ticket.question}
           </h1>
           {clarified && (
-            <p title={`Đã làm rõ: ${clarified}`} className="truncate text-xs leading-5 text-ink-muted">
+            <p className="text-xs leading-5 whitespace-pre-wrap text-ink-muted [overflow-wrap:anywhere]">
               <span className="font-medium">Đã làm rõ:</span> {clarified}
             </p>
           )}
         </div>
       </div>
-      <p className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pl-8 text-xs text-ink-muted @min-[768px]:pl-0">
+      <p className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pl-8 text-xs text-ink-muted [overflow-wrap:anywhere] @min-[768px]:max-w-[46%] @min-[768px]:justify-end @min-[768px]:pl-0">
         {high && (
           <span className="inline-flex items-center gap-1 rounded-full bg-[#FFEFF1] px-2.5 py-0.5 font-semibold text-[#E11D48] dark:bg-[#F87171]/15 dark:text-[#FCA5A5]">
             <ChevronsUp className="size-3.5" aria-hidden />
@@ -124,7 +124,7 @@ export function GateHeader({
     <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface shadow-[var(--shadow-card)]">
       <div className="space-y-3 px-5 py-5">
         {/* Câu hỏi làm tiêu đề lớn */}
-        <h1 className="text-2xl leading-snug font-semibold tracking-tight text-fg">{ticket.question}</h1>
+        <h1 className="text-2xl leading-snug font-semibold tracking-tight whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">{ticket.question}</h1>
         <TicketMeta ticket={ticket} />
       </div>
       {footer}

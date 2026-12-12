@@ -16,7 +16,6 @@ import { cn } from "@/lib/cn";
 import { Banner, Button, Dialog, Skeleton, Textarea } from "@/components/ui";
 import { periodTitle } from "@/components/report/Dashboard";
 import { REPORT_BOX } from "./GateBoxes";
-import { BOXED_BADGE } from "./PlanParts";
 
 /* Business Insights ở Gate 2 (issue #146). Hành vi theo bản nháp của Ý (nhánh feat/claim-level-grounding), dựng lại theo kiểu Gate 2. */
 
@@ -173,26 +172,9 @@ export function describeClaim(claim: Claim, names: ReadonlyMap<string, string>):
 
 /* ───────────── Nhãn ───────────── */
 
-const VERDICT: Record<DraftInsight["verdict"], { label: string; className: string; icon: typeof CheckCircle2 }> = {
-  supported: { label: "Có căn cứ", className: "border-success/25 bg-success-soft text-success", icon: CheckCircle2 },
-  uncertain: { label: "Cần xác minh", className: "border-warning/30 bg-warning-soft text-warning", icon: AlertTriangle },
-  unsupported: { label: "Có mâu thuẫn", className: "border-danger/30 bg-danger-soft text-danger", icon: XCircle },
-};
-
-function VerdictBadge({ verdict }: { verdict: DraftInsight["verdict"] }) {
-  const v = VERDICT[verdict] ?? VERDICT.uncertain;
-  const Icon = v.icon;
-  return (
-    <span className={cn(BOXED_BADGE, v.className)}>
-      <Icon className="size-3" aria-hidden />
-      {v.label}
-    </span>
-  );
-}
-
 const needsVerify = (i: DraftInsight) => i.verdict !== "unsupported" && i.review_status !== "verified";
 
-/** Trạng thái gọn cho nút "Nhận định n" ở header: icon trạng thái (cùng icon với badge trong thẻ) + chữ trong aria-label / title. */
+/** Trạng thái cho nút "Nhận định n": biểu tượng và chữ trong aria-label / title. */
 function insightStatus(i: DraftInsight): { text: string; icon: typeof CheckCircle2; tone: string } {
   if (i.verdict === "unsupported") return { text: "có mâu thuẫn", icon: XCircle, tone: "text-danger" };
   if (needsVerify(i)) return { text: "cần xác minh", icon: AlertTriangle, tone: "text-warning" };
@@ -369,34 +351,22 @@ export function BusinessInsightReview({
 
   const target = confirm ? items.find((i) => i.insight_id === confirm.id) : undefined;
   const targetIndex = target ? items.indexOf(target) + 1 : 0;
+  const verification = selected?.review_status === "verified" ? selected.verification : null;
 
   return (
     <>
-      {/* Luôn mở (không thu gọn): header kiểu GateBox look="report" — tiêu đề trái, nút "Nhận định n" phải. */}
       {/* Gate 2 rộng (≥ 1200px): khung cao vừa nội dung (tối đa ~55% cột phải, dư thì thân tự cuộn), nhường phần còn lại cho dashboard. Hẹp: cao theo nội dung, tối đa ~55vh. */}
       <section className={cn(REPORT_BOX, "@min-[1200px]:flex @min-[1200px]:min-h-0 @min-[1200px]:flex-col")} aria-labelledby={`${uid}-title`}>
-        <div className="flex h-11 shrink-0 items-center gap-3 border-b border-report-divider bg-report-card px-4">
-          <h2 id={`${uid}-title`} className="sr-only">
-            Nhận định kinh doanh
-          </h2>
-          {selected && (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <VerdictBadge verdict={selected.verdict} />
-              {selected.review_status === "verified" && (
-                <span className={cn(BOXED_BADGE, "border-success/25 bg-success-soft text-success")}>
-                  <ShieldCheck className="size-3" aria-hidden />
-                  Đã xác minh
-                </span>
-              )}
-            </div>
-          )}
-          {items.length > 0 && (
-            // Nhiều nhận định: cuộn ngang trong hàng, không đẩy tiêu đề.
+        <h2 id={`${uid}-title`} className="sr-only">
+          Nhận định kinh doanh
+        </h2>
+        {items.length > 0 && (
+          <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-report-divider bg-report-card px-4 py-1.5">
             <div
               role="tablist"
               aria-label="Nhận định"
               onKeyDown={onTabKey}
-              className="scrollbar-subtle ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-[#D6E2F0] bg-[#F1F6FC] p-0.5 dark:border-[#2B5A93]/50 dark:bg-[#0F2A4F]"
+              className="scrollbar-subtle flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-[#D6E2F0] bg-[#F1F6FC] p-0.5 dark:border-[#2B5A93]/50 dark:bg-[#0F2A4F]"
             >
               {items.map((item, i) => {
                 const st = insightStatus(item);
@@ -433,8 +403,14 @@ export function BusinessInsightReview({
                 );
               })}
             </div>
-          )}
-        </div>
+            {verification && (
+              <p className="ml-auto min-w-0 max-w-full text-right text-xs leading-5 text-report-muted [overflow-wrap:anywhere]">
+                Xác minh bởi {findUser(verification.verified_by)?.label || verification.verified_by} lúc {formatDateTimeFull(verification.verified_at)}
+                {verification.reason ? ` · Lý do: ${verification.reason}` : ""}
+              </p>
+            )}
+          </div>
+        )}
         <div className="scrollbar-subtle max-h-[min(55vh,560px)] space-y-3 overflow-y-auto px-4 py-3 text-[13px] leading-5 text-report-title @min-[1200px]:max-h-none @min-[1200px]:min-h-0">
         {localError && (
           <Banner tone="danger" title="Chưa cập nhật được nhận định">
@@ -459,7 +435,6 @@ export function BusinessInsightReview({
               const open = expanded.includes(item.insight_id);
               const isEditing = editing === item.insight_id;
               const others = locked || (editing !== null && !isEditing);
-              const v = item.verification;
               const panelId = `${uid}-ev-${i}`;
               return (
                 <div key={item.insight_id} className="rounded-lg border border-report-line bg-report-card px-3.5 py-3">
@@ -469,12 +444,6 @@ export function BusinessInsightReview({
                   <p className="mt-0 text-[14px] leading-6 break-words whitespace-pre-wrap text-report-title">{item.text}</p>
                   {item.next_analysis && (
                     <p className="mt-1 text-xs leading-5 break-words whitespace-pre-wrap text-report-muted">Bước kiểm tra tiếp theo: {item.next_analysis}</p>
-                  )}
-                  {item.review_status === "verified" && v && (
-                    <p className="mt-1 text-xs leading-5 text-report-muted">
-                      Xác minh bởi {findUser(v.verified_by)?.label || v.verified_by} lúc {formatDateTimeFull(v.verified_at)}
-                      {v.reason ? ` · Lý do: ${v.reason}` : ""}
-                    </p>
                   )}
                   {item.verdict === "unsupported" && <p className="mt-1 text-xs text-danger">Nhận định mâu thuẫn sẽ bị loại khi gửi báo cáo.</p>}
 

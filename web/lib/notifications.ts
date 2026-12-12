@@ -75,6 +75,23 @@ const snapshot = (role: Role) => {
   return (state[role] ??= read(role));
 };
 
+function syncSeen(event: StorageEvent) {
+  if (event.storageArea !== window.localStorage) return;
+  const roles = (["manager", "analyst"] as const).filter((role) => event.key === null || event.key === key(role));
+  if (!roles.length) return;
+  for (const role of roles) state[role] = read(role);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  if (!listeners.size) window.addEventListener("storage", syncSeen);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) window.removeEventListener("storage", syncSeen);
+  };
+}
+
 /** Đánh dấu đã xem (ghi đè dấu hiện tại của từng ticket). */
 export function markSeen(role: Role, items: Pick<Notification, "id" | "sig">[]) {
   if (!items.length) return;
@@ -131,10 +148,7 @@ export function analystNotifications(xs: TicketView[]): Notification[] {
  */
 export function useNotifications(role: Role, all: Notification[], currentId?: string): NotificationItem[] {
   const seen = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    subscribe,
     () => snapshot(role),
     () => EMPTY,
   );
