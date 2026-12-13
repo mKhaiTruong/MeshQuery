@@ -1,4 +1,4 @@
-"""Planner: planner periods (split from planner.py; planner re-exports)."""
+"""Planner: planner periods (split from planner.py, which re-exports it)."""
 
 import logging
 import re
@@ -7,9 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from src.agents.capability_parameters import (
-    is_full_grain_period,
-)
+from src.agents.capability_parameters import is_full_grain_period
 from src.agents.planner_channels import sales_channel_filter_issue
 from src.agents.planner_metrics import _metric_label_matches, _metric_text, _MetricVocabulary, _outside_single_metric
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket

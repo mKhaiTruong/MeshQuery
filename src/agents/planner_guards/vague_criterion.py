@@ -1,15 +1,12 @@
-"""Planner: vague criterion (split from planner.py; planner re-exports)."""
+"""Planner: vague criterion (split from planner.py, which re-exports it)."""
 
 import logging
 import re
 
-from src.agents.agentic_rag.planner_context import (
-    RetrievalScope,
-)
-from src.agents.capability_parameters import (
-    THRESHOLD,
-)
+from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.capability_parameters import THRESHOLD
 from src.agents.capability_registry import CAPABILITY_REGISTRY
+from src.agents.planner_guards.lexicon import word_pattern
 from src.agents.planner_metrics import _metric_chips, _metric_label_matches, _metric_text, _metric_vocabulary
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _strip_accents
@@ -25,18 +22,9 @@ logger = logging.getLogger("ai20k.planner")
 # Tiêu chí cảm tính không kèm chỉ số ("chiến dịch nào đáng chú ý", "có gì nổi bật", "cao bất thường"): app không
 # có định nghĩa "đáng chú ý" → hỏi lại chỉ số thay vì để LLM đoán / từ chối (AR12 N55, N53). Chạy trên bản bỏ dấu.
 # "đặc biệt" không tính: hay là trạng từ ("đặc biệt là kênh Google").
-_VAGUE_CRITERION = re.compile(
-    r"(?<!\w)(?:dang\s+(?:chu\s+y|de\s+y|quan\s+tam)|noi\s+bat|an\s+tuong|(?:bat|khac)\s+thuong|"
-    r"notable|noteworthy|stand\s*-?\s*outs?|interesting|highlights?|unusual|anomal\w*)(?!\w)",
-    re.IGNORECASE,
-)
+_VAGUE_CRITERION = word_pattern("vague_criterion")  # catalog/guard_lexicon.yaml
 # Đã nêu thước đo (kể cả viết tắt / tên trần như "chi phí", "cp", "ROAS") → câu có tiêu chí, để LLM xử lý.
-_MEASURE_WORD = re.compile(
-    r"(?<!\w)(?:chi\s+(?:phi|tieu)|cp|spend(?:ing)?|cost|ngan\s+sach|budget|doanh\s+(?:thu|so)|dt|revenue|"
-    r"roas|roi|ctr|cp[acml]|clicks?|luot|hien\s+thi|impressions?|chuyen\s+doi|conversions?|don\s+hang|"
-    r"loi\s+nhuan|profit|tien|gmv|aov)(?!\w)",
-    re.IGNORECASE,
-)
+_MEASURE_WORD = word_pattern("measure")
 # "chi" không dấu là động từ chi tiền ("chi từ 500 nghìn"); "chỉ" có dấu thì không.
 _SPEND_VERB = re.compile(r"(?<!\w)chi(?!\w)")
 

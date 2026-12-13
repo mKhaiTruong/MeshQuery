@@ -1,4 +1,4 @@
-"""Planner: roas gap threshold (split from planner.py; planner re-exports)."""
+"""Planner: roas gap threshold (split from planner.py, which re-exports it)."""
 
 import logging
 import re

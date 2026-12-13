@@ -1,4 +1,4 @@
-"""Planner: planner patterns (split from planner.py; planner re-exports)."""
+"""Planner: planner patterns (split from planner.py, which re-exports it)."""
 
 import re
 from collections.abc import Iterable

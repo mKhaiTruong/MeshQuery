@@ -1,4 +1,4 @@
-"""Planner: planner metrics (split from planner.py; planner re-exports)."""
+"""Planner: planner metrics (split from planner.py, which re-exports it)."""
 
 import logging
 import re
@@ -8,9 +8,7 @@ from functools import cache
 from unicodedata import normalize
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
-from src.agents.agentic_rag.planner_context import (
-    RetrievalScope,
-)
+from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import (

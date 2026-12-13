@@ -1,13 +1,11 @@
-"""Planner: planner validation (split from planner.py; planner re-exports)."""
+"""Planner: planner validation (split from planner.py, which re-exports it)."""
 
 import json
 import logging
 import re
 from datetime import date
 
-from src.agents.agentic_rag.planner_context import (
-    RetrievalScope,
-)
+from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.capability_parameters import (
     extract_ranking,
     extract_threshold,

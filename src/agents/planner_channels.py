@@ -1,4 +1,4 @@
-"""Planner: planner channels (split from planner.py; planner re-exports)."""
+"""Planner: planner channels (split from planner.py, which re-exports it)."""
 
 import logging
 import re

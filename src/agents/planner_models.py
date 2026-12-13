@@ -1,4 +1,4 @@
-"""Planner: planner models (split from planner.py; planner re-exports)."""
+"""Planner: planner models (split from planner.py, which re-exports it)."""
 
 from dataclasses import dataclass
 from datetime import date

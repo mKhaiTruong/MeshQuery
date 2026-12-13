@@ -1,0 +1,79 @@
+# Từ vựng cho các guard trước LLM (src/agents/planner_guards/). Loader: planner_guards/lexicon.py.
+# Viết KHÔNG DẤU, chữ thường: guard so trên câu đã bỏ dấu, nên "dự báo", "du bao", "Dự Báo" đều khớp.
+# Mỗi mục là một từ / cụm nguyên vẹn (khớp theo ranh giới từ, khoảng trắng trong cụm = 1+ khoảng trắng).
+# Thêm từ ở đây, không sửa regex trong code. Từ mới phải là KHÁI NIỆM (không vá đúng một câu AR12) và có
+# test diễn đạt khác + câu đối chứng (memory eval-overfit-policy).
+
+# forecast.py — hỏi về tương lai → unsupported (app chỉ đọc số đã có).
+forecast:
+  - du doan
+  - du bao
+  - forecast
+  - forecasting
+  - predict
+  - predicts
+  - prediction
+  - predictions
+  - projection
+
+# vague_criterion.py — tiêu chí cảm tính; chỉ hỏi lại khi câu KHÔNG nêu thước đo nào (measure).
+# Không có "dac biet": hay là trạng từ ("đặc biệt là kênh Google").
+vague_criterion:
+  - dang chu y
+  - dang de y
+  - dang quan tam
+  - noi bat
+  - an tuong
+  - bat thuong
+  - khac thuong
+  - notable
+  - noteworthy
+  - standout
+  - standouts
+  - stand out
+  - stand outs
+  - stand-out
+  - interesting
+  - highlight
+  - highlights
+  - unusual
+  - anomaly
+  - anomalies
+  - anomalous
+
+# Thước đo (cả tên trần / viết tắt): có một từ này thì câu đã có tiêu chí → để LLM xử lý.
+measure:
+  - chi phi
+  - chi tieu
+  - cp
+  - spend
+  - spending
+  - cost
+  - ngan sach
+  - budget
+  - doanh thu
+  - doanh so
+  - dt
+  - revenue
+  - roas
+  - roi
+  - ctr
+  - cpa
+  - cpc
+  - cpm
+  - cpl
+  - click
+  - clicks
+  - luot
+  - hien thi
+  - impression
+  - impressions
+  - chuyen doi
+  - conversion
+  - conversions
+  - don hang
+  - loi nhuan
+  - profit
+  - tien
+  - gmv
+  - aov
