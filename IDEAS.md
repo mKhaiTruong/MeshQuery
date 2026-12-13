@@ -14,7 +14,6 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] 🔄 `quality` **Sửa case AR12 còn fail** (baseline live @585fefe: 104/107): ✅ N72 guard dự báo (code) · ✅ N82 `tru <kênh>` → `không tính <kênh>` cho LLM, live 2/2 propose đúng chiều; N36, N90 vẫn 🟢 ($0.008). Còn 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí; mini từ chối nên không leo thang). Ước tính 106/107, chưa chạy full. _(2026-12-13)_
 - [ ] `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
@@ -25,6 +24,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## ✅❌ Đã làm
 
+- [x] ✅ `quality` **Sửa 3 case AR12 còn fail** (N55, N72, N82): guard dự báo, `tru <kênh>` → `không tính <kênh>` cho LLM, guard tiêu chí cảm tính ("đáng chú ý / nổi bật / bất thường" không kèm chỉ số → hỏi chỉ số, trước LLM). Live full 107 × 2 lượt: **104 → 107 PASS**, 0 câu 🟢 rớt, $0.00079 → $0.00081/câu-lượt. pytest 2636 → 2668 pass. AR12 bão hoà → làm bộ held-out mới. `results/live_d611f9f_rag11_cascade41mini.json`. _(2026-12-13)_
 - [x] ✅ `cost` **Eval chia tầng**: smoke `eval/ar12/smoke26.txt` (10 fail + 13 🟢 hỏi lại + 3 đối chứng, đủ 5 nhóm), ~$0.03/lần mini-only; dùng chọn model cascade ($0.07 + $0.39 thay vì 2 lần full). Full 107 chỉ khi chốt. _(2026-12-13)_
 - [x] ✅ `cost` **Cascade leo thang theo độ khó** (FrugalGPT): gpt-4o-mini trước; hỏi lại / output hỏng / 5xx → hỏi lại **gpt-4.1-mini**. Full 107 (+ guard phép trừ): **97 → 104 PASS, 0 🟢 rớt**, 7 câu lên 🟢; $0.0005 → $0.00079/câu-lượt, 36% lượt leo thang. Tầng 3 (4o) không đáng (smoke: chỉ +N86, ×15 giá). Đã bật mặc định. `eval/ar12/CASCADE_smoke26.md`. _(2026-12-13)_
 - [x] ✅ `quality` **Guard code cho phép cộng/trừ số tiền** ("trừ đi 20 triệu", "trừ 10tr của Facebook"): regex trên bản bỏ dấu, cần số + đơn vị tiền/% nên "trừ Email" / "tru kenh gg" không bị bắt; chạy trước LLM ($0). N83, N86 🔴→🟢 (deterministic), echo 107/107, quét 294 câu eval/tests: 0 bắn nhầm, pytest 2623 → 2635. _(2026-12-13)_

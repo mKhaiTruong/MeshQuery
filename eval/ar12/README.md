@@ -22,6 +22,8 @@ PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm p
 | `results/live_b179b7b_rag11_41mini.json` | full 107 với `MODEL_CLASSIFY=gpt-4.1-mini`: 99 PASS nhưng 3 🟢 rớt (N30 N73 N76) → ❌ |
 | `results/live_585fefe_rag11_cascade41mini.json` | **baseline mới** @585fefe: cascade mini → 4.1-mini + guard phép trừ, **104 PASS** / 3 FAIL, $0.00079/câu-lượt |
 | `colors_baseline_585fefe.yaml` | màu baseline mới (104🟢) — dùng cho `compare` từ giờ |
+| `results/live_d611f9f_rag11_cascade41mini.json` | **baseline mới** @d611f9f: + guard dự báo / `tru <kênh>` / tiêu chí cảm tính, **107/107 PASS**, $0.00081/câu-lượt |
+| `colors_baseline_d611f9f.yaml` | màu baseline mới (107🟢) — dùng cho `compare` từ giờ |
 | `CASCADE_smoke26.md` | experiment cascade mini → 4.1-mini / 4o trên smoke (kèm $) |
 
 ## Chạy (từ gốc repo)
@@ -38,8 +40,8 @@ PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
 
 # so màu: FAIL nếu có câu 🟢 rớt (file --new là tập con, vd smoke → chỉ so các câu có mặt). In cả $.
-PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_585fefe_rag11_cascade41mini.json \
-  --colors eval/ar12/colors_baseline_585fefe.yaml --new eval/ar12/results/live_<sha>_rag11.json
+PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_d611f9f_rag11_cascade41mini.json \
+  --colors eval/ar12/colors_baseline_d611f9f.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
 Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.

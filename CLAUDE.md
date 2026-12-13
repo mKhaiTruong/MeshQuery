@@ -7,8 +7,8 @@
 - **Ý tưởng**: `IDEAS.md` + skill `/ideas`. Đọc trước khi brainstorm; ý tưởng được giữ → ghi ngay; xong experiment → cập nhật ✅/❌ kèm số.
 - **Experiment**: chốt baseline + metric trước khi code, báo bảng so sánh. Eval theo màu Green/Yellow/Red (memory bên dưới).
 - **Chi phí API là giới hạn chính**: test bằng mock (unset `OPENAI_API_KEY`, `PLANNER_LLM`); không gọi API trả phí nếu Khuê chưa đồng ý; chạy tiền thật chỉ để chốt số.
-- **Baseline hiện tại**: `.venv` (uv, Python 3.11) → `ruff check src tests` sạch, `pytest -q` **2636 pass / 18 skip** (+ CI GitHub-hosted xanh).
-- **Eval AR12** (107 câu, màu 🟢🟡🔴): `eval/ar12/` + README. Echo (free) 107/107; **baseline live @585fefe: 104 PASS / 3 FAIL** (cascade gpt-4o-mini → gpt-4.1-mini, mặc định bật; RAG 1/1, 2 lượt; $0.00079/câu-lượt), so màu với `colors_baseline_585fefe.yaml`. Thử ý tưởng: smoke `eval/ar12/smoke26.txt` trước.
+- **Baseline hiện tại**: `.venv` (uv, Python 3.11) → `ruff check src tests` sạch, `pytest -q` **2668 pass / 18 skip** (+ CI GitHub-hosted xanh).
+- **Eval AR12** (107 câu, màu 🟢🟡🔴): `eval/ar12/` + README. Echo (free) 107/107; **baseline live @d611f9f: 107/107 PASS** (cascade gpt-4o-mini → gpt-4.1-mini, mặc định bật; RAG 1/1, 2 lượt; $0.00081/câu-lượt), so màu với `colors_baseline_d611f9f.yaml`. AR12 đã bão hoà (là dev set) → đo generalization bằng bộ held-out mới. Thử ý tưởng: smoke `eval/ar12/smoke26.txt` trước.
 - **Hook log của trường** (`.ai-log/`, `scripts/log_*.py`, `submit_log.py`): tạm giữ nguyên, chỉ ghi file local (đã gitignore), git hook gửi log chưa cài. Gỡ sau khi Khuê đồng ý.
 - **Memory** của repo: `.claude/memory/` (ổ D, không ghi vào `~/.claude`). Lịch sử dài của P-168: `D:\projects\FinalProject\MANAGER_LOG.md`.
 - Làm xong feature → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
