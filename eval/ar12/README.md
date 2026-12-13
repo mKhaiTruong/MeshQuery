@@ -19,6 +19,7 @@ PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm p
 | `colors_baseline_b30ac77.yaml` | màu baseline hiện tại (97🟢) — dùng cho `compare` từ giờ |
 | `results/echo_bdc2604.json` | echo @bdc2604 (2026-12-13): 107/107 |
 | `smoke26.txt` | bộ smoke 26 câu (10 fail + 13 🟢 hỏi lại + 3 đối chứng), dùng với `--only $(cat …)` |
+| `results/live_b179b7b_rag11_41mini.json` | full 107 với `MODEL_CLASSIFY=gpt-4.1-mini`: 99 PASS nhưng 3 🟢 rớt (N30 N73 N76) → ❌ |
 | `CASCADE_smoke26.md` | experiment cascade mini → 4.1-mini / 4o trên smoke (kèm $) |
 
 ## Chạy (từ gốc repo)

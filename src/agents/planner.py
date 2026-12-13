@@ -331,6 +331,24 @@ def _absolute_roas_thresholds(text: str) -> list[re.Match[str]]:
     ]
 
 
+# Phép cộng / trừ một số tiền lên kết quả ("trừ đi 20 triệu", "cộng thêm 5%"): ngoài capability (AR12 N83, N86).
+# Cần số + đơn vị tiền / %, nên "trừ Email", "tru kenh gg" (loại kênh) không khớp. Chạy trên bản bỏ dấu.
+_ARITHMETIC_ADJUSTMENT = re.compile(
+    r"(?<!\w)(?:tru|bot|khau\s+tru|cong)(?:\s+(?:di|them|ra))?\s+\d+(?:[.,]\d+)?\s*"
+    r"(?:trieu|ty|ti|nghin|ngan|k|d|dong|vnd|%)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def arithmetic_adjustment_issue(question: str) -> "PlannerAnalysis | None":
+    """Refuse a question that adds / subtracts an amount from the result ("trừ đi 20 triệu ngân sách")."""
+    first = question.split("\n", 1)[0]
+    if not _ARITHMETIC_ADJUSTMENT.search(_strip_accents(first)):
+        return None
+    logger.info("planner_arithmetic_adjustment")
+    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+
+
 def roas_gap_absolute_threshold_issue(question: str) -> "PlannerAnalysis | None":
     """Ask back when a ROAS-gap (UC03) question also sets an absolute ROAS number.
 
@@ -2678,6 +2696,8 @@ async def analyze_ticket(
     # UC03 kèm ngưỡng ROAS tuyệt đối: hỏi lại bằng code, không tốn lượt LLM (AR12; trước đây LLM lờ điều kiện
     # hoặc trả output sai schema 3 lần → 502). Kênh chưa có dữ liệu vẫn được báo trước.
     if not unavailable_channels(ticket.question) and (issue := roas_gap_absolute_threshold_issue(ticket.question)):
+        return PlannerRun(issue, 0, ())
+    if issue := arithmetic_adjustment_issue(ticket.question):
         return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
