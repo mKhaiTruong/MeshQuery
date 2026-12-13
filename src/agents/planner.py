@@ -2727,7 +2727,7 @@ async def analyze_ticket(
     async def classify() -> PlannerRun:
         return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)
 
-    strong = getenv("PLANNER_CASCADE_MODEL", "").strip()
+    strong = getenv("PLANNER_CASCADE_MODEL", DEFAULT_CASCADE_MODEL).strip()
     if not strong or llm is not None:  # cascade chỉ áp cho provider thật; llm inject (test/eval echo) giữ nguyên
         return await classify()
     try:
@@ -2748,6 +2748,8 @@ async def analyze_ticket(
 
 
 # Cascade (FrugalGPT): model rẻ trả lời trước; chỉ gọi PLANNER_CASCADE_MODEL khi nó hỏi lại hoặc lỗi output / 5xx.
+# Mặc định bật (AR12 full 107 @585fefe: 97 → 104 PASS, 0 🟢 rớt, $0.0005 → $0.00079/câu-lượt). PLANNER_CASCADE_MODEL= (rỗng) để tắt.
+DEFAULT_CASCADE_MODEL = "gpt-4.1-mini"
 _classify_model: ContextVar[str | None] = ContextVar("planner_classify_model", default=None)
 
 

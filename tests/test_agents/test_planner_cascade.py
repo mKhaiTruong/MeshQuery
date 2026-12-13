@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
-from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
+from src.agents.planner import DEFAULT_CASCADE_MODEL, PlannerError, PlannerTicket, analyze_ticket
 
 READY = {
     "status": "ready",
@@ -38,8 +38,16 @@ def models(monkeypatch):
     return clients
 
 
-async def test_cascade_off_by_default(models, monkeypatch):
+async def test_cascade_on_by_default_with_gpt_41_mini(models, monkeypatch):
     monkeypatch.delenv("PLANNER_CASCADE_MODEL", raising=False)
+    models["cheap"], models[DEFAULT_CASCADE_MODEL] = client(ASK), client(READY)
+    assert DEFAULT_CASCADE_MODEL == "gpt-4.1-mini"
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "ready"
+
+
+async def test_empty_setting_turns_cascade_off(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "")
     models["cheap"], models["strong"] = client(ASK), client(READY)
     run = await analyze_ticket(TICKET)
     assert run.analysis.status == "needs_clarification"

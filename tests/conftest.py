@@ -106,3 +106,13 @@ def make_test_graph(reasoner, max_iterations: int = 8, checkpointer=None):
 
 # Import cuối file để tránh circular import khi conftest được load sớm.
 from src.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def single_model_planner(monkeypatch):
+    """Turn the Planner cascade off: tests mock one model and count its calls.
+
+    Production default is on (``DEFAULT_CASCADE_MODEL``); tests/test_agents/test_planner_cascade.py
+    sets ``PLANNER_CASCADE_MODEL`` itself.
+    """
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "")

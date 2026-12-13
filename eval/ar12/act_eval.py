@@ -44,6 +44,7 @@ from langchain_core.runnables import RunnableLambda  # noqa: E402
 from eval.planner_runtime import run_runtime_case  # noqa: E402
 from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
+from src.agents.planner import DEFAULT_CASCADE_MODEL  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 
 # USD per 1M tokens (input, cached input, output), https://openai.com/api/pricing (2026-12-13).
@@ -182,7 +183,8 @@ async def run(args):
     report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
               "rag": {f: os.getenv(f, "0") for f in ("PLANNER_RAG_ENABLED", "PLANNER_RAG_EXAMPLES")},
-              "cascade_model": os.getenv("PLANNER_CASCADE_MODEL") or None,
+              "cascade_model": (os.getenv("PLANNER_CASCADE_MODEL", DEFAULT_CASCADE_MODEL).strip() or None)
+              if args.mode == "live" else None,
               "summary": summary, "cases": rows}
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))

@@ -28,3 +28,16 @@ File: `results/smoke26_mini_*.json`, `results/smoke26_cascade41mini_*.json`, `re
 ## Đề xuất
 
 Ship cascade → **gpt-4.1-mini** (lấy 5/6 câu, rẻ hơn 4o ~6 lần). Chốt bằng full 107 (ước tính ~$0.2–0.3 với 4.1-mini).
+
+## Chốt: full 107 · @585fefe (cascade → gpt-4.1-mini + guard phép trừ)
+
+| | baseline @b30ac77 (mini) | 4.1-mini làm model chính ❌ | **cascade → 4.1-mini + guard** ✅ |
+|---|---|---|---|
+| PASS / 107 | 97 | 99 | **104** |
+| 🟢 rớt | — | 3 (N30 N73 N76) | **0** |
+| Lên 🟢 | — | N02 N03 N10 N27 N55 | N02 N03 N09 N10 N27 N83 N86 |
+| $ / câu-lượt | ~$0.0005 (smoke) | $0.00097 | **$0.00079** |
+
+- 76/214 lượt leo thang (36%). Còn fail: N55, N72 (🔴), N82 (🟡).
+- Cascade giữ 🟢 vì model mạnh chỉ chạy khi mini hỏi lại; đổi hẳn model chính thì lệch các câu đã tune cho mini.
+- Đã bật mặc định (`DEFAULT_CASCADE_MODEL = "gpt-4.1-mini"`); baseline mới: `colors_baseline_585fefe.yaml`.

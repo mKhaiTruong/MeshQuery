@@ -20,6 +20,8 @@ PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm p
 | `results/echo_bdc2604.json` | echo @bdc2604 (2026-12-13): 107/107 |
 | `smoke26.txt` | bộ smoke 26 câu (10 fail + 13 🟢 hỏi lại + 3 đối chứng), dùng với `--only $(cat …)` |
 | `results/live_b179b7b_rag11_41mini.json` | full 107 với `MODEL_CLASSIFY=gpt-4.1-mini`: 99 PASS nhưng 3 🟢 rớt (N30 N73 N76) → ❌ |
+| `results/live_585fefe_rag11_cascade41mini.json` | **baseline mới** @585fefe: cascade mini → 4.1-mini + guard phép trừ, **104 PASS** / 3 FAIL, $0.00079/câu-lượt |
+| `colors_baseline_585fefe.yaml` | màu baseline mới (104🟢) — dùng cho `compare` từ giờ |
 | `CASCADE_smoke26.md` | experiment cascade mini → 4.1-mini / 4o trên smoke (kèm $) |
 
 ## Chạy (từ gốc repo)
@@ -36,12 +38,12 @@ PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
 
 # so màu: FAIL nếu có câu 🟢 rớt (file --new là tập con, vd smoke → chỉ so các câu có mặt). In cả $.
-PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_b30ac77_rag11.json \
-  --colors eval/ar12/colors_baseline_b30ac77.yaml --new eval/ar12/results/live_<sha>_rag11.json
+PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_585fefe_rag11_cascade41mini.json \
+  --colors eval/ar12/colors_baseline_585fefe.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
 Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
-Cascade: thêm `PLANNER_CASCADE_MODEL=gpt-4.1-mini` (mini hỏi lại → hỏi lại model này).
+Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
 
 **Chi phí**: mỗi lượt ghi token in / cached / out theo model + $ (bảng `PRICES` trong `act_eval.py`), tổng ở `summary.cost`.
 Không tính embedding (~20 token/câu). Mini-only: ~$0.0005/câu-lượt.
