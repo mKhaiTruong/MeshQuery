@@ -7,8 +7,6 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## 🧠 Chưa làm / đang làm
 
-- [ ] `devops` **Tách 3 file "viên gạch" backend** (`planner.py` 3011 dòng, `ticket_service.py` 1277, `plan_revision.py` 1163): guard trước LLM thành registry (mỗi guard 1 file + 1 file test), lexicon regex chuyển ra YAML, `planner.py` giữ làm facade re-export (không vỡ import). Baseline: pytest 2668 pass + echo AR12 107/107 phải giữ nguyên; metric: file src dài nhất ≤ 800 dòng, có test chặn file phình lại. Làm trước bộ held-out mới. _(2026-12-13)_
-- [ ] `devops` **Tách UI nặng** (`ManagerTicketsScreen.tsx` 1128, `mock/engine.ts` 1007, `ReportApprovalScreen.tsx` 947, `Dashboard.tsx` 880): hook + component con, fixture mock ra JSON. Sau khi xong backend. _(2026-12-13)_
 - [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
@@ -26,6 +24,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## ✅❌ Đã làm
 
+- [x] ✅ `devops` **Tách file "viên gạch" + registry guard + ratchet kích thước**: `planner.py` 3011 → 659 (facade; planner_patterns/models/metrics/channels/periods/validation + `planner_guards/` mỗi luật 1 file, `PRE_LLM_GUARDS`), `ticket_service.py` 1277 → 688, `plan_revision.py` 1163 → 168, UI 4 file 880–1128 → 302–795; lexicon guard ra `catalog/guard_lexicon.yaml`; `tests/test_file_size.py` chặn file mới > 800 dòng (còn `schemas.py` 992 trong OVERSIZED). Không đổi hành vi: pytest 2668 → 2678 pass, echo AR12 107/107, tsc sạch, test:charts 8/8, next build OK. _(2026-12-14)_
 - [x] ✅ `quality` **Sửa 3 case AR12 còn fail** (N55, N72, N82): guard dự báo, `tru <kênh>` → `không tính <kênh>` cho LLM, guard tiêu chí cảm tính ("đáng chú ý / nổi bật / bất thường" không kèm chỉ số → hỏi chỉ số, trước LLM). Live full 107 × 2 lượt: **104 → 107 PASS**, 0 câu 🟢 rớt, $0.00079 → $0.00081/câu-lượt. pytest 2636 → 2668 pass. AR12 bão hoà → làm bộ held-out mới. `results/live_d611f9f_rag11_cascade41mini.json`. _(2026-12-13)_
 - [x] ✅ `cost` **Eval chia tầng**: smoke `eval/ar12/smoke26.txt` (10 fail + 13 🟢 hỏi lại + 3 đối chứng, đủ 5 nhóm), ~$0.03/lần mini-only; dùng chọn model cascade ($0.07 + $0.39 thay vì 2 lần full). Full 107 chỉ khi chốt. _(2026-12-13)_
 - [x] ✅ `cost` **Cascade leo thang theo độ khó** (FrugalGPT): gpt-4o-mini trước; hỏi lại / output hỏng / 5xx → hỏi lại **gpt-4.1-mini**. Full 107 (+ guard phép trừ): **97 → 104 PASS, 0 🟢 rớt**, 7 câu lên 🟢; $0.0005 → $0.00079/câu-lượt, 36% lượt leo thang. Tầng 3 (4o) không đáng (smoke: chỉ +N86, ×15 giá). Đã bật mặc định. `eval/ar12/CASCADE_smoke26.md`. _(2026-12-13)_

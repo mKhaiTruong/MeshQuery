@@ -44,7 +44,7 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
   --colors eval/ar12/colors_baseline_d611f9f.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
-Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
+Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
 Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
 
 **Chi phí**: mỗi lượt ghi token in / cached / out theo model + $ (bảng `PRICES` trong `act_eval.py`), tổng ở `summary.cost`.
