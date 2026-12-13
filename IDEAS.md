@@ -14,7 +14,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] 🔄 `quality` **Sửa 3 case AR12 còn fail** (baseline live @585fefe: 104/107): N72 ✅ guard dự báo (code, deterministic) · N82 viết `tru <kênh>` → `không tính <kênh>` cho LLM (chờ live) · 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí, mini từ chối nên không leo thang) chưa làm. _(2026-12-13)_
+- [ ] 🔄 `quality` **Sửa case AR12 còn fail** (baseline live @585fefe: 104/107): ✅ N72 guard dự báo (code) · ✅ N82 `tru <kênh>` → `không tính <kênh>` cho LLM, live 2/2 propose đúng chiều; N36, N90 vẫn 🟢 ($0.008). Còn 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí; mini từ chối nên không leo thang). Ước tính 106/107, chưa chạy full. _(2026-12-13)_
 - [ ] `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
