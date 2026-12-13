@@ -4,7 +4,8 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -2703,6 +2704,53 @@ async def analyze_ticket(
             knowledge_scope=knowledge_scope,
         )
 
+    async def classify() -> PlannerRun:
+        return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)
+
+    strong = getenv("PLANNER_CASCADE_MODEL", "").strip()
+    if not strong or llm is not None:  # cascade chỉ áp cho provider thật; llm inject (test/eval echo) giữ nguyên
+        return await classify()
+    try:
+        run = await classify()
+    except PlannerError as exc:
+        if not _cascade_error(str(exc)):
+            raise
+        logger.info("planner_cascade_escalate reason=%s model=%s", exc, strong)
+        return await _escalate(classify, strong)
+    if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
+        return run
+    logger.info("planner_cascade_escalate reason=needs_clarification model=%s", strong)
+    try:
+        return await _escalate(classify, strong)
+    except (PlannerError, LLMBudgetExceededError) as exc:
+        logger.warning("planner_cascade_failed reason=%s", type(exc).__name__)
+        return run  # model mạnh lỗi → giữ câu hỏi lại của model rẻ
+
+
+# Cascade (FrugalGPT): model rẻ trả lời trước; chỉ gọi PLANNER_CASCADE_MODEL khi nó hỏi lại hoặc lỗi output / 5xx.
+_classify_model: ContextVar[str | None] = ContextVar("planner_classify_model", default=None)
+
+
+def _cascade_error(reason: str) -> bool:
+    return reason == "invalid_planner_output" or reason.startswith("provider_http_5")
+
+
+async def _escalate(classify: Callable[[], Awaitable[PlannerRun]], model: str) -> PlannerRun:
+    token = _classify_model.set(model)
+    try:
+        return await classify()
+    finally:
+        _classify_model.reset(token)
+
+
+async def _classify_and_verify(
+    messages: list[SystemMessage | HumanMessage],
+    llm: Runnable | None,
+    decode: Callable[[str], PlannerAnalysis],
+    observe_response: Callable[[object, float], None] | None,
+    llm_ticket: PlannerTicket,
+    knowledge_scope: RetrievalScope | None,
+) -> PlannerRun:
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
@@ -2815,7 +2863,9 @@ async def run_classifier(
     metered = llm is None
     try:
         if llm is None:
-            llm = get_llm("classify", max_retries=0).bind(response_format={"type": "json_object"})
+            model = _classify_model.get()
+            classify_llm = get_llm("classify", max_retries=0, model=model) if model else get_llm("classify", max_retries=0)
+            llm = classify_llm.bind(response_format={"type": "json_object"})
     except Exception:
         raise PlannerError("provider_configuration_failed", attempts=0) from None
 

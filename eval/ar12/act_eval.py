@@ -16,6 +16,9 @@ Modes:
   echo  free: the LLM is a fixture that returns the expected label (and "match" from the verifier).
         A failure means deterministic code overrode a correct LLM reading -> likely a Yellow bug.
   live  paid: real provider (needs OPENAI_API_KEY).
+
+Cost: every chat call (Planner, verifier, cascade) is counted per case via LangChain usage metadata:
+tokens in / cached in / out per model and $ from PRICES. Embeddings (RAG question, ~20 tokens) are not counted.
 """
 
 import argparse
@@ -34,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # gốc repo: ch�
 
 os.environ.setdefault("LLM_DAILY_CAP", "100000")
 
+from langchain_core.callbacks import get_usage_metadata_callback  # noqa: E402
 from langchain_core.messages import AIMessage  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
 
@@ -41,6 +45,45 @@ from eval.planner_runtime import run_runtime_case  # noqa: E402
 from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
+
+# USD per 1M tokens (input, cached input, output), https://openai.com/api/pricing (2026-12-13).
+# Keyed by model prefix: the API reports dated names such as "gpt-4o-mini-2024-07-18". Longest prefix wins.
+PRICES = {
+    "gpt-4o-mini": (0.15, 0.075, 0.60),
+    "gpt-4o": (2.50, 1.25, 10.00),
+    "gpt-4.1-mini": (0.40, 0.10, 1.60),
+    "gpt-4.1": (2.00, 0.50, 8.00),
+}
+
+
+def price_of(model):
+    match = max((k for k in PRICES if model.startswith(k)), key=len, default=None)
+    return PRICES.get(match)
+
+
+def usage_cost(usage_by_model):
+    """{model: usage_metadata} -> {model: {in, cached_in, out, usd}} plus a 'total' row (usd None if unpriced)."""
+    rows, total = {}, {"in": 0, "cached_in": 0, "out": 0, "usd": 0.0}
+    for model, u in usage_by_model.items():
+        inp, out = u.get("input_tokens", 0), u.get("output_tokens", 0)
+        cached = (u.get("input_token_details") or {}).get("cache_read", 0) or 0
+        price = price_of(model)
+        usd = None if price is None else ((inp - cached) * price[0] + cached * price[1] + out * price[2]) / 1e6
+        rows[model] = {"in": inp, "cached_in": cached, "out": out, "usd": usd}
+        for k in ("in", "cached_in", "out"):
+            total[k] += rows[model][k]
+        total["usd"] = None if usd is None or total["usd"] is None else total["usd"] + usd
+    rows["total"] = total
+    return rows
+
+
+def add_cost(acc, cost):
+    for model, row in cost.items():
+        cur = acc.setdefault(model, {"in": 0, "cached_in": 0, "out": 0, "usd": 0.0})
+        for k in ("in", "cached_in", "out"):
+            cur[k] += row[k]
+        cur["usd"] = None if row["usd"] is None or cur["usd"] is None else cur["usd"] + row["usd"]
+
 
 UNSUP = {"status": "unsupported", "intent": None, "domains": [], "metrics": [], "filters": None, "suggestions": []}
 
@@ -104,32 +147,42 @@ async def run(args):
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["source_id"] in keep or c["id"] in keep]
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
-    rows = []
+    rows, run_cost = [], {}
     for case in cases:
         reps = []
         for _ in range(args.repeats):
             llm = echo_llm(case) if args.mode == "echo" else None
-            try:
-                trace = await run_runtime_case(case["ticket"], llm=llm, knowledge_scope=scope)
-                reps.append(outcome(case, trace))
-            except Exception as exc:  # keep going; a crash is a fail
-                reps.append({"pass": False, "kind": "crash", "errors": [f"{type(exc).__name__}:{exc}"[:300]]})
+            with get_usage_metadata_callback() as usage:
+                try:
+                    trace = await run_runtime_case(case["ticket"], llm=llm, knowledge_scope=scope)
+                    rep = outcome(case, trace)
+                except Exception as exc:  # keep going; a crash is a fail
+                    rep = {"pass": False, "kind": "crash", "errors": [f"{type(exc).__name__}:{exc}"[:300]]}
+            rep["cost"] = usage_cost(usage.usage_metadata)
+            add_cost(run_cost, rep["cost"])
+            reps.append(rep)
         passes = sum(r["pass"] for r in reps)
         verdict = "PASS" if passes == len(reps) else ("FLAKY" if passes else "FAIL")
+        case_usd = sum(r["cost"]["total"]["usd"] or 0 for r in reps)
         rows.append({"id": case["id"], "source_id": case["source_id"], "group": case["category"],
                      "style": case.get("style"), "question": case["ticket"]["question"],
-                     "expected": case["expected_status"], "verdict": verdict, "repeats": reps})
-        print(f"{case['source_id']:>5} {verdict:5} exp={case['expected_status']:<19} got={[r['kind'] for r in reps]}",
-              flush=True)
+                     "expected": case["expected_status"], "verdict": verdict, "usd": case_usd, "repeats": reps})
+        print(f"{case['source_id']:>5} {verdict:5} exp={case['expected_status']:<19} got={[r['kind'] for r in reps]}"
+              f" ${case_usd:.5f}", flush=True)
     rev = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
+    calls = len(rows) * args.repeats
+    total_usd = run_cost.get("total", {}).get("usd")
     summary = {
         "verdicts": dict(Counter(r["verdict"] for r in rows)),
+        "cost": {"by_model": run_cost, "usd_total": total_usd, "runs": calls,
+                 "usd_per_run": (total_usd / calls) if (total_usd is not None and calls) else None},
         "by_group": {g: dict(Counter(r["verdict"] for r in rows if r["group"] == g))
                      for g in sorted({r["group"] for r in rows})},
     }
     report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
               "rag": {f: os.getenv(f, "0") for f in ("PLANNER_RAG_ENABLED", "PLANNER_RAG_EXAMPLES")},
+              "cascade_model": os.getenv("PLANNER_CASCADE_MODEL") or None,
               "summary": summary, "cases": rows}
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False, indent=1))
@@ -138,10 +191,15 @@ async def run(args):
 def compare(args):
     """Colors file: {source_id: green|yellow|red}, assigned on the baseline. New verdict PASS -> green."""
     colors = yaml.safe_load(Path(args.colors).read_text(encoding="utf-8"))
-    new = {r["source_id"]: r["verdict"] for r in json.loads(Path(args.new).read_text(encoding="utf-8"))["cases"]}
+    new_report = json.loads(Path(args.new).read_text(encoding="utf-8"))
+    new = {r["source_id"]: r["verdict"] for r in new_report["cases"]}
     moves = Counter()
     regress, gained = [], []
+    if len(new) < len(colors):
+        print(f"subset: comparing {len(new)}/{len(colors)} cases present in --new")
     for sid, color in colors.items():
+        if sid not in new:
+            continue
         now = "green" if new.get(sid) == "PASS" else "not_green"
         moves[(color, now)] += 1
         if color == "green" and now != "green":
@@ -152,6 +210,10 @@ def compare(args):
     print("❌ GREEN REGRESSIONS:", regress or "none")
     print("✅ newly green:", gained or "none")
     print("VERDICT:", "FAIL (green regressed)" if regress else ("SUCCESS" if gained else "NO GAIN"))
+    for label, path in (("baseline", args.baseline), ("new", args.new)):
+        cost = json.loads(Path(path).read_text(encoding="utf-8"))["summary"].get("cost") if path else None
+        if cost and cost.get("usd_per_run") is not None:
+            print(f"$ {label}: total ${cost['usd_total']:.4f} · ${cost['usd_per_run']:.5f}/câu-lượt ({cost['runs']} lượt)")
 
 
 def main():

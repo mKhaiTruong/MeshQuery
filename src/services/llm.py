@@ -48,12 +48,15 @@ _TASK_TO_SETTING = {
 }
 
 
-def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None) -> ChatOpenAI:
+def get_llm(
+    task_type: TaskType = "generate", *, max_retries: int | None = None, model: str | None = None
+) -> ChatOpenAI:
     """Trả về LLM phù hợp với loại task (cascade router).
 
     Args:
         task_type: "classify" | "generate" | "judge".
         max_retries: số lần retry của SDK; None dùng mặc định của SDK.
+        model: ghi đè model của task (vd Planner leo thang lên model mạnh); None = theo settings.
 
     Raises:
         ValueError: nếu cấu hình để judge trùng model generate — đánh mất
@@ -68,7 +71,7 @@ def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None)
             "Sửa MODEL_JUDGE trong .env."
         )
 
-    model_name = getattr(settings, _TASK_TO_SETTING[task_type])
+    model_name = model or getattr(settings, _TASK_TO_SETTING[task_type])
     # Judge cần temperature thấp để chấm điểm ổn định, không sáng tạo.
     temperature = 0.0 if task_type in ("classify", "judge") else settings.llm_temperature
 

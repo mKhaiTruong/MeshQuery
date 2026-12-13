@@ -1,0 +1,102 @@
+"""Planner cascade (PLANNER_CASCADE_MODEL): cheap model first, strong model only on ask-back or broken output."""
+
+import json
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.planner import PlannerError, PlannerTicket, analyze_ticket
+
+READY = {
+    "status": "ready",
+    "intent": "UC03",
+    "domains": ["marketing", "sales"],
+    "metrics": ["reported_roas", "reconciled_roas"],
+    "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"},
+}
+ASK = {"status": "needs_clarification", "intent": None, "domains": [], "metrics": [], "filters": None,
+       "suggestions": ["Bạn muốn xem kỳ nào?"]}
+UNSUP = {"status": "unsupported", "intent": None, "domains": [], "metrics": [], "filters": None, "suggestions": []}
+TICKET = PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")
+
+
+def client(*outputs):
+    return Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=json.dumps(o) if isinstance(o, dict) else o)
+                                               for o in outputs]))
+
+
+@pytest.fixture
+def models(monkeypatch):
+    """Route get_llm by model: None -> cheap client, "strong" -> strong client. Returns the two clients via dict."""
+    clients = {}
+
+    def factory(task, *, max_retries=None, model=None):
+        return Mock(bind=Mock(return_value=clients[model or "cheap"]))
+
+    monkeypatch.setattr("src.agents.planner.get_llm", factory)
+    return clients
+
+
+async def test_cascade_off_by_default(models, monkeypatch):
+    monkeypatch.delenv("PLANNER_CASCADE_MODEL", raising=False)
+    models["cheap"], models["strong"] = client(ASK), client(READY)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "needs_clarification"
+    models["strong"].ainvoke.assert_not_awaited()
+
+
+async def test_ready_answer_is_not_escalated(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client(READY), client(READY)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "ready"
+    models["strong"].ainvoke.assert_not_awaited()
+
+
+async def test_unsupported_answer_is_not_escalated(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client(UNSUP), client(READY)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "unsupported"
+    models["strong"].ainvoke.assert_not_awaited()
+
+
+async def test_ask_back_escalates_and_strong_answer_wins(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client(ASK), client(READY)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "ready"
+    assert models["strong"].ainvoke.await_count == 1
+    # the strong model gets a fresh message list, not the cheap model's retry notes
+    cheap_messages = models["cheap"].ainvoke.await_args.args[0]
+    assert models["strong"].ainvoke.await_args.args[0] == cheap_messages
+
+
+async def test_broken_output_escalates(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client("not json", "still not json"), client(READY)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "ready"
+
+
+async def test_strong_failure_on_ask_back_keeps_cheap_answer(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client(ASK), client("x", "y")
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "needs_clarification"
+
+
+async def test_strong_failure_after_broken_output_raises(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["cheap"], models["strong"] = client("x", "y"), client("x", "y")
+    with pytest.raises(PlannerError, match="invalid_planner_output"):
+        await analyze_ticket(TICKET)
+
+
+async def test_injected_llm_is_never_escalated(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    models["strong"] = client(READY)
+    run = await analyze_ticket(TICKET, llm=client(ASK))
+    assert run.analysis.status == "needs_clarification"
+    models["strong"].ainvoke.assert_not_awaited()
