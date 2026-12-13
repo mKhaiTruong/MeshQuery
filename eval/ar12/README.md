@@ -14,6 +14,8 @@ PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm p
 | `REVIEW_AR12.md` | bảng review nhãn |
 | `results/live_9705e76_rag11.json` | live baseline: 74 PASS |
 | `results/live_2f76278_rag11.json` | live sau #153/#154: **95 PASS** / 11 FAIL / 1 FLAKY |
+| `results/live_b30ac77_rag11.json` | **baseline hiện tại** @b30ac77 (2026-12-13): **97 PASS** / 10 FAIL / 0 FLAKY |
+| `colors_baseline_b30ac77.yaml` | màu baseline hiện tại (97🟢) — dùng cho `compare` từ giờ |
 | `results/echo_bdc2604.json` | echo @bdc2604 (2026-12-13): 107/107 |
 
 ## Chạy (từ gốc repo)
@@ -30,8 +32,8 @@ PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
 
 # so màu: FAIL nếu có câu 🟢 rớt
-.venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_9705e76_rag11.json \
-  --colors eval/ar12/colors_baseline_9705e76.yaml --new eval/ar12/results/live_<sha>_rag11.json
+.venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_b30ac77_rag11.json \
+  --colors eval/ar12/colors_baseline_b30ac77.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
 Thêm `--only N02,N03` để chạy vài câu.

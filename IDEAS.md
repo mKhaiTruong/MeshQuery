@@ -16,7 +16,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt. _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] `quality` **Sửa 11 case AR12 còn fail**: N02, N03, N09, N10, N23, N27, N55, N72, N82, N83, N86. _(2026-12-13)_
+- [ ] `quality` **Sửa 10 case AR12 còn fail** (baseline live @b30ac77: 97/107): 🟡 N03, N09, N10, N27, N82 · 🔴 N02, N55, N72, N83, N86. N23 đã tự lên 🟢. _(2026-12-13)_
 - [ ] `quality` **Bộ held-out mới, sạch** (AR12 đã dùng để tune, không còn khách quan). _(2026-12-13)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
