@@ -24,6 +24,7 @@ tokens in / cached in / out per model and $ from PRICES. Embeddings (RAG questio
 import argparse
 import asyncio
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -168,8 +169,9 @@ async def run(args):
         rows.append({"id": case["id"], "source_id": case["source_id"], "group": case["category"],
                      "style": case.get("style"), "question": case["ticket"]["question"],
                      "expected": case["expected_status"], "verdict": verdict, "usd": case_usd, "repeats": reps})
-        print(f"{case['source_id']:>5} {verdict:5} exp={case['expected_status']:<19} got={[r['kind'] for r in reps]}"
-              f" ${case_usd:.5f}", flush=True)
+        if not args.quiet or verdict != "PASS":
+            print(f"{case['source_id']:>5} {verdict:5} exp={case['expected_status']:<19} got={[r['kind'] for r in reps]}"
+                  f" ${case_usd:.5f}", flush=True)
     rev = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
     calls = len(rows) * args.repeats
     total_usd = run_cost.get("total", {}).get("usd")
@@ -187,7 +189,12 @@ async def run(args):
               if args.mode == "live" else None,
               "summary": summary, "cases": rows}
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    if args.quiet:
+        usd = summary["cost"]["usd_per_run"]
+        print(f"verdicts={summary['verdicts']} runs={calls} usd_total={total_usd or 0:.4f}"
+              f" usd_per_run={usd or 0:.5f} -> {args.output}")
+    else:
+        print(json.dumps(summary, ensure_ascii=False, indent=1))
 
 
 def compare(args):
@@ -227,12 +234,16 @@ def main():
     r.add_argument("--repeats", type=int, default=2)
     r.add_argument("--only")
     r.add_argument("--output", required=True)
+    r.add_argument("--quiet", action="store_true",
+                   help="print only non-PASS cases + a one-line summary; mute app logs (full detail stays in --output)")
     c = sub.add_parser("compare")
     c.add_argument("--baseline")
     c.add_argument("--colors", required=True)
     c.add_argument("--new", required=True)
     args = p.parse_args()
     if args.cmd == "run":
+        if args.quiet:
+            logging.disable(logging.WARNING)
         from src.config import get_settings
         if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or get_settings().openai_api_key):
             sys.exit("live mode needs OPENAI_API_KEY")

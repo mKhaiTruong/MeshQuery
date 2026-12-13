@@ -7,6 +7,8 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## 🧠 Chưa làm / đang làm
 
+- [ ] `devops` **Tách 3 file "viên gạch" backend** (`planner.py` 3011 dòng, `ticket_service.py` 1277, `plan_revision.py` 1163): guard trước LLM thành registry (mỗi guard 1 file + 1 file test), lexicon regex chuyển ra YAML, `planner.py` giữ làm facade re-export (không vỡ import). Baseline: pytest 2668 pass + echo AR12 107/107 phải giữ nguyên; metric: file src dài nhất ≤ 800 dòng, có test chặn file phình lại. Làm trước bộ held-out mới. _(2026-12-13)_
+- [ ] `devops` **Tách UI nặng** (`ManagerTicketsScreen.tsx` 1128, `mock/engine.ts` 1007, `ReportApprovalScreen.tsx` 947, `Dashboard.tsx` 880): hook + component con, fixture mock ra JSON. Sau khi xong backend. _(2026-12-13)_
 - [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
