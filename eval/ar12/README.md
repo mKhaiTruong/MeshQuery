@@ -1,0 +1,37 @@
+# AR12 — held-out "act as expected" (107 câu)
+
+Chuyển từ `FinalProject/heldout/` (2026-12-13). ⚠️ Đã dùng để tune → không còn là held-out sạch.
+
+PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm proposal đúng plan), hỏi lại khi thiếu thông tin, từ chối khi ngoài phạm vi. Mọi lượt phải pass, không thì `FLAKY`.
+
+| File | Là gì |
+|---|---|
+| `planner_unseen_v2.yaml` | 107 câu + nhãn (sha256 `7848b842…127a`) |
+| `act_eval.py` | runner: `run` (echo/live) + `compare` theo màu |
+| `colors_baseline_9705e76.yaml` | màu 🟢🟡🔴 từng câu @9705e76 (74/19/14) |
+| `BASELINE_AR12.md` | báo cáo baseline + nguyên nhân từng câu 🟡🔴 |
+| `FAIL_ANALYSIS_AR12.md` | 11 câu còn fail sau #154 |
+| `REVIEW_AR12.md` | bảng review nhãn |
+| `results/live_9705e76_rag11.json` | live baseline: 74 PASS |
+| `results/live_2f76278_rag11.json` | live sau #153/#154: **95 PASS** / 11 FAIL / 1 FLAKY |
+| `results/echo_bdc2604.json` | echo @bdc2604 (2026-12-13): 107/107 |
+
+## Chạy (từ gốc repo)
+
+```bash
+# echo — miễn phí: LLM giả trả đúng nhãn → fail = code deterministic làm hỏng (bug 🟡)
+env -u OPENAI_API_KEY PYTHONIOENCODING=utf-8 \
+  .venv/Scripts/python eval/ar12/act_eval.py run --mode echo \
+  --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/echo_<sha>.json
+
+# live — TỐN TIỀN (gpt-4o-mini, ~vài cent). Cấu hình baseline: PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1, 2 lượt
+PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
+  .venv/Scripts/python eval/ar12/act_eval.py run --mode live --repeats 2 \
+  --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
+
+# so màu: FAIL nếu có câu 🟢 rớt
+.venv/Scripts/python eval/ar12/act_eval.py compare --baseline eval/ar12/results/live_9705e76_rag11.json \
+  --colors eval/ar12/colors_baseline_9705e76.yaml --new eval/ar12/results/live_<sha>_rag11.json
+```
+
+Thêm `--only N02,N03` để chạy vài câu.
