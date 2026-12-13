@@ -73,3 +73,28 @@ async def test_stub_planner_llm_still_asks_when_period_missing():
 
     assert run.analysis.status == "needs_clarification"
     assert run.analysis.suggestions
+
+
+def test_default_base_url_is_openai(monkeypatch):
+    """Không set LLM_BASE_URL → hành vi cũ, gọi api.openai.com."""
+    for name in ("LLM_BASE_URL", "OPENAI_BASE_URL", "OPENAI_API_BASE"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    assert str(get_llm("classify").root_client.base_url).startswith("https://api.openai.com/")
+
+
+@pytest.mark.parametrize("task", ["classify", "generate", "judge"])
+def test_llm_base_url_routes_every_task_to_compatible_provider(monkeypatch, task):
+    """LLM_BASE_URL đổi provider OpenAI-compatible (vd Groq) cho mọi task, không sửa code."""
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+    get_settings.cache_clear()
+    assert str(get_llm(task).root_client.base_url).startswith("https://api.groq.com/openai/v1")
+
+
+def test_empty_llm_base_url_falls_back_to_openai(monkeypatch):
+    """`LLM_BASE_URL=` (trống như .env.example) không được thành base_url rỗng."""
+    monkeypatch.setenv("LLM_BASE_URL", "")
+    for name in ("OPENAI_BASE_URL", "OPENAI_API_BASE"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    assert str(get_llm("generate").root_client.base_url).startswith("https://api.openai.com/")

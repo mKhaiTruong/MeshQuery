@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # không đốt model mạnh cho việc classify). Judge PHẢI khác model generator
     # để tránh self-preference bias (bài học team 002 — eval judge riêng).
     openai_api_key: str = ""
+    # Endpoint OpenAI-compatible cho chat model (Groq, Gemini, OpenRouter, Ollama...). Trống = api.openai.com.
+    # Chỉ áp cho get_llm(); embeddings (PLANNER_RAG_EXAMPLES) vẫn gọi OpenAI thật.
+    llm_base_url: str | None = None
     model_name: str = "gpt-4o"  # legacy alias cho model_generate
     model_classify: str = "gpt-4o-mini"  # cheap: classify / route / quyết định tool
     model_generate: str = "gpt-4o"  # strong: sinh câu trả lời cuối

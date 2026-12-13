@@ -10,7 +10,8 @@ router 2 tầng). `get_llm(task_type)` là điểm duy nhất quyết định mo
               chấm điểm (bài học team 002 DevCoach: judge phải tách khỏi
               generator, nếu không eval sẽ tự khen chính nó)
 
-Đổi model = đổi 1 dòng .env, không sửa code.
+Đổi model = đổi 1 dòng .env, không sửa code. Đổi provider OpenAI-compatible
+(Groq, Gemini, OpenRouter, Ollama) = set `LLM_BASE_URL` + key của provider đó.
 """
 
 import json
@@ -74,6 +75,7 @@ def get_llm(task_type: TaskType = "generate", *, max_retries: int | None = None)
     return ChatOpenAI(
         model=model_name,
         api_key=settings.openai_api_key,
+        base_url=settings.llm_base_url or None,
         temperature=temperature,
         max_retries=max_retries,
         max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
