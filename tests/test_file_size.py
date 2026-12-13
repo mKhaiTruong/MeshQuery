@@ -14,10 +14,6 @@ MAX_LINES = 800
 SOURCES = [("src", "*.py"), ("web/components", "*.tsx"), ("web/lib", "*.ts"), ("web/app", "*.tsx")]
 OVERSIZED = {
     "src/models/schemas.py": 992,
-    "web/components/manager/ManagerTicketsScreen.tsx": 1128,
-    "web/lib/mock/engine.ts": 1007,
-    "web/components/analyst/ReportApprovalScreen.tsx": 947,
-    "web/components/report/Dashboard.tsx": 880,
 }
 
 
