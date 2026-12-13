@@ -15,6 +15,7 @@ PASS = app **hành xử đúng**: `ready` đúng plan (hoặc hỏi lại kèm p
 | `results/live_9705e76_rag11.json` | live baseline: 74 PASS |
 | `results/live_2f76278_rag11.json` | live sau #153/#154: **95 PASS** / 11 FAIL / 1 FLAKY |
 | `results/live_b30ac77_rag11.json` | **baseline hiện tại** @b30ac77 (2026-12-13): **97 PASS** / 10 FAIL / 0 FLAKY |
+| `BASELINE_b30ac77.md` | **report baseline hiện tại** (10 câu fail + nguyên nhân) |
 | `colors_baseline_b30ac77.yaml` | màu baseline hiện tại (97🟢) — dùng cho `compare` từ giờ |
 | `results/echo_bdc2604.json` | echo @bdc2604 (2026-12-13): 107/107 |
 
