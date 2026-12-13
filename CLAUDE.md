@@ -1,3 +1,23 @@
+# 🧭 MeshQuery — đọc trước (bản solo của Khuê, từ 2026-12-13)
+
+> Phần dưới mục này là CLAUDE.md gốc của template/khoá học P-168: vẫn đúng về kỹ thuật, nhưng các luật team (emp/root, reviewer, log nộp trường) **không còn áp dụng**.
+
+- **Bối cảnh**: P-168 (VinUni AI20K, DATA-08) đã demo xong, team giải tán. Khuê làm tiếp một mình: vừa làm sản phẩm thật, vừa làm portfolio AI Engineer (khoe được cả data, backend, devops).
+- **Remote**: `origin` = repo private `mKhaiTruong/MeshQuery` (push vào đây, nhánh chính `develop`) · `school` = repo trường, **không bao giờ push**.
+- **Ý tưởng**: `IDEAS.md` + skill `/ideas`. Đọc trước khi brainstorm; ý tưởng được giữ → ghi ngay; xong experiment → cập nhật ✅/❌ kèm số.
+- **Experiment**: chốt baseline + metric trước khi code, báo bảng so sánh. Eval theo màu Green/Yellow/Red (memory bên dưới).
+- **Chi phí API là giới hạn chính**: test bằng mock (unset `OPENAI_API_KEY`, `PLANNER_LLM`); không gọi API trả phí nếu Khuê chưa đồng ý; chạy tiền thật chỉ để chốt số.
+- **Baseline hiện tại**: `.venv` (uv, Python 3.11) → `ruff check src tests` sạch, `pytest -q` **2610 pass / 18 skip** (@ea940ac).
+- **Hook log của trường** (`.ai-log/`, `scripts/log_*.py`, `submit_log.py`): tạm giữ nguyên, chỉ ghi file local (đã gitignore), git hook gửi log chưa cài. Gỡ sau khi Khuê đồng ý.
+- **Memory** của repo: `.claude/memory/` (ổ D, không ghi vào `~/.claude`). Lịch sử dài của P-168: `D:\projects\FinalProject\MANAGER_LOG.md`.
+- Làm xong feature → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
+
+@.claude/memory/meshquery-solo-continuation.md
+@.claude/memory/p168-eval-act-as-expected.md
+@.claude/memory/visual-design-taste.md
+
+---
+
 # CLAUDE.md — Project context cho Claude Code (C4/C5)
 
 > Inspire team 001 (PROJECT_CONTEXT Quick Rehydrate) + team 008 (CLAUDE.md structure).
