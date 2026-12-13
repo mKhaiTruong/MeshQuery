@@ -1,0 +1,34 @@
+# 💡 Ideas
+
+Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần brainstorm. Skill `/ideas` để thêm/cập nhật.
+
+**Trạng thái:** `- [ ]` chưa làm · `- [ ] 🔄` đang làm · `- [x] ✅` làm xong, thành công · `- [x] ❌` làm xong, thất bại · `- ~~…~~ 🚫` bỏ giữa chừng (ghi lý do)
+**Tag:** `cost` tiết kiệm API · `quality` chất lượng agent · `feature` tính năng · `devops` CI/deploy · `portfolio` khoe/CV
+
+## 🧠 Chưa làm / đang làm
+
+- [ ] `cost` **`OPENAI_BASE_URL`**: một biến config để đổi sang provider tương thích OpenAI (Groq, Gemini, OpenRouter `:free`, Ollama). Điểm sửa duy nhất: `get_llm()` ở `src/services/llm.py`. _(2026-12-13)_
+- [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
+- [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
+- [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
+- [ ] `cost` **Eval chia tầng**: smoke 20–30 case đại diện + model rẻ khi thử ý tưởng; full set + model thật chỉ khi chốt. _(2026-12-13)_
+- [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
+- [ ] `cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt. _(2026-12-13)_
+- [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
+- [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
+- [ ] `quality` **Sửa 11 case AR12 còn fail**: N02, N03, N09, N10, N23, N27, N55, N72, N82, N83, N86. _(2026-12-13)_
+- [ ] `quality` **Bộ held-out mới, sạch** (AR12 đã dùng để tune, không còn khách quan). _(2026-12-13)_
+- [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
+- [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
+- [ ] `devops` **CI trên GitHub-hosted runner** thay self-hosted (repo cá nhân không có runner → job treo). _(2026-12-13)_
+- [ ] `devops` **Gỡ phần riêng của trường** (hook log, `.ai-log`, `log_*.py`, `submit_log.py`) khi đã chắc không cần. _(2026-12-13)_
+- [ ] `portfolio` **Brand + README kể chuyện** (tên riêng, demo live, số eval, cách đo). Hỏi BTC về IP + báo team trước khi public. _(2026-12-13)_
+- [ ] `portfolio` **Bài viết** "NL → SQL trên Data Mesh: 53.8% → 96.2%" + LLMOps tiết kiệm chi phí. _(2026-12-13)_
+
+## ✅❌ Đã làm
+
+_(chưa có)_
+
+## 🚫 Đã bỏ
+
+_(chưa có)_
