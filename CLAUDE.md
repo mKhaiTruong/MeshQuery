@@ -14,6 +14,7 @@
 - **Memory** của repo: `.claude/memory/` (ổ D, không ghi vào `~/.claude`). Lịch sử dài của P-168: `D:\projects\FinalProject\MANAGER_LOG.md`.
 - Làm xong feature → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
 
+@.claude/memory/meshquery-handoff.md
 @.claude/memory/meshquery-solo-continuation.md
 @.claude/memory/p168-eval-act-as-expected.md
 @.claude/memory/visual-design-taste.md
