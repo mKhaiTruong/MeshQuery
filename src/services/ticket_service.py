@@ -23,52 +23,24 @@ import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Protocol
 from uuid import uuid4
 
-from langchain_core.runnables import Runnable
-
-from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.plan_builder import (
-    CLARIFICATION_MESSAGE,
-    PlanBuildError,
     PlanBuildResult,
-    QueryValidator,
-    _period_label,
-    build_query_plan,
-    render_interpretation,
 )
-from src.agents.plan_revision import revise_query_plan
 from src.agents.planner import (
-    PlannerAnalysis,
-    PlannerError,
     PlannerTicket,
-    analyze_ticket,
-    metric_display_name,
-    safe_error_detail,
 )
 from src.agents.query_registry import Domain
-from src.agents.template_selector import BindValue, TemplateSelector
 from src.models.schemas import (
-    BusinessInsight,
-    BusinessInsights,
     ClarificationAnswer,
     DomainResult,
     DraftReport,
     Error,
-    InsightEdit,
-    InsightRegenerate,
-    InsightRemove,
-    InsightVerification,
-    InsightVerify,
     OperationType,
     PlanDecision,
     PlannerStatus,
-    Proposal,
-    ProposalSlots,
-    PublishedInsight,
     PublishedReport,
     QueryKind,
     QueryPlan,
@@ -81,39 +53,48 @@ from src.models.schemas import (
 )
 from src.services.business_insights import (
     BusinessInsightService,
-    bind_insights,
-    build_payload,
-    insight_content_hash,
-    insight_verdict,
 )
 from src.services.chart_selection import ChartSelector
 from src.services.executor import (
-    DEV_MAX_ROWS_SCANNED,
     Connector,
-    DevQueryValidator,
     ForbiddenDomainsError,
     execute_plan,
 )
-from src.services.filter_report import validate_filter_summary
-from src.services.metric_evidence import (
-    MetricEvidenceError,
-    build_filter_table,
-    build_metric_evidence,
-    build_rank_table,
-    build_trend_table,
-    filter_threshold,
-)
-from src.services.metric_report import validate_metric_summary
-from src.services.rank_report import validate_rank_summary
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
-from src.services.report_grounding import GroundingResult, validate_final_report_grounding
-from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult, regenerate_report
-from src.services.trend_report import validate_trend_summary
-from src.services.verified_claim_catalog import VerifiedClaimCatalog, build_verified_claim_catalog
+from src.services.ticket_adapters import PLAN_REVISE_EXAMPLES as PLAN_REVISE_EXAMPLES
+from src.services.ticket_adapters import REPHRASE_SUGGESTION as REPHRASE_SUGGESTION
+from src.services.ticket_adapters import UC03_REVISE_EXAMPLES as UC03_REVISE_EXAMPLES
+from src.services.ticket_adapters import LlmPlanner as LlmPlanner
+from src.services.ticket_adapters import LlmReportReviser as LlmReportReviser
+from src.services.ticket_adapters import Planner as Planner
+from src.services.ticket_adapters import ReportReviser as ReportReviser
+from src.services.ticket_adapters import Viewer as Viewer
+from src.services.ticket_adapters import _ground_edited_summary as _ground_edited_summary
+from src.services.ticket_adapters import _is_uc03 as _is_uc03
+from src.services.ticket_adapters import _knowledge_scope as _knowledge_scope
+from src.services.ticket_adapters import _plan_revise_suggestions as _plan_revise_suggestions
+from src.services.ticket_adapters import _value_errors_only as _value_errors_only
+from src.services.ticket_adapters import _without_proposal as _without_proposal
+from src.services.ticket_errors import (  # re-export: ticket_service.py is the facade
+    InvalidTicketRequestError as InvalidTicketRequestError,
+)
+from src.services.ticket_errors import PlanRevisionError as PlanRevisionError
+from src.services.ticket_errors import ReportRevisionError as ReportRevisionError
+from src.services.ticket_errors import RevisionRefusedError as RevisionRefusedError
+from src.services.ticket_errors import TicketConflictError as TicketConflictError
+from src.services.ticket_errors import TicketNotFoundError as TicketNotFoundError
+from src.services.ticket_errors import TicketServiceError as TicketServiceError
+from src.services.ticket_insights import TicketInsightsMixin
+from src.services.ticket_records import (  # re-export: ticket_service.py is the facade
+    InMemoryTicketRepository as InMemoryTicketRepository,
+)
+from src.services.ticket_records import TicketRecord as TicketRecord
+from src.services.ticket_records import TicketRepository as TicketRepository
+from src.services.ticket_records import _with
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -125,65 +106,11 @@ NO_PROPOSAL_MESSAGE = "Không có đề xuất để xác nhận"
 CONFIRM_PREFIX = "Xác nhận: "  # dòng ghi vào clarifications khi Manager bấm [Đúng] (#120)
 
 
-# ---------------------------------------------------------------------------
-# Lỗi tầng service → route map sang HTTP code
-# ---------------------------------------------------------------------------
-
-
-class TicketServiceError(Exception):
-    """Gốc của lỗi service; `message` hiện thẳng lên UI (tiếng Việt)."""
-
-    def __init__(self, message: str):
-        super().__init__(message)
-        self.message = message
-
-
-class TicketNotFoundError(TicketServiceError):
-    """Ticket không tồn tại, hoặc Manager xem ticket người khác (→ 404, không lộ ticket tồn tại)."""
-
-
-class TicketConflictError(TicketServiceError):
-    """Thao tác sai trạng thái ticket hoặc lệch `revision` (→ 409)."""
-
-
-class InvalidTicketRequestError(TicketServiceError):
-    """Body đúng schema nhưng sai so với state, vd câu làm rõ ghép vượt 2000 ký tự (→ 422)."""
-
-
-class RevisionRefusedError(TicketServiceError):
-    """Feedback revise không dùng được (→ 422, body là `error`); ticket giữ nguyên như trước khi revise.
-
-    Args:
-        error: Lý do hiện lên UI, `code` là `needs_clarification` (kèm `suggestions`) hoặc `unsupported`.
-    """
-
-    def __init__(self, error: Error):
-        super().__init__(error.message)
-        self.error = error
-
-
-class PlanRevisionError(RevisionRefusedError):
-    """Planner không dựng được plan mới từ feedback (Gate 1, hoặc Gate 2 `requires_replan`)."""
-
-
-class ReportRevisionError(RevisionRefusedError):
-    """Feedback Gate 2 mơ hồ, không biết trình bày lại draft thế nào."""
-
-
 REPORT_REVISE_SUGGESTIONS = [
     "Viết ngắn gọn hơn",
     "Dùng ngôn ngữ dễ hiểu, ít thuật ngữ",
     "Trình bày dạng bảng",
 ]
-
-# Mẫu feedback Gate 1 đã chạy được trên live (#76 mục 4); UI bấm chip = điền nguyên văn vào ô góp ý.
-PLAN_REVISE_EXAMPLES = [
-    "Chỉ lấy TikTok",
-    "Loại thêm Facebook",
-    "Không loại Facebook nữa",
-    "Đổi kỳ sang 2026-09",
-]
-UC03_REVISE_EXAMPLES = ["low_ratio = 0.8"]
 
 # Lời tóm tắt của các loại plan này phải đúng bản render tất định (`_ground_edited_summary`) → không sửa tay được.
 LOCKED_SUMMARY_OPS = frozenset({
@@ -194,381 +121,8 @@ LOCKED_SUMMARY_OPS = frozenset({
 })
 
 
-def _is_uc03(plan: QueryPlan) -> bool:
-    return any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
-
-
-def _plan_revise_suggestions(plan: QueryPlan, planner_suggestions: Sequence[str] | None) -> list[str]:
-    """Gộp chip của Planner (giữ trước) với mẫu feedback Gate 1, bỏ trùng.
-
-    Returns:
-        Danh sách chip theo thứ tự hiện, vd `["Dùng Reported ROAS.", "Chỉ lấy TikTok", ..., "low_ratio = 0.8"]`
-        (mẫu `low_ratio` chỉ khi plan UC03).
-    """
-    examples = [*PLAN_REVISE_EXAMPLES, *(UC03_REVISE_EXAMPLES if _is_uc03(plan) else [])]
-    return list(dict.fromkeys([*(planner_suggestions or []), *examples]))
-
-
-# ---------------------------------------------------------------------------
-# Phụ thuộc inject
-# ---------------------------------------------------------------------------
-
-
-class Viewer(Protocol):
-    """Người gọi API: `routes.MockUser` khớp interface này mà service không phải import routes."""
-
-    @property
-    def user_id(self) -> str: ...
-
-    @property
-    def role(self) -> str: ...
-
-    @property
-    def domains(self) -> frozenset[str]: ...
-
-
-def _knowledge_scope(viewer: Viewer) -> RetrievalScope | None:
-    return RetrievalScope.from_permissions(viewer.role, getattr(viewer, "knowledge_domains", frozenset()))
-
-
-class Planner(Protocol):
-    """Chạy Planner + build plan cho 1 ticket (test thay bằng planner giả trả `PlanBuildResult`)."""
-
-    async def plan(
-        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
-    ) -> PlanBuildResult:
-        """Phân tích câu hỏi rồi build `QueryPlan` (SQL mẫu đã bind) + `bindings`.
-
-        Raises:
-            PlannerError: LLM lỗi / trả JSON sai (route → 502).
-            PlanBuildError: Ngân hàng SQL / tham số sai (route → 500).
-        """
-        ...
-
-    async def revise(
-        self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
-    ) -> PlanBuildResult:
-        """Sửa `current_plan` theo feedback của Analyst thành plan `revision` mới.
-
-        Raises:
-            PlannerError: LLM lỗi / trả JSON sai (route → 502).
-            PlanBuildError: `revision` sai hoặc ngân hàng SQL lỗi (route → 500).
-        """
-        ...
-
-
-def _without_proposal(error: Error | None) -> Error | None:
-    """Bỏ `proposal` khỏi lỗi hỏi lại; `message` (đang là câu đề xuất) về câu hỏi lại chung."""
-    if error is None or error.proposal is None:
-        return error
-    return error.model_copy(update={"proposal": None, "message": CLARIFICATION_MESSAGE})
-
-
-def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
-    """Kiểm `edited_summary` ở Gate 2 theo loại plan.
-
-    query / rank / filter metric, trend_analysis: lời phải đúng bản render tất định, dựng lại evidence từ
-    `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
-
-    Raises:
-        InvalidTicketRequestError: Không dựng lại được evidence từ draft (vd dữ liệu draft hỏng).
-    """
-    last_op = plan.operations[-1].op if plan.operations else None
-    results = draft.evidence.domain_results
-    try:
-        if last_op == OperationType.QUERY_METRIC:
-            return validate_metric_summary(edited, build_metric_evidence(plan, results))
-        if last_op == OperationType.RANK_METRIC:
-            args = plan.operations[-1].args
-            ranked = build_rank_table(plan, results)
-            return validate_rank_summary(edited, ranked, limit=args["limit"], direction=args["direction"])
-        if last_op == OperationType.FILTER_METRIC:
-            operator, threshold = filter_threshold(plan)
-            filtered = build_filter_table(plan, results)
-            return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
-        if last_op == OperationType.TREND_ANALYSIS:
-            return validate_trend_summary(edited, build_trend_table(plan, results))
-    except MetricEvidenceError as exc:
-        raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
-    return validate_final_report_grounding(edited, draft, plan=plan)
-
-
-# Chip khi Planner không đọc được output LLM sau mọi lượt retry (trước đây 502 `invalid_planner_output`).
-REPHRASE_SUGGESTION = (
-    "Hệ thống chưa xử lý được câu này. Bạn thử diễn đạt lại, ghi rõ chỉ số và kỳ, ví dụ 'Chi phí quảng cáo tháng 10/2026'."
-)
-
-
-# Lỗi Pydantic chỉ về GIÁ TRỊ số (vượt khoảng / sai kiểu số), không phải field lạ hay guard ngữ nghĩa.
-_VALUE_ERROR_TYPES = frozenset({
-    "less_than", "less_than_equal", "greater_than", "greater_than_equal",
-    "float_type", "float_parsing", "int_type", "int_parsing", "finite_number",
-})
-
-
-def _value_errors_only(errors: tuple[str, ...]) -> bool:
-    return bool(errors) and all(set(error.split(",")) <= _VALUE_ERROR_TYPES for error in errors)
-
-
-class LlmPlanner:
-    """Planner thật: `analyze_ticket` (B02, LLM classify) → `build_query_plan` (B03).
-
-    Args:
-        llm: LLM classify; `None` = provider thật theo config.
-        validator: Validator SQL; `None` = `DevQueryValidator` (guard SELECT-only, `est_cost = 0`).
-        selector: Ngân hàng SQL; `None` = manifest mặc định.
-        max_rows_scanned: Ngưỡng `too_broad` cho mỗi query.
-        summary_label: Chuỗi gắn trước `QueryPlan.summary`, vd nhãn MOCK khi dùng stub LLM.
-        stub_revise: `True` khi `PLANNER_LLM=stub`: revise bỏ qua LLM, trả lại plan cũ với
-            `revision + 1` (stub chỉ biết trả JSON `PlannerAnalysis`, gọi `revise_query_plan` sẽ luôn ra
-            422 hỏi lại (output không bám góp ý)).
-    """
-
-    def __init__(
-        self,
-        llm: Runnable | None = None,
-        *,
-        validator: QueryValidator | None = None,
-        selector: TemplateSelector | None = None,
-        max_rows_scanned: int = DEV_MAX_ROWS_SCANNED,
-        summary_label: str | None = None,
-        stub_revise: bool = False,
-    ):
-        self._llm = llm
-        self._validator = validator if validator is not None else DevQueryValidator()
-        self._selector = selector
-        self._max_rows_scanned = max_rows_scanned
-        self._summary_label = summary_label
-        self._stub_revise = stub_revise
-
-    async def plan(
-        self, ticket: PlannerTicket, *, revision: int = 1, knowledge_scope: RetrievalScope | None = None,
-    ) -> PlanBuildResult:
-        """Chạy LLM classify rồi build plan với `revision` cho trước.
-
-        Có ứng viên đề xuất (#120) thì kết quả vẫn `needs_clarification` nhưng mang `plan` /
-        `bindings` của ứng viên + `error.proposal` (xem `_propose`).
-        """
-        try:
-            run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
-        except PlannerError as exc:
-            # AR12 (N34): LLM điền số sai ràng buộc mọi lượt (vd low_ratio = 1.5 > 1) → hỏi lại, không 502 cho câu
-            # hợp lệ. Field lạ (vd "sql" — output độc, redteam RT2-SQL), guard ngữ nghĩa, lỗi provider / mạng
-            # vẫn raise như cũ (502, không lưu ticket).
-            if str(exc) != "invalid_planner_output" or not _value_errors_only(exc.validation_errors):
-                raise
-            logger.warning(
-                "planner_invalid_output_ask_back attempts=%s errors=%s", exc.attempts, ",".join(exc.validation_errors),
-            )
-            analysis = PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[REPHRASE_SUGGESTION])
-            return self._label(self._build(analysis, revision))
-        built = self._build(run.analysis, revision)
-        if run.analysis.proposed is not None:
-            built = self._propose(built, run.analysis.proposed, revision, knowledge_scope)
-        return self._label(built)
-
-    def _build(self, analysis: PlannerAnalysis, revision: int) -> PlanBuildResult:
-        return build_query_plan(
-            analysis,
-            validator=self._validator,
-            max_rows_scanned=self._max_rows_scanned,
-            revision=revision,
-            selector=self._selector,
-        )
-
-    def _propose(
-        self,
-        refused: PlanBuildResult,
-        candidate: PlannerAnalysis,
-        revision: int,
-        knowledge_scope: RetrievalScope | None,
-    ) -> PlanBuildResult:
-        """Dựng plan cho ứng viên đề xuất; không dựng được thì giữ nguyên câu hỏi lại cũ.
-
-        Args:
-            refused: Kết quả `needs_clarification` của phân tích gốc (giữ `suggestions`).
-            candidate: Phân tích READY query_metric đã qua verifier.
-            revision: Revision của plan nếu Manager xác nhận.
-            knowledge_scope: Scope của người hỏi, để lấy nhãn metric trong catalog.
-
-        Returns:
-            `refused` nếu builder lỗi / không ra READY / kỳ không có nhãn. Ngược lại vẫn
-            `needs_clarification`, kèm `plan` + `bindings` chờ xác nhận và `error.proposal`
-            (`message` = `interpretation`).
-        """
-        try:
-            pending = self._build(candidate, revision)
-        except PlanBuildError as exc:
-            logger.info("planner_proposal_dropped reason=build_error detail=%s", safe_error_detail(exc))
-            return refused
-        params = pending.plan.params if pending.plan is not None else None
-        period = _period_label(params.period_start, params.period_end, params.grain) if params else None
-        # Mỗi điều kiện 1 lý do riêng, kiểm theo thứ tự (trước đây chung "build_<status>" → "build_ready" khó hiểu).
-        if pending.status != PlannerStatus.READY:
-            reason = f"build_{pending.status}"
-        elif period is None:
-            reason = "period_label"
-        elif refused.error is None:
-            reason = "no_refusal_error"
-        else:
-            reason = None
-        if reason is not None:
-            logger.info("planner_proposal_dropped reason=%s", reason)
-            return refused
-        slots = ProposalSlots(
-            metric=candidate.metrics[0], period=period,
-            channels=params.channels, exclude_channels=params.exclude_channels,
-        )
-        interpretation = render_interpretation(slots, metric_display_name(slots.metric, knowledge_scope))
-        error = refused.error.model_copy(update={
-            "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),
-        })
-        return PlanBuildResult(
-            status=PlannerStatus.NEEDS_CLARIFICATION, plan=pending.plan, error=error, bindings=pending.bindings,
-        )
-
-    async def revise(
-        self, ticket: PlannerTicket, current_plan: QueryPlan, feedback: str, *, revision: int
-    ) -> PlanBuildResult:
-        """Gọi `revise_query_plan` (B, #29) với cùng LLM / validator / ngân hàng SQL như `plan`.
-
-        Chế độ stub: build lại từ chính ticket (stub LLM cố định → ra đúng plan cũ) với
-        `revision` mới, để có `bindings` mới đi kèm; feedback bị bỏ qua.
-        """
-        if self._stub_revise:
-            return await self.plan(ticket, revision=revision)
-        built = await revise_query_plan(
-            ticket,
-            current_plan,
-            feedback,
-            revision=revision,
-            validator=self._validator,
-            max_rows_scanned=self._max_rows_scanned,
-            selector=self._selector,
-            llm=self._llm,
-        )
-        return self._label(built)
-
-    def _label(self, built: PlanBuildResult) -> PlanBuildResult:
-        if self._summary_label and built.plan is not None:
-            plan = built.plan.model_copy(update={"summary": self._summary_label + built.plan.summary})
-            built = replace(built, plan=plan)
-        return built
-
-
-class ReportReviser(Protocol):
-    """Tạo lại draft Gate 2 từ feedback (test thay bằng bản giả trả `ReportRegenerationResult`)."""
-
-    async def regenerate(
-        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
-    ) -> ReportRegenerationResult:
-        """Trình bày lại `draft` theo feedback, giữ nguyên evidence.
-
-        Returns:
-            `ready` (kèm draft mới) / `needs_clarification` / `requires_replan` (feedback đòi đổi dữ liệu).
-
-        Raises:
-            ReportRegenerationError: LLM lỗi / trả JSON sai (route → 502).
-            InvalidEvidenceError: Draft không đủ điều kiện tạo lại (vd Number check fail).
-        """
-        ...
-
-
-class LlmReportReviser:
-    """Reviser thật: `regenerate_report` (B, #29).
-
-    Args:
-        llm: LLM phân loại feedback; `None` = provider thật theo config.
-        stub: `True` khi `PLANNER_LLM=stub`: bỏ qua LLM + feedback, trả lại draft cũ với `revision` mới.
-    """
-
-    def __init__(self, llm: Runnable | None = None, *, stub: bool = False):
-        self._llm = llm
-        self._stub = stub
-
-    async def regenerate(
-        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
-    ) -> ReportRegenerationResult:
-        """Gọi `regenerate_report` trên evidence của chính draft hiện tại."""
-        if self._stub:
-            return ReportRegenerationResult(status="ready", draft=draft, revision=revision)
-        return await regenerate_report(
-            draft, draft.evidence, feedback, revision=revision, current_revision=current_revision, llm=self._llm,
-        )
-
-
-# ---------------------------------------------------------------------------
-# State
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class TicketRecord:
-    """Toàn bộ state server của 1 ticket; `TicketView` chỉ là lát cắt theo quyền xem.
-
-    `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
-    `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
-    `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
-    `pending_plan` / `pending_bindings`: plan dựng sẵn cho `error.proposal` (#120), chờ Manager
-    bấm [Đúng]; không bao giờ ra API, bị xóa ở mọi lần `_apply_plan` không có proposal.
-    """
-
-    ticket: Ticket
-    error: Error | None = None
-    plan: QueryPlan | None = None
-    bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
-    pending_plan: QueryPlan | None = None
-    pending_bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
-    domain_results: list[DomainResult] = field(default_factory=list)
-    draft_report: DraftReport | None = None
-    published_report: PublishedReport | None = None
-    clarifications: list[str] = field(default_factory=list)
-    plan_history: list[QueryPlan] = field(default_factory=list)
-
-
-class TicketRepository(Protocol):
-    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 3 method này.
-
-    Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
-    → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
-    """
-
-    def get(self, ticket_id: str) -> TicketRecord | None:
-        """Trả record theo `ticket_id`, `None` nếu không có."""
-        ...
-
-    def list_newest_first(self) -> list[TicketRecord]:
-        """Trả mọi record, ticket tạo sau đứng trước."""
-        ...
-
-    def save(self, record: TicketRecord) -> None:
-        """Ghi record (tạo mới hoặc ghi đè theo `ticket.ticket_id`)."""
-        ...
-
-
-class InMemoryTicketRepository(dict[str, TicketRecord]):
-    """Repository trong RAM (restart server là mất), dùng cho demo và test.
-
-    Kế thừa `dict` (`get` có sẵn) để test cũ vẫn đọc / xóa store như dict. Ghi đè key cũ
-    giữ nguyên vị trí chèn ban đầu → thứ tự "mới tạo trước" không đổi sau mỗi lần `save`.
-    """
-
-    def list_newest_first(self) -> list[TicketRecord]:
-        """Trả record theo thứ tự chèn ngược (không theo `created_at`, xem `TicketService.list_tickets`)."""
-        return list(reversed(self.values()))
-
-    def save(self, record: TicketRecord) -> None:
-        """Ghi record theo `ticket.ticket_id`."""
-        self[record.ticket.ticket_id] = record
-
-
 def _utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-def _with(ticket: Ticket, **update) -> Ticket:
-    # model_copy không chạy validator → dựng lại để vẫn ép luật feedback / updated_at.
-    return Ticket.model_validate({**ticket.model_dump(), **update})
 
 
 def _denied_domains(viewer: Viewer, plan: QueryPlan) -> list[Domain]:
@@ -601,7 +155,7 @@ _METRIC_DATA_ERRORS = {
 # ---------------------------------------------------------------------------
 
 
-class TicketService:
+class TicketService(TicketInsightsMixin):
     """Điều phối Ticket → Planner → Gate 1 → Executor → ReportBuilder → Gate 2.
 
     Pattern: service layer + dependency injection (Planner / ReportBuilder là Protocol).
@@ -948,149 +502,6 @@ class TicketService:
             logger.info("ticket published id=%s report=%s by=%s", ticket_id, draft.report_id, viewer.user_id)
             _log_decision("gate2", record, decision.action, viewer)
             return record
-
-    # ----- Business Insights (#146) -----
-
-    async def _with_business_insights(self, record: TicketRecord, draft: DraftReport) -> DraftReport:
-        """Gắn insight vào draft sau Gate 1; mọi lỗi → draft giữ nguyên (insight là phần tùy chọn)."""
-        try:
-            plan = record.plan
-            insights = await self._business_insights.generate(record.ticket.question, plan, draft.evidence)
-            if insights is None:
-                return draft
-            catalog = build_verified_claim_catalog(plan, draft.evidence)
-            bound = bind_insights(insights, report_id=draft.report_id, revision=draft.revision, catalog=catalog)
-            return draft.model_copy(update={"business_insights": bound})
-        except Exception as exc:  # noqa: BLE001 - không để insight chặn Gate 2
-            logger.warning("business insights skipped ticket=%s (%s)", record.ticket.ticket_id, type(exc).__name__)
-            return draft
-
-    @staticmethod
-    def _insight_catalog(draft: DraftReport, plan: QueryPlan) -> VerifiedClaimCatalog:
-        try:
-            catalog = build_verified_claim_catalog(plan, draft.evidence)
-        except Exception:  # noqa: BLE001 - evidence cũ / lỗi catalog → báo DA, không 500
-            raise InvalidTicketRequestError("Bằng chứng Business Insights không còn hợp lệ.") from None
-        if draft.business_insights is not None and draft.business_insights.evidence_id != catalog.evidence_id:
-            raise InvalidTicketRequestError("Evidence ID của Business Insights không khớp bản nháp.")
-        return catalog
-
-    def _rebind(self, insights: BusinessInsights, draft: DraftReport, plan: QueryPlan) -> BusinessInsights | None:
-        try:
-            catalog = build_verified_claim_catalog(plan, draft.evidence)
-        except Exception:  # noqa: BLE001
-            return None
-        return bind_insights(insights, report_id=draft.report_id, revision=draft.revision, catalog=catalog)
-
-    @staticmethod
-    def _check_refs(refs: Sequence[str], catalog: VerifiedClaimCatalog) -> None:
-        if not set(refs) <= {claim.claim_id for claim in catalog.claims}:
-            raise InvalidTicketRequestError("Claim refs của Business Insight không khớp bằng chứng.")
-
-    def insight_evidence(self, ticket_id: str, viewer: Viewer) -> dict:
-        """`GET /tickets/{id}/report/insights/evidence`: claim đã kiểm chứng để DA đối chiếu từng insight."""
-        record = self.get(ticket_id, viewer)
-        plan = self._authorized_plan(record, viewer)
-        draft = record.draft_report
-        if record.ticket.status != "awaiting_report_review" or draft is None or draft.business_insights is None:
-            raise TicketConflictError("Ticket chưa có Business Insights chờ duyệt.")
-        catalog = self._insight_catalog(draft, plan)
-        payload = build_payload(record.ticket.question, plan, catalog)
-        return {
-            "report_revision": draft.revision, "evidence_id": catalog.evidence_id,
-            "verified_claims": payload["verified_claims"],
-        }
-
-    @staticmethod
-    def _publish_insights(draft: DraftReport) -> tuple[PublishedInsight, ...] | None:
-        """Chỉ insight DA đã xác minh đúng revision + nội dung hiện tại; còn lại bị bỏ (không chặn approve)."""
-        insights = draft.business_insights
-        if insights is None:
-            return None
-        published = []
-        for item in insights.insights:
-            receipt = item.verification
-            if (item.review_status != "verified" or receipt is None or item.verdict == "unsupported"
-                    or item.insight_id is None or item.report_revision != draft.revision
-                    or item.content_hash != insight_content_hash(item) or receipt.content_hash != item.content_hash
-                    or receipt.report_revision != draft.revision or receipt.evidence_id != insights.evidence_id):
-                continue
-            published.append(PublishedInsight(**item.model_dump(
-                include={"insight_id", "text", "next_analysis", "claim_refs", "operands"},
-            )))
-        return tuple(published) or None
-
-    async def _review_insights(
-        self, record: TicketRecord, plan: QueryPlan, draft: DraftReport, decision: ReportDecision, viewer: Viewer,
-    ) -> None:
-        """Gate 2 `insight_review`: verify giữ revision; edit / remove / regenerate tạo draft `revision + 1`."""
-        action = decision.insight_review
-        insights = draft.business_insights
-        if insights is None:
-            raise InvalidTicketRequestError("Bản nháp không có Business Insights.")
-        catalog = self._insight_catalog(draft, plan)
-        items = list(insights.insights)
-        target_id = getattr(action, "insight_id", None)
-        target = next((item for item in items if item.insight_id == target_id), None)
-        if target_id is not None and target is None:
-            raise InvalidTicketRequestError("Business Insight không thuộc bản nháp này.")
-
-        if isinstance(action, InsightVerify):
-            if target.report_revision != draft.revision or target.content_hash != insight_content_hash(target):
-                raise InvalidTicketRequestError("Business Insight không khớp snapshot của bản nháp.")
-            if target.content_hash != action.content_hash or (
-                    sorted(action.evidence_refs) != sorted(target.claim_refs)):
-                raise InvalidTicketRequestError("Xác minh phải dùng đúng content_hash và claim refs của insight.")
-            self._check_refs(target.claim_refs, catalog)
-            if target.verdict == "unsupported" or insight_verdict(target, catalog) == "unsupported":
-                raise InvalidTicketRequestError("Không thể xác minh insight mâu thuẫn với số liệu; hãy sửa hoặc bỏ.")
-            items[items.index(target)] = target.model_copy(update={
-                "review_status": "verified",
-                "verification": InsightVerification(
-                    verified_by=viewer.user_id, verified_at=self._now(),
-                    reason=action.reason.strip() if action.reason is not None else None,
-                    evidence_id=catalog.evidence_id, evidence_refs=action.evidence_refs,
-                    report_revision=draft.revision, content_hash=action.content_hash,
-                ),
-            })
-            record.draft_report = draft.model_copy(update={
-                "business_insights": insights.model_copy(update={"insights": tuple(items)}),
-            })
-        else:
-            if isinstance(action, InsightRemove):
-                items = [] if target is None else [item for item in items if item is not target]
-            elif isinstance(action, InsightEdit):
-                self._check_refs(action.claim_refs, catalog)
-                content = BusinessInsight(
-                    text=action.text, next_analysis=action.next_analysis, claim_refs=action.claim_refs,
-                    insight_id=target.insight_id,
-                )
-                verdict = (target.verdict if insight_content_hash(content) == target.content_hash
-                           else insight_verdict(content, catalog))
-                items[items.index(target)] = content.model_copy(update={"verdict": verdict})
-            elif isinstance(action, InsightRegenerate):
-                if self._business_insights is None:
-                    raise InvalidTicketRequestError("Business Insights đang tắt, không tạo lại được.")
-                regenerated = await self._business_insights.generate(
-                    record.ticket.question, plan, draft.evidence,
-                    feedback=decision.feedback or "", current_insights=tuple(items),
-                )
-                if regenerated is None:
-                    raise ReportRegenerationError("business_insights_regeneration_unavailable")
-                if regenerated.evidence_id != catalog.evidence_id:
-                    raise InvalidTicketRequestError("Evidence ID của insight tạo lại không khớp bản nháp.")
-                items = list(regenerated.insights)
-            next_draft = draft.model_copy(update={"revision": draft.revision + 1})
-            updated = bind_insights(
-                BusinessInsights(evidence_id=catalog.evidence_id, insights=tuple(items)),
-                report_id=next_draft.report_id, revision=next_draft.revision, catalog=catalog,
-            )
-            record.draft_report = next_draft.model_copy(update={"business_insights": updated})
-        record.ticket = _with(record.ticket, updated_at=self._now())
-        logger.info(
-            "insight review id=%s action=%s revision=%s->%s", record.ticket.ticket_id, action.action,
-            draft.revision, record.draft_report.revision,
-        )
 
     # ----- nội bộ -----
 

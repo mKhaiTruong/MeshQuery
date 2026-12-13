@@ -18,7 +18,7 @@ from unittest.mock import patch
 import httpx
 from openai._base_client import AsyncAPIClient
 
-from src.agents import planner
+from src.agents import planner, planner_validation
 from src.agents.example_retriever import EMBEDDING_MODEL, ExampleRetriever
 from src.config import get_settings
 from src.services import (
@@ -27,6 +27,7 @@ from src.services import (
     reconciliation,
     report_generator,
     report_regeneration,
+    ticket_adapters,
     ticket_service,
 )
 from src.services.report_builder_adapter import ReportBuilderAdapter
@@ -164,15 +165,17 @@ def instrumentation(mode):
             (planner, "retrieve_business_context", "knowledge_rag"),
             (planner, "_system_prompt", lambda *args, **kw: "few_shot_rag" if planner._rag_enabled() else None),
             (planner, "_validate_analysis", "semantic_validator"),
-            (ticket_service, "analyze_ticket", "planner"),
-            (ticket_service, "build_query_plan", "sql_builder"),
+            (planner_validation, "_validate_analysis", "semantic_validator"),  # proposal candidates
+            (ticket_adapters, "analyze_ticket", "planner"),
+            (ticket_adapters, "build_query_plan", "sql_builder"),
             (ticket_service, "execute_plan", "sql_execution"),
             (reconciliation, "rebuild_reconciled_artifacts", "reconciliation"),
             (ReportBuilderAdapter, "build", "report_generation"),
             (report_generator, "validate_report_grounding", "grounding_validation"),
             (report_regeneration, "validate_report_grounding", "grounding_validation"),
             (ticket_service, "_ground_edited_summary", "grounding_validation"),
-            (ticket_service, "regenerate_report", "report_regeneration"),
+            (ticket_adapters, "_ground_edited_summary", "grounding_validation"),
+            (ticket_adapters, "regenerate_report", "report_regeneration"),
             (chart_selection.LlmChartSelector, "select", "chart_selection"),
             (business_insights.BusinessInsightService, "generate",
              lambda *args, **kw: "insight_regeneration" if kw.get("feedback") is not None else "business_insight_generation"),

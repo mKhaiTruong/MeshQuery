@@ -3673,7 +3673,6 @@ async def test_period_chips_follow_catalog_coverage(monkeypatch):
     """Kiểm tra chip kỳ đọc từ coverage (không hard-code): coverage 03–06/2026 → 06, 05, 04."""
     coverage = {domain: DataCoverage(date(2026, 3, 1), date(2026, 6, 1)) for domain in Domain}
     monkeypatch.setattr(planner_periods, "data_coverage", lambda: coverage)
-    monkeypatch.setattr(planner, "data_coverage", lambda: coverage)
 
     run = await analyze_ticket(
         PlannerTicket(question="Chi phí quảng cáo là bao nhiêu?"), llm=provider(_llm_asks("ad_spend")),

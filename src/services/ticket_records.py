@@ -1,0 +1,83 @@
+"""Ticket records and repositories (split from ticket_service.py, which re-exports it)."""
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from src.agents.template_selector import BindValue
+from src.models.schemas import (
+    DomainResult,
+    DraftReport,
+    Error,
+    PublishedReport,
+    QueryPlan,
+    Ticket,
+)
+
+# ---------------------------------------------------------------------------
+# State
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class TicketRecord:
+    """Toàn bộ state server của 1 ticket; `TicketView` chỉ là lát cắt theo quyền xem.
+
+    `bindings` (giá trị bind `:param` theo `query_id`) không bao giờ ra API.
+    `draft_report` giữ lại sau Gate 2 để audit, nhưng view chỉ trả khi `awaiting_report_review`.
+    `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
+    `pending_plan` / `pending_bindings`: plan dựng sẵn cho `error.proposal` (#120), chờ Manager
+    bấm [Đúng]; không bao giờ ra API, bị xóa ở mọi lần `_apply_plan` không có proposal.
+    """
+
+    ticket: Ticket
+    error: Error | None = None
+    plan: QueryPlan | None = None
+    bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    pending_plan: QueryPlan | None = None
+    pending_bindings: dict[str, dict[str, BindValue]] = field(default_factory=dict)
+    domain_results: list[DomainResult] = field(default_factory=list)
+    draft_report: DraftReport | None = None
+    published_report: PublishedReport | None = None
+    clarifications: list[str] = field(default_factory=list)
+    plan_history: list[QueryPlan] = field(default_factory=list)
+
+
+class TicketRepository(Protocol):
+    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 3 method này.
+
+    Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
+    → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
+    """
+
+    def get(self, ticket_id: str) -> TicketRecord | None:
+        """Trả record theo `ticket_id`, `None` nếu không có."""
+        ...
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả mọi record, ticket tạo sau đứng trước."""
+        ...
+
+    def save(self, record: TicketRecord) -> None:
+        """Ghi record (tạo mới hoặc ghi đè theo `ticket.ticket_id`)."""
+        ...
+
+
+class InMemoryTicketRepository(dict[str, TicketRecord]):
+    """Repository trong RAM (restart server là mất), dùng cho demo và test.
+
+    Kế thừa `dict` (`get` có sẵn) để test cũ vẫn đọc / xóa store như dict. Ghi đè key cũ
+    giữ nguyên vị trí chèn ban đầu → thứ tự "mới tạo trước" không đổi sau mỗi lần `save`.
+    """
+
+    def list_newest_first(self) -> list[TicketRecord]:
+        """Trả record theo thứ tự chèn ngược (không theo `created_at`, xem `TicketService.list_tickets`)."""
+        return list(reversed(self.values()))
+
+    def save(self, record: TicketRecord) -> None:
+        """Ghi record theo `ticket.ticket_id`."""
+        self[record.ticket.ticket_id] = record
+
+
+def _with(ticket: Ticket, **update) -> Ticket:
+    # model_copy không chạy validator → dựng lại để vẫn ép luật feedback / updated_at.
+    return Ticket.model_validate({**ticket.model_dump(), **update})

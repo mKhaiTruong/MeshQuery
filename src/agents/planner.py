@@ -3,23 +3,17 @@
 import asyncio
 import json
 import logging
-import re
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from dataclasses import dataclass
-from datetime import date, timedelta
-from decimal import Decimal
 from functools import cache
 from os import getenv
 from time import perf_counter
-from types import MappingProxyType
-from typing import Literal, Self, TypeVar
-from unicodedata import combining, normalize
+from typing import TypeVar
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, field_validator, model_validator
+from pydantic import ValidationError
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
@@ -30,266 +24,226 @@ from src.agents.agentic_rag.planner_context import (
     log_retrieval,
     retrieve_business_context,
 )
-from src.agents.capability_parameters import (
-    OPERATORS,
-    THRESHOLD,
-    RankingParameters,
-    ThresholdParameters,
-    extract_ranking,
-    extract_threshold,
-    is_full_grain_period,
-    trend_windows,
-)
-from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS, MetricScope
+from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
-from src.agents.planner_channels import (  # re-export: planner.py is the facade
-    _ASCII_FALSE_NEGATION,
-    _ASCII_TRU,
-    _ASCII_TRU_COMPOUND,
-    _CHANNEL_COMPARISON,
-    _CHANNEL_LABEL,
-    _CHANNEL_LIST_SEPARATOR,
-    _CHANNEL_SCOPE_SUGGESTION,
-    _CHIP_ALL,
-    _CHIP_DISPLAY_TO_CODE,
-    _CHIP_EXCLUDE,
-    _CHIP_INCLUDE,
-    _CHIP_LINE,
-    _CHIP_MAX,
-    _CHIP_NAME_SEPARATOR,
-    _EXCLUSION_WORDS,
-    _FOLDED_CHANNEL_JOIN,
-    _FOLDED_CHANNEL_LABEL,
-    _FOLDED_COMPARISON,
-    _FOLDED_KEEP_TAIL,
-    _FOLDED_NEGATION_AFTER,
-    _FOLDED_OR,
-    _FOLDED_OTHER_CHANNELS,
-    _FOLDED_TOPIC,
-    _FOLDED_TRU_CHANNEL_JOIN,
-    _FOLDED_UNCERTAIN,
-    _JOINED_BY_AND,
-    _JOINED_NAME,
-    _KEEP_TAIL,
-    _KEEP_TAILS,
-    _METRIC_LABELS,
-    _NEGATION_AFTER,
-    _NEGATION_FILLER_WORDS,
-    _NEGATION_WINDOW,
-    _NEGATION_WORDS,
-    _NEGATION_WORDS_ACCENTED,
-    _NEGATION_WORDS_ASCII,
-    _OR_WORDS,
-    _OTHER_CHANNEL_SIDE,
-    _TRU_FILLER_WORDS,
-    _TRU_TAIL,
-    _UNAVAILABLE_NAMES,
-    _UNAVAILABLE_X,
-    _UNCERTAIN_SCOPE,
-    AVAILABLE_CHANNELS_NOTE,
-    SALES_CHANNEL_FILTER_MESSAGE,
-    _ascii_tru_as_exclusion,
-    _ascii_tru_before_channel,
-    _ascii_tru_clauses,
-    _channel_scope_chip,
-    _channel_scope_chips,
-    _chip_channel_codes,
-    _chip_clause,
-    _compares_channels,
-    _drop_ascii_tru_clause,
-    _join_channel_names,
-    _joined_to_unknown_name,
-    _llm_question,
-    _mentioned_channels,
-    _negated,
-    _negated_original,
-    _parse_channel_chip,
-    _read_channel_chip,
-    _rewrite_ascii_tru_clauses,
-    _unverified_exclude_matches,
-    _unverified_include_matches,
-    _validate_channel_scope,
-    channel_filter_issue,
-    channel_wording_issue,
-    read_channel_scope,
-    sales_channel_filter_issue,
-    unavailable_channel_message,
-    unavailable_channels,
+from src.agents.planner_channels import _ASCII_TRU as _ASCII_TRU
+from src.agents.planner_channels import _ASCII_TRU_COMPOUND as _ASCII_TRU_COMPOUND
+from src.agents.planner_channels import _CHANNEL_COMPARISON as _CHANNEL_COMPARISON
+from src.agents.planner_channels import _CHANNEL_LABEL as _CHANNEL_LABEL
+from src.agents.planner_channels import _CHANNEL_LIST_SEPARATOR as _CHANNEL_LIST_SEPARATOR
+from src.agents.planner_channels import _CHANNEL_SCOPE_SUGGESTION as _CHANNEL_SCOPE_SUGGESTION
+from src.agents.planner_channels import _CHIP_ALL as _CHIP_ALL
+from src.agents.planner_channels import _CHIP_DISPLAY_TO_CODE as _CHIP_DISPLAY_TO_CODE
+from src.agents.planner_channels import _CHIP_EXCLUDE as _CHIP_EXCLUDE
+from src.agents.planner_channels import _CHIP_INCLUDE as _CHIP_INCLUDE
+from src.agents.planner_channels import _CHIP_LINE as _CHIP_LINE
+from src.agents.planner_channels import _CHIP_MAX as _CHIP_MAX
+from src.agents.planner_channels import _CHIP_NAME_SEPARATOR as _CHIP_NAME_SEPARATOR
+from src.agents.planner_channels import _EXCLUSION_WORDS as _EXCLUSION_WORDS
+from src.agents.planner_channels import _FOLDED_CHANNEL_JOIN as _FOLDED_CHANNEL_JOIN
+from src.agents.planner_channels import _FOLDED_CHANNEL_LABEL as _FOLDED_CHANNEL_LABEL
+from src.agents.planner_channels import _FOLDED_COMPARISON as _FOLDED_COMPARISON
+from src.agents.planner_channels import _FOLDED_KEEP_TAIL as _FOLDED_KEEP_TAIL
+from src.agents.planner_channels import _FOLDED_NEGATION_AFTER as _FOLDED_NEGATION_AFTER
+from src.agents.planner_channels import _FOLDED_OR as _FOLDED_OR
+from src.agents.planner_channels import _FOLDED_OTHER_CHANNELS as _FOLDED_OTHER_CHANNELS
+from src.agents.planner_channels import _FOLDED_TOPIC as _FOLDED_TOPIC
+from src.agents.planner_channels import _FOLDED_TRU_CHANNEL_JOIN as _FOLDED_TRU_CHANNEL_JOIN
+from src.agents.planner_channels import _FOLDED_UNCERTAIN as _FOLDED_UNCERTAIN
+from src.agents.planner_channels import _JOINED_BY_AND as _JOINED_BY_AND
+from src.agents.planner_channels import _JOINED_NAME as _JOINED_NAME
+from src.agents.planner_channels import _KEEP_TAIL as _KEEP_TAIL
+from src.agents.planner_channels import _KEEP_TAILS as _KEEP_TAILS
+from src.agents.planner_channels import _METRIC_LABELS as _METRIC_LABELS
+from src.agents.planner_channels import _NEGATION_AFTER as _NEGATION_AFTER
+from src.agents.planner_channels import _NEGATION_FILLER_WORDS as _NEGATION_FILLER_WORDS
+from src.agents.planner_channels import _NEGATION_WINDOW as _NEGATION_WINDOW
+from src.agents.planner_channels import _NEGATION_WORDS as _NEGATION_WORDS
+from src.agents.planner_channels import _NEGATION_WORDS_ACCENTED as _NEGATION_WORDS_ACCENTED
+from src.agents.planner_channels import _NEGATION_WORDS_ASCII as _NEGATION_WORDS_ASCII
+from src.agents.planner_channels import _OR_WORDS as _OR_WORDS
+from src.agents.planner_channels import _OTHER_CHANNEL_SIDE as _OTHER_CHANNEL_SIDE
+from src.agents.planner_channels import _TRU_FILLER_WORDS as _TRU_FILLER_WORDS
+from src.agents.planner_channels import _TRU_TAIL as _TRU_TAIL
+from src.agents.planner_channels import _UNAVAILABLE_NAMES as _UNAVAILABLE_NAMES
+from src.agents.planner_channels import _UNAVAILABLE_X as _UNAVAILABLE_X
+from src.agents.planner_channels import _UNCERTAIN_SCOPE as _UNCERTAIN_SCOPE
+from src.agents.planner_channels import AVAILABLE_CHANNELS_NOTE as AVAILABLE_CHANNELS_NOTE
+from src.agents.planner_channels import SALES_CHANNEL_FILTER_MESSAGE as SALES_CHANNEL_FILTER_MESSAGE
+from src.agents.planner_channels import _ascii_tru_as_exclusion as _ascii_tru_as_exclusion
+from src.agents.planner_channels import _ascii_tru_before_channel as _ascii_tru_before_channel
+from src.agents.planner_channels import _ascii_tru_clauses as _ascii_tru_clauses
+from src.agents.planner_channels import _channel_scope_chip as _channel_scope_chip
+from src.agents.planner_channels import _channel_scope_chips as _channel_scope_chips
+from src.agents.planner_channels import _chip_channel_codes as _chip_channel_codes
+from src.agents.planner_channels import _chip_clause as _chip_clause
+from src.agents.planner_channels import _compares_channels as _compares_channels
+from src.agents.planner_channels import _drop_ascii_tru_clause as _drop_ascii_tru_clause
+from src.agents.planner_channels import _join_channel_names as _join_channel_names
+from src.agents.planner_channels import _joined_to_unknown_name as _joined_to_unknown_name
+from src.agents.planner_channels import _llm_question as _llm_question
+from src.agents.planner_channels import _mentioned_channels as _mentioned_channels
+from src.agents.planner_channels import _negated as _negated
+from src.agents.planner_channels import _negated_original as _negated_original
+from src.agents.planner_channels import _parse_channel_chip as _parse_channel_chip
+from src.agents.planner_channels import _read_channel_chip as _read_channel_chip
+from src.agents.planner_channels import _rewrite_ascii_tru_clauses as _rewrite_ascii_tru_clauses
+from src.agents.planner_channels import _unverified_exclude_matches as _unverified_exclude_matches
+from src.agents.planner_channels import _unverified_include_matches as _unverified_include_matches
+from src.agents.planner_channels import _validate_channel_scope as _validate_channel_scope
+from src.agents.planner_channels import channel_filter_issue as channel_filter_issue
+from src.agents.planner_channels import channel_wording_issue as channel_wording_issue
+from src.agents.planner_channels import read_channel_scope as read_channel_scope
+from src.agents.planner_channels import sales_channel_filter_issue as sales_channel_filter_issue
+from src.agents.planner_channels import unavailable_channel_message as unavailable_channel_message
+from src.agents.planner_channels import unavailable_channels as unavailable_channels
+from src.agents.planner_guards import run_pre_llm_guards
+from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
+from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
+from src.agents.planner_guards.forecast import forecast_issue as forecast_issue
+from src.agents.planner_guards.roas_gap_threshold import _OPERATOR_SYMBOL as _OPERATOR_SYMBOL
+from src.agents.planner_guards.roas_gap_threshold import _RATIO_WORD_BEFORE as _RATIO_WORD_BEFORE
+from src.agents.planner_guards.roas_gap_threshold import _RECONCILED_SIDE as _RECONCILED_SIDE
+from src.agents.planner_guards.roas_gap_threshold import _ROAS_FILTER_CHIP as _ROAS_FILTER_CHIP
+from src.agents.planner_guards.roas_gap_threshold import _ROAS_FILTER_CHIP_LINE as _ROAS_FILTER_CHIP_LINE
+from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_BOTH_METRICS as _ROAS_GAP_BOTH_METRICS
+from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_CONTRAST as _ROAS_GAP_CONTRAST
+from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_WORDS as _ROAS_GAP_WORDS
+from src.agents.planner_guards.roas_gap_threshold import ROAS_GAP_STANDARD_CHIP as ROAS_GAP_STANDARD_CHIP
+from src.agents.planner_guards.roas_gap_threshold import _absolute_roas_thresholds as _absolute_roas_thresholds
+from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence as _has_roas_gap_evidence
+from src.agents.planner_guards.roas_gap_threshold import _named_roas_metrics as _named_roas_metrics
+from src.agents.planner_guards.roas_gap_threshold import roas_filter_chip_threshold as roas_filter_chip_threshold
+from src.agents.planner_guards.roas_gap_threshold import (
+    roas_gap_absolute_threshold_issue as roas_gap_absolute_threshold_issue,
 )
-from src.agents.planner_guards import PRE_LLM_GUARDS, Guard, run_pre_llm_guards
-from src.agents.planner_guards.arithmetic import (  # re-export: planner.py is the facade
-    _ARITHMETIC_ADJUSTMENT,
-    arithmetic_adjustment_issue,
-)
-from src.agents.planner_guards.forecast import (  # re-export: planner.py is the facade
-    _FORECAST,
-    forecast_issue,
-)
-from src.agents.planner_guards.roas_gap_threshold import (  # re-export: planner.py is the facade
-    _ABSOLUTE_ROAS_OPERATORS,
-    _OPERATOR_SYMBOL,
-    _RATIO_WORD_BEFORE,
-    _RECONCILED_SIDE,
-    _ROAS_FILTER_CHIP,
-    _ROAS_FILTER_CHIP_LINE,
-    _ROAS_GAP_BOTH_METRICS,
-    _ROAS_GAP_CONTRAST,
-    _ROAS_GAP_WORDS,
-    ROAS_GAP_STANDARD_CHIP,
-    _absolute_roas_thresholds,
-    _has_roas_gap_evidence,
-    _named_roas_metrics,
-    roas_filter_chip_threshold,
-    roas_gap_absolute_threshold_issue,
-)
-from src.agents.planner_guards.vague_criterion import (  # re-export: planner.py is the facade
-    _MEASURE_WORD,
-    _SPEND_VERB,
-    _VAGUE_CRITERION,
-    vague_criterion_issue,
-)
-from src.agents.planner_metrics import (  # re-export: planner.py is the facade
-    _MAX_METRIC_CHIPS,
-    _OUTSIDE_METRIC_SCOPE,
-    _PLANNED_METRIC_REQUEST,
-    _RANK_FILLER_WORDS,
-    _RANK_SUBJECT,
-    _approved_metric_vocabulary,
-    _confusable_metrics,
-    _fill_metric_domains,
-    _literal_metric_label,
-    _metric_chips,
-    _metric_clarification,
-    _metric_in_family,
-    _metric_label_matches,
-    _metric_text,
-    _metric_vocabulary,
-    _MetricVocabulary,
-    _only_metric_request_words,
-    _outside_single_metric,
-    _query_metric_issue,
-    _rank_without_metric,
-    _resolved_by_clarification,
-    _sales_only,
-    _unqualified_metric_terms,
-    metric_display_name,
-)
-from src.agents.planner_models import (  # re-export: planner.py is the facade
-    AnalysisFilters,
-    MetricVerification,
-    PlannerAnalysis,
-    PlannerError,
-    PlannerRun,
-    PlannerTicket,
-)
-from src.agents.planner_patterns import (  # re-export: planner.py is the facade
-    _AMBIGUOUS_TT,
-    _AMBIGUOUS_TT_SUGGESTION,
-    _BARE_MONTH_RANGE,
-    _CHANNEL_MENTION,
-    _CHANNEL_SCOPE,
-    _DATE_TOKEN,
-    _DOTTED_MONTH,
-    _ENGLISH_MONTHS,
-    _EXCLUSION_PREFIX,
-    _INCLUSION_PREFIX,
-    _METRIC_CLARIFICATION,
-    _METRIC_REQUEST_WORDS,
-    _MONTH_LIST,
-    _MONTH_NAM,
-    _MONTH_WORD,
-    _MONTH_WORDS,
-    _PUBLIC_AMBIGUOUS_METRIC_TERMS,
-    _QUARTER_FIRST_MONTH,
-    _QUARTER_TO_MONTH,
-    _QUERY_METRIC_COMPATIBILITY_LABELS,
-    _ROAS_GAP_LABEL,
-    _SHORT_YEAR_AFTER_NAM,
-    _YEAR_TAIL,
-    PERIOD_TOKEN,
-    Grain,
-    Period,
-    _expand_short_years,
-    _first,
-    _keep_tail_regex,
-    _short_year,
-    _spell_out_periods,
-    _strip_accents,
-    channel_names_pattern,
-)
-from src.agents.planner_periods import (  # re-export: planner.py is the facade
-    _COVERAGE_ONLY_WORDS,
-    _CUMULATIVE_WORDS,
-    _HINT_TOKEN,
-    _MAX_PERIOD_CHIPS,
-    _PARTIAL_MONTH,
-    _PER_PERIOD_WORDS,
-    _PERIOD_ROLE_PREFIX,
-    _PERIOD_ROLE_SUFFIX,
-    _RANGE_SEPARATOR,
-    _ROMAN_QUARTERS,
-    _SHARED_MONTH_YEAR,
-    _TREND_MONTH_RANGE,
-    PERIOD_ROLE,
-    RATIO_TOKEN,
-    TARGET_LABELS,
-    _calendar_window,
-    _covered_months,
-    _cumulative_wording,
-    _full_year,
-    _inside_one_period,
-    _iso_window,
-    _non_contiguous_periods,
-    _parse_date,
-    _partial_grain_period,
-    _period_chips,
-    _unsupported_period_coverage_issue,
-    asks_cumulative_range,
-    explicit_low_ratio,
-    explicit_period_roles,
-    period_coverage_issue,
-    resolve_periods,
-    resolve_trend_range,
-    ticket_periods,
-)
-from src.agents.planner_validation import (  # re-export: planner.py is the facade
-    _CAMPAIGN_SCOPE,
-    _ERROR_CODE,
-    _FILTER_FIELDS,
-    _NON_CONTIGUOUS_SUM_SUGGESTION,
-    _NOT_SINGLE_VALUE,
-    _OTHER_CLARIFICATION,
-    _PERIOD_CLARIFICATION,
-    _ROAS_GAP_CHOICES,
-    _SAFE_FIELD_PART,
-    _UNSAFE_FIELD,
-    _channel_scope_candidate,
-    _explicit_roas_gap,
-    _field_path,
-    _field_retry_feedback,
-    _metric_field_retry_feedback,
-    _missing_slot_clarification,
-    _relocate_misplaced_fields,
-    _slot_proposal,
-    _validate_analysis,
-    safe_error_detail,
-)
+from src.agents.planner_guards.vague_criterion import _SPEND_VERB as _SPEND_VERB
+from src.agents.planner_guards.vague_criterion import _VAGUE_CRITERION as _VAGUE_CRITERION
+from src.agents.planner_guards.vague_criterion import vague_criterion_issue as vague_criterion_issue
+from src.agents.planner_metrics import _MAX_METRIC_CHIPS as _MAX_METRIC_CHIPS  # re-export: planner.py is the facade
+from src.agents.planner_metrics import _OUTSIDE_METRIC_SCOPE as _OUTSIDE_METRIC_SCOPE
+from src.agents.planner_metrics import _PLANNED_METRIC_REQUEST as _PLANNED_METRIC_REQUEST
+from src.agents.planner_metrics import _RANK_FILLER_WORDS as _RANK_FILLER_WORDS
+from src.agents.planner_metrics import _RANK_SUBJECT as _RANK_SUBJECT
+from src.agents.planner_metrics import _approved_metric_vocabulary as _approved_metric_vocabulary
+from src.agents.planner_metrics import _confusable_metrics as _confusable_metrics
+from src.agents.planner_metrics import _fill_metric_domains as _fill_metric_domains
+from src.agents.planner_metrics import _literal_metric_label as _literal_metric_label
+from src.agents.planner_metrics import _metric_chips as _metric_chips
+from src.agents.planner_metrics import _metric_clarification as _metric_clarification
+from src.agents.planner_metrics import _metric_in_family as _metric_in_family
+from src.agents.planner_metrics import _metric_label_matches as _metric_label_matches
+from src.agents.planner_metrics import _metric_text as _metric_text
+from src.agents.planner_metrics import _metric_vocabulary as _metric_vocabulary
+from src.agents.planner_metrics import _MetricVocabulary as _MetricVocabulary
+from src.agents.planner_metrics import _only_metric_request_words as _only_metric_request_words
+from src.agents.planner_metrics import _outside_single_metric as _outside_single_metric
+from src.agents.planner_metrics import _query_metric_issue as _query_metric_issue
+from src.agents.planner_metrics import _rank_without_metric as _rank_without_metric
+from src.agents.planner_metrics import _resolved_by_clarification as _resolved_by_clarification
+from src.agents.planner_metrics import _sales_only as _sales_only
+from src.agents.planner_metrics import _unqualified_metric_terms as _unqualified_metric_terms
+from src.agents.planner_metrics import metric_display_name as metric_display_name
+from src.agents.planner_models import AnalysisFilters as AnalysisFilters  # re-export: planner.py is the facade
+from src.agents.planner_models import MetricVerification as MetricVerification
+from src.agents.planner_models import PlannerAnalysis as PlannerAnalysis
+from src.agents.planner_models import PlannerError as PlannerError
+from src.agents.planner_models import PlannerRun as PlannerRun
+from src.agents.planner_models import PlannerTicket as PlannerTicket
+from src.agents.planner_patterns import _AMBIGUOUS_TT as _AMBIGUOUS_TT  # re-export: planner.py is the facade
+from src.agents.planner_patterns import _AMBIGUOUS_TT_SUGGESTION as _AMBIGUOUS_TT_SUGGESTION
+from src.agents.planner_patterns import _BARE_MONTH_RANGE as _BARE_MONTH_RANGE
+from src.agents.planner_patterns import _CHANNEL_MENTION as _CHANNEL_MENTION
+from src.agents.planner_patterns import _CHANNEL_SCOPE as _CHANNEL_SCOPE
+from src.agents.planner_patterns import _DATE_TOKEN as _DATE_TOKEN
+from src.agents.planner_patterns import _DOTTED_MONTH as _DOTTED_MONTH
+from src.agents.planner_patterns import _ENGLISH_MONTHS as _ENGLISH_MONTHS
+from src.agents.planner_patterns import _EXCLUSION_PREFIX as _EXCLUSION_PREFIX
+from src.agents.planner_patterns import _INCLUSION_PREFIX as _INCLUSION_PREFIX
+from src.agents.planner_patterns import _METRIC_CLARIFICATION as _METRIC_CLARIFICATION
+from src.agents.planner_patterns import _METRIC_REQUEST_WORDS as _METRIC_REQUEST_WORDS
+from src.agents.planner_patterns import _MONTH_LIST as _MONTH_LIST
+from src.agents.planner_patterns import _MONTH_NAM as _MONTH_NAM
+from src.agents.planner_patterns import _MONTH_WORD as _MONTH_WORD
+from src.agents.planner_patterns import _MONTH_WORDS as _MONTH_WORDS
+from src.agents.planner_patterns import _PUBLIC_AMBIGUOUS_METRIC_TERMS as _PUBLIC_AMBIGUOUS_METRIC_TERMS
+from src.agents.planner_patterns import _QUARTER_FIRST_MONTH as _QUARTER_FIRST_MONTH
+from src.agents.planner_patterns import _QUARTER_TO_MONTH as _QUARTER_TO_MONTH
+from src.agents.planner_patterns import _QUERY_METRIC_COMPATIBILITY_LABELS as _QUERY_METRIC_COMPATIBILITY_LABELS
+from src.agents.planner_patterns import _ROAS_GAP_LABEL as _ROAS_GAP_LABEL
+from src.agents.planner_patterns import _SHORT_YEAR_AFTER_NAM as _SHORT_YEAR_AFTER_NAM
+from src.agents.planner_patterns import _YEAR_TAIL as _YEAR_TAIL
+from src.agents.planner_patterns import PERIOD_TOKEN as PERIOD_TOKEN
+from src.agents.planner_patterns import Grain as Grain
+from src.agents.planner_patterns import Period as Period
+from src.agents.planner_patterns import _expand_short_years as _expand_short_years
+from src.agents.planner_patterns import _first as _first
+from src.agents.planner_patterns import _keep_tail_regex as _keep_tail_regex
+from src.agents.planner_patterns import _short_year as _short_year
+from src.agents.planner_patterns import _spell_out_periods as _spell_out_periods
+from src.agents.planner_patterns import _strip_accents as _strip_accents
+from src.agents.planner_patterns import channel_names_pattern as channel_names_pattern
+from src.agents.planner_periods import _CUMULATIVE_WORDS as _CUMULATIVE_WORDS
+from src.agents.planner_periods import _HINT_TOKEN as _HINT_TOKEN
+from src.agents.planner_periods import _MAX_PERIOD_CHIPS as _MAX_PERIOD_CHIPS
+from src.agents.planner_periods import _PARTIAL_MONTH as _PARTIAL_MONTH
+from src.agents.planner_periods import _PER_PERIOD_WORDS as _PER_PERIOD_WORDS
+from src.agents.planner_periods import _PERIOD_ROLE_PREFIX as _PERIOD_ROLE_PREFIX
+from src.agents.planner_periods import _PERIOD_ROLE_SUFFIX as _PERIOD_ROLE_SUFFIX
+from src.agents.planner_periods import _RANGE_SEPARATOR as _RANGE_SEPARATOR
+from src.agents.planner_periods import _ROMAN_QUARTERS as _ROMAN_QUARTERS
+from src.agents.planner_periods import _SHARED_MONTH_YEAR as _SHARED_MONTH_YEAR
+from src.agents.planner_periods import _TREND_MONTH_RANGE as _TREND_MONTH_RANGE
+from src.agents.planner_periods import PERIOD_ROLE as PERIOD_ROLE
+from src.agents.planner_periods import RATIO_TOKEN as RATIO_TOKEN
+from src.agents.planner_periods import TARGET_LABELS as TARGET_LABELS
+from src.agents.planner_periods import _calendar_window as _calendar_window
+from src.agents.planner_periods import _covered_months as _covered_months
+from src.agents.planner_periods import _cumulative_wording as _cumulative_wording
+from src.agents.planner_periods import _full_year as _full_year
+from src.agents.planner_periods import _inside_one_period as _inside_one_period
+from src.agents.planner_periods import _iso_window as _iso_window
+from src.agents.planner_periods import _non_contiguous_periods as _non_contiguous_periods
+from src.agents.planner_periods import _parse_date as _parse_date
+from src.agents.planner_periods import _partial_grain_period as _partial_grain_period
+from src.agents.planner_periods import _period_chips as _period_chips
+from src.agents.planner_periods import _unsupported_period_coverage_issue as _unsupported_period_coverage_issue
+from src.agents.planner_periods import asks_cumulative_range as asks_cumulative_range
+from src.agents.planner_periods import explicit_low_ratio as explicit_low_ratio
+from src.agents.planner_periods import explicit_period_roles as explicit_period_roles
+from src.agents.planner_periods import period_coverage_issue as period_coverage_issue
+from src.agents.planner_periods import resolve_periods as resolve_periods
+from src.agents.planner_periods import resolve_trend_range as resolve_trend_range
+from src.agents.planner_periods import ticket_periods as ticket_periods
+from src.agents.planner_validation import _CAMPAIGN_SCOPE as _CAMPAIGN_SCOPE  # re-export: planner.py is the facade
+from src.agents.planner_validation import _ERROR_CODE as _ERROR_CODE
+from src.agents.planner_validation import _FILTER_FIELDS as _FILTER_FIELDS
+from src.agents.planner_validation import _NON_CONTIGUOUS_SUM_SUGGESTION as _NON_CONTIGUOUS_SUM_SUGGESTION
+from src.agents.planner_validation import _NOT_SINGLE_VALUE as _NOT_SINGLE_VALUE
+from src.agents.planner_validation import _OTHER_CLARIFICATION as _OTHER_CLARIFICATION
+from src.agents.planner_validation import _PERIOD_CLARIFICATION as _PERIOD_CLARIFICATION
+from src.agents.planner_validation import _ROAS_GAP_CHOICES as _ROAS_GAP_CHOICES
+from src.agents.planner_validation import _SAFE_FIELD_PART as _SAFE_FIELD_PART
+from src.agents.planner_validation import _UNSAFE_FIELD as _UNSAFE_FIELD
+from src.agents.planner_validation import _channel_scope_candidate as _channel_scope_candidate
+from src.agents.planner_validation import _explicit_roas_gap as _explicit_roas_gap
+from src.agents.planner_validation import _field_path as _field_path
+from src.agents.planner_validation import _field_retry_feedback as _field_retry_feedback
+from src.agents.planner_validation import _metric_field_retry_feedback as _metric_field_retry_feedback
+from src.agents.planner_validation import _missing_slot_clarification as _missing_slot_clarification
+from src.agents.planner_validation import _relocate_misplaced_fields as _relocate_misplaced_fields
+from src.agents.planner_validation import _slot_proposal as _slot_proposal
+from src.agents.planner_validation import _validate_analysis as _validate_analysis
+from src.agents.planner_validation import safe_error_detail as safe_error_detail
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
-    CHANNEL_ALIASES,
     DOMAIN_REGISTRY,
     EXCLUSION_CHANNELS,
     METRIC_REGISTRY,
-    UNAVAILABLE_CHANNELS,
-    Domain,
     PlannerIntent,
-    canonical_channel,
-    catalog_channel,
-    data_coverage,
-    normalize_channels,
 )
-from src.agents.question_aliases import CHANNEL_DISPLAY, normalize_question
+from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 

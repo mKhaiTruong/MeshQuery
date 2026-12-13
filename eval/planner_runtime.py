@@ -21,7 +21,7 @@ from src.api import routes
 from src.config import get_settings
 from src.main import app
 from src.models.schemas import TicketCreate
-from src.services import ticket_service
+from src.services import ticket_adapters
 
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER_ID = "mgr_01"
@@ -30,8 +30,14 @@ RAG_FLAGS = (
 )
 RUNTIME_FILES = (
     "src/models/schemas.py", "src/api/routes.py", "src/main.py", "src/config.py",
-    "src/services/ticket_service.py", "src/services/llm.py", "src/services/executor.py",
-    "src/agents/planner.py", "src/agents/plan_builder.py", "src/agents/capability_registry.py",
+    "src/services/ticket_service.py", "src/services/ticket_adapters.py", "src/services/ticket_errors.py",
+    "src/services/ticket_records.py", "src/services/ticket_insights.py", "src/services/llm.py", "src/services/executor.py",
+    "src/agents/planner.py", "src/agents/planner_patterns.py", "src/agents/planner_models.py",
+    "src/agents/planner_metrics.py", "src/agents/planner_channels.py", "src/agents/planner_periods.py",
+    "src/agents/planner_validation.py", "src/agents/planner_guards/__init__.py",
+    "src/agents/planner_guards/roas_gap_threshold.py", "src/agents/planner_guards/arithmetic.py",
+    "src/agents/planner_guards/forecast.py", "src/agents/planner_guards/vague_criterion.py",
+    "src/agents/planner_guards/lexicon.py", "catalog/guard_lexicon.yaml", "src/agents/plan_builder.py", "src/agents/capability_registry.py",
     "src/agents/query_registry.py", "src/agents/agentic_rag/planner_context.py",
     "src/agents/agentic_rag/knowledge_base.py", "src/agents/example_retriever.py",
     "src/agents/planner_examples.yaml", "prompts/planner.md",
@@ -46,7 +52,7 @@ def runtime_snapshot(*, mode="live", flag_overrides=None) -> dict:
     """Snapshot effective evaluator inputs without serializing credentials or DSNs."""
     settings = get_settings()
     user = routes.MOCK_USERS[MANAGER_ID]
-    scope = ticket_service._knowledge_scope(user)
+    scope = ticket_adapters._knowledge_scope(user)
     return {
         "entrypoint": "POST /api/v1/tickets",
         "input_defaults": TicketCreate(question="snapshot").model_dump(mode="json", exclude={"question"}),
@@ -61,7 +67,7 @@ def runtime_snapshot(*, mode="live", flag_overrides=None) -> dict:
         "llm_max_tokens": settings.llm_max_tokens,
         "llm_daily_cap": settings.llm_daily_cap,
         "classifier_attempt_limit": signature(planner.run_classifier).parameters["max_attempts"].default,
-        "max_rows_scanned": signature(ticket_service.LlmPlanner).parameters["max_rows_scanned"].default,
+        "max_rows_scanned": signature(ticket_adapters.LlmPlanner).parameters["max_rows_scanned"].default,
         "flags": {key: os.getenv(key) for key in RAG_FLAGS},
         "flag_overrides": dict(flag_overrides or {}),
         "retrieval": {
@@ -136,8 +142,8 @@ async def run_runtime_case(
             "max_rows_scanned": max_rows_scanned,
         },
     }
-    analyze = ticket_service.analyze_ticket
-    build = ticket_service.build_query_plan
+    analyze = ticket_adapters.analyze_ticket
+    build = ticket_adapters.build_query_plan
     classify = planner.run_classifier
     provider = planner.get_llm
 
@@ -231,8 +237,8 @@ async def run_runtime_case(
                 routes, "BusinessInsightService", lambda *, timeout, stub: service(timeout=timeout, llm=insight_llm),
             ))
         stack.enter_context(patch.dict(app.dependency_overrides, overrides))
-        stack.enter_context(patch.object(ticket_service, "analyze_ticket", observe_analysis))
-        stack.enter_context(patch.object(ticket_service, "build_query_plan", observe_build))
+        stack.enter_context(patch.object(ticket_adapters, "analyze_ticket", observe_analysis))
+        stack.enter_context(patch.object(ticket_adapters, "build_query_plan", observe_build))
         stack.enter_context(patch.object(planner, "run_classifier", observe_classifier))
         stack.enter_context(patch.object(planner, "get_llm", observe_provider))
         stack.enter_context(tracing_context(enabled=False))

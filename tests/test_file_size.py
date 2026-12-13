@@ -13,8 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 800
 SOURCES = [("src", "*.py"), ("web/components", "*.tsx"), ("web/lib", "*.ts"), ("web/app", "*.tsx")]
 OVERSIZED = {
-    "src/services/ticket_service.py": 1277,
-    "src/agents/plan_revision.py": 1163,
     "src/models/schemas.py": 992,
     "web/components/manager/ManagerTicketsScreen.tsx": 1128,
     "web/lib/mock/engine.ts": 1007,

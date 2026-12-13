@@ -98,16 +98,16 @@ async def test_proposal_build_does_not_overwrite_builder_result():
 async def test_proposal_build_error_goes_to_proposal_errors(monkeypatch):
     """Kiểm tra lỗi khi build ứng viên (service đã bắt, giữ câu hỏi lại cũ) không bị tính là lỗi của ticket."""
     from src.agents.plan_builder import PlanBuildError
-    from src.services import ticket_service
+    from src.services import ticket_adapters
 
-    real_build = ticket_service.build_query_plan
+    real_build = ticket_adapters.build_query_plan
 
     def failing_candidate_build(analysis, **kwargs):
         if analysis.status == "ready":
             raise PlanBuildError("invalid_plan_metrics")
         return real_build(analysis, **kwargs)
 
-    monkeypatch.setattr(ticket_service, "build_query_plan", failing_candidate_build)
+    monkeypatch.setattr(ticket_adapters, "build_query_plan", failing_candidate_build)
     trace = await run_runtime_case({"question": PROPOSAL_QUESTION}, llm=_proposal_llm())
 
     assert trace["http_status"] == 200

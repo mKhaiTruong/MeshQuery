@@ -28,7 +28,7 @@ from src.models.schemas import (
     ReportDecision,
     TicketCreate,
 )
-from src.services import ticket_service
+from src.services import ticket_adapters, ticket_service
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.executor import ForbiddenDomainsError
 from src.services.report_builder import RawReportBuilder
@@ -769,7 +769,7 @@ async def test_gate2_query_metric_edited_summary_wrong_number_is_422_and_ticket_
 async def test_gate2_uc03_edited_summary_keeps_final_grounding(monkeypatch):
     """Kiểm tra plan UC03 vẫn đi validate_final_report_grounding, không chạm nhánh metric."""
     metric_check = Mock(side_effect=AssertionError("metric grounding"))
-    monkeypatch.setattr(ticket_service, "validate_metric_summary", metric_check)
+    monkeypatch.setattr(ticket_adapters, "validate_metric_summary", metric_check)
     service = _service(uc03_ready(), report_builder=Uc03ReportBuilder(lambda: "rp_1"))
     ticket_id = await _at_gate2(service)
 
@@ -1621,14 +1621,14 @@ async def test_verifier_rejection_keeps_old_clarification():
 
 async def test_builder_failure_keeps_old_clarification(monkeypatch):
     """Kiểm tra builder không dựng được plan cho ứng viên → câu hỏi lại cũ, không proposal."""
-    real_build = ticket_service.build_query_plan
+    real_build = ticket_adapters.build_query_plan
 
     def failing_build(analysis, **kwargs):
         if analysis.status == PlannerStatus.READY:
             raise PlanBuildError("invalid_plan_metrics")
         return real_build(analysis, **kwargs)
 
-    monkeypatch.setattr(ticket_service, "build_query_plan", failing_build)
+    monkeypatch.setattr(ticket_adapters, "build_query_plan", failing_build)
     service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)
     record = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR)
 
@@ -1843,14 +1843,14 @@ async def test_created_proposal_logs_no_drop_reason(caplog):
 )
 async def test_builder_error_drop_is_logged_with_safe_detail(monkeypatch, caplog, message, detail):
     # Kiểm tra builder raise PlanBuildError cho ứng viên → log reason=build_error + detail an toàn, không pending_plan.
-    real_build = ticket_service.build_query_plan
+    real_build = ticket_adapters.build_query_plan
 
     def failing_build(analysis, **kwargs):
         if analysis.status == PlannerStatus.READY:
             raise PlanBuildError(message)
         return real_build(analysis, **kwargs)
 
-    monkeypatch.setattr(ticket_service, "build_query_plan", failing_build)
+    monkeypatch.setattr(ticket_adapters, "build_query_plan", failing_build)
     caplog.set_level(logging.INFO)
     record = await _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND).create(
         TicketCreate(question=PROPOSAL_QUESTION), MGR,
@@ -1880,7 +1880,7 @@ async def test_too_broad_candidate_drop_is_logged_with_status(caplog):
 
 async def test_candidate_without_period_label_is_dropped(monkeypatch, caplog):
     # Kiểm tra plan ứng viên READY nhưng kỳ không có nhãn (_period_label → None) → không proposal, đúng 1 dòng dropped.
-    monkeypatch.setattr(ticket_service, "_period_label", lambda *args: None)
+    monkeypatch.setattr(ticket_adapters, "_period_label", lambda *args: None)
     caplog.set_level(logging.INFO)
     record = await _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND).create(
         TicketCreate(question=PROPOSAL_QUESTION), MGR,
