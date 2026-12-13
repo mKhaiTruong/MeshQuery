@@ -10,7 +10,8 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
-- [ ] `cost` **Eval chia tầng**: smoke 20–30 case đại diện + model rẻ khi thử ý tưởng; full set + model thật chỉ khi chốt. _(2026-12-13)_
+- [ ] `cost` **Eval chia tầng**: smoke 20–30 câu AR12 đại diện (đủ 🟢🟡🔴, đủ 5 nhóm) chạy **gpt-4o-mini** (model sẽ ship, fix prompt không chuyển được giữa các model) khi thử ý tưởng; full 107 câu chỉ khi chốt. Model free chỉ để test luồng. _(2026-12-13)_
+- [ ] `cost` **Cascade leo thang theo độ khó** (FrugalGPT, RouteLLM): Planner chạy gpt-4o-mini trước, chỉ gọi model mạnh khi validator fail / 502 / không chắc. Metric: PASS AR12 + $/câu, so mini-only vs cascade. _(2026-12-13)_
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt. _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
