@@ -10,14 +10,12 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
-- [ ] 🔄 `cost` **Eval chia tầng**: smoke `eval/ar12/smoke26.txt` (10 fail + 13 🟢 hỏi lại + 3 đối chứng, đủ 5 nhóm) chạy **gpt-4o-mini**, ~$0.03/lần (2 lượt); full 107 chỉ khi chốt. Model free chỉ để test luồng. _(2026-12-13)_
 - [ ] `cost` **Tín hiệu leo thang tốt hơn "hỏi lại"** cho cascade: verifier bất đồng, logprob thấp, self-consistency 2 mẫu lệch nhau. Chỉ đáng làm khi khoảng giá rẻ/mạnh lớn. _(2026-12-13)_
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
-- [ ] `cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt. _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] `quality` **Sửa 3 case AR12 còn fail** (baseline live @585fefe: 104/107): 🟡 N82 ("tru Email" không dấu → chip kênh) · 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí, mini từ chối nên không leo thang), N72 (dự báo → nên từ chối). _(2026-12-13)_
-- [ ] `quality` **Bộ held-out mới, sạch** (AR12 đã dùng để tune, không còn khách quan). _(2026-12-13)_
+- [ ] 🔄 `quality` **Sửa 3 case AR12 còn fail** (baseline live @585fefe: 104/107): N72 ✅ guard dự báo (code, deterministic) · N82 viết `tru <kênh>` → `không tính <kênh>` cho LLM (chờ live) · 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí, mini từ chối nên không leo thang) chưa làm. _(2026-12-13)_
+- [ ] `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
 - [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
@@ -27,6 +25,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## ✅❌ Đã làm
 
+- [x] ✅ `cost` **Eval chia tầng**: smoke `eval/ar12/smoke26.txt` (10 fail + 13 🟢 hỏi lại + 3 đối chứng, đủ 5 nhóm), ~$0.03/lần mini-only; dùng chọn model cascade ($0.07 + $0.39 thay vì 2 lần full). Full 107 chỉ khi chốt. _(2026-12-13)_
 - [x] ✅ `cost` **Cascade leo thang theo độ khó** (FrugalGPT): gpt-4o-mini trước; hỏi lại / output hỏng / 5xx → hỏi lại **gpt-4.1-mini**. Full 107 (+ guard phép trừ): **97 → 104 PASS, 0 🟢 rớt**, 7 câu lên 🟢; $0.0005 → $0.00079/câu-lượt, 36% lượt leo thang. Tầng 3 (4o) không đáng (smoke: chỉ +N86, ×15 giá). Đã bật mặc định. `eval/ar12/CASCADE_smoke26.md`. _(2026-12-13)_
 - [x] ✅ `quality` **Guard code cho phép cộng/trừ số tiền** ("trừ đi 20 triệu", "trừ 10tr của Facebook"): regex trên bản bỏ dấu, cần số + đơn vị tiền/% nên "trừ Email" / "tru kenh gg" không bị bắt; chạy trước LLM ($0). N83, N86 🔴→🟢 (deterministic), echo 107/107, quét 294 câu eval/tests: 0 bắn nhầm, pytest 2623 → 2635. _(2026-12-13)_
 - [x] ❌ `quality` **gpt-4.1-mini làm model Planner chính** (`MODEL_CLASSIFY`): full 107, 2 lượt: 97 → **99** PASS, $0.0005 → $0.00097/câu-lượt, nhưng **3 câu 🟢 rớt** (N30 ready→hỏi lại; N73, N76 từ chối→hỏi lại). Lên 🟢: N02 N03 N10 N27 N55. Bài học: đổi model chính làm lệch các câu đã tune cho mini; muốn dùng model mạnh thì qua cascade. `results/live_b179b7b_rag11_41mini.json`. _(2026-12-13)_
@@ -36,4 +35,4 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## 🚫 Đã bỏ
 
-_(chưa có)_
+- ~~`cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt~~ 🚫 OpenAI đã tự cache 80–95% input (đo bằng `act_eval.py`), gần như không còn gì để tiết kiệm. _(2026-12-13)_
