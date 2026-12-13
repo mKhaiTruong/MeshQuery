@@ -2206,7 +2206,7 @@ async def test_llm_gets_folded_question_but_ticket_keeps_original():
     record = await service.clarify(record.ticket.ticket_id, ClarificationAnswer(choice="Không tính Google"), MGR)
 
     assert [("planner_metric" in payload, payload["question"]) for payload in sent] == [
-        (False, "Chi phí quảng cáo tháng 10/2026 tru Google ra"),
+        (False, "Chi phí quảng cáo tháng 10/2026 không tính Google"),  # "tru gg" gửi LLM dạng loại trừ
         (False, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
         (True, "Chi phí quảng cáo tháng 10/2026, không tính Google"),
     ]

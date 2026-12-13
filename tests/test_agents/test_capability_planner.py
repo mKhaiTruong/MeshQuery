@@ -19,7 +19,8 @@ from src.services.metric_report import MetricReportInput, render_metric_summary,
 
 async def test_independent_capability_benchmark():
     report = await run_suite()
-    assert report["summary"] == dict.fromkeys(("classifier_ok", "planner_ok", "handoff_ok"), 17), report["cases"]
+    # "Dự báo lợi nhuận quý tiếp theo" bị forecast_issue từ chối trước LLM → classifier không chạy (16), Planner vẫn đúng.
+    assert report["summary"] == {"classifier_ok": 16, "planner_ok": 17, "handoff_ok": 17}, report["cases"]
 
 
 def test_pending_never_requests_sql_validation(monkeypatch):

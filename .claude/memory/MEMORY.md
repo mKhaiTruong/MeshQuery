@@ -1,3 +1,4 @@
 - [MeshQuery solo continuation](meshquery-solo-continuation.md) — post-demo solo work, remotes, goals, API budget
 - [Eval "act as expected"](p168-eval-act-as-expected.md) — Green/Yellow/Red case colors, experiment success rule
 - [Visual design taste](visual-design-taste.md) — show don't tell, start from a real template
+- [Eval overfit policy](eval-overfit-policy.md) — concept-level fixes + paraphrase tests; track AR12 vs held-out gap

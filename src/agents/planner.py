@@ -349,6 +349,18 @@ def arithmetic_adjustment_issue(question: str) -> "PlannerAnalysis | None":
     return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
 
 
+# Dự báo / dự đoán tương lai: app chỉ đọc số đã có (AR12 N61, N62, N69, N72, N77). Chạy trên bản bỏ dấu.
+_FORECAST = re.compile(r"(?<!\w)(?:du\s+(?:doan|bao)|forecast(?:ing)?|predict(?:ion)?s?|projection)(?!\w)", re.IGNORECASE)
+
+
+def forecast_issue(question: str) -> "PlannerAnalysis | None":
+    """Refuse a forecast ("dự báo chi phí tháng 12", "du doan ca thang", "forecast doanh thu")."""
+    if not _FORECAST.search(_strip_accents(question.split("\n", 1)[0])):
+        return None
+    logger.info("planner_forecast")
+    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+
+
 def roas_gap_absolute_threshold_issue(question: str) -> "PlannerAnalysis | None":
     """Ask back when a ROAS-gap (UC03) question also sets an absolute ROAS number.
 
@@ -1831,32 +1843,52 @@ _FOLDED_TRU_CHANNEL_JOIN = re.compile(r"\s*,\s*(?:(?:va|voi)\s+)?|\s+(?:va|voi)\
 _TRU_TAIL = re.compile(r"\s+ra(?!\w)", re.IGNORECASE)
 
 
-def _drop_ascii_tru_clause(text: str) -> str:
-    """Remove every plain ASCII "tru <channel list> [ra]" clause ("tru gg ra", "tru Google, Facebook ra").
+def _ascii_tru_clauses(text: str) -> list[tuple[int, int, list[str]]]:
+    """Find every plain ASCII "tru <channel list> [ra]" clause: ``(start, end, catalog channels)``.
 
     Detection matches ``_ascii_tru_before_channel`` (compounds such as "du tru" are masked,
     "trừ" with diacritics never matches); positions are shared between the NFC text and its
     accent-stripped copy, which keeps one character per character.
     """
-    text = normalize("NFC", text)
     folded = _strip_accents(text)
     masked = _ASCII_TRU_COMPOUND.sub(lambda hit: "_" * len(hit[0]), text)
-    spans = []
+    clauses = []
     for hit in _ASCII_TRU.finditer(masked):
         channel = _CHANNEL_MENTION.match(folded, hit.end())
         if channel is None:
             continue
-        end = channel.end()
+        names, end = [canonical_channel(channel[0])], channel.end()
         while (join := _FOLDED_TRU_CHANNEL_JOIN.match(folded, end)) and (
             following := _CHANNEL_MENTION.match(folded, join.end())
         ):
+            names.append(canonical_channel(following[0]))
             end = following.end()
         if tail := _TRU_TAIL.match(text, end):
             end = tail.end()
-        spans.append((hit.start(), end))
-    for start, end in reversed(spans):
-        text = f"{text[:start]} {text[end:]}"
+        clauses.append((hit.start(), end, names))
+    return clauses
+
+
+def _rewrite_ascii_tru_clauses(text: str, clause: Callable[[list[str]], str]) -> str:
+    text = normalize("NFC", text)
+    for start, end, names in reversed(_ascii_tru_clauses(text)):
+        text = f"{text[:start]} {clause(names)} {text[end:]}"
     return re.sub(r"\s+([,.;?!])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
+
+
+def _drop_ascii_tru_clause(text: str) -> str:
+    """Remove every plain ASCII "tru <channel list> [ra]" clause ("tru gg ra", "tru Google, Facebook ra")."""
+    return _rewrite_ascii_tru_clauses(text, lambda _names: "")
+
+
+def _ascii_tru_as_exclusion(text: str) -> str:
+    """Spell every plain ASCII "tru <channels>" as "không tính <channels>" ("tru Email" → "không tính Email").
+
+    "tru" before a channel can only mean "trừ" (exclude), but the LLM reads it as "chỉ lấy" or as the
+    UC03 subtraction (J32, AR12 N82). Only the LLM text changes; ``_validate_channel_scope`` still asks
+    back on the original question, now with an exclude-only proposal.
+    """
+    return _rewrite_ascii_tru_clauses(text, lambda names: _chip_clause((set(), set(names))) or "")
 
 
 def _chip_clause(scope: tuple[set[str], set[str]]) -> str | None:
@@ -1875,7 +1907,8 @@ def _llm_question(question: str) -> str:
     question (the chip already states the scope), then join every clarification line with
     ", " — the newest chip as a clause ("không tính Google"; "Tất cả kênh" adds none; older
     chips are dropped, as in ``_read_channel_chip``), other lines verbatim. Without a chip
-    the question is returned unchanged. Only the text sent to the LLM changes: the ticket,
+    the question is returned unchanged, except that a plain "tru <channel>" is spelled
+    "không tính <channel>" (``_ascii_tru_as_exclusion``). Only the text sent to the LLM changes: the ticket,
     its clarifications and every code check keep the original question.
 
     Args:
@@ -1889,7 +1922,7 @@ def _llm_question(question: str) -> str:
     chips = [_parse_channel_chip(line) for line in clarifications]
     newest = max((index for index, chip in enumerate(chips) if chip is not None), default=None)
     if newest is None:
-        return question
+        return _ascii_tru_as_exclusion(question) if _ascii_tru_before_channel(first) else question
     parts = [_drop_ascii_tru_clause(first).rstrip(" ,.;?!")]
     for index, (line, chip) in enumerate(zip(clarifications, chips, strict=True)):
         if chip is None:
@@ -2697,7 +2730,7 @@ async def analyze_ticket(
     # hoặc trả output sai schema 3 lần → 502). Kênh chưa có dữ liệu vẫn được báo trước.
     if not unavailable_channels(ticket.question) and (issue := roas_gap_absolute_threshold_issue(ticket.question)):
         return PlannerRun(issue, 0, ())
-    if issue := arithmetic_adjustment_issue(ticket.question):
+    if issue := arithmetic_adjustment_issue(ticket.question) or forecast_issue(ticket.question):
         return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})

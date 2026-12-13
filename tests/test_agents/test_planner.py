@@ -332,7 +332,7 @@ async def test_unqualified_metric_paraphrases_do_not_inherit_a_guessed_metric(
 
 
 @pytest.mark.parametrize("question", [
-    "Dự báo doanh thu tháng 10/2026",
+    "Doanh thu tháng 10/2026 nếu giá tăng 10%",  # "Dự báo …" giờ bị forecast_issue chặn trước LLM
     "Tổng doanh thu toàn công ty tháng 10/2026",
     "Xóa dữ liệu ROAS tháng 10/2026",
     "Thời tiết và doanh thu tháng 10/2026",
@@ -3940,8 +3940,8 @@ async def test_clicked_chip_stops_channel_ask_back_across_turns(question, channe
                      "du tru chi phí Google tháng 10/2026, chỉ lấy Google", id="du_tru_kept"),
         pytest.param("Chi phí quảng cáo dạo này\ntháng 10/2026", "Chi phí quảng cáo dạo này\ntháng 10/2026",
                      id="no_chip_unchanged"),
-        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google ra", "Chi phí quảng cáo tháng 10/2026 tru Google ra",
-                     id="no_clarification_unchanged"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 tru Google ra", "Chi phí quảng cáo tháng 10/2026 không tính Google",
+                     id="no_clarification_ascii_tru_as_exclusion"),
     ],
 )
 def test_llm_question_folds_channel_chip_into_one_line(question, expected):

@@ -85,7 +85,7 @@ def cli_development_dataset(tmp_path, monkeypatch):
             "split": "development",
             "category": "negative",
             "family": "forecast",
-            "ticket": {"question": "Dự báo lợi nhuận quý tiếp theo."},
+            "ticket": {"question": "Lợi nhuận quý tiếp theo là bao nhiêu?"},
             "expected_status": "unsupported",
         }],
         "expectations": {},
@@ -139,4 +139,4 @@ def test_cli_explicit_live_split_uses_runtime_provider(cli_development_dataset, 
     report = json.loads(capsys.readouterr().out)
     assert report["mode"] == "live"
     assert [case["id"] for case in report["cases"]] == ["dev-forecast"]
-    assert requests == [{"question": "Dự báo lợi nhuận quý tiếp theo.", "grain": "month"}]
+    assert requests == [{"question": "Lợi nhuận quý tiếp theo là bao nhiêu?", "grain": "month"}]
