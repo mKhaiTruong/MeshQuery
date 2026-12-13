@@ -11,13 +11,12 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
 - [ ] 🔄 `cost` **Eval chia tầng**: smoke `eval/ar12/smoke26.txt` (10 fail + 13 🟢 hỏi lại + 3 đối chứng, đủ 5 nhóm) chạy **gpt-4o-mini**, ~$0.03/lần (2 lượt); full 107 chỉ khi chốt. Model free chỉ để test luồng. _(2026-12-13)_
-- [ ] 🔄 `cost` **Cascade leo thang theo độ khó** (FrugalGPT): `PLANNER_CASCADE_MODEL`, mini hỏi lại / output hỏng / 5xx → hỏi lại model mạnh. Smoke 26 (0 🟢 rớt): mini-only 16 PASS $0.0005/câu-lượt · →gpt-4.1-mini **21** $0.00128 (×2.6) · →gpt-4o 22 $0.0075 (×15). ⚠️ Tín hiệu "hỏi lại" yếu (~45/107 câu leo thang, đa số hỏi lại đúng) → full 107 ước ~$0.0009 ≈ dùng thẳng 4.1-mini (~$0.0010) mà chậm hơn. Tầng 3 (4o) không đáng: chỉ thêm N86. **Lợi thế thật của cascade là giữ 🟢, không phải tiết kiệm**: model mạnh chỉ đụng câu mini hỏi lại, nên không làm rớt câu mini đã đúng (4.1-mini làm model chính làm rớt 3 câu). Còn chốt full 107 cascade + guard. Report `eval/ar12/CASCADE_smoke26.md`. _(2026-12-13)_
 - [ ] `cost` **Tín hiệu leo thang tốt hơn "hỏi lại"** cho cascade: verifier bất đồng, logprob thấp, self-consistency 2 mẫu lệch nhau. Chỉ đáng làm khi khoảng giá rẻ/mạnh lớn. _(2026-12-13)_
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Prompt caching**: đặt phần cố định (schema, few-shot) lên đầu prompt. _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] `quality` **Sửa 10 case AR12 còn fail** (baseline live @b30ac77: 97/107): 🟡 N03, N09, N10, N27, N82 · 🔴 N02, N55, N72, N83, N86. N23 đã tự lên 🟢. _(2026-12-13)_
+- [ ] `quality` **Sửa 3 case AR12 còn fail** (baseline live @585fefe: 104/107): 🟡 N82 ("tru Email" không dấu → chip kênh) · 🔴 N55 ("đáng chú ý" → nên hỏi tiêu chí, mini từ chối nên không leo thang), N72 (dự báo → nên từ chối). _(2026-12-13)_
 - [ ] `quality` **Bộ held-out mới, sạch** (AR12 đã dùng để tune, không còn khách quan). _(2026-12-13)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
@@ -28,6 +27,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## ✅❌ Đã làm
 
+- [x] ✅ `cost` **Cascade leo thang theo độ khó** (FrugalGPT): gpt-4o-mini trước; hỏi lại / output hỏng / 5xx → hỏi lại **gpt-4.1-mini**. Full 107 (+ guard phép trừ): **97 → 104 PASS, 0 🟢 rớt**, 7 câu lên 🟢; $0.0005 → $0.00079/câu-lượt, 36% lượt leo thang. Tầng 3 (4o) không đáng (smoke: chỉ +N86, ×15 giá). Đã bật mặc định. `eval/ar12/CASCADE_smoke26.md`. _(2026-12-13)_
 - [x] ✅ `quality` **Guard code cho phép cộng/trừ số tiền** ("trừ đi 20 triệu", "trừ 10tr của Facebook"): regex trên bản bỏ dấu, cần số + đơn vị tiền/% nên "trừ Email" / "tru kenh gg" không bị bắt; chạy trước LLM ($0). N83, N86 🔴→🟢 (deterministic), echo 107/107, quét 294 câu eval/tests: 0 bắn nhầm, pytest 2623 → 2635. _(2026-12-13)_
 - [x] ❌ `quality` **gpt-4.1-mini làm model Planner chính** (`MODEL_CLASSIFY`): full 107, 2 lượt: 97 → **99** PASS, $0.0005 → $0.00097/câu-lượt, nhưng **3 câu 🟢 rớt** (N30 ready→hỏi lại; N73, N76 từ chối→hỏi lại). Lên 🟢: N02 N03 N10 N27 N55. Bài học: đổi model chính làm lệch các câu đã tune cho mini; muốn dùng model mạnh thì qua cascade. `results/live_b179b7b_rag11_41mini.json`. _(2026-12-13)_
 - [x] ✅ `cost` **Đếm token + $ trong `act_eval.py`**: mỗi lượt ghi token in/cached/out theo model + $ (bảng `PRICES`), tổng ở `summary.cost`, `compare` in $ và so được tập con. Trước: không đo; sau: mini-only **$0.0005/câu-lượt** (~80% input cached). pytest 2615 → 2623 pass. _(2026-12-13)_
