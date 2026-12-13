@@ -1,0 +1,484 @@
+"""Planner: planner periods (split from planner.py; planner re-exports)."""
+
+import logging
+import re
+from collections.abc import Iterable
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Literal
+
+from src.agents.capability_parameters import (
+    is_full_grain_period,
+)
+from src.agents.planner_channels import sales_channel_filter_issue
+from src.agents.planner_metrics import _metric_label_matches, _metric_text, _MetricVocabulary, _outside_single_metric
+from src.agents.planner_models import PlannerAnalysis, PlannerTicket
+from src.agents.planner_patterns import (
+    _DATE_TOKEN,
+    _ENGLISH_MONTHS,
+    _METRIC_REQUEST_WORDS,
+    PERIOD_TOKEN,
+    Period,
+    _short_year,
+)
+from src.agents.query_registry import (
+    METRIC_REGISTRY,
+    Domain,
+    data_coverage,
+)
+from src.agents.question_aliases import CHANNEL_DISPLAY
+from src.models.schemas import PlannerStatus
+
+logger = logging.getLogger("ai20k.planner")
+
+
+_HINT_TOKEN = re.compile(r"([0-9]{4})-(W[0-9]{2}|0[1-9]|1[0-2])", re.IGNORECASE)
+PERIOD_ROLE = (
+    r"(?P<role>kỳ\s+(?:gốc|đối\s+chiếu|tham\s+chiếu|chính|mục\s+tiêu)|mốc\s+đối\s+chiếu|baseline|base|target)"
+)
+_PERIOD_ROLE_PREFIX = re.compile(rf"\b{PERIOD_ROLE}\s*(?:(?:là|:|=)\s*)?(?:từ\s+)?$", re.IGNORECASE)
+_PERIOD_ROLE_SUFFIX = re.compile(rf"^\s+(?:làm|là)\s+{PERIOD_ROLE}\b", re.IGNORECASE)
+RATIO_TOKEN = re.compile(
+    r"\b(?:low[_ ]ratio|ngưỡng|reconciled\s+roas|tiêu\s+chí\s+thấp|t[ỷỉ]\s+lệ\s+thấp)"
+    r"\s*(?:thấp\s+hơn|dưới|bằng|là|[:=<])?\s*(\d+(?:[.,]\d+)?)\s*(%)?",
+    re.IGNORECASE,
+)
+# Tháng thiếu năm mượn năm của tháng ngay sau nó: "tháng 8 và tháng 9 năm 2026", "T8 + T9/2026",
+# "tháng 7, tháng 8/26", "tháng 8 so với tháng 9 năm 2026", "tháng 9 với tháng 10/2026" (AR12).
+_SHARED_MONTH_YEAR = re.compile(
+    r"\s*(?:và|so\s+với|với|\+|,)\s*(?:tháng\s+|t)\d{1,2}(?:\s*/\s*([0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+([0-9]{4}))\b",
+    re.IGNORECASE,
+)
+_ROMAN_QUARTERS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
+# "gộp / tổng / cộng dồn" trên nhiều tháng = một giá trị cộng dồn (query_metric), không phải so sánh hay chuỗi.
+_CUMULATIVE_WORDS = re.compile(
+    r"(?<!\w)(?:gộp|cộng\s+dồn|cộng\s+lại|tổng\s+cộng|tổng|lũy\s+kế|luỹ\s+kế|cả\s+quý"
+    r"|chung\s+cho\s+cả|cả\s+giai\s+đoạn|cả\s+khoảng)(?!\w)|\+",
+    re.IGNORECASE,
+)
+_PER_PERIOD_WORDS = re.compile(
+    r"(?<!\w)(?:so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|biến\s+động|xu\s+hướng|tăng|giảm"
+    r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
+    re.IGNORECASE,
+)
+# "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
+# (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
+# "giữa tháng 8 và tháng 11/2026" là GIỮA HAI KỲ (so sánh), không phải nửa tháng 8 (AR12) → không tính là kỳ lẻ.
+_PARTIAL_MONTH = re.compile(
+    r"\b(?:(?:nửa(?:\s+(?:đầu|cuối))?|giữa(?!\s+tháng\s+\d{1,2}(?:\s*/\s*\d{2,4})?\s+(?:và|với)\s+(?:tháng\s+|t)\d)"
+    r"|đầu|cuối|tuần\s+(?:đầu|cuối))\s+tháng"
+    r"|\d+\s+(?:ngày|ngay)\s+(?:đầu|cuối|dau|cuoi))\b",
+    re.IGNORECASE,
+)
+_TREND_MONTH_RANGE = re.compile(r"\btháng\s+(\d{1,2})\s+(đến|tới)\s+(tháng\s+\d{1,2}/(\d{4}))\b", re.IGNORECASE)
+_RANGE_SEPARATOR = re.compile(r"\s*(?:đến|tới|to|[-–—])\s*", re.IGNORECASE)
+
+
+def _calendar_window(year: int, kind: str, number: int) -> Period:
+    if kind == "tuần":
+        start = date.fromisocalendar(year, number, 1)
+        return start, start + timedelta(days=7)
+    if kind == "quý":
+        if not 1 <= number <= 4:
+            raise ValueError("invalid_quarter")
+        month, length = (number - 1) * 3 + 1, 3
+    elif kind == "năm":
+        month, length = 1, 12
+    else:
+        month, length = number, 1
+    start = date(year, month, 1)
+    next_year, next_month = divmod(month - 1 + length, 12)
+    return start, date(year + next_year, next_month + 1, 1)
+
+
+def _full_year(text: str) -> int:
+    """Return a 4-digit year; a 2-digit one ("26" in "Q3/26", "T9/26") means 20YY."""
+    return 2000 + int(text) if len(text) == 2 else int(text)
+
+
+def _iso_window(year: str, period: str) -> Period:
+    period = period.upper()
+    kind = "tuần" if period.startswith("W") else "tháng"
+    return _calendar_window(int(year), kind, int(period.removeprefix("W")))
+
+
+def _parse_date(token: str) -> date:
+    if "/" in token:
+        day, month, year = map(int, token.split("/"))
+        return date(year, month, day)
+    return date.fromisoformat(token)
+
+
+TARGET_LABELS = frozenset({"kỳ chính", "kỳ mục tiêu", "target"})
+
+
+def explicit_period_roles(question: str, match: re.Match[str]) -> set[str]:
+    prefix = _PERIOD_ROLE_PREFIX.search(question[: match.start()])
+    suffix = _PERIOD_ROLE_SUFFIX.match(question[match.end() :])
+    labels = (" ".join(label["role"].casefold().split()) for label in (prefix, suffix) if label)
+    return {"target" if label in TARGET_LABELS else "base" for label in labels}
+
+
+def ticket_periods(
+    ticket: PlannerTicket, comparing: bool
+) -> tuple[list[Period], list[tuple[str, int]], Period | None, dict[str, Period]]:
+    periods: list[Period] = []
+    date_ranges: list[Period] = []
+    partial: list[tuple[str, int]] = []
+    roles: dict[str, Period] = {}
+    hint_match = _HINT_TOKEN.fullmatch(ticket.period_hint or "")
+    if ticket.period_hint and hint_match is None:
+        raise ValueError("invalid_period_hint")
+    hint = _iso_window(*hint_match.groups()) if hint_match else None
+    for match in PERIOD_TOKEN.finditer(ticket.question):
+        if match["date_range"]:
+            start, last_day = map(_parse_date, re.findall(_DATE_TOKEN, match["date_range"]))
+            if start > last_day:
+                raise ValueError("reversed_date_range")
+            window = (start, last_day + timedelta(days=1))
+            date_ranges.append(window)
+        elif match["single_date"]:
+            day = _parse_date(match["single_date"])
+            window = (day, day + timedelta(days=1))
+            periods.append(window)
+        elif match["iso_year"]:
+            window = _iso_window(match["iso_year"], match["iso_period"])
+            periods.append(window)
+        elif match["english_month"]:
+            month = _ENGLISH_MONTHS[match["english_month"].casefold()]
+            window = _calendar_window(int(match["english_year"]), "tháng", month)
+            periods.append(window)
+        elif match["q_number"]:
+            number = match["q_number"].casefold()
+            quarter = _ROMAN_QUARTERS[number] if number in _ROMAN_QUARTERS else int(number)
+            window = _calendar_window(_full_year(match["q_short_year"] or match["q_year"]), "quý", quarter)
+            periods.append(window)
+        elif match["half"]:
+            year, first_half = int(match["half_year"]), "đầu" in match["half"].casefold()
+            window = (date(year, 1, 1), date(year, 7, 1)) if first_half else (date(year, 7, 1), date(year + 1, 1, 1))
+            periods.append(window)
+        elif match["modified_year"]:
+            partial.append(("năm", int(match["modified_year_value"])))
+            continue
+        elif match["whole_year"]:
+            window = _calendar_window(int(match["whole_year"]), "năm", 1)
+            periods.append(window)
+        elif match["month_range"]:
+            year = _full_year(match["range_year"] or match["range_year4"])
+            first, last = int(match["range_from"]), int(match["range_to"])
+            if first > last:
+                raise ValueError("reversed_date_range")
+            window = (date(year, first, 1), _calendar_window(year, "tháng", last)[1])
+            periods.append(window)
+        else:
+            if match["t_month"]:
+                kind, number, year = "tháng", int(match["t_month"]), match["t_year"]
+            else:
+                kind, number, year = match["kind"].casefold(), int(match["number"]), match["year"]
+            if match["short_year"]:
+                # Chỉ còn tác dụng cho caller gọi thẳng (plan_revision); analyze_ticket đã nở 20–39 trước đó.
+                short = _short_year(match["short_year"])
+                if short is None:  # "năm 99": không đoán thế kỷ → thiếu năm, hỏi lại
+                    partial.append((kind, number))
+                    continue
+                year = str(short)
+            if not year and kind == "tháng":
+                # Trước chỉ áp khi so sánh; câu gộp nhiều tháng ("gộp tháng 8 và tháng 9 năm 2026") cũng cần.
+                shared_year = _SHARED_MONTH_YEAR.match(ticket.question, match.end())
+                if shared_year:
+                    year = shared_year[1] or shared_year[2]
+            if year:
+                window = _calendar_window(_full_year(year), kind, number)
+            elif (
+                hint_match is not None
+                and hint is not None
+                and kind == ("tuần" if hint_match[2].upper().startswith("W") else "tháng")
+                and number == int(hint_match[2].upper().removeprefix("W"))
+            ):
+                window = hint
+            else:
+                partial.append((kind, number))
+                continue
+            periods.append(window)
+        if comparing:
+            for role in explicit_period_roles(ticket.question, match):
+                if role in roles and roles[role] != window:
+                    raise ValueError("conflicting_comparison_roles")
+                roles[role] = window
+    if not comparing and date_ranges:
+        periods = [
+            period
+            for period in periods
+            if not any(period[0] <= start and end <= period[1] for start, end in date_ranges)
+        ]
+    # "Tháng 10 thế nào?" rồi dòng làm rõ "Tháng 10/2026" (bấm chip hay tự gõ): "tháng 10" trơn đã có năm
+    # ở dòng sau, không còn thiếu. Chỉ xét dòng làm rõ, đúng số tháng; năm ngoài coverage vẫn do coverage chặn.
+    _, *clarifications = ticket.question.split("\n")
+    clarified = {
+        int(match["t_month"] or match["number"])
+        for line in clarifications
+        for match in PERIOD_TOKEN.finditer(line)
+        if (match["t_month"] and match["t_year"])
+        or (match["kind"] and match["kind"].casefold() == "tháng" and match["year"])
+    }
+    partial =[(kind, number) for kind, number in partial if not (kind == "tháng" and number in clarified)]
+    return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
+
+
+def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:
+    windows, partial, hint, roles = ticket_periods(ticket, comparing)
+    if not comparing:
+        if partial:
+            if hint is not None:
+                raise ValueError("conflicting_period_hint")
+            return None, None
+        if not windows:
+            return hint, None
+        windows.sort()
+        if any(previous[1] != current[0] for previous, current in zip(windows, windows[1:])):
+            raise ValueError("non_contiguous_periods")
+        target = (windows[0][0], windows[-1][1])
+        if hint is not None and hint != target:
+            raise ValueError("conflicting_period_hint")
+        return target, None
+
+    if len(windows) > 2 or partial:
+        raise ValueError("ambiguous_comparison_periods")
+
+    target = roles.get("target")
+    base = roles.get("base")
+    if target is not None and target == base:
+        raise ValueError("conflicting_comparison_roles")
+    if len(windows) == 2:
+        if target is None and base is None:
+            if windows[0][0] == windows[1][0]:
+                raise ValueError("ambiguous_comparison_periods")
+            base, target = sorted(windows)
+        elif target is None:
+            target = next(window for window in windows if window != base)
+        elif base is None:
+            base = next(window for window in windows if window != target)
+        if hint is not None and hint != target:
+            raise ValueError("conflicting_period_hint")
+        return target, base
+
+    if windows and base is None:
+        target = windows[0]
+    if hint is not None:
+        if (target is not None and target != hint) or base == hint:
+            raise ValueError("conflicting_period_hint")
+        target = hint
+    return target, base
+
+
+def _cumulative_wording(question: str) -> bool:
+    """Return whether the question uses an aggregation word without a comparison / per-period word."""
+    return bool(_CUMULATIVE_WORDS.search(question)) and not _PER_PERIOD_WORDS.search(question)
+
+
+def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
+    """Return whether the periods named in the question have a gap ("tháng 8 và tháng 10/2026")."""
+    try:
+        resolve_periods(ticket, False)
+    except ValueError as exc:
+        return str(exc) == "non_contiguous_periods"
+    except OverflowError:
+        return False
+    return False
+
+
+def asks_cumulative_range(ticket: PlannerTicket) -> bool:
+    """Return whether the question wants one summed value over several whole months.
+
+    True for "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng" or
+    "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
+    "biến động", "theo từng tháng"…), and a code-read period longer than one month.
+    """
+    if not _cumulative_wording(ticket.question):
+        return False
+    try:
+        target, _ = resolve_periods(ticket, False)
+    except (ValueError, OverflowError):
+        return False
+    if target is None:
+        return False
+    start, end = target
+    return start.day == end.day == 1 and (end.year - start.year) * 12 + end.month - start.month > 1
+
+
+def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
+    question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
+    normalized = ticket.model_copy(update={"question": question})
+    tokens = list(PERIOD_TOKEN.finditer(question))
+    windows, partial, hint, _ = ticket_periods(normalized, False)
+    if partial:
+        return None
+    if len(tokens) == len(windows) == 2 and _RANGE_SEPARATOR.fullmatch(question[tokens[0].end():tokens[1].start()]):
+        first, last = windows
+        if first[0] >= last[0] or (hint is not None and hint != last):
+            raise ValueError("ambiguous_trend_range")
+        return first[0], last[1]
+    return resolve_periods(normalized, False)[0]
+
+
+def explicit_low_ratio(question: str) -> float | None:
+    ratios = set()
+    for number, percent in RATIO_TOKEN.findall(question):
+        value = Decimal(number.replace(",", "."))
+        if percent:
+            value /= 100
+        ratios.add(value)
+    if not ratios:
+        return None
+    if len(ratios) != 1:
+        raise ValueError("conflicting_low_ratio")
+    ratio = ratios.pop()
+    if not 0 < ratio <= 1:
+        raise ValueError("invalid_low_ratio")
+    return float(ratio)
+
+
+def _inside_one_period(start: date, end: date, grain: Literal["month", "week"]) -> bool:
+    last = end - timedelta(days=1)
+    if grain == "week":
+        return start.isocalendar()[:2] == last.isocalendar()[:2]
+    return (start.year, start.month) == (last.year, last.month)
+
+
+def _partial_grain_period(
+    ticket: PlannerTicket,
+    grain: Literal["month", "week"],
+    target: tuple[date, date] | None,
+    base: tuple[date, date] | None,
+) -> bool:
+    """Return whether the main or comparison period covers only part of one ``grain`` period.
+
+    True for a day range or single day inside one month / ISO week ("từ 01/10 đến 15/10",
+    "ngày 15/10"), which the report would label as the whole period; with grain week, for
+    any period that does not start and end on a Monday (e.g. a whole month labelled by
+    week); and, with any grain, for wording such as "nửa đầu tháng 10" or "7 ngày đầu
+    tháng 10" that the resolver widens to the whole month. With grain month, also for a
+    range over several months whose first or last month is partial ("từ 15/08 đến
+    31/10"). A month-aligned range spanning several months ("tháng 8 và tháng 9",
+    "quý 3") is left to plan_builder: summed for query_metric, refused otherwise.
+    """
+    periods = [period for period in (target, base) if period is not None]
+    if any(_inside_one_period(*period, grain) and not is_full_grain_period(*period, grain) for period in periods):
+        return True
+    # Grain tuần: kỳ phải tròn tuần (đầu và cuối đều là thứ Hai), nếu không báo cáo gắn nhãn tuần sai ngày.
+    if grain == "week" and any(start.weekday() != 0 or end.weekday() != 0 for start, end in periods):
+        return True
+    # Grain tháng: khoảng nhiều tháng cũng phải tròn tháng ở cả 2 đầu, nếu không plan_builder
+    # sẽ cộng dồn / gắn nhãn "08–10/2026" cho số liệu chỉ từ 15/08.
+    if grain == "month" and any(start.day != 1 or end.day != 1 for start, end in periods):
+        return True
+    # Cụm "N ngày đầu / nửa đầu tháng": LLM có thể trả grain tuần lẫn tháng → kiểm với mọi grain.
+    return bool(periods) and bool(_PARTIAL_MONTH.search(ticket.question))
+
+
+def period_coverage_issue(
+    domains: Iterable[str], periods: Iterable[tuple[date, date] | None],
+) -> PlannerAnalysis | None:
+    """Ask back when any month of a resolved period lies outside the domains' data coverage.
+
+    Coverage of several domains is their overlap. A period only partly inside ("Q3/2026"
+    with data from 08/2026) is outside too, because the missing month would read as 0.
+    The warning log carries only the periods and domains, never the question.
+
+    Args:
+        domains: Domains of the analysis, e.g. ``["marketing", "sales"]``.
+        periods: Resolved ``(start, end)`` windows, end exclusive; None entries are skipped.
+
+    Returns:
+        A needs_clarification analysis without proposal, e.g. suggestion
+        "Dữ liệu hiện có từ 08/2026 đến 11/2026 …", or None when every period is covered.
+    """
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    windows = [window for window in periods if window is not None]
+    if not coverage or not windows:
+        return None
+    first = max(item.first_month for item in coverage)
+    last = min(item.last_month for item in coverage)
+    if all(item.covers(*window) for item in coverage for window in windows):
+        return None
+    logger.warning(
+        "period_outside_coverage periods=%s domains=%s",
+        ",".join(f"{start.isoformat()}..{end.isoformat()}" for start, end in windows),
+        ",".join(sorted(str(name) for name in domains)),
+    )
+    return PlannerAnalysis(
+        status=PlannerStatus.NEEDS_CLARIFICATION,
+        suggestions=[f"Dữ liệu hiện có từ {first:%m/%Y} đến {last:%m/%Y} — chọn kỳ nằm trong khoảng này."],
+    )
+
+
+# Từ được phép còn lại trong câu "metric + kỳ + phạm vi kênh" (AR12 N90): từ hỏi + từ phạm vi kênh + kênh catalog.
+_COVERAGE_ONLY_WORDS = _METRIC_REQUEST_WORDS | frozenset(
+    "không tính gồm chỉ lấy riêng trừ tru ngoại loại ngoài bỏ ra và với kênh của các nhé nha ạ số liệu".split()
+) | frozenset(CHANNEL_DISPLAY)
+
+
+def _unsupported_period_coverage_issue(
+    ticket: PlannerTicket, vocabulary: _MetricVocabulary,
+) -> PlannerAnalysis | None:
+    """Turn an LLM ``unsupported`` back into a period ask-back when the only problem is coverage (AR12 N90).
+
+    Live: "chi phí quảng cáo quý 3/2026, không tính email và tru Facebook" came back
+    ``unsupported`` although Q3/2026 only lies partly outside the data (08–11/2026), which the
+    contract answers with an ask-back. Only a question made of nothing but catalog metric
+    labels, explicit periods and channel scope words qualifies; any other word (forecast,
+    write, SQL, a threshold, "top", an unknown subject) keeps the LLM refusal. Sales-only
+    metrics with a channel filter stay refused too.
+
+    Returns:
+        The ``period_coverage_issue`` ask-back, or None to keep ``unsupported``.
+    """
+    question = _metric_text(ticket.question)
+    if _outside_single_metric(question):
+        return None
+    metrics, covered = _metric_label_matches(question, vocabulary)
+    if not metrics or sales_channel_filter_issue(question, metrics):
+        return None
+    rest = "".join(" " if any(start <= i < end for start, end in covered) else char for i, char in enumerate(question))
+    words = PERIOD_TOKEN.sub(" ", rest).replace(",", " ").replace(".", " ").split()
+    if not set(word.strip("!?;:") for word in words) <= _COVERAGE_ONLY_WORDS:
+        return None
+    try:
+        windows, _, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return None
+    domains = {str(domain) for metric in metrics for domain in METRIC_REGISTRY[metric].domains}
+    return period_coverage_issue(domains, windows)
+
+
+_MAX_PERIOD_CHIPS = 3
+
+
+def _covered_months(domains: Iterable[str]) -> list[date]:
+    """List the first day of every month covered by all ``domains``, newest first."""
+    coverage = [data_coverage()[Domain(name)] for name in domains]
+    if not coverage:
+        return []
+    first = max(item.first_month for item in coverage)
+    month = min(item.last_month for item in coverage)
+    months = []
+    while month >= first:
+        months.append(month)
+        month = (month - timedelta(days=1)).replace(day=1)
+    return months
+
+
+def _period_chips(ticket: PlannerTicket, domains: Iterable[str]) -> list[str]:
+    """Build month chips from the domains' data coverage, e.g. ``["Tháng 11/2026", "Tháng 10/2026"]``.
+
+    A month the question names without a year ("Tháng 10 thế nào?") gives only that month in
+    each covered year; otherwise the ``_MAX_PERIOD_CHIPS`` newest covered months. Newest first.
+    """
+    months = _covered_months(domains)
+    try:
+        _, partial, _, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        partial = []
+    asked = {number for kind, number in partial if kind == "tháng"}
+    chosen = [month for month in months if month.month in asked] or months
+    return [f"Tháng {month.month}/{month.year}" for month in chosen[:_MAX_PERIOD_CHIPS]]

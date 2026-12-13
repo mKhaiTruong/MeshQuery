@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
-from src.agents import planner
+from src.agents import planner, planner_metrics, planner_periods, planner_validation
 from src.agents.agentic_rag.planner_context import CONTEXT_INSTRUCTIONS, RetrievalScope, RetrievalTrace
 from src.agents.example_retriever import ExampleRetriever, PlannerExample, format_examples
 from src.agents.plan_builder import build_query_plan
@@ -358,8 +358,10 @@ async def test_approved_metric_alias_can_disagree_with_classifier(monkeypatch):
         if doc.document_id == "metric.attributed_revenue" else doc
         for doc in knowledge.documents
     )
-    monkeypatch.setattr(planner, "load_knowledge_base", lambda: replace(knowledge, documents=documents))
-    monkeypatch.setattr(planner, "_approved_metric_vocabulary", planner._approved_metric_vocabulary.__wrapped__)
+    monkeypatch.setattr(planner_metrics, "load_knowledge_base", lambda: replace(knowledge, documents=documents))
+    monkeypatch.setattr(
+        planner_metrics, "_approved_metric_vocabulary", planner_metrics._approved_metric_vocabulary.__wrapped__,
+    )
     client = provider({
         "status": "ready", "intent": "query_metric", "metrics": ["reconciled_revenue"], "domains": ["sales"],
     })
@@ -1473,7 +1475,7 @@ def test_invalid_candidate_log_hides_free_text_message(monkeypatch, caplog):
     def raise_free_text(*args, **kwargs):
         raise ValueError("Bad Input: Chi phí quảng cáo email")
 
-    monkeypatch.setattr(planner, "_validate_analysis", raise_free_text)
+    monkeypatch.setattr(planner_validation, "_validate_analysis", raise_free_text)
     caplog.set_level(logging.INFO, logger="ai20k.planner")
 
     candidate = planner._channel_scope_candidate(_analysis(PROPOSAL_OUTPUT), PlannerTicket(question=PROPOSAL_QUESTION), None)
@@ -3646,7 +3648,7 @@ async def test_missing_metric_chips_stay_inside_knowledge_scope():
 
 def test_metric_chips_are_capped(monkeypatch):
     """Kiểm tra chip chỉ số bị cắt ở _MAX_METRIC_CHIPS và bỏ metric trùng."""
-    monkeypatch.setattr(planner, "_MAX_METRIC_CHIPS", 2)
+    monkeypatch.setattr(planner_metrics, "_MAX_METRIC_CHIPS", 2)
     vocabulary = planner._metric_vocabulary(None)
 
     assert planner._metric_chips(["ad_spend", "ad_spend", *planner.METRIC_REGISTRY], vocabulary) == ALL_METRIC_CHIPS[:2]
@@ -3670,6 +3672,7 @@ async def test_missing_period_gets_latest_covered_months(question, metric):
 async def test_period_chips_follow_catalog_coverage(monkeypatch):
     """Kiểm tra chip kỳ đọc từ coverage (không hard-code): coverage 03–06/2026 → 06, 05, 04."""
     coverage = {domain: DataCoverage(date(2026, 3, 1), date(2026, 6, 1)) for domain in Domain}
+    monkeypatch.setattr(planner_periods, "data_coverage", lambda: coverage)
     monkeypatch.setattr(planner, "data_coverage", lambda: coverage)
 
     run = await analyze_ticket(

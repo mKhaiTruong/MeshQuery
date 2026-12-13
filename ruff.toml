@@ -8,3 +8,7 @@ ignore = ["E501"]
 [format]
 quote-style = "double"
 indent-style = "space"
+
+[lint.per-file-ignores]
+# planner.py is a facade: it re-exports the split modules (planner_*.py, planner_guards/) for old imports.
+"src/agents/planner.py" = ["F401"]

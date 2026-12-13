@@ -71,11 +71,12 @@ def wide_data_coverage(request, monkeypatch):
     """
     if request.node.get_closest_marker("real_coverage"):
         return
-    from src.agents import planner
+    from src.agents import planner, planner_periods
     from src.agents.query_registry import DataCoverage, Domain
 
     wide = MappingProxyType({domain: DataCoverage(date(2000, 1, 1), date(2100, 12, 1)) for domain in Domain})
-    monkeypatch.setattr(planner, "data_coverage", lambda: wide)
+    for module in (planner, planner_periods):  # planner.py is a facade; the coverage rule lives in planner_periods
+        monkeypatch.setattr(module, "data_coverage", lambda: wide)
 
 
 @pytest_asyncio.fixture
