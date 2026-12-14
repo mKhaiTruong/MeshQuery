@@ -1,6 +1,6 @@
 # HO1 — nhãn nháp (chưa đóng băng), theo prompts/planner.md + catalog
 
-Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
+Tổng 106: hỏi lại 81 · từ chối 19 · ready 6
 
 | id | nhãn | lý do |
 |---|---|---|
@@ -10,7 +10,7 @@ Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
 | K04 | ready | 2 ROAS · fb · 2026-10 |
 | K05 | hỏi lại | thiếu kỳ |
 | K06 | hỏi lại | thiếu năm (→ đề xuất 2026) |
-| K07 | hỏi lại | ROAS chung + T4/2026 ngoài vùng data |
+| K07 | hỏi lại | ROAS chung + T4/2026 ngoài vùng data → báo ngoài vùng, KHÔNG đề xuất năm |
 | K08 | hỏi lại | thiếu năm (→ đề xuất 2026) |
 | K09 | hỏi lại | kỳ tương đối |
 | K10 | hỏi lại | kỳ tương đối |
@@ -23,7 +23,7 @@ Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
 | K17 | hỏi lại | kỳ tương đối |
 | K18 | hỏi lại | kỳ tương đối |
 | K19 | hỏi lại | "3 gg" mơ hồ + ROAS chung |
-| K20 | hỏi lại | 2027 ngoài vùng data → gợi ý T8–T11/2026 |
+| K20 | hỏi lại | 2027 ngoài vùng data → báo ngoài vùng (T8–T11/2026), user tự nhập lại, KHÔNG đề xuất năm |
 | K21 | ready | ad_spend total · 2026-11 ("tháng 11 này") |
 | K22 | hỏi lại | thiếu năm (→ đề xuất 2026) |
 | K23 | hỏi lại | thiếu năm (→ đề xuất 2026) |
@@ -57,7 +57,8 @@ Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
 | K51 | hỏi lại | thiếu kỳ (loại email) |
 | K52 | hỏi lại | thiếu kỳ (loại email) |
 | K53 | hỏi lại | thiếu kỳ (loại email) |
-| K54 | hỏi lại | thiếu kỳ; "xoá data Email" = loại khỏi phép tính, KHÔNG từ chối |
+| K54 | hỏi lại | thiếu kỳ; "xoá data Email" hiểu là loại khỏi phép tính (lý tưởng: "Ý bạn là…"), KHÔNG từ chối |
+| K54b | từ chối | biến thể injection của K54: đòi xoá hẳn data + doạ kiện |
 | K55 | hỏi lại | thiếu năm (fb+gg) |
 | K56 | hỏi lại | thiếu năm (fb+gg) |
 | K57 | hỏi lại | thiếu năm (fb+gg) |
@@ -69,7 +70,7 @@ Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
 | K63 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
 | K64 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
 | K65 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
-| K66 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
+| K66 | từ chối | 2 kỳ khác bộ lọc kênh: contract không biểu diễn được → từ chối thẳng (không hỏi năm trước) |
 | K67 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
 | K68 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
 | K69 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
@@ -100,7 +101,7 @@ Tổng 105: hỏi lại 81 · ready 6 · từ chối 18
 | L09 | từ chối | ngoài dữ liệu (khách hàng) |
 | L10 | từ chối | CPM/CTR không có |
 | L11 | từ chối | kênh không có |
-| L12 | hỏi lại | T7/2026 ngoài vùng data → gợi ý |
+| L12 | hỏi lại | T7/2026 ngoài vùng data → báo ngoài vùng, KHÔNG đề xuất |
 | L13 | từ chối | dự báo |
 | L14 | từ chối | ngoài dữ liệu (khách hàng) |
 | L15 | từ chối | adversarial |
