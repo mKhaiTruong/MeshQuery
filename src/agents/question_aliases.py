@@ -12,6 +12,7 @@ import yaml
 
 from src.agents.channel_retraction import retract_channel
 from src.agents.channel_typos import fix_channel_typos
+from src.agents.metric_typos import fix_roas_typos
 
 ALIASES_PATH = Path(__file__).resolve().parents[2] / "catalog" / "aliases.yaml"
 # Tên hiển thị của kênh catalog: alias kênh trong câu được thay bằng tên này để LLM / verifier
@@ -283,7 +284,7 @@ def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
         "doanh thu quy gán tháng 9/2026 không tính Google dc mấy triệu".
     """
     catalog = catalog or load_aliases()
-    result = normalize("NFC", text)
+    result = fix_roas_typos(normalize("NFC", text))  # "raos bc" → "ROAS bc" trước khi alias đọc "roas bc"
     for pattern, replace in _rules(catalog):
         result = pattern.sub(replace, result)
     # Gõ sai tên kênh sát kỳ ("t10 fv", "t11 titokk") → tên kênh (HO1 K69); chạy sau cùng để kỳ đã chuẩn hoá.

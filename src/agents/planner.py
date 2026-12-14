@@ -100,7 +100,9 @@ from src.agents.planner_channels import unavailable_channels as unavailable_chan
 from src.agents.planner_code_decides import (
     SLOT_INSTRUCTION,
     code_decides_enabled,
+    missing_year_proposal,
     overrule_clarification,
+    repair_slots,
     without_slots,
 )
 from src.agents.planner_guards import run_pre_llm_guards
@@ -537,6 +539,8 @@ async def analyze_ticket(
 
     def decode(content: str) -> PlannerAnalysis:
         raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
+        if code_decides:
+            raw = repair_slots(raw, ticket.question)  # "2 ROAS + 1 kỳ" đọc nhầm compare_period → UC03 (K04, K08)
         try:
             result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
         except ValueError:
@@ -547,6 +551,8 @@ async def analyze_ticket(
             result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
         if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
             return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
+        if code_decides and (proposed := missing_year_proposal(raw, result, ticket, knowledge_scope)):
+            return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
         return result
 
     async def classify() -> PlannerRun:
@@ -570,7 +576,10 @@ async def analyze_ticket(
     try:
         return await _escalate(classify, strong)
     except (PlannerError, LLMBudgetExceededError) as exc:
-        logger.warning("planner_cascade_failed reason=%s", type(exc).__name__)
+        logger.warning(
+            "planner_cascade_failed reason=%s errors=%s", type(exc).__name__,
+            ",".join(getattr(exc, "validation_errors", ()) or ()),
+        )
         return run  # model mạnh lỗi → giữ câu hỏi lại của model rẻ
 
 
@@ -635,6 +644,8 @@ async def _classify_and_verify(
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
+    elif analysis.proposed is not None and analysis.proposed.intent != PlannerIntent.QUERY_METRIC:
+        pass  # verifier chỉ chấm query_metric; ứng viên khác (UC03 đoán năm) đã qua full READY validation
     elif analysis.proposed is not None:
         # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
         try:
