@@ -223,6 +223,15 @@ def _metric_label_matches(question: str, vocabulary: _MetricVocabulary) -> tuple
     return matches, covered
 
 
+def named_metrics(question: str, vocabulary: _MetricVocabulary | None = None) -> set[str]:
+    """Return the metrics a raw question names by a full label: the one metric-label reader for every guard.
+
+    Folds the text itself (NFC + casefold + single spaces) and uses the approved KB vocabulary
+    (manager scope) plus ``_QUERY_METRIC_COMPATIBILITY_LABELS``, e.g. "ROAS  Báo cáo" → ``{"reported_roas"}``.
+    """
+    return _metric_label_matches(_metric_text(question), vocabulary or _metric_vocabulary(None))[0]
+
+
 def _resolved_by_clarification(
     ticket: PlannerTicket, result: PlannerAnalysis, matches: set[str], terms: set[str], vocabulary: _MetricVocabulary,
 ) -> bool:

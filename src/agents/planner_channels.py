@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from types import MappingProxyType
 from unicodedata import normalize
 
-from src.agents.planner_metrics import _sales_only
+from src.agents.planner_metrics import _sales_only, named_metrics
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import (
     _AMBIGUOUS_TT,
@@ -14,7 +14,6 @@ from src.agents.planner_patterns import (
     _CHANNEL_MENTION,
     _CHANNEL_SCOPE,
     _EXCLUSION_PREFIX,
-    _QUERY_METRIC_COMPATIBILITY_LABELS,
     _keep_tail_regex,
     _strip_accents,
     channel_names_pattern,
@@ -92,10 +91,6 @@ SALES_CHANNEL_FILTER_MESSAGE = (
     "Doanh thu đối soát chưa lọc được theo kênh (dữ liệu Sales chưa gắn kênh quảng cáo). "
     "Bỏ điều kiện kênh để xem toàn bộ, hoặc hỏi doanh thu quy gán / ROAS đối soát theo kênh."
 )
-_METRIC_LABELS = {
-    metric: re.compile(rf"(?<!\w)(?:{label})(?!\w)", re.IGNORECASE)
-    for metric, label in _QUERY_METRIC_COMPATIBILITY_LABELS.items()
-}
 
 
 def sales_channel_filter_issue(question: str, metrics: Iterable[str] = (), *, filtered: bool = False) -> PlannerAnalysis | None:
@@ -107,7 +102,7 @@ def sales_channel_filter_issue(question: str, metrics: Iterable[str] = (), *, fi
     (``metrics`` Sales-only and ``filtered``: it set channels / exclude_channels).
     ``reconciled_roas`` spans Marketing + Sales, so it is never refused here.
     """
-    named = {metric for metric, pattern in _METRIC_LABELS.items() if pattern.search(question)}
+    named = named_metrics(question)
     from_question = _sales_only(named) and bool(_mentioned_channels(question))
     if from_question or (filtered and _sales_only(metrics)):
         return PlannerAnalysis.unsupported(SALES_CHANNEL_FILTER_MESSAGE)

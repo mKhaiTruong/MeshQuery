@@ -9,8 +9,9 @@ from src.agents.capability_parameters import (
     ThresholdParameters,
     extract_threshold,
 )
+from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis
-from src.agents.planner_patterns import _QUERY_METRIC_COMPATIBILITY_LABELS, _ROAS_GAP_LABEL
+from src.agents.planner_patterns import _ROAS_GAP_LABEL
 from src.models.schemas import PlannerStatus
 
 logger = logging.getLogger("ai20k.planner")
@@ -19,11 +20,8 @@ logger = logging.getLogger("ai20k.planner")
 # Đối lập chỉ tính khi câu KHÔNG nêu đúng một loại ROAS: "Chi phí cao nhưng ROAS báo cáo thấp", "ROAS báo cáo
 # tháng 9 ổn nhưng tháng 10 kém" là chuyện của một ROAS. Không có bằng chứng → K16, J32 → hỏi lại.
 # Chỉ để đếm bằng chứng: "theo attribution" là phía ROAS báo cáo (AR02_27 "nhìn hiệu quả theo attribution nhưng
-# yếu theo ROAS đối soát"); không thêm vào _QUERY_METRIC_COMPATIBILITY_LABELS dùng chung.
-_ROAS_GAP_BOTH_METRICS = tuple(
-    re.compile(rf"(?<!\w)(?:{_QUERY_METRIC_COMPATIBILITY_LABELS[metric]}{extra})(?!\w)", re.IGNORECASE)
-    for metric, extra in (("reported_roas", "|attribution"), ("reconciled_roas", ""))
-)
+# yếu theo ROAS đối soát"); không thêm vào nhãn metric dùng chung (planner_metrics.named_metrics).
+_ATTRIBUTION_SIDE = re.compile(r"(?<!\w)attribution(?!\w)", re.IGNORECASE)
 _ROAS_GAP_WORDS = re.compile(r"(?<!\w)(?:uc03|chênh|lệch)(?!\w)", re.IGNORECASE)
 # "2 loại roas", "cả hai roas", "các loại roas", "both roas" = cả ROAS báo cáo lẫn đối soát (HO1 K04).
 _BOTH_ROAS = re.compile(
@@ -92,10 +90,10 @@ def roas_filter_chip_threshold(question: str, metric: str) -> ThresholdParameter
 
 def _named_roas_metrics(question: str) -> list[str]:
     """Return the ROAS metrics the question names by label, e.g. ``["reported_roas"]`` for "ROAS báo cáo"."""
-    return [
-        metric for metric, pattern in zip(("reported_roas", "reconciled_roas"), _ROAS_GAP_BOTH_METRICS, strict=True)
-        if pattern.search(question)
-    ]
+    named = named_metrics(question)
+    if _ATTRIBUTION_SIDE.search(question):
+        named.add("reported_roas")
+    return [metric for metric in ("reported_roas", "reconciled_roas") if metric in named]
 
 
 def _has_roas_gap_evidence(question: str) -> bool:
