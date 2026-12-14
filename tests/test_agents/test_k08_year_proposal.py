@@ -53,6 +53,28 @@ async def test_month_without_year_gets_year_proposal():
     assert proposed.filters.exclude_channels == ["tiktok"]
 
 
+# Live @68c92e9 (2 lượt giống nhau): "so" đọc thành so sánh 2 kỳ, chỉ 1 ROAS, không có kỳ.
+_LIVE_MISREAD = {
+    "status": "needs_clarification", "suggestions": ["Xác nhận lại các mốc thời gian và năm cần phân tích."],
+    "intent": "compare_period", "domains": ["marketing"], "metrics": ["reported_roas"],
+    "filters": {"grain": "month", "period_start": None, "period_end": None, "exclude_channels": ["tiktok"]},
+}
+
+
+@pytest.mark.real_coverage
+async def test_live_misread_still_gets_uc03_year_proposal():
+    service = TicketService(InMemoryTicketRepository(), LlmPlanner(_llm(_LIVE_MISREAD)))
+    record = await service.create(TicketCreate(question=K08), MGR)
+    assert record.error.message == "Ý bạn là: ROAS báo cáo và ROAS đối soát tháng 11/2026, không tính TikTok?"
+
+
+@pytest.mark.real_coverage
+async def test_one_roas_question_is_not_turned_into_uc03():
+    reply = {**_LIVE_MISREAD, "intent": "query_metric"}
+    analysis = (await analyze_ticket(PlannerTicket(question="ROAS báo cáo t11 trừ tiktok"), llm=_llm(reply))).analysis
+    assert analysis.proposed is None or analysis.proposed.intent.value == "query_metric"
+
+
 @pytest.mark.real_coverage
 async def test_year_proposal_reaches_the_manager_as_y_ban_la():
     service = TicketService(InMemoryTicketRepository(), LlmPlanner(_llm(_ASK_WITH_SLOTS)))
@@ -74,3 +96,23 @@ async def test_no_proposal_when_several_years_hold_the_month():
     # fixture wide_data_coverage: tháng 11 có ở rất nhiều năm → không đoán năm.
     analysis = (await analyze_ticket(PlannerTicket(question=K08), llm=_llm(_ASK_WITH_SLOTS))).analysis
     assert analysis.status == PlannerStatus.NEEDS_CLARIFICATION and analysis.proposed is None
+
+
+# Live @68c92e9 (gpt-4.1-mini 3/4 lượt): đủ 2 ROAS nhưng gắn compare_period → validation lỗi mọi lần thử.
+_STRONG_MISREAD = {
+    "status": "needs_clarification", "suggestions": ["Cung cấp kỳ chính, kèm năm."], "intent": "compare_period",
+    "domains": ["marketing", "sales"], "metrics": ["reported_roas", "reconciled_roas"],
+    "filters": {"grain": "month", "period_start": None, "period_end": None, "exclude_channels": ["tiktok"]},
+}
+
+
+@pytest.mark.real_coverage
+@pytest.mark.parametrize("status", ["needs_clarification", "ready"])
+async def test_two_roas_compare_period_is_repaired_before_validation(status):
+    reply = {**_STRONG_MISREAD, "status": status}
+    if status == "ready":
+        reply = {**reply, "suggestions": [], "filters": {**reply["filters"], "period_start": "2026-11-01",
+                                                          "period_end": "2026-12-01"}}
+    service = TicketService(InMemoryTicketRepository(), LlmPlanner(_llm(reply)))
+    record = await service.create(TicketCreate(question=K08), MGR)
+    assert record.error.message == "Ý bạn là: ROAS báo cáo và ROAS đối soát tháng 11/2026, không tính TikTok?"

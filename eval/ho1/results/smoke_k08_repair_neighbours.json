@@ -1,0 +1,428 @@
+{
+ "mode": "live",
+ "repeats": 2,
+ "code_revision": "bdac471743a5ad0180fcf7a5d9051c2308091d1c",
+ "dataset": "eval/ho1/ho1_v1.yaml",
+ "generated_at": "2026-12-14T15:00:15.978142+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "1"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 3
+  },
+  "cost": {
+   "by_model": {
+    "gpt-4o-mini-2024-07-18": {
+     "in": 35004,
+     "cached_in": 28672,
+     "out": 490,
+     "usd": 0.0033942000000000004
+    },
+    "gpt-4.1-mini-2025-04-14": {
+     "in": 35004,
+     "cached_in": 32128,
+     "out": 737,
+     "usd": 0.0055424
+    },
+    "total": {
+     "in": 70008,
+     "cached_in": 60800,
+     "out": 1227,
+     "usd": 0.008936600000000001
+    }
+   },
+   "usd_total": 0.008936600000000001,
+   "runs": 6,
+   "usd_per_run": 0.0014894333333333335
+  },
+  "by_group": {
+   "clear": {
+    "PASS": 1
+   },
+   "missing": {
+    "PASS": 2
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "HO1_K03",
+   "source_id": "K03",
+   "group": "missing",
+   "style": "L3",
+   "question": "so sánh nhanh roas đối soát và raos báo cáo",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0027619000000000003,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Vui lòng cung cấp kỳ chính và kỳ đối chiếu cụ thể để so sánh ROAS đối soát và ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5406,
+       "cached_in": 4224,
+       "out": 77,
+       "usd": 0.0005403000000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5406,
+       "cached_in": 5248,
+       "out": 115,
+       "usd": 0.0007720000000000001
+      },
+      "total": {
+       "in": 10812,
+       "cached_in": 9472,
+       "out": 192,
+       "usd": 0.0013123000000000002
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Vui lòng cung cấp kỳ chính và kỳ đối chiếu cụ thể để so sánh ROAS đối soát và ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5868,
+       "cached_in": 4224,
+       "out": 45,
+       "usd": 0.0005903999999999999
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5868,
+       "cached_in": 5632,
+       "out": 126,
+       "usd": 0.0008592000000000001
+      },
+      "total": {
+       "in": 11736,
+       "cached_in": 9856,
+       "out": 171,
+       "usd": 0.0014496
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K04",
+   "source_id": "K04",
+   "group": "clear",
+   "style": "L2",
+   "question": "compare 2 loại roas của fb vào t10.2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0033821000000000007,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "facebook"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5935,
+       "cached_in": 4224,
+       "out": 90,
+       "usd": 0.0006274500000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5935,
+       "cached_in": 3968,
+       "out": 129,
+       "usd": 0.0013900000000000002
+      },
+      "total": {
+       "in": 11870,
+       "cached_in": 8192,
+       "out": 219,
+       "usd": 0.0020174500000000005
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "facebook"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5935,
+       "cached_in": 5888,
+       "out": 90,
+       "usd": 0.00050265
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5935,
+       "cached_in": 5760,
+       "out": 135,
+       "usd": 0.000862
+      },
+      "total": {
+       "in": 11870,
+       "cached_in": 11648,
+       "out": 225,
+       "usd": 0.00136465
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K05",
+   "source_id": "K05",
+   "group": "missing",
+   "style": "L3",
+   "question": "cmopare 2 raos of tiktok",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0027926,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Vui lòng cung cấp rõ kỳ chính và kỳ đối chiếu để so sánh ROAS của TikTok."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "tiktok"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5930,
+       "cached_in": 4224,
+       "out": 94,
+       "usd": 0.0006291000000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5930,
+       "cached_in": 5760,
+       "out": 116,
+       "usd": 0.0008296
+      },
+      "total": {
+       "in": 11860,
+       "cached_in": 9984,
+       "out": 210,
+       "usd": 0.0014587
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Vui lòng cung cấp rõ kỳ chính và kỳ đối chiếu để so sánh ROAS của TikTok."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "tiktok"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5930,
+       "cached_in": 5888,
+       "out": 94,
+       "usd": 0.0005043
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5930,
+       "cached_in": 5760,
+       "out": 116,
+       "usd": 0.0008296
+      },
+      "total": {
+       "in": 11860,
+       "cached_in": 11648,
+       "out": 210,
+       "usd": 0.0013338999999999998
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

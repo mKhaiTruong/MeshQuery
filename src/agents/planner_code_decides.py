@@ -14,6 +14,7 @@ from os import getenv
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
+from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_periods import _covered_months, ticket_periods
 from src.agents.planner_validation import _validate_analysis
@@ -47,6 +48,19 @@ def _is_two_roas_one_period(analysis: PlannerAnalysis, question: str) -> bool:
         and filters is not None and filters.compare_start is None and filters.compare_end is None
         and _has_roas_gap_evidence(question)
     )
+
+
+def repair_slots(raw: PlannerAnalysis, question: str) -> PlannerAnalysis:
+    """Fix a known LLM slot mix-up before validation: both ROAS + one period read as compare_period → UC03.
+
+    Live HO1 K08 (gpt-4.1-mini, 3/4 runs): "so ROAS báo cáo và ROAS đối soát t11" came back compare_period
+    with both ROAS, which fails validation (``compare_period_invalid_metrics``) on every retry → 502-like
+    PlannerError → the cascade fell back to the cheap ask-back. Same definition as K04 (``_is_two_roas_one_period``).
+    """
+    if _is_two_roas_one_period(raw, question):
+        logger.info("planner_slot_repair compare_period->UC03")
+        return raw.model_copy(update={"intent": PlannerIntent.ROAS_GAP})
+    return raw
 
 
 def without_slots(analysis: PlannerAnalysis) -> PlannerAnalysis | None:
@@ -94,6 +108,25 @@ def overrule_clarification(
     return decided
 
 
+def _roas_pair_reading(raw: PlannerAnalysis, question: str) -> PlannerAnalysis:
+    """Read a question naming both ROAS labels over one period as UC03, whatever the LLM picked (HO1 K08).
+
+    Live: "so ROAS báo cáo và ROAS đối soát t11 …" came back ``compare_period`` + ``reported_roas`` only
+    ("so" read as "so sánh 2 kỳ"). Both labels named + gap evidence + no base period = UC03 by definition
+    (same rule as ``_is_two_roas_one_period``). Only used to build a proposal the Manager still confirms.
+    """
+    filters = raw.filters
+    if (
+        named_metrics(question) & ROAS_PAIR != ROAS_PAIR or not _has_roas_gap_evidence(question)
+        or (filters is not None and filters.compare_start is not None)
+    ):
+        return raw
+    return raw.model_copy(update={
+        "intent": PlannerIntent.ROAS_GAP, "metrics": ["reported_roas", "reconciled_roas"],
+        "domains": sorted({domain for metric in ROAS_PAIR for domain in METRIC_REGISTRY[metric].domains}),
+    })
+
+
 def missing_year_proposal(
     raw: PlannerAnalysis,
     validated: PlannerAnalysis,
@@ -121,6 +154,7 @@ def missing_year_proposal(
     if periods or date_range or len(partial) != 1 or partial[0][0] != "tháng":
         return None
     month = partial[0][1]
+    raw = _roas_pair_reading(raw, ticket.question)
     domains = {str(domain) for metric in raw.metrics for domain in METRIC_REGISTRY[metric].domains}
     years = [first.year for first in _covered_months(domains) if first.month == month]
     if len(years) != 1:

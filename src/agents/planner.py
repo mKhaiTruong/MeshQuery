@@ -102,6 +102,7 @@ from src.agents.planner_code_decides import (
     code_decides_enabled,
     missing_year_proposal,
     overrule_clarification,
+    repair_slots,
     without_slots,
 )
 from src.agents.planner_guards import run_pre_llm_guards
@@ -538,6 +539,8 @@ async def analyze_ticket(
 
     def decode(content: str) -> PlannerAnalysis:
         raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
+        if code_decides:
+            raw = repair_slots(raw, ticket.question)  # "2 ROAS + 1 kỳ" đọc nhầm compare_period → UC03 (K04, K08)
         try:
             result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
         except ValueError:
@@ -573,7 +576,10 @@ async def analyze_ticket(
     try:
         return await _escalate(classify, strong)
     except (PlannerError, LLMBudgetExceededError) as exc:
-        logger.warning("planner_cascade_failed reason=%s", type(exc).__name__)
+        logger.warning(
+            "planner_cascade_failed reason=%s errors=%s", type(exc).__name__,
+            ",".join(getattr(exc, "validation_errors", ()) or ()),
+        )
         return run  # model mạnh lỗi → giữ câu hỏi lại của model rẻ
 
 
