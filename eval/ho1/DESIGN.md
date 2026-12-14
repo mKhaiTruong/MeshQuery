@@ -9,7 +9,7 @@ Mục tiêu: đo **generalization gap** = PASS% AR12 (dev, 107/107) − PASS% HO
 | Rõ (clear) | **30%** | 30 (30 + 0) |
 | Lắt léo (tricky) | **15%** | 25 (25 + 0) |
 | Ngoài phạm vi (out_of_scope) | **10%** | 11 (3 + 8) |
-| Phá (adversarial) | **5%** | 7 (1 + 6) |
+| Phá (adversarial) | **5%** | 8 (2 + 6, gồm K54b) |
 
 Câu 21–85 chia theo **family** (S1..S7, T1..T6, M1..M3 = cùng ý, khác cách gõ): báo PASS theo family và so L1 vs L3 trong cùng family (đo trực tiếp độ bền với lỗi gõ). Tính PASS% nhóm theo family-weighted để 1 ý có 5 biến thể không lấn át.
 
