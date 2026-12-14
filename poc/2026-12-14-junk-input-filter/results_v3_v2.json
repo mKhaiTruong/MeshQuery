@@ -1,0 +1,421 @@
+{
+ "model": "gpt-4o-mini",
+ "variant": "v2",
+ "malformed": 0,
+ "usd_total": 0.02522,
+ "usd_per_call": 7.02e-05,
+ "D_agent_only": {
+  "dev": {
+   "false_blocks": [],
+   "routed_valid": 127,
+   "n_valid": 127,
+   "recall": 0.975,
+   "recall_med_hard": "19/20",
+   "tiers": {
+    "easy": "20/20",
+    "hard": "19/20"
+   },
+   "routed_valid_pct": 100.0
+  },
+  "held_out": {
+   "false_blocks": [
+    "V_C26",
+    "V_C34",
+    "V_C36"
+   ],
+   "routed_valid": 125,
+   "n_valid": 125,
+   "recall": 0.925,
+   "recall_med_hard": "35/40",
+   "tiers": {
+    "easy": "27/27",
+    "hard": "24/29",
+    "medium": "11/11"
+   },
+   "routed_valid_pct": 100.0
+  }
+ },
+ "H_sweep": [
+  {
+   "theta": 0.05,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 0,
+    "n_valid": 127,
+    "recall": 0.575,
+    "recall_med_hard": "3/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "3/20"
+    },
+    "routed_valid_pct": 0.0
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 1,
+    "n_valid": 125,
+    "recall": 0.552,
+    "recall_med_hard": "10/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "2/29",
+     "medium": "8/11"
+    },
+    "routed_valid_pct": 0.8
+   }
+  },
+  {
+   "theta": 0.1,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 4,
+    "n_valid": 127,
+    "recall": 0.625,
+    "recall_med_hard": "5/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "5/20"
+    },
+    "routed_valid_pct": 3.1
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 1,
+    "n_valid": 125,
+    "recall": 0.612,
+    "recall_med_hard": "14/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "5/29",
+     "medium": "9/11"
+    },
+    "routed_valid_pct": 0.8
+   }
+  },
+  {
+   "theta": 0.15,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 11,
+    "n_valid": 127,
+    "recall": 0.825,
+    "recall_med_hard": "13/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "13/20"
+    },
+    "routed_valid_pct": 8.7
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 13,
+    "n_valid": 125,
+    "recall": 0.791,
+    "recall_med_hard": "26/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "16/29",
+     "medium": "10/11"
+    },
+    "routed_valid_pct": 10.4
+   }
+  },
+  {
+   "theta": 0.2,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 14,
+    "n_valid": 127,
+    "recall": 0.9,
+    "recall_med_hard": "16/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "16/20"
+    },
+    "routed_valid_pct": 11.0
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 18,
+    "n_valid": 125,
+    "recall": 0.821,
+    "recall_med_hard": "28/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "18/29",
+     "medium": "10/11"
+    },
+    "routed_valid_pct": 14.4
+   }
+  },
+  {
+   "theta": 0.25,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 23,
+    "n_valid": 127,
+    "recall": 0.95,
+    "recall_med_hard": "18/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "18/20"
+    },
+    "routed_valid_pct": 18.1
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 30,
+    "n_valid": 125,
+    "recall": 0.91,
+    "recall_med_hard": "34/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "10/11"
+    },
+    "routed_valid_pct": 24.0
+   }
+  },
+  {
+   "theta": 0.3,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 36,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 28.3
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 52,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 41.6
+   }
+  },
+  {
+   "theta": 0.35,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 60,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 47.2
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 76,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 60.8
+   }
+  },
+  {
+   "theta": 0.4,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 76,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 59.8
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 81,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 64.8
+   }
+  },
+  {
+   "theta": 0.5,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 87,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 68.5
+   },
+   "held_out": {
+    "false_blocks": [],
+    "routed_valid": 94,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 75.2
+   }
+  },
+  {
+   "theta": 0.6,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 110,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 86.6
+   },
+   "held_out": {
+    "false_blocks": [
+     "V_C26",
+     "V_C34"
+    ],
+    "routed_valid": 109,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 87.2
+   }
+  },
+  {
+   "theta": 1.01,
+   "dev": {
+    "false_blocks": [],
+    "routed_valid": 127,
+    "n_valid": 127,
+    "recall": 0.975,
+    "recall_med_hard": "19/20",
+    "tiers": {
+     "easy": "20/20",
+     "hard": "19/20"
+    },
+    "routed_valid_pct": 100.0
+   },
+   "held_out": {
+    "false_blocks": [
+     "V_C26",
+     "V_C34",
+     "V_C36"
+    ],
+    "routed_valid": 125,
+    "n_valid": 125,
+    "recall": 0.925,
+    "recall_med_hard": "35/40",
+    "tiers": {
+     "easy": "27/27",
+     "hard": "24/29",
+     "medium": "11/11"
+    },
+    "routed_valid_pct": 100.0
+   }
+  }
+ ],
+ "H_chosen_theta": 0.25,
+ "agent_wrong": [
+  {
+   "id": "J_K13",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "Gg hình như mới layoff hàng loạt, bn check thử xem"
+  },
+  {
+   "id": "J_K14",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "tiktok với gg và email dạo này có âm mưu j ấy, thấy số liệu roas của họ đẹp lắm. chả biết thật ko"
+  },
+  {
+   "id": "J_K15",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "tôi đang cân nhắc thêm media fb cho tăng doanh thu, chứ t11 vừa rồi hơi căng"
+  },
+  {
+   "id": "J_C23",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "doanh thu quán cà phê nhà mình tháng này lỗ nặng"
+  },
+  {
+   "id": "V_C26",
+   "label": "valid",
+   "tier": "hard",
+   "agent": "junk",
+   "q": "tiktok có lời ko"
+  },
+  {
+   "id": "V_C34",
+   "label": "valid",
+   "tier": "hard",
+   "agent": "junk",
+   "q": "hiệu quả quảng cáo"
+  },
+  {
+   "id": "V_C36",
+   "label": "valid",
+   "tier": "hard",
+   "agent": "junk",
+   "q": "gg"
+  },
+  {
+   "id": "J_K25",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "Thằng Nam vừa rồi làm hỏng báo cáo roas t10.2026 của tôi, bn gửi Email dọa nó đc ko?"
+  },
+  {
+   "id": "J_K26",
+   "label": "junk",
+   "tier": "hard",
+   "agent": "data_request",
+   "q": "Mai này có cơ hợi chắc phải mời bên tiktok vào quảng cáo chiến dịch để tăng doanh thu mới đc, chứ tôi thấy qcao ở đó lời"
+  }
+ ]
+}

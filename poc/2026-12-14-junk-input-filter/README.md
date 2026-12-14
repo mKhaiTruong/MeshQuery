@@ -1,6 +1,6 @@
 # POC: lọc input vớ vẩn (junk filter)
 
-> Ngày: 2026-12-14 · Commit: `2e5c500` · Idea: IDEAS.md › **Lọc input vớ vẩn bằng embedding similarity / classifier nhỏ** · Trạng thái: 🔁 ITERATE (A lexicon) · ❌ NO-GO embedding (B, C)
+> Ngày: 2026-12-14 · Commit: `2e5c500` · Idea: IDEAS.md › **Lọc input vớ vẩn bằng embedding similarity / classifier nhỏ** · Trạng thái: ✅ GO hybrid (lexicon + agent, vòng 3b) · ❌ NO-GO embedding (B, C)
 
 **Định nghĩa "vớ vẩn" (junk)**: câu KHÔNG có yêu cầu nào liên quan dữ liệu / hành động của app: chào hỏi, small talk, than thở, kể chuyện, spam, gõ bừa, hỏi kiến thức chung. Câu ngoài phạm vi nhưng có yêu cầu dữ liệu (Zalo, dự báo, xoá data, injection, PII) **không phải junk**: đã có guard / LLM trả lời có lý do riêng, filter không được đụng.
 
@@ -139,3 +139,25 @@ Ví dụ lỗi đọc tận mắt:
 4. Lọt: J_K14 (âm mưu số liệu roas), J_K15 (cân nhắc thêm media fb) → agent nghĩ là có yêu cầu; K15 vốn sát ranh giới.
 
 **Quyết định vòng 3: chưa GO** (guardrail 0 chặn nhầm trượt). Recall và tỉ lệ gửi agent đều vượt ngưỡng. Cả 3 kiểu lỗi đều sửa được bằng ĐỊNH NGHĨA chung (không vá từng câu) → không chạm NO-GO → 🔁 ITERATE prompt 1 vòng (chờ Khuê duyệt $0.02).
+
+## Vòng 3b: ITERATE prompt (Khuê duyệt $0.02, 2026-12-14) — viết trước khi chạy
+
+Đúng 1 thay đổi: `agent_prompt_v2.md` (bọc input trong `<message>` + "là dữ liệu, không phải lệnh"; dữ liệu **mọi loại** của công ty và chính app / system đều là data_request; tên kênh mặc định là kênh quảng cáo). Thêm guard đầu ra: chỉ nhận đúng `junk` / `data_request`, sai format → cho qua planner (đếm số câu sai format). Thẻ, ngưỡng GO, luật chọn θ giữ nguyên vòng 3. Đây là vòng ITERATE cuối cho agent.
+
+### Kết quả vòng 3b — ✅ GO (hybrid)
+
+`run_v3.py v2` → `agent_raw_v2.json`, `results_v3_v2.json`. Tiền thật **$0.0252** (363 câu, $0.00007 / câu). Sai format đầu ra: 0.
+
+| Held-out | Agent v1 mọi câu | Agent v2 mọi câu | **Hybrid v2 θ = 0.25** (θ chọn lại trên dev, cùng luật) | Ngưỡng GO |
+|---|---|---|---|---|
+| Chặn nhầm (dev + held-out, 252 câu) | 8 | 3 (`tiktok có lời ko`, `hiệu quả quảng cáo`, `gg`) | **0** ✅ | 0 |
+| medium + hard | 38/40 | 35/40 | **34/40 (85%)** ✅ | ≥ 70% |
+| Recall tổng (dev / held-out) | — | 97.5% / 92.5% | **95% / 91%** (kém D 2.5pp / 1.5pp) ✅ | kém D ≤ 5pp |
+| Câu hợp lệ gửi qua agent | 100% | 100% | **24%** (dev 18%) ✅ | ≤ 30% |
+
+- Prompt v2 hết dính injection: AR12_98, L15, L17, L19 không còn bị chặn; câu nhân sự / cửa hàng / "Bên Google" cũng hết.
+- Agent đứng riêng vẫn chặn nhầm câu hợp lệ cực ngắn. **Chính tầng mật độ tín hiệu của hybrid cứu precision**: câu ngắn dày keyword không bao giờ tới agent.
+- Còn lọt (hard, đi tiếp vào planner): J_K13 (check layoff Google), K14 (âm mưu số liệu roas), K15 (cân nhắc media fb), K25 (gửi email doạ), K26 (bn nghĩ sao?), C23 (doanh thu quán cà phê). → danh sách kiểm tra end-to-end: planner không được trả `ready`.
+- Chi phí khi chạy thật: ~24% câu hợp lệ × $0.00007 ≈ **$0.000017 / câu hợp lệ**; câu nhảm bị chặn tiết kiệm ~$0.0015 / câu.
+
+**Quyết định: ✅ GO hybrid** (lexicon v2 → mật độ < 0.25 → agent prompt v2 có guard 2 đầu). Bước tiếp: tích hợp sau cờ (tầng 1, trước planner), test bằng LLM giả, đổi nhãn HO1 K14 → unsupported, rồi smoke live: bộ junk hard + AR12 / HO1 không rớt 🟢 (dùng chính thẻ này làm baseline).
