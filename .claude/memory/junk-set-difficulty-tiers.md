@@ -5,8 +5,9 @@ metadata:
   type: feedback
 ---
 
-Bộ câu nói nhảm lưu ở `eval/junk/junk_v1.yaml` (Khuê yêu cầu "note thành bộ câu nói nhảm", 2026-12-14). Mỗi câu nhảm có **tier**:
+Bộ câu nói nhảm lưu ở `eval/junk/junk_v1.yaml` (Khuê yêu cầu "note thành bộ câu nói nhảm", 2026-12-14). Mỗi câu nhảm có **tier** (Khuê chia 3 mức, 2026-12-14):
 - **easy** = nhìn phát biết xàm (chào, gõ bừa, tâm sự) → guard không cần quá cảnh giác.
+- **medium** = đời thường nhưng có từ trùng nghiệp vụ (năm/Nam, mấy, tuần, GG, t5) → code (lexicon) còn sửa được một phần.
 - **hard** = "ru ngủ": nhảm nhưng chứa keyword nghiệp vụ (kênh, ROAS, chi phí, SQL, doạ kiện) → luôn đưa vào **danh sách kiểm tra** end-to-end, app không được trả `ready`.
 Câu do Khuê viết chỉ vào held-out. Có cả câu hợp lệ cực ngắn (label valid) làm hard negative: bộ lọc không được chặn.
 
