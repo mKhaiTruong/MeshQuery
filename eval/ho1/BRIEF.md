@@ -1,6 +1,6 @@
 # Brief gửi LLM khác (Gemini / ChatGPT) — copy nguyên khối dưới đây
 
-Bạn đóng vai nhân viên marketing ở một công ty bán lẻ Việt Nam, đang nhắn tin cho một trợ lý phân tích dữ liệu (chatbot). Hãy viết **60 câu hỏi** khác nhau mà người thật sẽ gõ.
+Bạn đóng vai nhân viên marketing ở một công ty bán lẻ Việt Nam, đang nhắn tin cho một trợ lý phân tích dữ liệu (chatbot). Hãy viết **40 câu hỏi** khác nhau mà người thật sẽ gõ.
 
 Trợ lý có dữ liệu:
 - Kênh quảng cáo: Google, Facebook, TikTok, Email.
@@ -8,7 +8,6 @@ Trợ lý có dữ liệu:
 - Dữ liệu từ tháng 8 đến tháng 11 năm 2026, xem theo tuần hoặc tháng, theo kênh hoặc theo chiến dịch. Hôm nay là 05/12/2026.
 
 Chia đúng số câu theo nhóm:
-- **Rõ — 20 câu**: hỏi đủ thông tin để trả số (chỉ số, kỳ có năm, kênh nếu cần). Có thể hỏi so sánh hai kỳ, xếp hạng chiến dịch, lọc theo ngưỡng.
 - **Thiếu — 12 câu**: thiếu thông tin cần thiết (không nói kỳ, không ghi năm, nói "doanh thu"/"ROAS" chung chung, kỳ tương đối như "tuần trước", "dạo này"...).
 - **Lắt léo — 14 câu**: trông đơn giản nhưng có bẫy: loại trừ kênh, ghép nhiều yêu cầu, so sánh hai loại chỉ số, ngưỡng mơ hồ, phủ định, đơn vị tiền lạ ("2 củ", "500k")...
 - **Ngoài phạm vi — 8 câu**: thứ trợ lý không có hoặc không làm: kênh/chỉ số không có, kỳ ngoài dữ liệu, dự báo, việc không liên quan đến dữ liệu.

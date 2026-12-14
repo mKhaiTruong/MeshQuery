@@ -19,3 +19,34 @@
 18. đợt rồi roas gg là bn đấy?
 19. cần gấp roass cua 3 gg để còn báo cáo
 20. qc năm 2027 của gg có kết quả chưa, nếu chưa thì đưa tôi available data cx đc
+
+# Đợt 2 (2026-12-14): viết theo tình huống Claude gợi ý (nội dung), câu chữ của Khuê. Mỗi tình huống = 1 family (S1..S7), nhiều biến thể.
+# Đánh số lại 21..48 (bản gốc trùng số 16 và gộp 2 câu ở số 26).
+21. [S1] cty tháng 11 này được tổng bao nhiêu tiền quảng cáo vậy?
+22. [S1] cty tôi t11 đạt bn tền adversetisement?
+23. [S1] tổng tiền adv t11 của cty.
+24. [S1] sum adv t11
+25. [S2] tôi đang nghi ngờ tiktok đốt tiền, so bn send tôi chi phí t9 và t10 để tôi check
+26. [S2] tiktok being weird, cần compare chi phí t9 và t10.
+27. [S2] tiktok t9 vs t10 chi phí
+28. [S2] tiktoke t9 versus t10
+29. [S2] double check tiktok trong t9 v t10
+30. [S3] tôi cần top 5 chiến dịch có doanh thu đối soát cao nhất t11 để khen ngợi các team hoàn thành xuất sắc.
+31. [S3] t10 need tọp chiến dịch có doanh thu ds cao nhất t11
+32. [S3] need fast: top55 roast doanh thu ds t11
+33. [S4] tôi muốn tìm các chiến dịch thua lỗ bằng cách check ROAS ds dưới 1 trong t10.
+34. [S4] need các chiến dịch đang lỗ, check ngay roas ds nào trong t10 mà dưới 1.
+35. [S4] roas ds < 1 in october.
+36. [S4] roas ds < 1 t10 năm nay
+37. [S5] tôi cần check chi phí Facebook trong từng tuần trong t11 để xem xu hướng.
+38. [S5] check facebook trong tu722ng tuần Novem để chck trend.
+39. [S5] fb, chi phí từng tuần, t11 --> trend.
+40. [S6] tôi cần check ROAS báo cáo và ROAS đối soát để xem nền tảng nào đang nổ số.
+41. [S6] tôi buồn quá, nhiều nền tảng báo số đẹp nhưng cty tôi ko lời, chắc là do có media nào đó nổ số, so tôi cần bn check xme thằng nào ROAS báo cáo cao nhưng ROAS đối soát lại thấp.
+42. [S6] which ROAS bc high but ROAS ds low.
+43. [S6] tìm media có roas bc cao but roas ds thấp.
+44. [S6] roas: bc cao, ds thấp => find medias
+45. [S7] anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm nay.
+46. [S7] need d.thu ds cumulative sum from t8 to t10.
+47. [S7] cumulativesum của dthu ds t8 - t10.
+48. [S7] cộng dồn dt ds t8 đến t10 = ?
