@@ -12,8 +12,10 @@ import logging
 from os import getenv
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_validation import _validate_analysis
+from src.agents.query_registry import PlannerIntent
 from src.models.schemas import PlannerStatus
 
 logger = logging.getLogger(__name__)
@@ -29,6 +31,20 @@ SLOT_INSTRUCTION = (
 def code_decides_enabled() -> bool:
     """Return True when ``PLANNER_CODE_DECIDES=1``."""
     return getenv("PLANNER_CODE_DECIDES", "0").strip() == "1"
+
+
+ROAS_PAIR = frozenset({"reported_roas", "reconciled_roas"})
+
+
+def _is_two_roas_one_period(analysis: PlannerAnalysis, question: str) -> bool:
+    """Return whether a compare_period reading is really UC03: both ROAS, no base period, gap wording."""
+    filters = analysis.filters
+    return (
+        analysis.intent == PlannerIntent.COMPARE_PERIOD
+        and set(analysis.metrics) == ROAS_PAIR
+        and filters is not None and filters.compare_start is None and filters.compare_end is None
+        and _has_roas_gap_evidence(question)
+    )
 
 
 def overrule_clarification(
@@ -52,6 +68,10 @@ def overrule_clarification(
     if raw.intent is None or not raw.metrics or raw.filters is None or raw.filters.period_start is None:
         return None
     candidate = raw.model_copy(update={"status": PlannerStatus.READY, "suggestions": []})
+    if _is_two_roas_one_period(candidate, ticket.question):
+        # "compare 2 loại roas … t10.2026" (HO1 K04): LLM thấy "compare" → compare_period rồi hỏi kỳ đối chiếu.
+        # Cả 2 ROAS + 1 kỳ + câu nêu 2 loại ROAS = UC03 theo định nghĩa nghiệp vụ.
+        candidate = candidate.model_copy(update={"intent": PlannerIntent.ROAS_GAP})
     try:
         decided = _validate_analysis(candidate, ticket, knowledge_scope=knowledge_scope)
     except ValueError as exc:

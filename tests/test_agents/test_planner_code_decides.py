@@ -104,3 +104,30 @@ async def test_slot_instruction_only_with_flag(monkeypatch):
         await analyze_ticket(PlannerTicket(question="viết thơ về mèo"), llm=llm)
         system = llm.ainvoke.call_args.args[0][0].content
         assert (SLOT_INSTRUCTION in system) is expected
+
+
+# Replay of real live outputs (@d58cfc4 smoke): LLM fills slots but picks the wrong intent.
+@pytest.mark.usefixtures("code_decides")
+async def test_compare_two_roas_one_period_becomes_uc03():  # K04-like: "compare" → compare_period
+    out = _ask("compare_period", ["reported_roas", "reconciled_roas"], ROAS_DOMAINS, "2026-09-01", "2026-10-01",
+               chips=("Vui lòng cung cấp kỳ đối chiếu.",), filters={"channels": ["tiktok"]})
+    result = await _analyze("compare 2 loại roas của tiktok vào t9.2026", out)
+    assert result.status == PlannerStatus.READY
+    assert result.intent == "UC03"
+
+
+@pytest.mark.usefixtures("code_decides")
+async def test_compare_one_roas_without_base_keeps_ask_back():
+    out = _ask("compare_period", ["reconciled_roas"], ROAS_DOMAINS, "2026-09-01", "2026-10-01",
+               chips=("Vui lòng cung cấp kỳ đối chiếu.",))
+    result = await _analyze("so sánh roas đối soát t9.2026", out)
+    assert result.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
+@pytest.mark.usefixtures("code_decides")
+async def test_misspelled_single_roas_uc03_becomes_query_metric():  # K02-like: "đối sát" + LLM picks UC03
+    out = _ask("UC03", ["reported_roas", "reconciled_roas"], ROAS_DOMAINS, "2026-09-01", "2026-10-01",
+               chips=("Vui lòng xác nhận ngưỡng low_ratio.",), filters={"channels": ["email"]})
+    result = await _analyze("check roas đối sát của email t9 năm nay", out, VERIFY_OK)
+    assert result.status == PlannerStatus.READY
+    assert result.intent == "query_metric" and result.metrics == ["reconciled_roas"]
