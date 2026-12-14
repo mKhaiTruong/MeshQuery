@@ -109,6 +109,7 @@ from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
 from src.agents.planner_guards.forecast import forecast_issue as forecast_issue
+from src.agents.planner_guards.junk_input import junk_filter_enabled, junk_input_issue
 from src.agents.planner_guards.roas_gap_threshold import _OPERATOR_SYMBOL as _OPERATOR_SYMBOL
 from src.agents.planner_guards.roas_gap_threshold import _RATIO_WORD_BEFORE as _RATIO_WORD_BEFORE
 from src.agents.planner_guards.roas_gap_threshold import _RECONCILED_SIDE as _RECONCILED_SIDE
@@ -506,7 +507,7 @@ async def analyze_ticket(
     holding a channel chip are first folded into one line by ``_llm_question`` (#127).
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
-    question = ticket.question
+    question = raw_question = ticket.question
     if getenv("PLANNER_NORMALIZE", "1") != "0":
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
@@ -515,6 +516,9 @@ async def analyze_ticket(
     ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
     # Luật deterministic trước LLM (registry: src/agents/planner_guards/__init__.py) → không tốn lượt LLM.
     if issue := run_pre_llm_guards(ticket.question, knowledge_scope):
+        return PlannerRun(issue, 0, ())
+    # Câu nhảm (không có yêu cầu dữ liệu) → unsupported chung; đo trên câu gốc như POC junk-input-filter.
+    if junk_filter_enabled() and (issue := await junk_input_issue(raw_question)):
         return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})

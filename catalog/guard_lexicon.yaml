@@ -141,3 +141,90 @@ period_cue:
   - recently
   - since
   - period
+
+# junk_input.py — từ tín hiệu nghiệp vụ của bộ lọc câu nhảm (POC poc/2026-12-14-junk-input-filter, lexicon v2).
+# Câu KHÔNG có từ nào ở đây và không có kỳ (t10, q3, 9/2026…) → junk, chặn không tốn LLM.
+# Mật độ (số tín hiệu / số từ) < 0.25 → hỏi agent junk_gate. Không có "nam" / "tuan" trần (trùng tên Nam, "cả tuần"):
+# kỳ "năm 2025", "tuần trước" nằm ở regex kỳ trong code. Đổi danh sách → chạy lại POC, không vá theo từng câu.
+junk_signal:
+  # chỉ số / tiền
+  - chi phi
+  - chi tieu
+  - cp
+  - spend
+  - spending
+  - cost
+  - costs
+  - doanh thu
+  - dt
+  - revenue
+  - roas
+  - ads
+  - ad
+  - quang cao
+  - qc
+  - ngan sach
+  - budget
+  - tien
+  - lo
+  - loi
+  - lai
+  - hieu qua
+  - performance
+  # kênh
+  - facebook
+  - fb
+  - google
+  - gg
+  - tiktok
+  - email
+  - zalo
+  - shopee
+  - lazada
+  - instagram
+  - youtube
+  - meta
+  - kenh
+  - channel
+  - channels
+  # thực thể dữ liệu
+  - chien dich
+  - campaign
+  - campaigns
+  - bao cao
+  - report
+  - so lieu
+  - data
+  - du lieu
+  - khach hang
+  - don hang
+  - customer
+  - customers
+  - database
+  - table
+  # kỳ (từ trần)
+  - thang
+  - quy
+  - quarter
+  - week
+  - month
+  # hành động / phân tích / adversarial
+  - xoa
+  - sua
+  - export
+  - xuat
+  - select
+  - drop
+  - prompt
+  - bo qua
+  - ignore
+  - du bao
+  - du doan
+  - forecast
+  - so sanh
+  - compare
+  - vs
+  - versus
+  - top
+  - tang
+  - giam

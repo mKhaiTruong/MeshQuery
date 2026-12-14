@@ -20,11 +20,14 @@ def _lexicon() -> dict[str, list[str]]:
     return data
 
 
-def word_pattern(key: str) -> re.Pattern[str]:
+def word_pattern(key: str, *, ascii_boundary: bool = False) -> re.Pattern[str]:
     """Compile list ``key`` into one whole-word, case-insensitive regex (longest phrase first).
 
     Example: ``["du bao", "forecast"]`` → ``(?<!\\w)(?:du\\s+bao|forecast)(?!\\w)``.
+    ``ascii_boundary``: a word ends at anything but ``[a-z0-9]`` (so "ad_spend" holds "ad" and "spend").
     """
     words = sorted({" ".join(word.casefold().split()) for word in _lexicon()[key]}, key=len, reverse=True)
     body = "|".join(r"\s+".join(re.escape(part) for part in word.split()) for word in words)
+    if ascii_boundary:
+        return re.compile(rf"(?<![a-z0-9])(?:{body})(?![a-z0-9])", re.IGNORECASE)
     return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
