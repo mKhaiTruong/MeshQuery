@@ -21,6 +21,7 @@ from src.agents.planner_channels import unavailable_channels
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
+from src.agents.planner_guards.period_outside_coverage import period_outside_coverage_issue
 from src.agents.planner_guards.roas_gap_threshold import roas_gap_absolute_threshold_issue
 from src.agents.planner_guards.sensitive_data import sensitive_data_issue
 from src.agents.planner_guards.split_period_channel import split_period_channel_issue
@@ -71,6 +72,8 @@ BUSINESS_RULES: tuple[Guard, ...] = (
     Guard("vague_criterion", vague_criterion_issue, True, "ask"),
     # "chi phí FB từng tuần trong t11" thiếu năm → hỏi năm (mini + verifier hay từ chối, HO1 K37 K39).
     Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), True, "ask"),
+    # Kỳ nằm hẳn ngoài vùng dữ liệu ("qc năm 2027 của gg") → báo vùng dữ liệu, không chip năm (HO1 K20).
+    Guard("period_outside_coverage", lambda q, _s: period_outside_coverage_issue(q), True, "ask"),
 )
 
 PRE_LLM_GUARDS: tuple[Guard, ...] = INPUT_GUARDS + BUSINESS_RULES
