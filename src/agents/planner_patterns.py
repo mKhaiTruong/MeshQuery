@@ -30,8 +30,8 @@ PERIOD_TOKEN = re.compile(
     # Đứng trước whole_year để "Q3 năm 2026" không bị đọc thành cả năm 2026.
     r"|\b(?:q|quý\s+)(?P<q_number>[1-4]|iv|i{1,3})"
     r"(?:\s*/\s*(?P<q_short_year>[0-9]{4}|[0-9]{2})|(?:\s+năm)?\s+(?P<q_year>[0-9]{4}))\b"
-    # Tháng viết tắt: "T8", "T9/2026", "T9/26".
-    r"|\bt(?P<t_month>1[0-2]|0?[1-9])(?:\s*/\s*(?P<t_year>[0-9]{4}|[0-9]{2}))?\b(?![/-]\d)"
+    # Tháng viết tắt: "T8", "T9/2026", "T9/26", "T11 năm 2026" (HO1, cả "t11 năm nay" sau resolve_this_year).
+    r"|\bt(?P<t_month>1[0-2]|0?[1-9])(?:(?:\s*/\s*|\s+năm\s+)(?P<t_year>[0-9]{4}|[0-9]{2}))?\b(?![/-]\d)"
     # Nửa năm: "nửa đầu / 6 tháng đầu năm 2026" = T1–T6, "nửa cuối / 6 tháng cuối" = T7–T12.
     r"|\b(?P<half>nửa\s+(?:đầu|cuối)|(?:6|sáu)\s+tháng\s+(?:đầu|cuối))\s+năm\s+(?P<half_year>[0-9]{4})\b"
     # Từ bổ nghĩa chưa hiểu trước "năm YYYY" ("đầu năm", "3 tháng năm"…): gom vào token để KHÔNG
@@ -43,8 +43,9 @@ PERIOD_TOKEN = re.compile(
     # Khoảng tháng dùng chung năm ở tháng cuối: "từ tháng 8 đến hết tháng 11 năm 2026" (H01),
     # "từ tháng 9 tới hết tháng 11/2026" (J16), "kể từ tháng 8 cho tới hết tháng 11/2026" (K19) → [1/8, 1/12).
     # Năm 2 chữ số ("tháng 11/26", "tháng 11 năm 26") chỉ sau "/" hoặc "năm", như "T9/26"; cách trống thì phải đủ 4 số.
-    r"|\b(?P<month_range>(?:kể\s+)?từ\s+tháng\s+(?P<range_from>1[0-2]|0?[1-9])"
-    r"\s+(?:đến|tới|cho\s+tới|cho\s+đến)\s+(?:hết\s+)?tháng\s+(?P<range_to>1[0-2]|0?[1-9])"
+    # Viết tắt "từ t8 đến t10 năm 2026" (HO1 K45) cũng là khoảng tháng.
+    r"|\b(?P<month_range>(?:kể\s+)?từ\s+(?:tháng\s+|t)(?P<range_from>1[0-2]|0?[1-9])"
+    r"\s+(?:đến|tới|cho\s+tới|cho\s+đến)\s+(?:hết\s+)?(?:tháng\s+|t)(?P<range_to>1[0-2]|0?[1-9])"
     r"(?:(?:\s*/\s*|\s+năm\s+)(?P<range_year>[0-9]{4}|[0-9]{2})|\s+(?P<range_year4>[0-9]{4})))\b"
     r"|\b(?P<kind>tháng|tuần|quý)\s+(?P<number>[0-9]{1,2})\b"
     r"(?:\s*(?:/|năm\s+|\s+)\s*(?P<year>[0-9]{4})\b"
@@ -59,6 +60,21 @@ def _short_year(digits: str) -> int | None:
     """Return 2000 + NN for "năm NN" with NN in 20–39, else None (no century guess → ask back)."""
     short = int(digits)
     return 2000 + short if 20 <= short <= 39 else None
+
+
+# "năm nay" / "nam nay"; "tháng 11 này", "t11 này" (có số tháng). "tháng này" trơn là kỳ tương đối → không đụng.
+_THIS_YEAR = re.compile(r"\b(?:năm|nam)\s+nay\b", re.IGNORECASE)
+_MONTH_THIS = re.compile(r"\b((?:tháng|thang)\s*(?:1[0-2]|0?[1-9])|t(?:1[0-2]|0?[1-9]))\s+(?:này|nay)\b(?!\s*/)", re.IGNORECASE)
+
+
+def resolve_this_year(question: str, year: int) -> str:
+    """Rewrite "năm nay" as "năm <year>" and "tháng N này" as "tháng N năm <year>".
+
+    ``year`` is the data snapshot year (``as_of_date``), so "t11 năm nay" → "t11 năm 2026".
+    Example: "tháng 11 này được bao nhiêu" → "tháng 11 năm 2026 được bao nhiêu"; "tháng này" is kept.
+    """
+    question = _THIS_YEAR.sub(f"năm {year}", question)
+    return _MONTH_THIS.sub(lambda m: f"{m[1]} năm {year}", question)
 
 
 def _expand_short_years(question: str) -> str:

@@ -139,6 +139,16 @@ class DataCoverage:
 
 
 @cache
+def as_of_date() -> date:
+    """Return the data snapshot date ``shared_dimensions.as_of_date`` from ``catalog/data_products.yaml``.
+
+    "Năm nay" / "tháng 11 này" in a question resolve against this year (2026-12-05 → 2026), not the wall clock.
+    """
+    catalog = yaml.safe_load(DATA_PRODUCTS_PATH.read_text(encoding="utf-8"))
+    return date.fromisoformat(str(catalog["shared_dimensions"]["as_of_date"]))
+
+
+@cache
 def data_coverage() -> Mapping[Domain, DataCoverage]:
     """Load each domain's data coverage from ``catalog/data_products.yaml``.
 

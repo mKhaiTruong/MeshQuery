@@ -242,6 +242,15 @@ def _resolved_by_clarification(
     return clarified == {metric} and all(_metric_in_family(metric, term, vocabulary) for term in terms)
 
 
+# Dấu vết định danh còn sót trong câu gõ sai / viết tắt (sau normalize_question), theo metric LLM chọn.
+_METRIC_HINTS = {
+    "reconciled_revenue": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled)(?!\w)"),
+    "reconciled_roas": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled)(?!\w)"),
+    "attributed_revenue": re.compile(r"(?<!\w)(?:quy\s*g\w*|qg|nền\s+tảng|ghi\s+nhận|attributed)(?!\w)"),
+    "reported_roas": re.compile(r"(?<!\w)(?:báo\s*c\w*|bao\s*c\w*|bc|nền\s+tảng|reported)(?!\w)"),
+}
+
+
 def _query_metric_issue(
     ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
 ) -> PlannerAnalysis | None:
@@ -265,10 +274,13 @@ def _query_metric_issue(
     if single_value and result.metrics and not matches:
         # A known label can contradict the classifier. Its absence alone says
         # nothing about which metric the user requests.
+        # Từ họ chung chung ("doanh thu" / "ROAS" trơn) chỉ tin LLM khi câu còn dấu vết định danh khớp metric nó chọn
+        # ("roas đối sát", "doanh thu dio691 soát"); không có → hỏi lại (HO1 K79 K82 K83: tự chọn quy gán / báo cáo).
         metric = result.metrics[0]
+        hint = _METRIC_HINTS.get(metric)
         if PERIOD_TOKEN.sub(" ", question).strip(" ,.!?") and all(
             _metric_in_family(metric, term, vocabulary) for term in terms
-        ):
+        ) and (not terms or (hint is not None and hint.search(question))):
             return None
     if matches or terms or single_value:
         terms.update(term for term, family in vocabulary.ambiguous.items() if matches.intersection(family))

@@ -25,6 +25,10 @@ _ROAS_GAP_BOTH_METRICS = tuple(
     for metric, extra in (("reported_roas", "|attribution"), ("reconciled_roas", ""))
 )
 _ROAS_GAP_WORDS = re.compile(r"(?<!\w)(?:uc03|chênh|lệch)(?!\w)", re.IGNORECASE)
+# "2 loại roas", "cả hai roas", "các loại roas", "both roas" = cả ROAS báo cáo lẫn đối soát (HO1 K04).
+_BOTH_ROAS = re.compile(
+    r"(?<!\w)(?:(?:cả\s+)?(?:2|hai)|các|both)\s+(?:loại\s+|loai\s+|kiểu\s+)?roas(?!\w)", re.IGNORECASE,
+)
 _ROAS_GAP_CONTRAST = re.compile(
     r"(?<!\w)(?:cao|đẹp|hiệu\s+quả|lãi|tốt|ổn)(?!\w)[^.?!]{0,60}?(?<!\w)nhưng(?!\w)[^.?!]{0,80}?"
     r"(?<!\w)(?:thấp|hụt|yếu|lỗ|kém|tệ)(?!\w)",
@@ -99,12 +103,13 @@ def _has_roas_gap_evidence(question: str) -> bool:
 
     Examples: "campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp" and "phân tích
     ROAS gap" are evidence; "ROAS báo cáo còn được bao nhiêu" and "Chi phí cao nhưng ROAS
-    báo cáo thấp" (one ROAS only) are not.
+    báo cáo thấp" (one ROAS only) are not. "so sánh 2 loại roas" (no label named) is evidence.
     """
     named = len(_named_roas_metrics(question))
     return (
         named == 2
         or _ROAS_GAP_LABEL.search(question) is not None
         or _ROAS_GAP_WORDS.search(question) is not None
+        or (named == 0 and _BOTH_ROAS.search(question) is not None)
         or (named != 1 and _ROAS_GAP_CONTRAST.search(question) is not None)
     )

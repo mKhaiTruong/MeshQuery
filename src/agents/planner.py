@@ -184,6 +184,7 @@ from src.agents.planner_patterns import _short_year as _short_year
 from src.agents.planner_patterns import _spell_out_periods as _spell_out_periods
 from src.agents.planner_patterns import _strip_accents as _strip_accents
 from src.agents.planner_patterns import channel_names_pattern as channel_names_pattern
+from src.agents.planner_patterns import resolve_this_year
 from src.agents.planner_periods import _CUMULATIVE_WORDS as _CUMULATIVE_WORDS
 from src.agents.planner_periods import _HINT_TOKEN as _HINT_TOKEN
 from src.agents.planner_periods import _MAX_PERIOD_CHIPS as _MAX_PERIOD_CHIPS
@@ -242,6 +243,7 @@ from src.agents.query_registry import (
     EXCLUSION_CHANNELS,
     METRIC_REGISTRY,
     PlannerIntent,
+    as_of_date,
 )
 from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
@@ -501,6 +503,8 @@ async def analyze_ticket(
     if getenv("PLANNER_NORMALIZE", "1") != "0":
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
+    # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
+    question = resolve_this_year(question, as_of_date().year)
     ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
     # Luật deterministic trước LLM (registry: src/agents/planner_guards/__init__.py) → không tốn lượt LLM.
     if issue := run_pre_llm_guards(ticket.question, knowledge_scope):

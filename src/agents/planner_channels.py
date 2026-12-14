@@ -231,6 +231,10 @@ def _mentioned_channels(question: str) -> set[str]:
     return {canonical_channel(match[0]) for match in _CHANNEL_MENTION.finditer(question)}
 
 
+# "2 loại / các loại / hai loại ROAS của Facebook": "loại" là danh từ (kiểu), không phải động từ "loại bỏ" (HO1 K04).
+_LOAI_NOUN = re.compile(r"(?<!\w)(?:\d+|các|hai|ba|mấy|những|mọi|cả|2|both)\s+(?:loại|loai)(?!\w)", re.IGNORECASE)
+
+
 def _negated(question: str, match: re.Match[str]) -> bool:
     """Return whether a channel mention is negated by a nearby word ("không gồm Google", "Google thì thôi")."""
     before = [word.strip(",.;:!?()\"'").casefold() for word in question[:match.start()].split()[-_NEGATION_WINDOW:]]
@@ -274,6 +278,8 @@ def _unverified_include_matches(question: str, included: set[str], excluded: lis
     """
     if not included or excluded:
         return False
+    # Che "2 loại" (danh từ) nhưng giữ độ dài để vị trí các match kênh không lệch.
+    question = _LOAI_NOUN.sub(lambda m: "_" * len(m[0]), question)
     if (
         _EXCLUSION_WORDS.search(question)
         or _UNCERTAIN_SCOPE.search(question.casefold())
