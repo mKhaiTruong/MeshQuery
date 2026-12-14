@@ -9,6 +9,8 @@
 | `build_dataset.py` | sinh `ho1_v1.yaml` từ 3 file trên (plan câu ready = plan builder dựng từ analysis viết tay) |
 | `ho1_v1.yaml` | **đóng băng** sha256 `7b38125bd84e3888464c85233aaafbdffe722cdb48f26fa8563eac200152d0fe` |
 | `results/echo_a7143d4.json` | echo ($0): **101/106**, 5 fail = bug deterministic (bảng dưới) |
+| `results/live_74d6bf7_rag11.json` | **baseline live** @74d6bf7: **85/106** (gap −19.8pp so AR12), $0.279 — xem `BASELINE_HO1.md` |
+| `colors_baseline_74d6bf7.yaml` | màu baseline (85🟢 14🟡 7🔴) — dùng cho `compare` |
 
 Nhóm (`category`): missing 32 · clear 30 · tricky 25 · out_of_scope 11 · adversarial 8 (K54b vào Phá).
 K01–K20 chia theo DESIGN bản đầu: Rõ K02 K04 · Lắt léo K08 · Ngoài K07 K14 K20 · Phá K13 · còn lại Thiếu.

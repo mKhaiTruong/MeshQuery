@@ -14,7 +14,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] 🔄 `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
+- [x] ✅ `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_ → **HO1** (106 câu, `eval/ho1/`): live @74d6bf7 **85/106 (80.2%)**, gap **−19.8pp** so AR12; điểm có trọng số 77.8; ready 0/6, L1 85% → L3 74%; $0.279. Lỗi lớn nhất: từ chối nhầm câu thiếu thông tin (9) + không đọc "năm nay" (4). Xem `BASELINE_HO1.md`. _(2026-12-14)_
 - [ ] `feature` **"Ý bạn là '…'" + Tab để nhận câu gợi ý**: khi hỏi lại, đưa câu đã sửa lỗi gõ/viết tắt; Tab chèn vào ô nhập, user gõ nối phần còn thiếu. _(2026-12-14)_
 - [ ] `feature` **UI chỉ rõ còn thiếu gì** khi hỏi lại (ví dụ chip trống: kỳ? · loại ROAS? · năm?). _(2026-12-14)_
 - [ ] `quality` **Policy năm/kỳ tương đối có làm khó user thật?** 17/20 câu Khuê tự viết bị hỏi lại, chủ yếu vì thiếu năm ("tháng 10") hoặc kỳ tương đối ("tuần rồi"). Thử tự điền 2026 / tính theo as_of_date. Làm SAU khi đo HO1. _(2026-12-14)_
