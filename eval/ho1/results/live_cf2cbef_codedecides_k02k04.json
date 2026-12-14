@@ -1,0 +1,297 @@
+{
+ "mode": "live",
+ "repeats": 2,
+ "code_revision": "cf2cbef186ba408897f41d7edd07b83b9dc23d03",
+ "dataset": "eval/ho1/ho1_v1.yaml",
+ "generated_at": "2026-12-14T11:17:17.262317+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "1"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 2
+  },
+  "cost": {
+   "by_model": {
+    "gpt-4o-mini-2024-07-18": {
+     "in": 24058,
+     "cached_in": 18560,
+     "out": 357,
+     "usd": 0.0024309
+    },
+    "gpt-4.1-mini-2025-04-14": {
+     "in": 24848,
+     "cached_in": 19456,
+     "out": 524,
+     "usd": 0.0049407999999999995
+    },
+    "total": {
+     "in": 48906,
+     "cached_in": 38016,
+     "out": 881,
+     "usd": 0.0073717
+    }
+   },
+   "usd_total": 0.0073717,
+   "runs": 4,
+   "usd_per_run": 0.001842925
+  },
+  "by_group": {
+   "clear": {
+    "PASS": 2
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "HO1_K02",
+   "source_id": "K02",
+   "group": "clear",
+   "style": "L3",
+   "question": "tôi muốn check roas đối sát của email t11 năm nay",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0045176,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "email"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5456,
+       "cached_in": 4224,
+       "out": 83,
+       "usd": 0.0005514
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6246,
+       "cached_in": 3968,
+       "out": 151,
+       "usd": 0.0015496
+      },
+      "total": {
+       "in": 11702,
+       "cached_in": 8192,
+       "out": 234,
+       "usd": 0.002101
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "email"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 6732,
+       "cached_in": 4224,
+       "out": 94,
+       "usd": 0.0007494
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6732,
+       "cached_in": 3968,
+       "out": 103,
+       "usd": 0.0016672
+      },
+      "total": {
+       "in": 13464,
+       "cached_in": 8192,
+       "out": 197,
+       "usd": 0.0024166
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K04",
+   "source_id": "K04",
+   "group": "clear",
+   "style": "L2",
+   "question": "compare 2 loại roas của fb vào t10.2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0028541,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "facebook"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5935,
+       "cached_in": 4224,
+       "out": 90,
+       "usd": 0.0006274500000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5935,
+       "cached_in": 5760,
+       "out": 135,
+       "usd": 0.000862
+      },
+      "total": {
+       "in": 11870,
+       "cached_in": 9984,
+       "out": 225,
+       "usd": 0.0014894500000000002
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "facebook"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5935,
+       "cached_in": 5888,
+       "out": 90,
+       "usd": 0.00050265
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5935,
+       "cached_in": 5760,
+       "out": 135,
+       "usd": 0.000862
+      },
+      "total": {
+       "in": 11870,
+       "cached_in": 11648,
+       "out": 225,
+       "usd": 0.00136465
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
