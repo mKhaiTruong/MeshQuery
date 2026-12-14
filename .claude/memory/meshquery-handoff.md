@@ -12,7 +12,8 @@ metadata:
 **HO1 xong baseline** (`eval/ho1/`, đọc `BASELINE_HO1.md`): live @74d6bf7 **85/106**, gap −19.8pp so AR12, $0.279. HO1 giờ là **dev set**, so màu bằng `colors_baseline_74d6bf7.yaml` (14🟡 7🔴, Claude đề xuất, Khuê chưa duyệt).
 - Đợt sửa 1 xong (IDEAS ✅ "HO1 🟡 đợt 1"): +4 🟢 trên smoke, 0 rớt. Chưa chạy full live HO1 sau fix.
 - **Star ledger** `eval/stars.py` (★ = tổng PASS, ✗ giữ lịch sử, nghỉ hưu ★≥5 + lần cuối ✓): chạy `update` sau MỌI lần live; test thường chỉ gửi `active`.
-- **Bước tiếp**: idea "cascade khi mini từ chối" (nhóm E, 7 câu) — cần Khuê đồng ý chi phí; rồi K67–K69 (2 kỳ khác kênh phải từ chối), K02/K04 (LLM hỏi "ROAS nào").
+- ❌ "cascade khi mini từ chối" (2026-12-14): +8 🟢 nhưng 3 🟢 rớt (K66, L14, L20: 4.1-mini hỏi lại thay vì từ chối) → bỏ code; idea thay thế "phân biệt từ chối thật" trong IDEAS. Run thí nghiệm này KHÔNG ghi vào star ledger (cờ không mặc định).
+- **Bước tiếp**: K67–K69 (2 kỳ khác kênh phải từ chối), K02/K04 (LLM hỏi "ROAS nào"), hoặc idea "phân biệt từ chối thật" (guard trước LLM cho dấu hiệu ngoài phạm vi rồi mới leo thang). Chưa chạy full live HO1 sau đợt 1.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
