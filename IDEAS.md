@@ -14,7 +14,12 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
-- [ ] `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
+- [ ] 🔄 `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_
+- [ ] `feature` **"Ý bạn là '…'" + Tab để nhận câu gợi ý**: khi hỏi lại, đưa câu đã sửa lỗi gõ/viết tắt; Tab chèn vào ô nhập, user gõ nối phần còn thiếu. _(2026-12-14)_
+- [ ] `feature` **UI chỉ rõ còn thiếu gì** khi hỏi lại (ví dụ chip trống: kỳ? · loại ROAS? · năm?). _(2026-12-14)_
+- [ ] `quality` **Policy năm/kỳ tương đối có làm khó user thật?** 17/20 câu Khuê tự viết bị hỏi lại, chủ yếu vì thiếu năm ("tháng 10") hoặc kỳ tương đối ("tuần rồi"). Thử tự điền 2026 / tính theo as_of_date. Làm SAU khi đo HO1. _(2026-12-14)_
+- [ ] `feature` **Hỏi lại kèm đề xuất năm / ngày cho kỳ tương đối** ("ý bạn là 10/2026?", "tuần 23–29/11?"): guard trước LLM ($0) hoặc mở rộng `_slot_proposal`, không cần tool call (tốn thêm 1 lượt LLM). _(2026-12-14)_
+- [ ] `feature` **Small talk**: chào ngắn (tiết kiệm token) + hướng về nghiệp vụ; sau 3 lần lạc đề thì hiện cảnh báo thay vì trả lời. Khó: định nghĩa "lạc đề". _(2026-12-14)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
 - [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
