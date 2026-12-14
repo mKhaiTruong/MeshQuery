@@ -138,6 +138,15 @@ class PlannerError(RuntimeError):
         self.validation_errors = validation_errors
 
 
+class RefusalVerification(BaseModel):
+    """Second opinion on a cheap-model refusal (prompts/refusal_verifier.md, flag PLANNER_REFUSAL_VERIFIER)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    verdict: Literal["out_of_scope", "needs_info"]
+    reason: str | None = None
+
+
 class MetricVerification(BaseModel):
     """Verifier verdict on the Planner's chosen metric (prompts/metric_verifier.md).
 

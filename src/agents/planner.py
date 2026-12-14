@@ -151,6 +151,7 @@ from src.agents.planner_models import PlannerAnalysis as PlannerAnalysis
 from src.agents.planner_models import PlannerError as PlannerError
 from src.agents.planner_models import PlannerRun as PlannerRun
 from src.agents.planner_models import PlannerTicket as PlannerTicket
+from src.agents.planner_models import RefusalVerification
 from src.agents.planner_patterns import _AMBIGUOUS_TT as _AMBIGUOUS_TT  # re-export: planner.py is the facade
 from src.agents.planner_patterns import _AMBIGUOUS_TT_SUGGESTION as _AMBIGUOUS_TT_SUGGESTION
 from src.agents.planner_patterns import _BARE_MONTH_RANGE as _BARE_MONTH_RANGE
@@ -547,6 +548,8 @@ async def analyze_ticket(
             raise
         logger.info("planner_cascade_escalate reason=%s model=%s", exc, strong)
         return await _escalate(classify, strong)
+    if run.analysis.status == PlannerStatus.UNSUPPORTED and getenv("PLANNER_REFUSAL_VERIFIER", "1").strip() != "0":
+        return await _review_refusal(run, ticket.question, classify, strong)
     if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
         return run
     logger.info("planner_cascade_escalate reason=needs_clarification model=%s", strong)
@@ -560,11 +563,43 @@ async def analyze_ticket(
 # Cascade (FrugalGPT): model rẻ trả lời trước; chỉ gọi PLANNER_CASCADE_MODEL khi nó hỏi lại hoặc lỗi output / 5xx.
 # Mặc định bật (AR12 full 107 @585fefe: 97 → 104 PASS, 0 🟢 rớt, $0.0005 → $0.00079/câu-lượt). PLANNER_CASCADE_MODEL= (rỗng) để tắt.
 DEFAULT_CASCADE_MODEL = "gpt-4.1-mini"
+# Refusal verifier (prompts/refusal_verifier.md): mini từ chối → 4.1-mini prompt hẹp chọn out_of_scope / needs_info,
+# needs_info mới chạy lại planner trên model mạnh. Mặc định bật (HO1 23 câu từ chối: +5 🟢, AR12 25: 0 rớt, rẻ hơn
+# leo thang thẳng). PLANNER_REFUSAL_VERIFIER=0 để tắt.
 _classify_model: ContextVar[str | None] = ContextVar("planner_classify_model", default=None)
 
 
 def _cascade_error(reason: str) -> bool:
     return reason == "invalid_planner_output" or reason.startswith("provider_http_5")
+
+
+async def _review_refusal(
+    run: PlannerRun, question: str, classify: Callable[[], Awaitable[PlannerRun]], strong: str,
+) -> PlannerRun:
+    """Cheap model refused: a narrow verifier on ``strong`` decides out_of_scope (keep) vs needs_info (re-plan).
+
+    Any verifier / strong-model failure keeps the cheap refusal.
+    """
+    messages = [
+        SystemMessage(content=load_prompt("refusal_verifier.md")),
+        HumanMessage(content=json.dumps({"question": question.strip()}, ensure_ascii=False)),
+    ]
+    token = _classify_model.set(strong)
+    try:
+        decision, _, _ = await run_classifier(messages, None, RefusalVerification.model_validate_json, max_attempts=1)
+    except (PlannerError, LLMBudgetExceededError) as exc:
+        logger.warning("planner_refusal_verifier_failed reason=%s", type(exc).__name__)
+        return run
+    finally:
+        _classify_model.reset(token)
+    logger.info("planner_refusal_verifier verdict=%s reason=%s", decision.verdict, decision.reason)
+    if decision.verdict == "out_of_scope":
+        return run
+    try:
+        return await _escalate(classify, strong)
+    except (PlannerError, LLMBudgetExceededError) as exc:
+        logger.warning("planner_cascade_failed reason=%s", type(exc).__name__)
+        return run
 
 
 async def _escalate(classify: Callable[[], Awaitable[PlannerRun]], model: str) -> PlannerRun:

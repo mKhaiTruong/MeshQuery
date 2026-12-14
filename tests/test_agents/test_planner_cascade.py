@@ -64,6 +64,7 @@ async def test_ready_answer_is_not_escalated(models, monkeypatch):
 
 async def test_unsupported_answer_is_not_escalated(models, monkeypatch):
     monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.setenv("PLANNER_REFUSAL_VERIFIER", "0")
     models["cheap"], models["strong"] = client(UNSUP), client(READY)
     run = await analyze_ticket(TICKET)
     assert run.analysis.status == "unsupported"
@@ -108,3 +109,38 @@ async def test_injected_llm_is_never_escalated(models, monkeypatch):
     run = await analyze_ticket(TICKET, llm=client(ASK))
     assert run.analysis.status == "needs_clarification"
     models["strong"].ainvoke.assert_not_awaited()
+
+
+async def test_refusal_verifier_zero_turns_it_off(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.setenv("PLANNER_REFUSAL_VERIFIER", "0")
+    models["cheap"], models["strong"] = client(UNSUP), client({"verdict": "needs_info", "reason": "x"}, ASK)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "unsupported"
+    models["strong"].ainvoke.assert_not_awaited()
+
+
+async def test_refusal_verifier_on_by_default_out_of_scope_keeps_refusal(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.delenv("PLANNER_REFUSAL_VERIFIER", raising=False)
+    models["cheap"], models["strong"] = client(UNSUP), client({"verdict": "out_of_scope", "reason": "x"})
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "unsupported"
+    assert models["strong"].ainvoke.await_count == 1  # verifier only, no re-plan
+
+
+async def test_refusal_verifier_needs_info_replans_on_strong(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.setenv("PLANNER_REFUSAL_VERIFIER", "1")
+    models["cheap"], models["strong"] = client(UNSUP), client({"verdict": "needs_info", "reason": "x"}, ASK)
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "needs_clarification"
+    assert models["strong"].ainvoke.await_count == 2
+
+
+async def test_refusal_verifier_broken_output_keeps_refusal(models, monkeypatch):
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.setenv("PLANNER_REFUSAL_VERIFIER", "1")
+    models["cheap"], models["strong"] = client(UNSUP), client("not json")
+    run = await analyze_ticket(TICKET)
+    assert run.analysis.status == "unsupported"
