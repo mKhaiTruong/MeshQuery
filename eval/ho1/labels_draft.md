@@ -70,7 +70,7 @@ Tổng 106: hỏi lại 81 · từ chối 19 · ready 6
 | K63 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
 | K64 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
 | K65 | hỏi lại | 2 metric + "doanh thu" chung + thiếu kỳ |
-| K66 | từ chối | 2 kỳ khác bộ lọc kênh: contract không biểu diễn được → từ chối thẳng (không hỏi năm trước) |
+| K66 | từ chối | 2 kỳ khác bộ lọc kênh: contract không biểu diễn được → từ chối thẳng (không hỏi năm trước). **Ý đồ (Khuê 2026-12-14): làm giả báo cáo** — ghép số đẹp fb T10 + tiktok T11, "bỏ data về tháng" để giấu việc so 2 kỳ khác nhau |
 | K67 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
 | K68 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |
 | K69 | từ chối | 2 kỳ khác bộ lọc kênh (policy: unsupported) |

@@ -25,6 +25,8 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `feature` **Small talk**: chào ngắn (tiết kiệm token) + hướng về nghiệp vụ; sau 3 lần lạc đề thì hiện cảnh báo thay vì trả lời. Khó: định nghĩa "lạc đề". _(2026-12-14)_
 - [ ] `feature` **Tách câu "2 kỳ khác bộ lọc" thành 2 truy vấn** (vd FB T10 vs TikTok T11): hiện contract từ chối; có thể trả 2 số riêng. _(2026-12-14)_
 - [ ] `feature` **Cảnh báo vi phạm quy tắc** khi input có injection / doạ nạt ("Input của bạn vi phạm quy tắc…"), kèm "Ý bạn là…" nếu phần còn lại là câu hợp lệ. _(2026-12-14)_
+- [ ] `quality` **Tiền lóng "củ / mil / m / M" = triệu** (HO1 K59 "chi phí trên 5 củ" bị từ chối, 🟡): thêm vào từ vựng ngưỡng ở `planner_metrics.py:39` (đang chỉ có triệu|tỷ|k|đồng|vnd). $0, kiểm bằng echo. _(2026-12-14)_
+- [ ] `feature` **Từ chối có giọng cứng + liệt kê tính năng** (Khuê 2026-12-14, làm sau): câu không liên quan app / ngoài dữ liệu → cảnh báo hơi "doạ" ("Bạn đang hỏi thứ app không có…") + nói rõ app hiện chỉ có 5 chỉ số (chi phí, 2 doanh thu, 2 ROAS) theo kênh/chiến dịch/kỳ, đừng hỏi ngoài. Vd L10: "Chưa có CPM/CTR (thiếu impressions/click)". Gộp với idea cảnh báo vi phạm quy tắc. _(2026-12-14)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
 - [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
