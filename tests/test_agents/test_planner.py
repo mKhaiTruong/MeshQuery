@@ -45,6 +45,12 @@ from src.agents.question_aliases import load_aliases, normalize_question
 from src.services.executor import DevQueryValidator
 
 
+@pytest.fixture(autouse=True)
+def _base_prompt_without_slot_instruction(monkeypatch):
+    # Các test ở đây so system prompt nguyên văn với _prompt() (ghép RAG), không test code-decides.
+    monkeypatch.setenv("PLANNER_CODE_DECIDES", "0")
+
+
 @pytest.fixture
 def ticket():
     return PlannerTicket(question="Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?")

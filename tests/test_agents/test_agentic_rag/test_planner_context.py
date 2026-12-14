@@ -19,6 +19,12 @@ from src.agents.agentic_rag.schemas import KnowledgeAlias
 from src.agents.query_registry import DOMAIN_REGISTRY, Domain, PlannerIntent
 from src.services.executor import DevQueryValidator
 
+
+@pytest.fixture(autouse=True)
+def _base_prompt_without_slot_instruction(monkeypatch):
+    # Các test ở đây so system prompt nguyên văn với _prompt() (ghép RAG), không test code-decides.
+    monkeypatch.setenv("PLANNER_CODE_DECIDES", "0")
+
 MARKETING = frozenset({Domain.MARKETING})
 ALL = RetrievalScope("manager", DOMAIN_REGISTRY)
 

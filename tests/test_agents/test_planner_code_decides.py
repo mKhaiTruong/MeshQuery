@@ -87,7 +87,8 @@ async def test_ask_back_without_slots_is_kept():
     assert result.status == PlannerStatus.NEEDS_CLARIFICATION
 
 
-async def test_flag_off_keeps_llm_ask_back():
+async def test_flag_off_keeps_llm_ask_back(monkeypatch):
+    monkeypatch.setenv("PLANNER_CODE_DECIDES", "0")
     out = _ask("filter_metric", ["reconciled_roas"], ROAS_DOMAINS, "2026-09-01", "2026-10-01",
                threshold={"operator": "lt", "value": "1.2", "unit": "ratio"})
     result = await _analyze("roas ds dưới 1.2 t9 năm nay", out)
@@ -142,7 +143,8 @@ async def test_broken_slots_on_ask_back_keep_ask_back_not_502():  # live K84 K85
     assert result.suggestions
 
 
-async def test_broken_slots_without_flag_still_rejected():
+async def test_broken_slots_without_flag_still_rejected(monkeypatch):
+    monkeypatch.setenv("PLANNER_CODE_DECIDES", "0")
     from src.agents.planner import PlannerError
 
     bad = _ask("query_metric", ["roas"], ["marketing"], "2026-11-01", "2026-12-01", chips=("ROAS nào?",))

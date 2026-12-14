@@ -5,7 +5,7 @@ The LLM is good at reading the ticket (slots) but too cautious at judging whethe
 verdict: if the LLM's slots pass the full READY validation, the ticket is READY. Any check that
 fails (missing period, bare "ROAS", no threshold, ...) keeps the LLM's ask-back.
 
-Flag ``PLANNER_CODE_DECIDES=1`` (off by default until a live run beats the baseline).
+On by default (live @5bc5be7: HO1 97 -> 98/106, K02 K04 K36 up; AR12 107/107). ``PLANNER_CODE_DECIDES=0`` turns it off.
 """
 
 import logging
@@ -29,8 +29,8 @@ SLOT_INSTRUCTION = (
 
 
 def code_decides_enabled() -> bool:
-    """Return True when ``PLANNER_CODE_DECIDES=1``."""
-    return getenv("PLANNER_CODE_DECIDES", "0").strip() == "1"
+    """Return True unless ``PLANNER_CODE_DECIDES=0``."""
+    return getenv("PLANNER_CODE_DECIDES", "1").strip() != "0"
 
 
 ROAS_PAIR = frozenset({"reported_roas", "reconciled_roas"})
