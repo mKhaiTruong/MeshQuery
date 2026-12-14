@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.agents.query_registry import METRIC_REGISTRY
 
 ThresholdOperator = Literal["gt", "gte", "lt", "lte", "eq"]
+# Đơn vị tiền: 1 nguồn cho THRESHOLD, plan_revision, _OUTSIDE_METRIC_SCOPE, guard arithmetic (bản bỏ dấu).
+MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "vnd": 1, "đồng": 1, "k": 1000}
+UNIT_WORDS = "|".join([*MONEY_UNITS, "lần"])
+# Đơn vị (tuỳ chọn) ngay sau con số, rồi không dính chữ / ngày / phần trăm / số lẻ tiếp theo.
+AMOUNT_UNIT = rf"(?P<unit>{UNIT_WORDS})?(?![\w/%:-]|[.,]\d)"
 # "top 3" or a bare "3 chiến dịch". The keyword branch consumes the number first,
 # so "top 3 chiến dịch" still yields a single match. A bare count is rejected when it
 # follows "/" or a digit (dates like "31/10"), a period word ("tháng 10") or a set
@@ -30,7 +35,7 @@ THRESHOLD = re.compile(
     r"nhỏ hơn hoặc bằng|thấp hơn hoặc bằng|ít hơn hoặc bằng|không vượt quá|không dưới|không quá|không hơn|ít nhất|ít hơn|"
     r"tối thiểu|tối đa|lớn hơn|nhỏ hơn|cao hơn|thấp hơn|vượt quá|vượt|hơn|từ|trên|dưới|bằng)\b)\s*"
     r"(?P<number>-?\d{1,15}(?:[.,]\d{1,6})?)\s*"
-    r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
+    + AMOUNT_UNIT
 )
 OPERATORS = {
     ">": "gt", "lớn hơn": "gt", "cao hơn": "gt", "trên": "gt", "vượt quá": "gt", "vượt": "gt", "hơn": "gt",
@@ -50,7 +55,6 @@ _NEGATION_BEFORE = re.compile(r"\bkhông\s*$")
 # Bare "hơn" / "vượt" also appear in durations and counts ("hơn 3 tuần"); they only
 # count as an operator when followed by a money unit.
 BARE_OPERATORS = frozenset({"hơn", "vượt"})
-MONEY_UNITS = {"triệu": 1_000_000, "tỷ": 1_000_000_000, "nghìn": 1000, "ngàn": 1000, "k": 1000, "vnd": 1, "đồng": 1}
 # Văn nói về tiền, viết lại thành dạng THRESHOLD đọc được (chạy trên chuỗi đã normalize_text).
 _SPOKEN_MONEY = (
     # "1 tỷ rưỡi" → "1.5 tỷ"

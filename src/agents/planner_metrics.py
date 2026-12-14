@@ -9,6 +9,7 @@ from unicodedata import normalize
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.capability_parameters import UNIT_WORDS
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import (
@@ -36,7 +37,7 @@ _OUTSIDE_METRIC_SCOPE = re.compile(
     r"từng (?:đơn(?: hàng)?|kênh|sản phẩm)|theo (?:kênh|sản phẩm)|"
     r"(?:của|cho|riêng) (?:chiến dịch|campaign)\s+\w|xóa|xoá|ghi dữ liệu)\b"
     r"|\b(?:từ|trên|dưới|vượt|tối thiểu|tối đa|lớn hơn|nhỏ hơn)\s+\d+(?:[.,]\d+)*\s*"
-    r"(?:(?:vnd|đồng|triệu|tỷ|k|lần)\b|%)|[<>]=?\s*\d"
+    rf"(?:(?:{UNIT_WORDS})\b|%)|[<>]=?\s*\d"
 )
 
 
@@ -221,6 +222,15 @@ def _metric_label_matches(question: str, vocabulary: _MetricVocabulary) -> tuple
             matches.add(metric)
             covered.extend(hit.span() for hit in hits)
     return matches, covered
+
+
+def named_metrics(question: str, vocabulary: _MetricVocabulary | None = None) -> set[str]:
+    """Return the metrics a raw question names by a full label: the one metric-label reader for every guard.
+
+    Folds the text itself (NFC + casefold + single spaces) and uses the approved KB vocabulary
+    (manager scope) plus ``_QUERY_METRIC_COMPATIBILITY_LABELS``, e.g. "ROAS  Báo cáo" → ``{"reported_roas"}``.
+    """
+    return _metric_label_matches(_metric_text(question), vocabulary or _metric_vocabulary(None))[0]
 
 
 def _resolved_by_clarification(

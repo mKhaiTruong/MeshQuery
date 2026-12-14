@@ -15,6 +15,7 @@ from src.agents.planner_patterns import (
     _DATE_TOKEN,
     _ENGLISH_MONTHS,
     _METRIC_REQUEST_WORDS,
+    COMPARE_WORDS,
     PERIOD_TOKEN,
     Period,
     _short_year,
@@ -55,7 +56,7 @@ _CUMULATIVE_WORDS = re.compile(
     re.IGNORECASE,
 )
 _PER_PERIOD_WORDS = re.compile(
-    r"(?<!\w)(?:so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|biến\s+động|xu\s+hướng|tăng|giảm"
+    rf"(?<!\w)(?:{COMPARE_WORDS}|biến\s+động|xu\s+hướng|tăng|giảm"
     r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
     re.IGNORECASE,
 )

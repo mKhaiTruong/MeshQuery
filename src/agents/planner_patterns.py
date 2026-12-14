@@ -212,3 +212,13 @@ def _strip_accents(text: str) -> str:
     decomposed = normalize("NFD", normalize("NFC", text))
     stripped = "".join(char for char in decomposed if not combining(char))
     return stripped.replace("đ", "d").replace("Đ", "D")
+
+
+def folded_regex(pattern: re.Pattern[str]) -> re.Pattern[str]:
+    """Return the same regex for accent-stripped text, so a word list is written once ("so\\s+sánh" → "so\\s+sanh")."""
+    return re.compile(_strip_accents(pattern.pattern), pattern.flags)
+
+
+# Từ so sánh dùng chung (1 nguồn): so sánh kênh (planner_channels) và chặn đọc "tổng" thành cộng dồn
+# (planner_periods). Trước đây mỗi nơi một bản: "vs" chỉ có bên kênh → "tổng chi phí T10 vs T11" bị cộng dồn.
+COMPARE_WORDS = r"so\s+với|so\s+sánh|đối\s+chiếu|chênh\s+lệch|vs|versus"

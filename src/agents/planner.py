@@ -55,7 +55,6 @@ from src.agents.planner_channels import _JOINED_BY_AND as _JOINED_BY_AND
 from src.agents.planner_channels import _JOINED_NAME as _JOINED_NAME
 from src.agents.planner_channels import _KEEP_TAIL as _KEEP_TAIL
 from src.agents.planner_channels import _KEEP_TAILS as _KEEP_TAILS
-from src.agents.planner_channels import _METRIC_LABELS as _METRIC_LABELS
 from src.agents.planner_channels import _NEGATION_AFTER as _NEGATION_AFTER
 from src.agents.planner_channels import _NEGATION_FILLER_WORDS as _NEGATION_FILLER_WORDS
 from src.agents.planner_channels import _NEGATION_WINDOW as _NEGATION_WINDOW
@@ -113,7 +112,6 @@ from src.agents.planner_guards.roas_gap_threshold import _RATIO_WORD_BEFORE as _
 from src.agents.planner_guards.roas_gap_threshold import _RECONCILED_SIDE as _RECONCILED_SIDE
 from src.agents.planner_guards.roas_gap_threshold import _ROAS_FILTER_CHIP as _ROAS_FILTER_CHIP
 from src.agents.planner_guards.roas_gap_threshold import _ROAS_FILTER_CHIP_LINE as _ROAS_FILTER_CHIP_LINE
-from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_BOTH_METRICS as _ROAS_GAP_BOTH_METRICS
 from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_CONTRAST as _ROAS_GAP_CONTRAST
 from src.agents.planner_guards.roas_gap_threshold import _ROAS_GAP_WORDS as _ROAS_GAP_WORDS
 from src.agents.planner_guards.roas_gap_threshold import ROAS_GAP_STANDARD_CHIP as ROAS_GAP_STANDARD_CHIP
