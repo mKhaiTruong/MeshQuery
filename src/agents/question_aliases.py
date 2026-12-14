@@ -10,6 +10,9 @@ from unicodedata import normalize
 
 import yaml
 
+from src.agents.channel_retraction import retract_channel
+from src.agents.channel_typos import fix_channel_typos
+
 ALIASES_PATH = Path(__file__).resolve().parents[2] / "catalog" / "aliases.yaml"
 # Tên hiển thị của kênh catalog: alias kênh trong câu được thay bằng tên này để LLM / verifier
 # thấy "Google" thay vì "gg". Kênh chưa có ở đây giữ tên catalog.
@@ -283,4 +286,8 @@ def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
     result = normalize("NFC", text)
     for pattern, replace in _rules(catalog):
         result = pattern.sub(replace, result)
-    return result
+    # Gõ sai tên kênh sát kỳ ("t10 fv", "t11 titokk") → tên kênh (HO1 K69); chạy sau cùng để kỳ đã chuẩn hoá.
+    names = {name: catalog.channels.get(name, name) for name in _channel_names(catalog)}
+    result = fix_channel_typos(result, names, _channel_display)
+    # "FB vs Email, à thôi bỏ email đi" → "chỉ Facebook" (HO1 K77): khách rút lại 1 trong 2 kênh vừa nêu.
+    return retract_channel(result, CHANNEL_DISPLAY.values())

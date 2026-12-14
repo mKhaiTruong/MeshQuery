@@ -1,5 +1,7 @@
 """Pre-LLM guard registry: order, first answer wins, channel-without-data defers."""
 
+import pytest
+
 from src.agents.planner_guards import PRE_LLM_GUARDS, Guard, run_pre_llm_guards
 from src.agents.planner_models import PlannerAnalysis
 from src.models.schemas import PlannerStatus
@@ -44,6 +46,7 @@ _FIRING = {
     "threshold_missing_period": "chiến dịch nào chi phí trên 5 triệu",
     "vague_criterion": "kênh nào đáng chú ý tháng 10/2026",
     "weekly_missing_year": "chi phí facebook từng tuần trong t11",
+    "period_outside_coverage": "chi phí Google năm 2027",
 }
 
 
@@ -57,6 +60,7 @@ def test_every_guard_has_a_firing_example():
     assert set(_FIRING) == {g.name for g in PRE_LLM_GUARDS}
 
 
+@pytest.mark.real_coverage
 def test_guard_status_matches_its_kind():
     for guard in PRE_LLM_GUARDS:
         result = guard.check(normalize_question(_FIRING[guard.name]), None)
