@@ -1,13 +1,20 @@
 """Planner guards: deterministic rules that answer a ticket before any LLM call.
 
+Two layers (architecture "LLM trích, code phán", IDEAS):
+- ``INPUT_GUARDS`` (layer 1): block violations only (personal / customer data). Always first, never deferred.
+- ``BUSINESS_RULES``: capability limits (``unsupported``) and ask-backs (``ask``) of the analytics contract.
+  These are product rules, not safety; they are candidates to move after slot extraction (layer 4).
+
 Each guard lives in its own module (one rule + its lexicon) and gets its own test file.
 Add a rule: write ``check(question, scope) -> PlannerAnalysis | None`` in a new module, then
-append it to ``PRE_LLM_GUARDS``. Order matters: the first guard that answers wins.
+append it to the right layer with its ``kind``. Order matters: the first guard that answers wins.
 Write rules at concept level with paraphrase tests (memory ``eval-overfit-policy``).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.planner_channels import unavailable_channels
@@ -22,11 +29,18 @@ from src.agents.planner_guards.vague_criterion import vague_criterion_issue
 from src.agents.planner_guards.weekly_missing_year import weekly_missing_year_issue
 from src.agents.planner_models import PlannerAnalysis
 
+logger = logging.getLogger("ai20k.planner")
+
+GuardKind = Literal["violation", "unsupported", "ask"]
+_STATUS_OF_KIND = {"violation": "unsupported", "unsupported": "unsupported", "ask": "needs_clarification"}
+
 
 @dataclass(frozen=True)
 class Guard:
     """One pre-LLM rule.
 
+    ``kind``: ``violation`` (layer 1, refuse), ``unsupported`` (contract cannot express it) or ``ask``
+    (ask back with chips). Logged when the guard fires, so a monitor can count by kind.
     ``defer_to_channel_check``: skip when the question names a channel without data, so the
     later "Chưa có dữ liệu kênh …" refusal is shown instead of this rule's ask-back.
     """
@@ -34,23 +48,32 @@ class Guard:
     name: str
     check: Callable[[str, RetrievalScope | None], PlannerAnalysis | None]
     defer_to_channel_check: bool = False
+    kind: GuardKind = "ask"
 
 
-PRE_LLM_GUARDS: tuple[Guard, ...] = (
-    Guard("sensitive_data", lambda q, _s: sensitive_data_issue(q)),  # SQL / danh sách khách hàng → unsupported
-    # "t10 fb vs t11 tiktok": 2 kỳ khác kênh, contract không biểu diễn được → unsupported (HO1 K66–K68).
-    Guard("split_period_channel", lambda q, _s: split_period_channel_issue(q), True),
-    # UC03 + ngưỡng ROAS tuyệt đối → hỏi lại (trước đây LLM lờ điều kiện hoặc sai schema 3 lần → 502).
-    Guard("roas_gap_absolute_threshold", lambda q, _s: roas_gap_absolute_threshold_issue(q), True),
-    Guard("arithmetic_adjustment", lambda q, _s: arithmetic_adjustment_issue(q)),  # "trừ đi 20 triệu" → unsupported
-    Guard("forecast", lambda q, _s: forecast_issue(q)),  # "dự báo …" → unsupported
-    Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q)),  # "trên 5m" → hỏi "5m là 5 triệu?"
-    # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
-    Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), True),
-    Guard("vague_criterion", vague_criterion_issue, True),
-    # "chi phí FB từng tuần trong t11" thiếu năm → hỏi năm (mini + verifier hay từ chối, HO1 K37 K39).
-    Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), True),  # "đáng chú ý" không kèm chỉ số → hỏi chỉ số
+# Tầng 1: chỉ chặn vi phạm. Không defer: dữ liệu khách hàng bị từ chối dù kênh có dữ liệu hay không.
+INPUT_GUARDS: tuple[Guard, ...] = (
+    Guard("sensitive_data", lambda q, _s: sensitive_data_issue(q), kind="violation"),  # danh sách / SĐT khách hàng
 )
+
+# Luật nghiệp vụ: giới hạn contract (unsupported) + hỏi lại (ask). Không phải an toàn.
+BUSINESS_RULES: tuple[Guard, ...] = (
+    # "t10 fb vs t11 tiktok": 2 kỳ khác kênh, contract không biểu diễn được → unsupported (HO1 K66–K68).
+    Guard("split_period_channel", lambda q, _s: split_period_channel_issue(q), True, "unsupported"),
+    # UC03 + ngưỡng ROAS tuyệt đối → hỏi lại (trước đây LLM lờ điều kiện hoặc sai schema 3 lần → 502).
+    Guard("roas_gap_absolute_threshold", lambda q, _s: roas_gap_absolute_threshold_issue(q), True, "ask"),
+    Guard("arithmetic_adjustment", lambda q, _s: arithmetic_adjustment_issue(q), kind="unsupported"),  # "trừ đi 20 triệu"
+    Guard("forecast", lambda q, _s: forecast_issue(q), kind="unsupported"),  # "dự báo …"
+    Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q), kind="ask"),  # "trên 5m" → hỏi "5m là 5 triệu?"
+    # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
+    Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), True, "ask"),
+    # "đáng chú ý" không kèm chỉ số → hỏi chỉ số.
+    Guard("vague_criterion", vague_criterion_issue, True, "ask"),
+    # "chi phí FB từng tuần trong t11" thiếu năm → hỏi năm (mini + verifier hay từ chối, HO1 K37 K39).
+    Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), True, "ask"),
+)
+
+PRE_LLM_GUARDS: tuple[Guard, ...] = INPUT_GUARDS + BUSINESS_RULES
 
 
 def run_pre_llm_guards(
@@ -65,5 +88,6 @@ def run_pre_llm_guards(
             if unavailable:
                 continue
         if (issue := guard.check(question, scope)) is not None:
+            logger.info("planner_guard name=%s kind=%s", guard.name, guard.kind)
             return issue
     return None
