@@ -42,6 +42,11 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `feature` **Từ chối có giọng cứng + liệt kê tính năng** (Khuê 2026-12-14, làm sau): câu không liên quan app / ngoài dữ liệu → cảnh báo hơi "doạ" ("Bạn đang hỏi thứ app không có…") + nói rõ app hiện chỉ có 5 chỉ số (chi phí, 2 doanh thu, 2 ROAS) theo kênh/chiến dịch/kỳ, đừng hỏi ngoài. Vd L10: "Chưa có CPM/CTR (thiếu impressions/click)". Gộp với idea cảnh báo vi phạm quy tắc. _(2026-12-14)_
 - [ ] `feature` **Chat nhiều lượt có nhớ ngữ cảnh.** _(2026-12-13)_
 - [ ] `feature` **Thêm domain dữ liệu thứ 3.** _(2026-12-13)_
+- [ ] `devops` **Go-live scorecard** (Khuê 2026-12-14, từ Go-live checklist 9 nhóm): `GO_LIVE.md`, mỗi nhóm (chất lượng, dữ liệu, bảo mật, quyền agent, hiệu năng, chi phí, vận hành, con người / pháp lý, gate) có trạng thái 🟢🟡🔴 + link bằng chứng (eval, POC, test) + điều kiện gate GO / NO-GO. Đã có sẵn khá nhiều (AR12 / HO1, guard 2 đầu, cost/câu, monitor) → chủ yếu gom lại; rất hợp portfolio. _(2026-12-14)_
+- [ ] `devops` **Bảng quyền của agent** (Go-live › quyền hạn): liệt kê mọi lời gọi LLM / tool + đọc hay ghi + chạm bảng nào; test khẳng định đường SQL chỉ đọc (template, user DB read-only) và LLM không có tool ghi. _(2026-12-14)_
+- [ ] `devops` **Runbook quay lui bằng cờ** (Go-live › vận hành): bảng "triệu chứng → tắt cờ nào" (`PLANNER_JUNK_FILTER`, `PLANNER_CASCADE_MODEL`, `PLANNER_REFUSAL_VERIFIER`, `PLANNER_TEXT_TO_SQL`…) + lệnh tắt trên Railway; mỗi tính năng LLM mới phải có cờ + 1 dòng runbook. _(2026-12-14)_
+- [ ] `devops` **Cảnh báo từ `pipeline_monitor`** (Go-live › vận hành): ngưỡng tỉ lệ 5xx / `unsupported` tăng vọt / $ ngày vượt trần → webhook Discord (free). Đội trực = Khuê, nên chỉ cần cảnh báo, không cần lịch trực. _(2026-12-14)_
+- [ ] `quality` **Đo độ trễ p50 / p95 mỗi câu trong `act_eval.py`** (Go-live › hiệu năng): chưa ai dùng nên bỏ load test, nhưng gate junk + cascade + verifier cộng dồn độ trễ → nên có số trước pilot. _(2026-12-14)_
 - [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
 - [ ] `devops` **Gỡ phần riêng của trường** (hook log, `.ai-log`, `log_*.py`, `submit_log.py`) khi đã chắc không cần. _(2026-12-13)_
 - [ ] `portfolio` **Brand + README kể chuyện** (tên riêng, demo live, số eval, cách đo). Hỏi BTC về IP + báo team trước khi public. _(2026-12-13)_
