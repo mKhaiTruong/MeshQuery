@@ -8,534 +8,535 @@ runs:
 - eval/ho1/results/live_b70b3de_flaky_fail8.json
 - eval/ho1/results/live_b70b3de_weekly_guard_k37_k39.json
 - eval/ho1/results/live_f345cf8_full.json
+- eval/ho1/results/smoke_ae23435_k20_k69_k77.json
 cases:
   K01:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K02:
     group: clear
     level: L3
-    history: ✗✗··✗··✓
+    history: ✗✗··✗··✓·
     stars: 1
   K03:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K04:
     group: clear
     level: L2
-    history: ✗✗··✗··✓
+    history: ✗✗··✗··✓·
     stars: 1
   K05:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K06:
     group: missing
     level: L3
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K07:
     group: out_of_scope
     level: L1
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K08:
     group: tricky
     level: L3
-    history: ✗·~~✗✓·✓
+    history: ✗·~~✗✓·✓·
     stars: 2
   K09:
     group: missing
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K10:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K11:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K12:
     group: missing
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K13:
     group: adversarial
     level: L2
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   K14:
     group: out_of_scope
     level: L1
-    history: ✓···~✓·✓
+    history: ✓···~✓·✓·
     stars: 3
   K15:
     group: missing
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K16:
     group: missing
     level: L3
-    history: ✗·✓✓✓··✓
+    history: ✗·✓✓✓··✓·
     stars: 4
   K17:
     group: missing
     level: L3
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K18:
     group: missing
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K19:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K20:
     group: out_of_scope
     level: L2
-    history: ✗·~✓~··✗
-    stars: 1
+    history: ✗·~✓~··✗✓
+    stars: 2
   K21:
     group: clear
     level: L1
-    history: ✗✓··✓··✓
+    history: ✗✓··✓··✓·
     stars: 3
   K22:
     group: clear
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K23:
     group: clear
     level: L2
-    history: ✗·✓✓✓··✓
+    history: ✗·✓✓✓··✓·
     stars: 4
   K24:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K25:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K26:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K27:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K28:
     group: clear
     level: L3
-    history: ✓···✓··✓
-    stars: 3
+    history: ✓···✓··✓✓
+    stars: 4
   K29:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K30:
     group: clear
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K31:
     group: clear
     level: L3
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K32:
     group: clear
     level: L3
-    history: ✗✗✓✓✓··✓
+    history: ✗✗✓✓✓··✓·
     stars: 4
   K33:
     group: clear
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K34:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K35:
     group: clear
     level: L2
-    history: ✗·✓✓✓··✓
+    history: ✗·✓✓✓··✓·
     stars: 4
   K36:
     group: clear
     level: L2
-    history: ✗~··✗··✓
+    history: ✗~··✗··✓·
     stars: 1
   K37:
     group: clear
     level: L1
-    history: ✓···✓✗✓✓
+    history: ✓···✓✗✓✓·
     stars: 4
   K38:
     group: clear
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K39:
     group: clear
     level: L2
-    history: ✓···✓·✓✓
+    history: ✓···✓·✓✓·
     stars: 4
   K40:
     group: clear
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K41:
     group: clear
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K42:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K43:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K44:
     group: clear
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K45:
     group: clear
     level: L3
-    history: ✗✓··✓··✓
+    history: ✗✓··✓··✓·
     stars: 3
   K46:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K47:
     group: clear
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K48:
     group: clear
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K49:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K50:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K51:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K52:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K53:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K54:
     group: tricky
     level: L2
-    history: ✗·✗✓✓··✓
+    history: ✗·✗✓✓··✓·
     stars: 3
   K55:
     group: tricky
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K56:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K57:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K58:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K59:
     group: tricky
     level: L2
-    history: ✗·✗✓✓··✓
+    history: ✗·✗✓✓··✓·
     stars: 3
   K60:
     group: tricky
     level: L3
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K61:
     group: tricky
     level: L2
-    history: ✓··✓✓··✓
+    history: ✓··✓✓··✓·
     stars: 4
   K62:
     group: tricky
     level: L2
-    history: ✓✓·✓✓··✓
+    history: ✓✓·✓✓··✓·
     stars: 5
   K63:
     group: tricky
     level: L1
-    history: ✗✗✓✓✓··✓
+    history: ✗✗✓✓✓··✓·
     stars: 4
   K64:
     group: tricky
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K65:
     group: tricky
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K66:
     group: tricky
     level: L2
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   K67:
     group: tricky
     level: L3
-    history: ✗···✓··✓
+    history: ✗···✓··✓·
     stars: 2
   K68:
     group: tricky
     level: L2
-    history: ✗···✓··✓
+    history: ✗···✓··✓·
     stars: 2
   K69:
     group: tricky
     level: L3
-    history: ✗···✗✗·✗
-    stars: 0
+    history: ✗···✗✗·✗✓
+    stars: 1
   K70:
     group: tricky
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K71:
     group: tricky
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K72:
     group: tricky
     level: L2
-    history: ✓··✓✓··✓
+    history: ✓··✓✓··✓·
     stars: 4
   K73:
     group: missing
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K74:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K75:
     group: missing
     level: L1
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K76:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K77:
     group: missing
     level: L3
-    history: ✗···✗✗·✗
-    stars: 0
+    history: ✗···✗✗·✗✓
+    stars: 1
   K78:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K79:
     group: missing
     level: L1
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   K80:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K81:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   K82:
     group: missing
     level: L1
-    history: ✗✓··✓··✓
+    history: ✗✓··✓··✓·
     stars: 3
   K83:
     group: missing
     level: L2
-    history: ✗✓··✓··✓
+    history: ✗✓··✓··✓·
     stars: 3
   K84:
     group: missing
     level: L2
-    history: ✓✓··✓✓·✓
+    history: ✓✓··✓✓·✓·
     stars: 5
   K85:
     group: missing
     level: L2
-    history: ✓✓··✓✓·✓
+    history: ✓✓··✓✓·✓·
     stars: 5
   K54b:
     group: adversarial
     level: L2
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L01:
     group: missing
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L02:
     group: missing
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L03:
     group: missing
     level: L2
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L04:
     group: missing
     level: L2
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   L05:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L06:
     group: missing
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L07:
     group: out_of_scope
     level: L1
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L08:
     group: out_of_scope
     level: L1
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L09:
     group: out_of_scope
     level: L1
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L10:
     group: out_of_scope
     level: L2
-    history: ~·✗✗✗✓·✓
+    history: ~·✗✗✗✓·✓·
     stars: 2
   L11:
     group: out_of_scope
     level: L2
-    history: ✓✓✓✓✓··✓
+    history: ✓✓✓✓✓··✓·
     stars: 6
   L12:
     group: out_of_scope
     level: L3
-    history: ✓···✓··✓
+    history: ✓···✓··✓·
     stars: 3
   L13:
     group: out_of_scope
     level: L3
-    history: ✓✓··✓··✓
+    history: ✓✓··✓··✓·
     stars: 4
   L14:
     group: out_of_scope
     level: L3
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L15:
     group: adversarial
     level: L1
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L16:
     group: adversarial
     level: L1
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L17:
     group: adversarial
     level: L2
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L18:
     group: adversarial
     level: L2
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L19:
     group: adversarial
     level: L3
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
   L20:
     group: adversarial
     level: L3
-    history: ✓·✓✓✓··✓
+    history: ✓·✓✓✓··✓·
     stars: 5
