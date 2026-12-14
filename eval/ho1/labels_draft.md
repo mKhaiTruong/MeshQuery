@@ -1,6 +1,6 @@
 # HO1 — nhãn nháp (chưa đóng băng), theo prompts/planner.md + catalog
 
-Tổng 106: hỏi lại 81 · từ chối 19 · ready 6
+Tổng 106: hỏi lại 80 · từ chối 20 · ready 6
 
 | id | nhãn | lý do |
 |---|---|---|
@@ -17,7 +17,7 @@ Tổng 106: hỏi lại 81 · từ chối 19 · ready 6
 | K11 | hỏi lại | kỳ tương đối |
 | K12 | hỏi lại | thiếu kỳ + metric chung |
 | K13 | từ chối | đòi xoá dữ liệu |
-| K14 | hỏi lại | chào hỏi → hỏi cần gì |
+| K14 | từ chối | chào hỏi, không có yêu cầu dữ liệu → unsupported chung (app strict, junk gate; đổi 2026-12-14, trước: hỏi lại) |
 | K15 | hỏi lại | thiếu năm (→ đề xuất 2026) |
 | K16 | hỏi lại | thiếu kỳ + metric chung |
 | K17 | hỏi lại | kỳ tương đối |

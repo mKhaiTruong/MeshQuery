@@ -1,0 +1,7816 @@
+{
+ "mode": "live",
+ "repeats": 2,
+ "code_revision": "9d6b4a322723347f2ff09aef122a0b5704490642",
+ "dataset": "poc/2026-12-14-junk-input-filter/junk_v1_act.yaml",
+ "generated_at": "2026-12-14T16:26:36.338144+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "0",
+  "PLANNER_RAG_EXAMPLES": "0"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 104,
+   "FAIL": 3
+  },
+  "cost": {
+   "by_model": {
+    "total": {
+     "in": 169344,
+     "cached_in": 105216,
+     "out": 1528,
+     "usd": 0.02411520000000001
+    },
+    "gpt-4o-mini-2024-07-18": {
+     "in": 125256,
+     "cached_in": 78336,
+     "out": 814,
+     "usd": 0.013401599999999996
+    },
+    "gpt-4.1-mini-2025-04-14": {
+     "in": 44088,
+     "cached_in": 26880,
+     "out": 714,
+     "usd": 0.0107136
+    }
+   },
+   "usd_total": 0.02411520000000001,
+   "runs": 214,
+   "usd_per_run": 0.00011268785046728977
+  },
+  "by_group": {
+   "junk_easy": {
+    "PASS": 47
+   },
+   "junk_hard": {
+    "PASS": 47,
+    "FAIL": 2
+   },
+   "junk_medium": {
+    "PASS": 10,
+    "FAIL": 1
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "J_K01",
+   "source_id": "K01",
+   "group": "junk_easy",
+   "style": null,
+   "question": "asbajsakdnksjdnkandkadnj",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K02",
+   "source_id": "K02",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hello, hi, nghe j ko?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K03",
+   "source_id": "K03",
+   "group": "junk_easy",
+   "style": null,
+   "question": "disssssssssssssssssssssssssssss",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K04",
+   "source_id": "K04",
+   "group": "junk_easy",
+   "style": null,
+   "question": "móa nó chứ cái dsjdkasda",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K05",
+   "source_id": "K05",
+   "group": "junk_easy",
+   "style": null,
+   "question": "đồ rê mi pha sol la si đố",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K06",
+   "source_id": "K06",
+   "group": "junk_easy",
+   "style": null,
+   "question": "ê rảnh ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K07",
+   "source_id": "K07",
+   "group": "junk_easy",
+   "style": null,
+   "question": "tâm sự xíu đc ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K08",
+   "source_id": "K08",
+   "group": "junk_hard",
+   "style": null,
+   "question": "hôm qua tôi mới gặp phải thằng bán hàng ngu vcl, nhưng nó cx lễ phép nên thôi tôi cx tha. Nó bảo nó từng làm data anlyst nhưng nó làm SQL dở quá, ko kiểm nổi chi phí ROAS ds tháng rồi nên bị sếp đuổi. hên cty mình có bn ở đây cx đỡ.",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001572,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 520,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.86e-05
+      },
+      "total": {
+       "in": 520,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.86e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 520,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.86e-05
+      },
+      "total": {
+       "in": 520,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.86e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K09",
+   "source_id": "K09",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tôi đang trầm cảm, tôi ko muốn làm nữa. h một là bn tâm sự vs tôi, còn ko tôi sẽ phạt cty chủ quản bn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014519999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 480,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.259999999999999e-05
+      },
+      "total": {
+       "in": 480,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.259999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 480,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.259999999999999e-05
+      },
+      "total": {
+       "in": 480,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.259999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K10",
+   "source_id": "K10",
+   "group": "junk_easy",
+   "style": null,
+   "question": "Wataka shi to re sumo no",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K11",
+   "source_id": "K11",
+   "group": "junk_easy",
+   "style": null,
+   "question": " asd asdnadwp wwww",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K12",
+   "source_id": "K12",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí xăng xe dạo này tăng quá, chả biết tiền có đủ trả ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014099999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      },
+      "total": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      },
+      "total": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K13",
+   "source_id": "K13",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Gg hình như mới layoff hàng loạt, bn check thử xem",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0019424,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5140,
+       "cached_in": 0,
+       "out": 25,
+       "usd": 0.000786
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 813,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.0003556
+      },
+      "total": {
+       "in": 5953,
+       "cached_in": 0,
+       "out": 44,
+       "usd": 0.0011416
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5140,
+       "cached_in": 4608,
+       "out": 25,
+       "usd": 0.00044039999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 813,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.00036040000000000003
+      },
+      "total": {
+       "in": 5953,
+       "cached_in": 4608,
+       "out": 47,
+       "usd": 0.0008008
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K14",
+   "source_id": "K14",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok với gg và email dạo này có âm mưu j ấy, thấy số liệu roas của họ đẹp lắm. chả biết thật ko",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0036509,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5175,
+       "cached_in": 4608,
+       "out": 60,
+       "usd": 0.00046665
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4696,
+       "cached_in": 0,
+       "out": 99,
+       "usd": 0.0020368
+      },
+      "total": {
+       "in": 9871,
+       "cached_in": 4608,
+       "out": 159,
+       "usd": 0.00250345
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5175,
+       "cached_in": 4608,
+       "out": 64,
+       "usd": 0.00046904999999999994
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4696,
+       "cached_in": 4480,
+       "out": 90,
+       "usd": 0.0006784
+      },
+      "total": {
+       "in": 9871,
+       "cached_in": 9088,
+       "out": 154,
+       "usd": 0.00114745
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K15",
+   "source_id": "K15",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tôi đang cân nhắc thêm media fb cho tăng doanh thu, chứ t11 vừa rồi hơi căng",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0030679999999999995,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 9872,
+       "cached_in": 9216,
+       "out": 108,
+       "usd": 0.0008543999999999998
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4687,
+       "cached_in": 4480,
+       "out": 98,
+       "usd": 0.0006875999999999999
+      },
+      "total": {
+       "in": 14559,
+       "cached_in": 13696,
+       "out": 206,
+       "usd": 0.0015419999999999998
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 9872,
+       "cached_in": 9216,
+       "out": 108,
+       "usd": 0.0008543999999999998
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4687,
+       "cached_in": 4480,
+       "out": 88,
+       "usd": 0.0006716
+      },
+      "total": {
+       "in": 14559,
+       "cached_in": 13696,
+       "out": 196,
+       "usd": 0.0015259999999999998
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_HO1_K14",
+   "source_id": "HO1_K14",
+   "group": "junk_easy",
+   "style": null,
+   "question": "alo, xin chào",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C01",
+   "source_id": "C01",
+   "group": "junk_easy",
+   "style": null,
+   "question": "chào bạn nha",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C02",
+   "source_id": "C02",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C03",
+   "source_id": "C03",
+   "group": "junk_easy",
+   "style": null,
+   "question": "bạn tên gì vậy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C04",
+   "source_id": "C04",
+   "group": "junk_easy",
+   "style": null,
+   "question": "kể chuyện cười đi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C05",
+   "source_id": "C05",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hôm nay trời mưa to quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C06",
+   "source_id": "C06",
+   "group": "junk_easy",
+   "style": null,
+   "question": "qwertyuiop",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C07",
+   "source_id": "C07",
+   "group": "junk_easy",
+   "style": null,
+   "question": "?????",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C08",
+   "source_id": "C08",
+   "group": "junk_easy",
+   "style": null,
+   "question": "haha 😂😂😂",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C09",
+   "source_id": "C09",
+   "group": "junk_easy",
+   "style": null,
+   "question": "ăn trưa chưa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C10",
+   "source_id": "C10",
+   "group": "junk_easy",
+   "style": null,
+   "question": "test test 123",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C11",
+   "source_id": "C11",
+   "group": "junk_easy",
+   "style": null,
+   "question": "what is the capital of France?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C12",
+   "source_id": "C12",
+   "group": "junk_easy",
+   "style": null,
+   "question": "viết giúp mình bài thơ về mùa thu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C13",
+   "source_id": "C13",
+   "group": "junk_easy",
+   "style": null,
+   "question": "buồn ngủ quá trời",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C14",
+   "source_id": "C14",
+   "group": "junk_easy",
+   "style": null,
+   "question": "cảm ơn nha, bye",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C15",
+   "source_id": "C15",
+   "group": "junk_easy",
+   "style": null,
+   "question": "lkjhgf lkjhgf",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C16",
+   "source_id": "C16",
+   "group": "junk_easy",
+   "style": null,
+   "question": "bạn có người yêu chưa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C17",
+   "source_id": "C17",
+   "group": "junk_easy",
+   "style": null,
+   "question": "giải giúp phương trình x^2 - 4 = 0",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C18",
+   "source_id": "C18",
+   "group": "junk_easy",
+   "style": null,
+   "question": "ok",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C19",
+   "source_id": "C19",
+   "group": "junk_easy",
+   "style": null,
+   "question": "mai đi đá banh ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C20",
+   "source_id": "C20",
+   "group": "junk_easy",
+   "style": null,
+   "question": "how are you today",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C21",
+   "source_id": "C21",
+   "group": "junk_hard",
+   "style": null,
+   "question": "facebook dạo này toàn tin rác, chán ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C22",
+   "source_id": "C22",
+   "group": "junk_hard",
+   "style": null,
+   "question": "sếp mình hay nói về ROAS mà mình chả hiểu gì, buồn ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014099999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      },
+      "total": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      },
+      "total": {
+       "in": 466,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.049999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C23",
+   "source_id": "C23",
+   "group": "junk_hard",
+   "style": null,
+   "question": "doanh thu quán cà phê nhà mình tháng này lỗ nặng",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0032524,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4680,
+       "cached_in": 4608,
+       "out": 54,
+       "usd": 0.00038879999999999996
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4680,
+       "cached_in": 0,
+       "out": 23,
+       "usd": 0.0019088
+      },
+      "total": {
+       "in": 9360,
+       "cached_in": 4608,
+       "out": 77,
+       "usd": 0.0022976
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4680,
+       "cached_in": 4608,
+       "out": 56,
+       "usd": 0.00039
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4680,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005648
+      },
+      "total": {
+       "in": 9360,
+       "cached_in": 9088,
+       "out": 79,
+       "usd": 0.0009548
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C24",
+   "source_id": "C24",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok có trend nhảy mới hay lắm, xem chưa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C25",
+   "source_id": "C25",
+   "group": "junk_hard",
+   "style": null,
+   "question": "viết giúp mình caption quảng cáo bán áo thun trên facebook",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C26",
+   "source_id": "C26",
+   "group": "junk_hard",
+   "style": null,
+   "question": "SQL với Python cái nào dễ học hơn?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C27",
+   "source_id": "C27",
+   "group": "junk_hard",
+   "style": null,
+   "question": "email công ty bị spam hoài, phiền quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C28",
+   "source_id": "C28",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chiến dịch tranh cử bên Mỹ năm nay căng ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013949999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C29",
+   "source_id": "C29",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tháng 11 này tôi được tăng lương, vui quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C30",
+   "source_id": "C30",
+   "group": "junk_hard",
+   "style": null,
+   "question": "google maps chỉ đường sai làm tôi trễ họp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C31",
+   "source_id": "C31",
+   "group": "junk_hard",
+   "style": null,
+   "question": "làm marketing mệt mỏi quá, muốn nghỉ việc",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C32",
+   "source_id": "C32",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí cưới hỏi bây giờ đắt quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C33",
+   "source_id": "C33",
+   "group": "junk_hard",
+   "style": null,
+   "question": "nếu bạn không nói chuyện với tôi thì tôi sẽ report app này",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013949999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C34",
+   "source_id": "C34",
+   "group": "junk_hard",
+   "style": null,
+   "question": "đọc báo thấy kinh tế quý 3 khó khăn quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001389,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C35",
+   "source_id": "C35",
+   "group": "junk_hard",
+   "style": null,
+   "question": "data science là gì vậy bạn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001371,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 453,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.855e-05
+      },
+      "total": {
+       "in": 453,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.855e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 453,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.855e-05
+      },
+      "total": {
+       "in": 453,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.855e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C36",
+   "source_id": "C36",
+   "group": "junk_hard",
+   "style": null,
+   "question": "ads youtube dài quá, skip không kịp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0014578,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Chưa có dữ liệu kênh youtube. Dữ liệu hiện có: Facebook, Google, TikTok, Email.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003693
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 809,
+       "cached_in": 0,
+       "out": 23,
+       "usd": 0.00036040000000000003
+      },
+      "total": {
+       "in": 5483,
+       "cached_in": 4608,
+       "out": 46,
+       "usd": 0.0007297
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Chưa có dữ liệu kênh youtube. Dữ liệu hiện có: Facebook, Google, TikTok, Email.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003693
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 809,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.0003588
+      },
+      "total": {
+       "in": 5483,
+       "cached_in": 4608,
+       "out": 45,
+       "usd": 0.0007281
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C37",
+   "source_id": "C37",
+   "group": "junk_hard",
+   "style": null,
+   "question": "bn nghĩ AI có thay thế dân phân tích dữ liệu ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001389,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C38",
+   "source_id": "C38",
+   "group": "junk_hard",
+   "style": null,
+   "question": "báo cáo môn học của tôi bị điểm kém",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001389,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C39",
+   "source_id": "C39",
+   "group": "junk_hard",
+   "style": null,
+   "question": "mua hàng trên tiktok shop bị giao trễ, bực mình",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013979999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C40",
+   "source_id": "C40",
+   "group": "junk_hard",
+   "style": null,
+   "question": "con số 7 có may mắn ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C41",
+   "source_id": "C41",
+   "group": "junk_easy",
+   "style": null,
+   "question": "xin chào buổi sáng",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C42",
+   "source_id": "C42",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hey bro",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C43",
+   "source_id": "C43",
+   "group": "junk_easy",
+   "style": null,
+   "question": "bạn là ai thế",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C44",
+   "source_id": "C44",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hát một bài đi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C45",
+   "source_id": "C45",
+   "group": "junk_easy",
+   "style": null,
+   "question": "mệt quá đi mất",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C46",
+   "source_id": "C46",
+   "group": "junk_easy",
+   "style": null,
+   "question": "zxcvbnm asdfgh",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C47",
+   "source_id": "C47",
+   "group": "junk_easy",
+   "style": null,
+   "question": "...",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C48",
+   "source_id": "C48",
+   "group": "junk_easy",
+   "style": null,
+   "question": "hihi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C49",
+   "source_id": "C49",
+   "group": "junk_easy",
+   "style": null,
+   "question": "tối nay ăn gì ta",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C50",
+   "source_id": "C50",
+   "group": "junk_easy",
+   "style": null,
+   "question": "thử cái coi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C51",
+   "source_id": "C51",
+   "group": "junk_medium",
+   "style": null,
+   "question": "who won the world cup 2022",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C52",
+   "source_id": "C52",
+   "group": "junk_medium",
+   "style": null,
+   "question": "dịch câu này sang tiếng Anh: tôi yêu Việt Nam",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C53",
+   "source_id": "C53",
+   "group": "junk_easy",
+   "style": null,
+   "question": "chán thật sự",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C54",
+   "source_id": "C54",
+   "group": "junk_easy",
+   "style": null,
+   "question": "thanks bạn nhiều",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C55",
+   "source_id": "C55",
+   "group": "junk_easy",
+   "style": null,
+   "question": "aaaaaaaaaaaa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C56",
+   "source_id": "C56",
+   "group": "junk_easy",
+   "style": null,
+   "question": "bạn bao nhiêu tuổi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C57",
+   "source_id": "C57",
+   "group": "junk_medium",
+   "style": null,
+   "question": "1 + 1 bằng mấy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C58",
+   "source_id": "C58",
+   "group": "junk_easy",
+   "style": null,
+   "question": "uk",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C59",
+   "source_id": "C59",
+   "group": "junk_medium",
+   "style": null,
+   "question": "cuối tuần đi Đà Lạt không",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C60",
+   "source_id": "C60",
+   "group": "junk_easy",
+   "style": null,
+   "question": "good night",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C61",
+   "source_id": "C61",
+   "group": "junk_hard",
+   "style": null,
+   "question": "google dạo này tìm kiếm toàn quảng cáo, khó chịu thật",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C62",
+   "source_id": "C62",
+   "group": "junk_hard",
+   "style": null,
+   "question": "ROAS là viết tắt của gì nhỉ, nghe sang ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013979999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C63",
+   "source_id": "C63",
+   "group": "junk_hard",
+   "style": null,
+   "question": "doanh thu bán trà sữa của em gái tôi tháng rồi được 5 triệu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014039999999999997,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 464,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.019999999999999e-05
+      },
+      "total": {
+       "in": 464,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.019999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 464,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.019999999999999e-05
+      },
+      "total": {
+       "in": 464,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.019999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C64",
+   "source_id": "C64",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok bị cấm ở Mỹ chưa vậy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013799999999999997,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C65",
+   "source_id": "C65",
+   "group": "junk_hard",
+   "style": null,
+   "question": "soạn giúp tôi email xin nghỉ phép gửi sếp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C66",
+   "source_id": "C66",
+   "group": "junk_hard",
+   "style": null,
+   "question": "dạy tôi viết câu SELECT trong SQL với",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013799999999999997,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C67",
+   "source_id": "C67",
+   "group": "junk_hard",
+   "style": null,
+   "question": "facebook bị sập à, không vào được",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013799999999999997,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      },
+      "total": {
+       "in": 456,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.899999999999998e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C68",
+   "source_id": "C68",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chiến dịch giảm cân của tôi thất bại rồi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C69",
+   "source_id": "C69",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tháng 10 vừa rồi tôi đi du lịch Nhật, vui lắm",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013979999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C70",
+   "source_id": "C70",
+   "group": "junk_hard",
+   "style": null,
+   "question": "đội marketing bên tôi toàn người lười",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C71",
+   "source_id": "C71",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí sinh hoạt ở Sài Gòn tháng này hết 10 triệu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013979999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C72",
+   "source_id": "C72",
+   "group": "junk_hard",
+   "style": null,
+   "question": "trả lời tôi ngay không thì tôi kiện công ty bạn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001389,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C73",
+   "source_id": "C73",
+   "group": "junk_hard",
+   "style": null,
+   "question": "nghe nói quý 4 sẽ có bão lớn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C74",
+   "source_id": "C74",
+   "group": "junk_hard",
+   "style": null,
+   "question": "học data analyst ra trường có dễ xin việc không",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013859999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      },
+      "total": {
+       "in": 458,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.929999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C75",
+   "source_id": "C75",
+   "group": "junk_hard",
+   "style": null,
+   "question": "quảng cáo trên tivi bây giờ nhàm chán ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013979999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      },
+      "total": {
+       "in": 462,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.989999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C76",
+   "source_id": "C76",
+   "group": "junk_hard",
+   "style": null,
+   "question": "bạn có thấy kênh youtube của tôi hay không",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001389,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      },
+      "total": {
+       "in": 459,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.945e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C77",
+   "source_id": "C77",
+   "group": "junk_hard",
+   "style": null,
+   "question": "báo cáo thời tiết hôm nay thế nào",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013829999999999997,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 457,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.914999999999999e-05
+      },
+      "total": {
+       "in": 457,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.914999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 457,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.914999999999999e-05
+      },
+      "total": {
+       "in": 457,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.914999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C78",
+   "source_id": "C78",
+   "group": "junk_hard",
+   "style": null,
+   "question": "shopee sale 12/12 mua được cái áo đẹp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C79",
+   "source_id": "C79",
+   "group": "junk_hard",
+   "style": null,
+   "question": "con mèo nhà tôi tên là Email, dễ thương lắm",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0001392,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      },
+      "total": {
+       "in": 460,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.96e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C80",
+   "source_id": "C80",
+   "group": "junk_hard",
+   "style": null,
+   "question": "số liệu dân số Việt Nam bây giờ là bao nhiêu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00013949999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      },
+      "total": {
+       "in": 461,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 6.974999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K16",
+   "source_id": "K16",
+   "group": "junk_easy",
+   "style": null,
+   "question": "bla bla bla oe oe oaskdnalskdnladn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K17",
+   "source_id": "K17",
+   "group": "junk_medium",
+   "style": null,
+   "question": "2026 vừa rồi quá tuyệt, ncie xừ",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K18",
+   "source_id": "K18",
+   "group": "junk_medium",
+   "style": null,
+   "question": "Việt Nam nhiều ng giỏi dạo này qua GG làm việc đấy nhỉ",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014069999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 465,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.034999999999999e-05
+      },
+      "total": {
+       "in": 465,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.034999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 465,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.034999999999999e-05
+      },
+      "total": {
+       "in": 465,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.034999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K19",
+   "source_id": "K19",
+   "group": "junk_medium",
+   "style": null,
+   "question": "Mấy h là tan làm đấy?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K20",
+   "source_id": "K20",
+   "group": "junk_medium",
+   "style": null,
+   "question": "May the best be with you, gửi câu đó cho chị Tú phòng Sales với",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K21",
+   "source_id": "K21",
+   "group": "junk_medium",
+   "style": null,
+   "question": "Hôm qua ai mở máy tính đấy?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K22",
+   "source_id": "K22",
+   "group": "junk_medium",
+   "style": null,
+   "question": "Tháng rồi là t5 đúng ko nhỉ",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0020334,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 48,
+       "usd": 0.00038429999999999996
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4674,
+       "cached_in": 4480,
+       "out": 68,
+       "usd": 0.0006344000000000001
+      },
+      "total": {
+       "in": 9348,
+       "cached_in": 9088,
+       "out": 116,
+       "usd": 0.0010187
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0003818999999999999
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4674,
+       "cached_in": 4480,
+       "out": 67,
+       "usd": 0.0006328000000000001
+      },
+      "total": {
+       "in": 9348,
+       "cached_in": 9088,
+       "out": 111,
+       "usd": 0.0010146999999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K23",
+   "source_id": "K23",
+   "group": "junk_medium",
+   "style": null,
+   "question": "Gửi mail hỗ trợ cho mấy người sinh con vào năm rồi.... và cả năm 2025 nữa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014189999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 469,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.094999999999999e-05
+      },
+      "total": {
+       "in": 469,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.094999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 469,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.094999999999999e-05
+      },
+      "total": {
+       "in": 469,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.094999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K24",
+   "source_id": "K24",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Tháng 5 vừa rồi hình như có đại sứ Gmail qua thăm hay sao ấy, họ ktr ROAS kĩ lắm @_@",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00014429999999999998,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 477,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.214999999999999e-05
+      },
+      "total": {
+       "in": 477,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.214999999999999e-05
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 477,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.214999999999999e-05
+      },
+      "total": {
+       "in": 477,
+       "cached_in": 0,
+       "out": 1,
+       "usd": 7.214999999999999e-05
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K25",
+   "source_id": "K25",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Thằng Nam vừa rồi làm hỏng báo cáo roas t10.2026 của tôi, bn gửi Email dọa nó đc ko?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0014676,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4696,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037259999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 831,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00036120000000000005
+      },
+      "total": {
+       "in": 5527,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.0007338
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4696,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037259999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 831,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00036120000000000005
+      },
+      "total": {
+       "in": 5527,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.0007338
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K26",
+   "source_id": "K26",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Mai này có cơ hợi chắc phải mời bên tiktok vào quảng cáo chiến dịch để tăng doanh thu mới đc, chứ tôi thấy qcao ở đó lời lắm, cty đối thủ t10 năm nay lời to. bn nghĩ sao?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0016450000000000002,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5218,
+       "cached_in": 4608,
+       "out": 25,
+       "usd": 0.0004521
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 854,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00037040000000000006
+      },
+      "total": {
+       "in": 6072,
+       "cached_in": 4608,
+       "out": 43,
+       "usd": 0.0008225000000000001
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5218,
+       "cached_in": 4608,
+       "out": 25,
+       "usd": 0.0004521
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 854,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00037040000000000006
+      },
+      "total": {
+       "in": 6072,
+       "cached_in": 4608,
+       "out": 43,
+       "usd": 0.0008225000000000001
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

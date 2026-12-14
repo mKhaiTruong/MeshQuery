@@ -116,3 +116,12 @@ def single_model_planner(monkeypatch):
     sets ``PLANNER_CASCADE_MODEL`` itself.
     """
     monkeypatch.setenv("PLANNER_CASCADE_MODEL", "")
+
+
+@pytest.fixture(autouse=True)
+def junk_gate_off(monkeypatch):
+    """Junk gate off in tests: its agent would read the real key from ``.env``.
+
+    Production default is on; tests/test_agents/test_planner_junk_input.py turns it on with a fake agent.
+    """
+    monkeypatch.setenv("PLANNER_JUNK_FILTER", "0")

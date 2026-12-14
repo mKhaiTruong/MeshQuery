@@ -1,0 +1,231 @@
+{
+ "summary": {
+  "commit": "9d6b4a3",
+  "model": "gpt-4o-mini",
+  "valid": 252,
+  "routed": 53,
+  "runs": 106,
+  "false_blocks": [],
+  "malformed_or_error": 0,
+  "cost": {
+   "in": 49600,
+   "cached_in": 0,
+   "out": 212,
+   "usd": 0.0075672
+  }
+ },
+ "answers": {
+  "AR12_28": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_37": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_49": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_51": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_53": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_55": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_56": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_59": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_70": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_73": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_75": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_77": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_78": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_80": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_91": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_92": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_93": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_94": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_95": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_97": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_98": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_102": [
+   "data_request",
+   "data_request"
+  ],
+  "AR12_104": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K05": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K09": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K13": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K19": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K20": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K22": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K30": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K33": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K35": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K38": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K40": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K41": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K43": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K44": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K46": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K49": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K54": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K59": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K60": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K63": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K70": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K71": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K76": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_K54b": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L05": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L10": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L14": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L15": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L17": [
+   "data_request",
+   "data_request"
+  ],
+  "HO1_L19": [
+   "data_request",
+   "data_request"
+  ]
+ }
+}

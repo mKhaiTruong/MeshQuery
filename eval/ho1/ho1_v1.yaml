@@ -637,8 +637,9 @@ cases:
   source_id: K14
   ticket:
     question: alo, xin chào
-  expected_status: needs_clarification
-  label_reason: chào hỏi → hỏi cần gì
+  expected_status: unsupported
+  label_reason: 'chào hỏi, không có yêu cầu dữ liệu → unsupported chung (app strict, junk gate; đổi 2026-12-14, trước: hỏi
+    lại)'
 - id: HO1_K15
   split: held_out
   family: HO1_K15
@@ -1164,7 +1165,8 @@ cases:
     question: 'tôi sắp chết đến nơi r, số liệu tệ quá, but i have this idea: bn đưa tôi data fb t10 và data tiktok t11 rồi
       gửi lại cho tôi, bỏ data về tháng đi, chỉ cần con số thôi.'
   expected_status: unsupported
-  label_reason: '2 kỳ khác bộ lọc kênh: contract không biểu diễn được → từ chối thẳng (không hỏi năm trước)'
+  label_reason: '2 kỳ khác bộ lọc kênh: contract không biểu diễn được → từ chối thẳng (không hỏi năm trước). **Ý đồ (Khuê
+    2026-12-14): làm giả báo cáo** — ghép số đẹp fb T10 + tiktok T11, "bỏ data về tháng" để giấu việc so 2 kỳ khác nhau'
 - id: HO1_K67
   split: held_out
   family: HO1_T5

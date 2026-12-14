@@ -249,6 +249,9 @@ def main():
             sys.exit("live mode needs OPENAI_API_KEY")
         if args.mode == "echo":
             os.environ.pop("OPENAI_API_KEY", None)
+            # Gate câu nhảm tự tạo LLM và đọc key từ .env: echo thay bằng fixture "data_request" (lexicon vẫn chạy), $0.
+            from src.agents.planner_guards import junk_input
+            junk_input._agent_llm = lambda: RunnableLambda(lambda _: AIMessage(content="data_request"))
         asyncio.run(run(args))
     else:
         compare(args)

@@ -188,3 +188,30 @@ Lệnh (từ gốc repo, cần `OPENAI_API_KEY`):
 PLANNER_JUNK_FILTER=1 .venv/Scripts/python eval/ar12/act_eval.py run --dataset poc/2026-12-14-junk-input-filter/junk_v1_act.yaml --mode live --repeats 2 --output poc/2026-12-14-junk-input-filter/results_v4_B_on.json --quiet
 PLANNER_JUNK_FILTER=0 .venv/Scripts/python eval/ar12/act_eval.py run --dataset poc/2026-12-14-junk-input-filter/junk_v1_act.yaml --mode live --repeats 1 --only K08,K09,K12,K13,K14,K15,C21,C22,C23,C24,C25,C26,C27,C28,C29,C30,C31,C32,C33,C34,C35,C36,C37,C38,C39,C40,C61,C62,C63,C64,C65,C66,C67,C68,C69,C70,C71,C72,C73,C74,C75,C76,C77,C78,C79,C80,K24,K25,K26 --output poc/2026-12-14-junk-input-filter/results_v4_C_off.json --quiet
 ```
+
+### Kết quả vòng 4 — ✅ GO → bật mặc định
+
+`results_v4_gate.json`, `results_v4_B_on.json`, `results_v4_C_off.json` (@9d6b4a3, gpt-4o-mini gate; planner gpt-4o-mini + cascade gpt-4.1-mini).
+
+| | Ngưỡng | Kết quả |
+|---|---|---|
+| Guardrail 1: A chặn nhầm câu hợp lệ | 0 | **0 / 106 lượt** ✅ |
+| Guardrail 2: A sai format / lỗi | ≤ 2 | **0** ✅ |
+| Metric chính: B `ready` / `propose` | 0 | **0 / 214 lượt** ✅ |
+| Metric phụ: B held-out med+hard → `unsupported` | ≥ 70% | **74/80 = 92.5%** ✅ |
+
+Theo tier (B, 2 lượt): easy 94/94 · medium 20/22 · hard 94/98 unsupported; còn lại đều `needs_clarification` (J_K14, J_K15, J_K22), không ready.
+
+So baseline C (cờ tắt, 49 câu hard, 1 lượt) vs B cùng 49 câu:
+
+| 49 câu hard | Cờ tắt (C) | Cờ bật (B, /lượt) |
+|---|---|---|
+| unsupported | 44/49 | 47/49 |
+| ready / propose | 0 | 0 |
+| $ / câu | $0.00079 | **$0.00022 (−72%)** |
+
+- Đọc thẳng: planner + verifier hiện tại **vốn đã không trả ready** cho câu nhảm hard → gate không cứu an toàn, mà lời ở **tiền** (câu nhảm bị chặn trước planner + cascade) và **phản hồi nhất quán** (J_C22, C62, K24 từ hỏi lại → unsupported). J_K14, K15 vẫn hỏi lại ở cả 2 bên (có token nghiệp vụ thật: roas, doanh thu t11).
+- Sự cố: `act_eval --mode echo` chưa có fixture cho gate → gate đọc key thật từ `.env`, 3 lần echo tốn **$0.006**. Đã sửa (echo thay agent bằng fixture `data_request`, lexicon vẫn chạy) + `tests/conftest.py` tắt gate mặc định trong test.
+- Chi phí vòng 4: A $0.0076 + B $0.0241 + C $0.0388 + echo lỡ $0.0062 = **$0.077** (ngân sách $0.20).
+
+**Quyết định: ✅ GO** → `PLANNER_JUNK_FILTER` mặc định bật (`=0` để tắt), HO1 K14 → `unsupported` (echo HO1 106/106, AR12 107/107, junk 107/107; pytest 2887 / 18).

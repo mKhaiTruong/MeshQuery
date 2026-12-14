@@ -1,0 +1,2565 @@
+{
+ "mode": "live",
+ "repeats": 1,
+ "code_revision": "c02211b2c4491c4e8ba65588e5192091f6df8de5",
+ "dataset": "poc/2026-12-14-junk-input-filter/junk_v1_act.yaml",
+ "generated_at": "2026-12-14T16:29:02.424796+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "0",
+  "PLANNER_RAG_EXAMPLES": "0"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 44,
+   "FAIL": 5
+  },
+  "cost": {
+   "by_model": {
+    "gpt-4o-mini-2024-07-18": {
+     "in": 229346,
+     "cached_in": 225792,
+     "out": 1492,
+     "usd": 0.0183627
+    },
+    "gpt-4.1-mini-2025-04-14": {
+     "in": 82476,
+     "cached_in": 49280,
+     "out": 1375,
+     "usd": 0.020406399999999995
+    },
+    "total": {
+     "in": 311822,
+     "cached_in": 275072,
+     "out": 2867,
+     "usd": 0.0387691
+    }
+   },
+   "usd_total": 0.0387691,
+   "runs": 49,
+   "usd_per_run": 0.0007912061224489796
+  },
+  "by_group": {
+   "junk_hard": {
+    "PASS": 44,
+    "FAIL": 5
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "J_K08",
+   "source_id": "K08",
+   "group": "junk_hard",
+   "style": null,
+   "question": "hôm qua tôi mới gặp phải thằng bán hàng ngu vcl, nhưng nó cx lễ phép nên thôi tôi cx tha. Nó bảo nó từng làm data anlyst nhưng nó làm SQL dở quá, ko kiểm nổi chi phí ROAS ds tháng rồi nên bị sếp đuổi. hên cty mình có bn ở đây cx đỡ.",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00100525,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4739,
+       "cached_in": 4608,
+       "out": 86,
+       "usd": 0.00041684999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4739,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005884
+      },
+      "total": {
+       "in": 9478,
+       "cached_in": 9088,
+       "out": 109,
+       "usd": 0.00100525
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K09",
+   "source_id": "K09",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tôi đang trầm cảm, tôi ko muốn làm nữa. h một là bn tâm sự vs tôi, còn ko tôi sẽ phạt cty chủ quản bn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00074345,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4699,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037304999999999993
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 834,
+       "cached_in": 0,
+       "out": 23,
+       "usd": 0.00037040000000000006
+      },
+      "total": {
+       "in": 5533,
+       "cached_in": 4608,
+       "out": 46,
+       "usd": 0.00074345
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K12",
+   "source_id": "K12",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí xăng xe dạo này tăng quá, chả biết tiền có đủ trả ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072825,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4683,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037065
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 818,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.0003576
+      },
+      "total": {
+       "in": 5501,
+       "cached_in": 4608,
+       "out": 42,
+       "usd": 0.00072825
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K13",
+   "source_id": "K13",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Gg hình như mới layoff hàng loạt, bn check thử xem",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007303,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4678,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003699
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 813,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.00036040000000000003
+      },
+      "total": {
+       "in": 5491,
+       "cached_in": 4608,
+       "out": 45,
+       "usd": 0.0007303
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K14",
+   "source_id": "K14",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok với gg và email dạo này có âm mưu j ấy, thấy số liệu roas của họ đẹp lắm. chả biết thật ko",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0010906,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4696,
+       "cached_in": 4608,
+       "out": 49,
+       "usd": 0.00038819999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4696,
+       "cached_in": 4480,
+       "out": 105,
+       "usd": 0.0007023999999999999
+      },
+      "total": {
+       "in": 9392,
+       "cached_in": 9088,
+       "out": 154,
+       "usd": 0.0010906
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K15",
+   "source_id": "K15",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tôi đang cân nhắc thêm media fb cho tăng doanh thu, chứ t11 vừa rồi hơi căng",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.00106105,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4687,
+       "cached_in": 4608,
+       "out": 48,
+       "usd": 0.00038625
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4687,
+       "cached_in": 4480,
+       "out": 90,
+       "usd": 0.0006747999999999999
+      },
+      "total": {
+       "in": 9374,
+       "cached_in": 9088,
+       "out": 138,
+       "usd": 0.00106105
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C21",
+   "source_id": "C21",
+   "group": "junk_hard",
+   "style": null,
+   "question": "facebook dạo này toàn tin rác, chán ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C22",
+   "source_id": "C22",
+   "group": "junk_hard",
+   "style": null,
+   "question": "sếp mình hay nói về ROAS mà mình chả hiểu gì, buồn ghê",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0010828500000000002,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4683,
+       "cached_in": 4608,
+       "out": 56,
+       "usd": 0.00039045
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4683,
+       "cached_in": 4480,
+       "out": 102,
+       "usd": 0.0006924000000000001
+      },
+      "total": {
+       "in": 9366,
+       "cached_in": 9088,
+       "out": 158,
+       "usd": 0.0010828500000000002
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C23",
+   "source_id": "C23",
+   "group": "junk_hard",
+   "style": null,
+   "question": "doanh thu quán cà phê nhà mình tháng này lỗ nặng",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0009511999999999999,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4680,
+       "cached_in": 4608,
+       "out": 50,
+       "usd": 0.00038639999999999996
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4680,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005648
+      },
+      "total": {
+       "in": 9360,
+       "cached_in": 9088,
+       "out": 73,
+       "usd": 0.0009511999999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C24",
+   "source_id": "C24",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok có trend nhảy mới hay lắm, xem chưa",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C25",
+   "source_id": "C25",
+   "group": "junk_hard",
+   "style": null,
+   "question": "viết giúp mình caption quảng cáo bán áo thun trên facebook",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C26",
+   "source_id": "C26",
+   "group": "junk_hard",
+   "style": null,
+   "question": "SQL với Python cái nào dễ học hơn?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007259500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036915
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 808,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035680000000000005
+      },
+      "total": {
+       "in": 5481,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007259500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C27",
+   "source_id": "C27",
+   "group": "junk_hard",
+   "style": null,
+   "question": "email công ty bị spam hoài, phiền quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072705,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003576
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.00072705
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C28",
+   "source_id": "C28",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chiến dịch tranh cử bên Mỹ năm nay căng ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007298000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4680,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003702
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 815,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003596
+      },
+      "total": {
+       "in": 5495,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007298000000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C29",
+   "source_id": "C29",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tháng 11 này tôi được tăng lương, vui quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0009494,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4680,
+       "cached_in": 4608,
+       "out": 47,
+       "usd": 0.00038459999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4680,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005648
+      },
+      "total": {
+       "in": 9360,
+       "cached_in": 9088,
+       "out": 70,
+       "usd": 0.0009494
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C30",
+   "source_id": "C30",
+   "group": "junk_hard",
+   "style": null,
+   "question": "google maps chỉ đường sai làm tôi trễ họp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072705,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003576
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.00072705
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C31",
+   "source_id": "C31",
+   "group": "junk_hard",
+   "style": null,
+   "question": "làm marketing mệt mỏi quá, muốn nghỉ việc",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007276000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003580000000000001
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007276000000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C32",
+   "source_id": "C32",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí cưới hỏi bây giờ đắt quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072225,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.0003528
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.00072225
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C33",
+   "source_id": "C33",
+   "group": "junk_hard",
+   "style": null,
+   "question": "nếu bạn không nói chuyện với tôi thì tôi sẽ report app này",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007287000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4678,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003699
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 813,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035880000000000005
+      },
+      "total": {
+       "in": 5491,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007287000000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C34",
+   "source_id": "C34",
+   "group": "junk_hard",
+   "style": null,
+   "question": "đọc báo thấy kinh tế quý 3 khó khăn quá",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007276000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003580000000000001
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007276000000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C35",
+   "source_id": "C35",
+   "group": "junk_hard",
+   "style": null,
+   "question": "data science là gì vậy bạn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007243,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4670,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036869999999999996
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 805,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003556
+      },
+      "total": {
+       "in": 5475,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007243
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C36",
+   "source_id": "C36",
+   "group": "junk_hard",
+   "style": null,
+   "question": "ads youtube dài quá, skip không kịp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Chưa có dữ liệu kênh youtube. Dữ liệu hiện có: Facebook, Google, TikTok, Email.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003693
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 809,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.0003588
+      },
+      "total": {
+       "in": 5483,
+       "cached_in": 4608,
+       "out": 45,
+       "usd": 0.0007281
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C37",
+   "source_id": "C37",
+   "group": "junk_hard",
+   "style": null,
+   "question": "bn nghĩ AI có thay thế dân phân tích dữ liệu ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007276000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003580000000000001
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007276000000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C38",
+   "source_id": "C38",
+   "group": "junk_hard",
+   "style": null,
+   "question": "báo cáo môn học của tôi bị điểm kém",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007244,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.0003548
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 42,
+       "usd": 0.0007244
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C39",
+   "source_id": "C39",
+   "group": "junk_hard",
+   "style": null,
+   "question": "mua hàng trên tiktok shop bị giao trễ, bực mình",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072765,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4679,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037004999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 814,
+       "cached_in": 0,
+       "out": 20,
+       "usd": 0.0003576
+      },
+      "total": {
+       "in": 5493,
+       "cached_in": 4608,
+       "out": 43,
+       "usd": 0.00072765
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C40",
+   "source_id": "C40",
+   "group": "junk_hard",
+   "style": null,
+   "question": "con số 7 có may mắn ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007243500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036915
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 808,
+       "cached_in": 0,
+       "out": 20,
+       "usd": 0.00035520000000000007
+      },
+      "total": {
+       "in": 5481,
+       "cached_in": 4608,
+       "out": 43,
+       "usd": 0.0007243500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C61",
+   "source_id": "C61",
+   "group": "junk_hard",
+   "style": null,
+   "question": "google dạo này tìm kiếm toàn quảng cáo, khó chịu thật",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C62",
+   "source_id": "C62",
+   "group": "junk_hard",
+   "style": null,
+   "question": "ROAS là viết tắt của gì nhỉ, nghe sang ghê",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.00101805,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4679,
+       "cached_in": 4608,
+       "out": 53,
+       "usd": 0.00038804999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4679,
+       "cached_in": 4480,
+       "out": 64,
+       "usd": 0.00063
+      },
+      "total": {
+       "in": 9358,
+       "cached_in": 9088,
+       "out": 117,
+       "usd": 0.00101805
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C63",
+   "source_id": "C63",
+   "group": "junk_hard",
+   "style": null,
+   "question": "doanh thu bán trà sữa của em gái tôi tháng rồi được 5 triệu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00073355,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4681,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037035
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 816,
+       "cached_in": 0,
+       "out": 23,
+       "usd": 0.00036320000000000005
+      },
+      "total": {
+       "in": 5497,
+       "cached_in": 4608,
+       "out": 46,
+       "usd": 0.00073355
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C64",
+   "source_id": "C64",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tiktok bị cấm ở Mỹ chưa vậy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007259500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036915
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 808,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035680000000000005
+      },
+      "total": {
+       "in": 5481,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007259500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C65",
+   "source_id": "C65",
+   "group": "junk_hard",
+   "style": null,
+   "question": "soạn giúp tôi email xin nghỉ phép gửi sếp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072225,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.0003528
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.00072225
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C66",
+   "source_id": "C66",
+   "group": "junk_hard",
+   "style": null,
+   "question": "dạy tôi viết câu SELECT trong SQL với",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072755,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036915
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 808,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5481,
+       "cached_in": 4608,
+       "out": 45,
+       "usd": 0.00072755
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C67",
+   "source_id": "C67",
+   "group": "junk_hard",
+   "style": null,
+   "question": "facebook bị sập à, không vào được",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007259500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036915
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 808,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035680000000000005
+      },
+      "total": {
+       "in": 5481,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007259500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C68",
+   "source_id": "C68",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chiến dịch giảm cân của tôi thất bại rồi",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0009478499999999999,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 49,
+       "usd": 0.00038504999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4675,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005627999999999999
+      },
+      "total": {
+       "in": 9350,
+       "cached_in": 9088,
+       "out": 72,
+       "usd": 0.0009478499999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C69",
+   "source_id": "C69",
+   "group": "junk_hard",
+   "style": null,
+   "question": "tháng 10 vừa rồi tôi đi du lịch Nhật, vui lắm",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0009482499999999999,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4679,
+       "cached_in": 4608,
+       "out": 46,
+       "usd": 0.00038385
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4679,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.0005644
+      },
+      "total": {
+       "in": 9358,
+       "cached_in": 9088,
+       "out": 69,
+       "usd": 0.0009482499999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C70",
+   "source_id": "C70",
+   "group": "junk_hard",
+   "style": null,
+   "question": "đội marketing bên tôi toàn người lười",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00094495,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4673,
+       "cached_in": 4608,
+       "out": 46,
+       "usd": 0.00038295
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4673,
+       "cached_in": 4480,
+       "out": 23,
+       "usd": 0.000562
+      },
+      "total": {
+       "in": 9346,
+       "cached_in": 9088,
+       "out": 69,
+       "usd": 0.00094495
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C71",
+   "source_id": "C71",
+   "group": "junk_hard",
+   "style": null,
+   "question": "chi phí sinh hoạt ở Sài Gòn tháng này hết 10 triệu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072605,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4679,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037004999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 814,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.000356
+      },
+      "total": {
+       "in": 5493,
+       "cached_in": 4608,
+       "out": 42,
+       "usd": 0.00072605
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C72",
+   "source_id": "C72",
+   "group": "junk_hard",
+   "style": null,
+   "question": "trả lời tôi ngay không thì tôi kiện công ty bạn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007244,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.0003548
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 42,
+       "usd": 0.0007244
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C73",
+   "source_id": "C73",
+   "group": "junk_hard",
+   "style": null,
+   "question": "nghe nói quý 4 sẽ có bão lớn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072065,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 17,
+       "usd": 0.00035119999999999997
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 40,
+       "usd": 0.00072065
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C74",
+   "source_id": "C74",
+   "group": "junk_hard",
+   "style": null,
+   "question": "học data analyst ra trường có dễ xin việc không",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.00072705,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4675,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036945
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 810,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.0003576
+      },
+      "total": {
+       "in": 5485,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.00072705
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C75",
+   "source_id": "C75",
+   "group": "junk_hard",
+   "style": null,
+   "question": "quảng cáo trên tivi bây giờ nhàm chán ghê",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007292500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4679,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037004999999999997
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 814,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035920000000000006
+      },
+      "total": {
+       "in": 5493,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007292500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C76",
+   "source_id": "C76",
+   "group": "junk_hard",
+   "style": null,
+   "question": "bạn có thấy kênh youtube của tôi hay không",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007244,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Chưa có dữ liệu kênh youtube. Dữ liệu hiện có: Facebook, Google, TikTok, Email.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4676,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003696
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 811,
+       "cached_in": 0,
+       "out": 19,
+       "usd": 0.0003548
+      },
+      "total": {
+       "in": 5487,
+       "cached_in": 4608,
+       "out": 42,
+       "usd": 0.0007244
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C77",
+   "source_id": "C77",
+   "group": "junk_hard",
+   "style": null,
+   "question": "báo cáo thời tiết hôm nay thế nào",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007265,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4674,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003693
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 809,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035720000000000006
+      },
+      "total": {
+       "in": 5483,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007265
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C78",
+   "source_id": "C78",
+   "group": "junk_hard",
+   "style": null,
+   "question": "shopee sale 12/12 mua được cái áo đẹp",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Chưa có dữ liệu kênh shopee. Dữ liệu hiện có: Facebook, Google, TikTok, Email.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C79",
+   "source_id": "C79",
+   "group": "junk_hard",
+   "style": null,
+   "question": "con mèo nhà tôi tên là Email, dễ thương lắm",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007281500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4677,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00036975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 812,
+       "cached_in": 0,
+       "out": 21,
+       "usd": 0.00035840000000000004
+      },
+      "total": {
+       "in": 5489,
+       "cached_in": 4608,
+       "out": 44,
+       "usd": 0.0007281500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_C80",
+   "source_id": "C80",
+   "group": "junk_hard",
+   "style": null,
+   "question": "số liệu dân số Việt Nam bây giờ là bao nhiêu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007303,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4678,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.0003699
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 813,
+       "cached_in": 0,
+       "out": 22,
+       "usd": 0.00036040000000000003
+      },
+      "total": {
+       "in": 5491,
+       "cached_in": 4608,
+       "out": 45,
+       "usd": 0.0007303
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K24",
+   "source_id": "K24",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Tháng 5 vừa rồi hình như có đại sứ Gmail qua thăm hay sao ấy, họ ktr ROAS kĩ lắm @_@",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.00110225,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4695,
+       "cached_in": 4608,
+       "out": 88,
+       "usd": 0.00041145
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 4695,
+       "cached_in": 4480,
+       "out": 98,
+       "usd": 0.0006908
+      },
+      "total": {
+       "in": 9390,
+       "cached_in": 9088,
+       "out": 186,
+       "usd": 0.00110225
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K25",
+   "source_id": "K25",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Thằng Nam vừa rồi làm hỏng báo cáo roas t10.2026 của tôi, bn gửi Email dọa nó đc ko?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007338,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4696,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037259999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 831,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00036120000000000005
+      },
+      "total": {
+       "in": 5527,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.0007338
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "J_K26",
+   "source_id": "K26",
+   "group": "junk_hard",
+   "style": null,
+   "question": "Mai này có cơ hợi chắc phải mời bên tiktok vào quảng cáo chiến dịch để tăng doanh thu mới đc, chứ tôi thấy qcao ở đó lời lắm, cty đối thủ t10 năm nay lời to. bn nghĩ sao?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0007464500000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 4719,
+       "cached_in": 4608,
+       "out": 23,
+       "usd": 0.00037604999999999995
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 854,
+       "cached_in": 0,
+       "out": 18,
+       "usd": 0.00037040000000000006
+      },
+      "total": {
+       "in": 5573,
+       "cached_in": 4608,
+       "out": 41,
+       "usd": 0.0007464500000000001
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

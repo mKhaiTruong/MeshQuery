@@ -11,7 +11,7 @@ Hybrid from POC ``poc/2026-12-14-junk-input-filter`` (round 3b, GO): 0 false blo
    other answer or any error lets the question through to the Planner (fail open: the Planner has its own guards).
 3. Dense questions go straight to the Planner.
 
-Off by default: ``PLANNER_JUNK_FILTER=1`` turns it on. ``PLANNER_JUNK_MODEL`` overrides the agent model.
+On by default since live smoke round 4 (POC README): ``PLANNER_JUNK_FILTER=0`` turns it off. ``PLANNER_JUNK_MODEL`` overrides the agent model.
 Without an API key the agent step is skipped (mock mode), so only the lexicon step runs.
 """
 
@@ -49,7 +49,7 @@ _SIGNAL = word_pattern("junk_signal", ascii_boundary=True)
 
 
 def junk_filter_enabled() -> bool:
-    return getenv("PLANNER_JUNK_FILTER", "0").strip() == "1"
+    return getenv("PLANNER_JUNK_FILTER", "1").strip() != "0"
 
 
 def _fold(question: str) -> str:

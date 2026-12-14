@@ -110,6 +110,13 @@ async def test_mock_mode_without_api_key_skips_the_agent(monkeypatch):
 
 
 # --- tích hợp trong analyze_ticket (cờ PLANNER_JUNK_FILTER) ------------------------------------------------------
+def test_gate_is_on_by_default_and_zero_turns_it_off(monkeypatch):
+    monkeypatch.delenv("PLANNER_JUNK_FILTER", raising=False)
+    assert junk_input.junk_filter_enabled()
+    monkeypatch.setenv("PLANNER_JUNK_FILTER", "0")
+    assert not junk_input.junk_filter_enabled()
+
+
 async def test_flag_on_junk_never_reaches_the_planner(monkeypatch):
     monkeypatch.setenv("PLANNER_JUNK_FILTER", "1")
     planner_llm = Mock(ainvoke=AsyncMock())
@@ -128,7 +135,7 @@ async def test_flag_on_agent_junk_never_reaches_the_planner(monkeypatch):
 
 
 async def test_flag_off_junk_goes_to_the_planner(monkeypatch):
-    monkeypatch.delenv("PLANNER_JUNK_FILTER", raising=False)
+    monkeypatch.setenv("PLANNER_JUNK_FILTER", "0")
     answer = '{"status":"unsupported"}'
     planner_llm = Mock(ainvoke=AsyncMock(return_value=AIMessage(content=answer)))
     await analyze_ticket(PlannerTicket(question="alo alo, có ai ở đó không"), llm=planner_llm)
