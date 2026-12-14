@@ -100,6 +100,7 @@ from src.agents.planner_channels import unavailable_channels as unavailable_chan
 from src.agents.planner_code_decides import (
     SLOT_INSTRUCTION,
     code_decides_enabled,
+    missing_year_proposal,
     overrule_clarification,
     without_slots,
 )
@@ -547,6 +548,8 @@ async def analyze_ticket(
             result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
         if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
             return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
+        if code_decides and (proposed := missing_year_proposal(raw, result, ticket, knowledge_scope)):
+            return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
         return result
 
     async def classify() -> PlannerRun:
@@ -635,6 +638,8 @@ async def _classify_and_verify(
     analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
+    elif analysis.proposed is not None and analysis.proposed.intent != PlannerIntent.QUERY_METRIC:
+        pass  # verifier chỉ chấm query_metric; ứng viên khác (UC03 đoán năm) đã qua full READY validation
     elif analysis.proposed is not None:
         # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
         try:

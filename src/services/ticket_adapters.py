@@ -293,7 +293,9 @@ class LlmPlanner:
             metric=candidate.metrics[0], period=period,
             channels=params.channels, exclude_channels=params.exclude_channels,
         )
-        interpretation = render_interpretation(slots, metric_display_name(slots.metric, knowledge_scope))
+        # UC03 đoán năm (HO1 K08) có 2 metric → nhãn "ROAS báo cáo và ROAS đối soát"; slots.metric giữ metric đầu.
+        label = " và ".join(metric_display_name(metric, knowledge_scope) for metric in candidate.metrics)
+        interpretation = render_interpretation(slots, label)
         error = refused.error.model_copy(update={
             "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),
         })
