@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** đang refactor planner theo kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅ merged (cờ `PLANNER_CODE_DECIDES` mặc định bật). Bước tiếp: (2) gom regex/alias rải rác thành 1 normalizer — hỏi Khuê trước. Xem mục "2026-12-14 đêm".
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** đang refactor planner theo kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅ merged (cờ `PLANNER_CODE_DECIDES` mặc định bật). Bước 2 (normalizer) **đã đề xuất plan, Khuê chưa duyệt** (2026-12-14): normalizer chạy 1 lần trả `QuestionFacts` (câu chuẩn hoá + bản bỏ dấu + nhãn metric/kênh/kỳ/tiền kèm vị trí), guard chỉ đọc facts; làm theo lát trên nhánh `exp/normalizer`: (1) metric labels (chỗ bug "đối sát") → (2) kênh (bỏ `_FOLDED_*` trùng) → (3) kỳ/tiền. Baseline: echo AR12 107/107 + HO1 106/106, pytest 2775, 142 `re.compile` trong src/agents; test mới: mọi bộ nhận nhãn metric khớp nhau trên 322 câu eval; $0. Lát nào đổi màu → revert. Hỏi Khuê bắt đầu lát 1 hay chọn bước khác. Xem mục "2026-12-14 đêm".
 
 ---
 name: meshquery-handoff
