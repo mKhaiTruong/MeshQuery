@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅ (code phán READY). Bước 2 đợt 1 ✅ merged 2026-12-14 (gom từ vựng: `named_metrics`, `COMPARE_WORDS`/`folded_regex`, `MONEY_UNITS`; $0, echo xanh, pytest 2789). Bước tiếp chưa chọn: (1) tách guard vi phạm vs luật nghiệp vụ, hoặc live HO1 đo lại K84/K85 sau fix 502 (@0ea1b8c), hoặc HO1 fail K08 K69 K77 L10. Hỏi Khuê.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅ (gom từ vựng). 2026-12-14 khuya: live 8 câu → K84 K85 K14 K08 L10 PASS 2/2; ❌ sửa prompt verifier "trend theo tuần" (K20 rớt, revert); ✅ guard `weekly_missing_year` (K37 K39 PASS, $0). HO1 còn fail: K69 (t10 fv vs t11 titokk, phải từ chối), K77 (propose thay vì ready), K20 đôi khi. Bước tiếp gợi ý: full live HO1 để chốt baseline mới (~$0.30, hỏi Khuê), rồi tầng (1) tách guard vi phạm vs nghiệp vụ. Tiền phiên này ~$0.10.
 
 ---
 name: meshquery-handoff

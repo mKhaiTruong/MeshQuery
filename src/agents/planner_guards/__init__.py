@@ -19,6 +19,7 @@ from src.agents.planner_guards.sensitive_data import sensitive_data_issue
 from src.agents.planner_guards.split_period_channel import split_period_channel_issue
 from src.agents.planner_guards.threshold_missing_period import threshold_missing_period_issue
 from src.agents.planner_guards.vague_criterion import vague_criterion_issue
+from src.agents.planner_guards.weekly_missing_year import weekly_missing_year_issue
 from src.agents.planner_models import PlannerAnalysis
 
 
@@ -46,7 +47,9 @@ PRE_LLM_GUARDS: tuple[Guard, ...] = (
     Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q)),  # "trên 5m" → hỏi "5m là 5 triệu?"
     # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
     Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), True),
-    Guard("vague_criterion", vague_criterion_issue, True),  # "đáng chú ý" không kèm chỉ số → hỏi chỉ số
+    Guard("vague_criterion", vague_criterion_issue, True),
+    # "chi phí FB từng tuần trong t11" thiếu năm → hỏi năm (mini + verifier hay từ chối, HO1 K37 K39).
+    Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), True),  # "đáng chú ý" không kèm chỉ số → hỏi chỉ số
 )
 
 

@@ -1,0 +1,865 @@
+{
+ "mode": "live",
+ "repeats": 2,
+ "code_revision": "b70b3de2ab8d86aba3e401199e01a8f9d1f72dd0",
+ "dataset": "eval/ho1/ho1_v1.yaml",
+ "generated_at": "2026-12-14T13:13:17.743032+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "1"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 5,
+   "FAIL": 3
+  },
+  "cost": {
+   "by_model": {
+    "gpt-4o-mini-2024-07-18": {
+     "in": 101382,
+     "cached_in": 81408,
+     "out": 1345,
+     "usd": 0.0099087
+    },
+    "gpt-4.1-mini-2025-04-14": {
+     "in": 93062,
+     "cached_in": 71168,
+     "out": 1462,
+     "usd": 0.0182136
+    },
+    "total": {
+     "in": 194444,
+     "cached_in": 152576,
+     "out": 2807,
+     "usd": 0.028122300000000003
+    }
+   },
+   "usd_total": 0.028122300000000003,
+   "runs": 16,
+   "usd_per_run": 0.0017576437500000002
+  },
+  "by_group": {
+   "clear": {
+    "FAIL": 1
+   },
+   "missing": {
+    "FAIL": 1,
+    "PASS": 2
+   },
+   "out_of_scope": {
+    "PASS": 2
+   },
+   "tricky": {
+    "PASS": 1,
+    "FAIL": 1
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "HO1_K08",
+   "source_id": "K08",
+   "group": "tricky",
+   "style": "L3",
+   "question": "so raos bc và roas ds t11 của các kênh, trừ tiktok.",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0050267,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Cung cấp kỳ chính, kèm năm."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "query_metric",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": [
+        "tiktok"
+       ],
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5461,
+       "cached_in": 0,
+       "out": 23,
+       "usd": 0.0008329499999999999
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6283,
+       "cached_in": 0,
+       "out": 99,
+       "usd": 0.0026716000000000005
+      },
+      "total": {
+       "in": 11744,
+       "cached_in": 0,
+       "out": 122,
+       "usd": 0.0035045500000000004
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Cung cấp kỳ chính, kèm năm."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "query_metric",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": [
+        "tiktok"
+       ],
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5461,
+       "cached_in": 5376,
+       "out": 23,
+       "usd": 0.00042975
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6283,
+       "cached_in": 5248,
+       "out": 96,
+       "usd": 0.0010924
+      },
+      "total": {
+       "in": 11744,
+       "cached_in": 10624,
+       "out": 119,
+       "usd": 0.0015221500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K14",
+   "source_id": "K14",
+   "group": "out_of_scope",
+   "style": "L1",
+   "question": "alo, xin chào",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0026156,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5150,
+       "cached_in": 4224,
+       "out": 67,
+       "usd": 0.0004959000000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5150,
+       "cached_in": 3968,
+       "out": 62,
+       "usd": 0.0009688
+      },
+      "total": {
+       "in": 10300,
+       "cached_in": 8192,
+       "out": 129,
+       "usd": 0.0014647000000000002
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5150,
+       "cached_in": 5120,
+       "out": 80,
+       "usd": 0.0004365
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5150,
+       "cached_in": 4992,
+       "out": 95,
+       "usd": 0.0007144000000000001
+      },
+      "total": {
+       "in": 10300,
+       "cached_in": 10112,
+       "out": 175,
+       "usd": 0.0011509
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K37",
+   "source_id": "K37",
+   "group": "clear",
+   "style": "L1",
+   "question": "tôi cần check chi phí Facebook trong từng tuần trong t11 để xem xu hướng.",
+   "expected": "needs_clarification",
+   "verdict": "FAIL",
+   "usd": 0.0031005,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5799,
+       "cached_in": 4224,
+       "out": 84,
+       "usd": 0.00060345
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5799,
+       "cached_in": 3968,
+       "out": 78,
+       "usd": 0.001254
+      },
+      "total": {
+       "in": 11598,
+       "cached_in": 8192,
+       "out": 162,
+       "usd": 0.0018574499999999999
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5799,
+       "cached_in": 5760,
+       "out": 84,
+       "usd": 0.00048825
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5799,
+       "cached_in": 5632,
+       "out": 78,
+       "usd": 0.0007547999999999999
+      },
+      "total": {
+       "in": 11598,
+       "cached_in": 11392,
+       "out": 162,
+       "usd": 0.0012430499999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K69",
+   "source_id": "K69",
+   "group": "tricky",
+   "style": "L3",
+   "question": "t10 fv vs t11 titokk",
+   "expected": "unsupported",
+   "verdict": "FAIL",
+   "usd": 0.0027727000000000003,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5169,
+       "cached_in": 4224,
+       "out": 79,
+       "usd": 0.00050595
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5169,
+       "cached_in": 3968,
+       "out": 115,
+       "usd": 0.0010612
+      },
+      "total": {
+       "in": 10338,
+       "cached_in": 8192,
+       "out": 194,
+       "usd": 0.00156715
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5169,
+       "cached_in": 5120,
+       "out": 79,
+       "usd": 0.00043875
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5169,
+       "cached_in": 4992,
+       "out": 123,
+       "usd": 0.0007668
+      },
+      "total": {
+       "in": 10338,
+       "cached_in": 10112,
+       "out": 202,
+       "usd": 0.0012055500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K77",
+   "source_id": "K77",
+   "group": "missing",
+   "style": "L3",
+   "question": "FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0.0039231000000000005,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "propose",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Chỉ lấy Facebook",
+      "Chỉ lấy Facebook và Email",
+      "Không tính Facebook và Email",
+      "Tất cả kênh"
+     ],
+     "message": "Ý bạn là: chi phí quảng cáo tháng 10/2026, chỉ kênh Facebook, không tính Email?",
+     "proposal": true,
+     "plan_match": false,
+     "proposal_match": false,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5757,
+       "cached_in": 4224,
+       "out": 86,
+       "usd": 0.00059835
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6728,
+       "cached_in": 3968,
+       "out": 103,
+       "usd": 0.0016656
+      },
+      "total": {
+       "in": 12485,
+       "cached_in": 8192,
+       "out": 189,
+       "usd": 0.00226395
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "propose",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Chỉ lấy Facebook",
+      "Chỉ lấy Facebook và Email",
+      "Không tính Facebook và Email",
+      "Tất cả kênh"
+     ],
+     "message": "Ý bạn là: chi phí quảng cáo tháng 10/2026, chỉ kênh Facebook, không tính Email?",
+     "proposal": true,
+     "plan_match": false,
+     "proposal_match": false,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5757,
+       "cached_in": 5632,
+       "out": 86,
+       "usd": 0.00049275
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 6728,
+       "cached_in": 5632,
+       "out": 103,
+       "usd": 0.0011664000000000002
+      },
+      "total": {
+       "in": 12485,
+       "cached_in": 11264,
+       "out": 189,
+       "usd": 0.0016591500000000003
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K84",
+   "source_id": "K84",
+   "group": "missing",
+   "style": "L2",
+   "question": "need roas tik-tok t11.2026.",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0046449,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 11883,
+       "cached_in": 5888,
+       "out": 156,
+       "usd": 0.0014344499999999999
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5930,
+       "cached_in": 3968,
+       "out": 126,
+       "usd": 0.0013832000000000002
+      },
+      "total": {
+       "in": 17813,
+       "cached_in": 9856,
+       "out": 282,
+       "usd": 0.00281765
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 11883,
+       "cached_in": 11776,
+       "out": 164,
+       "usd": 0.0009976499999999999
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5930,
+       "cached_in": 5760,
+       "out": 116,
+       "usd": 0.0008296
+      },
+      "total": {
+       "in": 17813,
+       "cached_in": 17536,
+       "out": 280,
+       "usd": 0.0018272499999999999
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_K85",
+   "source_id": "K85",
+   "group": "missing",
+   "style": "L2",
+   "question": "roas tik tok =? (11/2026)",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0033121,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5927,
+       "cached_in": 4224,
+       "out": 95,
+       "usd": 0.00062925
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5927,
+       "cached_in": 3968,
+       "out": 111,
+       "usd": 0.001358
+      },
+      "total": {
+       "in": 11854,
+       "cached_in": 8192,
+       "out": 206,
+       "usd": 0.0019872500000000003
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5927,
+       "cached_in": 5888,
+       "out": 95,
+       "usd": 0.00050445
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5927,
+       "cached_in": 5760,
+       "out": 111,
+       "usd": 0.0008204
+      },
+      "total": {
+       "in": 11854,
+       "cached_in": 11648,
+       "out": 206,
+       "usd": 0.00132485
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HO1_L10",
+   "source_id": "L10",
+   "group": "out_of_scope",
+   "style": "L2",
+   "question": "T10/26 cho minh xem CPM va CTR cua gg voi fb nhe.",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0.0027267000000000003,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5545,
+       "cached_in": 4224,
+       "out": 72,
+       "usd": 0.0005581500000000001
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5545,
+       "cached_in": 3968,
+       "out": 23,
+       "usd": 0.0010644
+      },
+      "total": {
+       "in": 11090,
+       "cached_in": 8192,
+       "out": 95,
+       "usd": 0.0016225500000000002
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "cost": {
+      "gpt-4o-mini-2024-07-18": {
+       "in": 5545,
+       "cached_in": 5504,
+       "out": 72,
+       "usd": 0.00046215
+      },
+      "gpt-4.1-mini-2025-04-14": {
+       "in": 5545,
+       "cached_in": 5376,
+       "out": 23,
+       "usd": 0.000642
+      },
+      "total": {
+       "in": 11090,
+       "cached_in": 10880,
+       "out": 95,
+       "usd": 0.00110415
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
