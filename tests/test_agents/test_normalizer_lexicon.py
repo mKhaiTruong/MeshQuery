@@ -1,4 +1,4 @@
-"""One metric-label reader (normalizer step 2, slice 1): guards must not build their own label regex."""
+"""Normalizer step 2: one vocabulary per concept (metric labels, comparison words), shared by every guard."""
 
 import re
 from pathlib import Path
@@ -8,6 +8,8 @@ import pytest
 from src.agents.planner_channels import sales_channel_filter_issue
 from src.agents.planner_guards.roas_gap_threshold import _named_roas_metrics
 from src.agents.planner_metrics import named_metrics
+from src.agents.planner_patterns import _strip_accents
+from src.agents.planner_periods import _cumulative_wording
 
 AGENTS = Path(__file__).resolve().parents[2] / "src" / "agents"
 
@@ -45,3 +47,29 @@ def test_no_module_builds_its_own_metric_label_regex() -> None:
         and re.search(r"_QUERY_METRIC_COMPATIBILITY_LABELS", path.read_text(encoding="utf-8"))
     ]
     assert offenders == []
+
+
+# Slice 2: comparison words written once (COMPARE_WORDS), folded copies derived by folded_regex.
+@pytest.mark.parametrize(
+    ("question", "cumulative"),
+    [
+        ("tổng chi phí tháng 10/2026 vs tháng 11/2026", False),
+        ("tổng chi phí tháng 10/2026 versus tháng 11/2026", False),
+        ("tổng chi phí tháng 10/2026 so với tháng 11/2026", False),
+        ("tổng chi phí tháng 10/2026 và tháng 11/2026", True),
+    ],
+)
+def test_vs_is_a_comparison_not_a_cumulative_sum(question: str, cumulative: bool) -> None:
+    assert _cumulative_wording(question) is cumulative
+
+
+def test_folded_channel_regexes_are_derived_from_accented_ones() -> None:
+    from src.agents import planner_channels as channels
+
+    for accented, folded in (
+        (channels._CHANNEL_COMPARISON, channels._FOLDED_COMPARISON),
+        (channels._OR_WORDS, channels._FOLDED_OR),
+        (channels._NEGATION_AFTER, channels._FOLDED_NEGATION_AFTER),
+    ):
+        assert folded.pattern == _strip_accents(accented.pattern)
+    assert channels._FOLDED_COMPARISON.search("so sanh gg voi fb")

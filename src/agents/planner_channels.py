@@ -14,9 +14,11 @@ from src.agents.planner_patterns import (
     _CHANNEL_MENTION,
     _CHANNEL_SCOPE,
     _EXCLUSION_PREFIX,
+    COMPARE_WORDS,
     _keep_tail_regex,
     _strip_accents,
     channel_names_pattern,
+    folded_regex,
 )
 from src.agents.query_registry import (
     CHANNEL_ALIASES,
@@ -204,10 +206,7 @@ def read_channel_scope(question: str, extra_names: frozenset[str] = frozenset())
 _EXCLUSION_WORDS = re.compile(rf"(?<!\w)(?:{_EXCLUSION_PREFIX})(?!\w)", re.IGNORECASE)
 _OR_WORDS = re.compile(r"(?<!\w)(?:hoặc|or)(?!\w)", re.IGNORECASE)
 # "So sánh Google và Facebook", "chi phí từng kênh": hỏi số tách theo kênh, không phải lọc gộp các kênh.
-_CHANNEL_COMPARISON = re.compile(
-    r"(?<!\w)(?:so\s+sánh|so\s+với|đối\s+chiếu|chênh\s+lệch|vs|versus|(?:từng|mỗi|theo)\s+kênh)(?!\w)",
-    re.IGNORECASE,
-)
+_CHANNEL_COMPARISON = re.compile(rf"(?<!\w)(?:{COMPARE_WORDS}|(?:từng|mỗi|theo)\s+kênh)(?!\w)", re.IGNORECASE)
 # Cách nói loại trừ ngoài _EXCLUSION_PREFIX ("ngoài Google", "không gồm Google", "Google thì thôi"):
 # có từ phủ định trong 3 từ đứng trước, hoặc đuôi phủ định ngay sau (theo _negated của exp/channel-validate).
 # "đừng / chớ / miễn lấy email": cấm đoán cũng là phủ định → LLM điền channels=["email"] không được tin là "lấy".
@@ -303,20 +302,17 @@ _NEGATION_FILLER_WORDS = frozenset({
     "tinh", "ke", "gom", "phan", "cua", "kenh", "nguon", "ben", "cac", "ca",
 })
 _ASCII_FALSE_NEGATION = re.compile(r"(?<!\w)(?:toan\s+bo|bo\s+phan|luu\s+tru)(?!\w)", re.IGNORECASE)
-_FOLDED_NEGATION_AFTER = re.compile(r"\s*,?\s*(?:thi\s+thoi|khoi)(?!\w)", re.IGNORECASE)
+_FOLDED_NEGATION_AFTER = folded_regex(_NEGATION_AFTER)
 # Kênh nối "và / với / ," ngay sau một kênh đã bị phủ định cũng bị phủ định: "bỏ email với tiktok".
 _FOLDED_CHANNEL_JOIN = re.compile(r"\s*(?:,\s*(?:(?:va|voi|and)\s+)?|\s(?:va|voi|and)\s+)", re.IGNORECASE)
 # "Google, Facebook thì giữ": kênh có "thì" theo sau mở vế mới, không còn nằm trong danh sách loại.
 _FOLDED_TOPIC = re.compile(r"\s*,?\s*thi(?!\s+thoi)(?!\w)", re.IGNORECASE)
-_FOLDED_OR = re.compile(r"(?<!\w)(?:hoac|or)(?!\w)", re.IGNORECASE)
+_FOLDED_OR = folded_regex(_OR_WORDS)
 # "loại trừ Facebook, kênh MySpace": "kênh" + tên ngoài catalog là một kênh chưa biết → không tin tập loại.
 _FOLDED_CHANNEL_LABEL = re.compile(r"(?<!\w)kenh\s+(?=\w)", re.IGNORECASE)
 # Trừ "kênh còn lại / khác / kia": nói về phần không bị loại ("Ngoài TikTok thì … các kênh còn lại"), không phải kênh lạ.
 _FOLDED_OTHER_CHANNELS = re.compile(r"(?:con\s+lai|khac|kia)(?!\w)", re.IGNORECASE)
-_FOLDED_COMPARISON = re.compile(
-    r"(?<!\w)(?:so\s+sanh|so\s+voi|doi\s+chieu|chenh\s+lech|vs|versus|(?:tung|moi|theo)\s+kenh)(?!\w)",
-    re.IGNORECASE,
-)
+_FOLDED_COMPARISON = folded_regex(_CHANNEL_COMPARISON)
 _FOLDED_UNCERTAIN = re.compile(r"(?<!\w)(?:(?:khong|ko)\s+(?:phai\s+)?chi|(?:khong|ko)\s+(?:can\s+)?loai|not\s+only)(?!\w)", re.IGNORECASE)
 
 
