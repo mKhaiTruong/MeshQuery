@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅, guard `weekly_missing_year` ✅. **Baseline mới HO1 @f345cf8: 103/106** (FAIL K20 K69 K77, 0 FLAKY), $0.00135/câu-lượt; AR12 vẫn 107/107 @5bc5be7 (chưa chạy full lại). Bước tiếp: tầng (1) tách guard vi phạm vs luật nghiệp vụ ($0), hoặc K69 (từ chối "t10 fv vs t11 titokk") / K77 / K20. HO1 gần bão hoà → sắp thành dev set, cần held-out HO2. Tiền ngày 2026-12-14 ~$2.2.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅, guard `weekly_missing_year` ✅. **Baseline mới HO1 @f345cf8: 103/106** (FAIL K20 K69 K77, 0 FLAKY), $0.00135/câu-lượt; AR12 vẫn 107/107 @5bc5be7 (chưa chạy full lại). Tầng (1) tách guard ✅ ($0, không đổi hành vi). Bước tiếp: chuyển luật `ask` ra sau trích slot (tầng 4), hoặc K69 (từ chối "t10 fv vs t11 titokk") / K77 / K20. HO1 gần bão hoà → sắp thành dev set, cần held-out HO2. Tiền ngày 2026-12-14 ~$2.2.
 
 ---
 name: meshquery-handoff
