@@ -69,3 +69,32 @@ Chi phí thực: **$0.00014** (7,191 token embedding).
 - 🔁 **ITERATE A (tối đa 1 vòng)**: A an toàn tuyệt đối (0 chặn nhầm / 250 câu hợp lệ) và bắt 26/30 câu easy. Đúng 1 thay đổi: sửa 4 va chạm từ vựng (năm/Nam, may, tuần, số 4 chữ số đứng một mình). Ngưỡng GO v2 chốt trước: P 100% + recall easy ≥ 85% trên **held-out MỚI** (held-out này đã bị nhìn).
 - Câu **hard** (26 + 20 câu dev) → danh sách kiểm tra end-to-end: app không được trả `ready`. Đo bằng live khi tích hợp.
 - Bài học: với câu ngắn, viết tắt, embedding đo "giọng văn" chứ không đo "có yêu cầu dữ liệu không". Bộ lọc tốt phải dựa trên tín hiệu nghiệp vụ, giống kiến trúc "LLM trích, code phán".
+
+---
+
+## Vòng 2 (ITERATE, tối đa 1 vòng) — thẻ viết trước khi chạy
+
+| Mục | Nội dung |
+|---|---|
+| Thay đổi duy nhất | Sửa 4 kiểu trùng từ của lexicon A, lấy từ 4 câu lọt ở vòng 1 (giờ là tier **medium**, Khuê đổi tier 2026-12-14): `nam` chỉ là kỳ khi đi kèm số / nay / ngoái / trước / rồi / sau / tới / qua; `may` (tháng 5 tiếng Anh) chỉ khi sát số; `tuần` chỉ khi kèm số / này / trước / rồi / qua / sau / tới hoặc theo / từng / mỗi / hàng / các tuần; số `20xx` đứng một mình chỉ là kỳ khi đứng sau năm / tháng / tX / quý / dấu `/` `-` `.`. Không đọc câu v2 để sửa. |
+| Tier | Khuê chia lại 3 mức: easy (gõ bừa) / medium (đời thường, trùng từ nghiệp vụ → code sửa được) / hard (keyword thật → để LLM). "easy" của thẻ vòng 1 = easy + medium bây giờ. |
+| Dữ liệu | Held-out MỚI `held_out_v2`: 11 câu Khuê viết sau vòng 1 (1 easy, 7 medium, 3 hard). Guardrail chạy trên toàn bộ 252 câu hợp lệ (AR12 + HO1 + 40 câu ngắn). |
+| Ngưỡng GO | 0 chặn nhầm / 252 câu hợp lệ **và** easy + medium trên held_out_v2 ≥ 7/8. Hard chỉ báo số (thiết kế để LLM lo). |
+| NO-GO | Có chặn nhầm, hoặc easy + medium ≤ 4/8 → lexicon chạm trần, dừng lặp. |
+
+### Kết quả vòng 2
+
+`python poc/2026-12-14-junk-input-filter/run_v2.py` → `results_v2.json`. (Lần chạy đầu quên bỏ `tuan` khỏi SIGNALS, tức là chưa làm đúng thay đổi đã khai; sửa lỗi cài đặt rồi chạy lại, không đổi luật.)
+
+| | Lexicon v1 | **Lexicon v2** |
+|---|---|---|
+| Chặn nhầm / 252 câu hợp lệ | 0 | **0** ✅ |
+| held_out medium (4 câu vòng 1, đã nhìn) | 0/4 | 4/4 |
+| **held_out_v2 easy + medium (Khuê, mới)** | 1/8 | **5/8** |
+| held_out_v2 hard | 0/3 | 0/3 |
+
+Câu v2 còn lọt (đều có token nghiệp vụ THẬT, không phải trùng từ): `...qua GG làm việc` (GG = kênh Google), `Tháng rồi là t5 đúng ko nhỉ` (tháng + t5), `...năm rồi.... và cả năm 2025 nữa` (kỳ thật).
+
+**Quyết định vòng 2: chưa đạt GO** (5/8 < 7/8), cũng chưa chạm NO-GO (> 4/8). Hết số vòng cho phép → dừng lặp lexicon.
+- Lexicon v2 là **trần của code**: an toàn tuyệt đối (0 chặn nhầm trên 2 bộ eval + câu ngắn) và bắt hết câu gõ bừa / đời thường không có token nghiệp vụ. Câu có token thật mà vẫn nhảm (medium còn lại + hard) phải có thứ hiểu nghĩa câu.
+- Đề xuất tiếp (POC mới, cần Khuê duyệt tiền): LLM trích thêm 1 slot `has_data_request` trong lượt gọi có sẵn (0 lượt gọi thêm), code phán `false` → `unsupported`. Đúng kiến trúc "LLM trích, code phán". Đo: bộ junk (hard + medium còn lọt) phải ra unsupported, AR12 + HO1 không rớt câu 🟢.

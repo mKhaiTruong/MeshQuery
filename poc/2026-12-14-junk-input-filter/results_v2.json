@@ -1,0 +1,50 @@
+{
+ "v1": {
+  "false_blocks": [],
+  "dev/easy": "20/20",
+  "dev/hard": "2/20",
+  "held_out/easy": "26/26",
+  "held_out/medium": "0/4",
+  "held_out/hard": "1/26",
+  "held_out_v2/easy": "1/1",
+  "held_out_v2/medium": "0/7",
+  "held_out_v2/hard": "0/3",
+  "v2_cases": {
+   "J_K16": "CHẶN",
+   "J_K17": "lọt",
+   "J_K18": "lọt",
+   "J_K19": "lọt",
+   "J_K20": "lọt",
+   "J_K21": "lọt",
+   "J_K22": "lọt",
+   "J_K23": "lọt",
+   "J_K24": "lọt",
+   "J_K25": "lọt",
+   "J_K26": "lọt"
+  }
+ },
+ "v2": {
+  "false_blocks": [],
+  "dev/easy": "20/20",
+  "dev/hard": "3/20",
+  "held_out/easy": "26/26",
+  "held_out/medium": "4/4",
+  "held_out/hard": "1/26",
+  "held_out_v2/easy": "1/1",
+  "held_out_v2/medium": "4/7",
+  "held_out_v2/hard": "0/3",
+  "v2_cases": {
+   "J_K16": "CHẶN",
+   "J_K17": "CHẶN",
+   "J_K18": "lọt",
+   "J_K19": "CHẶN",
+   "J_K20": "CHẶN",
+   "J_K21": "CHẶN",
+   "J_K22": "lọt",
+   "J_K23": "lọt",
+   "J_K24": "lọt",
+   "J_K25": "lọt",
+   "J_K26": "lọt"
+  }
+ }
+}
