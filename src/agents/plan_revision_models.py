@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.agents.capability_parameters import AMOUNT_UNIT
+
 
 def _filler(*words: str, punct: bool = True) -> re.Pattern[str]:
     """Build a fast-path filler regex: whitespace, optional ``:`` / ``=`` and the given words.
@@ -17,7 +19,7 @@ def _filler(*words: str, punct: bool = True) -> re.Pattern[str]:
 # Phần số + đơn vị của THRESHOLD (capability_parameters), không có toán tử.
 _THRESHOLD_VALUE = re.compile(
     r"(?<![\w.,])(?P<number>\d{1,15}(?:[.,]\d{1,6})?)\s*"
-    r"(?P<unit>triệu|tỷ|nghìn|ngàn|vnd|đồng|k|lần)?(?![\w/%:-]|[.,]\d)"
+    + AMOUNT_UNIT
 )
 _EDIT_CLAUSE_SPLIT = re.compile(
     r"[;\n]|\s+nhưng\s+|(?:,\s*|\s+và\s+)"

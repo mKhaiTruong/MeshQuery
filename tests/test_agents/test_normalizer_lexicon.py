@@ -73,3 +73,22 @@ def test_folded_channel_regexes_are_derived_from_accented_ones() -> None:
     ):
         assert folded.pattern == _strip_accents(accented.pattern)
     assert channels._FOLDED_COMPARISON.search("so sanh gg voi fb")
+
+
+# Slice 3: money units come from capability_parameters.MONEY_UNITS only.
+def test_outside_single_metric_knows_every_money_unit() -> None:
+    from src.agents.capability_parameters import MONEY_UNITS
+    from src.agents.planner_metrics import _outside_single_metric
+
+    for unit in MONEY_UNITS:
+        assert _outside_single_metric(f"chi phí trên 500 {unit}"), unit
+
+
+def test_no_module_spells_its_own_money_unit_list() -> None:
+    offenders = [
+        path.relative_to(AGENTS).as_posix()
+        for path in AGENTS.rglob("*.py")
+        if path.name != "capability_parameters.py"
+        and re.search(r"triệu\|tỷ|trieu\|ty", path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []

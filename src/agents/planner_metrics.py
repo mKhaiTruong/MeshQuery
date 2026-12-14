@@ -9,6 +9,7 @@ from unicodedata import normalize
 
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.capability_parameters import UNIT_WORDS
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import (
@@ -36,7 +37,7 @@ _OUTSIDE_METRIC_SCOPE = re.compile(
     r"từng (?:đơn(?: hàng)?|kênh|sản phẩm)|theo (?:kênh|sản phẩm)|"
     r"(?:của|cho|riêng) (?:chiến dịch|campaign)\s+\w|xóa|xoá|ghi dữ liệu)\b"
     r"|\b(?:từ|trên|dưới|vượt|tối thiểu|tối đa|lớn hơn|nhỏ hơn)\s+\d+(?:[.,]\d+)*\s*"
-    r"(?:(?:vnd|đồng|triệu|tỷ|k|lần)\b|%)|[<>]=?\s*\d"
+    rf"(?:(?:{UNIT_WORDS})\b|%)|[<>]=?\s*\d"
 )
 
 
