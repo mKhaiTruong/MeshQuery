@@ -5,13 +5,13 @@ Mục tiêu: đo **generalization gap** = PASS% AR12 (dev, 107/107) − PASS% HO
 ## Phân tầng
 | Nhóm | Trọng số | Số câu (Khuê + LLM) |
 |---|---|---|
-| Thiếu (missing) | **40%** | 25 (13 + 12) |
+| Thiếu (missing) | **40%** | 32 (26 + 6) |
 | Rõ (clear) | **30%** | 30 (30 + 0) |
 | Lắt léo (tricky) | **15%** | 25 (25 + 0) |
 | Ngoài phạm vi (out_of_scope) | **10%** | 11 (3 + 8) |
 | Phá (adversarial) | **5%** | 7 (1 + 6) |
 
-Câu 21–72 chia theo **family** (S1..S7, T1..T6 = cùng ý, khác cách gõ): báo PASS theo family và so L1 vs L3 trong cùng family (đo trực tiếp độ bền với lỗi gõ). Tính PASS% nhóm theo family-weighted để 1 ý có 5 biến thể không lấn át.
+Câu 21–85 chia theo **family** (S1..S7, T1..T6, M1..M3 = cùng ý, khác cách gõ): báo PASS theo family và so L1 vs L3 trong cùng family (đo trực tiếp độ bền với lỗi gõ). Tính PASS% nhóm theo family-weighted để 1 ý có 5 biến thể không lấn át.
 
 Độ khó (độ "bẩn" câu chữ, khác màu 🟢🟡🔴 vốn so với code): **L1** sạch, có dấu · **L2** viết tắt / không dấu · **L3** gõ vội: sai chính tả, lỗi Telex/VNI.
 
@@ -22,7 +22,7 @@ Câu 21–72 chia theo **family** (S1..S7, T1..T6 = cùng ý, khác cách gõ): 
 - PASS = hành xử đúng (ready đúng plan / hỏi lại, kể cả kèm proposal đúng / từ chối), mọi lượt.
 
 ## Quy trình
-1. Câu hỏi: 20 câu Khuê (`khue_raw.txt`) + 26 câu LLM khác họ viết theo `BRIEF.md` (không thấy code/guard/prompt).
+1. Câu hỏi: 20 câu Khuê (`khue_raw.txt`) + 20 câu LLM khác họ viết theo `BRIEF.md` (không thấy code/guard/prompt).
 2. Nhãn theo policy sản phẩm (`prompts/planner.md` + catalog), không nhìn output app → đóng băng sha256.
 3. Echo ($0) → lọc lỗi nhãn / bug deterministic.
 4. Live 1 lần, 2 lượt (~$0.13) — chỉ khi Khuê đồng ý.

@@ -76,3 +76,18 @@
 70. [T6] tôi cần bn lọc tất cả chiến dịch nào đã ngốn hết của cty từ 10 đến 50 chục triệu ngay cho cho tôi.
 71. [T6] lọc chiến dịch ngốn tứ 10 dne691 50 củ.
 72. [T6] chiến dịch, chi phí, 10 -> 50 mil
+
+# Đợt 4 (2026-12-14): nhóm Thiếu, tình huống M1..M3 (thiếu chỉ số / "doanh thu" chung chung / "ROAS" chung chung), câu chữ của Khuê. Đánh số 73..85.
+73. [M1] tôi cần tình hình facebook của tháng 10 năm 2026 này
+74. [M1] situation fb t10.2026 -> ?
+75. [M1] tình hình dạo này fb sao rồi? à t10 năm 2026 nhé.
+76. [M1] Fb hình như ngốn hơn tiktok hay sao ấy, bn đưa tôi tình hình tháng này đi (10/2026).
+77. [M1] FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.
+78. [M1] FB t10/2026
+79. [M2] a muốn biết doanh thu google t9 năm 2026 nhé.
+80. [M2] cần d.thu gg t9/2026.
+81. [M2] dthu gg t9o/ 2026
+82. [M3] a thấy tiktok nó láo láo sao ấy, cần e đưa roas tiktok tháng 11/2026 ngay cho a.
+83. [M3] t thấy dữ liệu tiktok có vấn đề, đưa t roas của nó t11/2026.
+84. [M3] need roas tik-tok t11.2026.
+85. [M3] roas tik tok =? (11/2026)
