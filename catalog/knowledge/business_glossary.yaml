@@ -67,7 +67,7 @@ documents:
     access_scope: "manager_analyst"
     source_refs:
       - {"path":"docs/api_contract.md","locator":"compare_start"}
-      - {"path":"prompts/planner.md","locator":"hệ thống dùng mặc định month"}
+      - {"path":"src/agents/planner_validation.py","locator":"grain = ticket.grain or filters.grain or \"month\""}
       - {"path":"src/agents/plan_builder.py","locator":"def _period_label"}
 
   - document_id: glossary.channel
