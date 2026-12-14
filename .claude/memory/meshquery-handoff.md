@@ -16,7 +16,7 @@ metadata:
 - Duyệt 5 câu fail với Khuê xong (nhãn giữ nguyên); thêm 3 guard trước LLM (sensitive_data, split_period_channel, money_m_unit) + alias cu/mil — echo 107/107 + 106/106, chưa live.
 - Cascade-khi-từ-chối ❌ lần 2 (@f7c615f): HO1 +8 🟢 0 rớt nhưng AR12 N73 N76 rớt → cờ đã revert lần nữa. Guard vẫn giữ.
 - ✅ Refusal verifier bật mặc định (HO1 +5 🟢, AR12 0 rớt; xem IDEAS). Chi phí ngày 2026-12-14: ~$0.22.
-- **Bước tiếp**: Khuê muốn bàn về prompt; K59 (LLM từ chối câu lọc thiếu kỳ), K54, L10 (CPM/CTR → nên từ chối kèm liệt kê tính năng); K02/K04. Chưa chạy full live HO1 sau đợt 1 + verifier.
+- **Bước tiếp** (thứ tự Khuê chọn): (1) sửa refusal verifier đọc nhầm K54 (IDEAS); (2) tìm lý do K59 bị từ chối (thiếu kỳ → phải hỏi kỳ); (3) "Prompt diet theo câu 5★" — chỉ tỉa luật phục vụ câu ★≥5, không đụng FLAKY/🟡/🔴 (Khuê bác router/tách prompt vì rủi ro). Còn K02/K04, L10. Chưa chạy full live HO1 sau đợt 1 + verifier.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
