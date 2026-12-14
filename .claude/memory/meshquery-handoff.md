@@ -1,3 +1,5 @@
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** bắt đầu từ Bước tiếp (1) bên dưới — sửa refusal verifier đọc nhầm K54. Đọc mục IDEAS tương ứng trước; chi phí API mới cần Khuê OK.
+
 ---
 name: meshquery-handoff
 description: Trạng thái mới nhất của MeshQuery + việc tiếp theo — đọc đầu phiên để khỏi phải giải thích lại
