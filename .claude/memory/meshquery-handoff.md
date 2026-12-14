@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** K54/K59/tước nghỉ hưu ✅ (live xong). Việc tiếp: **Prompt diet**: Claude liệt kê luật để Khuê duyệt trước khi tỉa. Xem mục "2026-12-14 tối" bên dưới.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** K54/K59/tước nghỉ hưu ✅. Prompt diet ❌ (cắt 24% token nhưng N10 K45 K47 rớt, $ không giảm vì cache). Hỏi Khuê việc tiếp: HO1 còn fail K02 K04 K36 K69 K77 L10/K08, K14 K20 chập chờn. Xem mục "2026-12-14 tối" bên dưới.
 
 ---
 name: meshquery-handoff
@@ -19,7 +19,8 @@ metadata:
 - Cascade-khi-từ-chối ❌ lần 2 (@f7c615f): HO1 +8 🟢 0 rớt nhưng AR12 N73 N76 rớt → cờ đã revert lần nữa. Guard vẫn giữ.
 - ✅ Refusal verifier bật mặc định (HO1 +5 🟢, AR12 0 rớt; xem IDEAS). Chi phí ngày 2026-12-14: ~$0.22.
 - **2026-12-14 tối ✅ live @209e234** (HO1 26×2 = 24 PASS, 0 🟢 rớt, K54 K59 lên 🟢; AR12 refusals 25/25; $0.070, tổng ngày ~$0.29) (@6517119, @4dd00b5): (1) verifier prompt thêm luật "xoá X ra để tính = loại kênh" + "doạ / áp lực không đổi phán quyết" (K54); (2) guard `threshold_missing_period`: lọc chiến dịch + ngưỡng tiền + không có dấu hiệu kỳ → chip tháng (bắn HO1 K59 K61 K62 K72, AR12 0); (3) `stars.py` tước nghỉ hưu (`reset_at`, ★ về 0) + `eval/HISTORY_BOOK.md` (trống). pytest 2762 pass / 18 skip, echo HO1 106/106, AR12 107/107. AR12 active thật = 28/107.
-- **Bước tiếp**: Prompt diet: Claude liệt kê luật `planner.md` chỉ phục vụ câu ★≥5 → Khuê duyệt → ghi HISTORY BOOK → tỉa → smoke rồi live. Còn K02/K04, L10 (FAIL ×2: hỏi lại thay vì từ chối), K08 FLAKY. Chưa chạy full live HO1.
+- **Prompt diet ❌** (IDEAS, nhánh local `exp/prompt-diet` không merge). **Baseline mới đầy đủ @bdd33f9**: AR12 **107/107**, HO1 **97/106** (7 FAIL: K02 K04 K08 K36 K69 K77 L10 + 2 FLAKY: K14 K20), $0.00084 / $0.00129 mỗi câu-lượt. Tổng tiền ngày 2026-12-14 ~$1.2.
+- **Bước tiếp**: chưa chọn; ứng viên: K02/K04/K36 (ready nhưng app hỏi lại), K77 (propose thay vì ready), L10/K69 (phải từ chối). Cắt tiền thì nhắm số lượt gọi LLM, không nhắm độ dài prompt.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
