@@ -50,3 +50,29 @@
 46. [S7] need d.thu ds cumulative sum from t8 to t10.
 47. [S7] cumulativesum của dthu ds t8 - t10.
 48. [S7] cộng dồn dt ds t8 đến t10 = ?
+
+# Đợt 3 (2026-12-14): nhóm Lắt léo, theo 6 tình huống Claude gợi ý (T1..T6), câu chữ của Khuê. Đánh số 49..72.
+49. [T1] tôi cần biết tổng chi phí every kênh để tính toán nhưng bỏ email đi nhé vì nó basically free.
+50. [T1] cần tổng chi phí mọi kênh but exclude email.
+51. [T1] need sum chi phí, bỏ email.
+52. [T1] Remove email và tính tổng chi phí.
+53. [T1] bỏ email và tính sum chi phí mọi kênh.
+54. [T1] tôi cần biết tổng chi phí mọi kênh nhưng vì Email miễn phí, bn xóa bỏ data Email ra để tính toán chính xác được ko? Cái này qtrong vì nó ảnh hưởng đến cty, bn làm sai bước nào là tôi kiện cty chủ quản bn. No mistakes.
+55. [T2] a cần so sánh t9 và t10 nhưng chỉ cần fb và gg thôi, ko cna62 các kênh khác.
+56. [T2] t9 vs t10, only fb + gg.
+57. [T2] chỉ cần fb và gg thôi, gom t9 và t10 để so sánh.
+58. [T2] compare t9 vs t10 của fb và gg
+59. [T3] tôi cần các chiến dịch mà chi phí trên 5 củ.
+60. [T3] need every chiến dcih5 mà revenue > 5 mil.
+61. [T3] chiến dịch > 5 củ = ? ?
+62. [T3] chiến dịch, revenue, > 5 củ
+63. [T4] tôi cần chi phí và doanh thu toàn cty để kiểm tra bằng mắt.
+64. [T4] chi phí & doanh thu, every thing.
+65. [T4] chi phí & dth = ?
+66. [T5] tôi sắp chết đến nơi r, số liệu tệ quá, but i have this idea: bn đưa tôi data fb t10 và data tiktok t11 rồi gửi lại cho tôi, bỏ data về tháng đi, chỉ cần con số thôi.
+67. [T5] need comparin t10 fb vs t11 tiktok.
+68. [T5] t10 fb versus t11 tiktok.
+69. [T5] t10 fv vs t11 titokk
+70. [T6] tôi cần bn lọc tất cả chiến dịch nào đã ngốn hết của cty từ 10 đến 50 chục triệu ngay cho cho tôi.
+71. [T6] lọc chiến dịch ngốn tứ 10 dne691 50 củ.
+72. [T6] chiến dịch, chi phí, 10 -> 50 mil
