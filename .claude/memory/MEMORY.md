@@ -4,3 +4,4 @@
 - [Eval overfit policy](eval-overfit-policy.md) — concept-level fixes + paraphrase tests; track AR12 vs held-out gap
 - [Handoff](meshquery-handoff.md) — trạng thái mới nhất + việc tiếp theo, đọc đầu phiên
 - [Star retirement + HISTORY BOOK](star-retirement-history-book.md) — retired ★≥5 case fails → reset stars, back to dev, look up old rules by id
+- [Junk set tiers](junk-set-difficulty-tiers.md) — eval/junk/junk_v1.yaml: easy vs hard (hard = checklist end-to-end)
