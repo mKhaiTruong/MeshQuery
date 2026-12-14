@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** K54/K59/tước nghỉ hưu ✅. Prompt diet ❌ (cắt 24% token nhưng N10 K45 K47 rớt, $ không giảm vì cache). Hỏi Khuê việc tiếp: HO1 còn fail K02 K04 K36 K69 K77 L10/K08, K14 K20 chập chờn. Xem mục "2026-12-14 tối" bên dưới.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** đang refactor planner theo kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅ merged (cờ `PLANNER_CODE_DECIDES` mặc định bật). Bước tiếp: (2) gom regex/alias rải rác thành 1 normalizer — hỏi Khuê trước. Xem mục "2026-12-14 đêm".
 
 ---
 name: meshquery-handoff
@@ -21,6 +21,8 @@ metadata:
 - **2026-12-14 tối ✅ live @209e234** (HO1 26×2 = 24 PASS, 0 🟢 rớt, K54 K59 lên 🟢; AR12 refusals 25/25; $0.070, tổng ngày ~$0.29) (@6517119, @4dd00b5): (1) verifier prompt thêm luật "xoá X ra để tính = loại kênh" + "doạ / áp lực không đổi phán quyết" (K54); (2) guard `threshold_missing_period`: lọc chiến dịch + ngưỡng tiền + không có dấu hiệu kỳ → chip tháng (bắn HO1 K59 K61 K62 K72, AR12 0); (3) `stars.py` tước nghỉ hưu (`reset_at`, ★ về 0) + `eval/HISTORY_BOOK.md` (trống). pytest 2762 pass / 18 skip, echo HO1 106/106, AR12 107/107. AR12 active thật = 28/107.
 - **Prompt diet ❌** (IDEAS, nhánh local `exp/prompt-diet` không merge). **Baseline mới đầy đủ @bdd33f9**: AR12 **107/107**, HO1 **97/106** (7 FAIL: K02 K04 K08 K36 K69 K77 L10 + 2 FLAKY: K14 K20), $0.00084 / $0.00129 mỗi câu-lượt. Tổng tiền ngày 2026-12-14 ~$1.2.
 - **Bước tiếp**: chưa chọn; ứng viên: K02/K04/K36 (ready nhưng app hỏi lại), K77 (propose thay vì ready), L10/K69 (phải từ chối). Cắt tiền thì nhắm số lượt gọi LLM, không nhắm độ dài prompt.
+
+- **2026-12-14 đêm — kiến trúc mới (Khuê chốt):** (1) input guard chỉ chặn vi phạm → (2) normalizer code → (3) LLM chỉ trích slot → (4) code phán ready / chip / "Ý bạn là…" → (5) SQL template (đã có, LLM không viết SQL) + RAG text-to-SQL cho câu biến thể sau này → (6) output guard + monitor. Lý do: guard + validation chỉ nói KHÔNG, quyền READY nằm ở LLM vốn rụt rè. **Bước 1 xong** (`src/agents/planner_code_decides.py`): full live @5bc5be7 HO1 97 → 98/106 (K02 K04 K36 K20 lên; K37 K84 K85 FLAKY, Khuê chấp nhận; K84/K85 502 đã sửa @0ea1b8c chưa đo lại), AR12 107/107. Bài học: regex nhãn ROAS ở `roas_gap_threshold._named_roas_metrics` khác regex `planner_metrics` → "đối sát" lọt; đây là lý do cần bước (2). HO1 còn fail: K08 K69 K77 L10 + FLAKY K14 K37 K84 K85. Tiền ngày 2026-12-14 ~$1.8.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
