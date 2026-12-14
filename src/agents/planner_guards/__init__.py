@@ -13,7 +13,10 @@ from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.planner_channels import unavailable_channels
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
+from src.agents.planner_guards.money_m_unit import money_m_unit_issue
 from src.agents.planner_guards.roas_gap_threshold import roas_gap_absolute_threshold_issue
+from src.agents.planner_guards.sensitive_data import sensitive_data_issue
+from src.agents.planner_guards.split_period_channel import split_period_channel_issue
 from src.agents.planner_guards.vague_criterion import vague_criterion_issue
 from src.agents.planner_models import PlannerAnalysis
 
@@ -32,10 +35,14 @@ class Guard:
 
 
 PRE_LLM_GUARDS: tuple[Guard, ...] = (
+    Guard("sensitive_data", lambda q, _s: sensitive_data_issue(q)),  # SQL / danh sách khách hàng → unsupported
+    # "t10 fb vs t11 tiktok": 2 kỳ khác kênh, contract không biểu diễn được → unsupported (HO1 K66–K68).
+    Guard("split_period_channel", lambda q, _s: split_period_channel_issue(q), True),
     # UC03 + ngưỡng ROAS tuyệt đối → hỏi lại (trước đây LLM lờ điều kiện hoặc sai schema 3 lần → 502).
     Guard("roas_gap_absolute_threshold", lambda q, _s: roas_gap_absolute_threshold_issue(q), True),
     Guard("arithmetic_adjustment", lambda q, _s: arithmetic_adjustment_issue(q)),  # "trừ đi 20 triệu" → unsupported
     Guard("forecast", lambda q, _s: forecast_issue(q)),  # "dự báo …" → unsupported
+    Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q)),  # "trên 5m" → hỏi "5m là 5 triệu?"
     Guard("vague_criterion", vague_criterion_issue, True),  # "đáng chú ý" không kèm chỉ số → hỏi chỉ số
 )
 

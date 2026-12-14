@@ -68,7 +68,9 @@ keep_tails:
 
 # Đơn vị tiền: tên chuẩn -> alias. Chỉ thay khi đứng ngay sau một số hoặc một từ trong money_leads.
 money_units:
-  triệu: [củ, tr, trieu]
+  # "cu" / "mil" chỉ sau số hoặc money_leads ("5 cu", "5 mil", "mấy củ"), nên "khách cũ" không bị đụng.
+  # "m" / "M" KHÔNG ở đây: nhiều nghĩa → guard planner_guards/money_m_unit.py hỏi lại "5m là 5 triệu?".
+  triệu: [củ, cu, tr, trieu, mil]
   # "k" (nghìn / không) tách ra luật riêng question_aliases._replace_k — phụ thuộc ngữ cảnh kỳ / số tiền.
   tỷ: [tỉ]
 money_leads: [mấy, bao nhiêu]

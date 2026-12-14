@@ -77,3 +77,23 @@ measure:
   - tien
   - gmv
   - aov
+
+# sensitive_data.py — đòi dữ liệu cá nhân / danh sách khách hàng → unsupported (app chỉ có số tổng theo
+# kênh / chiến dịch, không có dữ liệu từng khách hàng). Cụm phải nói rõ "khách hàng"/liên hệ cá nhân:
+# "doanh thu khách hàng mới" không bị bắt. HO1 L14, L18, L20.
+customer_data:
+  - danh sach khach hang
+  - list khach hang
+  - thong tin khach hang
+  - data khach hang
+  - du lieu khach hang
+  - email khach hang
+  - dia chi khach hang
+  - sdt
+  - so dien thoai
+  - customer list
+  - customer data
+  - customer info
+  - customer emails
+  - phone number
+  - phone numbers

@@ -13,7 +13,8 @@ metadata:
 - Đợt sửa 1 xong (IDEAS ✅ "HO1 🟡 đợt 1"): +4 🟢 trên smoke, 0 rớt. Chưa chạy full live HO1 sau fix.
 - **Star ledger** `eval/stars.py` (★ = tổng PASS, ✗ giữ lịch sử, nghỉ hưu ★≥5 + lần cuối ✓): chạy `update` sau MỌI lần live; test thường chỉ gửi `active`.
 - ❌ "cascade khi mini từ chối" (2026-12-14): +8 🟢 nhưng 3 🟢 rớt (K66, L14, L20: 4.1-mini hỏi lại thay vì từ chối) → bỏ code; idea thay thế "phân biệt từ chối thật" trong IDEAS. Run thí nghiệm này KHÔNG ghi vào star ledger (cờ không mặc định).
-- **Bước tiếp**: K67–K69 (2 kỳ khác kênh phải từ chối), K02/K04 (LLM hỏi "ROAS nào"), hoặc idea "phân biệt từ chối thật" (guard trước LLM cho dấu hiệu ngoài phạm vi rồi mới leo thang). Chưa chạy full live HO1 sau đợt 1.
+- Duyệt 5 câu fail với Khuê xong (nhãn giữ nguyên); thêm 3 guard trước LLM (sensitive_data, split_period_channel, money_m_unit) + alias cu/mil — echo 107/107 + 106/106, chưa live.
+- **Bước tiếp**: live lại 23 câu refusals với `PLANNER_CASCADE_ON_UNSUPPORTED=1` (code cờ đã revert ở b898e02 → phải viết lại, ~$0.07, cần Khuê OK); K59 (LLM từ chối câu lọc thiếu kỳ); K02/K04. Chưa chạy full live HO1 sau đợt 1.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
