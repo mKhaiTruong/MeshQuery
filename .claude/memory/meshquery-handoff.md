@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅, tầng (1) tách guard ✅ (`INPUT_GUARDS` / `BUSINESS_RULES`). ❌ chuyển luật `ask` ra sau LLM (đắt hơn, mất tính mơ hồ). **HO1 K20 K69 K77 đã sửa @ae23435** (smoke live 4/4, chưa chạy full) → HO1 ước tính 106/106 ⇒ **bão hoà, thành dev set: cần held-out HO2** trước khi thử ý tưởng mới. Bước tiếp: viết HO2 (Khuê + ChatGPT như HO1), hoặc full live HO1 + AR12 để chốt baseline (~$0.45, hỏi Khuê). Còn: tầng (5) RAG-SQL, (6) output guard + monitor (log `planner_guard kind=` đã có). Tiền ngày 2026-12-14 ~$2.2.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" **đủ khung cả 6 tầng** (tầng 5 text-to-SQL cờ tắt, tầng 6 monitor log-only). **Baseline live chính thức @0bd88a1**: HO1 104/106 (FLAKY K08 K14), AR12 106/107 (N27 nhiễu LLM, chạy lại = FLAKY 2/3) — nhiễu chung là LLM lật từ chối ↔ hỏi lại. HO1 thực chất bão hoà → **bước tiếp: viết held-out HO2** trước khi thử ý tưởng mới; ứng viên khác: ổn định từ chối ↔ hỏi lại, logic thật cho tầng 5/6, nợ `schemas.py`. Tiền ngày 2026-12-14 ~$2.7.
 
 ---
 name: meshquery-handoff

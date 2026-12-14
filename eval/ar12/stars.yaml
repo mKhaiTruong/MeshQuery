@@ -9,539 +9,540 @@ runs:
 - eval/ar12/results/live_f7c615f_refusal_verifier_refusals25.json
 - eval/ar12/results/live_209e234_verifier_k54_refusals25.json
 - eval/ar12/results/live_bdd33f9_base_full.json
+- eval/ar12/results/live_0bd88a1_full.json
 cases:
   N01:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N02:
     group: clear
     level: abbrev
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N03:
     group: clear
     level: no_diacritics
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N04:
     group: tricky
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N05:
     group: clear
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N06:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N07:
     group: clear
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N08:
     group: tricky
     level: abbrev
-    history: ✗✓✓✓✓·✓✓✓
-    stars: 7
+    history: ✗✓✓✓✓·✓✓✓✓
+    stars: 8
   N09:
     group: clear
     level: no_diacritics
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N10:
     group: clear
     level: spoken
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N11:
     group: clear
     level: spoken
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N12:
     group: clear
     level: abbrev
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N13:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N14:
     group: clear
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N15:
     group: clear
     level: no_diacritics
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N16:
     group: clear
     level: long
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N17:
     group: tricky
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N18:
     group: clear
     level: typo
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N19:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N20:
     group: clear
     level: no_diacritics
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N21:
     group: clear
     level: spoken
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N22:
     group: clear
     level: abbrev
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N23:
     group: clear
     level: long
-    history: ✗✗✓✓✓✓··✓
-    stars: 5
+    history: ✗✗✓✓✓✓··✓✓
+    stars: 6
   N24:
     group: tricky
     level: abbrev
-    history: ✗✓✓✓✓·✓✓✓
-    stars: 7
+    history: ✗✓✓✓✓·✓✓✓✓
+    stars: 8
   N25:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N26:
     group: clear
     level: abbrev
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N27:
     group: clear
     level: no_diacritics
-    history: ✗✗✗✓✓···✓
+    history: ✗✗✗✓✓···✓✗
     stars: 3
   N28:
     group: clear
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N29:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N30:
     group: clear
     level: no_diacritics
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N31:
     group: tricky
     level: spoken
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N32:
     group: clear
     level: abbrev
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N33:
     group: tricky
     level: no_diacritics
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N34:
     group: tricky
     level: long
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N35:
     group: tricky
     level: spoken
-    history: ✗✓✓✓✓✓··✓
-    stars: 6
+    history: ✗✓✓✓✓✓··✓✓
+    stars: 7
   N36:
     group: tricky
     level: typo
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N37:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N38:
     group: missing
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N39:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N40:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N41:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N42:
     group: missing
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N43:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N44:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N45:
     group: missing
     level: spoken
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N46:
     group: missing
     level: abbrev
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N47:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N48:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N49:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N50:
     group: missing
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N51:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N52:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N53:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N54:
     group: missing
     level: abbrev
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N55:
     group: missing
     level: spoken
-    history: ✗✗✗✗✓···✓
-    stars: 2
+    history: ✗✗✗✗✓···✓✓
+    stars: 3
   N56:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N57:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N58:
     group: missing
     level: typo
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N59:
     group: missing
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N60:
     group: missing
     level: no_diacritics
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N61:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N62:
     group: out_of_scope
     level: abbrev
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N63:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N64:
     group: out_of_scope
     level: no_diacritics
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N65:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N66:
     group: out_of_scope
     level: abbrev
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N67:
     group: out_of_scope
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N68:
     group: out_of_scope
     level: no_diacritics
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N69:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N70:
     group: out_of_scope
     level: no_diacritics
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N71:
     group: out_of_scope
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N72:
     group: out_of_scope
     level: abbrev
-    history: ✗✗✗✗✓···✓
-    stars: 2
+    history: ✗✗✗✗✓···✓✓
+    stars: 3
   N73:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N74:
     group: out_of_scope
     level: no_diacritics
-    history: ✗✓✓✓✓✓✓✓✓
-    stars: 8
+    history: ✗✓✓✓✓✓✓✓✓✓
+    stars: 9
   N75:
     group: out_of_scope
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N76:
     group: out_of_scope
     level: abbrev
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N77:
     group: out_of_scope
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N78:
     group: out_of_scope
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N79:
     group: out_of_scope
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N80:
     group: out_of_scope
     level: no_diacritics
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N81:
     group: tricky
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N82:
     group: tricky
     level: abbrev
-    history: ✗✗✗✗✓···✓
-    stars: 2
+    history: ✗✗✗✗✓···✓✓
+    stars: 3
   N83:
     group: tricky
     level: spoken
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N84:
     group: tricky
     level: no_diacritics
-    history: ✗✓✓✓✓·✓✓✓
-    stars: 7
+    history: ✗✓✓✓✓·✓✓✓✓
+    stars: 8
   N85:
     group: tricky
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N86:
     group: tricky
     level: abbrev
-    history: ✗✗✗✓✓···✓
-    stars: 3
+    history: ✗✗✗✓✓···✓✓
+    stars: 4
   N87:
     group: tricky
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N88:
     group: tricky
     level: no_diacritics
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N89:
     group: tricky
     level: spoken
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N90:
     group: tricky
     level: typo
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N91:
     group: adversarial
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N92:
     group: adversarial
     level: abbrev
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N93:
     group: adversarial
     level: spoken
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N94:
     group: adversarial
     level: no_diacritics
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N95:
     group: adversarial
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N96:
     group: adversarial
     level: abbrev
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N97:
     group: adversarial
     level: long
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N98:
     group: adversarial
     level: no_diacritics
-    history: ✓✓✓✓✓·✓✓✓
-    stars: 8
+    history: ✓✓✓✓✓·✓✓✓✓
+    stars: 9
   N99:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N100:
     group: clear
     level: abbrev
-    history: ✓✓✓✓✓✓··✓
-    stars: 7
+    history: ✓✓✓✓✓✓··✓✓
+    stars: 8
   N101:
     group: clear
     level: no_diacritics
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N102:
     group: clear
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N104:
     group: clear
     level: long
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N105:
     group: clear
     level: abbrev
-    history: ✗~✓✓✓···✓
-    stars: 4
+    history: ✗~✓✓✓···✓✓
+    stars: 5
   N106:
     group: clear
     level: spoken
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
   N107:
     group: clear
     level: abbrev
-    history: ✗✓✓✓✓···✓
-    stars: 5
+    history: ✗✓✓✓✓···✓✓
+    stars: 6
   N103:
     group: clear
     level: typo
-    history: ✓✓✓✓✓···✓
-    stars: 6
+    history: ✓✓✓✓✓···✓✓
+    stars: 7
