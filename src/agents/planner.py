@@ -98,6 +98,7 @@ from src.agents.planner_channels import read_channel_scope as read_channel_scope
 from src.agents.planner_channels import sales_channel_filter_issue as sales_channel_filter_issue
 from src.agents.planner_channels import unavailable_channel_message as unavailable_channel_message
 from src.agents.planner_channels import unavailable_channels as unavailable_channels
+from src.agents.planner_code_decides import SLOT_INSTRUCTION, code_decides_enabled, overrule_clarification
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
@@ -521,6 +522,8 @@ async def analyze_ticket(
         observe_retrieval(trace)
 
     system_prompt = await _system_prompt(ticket.question, retriever)
+    if code_decides := code_decides_enabled():
+        system_prompt = f"{system_prompt}\n\n{SLOT_INSTRUCTION}"
     ticket_payload = llm_ticket.model_dump_json(exclude_none=True)
     if context is not None:
         system_prompt = f"{system_prompt}\n\n{CONTEXT_INSTRUCTIONS}"
@@ -530,10 +533,11 @@ async def analyze_ticket(
     messages = [SystemMessage(content=system_prompt), HumanMessage(content=ticket_payload)]
 
     def decode(content: str) -> PlannerAnalysis:
-        return _validate_analysis(
-            PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content)), ticket,
-            knowledge_scope=knowledge_scope,
-        )
+        raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
+        result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
+        if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
+            return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
+        return result
 
     async def classify() -> PlannerRun:
         return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)

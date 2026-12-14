@@ -7,6 +7,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 
 ## 🧠 Chưa làm / đang làm
 
+- [ ] 🔄 `quality` **Kiến trúc lại planner: "LLM trích, code phán"** (Khuê 2026-12-14): LLM giỏi hiểu nhưng dở phán (HO1 K02 K04 K36: đọc đúng slot vẫn hỏi lại; guard + validation chỉ biết nói KHÔNG, quyền READY nằm ở LLM). Pipeline đích: (1) input guard chỉ chặn vi phạm → (2) normalizer code (đã có `normalize_question`) → (3) LLM chỉ trích slot + đánh dấu missing/ambiguous → (4) code phán: đủ → ready, thiếu → chip, mơ hồ → "Ý bạn là…" → (5) SQL: template (đã có) / RAG text-to-SQL cho câu biến thể, phải qua SQL guard + Analyst duyệt → (6) output guard + monitor. **Bước 1** (nhánh `exp/code-decides`, cờ `PLANNER_CODE_DECIDES=1`): LLM hỏi lại vẫn điền slot, slot qua full READY validation → READY. Echo bật cờ: HO1 106/106, AR12 107/107. Chưa live. 🅿️ sau: (2) gom regex rải rác, (1) tách guard vi phạm vs luật nghiệp vụ, (5) RAG-SQL, (6). Nếu thành công → áp dụng tương tự cho FinalProject. _(2026-12-14)_
 - [ ] `cost` **Cache câu trả lời LLM** (SQLite, key = model + prompt + temperature): chạy lại eval chỉ trả tiền cho prompt đã đổi. _(2026-12-13)_
 - [ ] `cost` **Record/replay** (kiểu `vcrpy`): chạy live 1 lần, CI/refactor phát lại bản ghi, $0. _(2026-12-13)_
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
