@@ -27,13 +27,14 @@ channels:
 
 # Metric: tên chuẩn -> alias. Thay vô điều kiện.
 metrics:
-  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat]
+  # "đối sát" / "doi sat": lỗi gõ thiếu chữ o hay gặp (HO1 K02).
+  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat, doanh thu đối sát, doanh thu doi sat, dt đối sát]
   doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan,
                       doanh thu nền tảng báo cáo, doanh thu nen tang bao cao]
   ROAS báo cáo: [roas bc, roas bao cao]
   # "ROAS thực tế" = ROAS đối soát (planner._QUERY_METRIC_COMPATIBILITY_LABELS); live AR12: LLM hỏi lại
   # "ROAS báo cáo hay đối soát?" khi thấy "thực tế" → đổi thẳng sang tên chuẩn.
-  ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te]
+  ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te, roas đối sát, roas doi sat]
   chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
                       cp qc, cp ads, cp quang cao, chi phi ads, chi phí ads]
 
