@@ -97,3 +97,47 @@ customer_data:
   - customer emails
   - phone number
   - phone numbers
+
+# threshold_missing_period.py — chủ thể là chiến dịch (lọc chiến dịch theo ngưỡng tiền).
+campaign_subject:
+  - chien dich
+  - campaign
+  - campaigns
+  - camp
+
+# threshold_missing_period.py — có một từ này là câu đã nói về kỳ (kể cả tương đối) → không hỏi kỳ.
+period_cue:
+  - thang
+  - quy
+  - nam
+  - tuan
+  - ngay
+  - hom
+  - nay
+  - qua
+  - truoc
+  - gan day
+  - vua roi
+  - ky
+  - dot
+  - mua
+  - month
+  - months
+  - monthly
+  - quarter
+  - quarterly
+  - week
+  - weeks
+  - weekly
+  - year
+  - years
+  - ytd
+  - mtd
+  - today
+  - yesterday
+  - last
+  - this
+  - recent
+  - recently
+  - since
+  - period
