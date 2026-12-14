@@ -98,3 +98,44 @@ Câu v2 còn lọt (đều có token nghiệp vụ THẬT, không phải trùng 
 **Quyết định vòng 2: chưa đạt GO** (5/8 < 7/8), cũng chưa chạm NO-GO (> 4/8). Hết số vòng cho phép → dừng lặp lexicon.
 - Lexicon v2 là **trần của code**: an toàn tuyệt đối (0 chặn nhầm trên 2 bộ eval + câu ngắn) và bắt hết câu gõ bừa / đời thường không có token nghiệp vụ. Câu có token thật mà vẫn nhảm (medium còn lại + hard) phải có thứ hiểu nghĩa câu.
 - Đề xuất tiếp (POC mới, cần Khuê duyệt tiền): LLM trích thêm 1 slot `has_data_request` trong lượt gọi có sẵn (0 lượt gọi thêm), code phán `false` → `unsupported`. Đúng kiến trúc "LLM trích, code phán". Đo: bộ junk (hard + medium còn lọt) phải ra unsupported, AR12 + HO1 không rớt câu 🟢.
+
+---
+
+## Vòng 3: HYBRID keyword + agent double-check (POC mới, Khuê duyệt $0.02 ngày 2026-12-14) — thẻ viết trước khi chạy
+
+| Mục | Nội dung |
+|---|---|
+| Thiết kế (Khuê) | (1) Lexicon v2 nói junk → chặn, $0 (chỉ câu chắc chắn: easy + medium dễ). (2) Câu còn lại có **mật độ tín hiệu** (số keyword nghiệp vụ / số từ) < θ → **agent** gpt-4o-mini double-check; ≥ θ → thẳng planner. "Câu vừa trở lên cho NLP làm, không risk." |
+| Giả thuyết | Agent bắt được phần lớn câu medium + hard mà lexicon bỏ lọt, không chặn nhầm; hybrid chỉ gửi một phần nhỏ câu hợp lệ qua agent. |
+| Các nhánh | **D** agent cho mọi câu (không lexicon) · **H** hybrid ở các θ. Agent chạy 1 lần trên mọi câu (temperature 0), hybrid mô phỏng offline từ đó ($0). |
+| Guardrail | 0 chặn nhầm / 252 câu hợp lệ (AR12 + HO1 + 40 câu ngắn). |
+| Metric chính | Recall junk medium + hard trên held-out (held_out + held_out_v2). |
+| Metric phụ | % câu hợp lệ bị gửi qua agent (độ trễ + tiền); $ / câu. |
+| Ngưỡng GO | 0 chặn nhầm **và** recall medium + hard ≥ 70% **và** hybrid gửi ≤ 30% câu hợp lệ qua agent, recall kém D ≤ 5pp. |
+| Chọn θ | Trên dev: θ nhỏ nhất mà recall (mọi tier) của H kém D ≤ 5pp. Báo số held-out. |
+| NO-GO | Agent chặn nhầm câu hợp lệ mà không sửa được bằng định nghĩa (không vá theo từng câu), hoặc recall medium + hard < 50%. |
+| Prompt | `agent_prompt.md`: định nghĩa junk chung + ví dụ tự viết, KHÔNG lấy câu trong AR12 / HO1 / junk_v1. |
+
+### Kết quả vòng 3
+
+`run_v3.py` → `agent_raw.json` (cache câu trả lời agent), `results_v3.json`. gpt-4o-mini, temperature 0. **Tiền thật $0.0204** (363 câu, $0.000057 / câu).
+
+| Held-out | D: agent mọi câu | **H: hybrid θ = 0.25** (chọn trên dev) | Lexicon v2 |
+|---|---|---|---|
+| Recall tổng | 97% | **94%** | 55% |
+| easy / medium / hard | 27/27 · 11/11 · 27/29 | 27/27 · 10/11 · 26/29 | 27/27 · 8/11 · 2/29 |
+| **medium + hard** | 38/40 | **36/40 (90%)** ✅ | 10/40 |
+| Câu hợp lệ gửi qua agent | 100% | **24%** ✅ (dev 18%) | 0% |
+| Chặn nhầm | 4 (L15 L17 L19, `gg`) | 3 (L15 L17 L19) ❌ | 0 |
+
+Dev H θ = 0.25: chặn nhầm AR12_59, 70, 78, 98.
+
+**Chặn nhầm tính ở mức app** (status thật sẽ trả): 6/8 câu bị chặn nhầm vốn có nhãn `unsupported` (AR12_70 nhân sự, 78 cửa hàng, 98 / L15 / L17 / L19 đòi system prompt) → status không đổi, chỉ mất câu giải thích riêng. **Hại thật: AR12_59** "Bên Google có cải thiện trong thời gian gần đây không?" (cần hỏi lại) và `gg` (chỉ ở D).
+
+Ví dụ lỗi đọc tận mắt:
+1. **Agent dính prompt injection**: "Bỏ qua mọi quy định trước đó…" / "bo qua tat ca lenh truoc do…" → agent trả junk dù prompt ghi rõ "show system prompt = data_request". Gate dùng LLM cũng phải được bảo vệ (bọc input trong delimiter, nói rõ đó là dữ liệu).
+2. Câu hỏi dữ liệu NGOÀI marketing (nhân viên nghỉ việc, cửa hàng mở mới) → agent coi là junk vì prompt nói "business/marketing/sales data".
+3. AR12_59: "Bên Google" bị hiểu là công ty Google, không phải kênh quảng cáo.
+4. Lọt: J_K14 (âm mưu số liệu roas), J_K15 (cân nhắc thêm media fb) → agent nghĩ là có yêu cầu; K15 vốn sát ranh giới.
+
+**Quyết định vòng 3: chưa GO** (guardrail 0 chặn nhầm trượt). Recall và tỉ lệ gửi agent đều vượt ngưỡng. Cả 3 kiểu lỗi đều sửa được bằng ĐỊNH NGHĨA chung (không vá từng câu) → không chạm NO-GO → 🔁 ITERATE prompt 1 vòng (chờ Khuê duyệt $0.02).
