@@ -30,6 +30,7 @@ from src.agents.graph import agent
 from src.agents.plan_builder import PlanBuildError
 from src.agents.planner import PlannerError
 from src.agents.template_selector import TemplateError
+from src.agents.text_to_sql import TextToSqlDrafter, text_to_sql_enabled
 from src.config import Settings, get_settings
 from src.models.schemas import (
     ChatRequest,
@@ -46,8 +47,9 @@ from src.models.schemas import (
 from src.services.business_insights import BusinessInsightService
 from src.services.chart_selection import LlmChartSelector
 from src.services.db_connectors import ConnectorRegistry
-from src.services.executor import Connector, ForbiddenDomainsError
+from src.services.executor import Connector, DevQueryValidator, ForbiddenDomainsError
 from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
+from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
 from src.services.ticket_repository import PostgresTicketRepository
@@ -283,7 +285,18 @@ def get_ticket_service(
         ),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
+        text_to_sql=_text_to_sql_drafter(llm, stub),
     )
+
+
+_TEXT_TO_SQL: dict[str, TextToSqlDrafter] = {}  # 1 drafter (+ hàng đợi nháp) cho cả process
+
+
+def _text_to_sql_drafter(llm: Runnable | None, stub: bool) -> TextToSqlDrafter | None:
+    """Tầng 5 (khung): chỉ bật khi PLANNER_TEXT_TO_SQL=1 và có LLM thật; mặc định None = hành vi cũ."""
+    if not text_to_sql_enabled() or llm is None or stub:
+        return None
+    return _TEXT_TO_SQL.setdefault("default", TextToSqlDrafter(llm, DevQueryValidator()))
 
 
 Service = Annotated[TicketService, Depends(get_ticket_service)]
@@ -380,6 +393,12 @@ async def create_ticket(request: TicketCreate, user: Manager, service: Service) 
     except _HANDLED_ERRORS as exc:
         return _error_response(exc)
     return service.view(record, user)
+
+
+@router.get("/monitor/pipeline")
+async def get_pipeline_monitor(user: Analyst) -> dict[str, dict[str, int]]:
+    """Tầng 6 (khung): đếm quyết định từng tầng (guard theo loại, planner, report, output guard, text-to-SQL)."""
+    return MONITOR.snapshot()
 
 
 @router.get("/tickets", response_model=list[TicketView])

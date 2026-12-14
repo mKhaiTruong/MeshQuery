@@ -33,6 +33,7 @@ from src.agents.planner import (
     PlannerTicket,
 )
 from src.agents.query_registry import Domain
+from src.agents.text_to_sql import TextToSqlDrafter
 from src.models.schemas import (
     ClarificationAnswer,
     DomainResult,
@@ -60,6 +61,7 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
+from src.services.pipeline_monitor import MONITOR, inspect_output
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
@@ -182,6 +184,7 @@ class TicketService(TicketInsightsMixin):
         business_insights: BusinessInsightService | None = None,
         now: Callable[[], datetime] = _utc_now,
         locks: defaultdict[str, asyncio.Lock] | None = None,
+        text_to_sql: TextToSqlDrafter | None = None,
     ):
         self.store = store
         self._planner = planner
@@ -195,6 +198,8 @@ class TicketService(TicketInsightsMixin):
         self._now = now
         # Khóa theo ticket: 2 Analyst bấm cùng lúc thì lượt sau thấy state mới → 409, không chạy query 2 lần.
         self._locks = locks if locks is not None else defaultdict(asyncio.Lock)
+        # Tầng 5 (khung, cờ PLANNER_TEXT_TO_SQL): ticket unsupported → nháp SQL chờ Analyst; ticket không đổi.
+        self._text_to_sql = text_to_sql
 
     # ----- đọc -----
 
@@ -286,6 +291,8 @@ class TicketService(TicketInsightsMixin):
         record = TicketRecord(ticket=ticket)
         self._apply_plan(record, built, now)
         self.store.save(record)
+        if record.ticket.status == "unsupported" and self._text_to_sql is not None:
+            await self._text_to_sql.draft(request.question)
         logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, viewer.user_id, record.ticket.status)
         return record
 
@@ -649,6 +656,7 @@ class TicketService(TicketInsightsMixin):
         record.bindings = {} if proposing else dict(built.bindings)
         record.error = built.error
         record.ticket = _with(record.ticket, status=status, updated_at=now)
+        MONITOR.record("planner", status)
 
     def _apply_results(
         self, record: TicketRecord, plan: QueryPlan, results: list[DomainResult], viewer: Viewer
@@ -676,6 +684,9 @@ class TicketService(TicketInsightsMixin):
                 draft = None
 
         status: TicketStatus = "awaiting_report_review" if draft is not None else "failed"
+        MONITOR.record("report", status)
+        if draft is not None:
+            inspect_output(draft.summary_text, source="report_summary")  # tầng 6: chỉ log, không chặn
         ticket = _with(record.ticket, status=status, updated_at=now)
         record.plan = plan.model_copy(update={"status": QueryPlanStatus.APPROVED})
         record.domain_results = results

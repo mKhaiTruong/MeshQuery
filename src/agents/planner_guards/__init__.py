@@ -29,6 +29,7 @@ from src.agents.planner_guards.threshold_missing_period import threshold_missing
 from src.agents.planner_guards.vague_criterion import vague_criterion_issue
 from src.agents.planner_guards.weekly_missing_year import weekly_missing_year_issue
 from src.agents.planner_models import PlannerAnalysis
+from src.services.pipeline_monitor import MONITOR
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -92,5 +93,6 @@ def run_pre_llm_guards(
                 continue
         if (issue := guard.check(question, scope)) is not None:
             logger.info("planner_guard name=%s kind=%s", guard.name, guard.kind)
+            MONITOR.record("guard", f"{guard.kind}:{guard.name}")  # tầng 6: đếm theo loại
             return issue
     return None
