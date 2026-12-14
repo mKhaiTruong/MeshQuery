@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅ (gom từ vựng). 2026-12-14 khuya: live 8 câu → K84 K85 K14 K08 L10 PASS 2/2; ❌ sửa prompt verifier "trend theo tuần" (K20 rớt, revert); ✅ guard `weekly_missing_year` (K37 K39 PASS, $0). HO1 còn fail: K69 (t10 fv vs t11 titokk, phải từ chối), K77 (propose thay vì ready), K20 đôi khi. Bước tiếp gợi ý: full live HO1 để chốt baseline mới (~$0.30, hỏi Khuê), rồi tầng (1) tách guard vi phạm vs nghiệp vụ. Tiền phiên này ~$0.10.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** kiến trúc 6 tầng "LLM trích, code phán" (IDEAS mục đầu). Bước 1 ✅, bước 2 đợt 1 ✅, guard `weekly_missing_year` ✅. **Baseline mới HO1 @f345cf8: 103/106** (FAIL K20 K69 K77, 0 FLAKY), $0.00135/câu-lượt; AR12 vẫn 107/107 @5bc5be7 (chưa chạy full lại). Bước tiếp: tầng (1) tách guard vi phạm vs luật nghiệp vụ ($0), hoặc K69 (từ chối "t10 fv vs t11 titokk") / K77 / K20. HO1 gần bão hoà → sắp thành dev set, cần held-out HO2. Tiền ngày 2026-12-14 ~$2.2.
 
 ---
 name: meshquery-handoff
