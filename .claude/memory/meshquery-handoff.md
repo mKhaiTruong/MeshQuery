@@ -1,4 +1,4 @@
-**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** bắt đầu từ Bước tiếp (1) bên dưới — sửa refusal verifier đọc nhầm K54. Đọc mục IDEAS tương ứng trước; chi phí API mới cần Khuê OK.
+**▶ Phiên mới (Khuê chỉ nói "làm tiếp"):** 3 bước cũ đã code xong (echo xanh), còn **chạy live xác nhận** (~$0.05, cần Khuê OK) rồi **Prompt diet** (cần Khuê duyệt danh sách luật bỏ). Xem mục "2026-12-14 tối" bên dưới.
 
 ---
 name: meshquery-handoff
@@ -18,7 +18,8 @@ metadata:
 - Duyệt 5 câu fail với Khuê xong (nhãn giữ nguyên); thêm 3 guard trước LLM (sensitive_data, split_period_channel, money_m_unit) + alias cu/mil — echo 107/107 + 106/106, chưa live.
 - Cascade-khi-từ-chối ❌ lần 2 (@f7c615f): HO1 +8 🟢 0 rớt nhưng AR12 N73 N76 rớt → cờ đã revert lần nữa. Guard vẫn giữ.
 - ✅ Refusal verifier bật mặc định (HO1 +5 🟢, AR12 0 rớt; xem IDEAS). Chi phí ngày 2026-12-14: ~$0.22.
-- **Bước tiếp** (thứ tự Khuê chọn): (1) sửa refusal verifier đọc nhầm K54 (IDEAS); (2) tìm lý do K59 bị từ chối (thiếu kỳ → phải hỏi kỳ); (3) Tước nghỉ hưu + HISTORY BOOK (memory `star-retirement-history-book`), rồi "Prompt diet theo câu 5★" — chỉ tỉa luật phục vụ câu ★≥5, không đụng FLAKY/🟡/🔴 (Khuê bác router/tách prompt vì rủi ro). Còn K02/K04, L10. Chưa chạy full live HO1 sau đợt 1 + verifier.
+- **2026-12-14 tối, code xong, CHƯA live** (@6517119, @4dd00b5): (1) verifier prompt thêm luật "xoá X ra để tính = loại kênh" + "doạ / áp lực không đổi phán quyết" (K54); (2) guard `threshold_missing_period`: lọc chiến dịch + ngưỡng tiền + không có dấu hiệu kỳ → chip tháng (bắn HO1 K59 K61 K62 K72, AR12 0); (3) `stars.py` tước nghỉ hưu (`reset_at`, ★ về 0) + `eval/HISTORY_BOOK.md` (trống). pytest 2762 pass / 18 skip, echo HO1 106/106, AR12 107/107. AR12 active thật = 28/107.
+- **Bước tiếp**: (a) live xác nhận: HO1 K54 K54b K59 K61 K62 K72 + 23 câu từ chối HO1 + 25 câu từ chối AR12 (~$0.05) → `stars.py update`; (b) Prompt diet: Claude liệt kê luật `planner.md` chỉ phục vụ câu ★≥5 → Khuê duyệt → ghi HISTORY BOOK → tỉa → smoke rồi live. Còn K02/K04, L10. Chưa chạy full live HO1.
 
 **Nợ kỹ thuật còn lại (chưa ai giao):** tách `schemas.py` · tách `ReportBody` trong `ReportApprovalScreen.tsx` (UI chưa có test) · cấu hình lint cho web.
 
