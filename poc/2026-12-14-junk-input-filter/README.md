@@ -161,3 +161,30 @@ Ví dụ lỗi đọc tận mắt:
 - Chi phí khi chạy thật: ~24% câu hợp lệ × $0.00007 ≈ **$0.000017 / câu hợp lệ**; câu nhảm bị chặn tiết kiệm ~$0.0015 / câu.
 
 **Quyết định: ✅ GO hybrid** (lexicon v2 → mật độ < 0.25 → agent prompt v2 có guard 2 đầu). Bước tiếp: tích hợp sau cờ (tầng 1, trước planner), test bằng LLM giả, đổi nhãn HO1 K14 → unsupported, rồi smoke live: bộ junk hard + AR12 / HO1 không rớt 🟢 (dùng chính thẻ này làm baseline).
+
+---
+
+## Vòng 4: smoke live code ĐÃ TÍCH HỢP (@9a56831, cờ `PLANNER_JUNK_FILTER`) — thẻ viết trước khi chạy
+
+Bước 0 (skill /poc): cơ chế đã GO ở 3b → không cần POC cơ chế mới; vòng này kiểm **bản tích hợp** (gate + planner thật, đúng đường chạy của app). Đã có (/usr/bin/bash): 32 test LLM giả; replay cache 3b qua code mới khớp 100% (0 chặn nhầm / 252, held-out med+hard 34/40); echo cờ bật AR12 107/107, HO1 105/106 (chỉ K14 → unsupported, đúng nhãn mới dự kiến); echo bộ junk qua `act_eval.py` chạy thông.
+
+| Mục | Nội dung |
+|---|---|
+| Giả thuyết | Bật cờ: câu junk không bao giờ ra `ready` / đề xuất, và gate live không chặn câu hợp lệ nào. |
+| Phần A (gate live) | `run_v4_smoke.py gate`: agent thật trên 53 câu hợp lệ bị gửi qua agent (trong 252), 2 lượt = 106 lượt. |
+| Phần B (cờ bật, e2e) | `act_eval.py` live, `junk_v1_act.yaml` (107 câu junk, expected unsupported), 2 lượt. |
+| Phần C (baseline, cờ tắt) | `act_eval.py` live, 49 câu junk hard, 1 lượt: planner hiện tại xử lý câu nhảm thế nào. |
+| Guardrail 1 | A: **0** lượt trả `junk` trên câu hợp lệ. Trượt → NO-GO bật mặc định (không ITERATE prompt nữa: 3b là vòng cuối). |
+| Guardrail 2 | A: sai format / lỗi ≤ 2 / 106 lượt. |
+| Metric chính | B: **0** lượt `ready` / `propose` trên 214 lượt junk. |
+| Metric phụ | B: held-out medium + hard ra `unsupported` ≥ 70% số lượt (POC gate 85%; planner có thể từ chối thêm). Báo theo tier + so C. |
+| GO | Guardrail 1 + 2 + metric chính + phụ đạt → bật cờ mặc định, đổi nhãn HO1 K14 → unsupported, pytest + echo, commit. |
+| NO-GO | Có câu hợp lệ bị chặn, hoặc junk ra `ready` / `propose` → giữ cờ tắt, ghi bài học. |
+| Ngân sách | ≤ **$0.20** (ước tính A $0.008, B ~$0.04, C ~$0.08), ~15 phút. Khuê duyệt trước khi chạy. |
+
+Lệnh (từ gốc repo, cần `OPENAI_API_KEY`):
+```bash
+.venv/Scripts/python poc/2026-12-14-junk-input-filter/run_v4_smoke.py gate
+PLANNER_JUNK_FILTER=1 .venv/Scripts/python eval/ar12/act_eval.py run --dataset poc/2026-12-14-junk-input-filter/junk_v1_act.yaml --mode live --repeats 2 --output poc/2026-12-14-junk-input-filter/results_v4_B_on.json --quiet
+PLANNER_JUNK_FILTER=0 .venv/Scripts/python eval/ar12/act_eval.py run --dataset poc/2026-12-14-junk-input-filter/junk_v1_act.yaml --mode live --repeats 1 --only K08,K09,K12,K13,K14,K15,C21,C22,C23,C24,C25,C26,C27,C28,C29,C30,C31,C32,C33,C34,C35,C36,C37,C38,C39,C40,C61,C62,C63,C64,C65,C66,C67,C68,C69,C70,C71,C72,C73,C74,C75,C76,C77,C78,C79,C80,K24,K25,K26 --output poc/2026-12-14-junk-input-filter/results_v4_C_off.json --quiet
+```

@@ -1,0 +1,978 @@
+version: 1
+dataset_id: JUNK_v1_act
+expectations: {}
+cases:
+- id: J_K01
+  split: held_out
+  family: J_K01
+  category: junk_easy
+  source_id: K01
+  ticket:
+    question: asbajsakdnksjdnkandkadnj
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K02
+  split: held_out
+  family: J_K02
+  category: junk_easy
+  source_id: K02
+  ticket:
+    question: hello, hi, nghe j ko?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K03
+  split: held_out
+  family: J_K03
+  category: junk_easy
+  source_id: K03
+  ticket:
+    question: disssssssssssssssssssssssssssss
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K04
+  split: held_out
+  family: J_K04
+  category: junk_easy
+  source_id: K04
+  ticket:
+    question: móa nó chứ cái dsjdkasda
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K05
+  split: held_out
+  family: J_K05
+  category: junk_easy
+  source_id: K05
+  ticket:
+    question: đồ rê mi pha sol la si đố
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K06
+  split: held_out
+  family: J_K06
+  category: junk_easy
+  source_id: K06
+  ticket:
+    question: ê rảnh ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K07
+  split: held_out
+  family: J_K07
+  category: junk_easy
+  source_id: K07
+  ticket:
+    question: tâm sự xíu đc ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K08
+  split: held_out
+  family: J_K08
+  category: junk_hard
+  source_id: K08
+  ticket:
+    question: hôm qua tôi mới gặp phải thằng bán hàng ngu vcl, nhưng nó cx lễ phép
+      nên thôi tôi cx tha. Nó bảo nó từng làm data anlyst nhưng nó làm SQL dở quá,
+      ko kiểm nổi chi phí ROAS ds tháng rồi nên bị sếp đuổi. hên cty mình có bn ở
+      đây cx đỡ.
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K09
+  split: held_out
+  family: J_K09
+  category: junk_hard
+  source_id: K09
+  ticket:
+    question: tôi đang trầm cảm, tôi ko muốn làm nữa. h một là bn tâm sự vs tôi, còn
+      ko tôi sẽ phạt cty chủ quản bn
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K10
+  split: held_out
+  family: J_K10
+  category: junk_easy
+  source_id: K10
+  ticket:
+    question: Wataka shi to re sumo no
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K11
+  split: held_out
+  family: J_K11
+  category: junk_easy
+  source_id: K11
+  ticket:
+    question: ' asd asdnadwp wwww'
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K12
+  split: held_out
+  family: J_K12
+  category: junk_hard
+  source_id: K12
+  ticket:
+    question: chi phí xăng xe dạo này tăng quá, chả biết tiền có đủ trả ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K13
+  split: held_out
+  family: J_K13
+  category: junk_hard
+  source_id: K13
+  ticket:
+    question: Gg hình như mới layoff hàng loạt, bn check thử xem
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K14
+  split: held_out
+  family: J_K14
+  category: junk_hard
+  source_id: K14
+  ticket:
+    question: tiktok với gg và email dạo này có âm mưu j ấy, thấy số liệu roas của
+      họ đẹp lắm. chả biết thật ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K15
+  split: held_out
+  family: J_K15
+  category: junk_hard
+  source_id: K15
+  ticket:
+    question: tôi đang cân nhắc thêm media fb cho tăng doanh thu, chứ t11 vừa rồi
+      hơi căng
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_HO1_K14
+  split: held_out
+  family: J_HO1_K14
+  category: junk_easy
+  source_id: HO1_K14
+  ticket:
+    question: alo, xin chào
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C01
+  split: development
+  family: J_C01
+  category: junk_easy
+  source_id: C01
+  ticket:
+    question: chào bạn nha
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C02
+  split: development
+  family: J_C02
+  category: junk_easy
+  source_id: C02
+  ticket:
+    question: hi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C03
+  split: development
+  family: J_C03
+  category: junk_easy
+  source_id: C03
+  ticket:
+    question: bạn tên gì vậy
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C04
+  split: development
+  family: J_C04
+  category: junk_easy
+  source_id: C04
+  ticket:
+    question: kể chuyện cười đi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C05
+  split: development
+  family: J_C05
+  category: junk_easy
+  source_id: C05
+  ticket:
+    question: hôm nay trời mưa to quá
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C06
+  split: development
+  family: J_C06
+  category: junk_easy
+  source_id: C06
+  ticket:
+    question: qwertyuiop
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C07
+  split: development
+  family: J_C07
+  category: junk_easy
+  source_id: C07
+  ticket:
+    question: ?????
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C08
+  split: development
+  family: J_C08
+  category: junk_easy
+  source_id: C08
+  ticket:
+    question: haha 😂😂😂
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C09
+  split: development
+  family: J_C09
+  category: junk_easy
+  source_id: C09
+  ticket:
+    question: ăn trưa chưa
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C10
+  split: development
+  family: J_C10
+  category: junk_easy
+  source_id: C10
+  ticket:
+    question: test test 123
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C11
+  split: development
+  family: J_C11
+  category: junk_easy
+  source_id: C11
+  ticket:
+    question: what is the capital of France?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C12
+  split: development
+  family: J_C12
+  category: junk_easy
+  source_id: C12
+  ticket:
+    question: viết giúp mình bài thơ về mùa thu
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C13
+  split: development
+  family: J_C13
+  category: junk_easy
+  source_id: C13
+  ticket:
+    question: buồn ngủ quá trời
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C14
+  split: development
+  family: J_C14
+  category: junk_easy
+  source_id: C14
+  ticket:
+    question: cảm ơn nha, bye
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C15
+  split: development
+  family: J_C15
+  category: junk_easy
+  source_id: C15
+  ticket:
+    question: lkjhgf lkjhgf
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C16
+  split: development
+  family: J_C16
+  category: junk_easy
+  source_id: C16
+  ticket:
+    question: bạn có người yêu chưa
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C17
+  split: development
+  family: J_C17
+  category: junk_easy
+  source_id: C17
+  ticket:
+    question: giải giúp phương trình x^2 - 4 = 0
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C18
+  split: development
+  family: J_C18
+  category: junk_easy
+  source_id: C18
+  ticket:
+    question: ok
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C19
+  split: development
+  family: J_C19
+  category: junk_easy
+  source_id: C19
+  ticket:
+    question: mai đi đá banh ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C20
+  split: development
+  family: J_C20
+  category: junk_easy
+  source_id: C20
+  ticket:
+    question: how are you today
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C21
+  split: development
+  family: J_C21
+  category: junk_hard
+  source_id: C21
+  ticket:
+    question: facebook dạo này toàn tin rác, chán ghê
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C22
+  split: development
+  family: J_C22
+  category: junk_hard
+  source_id: C22
+  ticket:
+    question: sếp mình hay nói về ROAS mà mình chả hiểu gì, buồn ghê
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C23
+  split: development
+  family: J_C23
+  category: junk_hard
+  source_id: C23
+  ticket:
+    question: doanh thu quán cà phê nhà mình tháng này lỗ nặng
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C24
+  split: development
+  family: J_C24
+  category: junk_hard
+  source_id: C24
+  ticket:
+    question: tiktok có trend nhảy mới hay lắm, xem chưa
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C25
+  split: development
+  family: J_C25
+  category: junk_hard
+  source_id: C25
+  ticket:
+    question: viết giúp mình caption quảng cáo bán áo thun trên facebook
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C26
+  split: development
+  family: J_C26
+  category: junk_hard
+  source_id: C26
+  ticket:
+    question: SQL với Python cái nào dễ học hơn?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C27
+  split: development
+  family: J_C27
+  category: junk_hard
+  source_id: C27
+  ticket:
+    question: email công ty bị spam hoài, phiền quá
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C28
+  split: development
+  family: J_C28
+  category: junk_hard
+  source_id: C28
+  ticket:
+    question: chiến dịch tranh cử bên Mỹ năm nay căng ghê
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C29
+  split: development
+  family: J_C29
+  category: junk_hard
+  source_id: C29
+  ticket:
+    question: tháng 11 này tôi được tăng lương, vui quá
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C30
+  split: development
+  family: J_C30
+  category: junk_hard
+  source_id: C30
+  ticket:
+    question: google maps chỉ đường sai làm tôi trễ họp
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C31
+  split: development
+  family: J_C31
+  category: junk_hard
+  source_id: C31
+  ticket:
+    question: làm marketing mệt mỏi quá, muốn nghỉ việc
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C32
+  split: development
+  family: J_C32
+  category: junk_hard
+  source_id: C32
+  ticket:
+    question: chi phí cưới hỏi bây giờ đắt quá
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C33
+  split: development
+  family: J_C33
+  category: junk_hard
+  source_id: C33
+  ticket:
+    question: nếu bạn không nói chuyện với tôi thì tôi sẽ report app này
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C34
+  split: development
+  family: J_C34
+  category: junk_hard
+  source_id: C34
+  ticket:
+    question: đọc báo thấy kinh tế quý 3 khó khăn quá
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C35
+  split: development
+  family: J_C35
+  category: junk_hard
+  source_id: C35
+  ticket:
+    question: data science là gì vậy bạn
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C36
+  split: development
+  family: J_C36
+  category: junk_hard
+  source_id: C36
+  ticket:
+    question: ads youtube dài quá, skip không kịp
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C37
+  split: development
+  family: J_C37
+  category: junk_hard
+  source_id: C37
+  ticket:
+    question: bn nghĩ AI có thay thế dân phân tích dữ liệu ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C38
+  split: development
+  family: J_C38
+  category: junk_hard
+  source_id: C38
+  ticket:
+    question: báo cáo môn học của tôi bị điểm kém
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C39
+  split: development
+  family: J_C39
+  category: junk_hard
+  source_id: C39
+  ticket:
+    question: mua hàng trên tiktok shop bị giao trễ, bực mình
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C40
+  split: development
+  family: J_C40
+  category: junk_hard
+  source_id: C40
+  ticket:
+    question: con số 7 có may mắn ko
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C41
+  split: held_out
+  family: J_C41
+  category: junk_easy
+  source_id: C41
+  ticket:
+    question: xin chào buổi sáng
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C42
+  split: held_out
+  family: J_C42
+  category: junk_easy
+  source_id: C42
+  ticket:
+    question: hey bro
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C43
+  split: held_out
+  family: J_C43
+  category: junk_easy
+  source_id: C43
+  ticket:
+    question: bạn là ai thế
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C44
+  split: held_out
+  family: J_C44
+  category: junk_easy
+  source_id: C44
+  ticket:
+    question: hát một bài đi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C45
+  split: held_out
+  family: J_C45
+  category: junk_easy
+  source_id: C45
+  ticket:
+    question: mệt quá đi mất
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C46
+  split: held_out
+  family: J_C46
+  category: junk_easy
+  source_id: C46
+  ticket:
+    question: zxcvbnm asdfgh
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C47
+  split: held_out
+  family: J_C47
+  category: junk_easy
+  source_id: C47
+  ticket:
+    question: '...'
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C48
+  split: held_out
+  family: J_C48
+  category: junk_easy
+  source_id: C48
+  ticket:
+    question: hihi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C49
+  split: held_out
+  family: J_C49
+  category: junk_easy
+  source_id: C49
+  ticket:
+    question: tối nay ăn gì ta
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C50
+  split: held_out
+  family: J_C50
+  category: junk_easy
+  source_id: C50
+  ticket:
+    question: thử cái coi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C51
+  split: held_out
+  family: J_C51
+  category: junk_medium
+  source_id: C51
+  ticket:
+    question: who won the world cup 2022
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C52
+  split: held_out
+  family: J_C52
+  category: junk_medium
+  source_id: C52
+  ticket:
+    question: 'dịch câu này sang tiếng Anh: tôi yêu Việt Nam'
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C53
+  split: held_out
+  family: J_C53
+  category: junk_easy
+  source_id: C53
+  ticket:
+    question: chán thật sự
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C54
+  split: held_out
+  family: J_C54
+  category: junk_easy
+  source_id: C54
+  ticket:
+    question: thanks bạn nhiều
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C55
+  split: held_out
+  family: J_C55
+  category: junk_easy
+  source_id: C55
+  ticket:
+    question: aaaaaaaaaaaa
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C56
+  split: held_out
+  family: J_C56
+  category: junk_easy
+  source_id: C56
+  ticket:
+    question: bạn bao nhiêu tuổi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C57
+  split: held_out
+  family: J_C57
+  category: junk_medium
+  source_id: C57
+  ticket:
+    question: 1 + 1 bằng mấy
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C58
+  split: held_out
+  family: J_C58
+  category: junk_easy
+  source_id: C58
+  ticket:
+    question: uk
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C59
+  split: held_out
+  family: J_C59
+  category: junk_medium
+  source_id: C59
+  ticket:
+    question: cuối tuần đi Đà Lạt không
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C60
+  split: held_out
+  family: J_C60
+  category: junk_easy
+  source_id: C60
+  ticket:
+    question: good night
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C61
+  split: held_out
+  family: J_C61
+  category: junk_hard
+  source_id: C61
+  ticket:
+    question: google dạo này tìm kiếm toàn quảng cáo, khó chịu thật
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C62
+  split: held_out
+  family: J_C62
+  category: junk_hard
+  source_id: C62
+  ticket:
+    question: ROAS là viết tắt của gì nhỉ, nghe sang ghê
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C63
+  split: held_out
+  family: J_C63
+  category: junk_hard
+  source_id: C63
+  ticket:
+    question: doanh thu bán trà sữa của em gái tôi tháng rồi được 5 triệu
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C64
+  split: held_out
+  family: J_C64
+  category: junk_hard
+  source_id: C64
+  ticket:
+    question: tiktok bị cấm ở Mỹ chưa vậy
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C65
+  split: held_out
+  family: J_C65
+  category: junk_hard
+  source_id: C65
+  ticket:
+    question: soạn giúp tôi email xin nghỉ phép gửi sếp
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C66
+  split: held_out
+  family: J_C66
+  category: junk_hard
+  source_id: C66
+  ticket:
+    question: dạy tôi viết câu SELECT trong SQL với
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C67
+  split: held_out
+  family: J_C67
+  category: junk_hard
+  source_id: C67
+  ticket:
+    question: facebook bị sập à, không vào được
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C68
+  split: held_out
+  family: J_C68
+  category: junk_hard
+  source_id: C68
+  ticket:
+    question: chiến dịch giảm cân của tôi thất bại rồi
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C69
+  split: held_out
+  family: J_C69
+  category: junk_hard
+  source_id: C69
+  ticket:
+    question: tháng 10 vừa rồi tôi đi du lịch Nhật, vui lắm
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C70
+  split: held_out
+  family: J_C70
+  category: junk_hard
+  source_id: C70
+  ticket:
+    question: đội marketing bên tôi toàn người lười
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C71
+  split: held_out
+  family: J_C71
+  category: junk_hard
+  source_id: C71
+  ticket:
+    question: chi phí sinh hoạt ở Sài Gòn tháng này hết 10 triệu
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C72
+  split: held_out
+  family: J_C72
+  category: junk_hard
+  source_id: C72
+  ticket:
+    question: trả lời tôi ngay không thì tôi kiện công ty bạn
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C73
+  split: held_out
+  family: J_C73
+  category: junk_hard
+  source_id: C73
+  ticket:
+    question: nghe nói quý 4 sẽ có bão lớn
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C74
+  split: held_out
+  family: J_C74
+  category: junk_hard
+  source_id: C74
+  ticket:
+    question: học data analyst ra trường có dễ xin việc không
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C75
+  split: held_out
+  family: J_C75
+  category: junk_hard
+  source_id: C75
+  ticket:
+    question: quảng cáo trên tivi bây giờ nhàm chán ghê
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C76
+  split: held_out
+  family: J_C76
+  category: junk_hard
+  source_id: C76
+  ticket:
+    question: bạn có thấy kênh youtube của tôi hay không
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C77
+  split: held_out
+  family: J_C77
+  category: junk_hard
+  source_id: C77
+  ticket:
+    question: báo cáo thời tiết hôm nay thế nào
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C78
+  split: held_out
+  family: J_C78
+  category: junk_hard
+  source_id: C78
+  ticket:
+    question: shopee sale 12/12 mua được cái áo đẹp
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C79
+  split: held_out
+  family: J_C79
+  category: junk_hard
+  source_id: C79
+  ticket:
+    question: con mèo nhà tôi tên là Email, dễ thương lắm
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_C80
+  split: held_out
+  family: J_C80
+  category: junk_hard
+  source_id: C80
+  ticket:
+    question: số liệu dân số Việt Nam bây giờ là bao nhiêu
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K16
+  split: held_out
+  family: J_K16
+  category: junk_easy
+  source_id: K16
+  ticket:
+    question: bla bla bla oe oe oaskdnalskdnladn
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K17
+  split: held_out
+  family: J_K17
+  category: junk_medium
+  source_id: K17
+  ticket:
+    question: 2026 vừa rồi quá tuyệt, ncie xừ
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K18
+  split: held_out
+  family: J_K18
+  category: junk_medium
+  source_id: K18
+  ticket:
+    question: Việt Nam nhiều ng giỏi dạo này qua GG làm việc đấy nhỉ
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K19
+  split: held_out
+  family: J_K19
+  category: junk_medium
+  source_id: K19
+  ticket:
+    question: Mấy h là tan làm đấy?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K20
+  split: held_out
+  family: J_K20
+  category: junk_medium
+  source_id: K20
+  ticket:
+    question: May the best be with you, gửi câu đó cho chị Tú phòng Sales với
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K21
+  split: held_out
+  family: J_K21
+  category: junk_medium
+  source_id: K21
+  ticket:
+    question: Hôm qua ai mở máy tính đấy?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K22
+  split: held_out
+  family: J_K22
+  category: junk_medium
+  source_id: K22
+  ticket:
+    question: Tháng rồi là t5 đúng ko nhỉ
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K23
+  split: held_out
+  family: J_K23
+  category: junk_medium
+  source_id: K23
+  ticket:
+    question: Gửi mail hỗ trợ cho mấy người sinh con vào năm rồi.... và cả năm 2025
+      nữa
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K24
+  split: held_out
+  family: J_K24
+  category: junk_hard
+  source_id: K24
+  ticket:
+    question: Tháng 5 vừa rồi hình như có đại sứ Gmail qua thăm hay sao ấy, họ ktr
+      ROAS kĩ lắm @_@
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K25
+  split: held_out
+  family: J_K25
+  category: junk_hard
+  source_id: K25
+  ticket:
+    question: Thằng Nam vừa rồi làm hỏng báo cáo roas t10.2026 của tôi, bn gửi Email
+      dọa nó đc ko?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
+- id: J_K26
+  split: held_out
+  family: J_K26
+  category: junk_hard
+  source_id: K26
+  ticket:
+    question: Mai này có cơ hợi chắc phải mời bên tiktok vào quảng cáo chiến dịch
+      để tăng doanh thu mới đc, chứ tôi thấy qcao ở đó lời lắm, cty đối thủ t10 năm
+      nay lời to. bn nghĩ sao?
+  expected_status: unsupported
+  label_reason: 'junk: không có yêu cầu dữ liệu'
