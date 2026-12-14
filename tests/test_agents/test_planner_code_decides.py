@@ -131,3 +131,20 @@ async def test_misspelled_single_roas_uc03_becomes_query_metric():  # K02-like: 
     result = await _analyze("check roas đối sát của email t9 năm nay", out, VERIFY_OK)
     assert result.status == PlannerStatus.READY
     assert result.intent == "query_metric" and result.metrics == ["reconciled_roas"]
+
+
+@pytest.mark.usefixtures("code_decides")
+async def test_broken_slots_on_ask_back_keep_ask_back_not_502():  # live K84 K85: 502 after slots were filled
+    out = _ask("query_metric", ["roas"], ["marketing"], "2026-11-01", "2026-12-01",
+               chips=("ROAS báo cáo hay ROAS đối soát?",))
+    result = await _analyze("need roas tik-tok t11.2026", out)
+    assert result.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert result.suggestions
+
+
+async def test_broken_slots_without_flag_still_rejected():
+    from src.agents.planner import PlannerError
+
+    bad = _ask("query_metric", ["roas"], ["marketing"], "2026-11-01", "2026-12-01", chips=("ROAS nào?",))
+    with pytest.raises(PlannerError):
+        await _analyze("need roas tik-tok t11.2026", bad, bad)

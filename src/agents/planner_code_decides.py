@@ -47,6 +47,14 @@ def _is_two_roas_one_period(analysis: PlannerAnalysis, question: str) -> bool:
     )
 
 
+def without_slots(analysis: PlannerAnalysis) -> PlannerAnalysis | None:
+    """Return an ask-back stripped of its slots (the pre-flag shape), or None when it is not an ask-back."""
+    if analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
+        return None
+    logger.info("planner_code_decides_drop_slots")
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=analysis.suggestions)
+
+
 def overrule_clarification(
     raw: PlannerAnalysis,
     validated: PlannerAnalysis,

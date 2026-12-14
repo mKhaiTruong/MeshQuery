@@ -98,7 +98,12 @@ from src.agents.planner_channels import read_channel_scope as read_channel_scope
 from src.agents.planner_channels import sales_channel_filter_issue as sales_channel_filter_issue
 from src.agents.planner_channels import unavailable_channel_message as unavailable_channel_message
 from src.agents.planner_channels import unavailable_channels as unavailable_channels
-from src.agents.planner_code_decides import SLOT_INSTRUCTION, code_decides_enabled, overrule_clarification
+from src.agents.planner_code_decides import (
+    SLOT_INSTRUCTION,
+    code_decides_enabled,
+    overrule_clarification,
+    without_slots,
+)
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
@@ -534,7 +539,14 @@ async def analyze_ticket(
 
     def decode(content: str) -> PlannerAnalysis:
         raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
-        result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
+        try:
+            result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
+        except ValueError:
+            if not (code_decides and (raw := without_slots(raw)) is not None):
+                raise
+            # Slot của câu hỏi lại chỉ để code phán: slot hỏng (metric lạ, kênh không có trong câu…) → bỏ slot,
+            # giữ câu hỏi lại như trước khi bật cờ, không biến thành 502 (live HO1 K84 K85).
+            result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
         if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
             return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
         return result
