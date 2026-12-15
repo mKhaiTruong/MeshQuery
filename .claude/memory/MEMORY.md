@@ -5,3 +5,4 @@
 - [Handoff](meshquery-handoff.md) — trạng thái mới nhất + việc tiếp theo, đọc đầu phiên
 - [Star retirement + HISTORY BOOK](star-retirement-history-book.md) — retired ★≥5 case fails → reset stars, back to dev, look up old rules by id
 - [Junk set tiers](junk-set-difficulty-tiers.md) — eval/junk/junk_v1.yaml: easy vs hard (hard = checklist end-to-end)
+- [Eval config parity](eval-config-parity.md) — live 'regression'? diff the run's RAG/cascade flags vs baseline first; act_eval refuses drift

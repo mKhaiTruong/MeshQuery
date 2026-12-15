@@ -31,6 +31,15 @@ its share, with --max-usd / N), then merged in dataset order. Processes, not asy
 module-level hooks per case, so cases must not share one process concurrently. Latency under N > 1 includes
 contention; use --workers 1 for latency numbers.
 
+Config guard (live): the baseline runs with PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 (BASELINE_FLAGS). A live run
+whose flags differ is refused, because its colours are not comparable (2026-12-15: smoke @4e501b3 ran with RAG off
+from .env and N82/N54 "regressed" — same prompts byte for byte once the flags matched). Pass --allow-config-drift
+for a deliberate ablation; the report's "rag" block records what ran.
+
+Few-shot misses: with PLANNER_RAG_EXAMPLES on, a slow embedding (> 1.5 s) silently falls back to the base prompt.
+Each repeat records few_shot_missed (Planner prompts built without examples); summary.few_shot_missed totals them,
+so a noisy run can be told apart from a real regression.
+
 Latency: wall time of each repeat (whole API path: guards, Planner, cascade, verifier); summary.latency_s has
 p50 / p95 / max over all repeats (nearest rank).
 """
@@ -204,6 +213,35 @@ async def run(args):
     return write_report(args, rows, run_cost, latencies, stopped, len(cases))
 
 
+BASELINE_FLAGS = {"rag_enabled": True, "rag_examples": True}
+
+
+def config_drift() -> dict[str, tuple[object, object]]:
+    """Flags whose current value differs from BASELINE_FLAGS -> {name: (now, baseline)}."""
+    return {name: (flag(name), want) for name, want in BASELINE_FLAGS.items() if flag(name) != want}
+
+
+_few_shot_missed = [0]
+
+
+def count_few_shot_misses() -> None:
+    """Wrap the Planner prompt builder: count prompts built without few-shot while PLANNER_RAG_EXAMPLES is on."""
+    from src.agents import planner
+
+    if getattr(planner._system_prompt, "_counts_misses", False):
+        return
+    inner = planner._system_prompt
+
+    async def wrapped(question, retriever):
+        prompt = await inner(question, retriever)
+        if flag("rag_examples") and planner._RAG_HEADING not in prompt:
+            _few_shot_missed[0] += 1
+        return prompt
+
+    wrapped._counts_misses = True
+    planner._system_prompt = wrapped
+
+
 async def run_cases(args, cases):
     """Run ``cases`` serially in this process -> (rows, run_cost, latencies, stop_reason)."""
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
@@ -217,7 +255,7 @@ async def run_cases(args, cases):
         reps = []
         for _ in range(args.repeats):
             llm = echo_llm(case) if args.mode == "echo" else None
-            started = time.perf_counter()
+            started, missed_before = time.perf_counter(), _few_shot_missed[0]
             with get_usage_metadata_callback() as usage:
                 try:
                     trace = await run_runtime_case(case["ticket"], llm=llm, knowledge_scope=scope)
@@ -225,6 +263,7 @@ async def run_cases(args, cases):
                 except Exception as exc:  # keep going; a crash is a fail
                     rep = {"pass": False, "kind": "crash", "errors": [f"{type(exc).__name__}:{exc}"[:300]]}
             rep["latency_s"] = round(time.perf_counter() - started, 3)
+            rep["few_shot_missed"] = _few_shot_missed[0] - missed_before
             latencies.append(rep["latency_s"])
             rep["cost"] = usage_cost(usage.usage_metadata)
             add_cost(run_cost, rep["cost"])
@@ -256,6 +295,8 @@ def run_sharded(args, cases):
         cmd = [sys.executable, str(Path(__file__).resolve()), "run", "--dataset", args.dataset, "--mode", args.mode,
                "--repeats", str(args.repeats), "--only", ",".join(c["id"] for c in shard), "--workers", "1",
                "--max-usd", str(args.max_usd / workers), "--output", str(out_dir / f"shard{i}.json"), "--quiet"]
+        if getattr(args, "allow_config_drift", False):
+            cmd.append("--allow-config-drift")
         procs.append(_spawn(cmd))
     codes = [proc.wait() for proc in procs]
     if any(codes):
@@ -292,6 +333,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         "latency_s": latency_summary(latencies),
         "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": total_cases} if stopped else None,
         "workers": getattr(args, "workers", 1),
+        "few_shot_missed": sum(rep.get("few_shot_missed", 0) for r in rows for rep in r["repeats"]),
     }
     report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
@@ -305,6 +347,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         usd, lat = summary["cost"]["usd_per_run"], summary["latency_s"] or {}
         print(f"verdicts={summary['verdicts']} runs={calls} usd_total={total_usd or 0:.4f}"
               f" usd_per_run={usd or 0:.5f} p50={lat.get('p50')}s p95={lat.get('p95')}s"
+              f"{' few_shot_missed=' + str(summary['few_shot_missed']) if summary['few_shot_missed'] else ''}"
               f"{' STOPPED_EARLY' if stopped else ''} -> {args.output}")
     else:
         print(json.dumps(summary, ensure_ascii=False, indent=1))
@@ -348,6 +391,8 @@ def compare(args):
             print(f"$ {label}: total ${cost['usd_total']:.4f} · ${cost['usd_per_run']:.5f}/câu-lượt ({cost['runs']} lượt)")
         if lat:
             print(f"⏱ {label}: p50 {lat['p50']}s · p95 {lat['p95']}s · max {lat['max']}s ({lat['n']} lượt)")
+        if summary.get("few_shot_missed"):
+            print(f"⚠️ {label}: few-shot missed in {summary['few_shot_missed']} Planner prompt(s) (embedding > 1.5s)")
         if summary.get("stopped_early"):
             print(f"⚠️ {label}: STOPPED EARLY {summary['stopped_early']}")
 
@@ -368,6 +413,8 @@ def main():
                    help="live only: stop before the next case once the run has spent this much (0 = no cap)")
     r.add_argument("--quiet", action="store_true",
                    help="print only non-PASS cases + a one-line summary; mute app logs (full detail stays in --output)")
+    r.add_argument("--allow-config-drift", action="store_true",
+                   help="live only: run even if RAG flags differ from BASELINE_FLAGS (ablation; colours not comparable)")
     c = sub.add_parser("compare")
     c.add_argument("--baseline")
     c.add_argument("--colors", required=True)
@@ -382,6 +429,10 @@ def main():
         from src.config import get_settings, llm_api_key
         if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or llm_api_key(get_settings())):
             sys.exit("live mode needs OPENAI_API_KEY")
+        if args.mode == "live" and (drift := config_drift()) and not args.allow_config_drift:
+            sys.exit(f"live run refused: flags differ from the baseline {drift} (now, baseline). "
+                     "Set PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1, or pass --allow-config-drift for an ablation.")
+        count_few_shot_misses()
         if args.mode == "echo":
             os.environ.pop("OPENAI_API_KEY", None)
             # Gate câu nhảm tự tạo LLM và đọc key từ .env: echo thay bằng fixture "data_request" (lexicon vẫn chạy), $0.

@@ -44,6 +44,8 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
   --colors eval/ar12/colors_baseline_d611f9f.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
+**Live thiếu cờ RAG → bị từ chối** (bài học 2026-12-15: smoke @4e501b3 chạy RAG tắt từ `.env` → N82/N54 "rớt" giả; cùng cờ thì messages gửi LLM giống từng byte với @de0e49a). Cố ý ablation: `--allow-config-drift`. Report có `few_shot_missed` = số prompt Planner mất few-shot vì embedding > 1.5s (nhiễu, không phải regression).
+
 Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
 Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
 

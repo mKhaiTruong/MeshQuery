@@ -120,3 +120,29 @@ def test_strict_failure():
     assert "FLAKY" in act_eval.strict_failure({"verdicts": {"PASS": 2, "FLAKY": 1}})
     assert "stopped_early" in act_eval.strict_failure(
         {"verdicts": {"PASS": 2}, "stopped_early": {"reason": "max_usd 1 reached"}})
+
+
+def test_config_drift_flags_rag_off(monkeypatch):
+    monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
+    assert act_eval.config_drift() == {"rag_examples": (False, True)}
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+    assert act_eval.config_drift() == {}
+
+
+def test_few_shot_miss_counter(monkeypatch):
+    from src.agents import planner
+
+    prompts = iter(["base only", f"base\n\n{planner._RAG_HEADING}\n\nex"])
+
+    async def fake(question, retriever):
+        return next(prompts)
+
+    monkeypatch.setattr(planner, "_system_prompt", fake)
+    monkeypatch.setattr(act_eval, "_few_shot_missed", [0])
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+    act_eval.count_few_shot_misses()
+    act_eval.count_few_shot_misses()  # idempotent: no double wrap
+    asyncio.run(planner._system_prompt("q", None))
+    asyncio.run(planner._system_prompt("q", None))
+    assert act_eval._few_shot_missed == [1]
