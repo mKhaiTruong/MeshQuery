@@ -7,6 +7,7 @@
 - **Ý tưởng**: `IDEAS.md` + skill `/ideas`. Đọc trước khi brainstorm; ý tưởng được giữ → ghi ngay; xong experiment → cập nhật ✅/❌ kèm số.
 - **POC**: skill `/poc` (thẻ POC + bảng đối chiếu + GO/NO-GO, lưu `poc/<ngày>-<slug>/`); bước 0 tự đánh giá có cần POC không.
 - **Experiment**: chốt baseline + metric trước khi code, báo bảng so sánh. Eval theo màu Green/Yellow/Red (memory bên dưới).
+- **Provider (từ 2026-12-15)**: thẻ VietinBank bị OpenAI từ chối → gọi `openai/*` qua **OpenRouter** (`LLM_BASE_URL` + `OPENROUTER_API_KEY`, ép provider OpenAI, không fallback). Smoke26 @02e7c08: 0 🟢 rớt thật so @0bd88a1 (N27 lỗi cũ, N09 nhiễu 5/6), $ cùng 26 câu ×1.28 (4.1-mini cache hit thấp hơn). Quay về OpenAI: để trống `LLM_BASE_URL`, bỏ tiền tố `openai/`.
 - **Chi phí API là giới hạn chính**: test bằng mock (unset `OPENAI_API_KEY`, `PLANNER_LLM`); không gọi API trả phí nếu Khuê chưa đồng ý; chạy tiền thật chỉ để chốt số.
 - **Baseline hiện tại**: `.venv` (uv, Python 3.11) → `ruff check src tests` sạch, `pytest -q` **2887 pass / 18 skip** (+ CI GitHub-hosted xanh).
 - **Baseline live chính thức @0bd88a1 (2026-12-14)**: HO1 **104/106** (FLAKY K08 K14, 0 FAIL, $0.287), AR12 **106/107** (N27 FAIL 2/2, chạy lại 3 lượt = FLAKY 2/3 ready; code path không đổi → nhiễu LLM, $0.184). **Junk gate bật mặc định** (2026-12-14, `planner_guards/junk_input.py`, `PLANNER_JUNK_FILTER=0` để tắt; HO1 K14 nhãn mới `unsupported`). Kiến trúc 6 tầng đủ khung: (5) text-to-SQL cờ `PLANNER_TEXT_TO_SQL` (tắt), (6) `pipeline_monitor` + `GET /api/v1/monitor/pipeline`.

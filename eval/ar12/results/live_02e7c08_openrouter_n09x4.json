@@ -1,0 +1,277 @@
+{
+ "mode": "live",
+ "repeats": 4,
+ "code_revision": "02e7c08eee8671f6254f332d5a5d67e89de41175",
+ "dataset": "eval/ar12/planner_unseen_v2.yaml",
+ "generated_at": "2026-12-15T04:00:42.007919+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "1"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "summary": {
+  "verdicts": {
+   "PASS": 1
+  },
+  "cost": {
+   "by_model": {
+    "openai/gpt-4o-mini": {
+     "in": 23306,
+     "cached_in": 21888,
+     "out": 333,
+     "usd": 0.0020541
+    },
+    "openai/gpt-4.1-mini": {
+     "in": 23306,
+     "cached_in": 17280,
+     "out": 371,
+     "usd": 0.004732
+    },
+    "total": {
+     "in": 46612,
+     "cached_in": 39168,
+     "out": 704,
+     "usd": 0.0067861
+    }
+   },
+   "usd_total": 0.0067861,
+   "runs": 4,
+   "usd_per_run": 0.001696525
+  },
+  "by_group": {
+   "clear": {
+    "PASS": 1
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "AR12_09",
+   "source_id": "N09",
+   "group": "clear",
+   "style": "no_diacritics",
+   "question": "so sanh ROAS bao cao Google thang 10 va thang 11/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0067861,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "reported_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": "2026-10-01",
+       "compare_end": "2026-11-01",
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5450,
+       "cached_in": 4224,
+       "out": 72,
+       "usd": 0.0005439
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5450,
+       "cached_in": 0,
+       "out": 107,
+       "usd": 0.0023512
+      },
+      "total": {
+       "in": 10900,
+       "cached_in": 4224,
+       "out": 179,
+       "usd": 0.0028951
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "reported_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": "2026-10-01",
+       "compare_end": "2026-11-01",
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5952,
+       "cached_in": 5888,
+       "out": 87,
+       "usd": 0.0005034
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5952,
+       "cached_in": 5760,
+       "out": 88,
+       "usd": 0.0007935999999999999
+      },
+      "total": {
+       "in": 11904,
+       "cached_in": 11648,
+       "out": 175,
+       "usd": 0.001297
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "reported_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": "2026-10-01",
+       "compare_end": "2026-11-01",
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5952,
+       "cached_in": 5888,
+       "out": 87,
+       "usd": 0.0005034
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5952,
+       "cached_in": 5760,
+       "out": 88,
+       "usd": 0.0007935999999999999
+      },
+      "total": {
+       "in": 11904,
+       "cached_in": 11648,
+       "out": 175,
+       "usd": 0.001297
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "reported_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": "2026-10-01",
+       "compare_end": "2026-11-01",
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5952,
+       "cached_in": 5888,
+       "out": 87,
+       "usd": 0.0005034
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5952,
+       "cached_in": 5760,
+       "out": 88,
+       "usd": 0.0007935999999999999
+      },
+      "total": {
+       "in": 11904,
+       "cached_in": 11648,
+       "out": 175,
+       "usd": 0.001297
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
