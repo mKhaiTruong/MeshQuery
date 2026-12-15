@@ -34,9 +34,8 @@ env -u OPENAI_API_KEY PYTHONIOENCODING=utf-8 \
   .venv/Scripts/python eval/ar12/act_eval.py run --mode echo \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/echo_<sha>.json
 
-# live — TỐN TIỀN (gpt-4o-mini, ~vài cent). Cấu hình baseline: PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1, 2 lượt
-PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
-  .venv/Scripts/python eval/ar12/act_eval.py run --mode live --repeats 2 \
+# live — TỐN TIỀN (gpt-4o-mini, ~vài cent). Cấu hình = profile `baseline` (mặc định của live), 2 lượt
+PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py run --mode live --profile baseline --repeats 2 \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
 
 # so màu: FAIL nếu có câu 🟢 rớt (file --new là tập con, vd smoke → chỉ so các câu có mặt). In cả $.
@@ -44,10 +43,10 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
   --colors eval/ar12/colors_baseline_d611f9f.yaml --new eval/ar12/results/live_<sha>_rag11.json
 ```
 
-**Live thiếu cờ RAG → bị từ chối** (bài học 2026-12-15: smoke @4e501b3 chạy RAG tắt từ `.env` → N82/N54 "rớt" giả; cùng cờ thì messages gửi LLM giống từng byte với @de0e49a). Cố ý ablation: `--allow-config-drift`. Report có `few_shot_missed` = số prompt Planner mất few-shot vì embedding > 1.5s (nhiễu, không phải regression).
+**Cấu hình chạy = profile** (`catalog/eval_profiles.yaml`, `--profile NAME`; live mặc định `baseline`, echo mặc định không profile). Profile ghi cờ vào env trước khi đọc → thắng `.env`, truyền sang `--workers`; cờ vẫn lệch → dừng. Report ghi `"profile"`. Bài học 2026-12-15: smoke @4e501b3 chạy RAG tắt từ `.env` → N82/N54 "rớt" giả; cùng cờ thì messages gửi LLM giống từng byte với @de0e49a. Ablation = profile khác (`rag_off`, `mini_only`), chỉ so màu giữa 2 run cùng profile. Report có `few_shot_missed` = số prompt Planner mất few-shot vì embedding > 1.5s (nhiễu, không phải regression).
 
 Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
-Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
+Cascade **bật trong `baseline`** (mini hỏi lại → hỏi lại gpt-4.1-mini). Tắt (mini-only): `--profile mini_only`; đổi model: thêm profile mới trong `catalog/eval_profiles.yaml`.
 
 **Chạy song song** `--workers N`: chia câu round-robin cho N process con (mỗi process tuần tự, trần `--max-usd / N`), gộp lại theo thứ tự bộ. Live nên dùng 4; đo độ trễ chuẩn → `--workers 1` (N > 1 có tranh chấp). Echo không nhanh hơn (mỗi process import app ~5s).
 **Trần chi phí** (live): `--max-usd 1.0` mặc định; chạm trần (hoặc model chưa có giá) → dừng trước câu kế, vẫn lưu phần đã chạy, `summary.stopped_early` ghi lý do. `--max-usd 0` = tắt.

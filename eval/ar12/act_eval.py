@@ -31,10 +31,12 @@ its share, with --max-usd / N), then merged in dataset order. Processes, not asy
 module-level hooks per case, so cases must not share one process concurrently. Latency under N > 1 includes
 contention; use --workers 1 for latency numbers.
 
-Config guard (live): the baseline runs with PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 (BASELINE_FLAGS). A live run
-whose flags differ is refused, because its colours are not comparable (2026-12-15: smoke @4e501b3 ran with RAG off
-from .env and N82/N54 "regressed" — same prompts byte for byte once the flags matched). Pass --allow-config-drift
-for a deliberate ablation; the report's "rag" block records what ran.
+Profiles (--profile NAME, catalog/eval_profiles.yaml via eval/profiles.py): the flags a run is measured with are
+declared, not taken from whatever .env holds (2026-12-15: smoke @4e501b3 ran with RAG off from .env and N82/N54
+"regressed" — same prompts byte for byte once the flags matched). The profile is written into os.environ before any
+flag is read (beats .env; --workers children get it too) and checked; a mismatch stops the run. Live defaults to
+`baseline`; echo runs with the process config unless --profile is given. Ablation = another profile (`rag_off`,
+`mini_only`); colours compare only between runs of the same profile. The report records "profile".
 
 Few-shot misses: with PLANNER_RAG_EXAMPLES on, a slow embedding (> 1.5 s) silently falls back to the base prompt.
 Each repeat records few_shot_missed (Planner prompts built without examples); summary.few_shot_missed totals them,
@@ -69,6 +71,7 @@ from langchain_core.messages import AIMessage  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
 
 from eval.planner_runtime import run_runtime_case  # noqa: E402
+from eval.profiles import ProfileError, apply_profile  # noqa: E402
 from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
@@ -208,17 +211,25 @@ def select_cases(args):
 async def run(args):
     cases = select_cases(args)
     if getattr(args, "workers", 1) > 1 and len(cases) > 1:
-        return run_sharded(args, cases)
-    rows, run_cost, latencies, stopped = await run_cases(args, cases)
-    return write_report(args, rows, run_cost, latencies, stopped, len(cases))
+        summary = run_sharded(args, cases)
+    else:
+        rows, run_cost, latencies, stopped = await run_cases(args, cases)
+        summary = write_report(args, rows, run_cost, latencies, stopped, len(cases))
+    stamp_profile(args.output, getattr(args, "profile", None))
+    return summary
 
 
-BASELINE_FLAGS = {"rag_enabled": True, "rag_examples": True}
+def stamp_profile(output, profile):
+    """Record the eval profile in the report JSON (top-level "profile"; None = process config, no profile)."""
+    path = Path(output)
+    report = json.loads(path.read_text(encoding="utf-8"))
+    report = {"profile": profile, **report}
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
-def config_drift() -> dict[str, tuple[object, object]]:
-    """Flags whose current value differs from BASELINE_FLAGS -> {name: (now, baseline)}."""
-    return {name: (flag(name), want) for name, want in BASELINE_FLAGS.items() if flag(name) != want}
+def resolve_profile(mode, profile):
+    """Profile to apply: the one given, else ``baseline`` for live (comparable colours), else None for echo."""
+    return profile or ("baseline" if mode == "live" else None)
 
 
 _few_shot_missed = [0]
@@ -295,8 +306,8 @@ def run_sharded(args, cases):
         cmd = [sys.executable, str(Path(__file__).resolve()), "run", "--dataset", args.dataset, "--mode", args.mode,
                "--repeats", str(args.repeats), "--only", ",".join(c["id"] for c in shard), "--workers", "1",
                "--max-usd", str(args.max_usd / workers), "--output", str(out_dir / f"shard{i}.json"), "--quiet"]
-        if getattr(args, "allow_config_drift", False):
-            cmd.append("--allow-config-drift")
+        if getattr(args, "profile", None):
+            cmd += ["--profile", args.profile]
         procs.append(_spawn(cmd))
     codes = [proc.wait() for proc in procs]
     if any(codes):
@@ -413,14 +424,20 @@ def main():
                    help="live only: stop before the next case once the run has spent this much (0 = no cap)")
     r.add_argument("--quiet", action="store_true",
                    help="print only non-PASS cases + a one-line summary; mute app logs (full detail stays in --output)")
-    r.add_argument("--allow-config-drift", action="store_true",
-                   help="live only: run even if RAG flags differ from BASELINE_FLAGS (ablation; colours not comparable)")
+    r.add_argument("--profile",
+                   help="flag profile from catalog/eval_profiles.yaml (beats .env); default: baseline for live, none for echo")
     c = sub.add_parser("compare")
     c.add_argument("--baseline")
     c.add_argument("--colors", required=True)
     c.add_argument("--new", required=True)
     args = p.parse_args()
     if args.cmd == "run":
+        args.profile = resolve_profile(args.mode, args.profile)
+        if args.profile:
+            try:
+                apply_profile(args.profile)  # trước mọi lần đọc cờ; process con (--workers) thừa kế env + nhận --profile
+            except ProfileError as exc:
+                sys.exit(f"eval profile: {exc}")
         # TRACING_ENABLED=1 → mỗi câu eval là 1 cây trace trên Phoenix (xem vì sao FAIL không cần gọi lại API).
         setup_tracing()
         atexit.register(shutdown_tracing)
@@ -429,9 +446,6 @@ def main():
         from src.config import get_settings, llm_api_key
         if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or llm_api_key(get_settings())):
             sys.exit("live mode needs OPENAI_API_KEY")
-        if args.mode == "live" and (drift := config_drift()) and not args.allow_config_drift:
-            sys.exit(f"live run refused: flags differ from the baseline {drift} (now, baseline). "
-                     "Set PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1, or pass --allow-config-drift for an ablation.")
         count_few_shot_misses()
         if args.mode == "echo":
             os.environ.pop("OPENAI_API_KEY", None)

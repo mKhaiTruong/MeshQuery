@@ -75,6 +75,7 @@ def test_run_unpriced_model_stops_after_first_case(monkeypatch, tmp_path):
 def test_run_records_latency_and_echo_ignores_cap(monkeypatch, tmp_path):
     report = _run(monkeypatch, tmp_path, mode="echo", max_usd=0.01, usd_per_call=0.15)
     assert len(report["cases"]) == 5 and report["summary"]["stopped_early"] is None
+    assert report["profile"] is None
     lat = report["summary"]["latency_s"]
     assert lat["n"] == 10 and 0 <= lat["p50"] <= lat["p95"] <= lat["max"]
     assert all("latency_s" in r for c in report["cases"] for r in c["repeats"])
@@ -84,7 +85,7 @@ def test_run_sharded_merges_in_dataset_order_and_sums_cost(monkeypatch, tmp_path
     """--workers N: child processes get disjoint round-robin shards with max_usd / N; merge keeps dataset order."""
     cases = [_case(i) for i in range(1, 6)]
     monkeypatch.setattr(act_eval, "load_cases", lambda _path: cases)
-    launched = []
+    launched, profiles_seen = [], []
 
     class FakeProc:
         def __init__(self, cmd):
@@ -92,6 +93,7 @@ def test_run_sharded_merges_in_dataset_order_and_sums_cost(monkeypatch, tmp_path
                 cmd[i]: cmd[i + 1] for i in range(len(cmd) - 1) if cmd[i].startswith("--")}
             ids = arg["--only"].split(",")
             launched.append((ids, float(arg["--max-usd"])))
+            profiles_seen.append(arg.get("--profile"))
             row = {"in": 10, "cached_in": 0, "out": 1, "usd": 0.01 * len(ids)}
             report = {"cases": [{"id": i, "source_id": i, "group": "g", "verdict": "PASS",
                                  "repeats": [{"latency_s": 1.0, "kind": "ready"}]} for i in ids],
@@ -104,9 +106,11 @@ def test_run_sharded_merges_in_dataset_order_and_sums_cost(monkeypatch, tmp_path
     monkeypatch.setattr(act_eval, "_spawn", FakeProc)
     out = tmp_path / "r.json"
     args = SimpleNamespace(dataset="x.yaml", only=None, mode="live", repeats=1, quiet=True, output=str(out),
-                           max_usd=1.0, workers=2)
+                           max_usd=1.0, workers=2, profile="rag_off")
     asyncio.run(act_eval.run(args))
     report = json.loads(out.read_text(encoding="utf-8"))
+
+    assert profiles_seen == ["rag_off", "rag_off"] and report["profile"] == "rag_off"
 
     assert launched == [(["AR12_01", "AR12_03", "AR12_05"], 0.5), (["AR12_02", "AR12_04"], 0.5)]
     assert [c["id"] for c in report["cases"]] == [f"AR12_0{i}" for i in range(1, 6)]
@@ -122,12 +126,11 @@ def test_strict_failure():
         {"verdicts": {"PASS": 2}, "stopped_early": {"reason": "max_usd 1 reached"}})
 
 
-def test_config_drift_flags_rag_off(monkeypatch):
-    monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
-    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
-    assert act_eval.config_drift() == {"rag_examples": (False, True)}
-    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
-    assert act_eval.config_drift() == {}
+def test_live_defaults_to_baseline_profile_echo_to_none():
+    assert act_eval.resolve_profile("live", None) == "baseline"
+    assert act_eval.resolve_profile("live", "rag_off") == "rag_off"
+    assert act_eval.resolve_profile("echo", None) is None
+    assert act_eval.resolve_profile("echo", "baseline") == "baseline"
 
 
 def test_few_shot_miss_counter(monkeypatch):

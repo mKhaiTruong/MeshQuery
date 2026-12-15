@@ -12,9 +12,9 @@ không phải do câu khó / dễ khác nhau.
 ```bash
 # $0: code path (LLM giả trả đúng nhãn)
 python eval/ar12/act_eval.py run --dataset eval/codau_vs_khongdau/cdkd_v1.yaml --mode echo --repeats 1 --output eval/codau_vs_khongdau/results/echo.json
-# chỉ gpt-4o-mini (tắt cascade + junk gate), 3 lượt, có trace
-TRACING_ENABLED=1 TRACING_PROJECT=cdkd-mini PLANNER_CASCADE_MODEL= PLANNER_JUNK_FILTER=0 \
-  python eval/ar12/act_eval.py run --dataset eval/codau_vs_khongdau/cdkd_v1.yaml --mode live --repeats 3 --workers 4 --max-usd 0.25 --output eval/codau_vs_khongdau/results/live_mini_x3.json
+# chỉ gpt-4o-mini (profile mini_only: tắt cascade + junk gate), 3 lượt, có trace
+TRACING_ENABLED=1 TRACING_PROJECT=cdkd-mini \
+  python eval/ar12/act_eval.py run --dataset eval/codau_vs_khongdau/cdkd_v1.yaml --mode live --profile mini_only --repeats 3 --workers 4 --max-usd 0.25 --output eval/codau_vs_khongdau/results/live_mini_x3.json
 python eval/codau_vs_khongdau/compare.py eval/codau_vs_khongdau/results/live_mini_x3.json --markdown
 ```
 
@@ -24,7 +24,7 @@ python eval/codau_vs_khongdau/compare.py eval/codau_vs_khongdau/results/live_min
 không dấu kém (không phải model): AR12_16 ("5 chien dich tieu nhieu ngan sach nhat"), AR12_23 ("ROAS doi soat duoi
 0.8"), AR12_28 ("doanh thu sau doi soat voi Sales").
 
-**Live chỉ gpt-4o-mini × 3 lượt** ($0.124, 300 câu-lượt, $0.00041/câu-lượt, p50 2.0s):
+**Live chỉ gpt-4o-mini × 3 lượt** (chạy trước khi có profile: RAG tắt từ `.env` cũ, tức `mini_only` + RAG off; 2 nhánh cùng cấu hình nên so cặp vẫn hợp lệ) ($0.124, 300 câu-lượt, $0.00041/câu-lượt, p50 2.0s):
 
 | Nhãn | Có dấu | Không dấu | Chênh |
 |---|---|---|---|
