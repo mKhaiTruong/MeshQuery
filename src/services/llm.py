@@ -25,6 +25,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_openai import ChatOpenAI
 
 from src.config import get_settings, llm_api_key
+from src.flags import flag
 
 TaskType = Literal["classify", "generate", "judge"]
 
@@ -103,6 +104,9 @@ def provider_routing(base_url: str | None, model_name: str) -> dict | None:
 _VN_TZ = timezone(timedelta(hours=7))
 
 RATE_LIMITED_MESSAGE = "Hệ thống đã dùng hết lượt gọi AI của hôm nay, vui lòng thử lại vào ngày mai."
+LLM_DISABLED_MESSAGE = (
+    "Tính năng AI đang tạm tắt để bảo trì. Bạn vẫn xem được ticket và báo cáo đã duyệt; vui lòng thử lại sau."
+)
 
 
 def _vn_today() -> date:
@@ -111,6 +115,20 @@ def _vn_today() -> date:
 
 class LLMBudgetExceededError(RuntimeError):
     """Báo đã hết lượt gọi LLM trong ngày; route map sang HTTP 429 `rate_limited`."""
+
+
+class LLMKillSwitchError(LLMBudgetExceededError):
+    """Cầu dao tổng `llm_kill_switch` đang bật: không gọi LLM; route map sang HTTP 503 `llm_disabled`.
+
+    Là con của `LLMBudgetExceededError` để MỌI đường đã xử lý "hết lượt LLM" (giữ câu hỏi lại, bỏ insights,
+    gate cho qua...) tự áp dụng luôn cho kill switch, không phải sửa từng chỗ.
+    """
+
+
+def ensure_llm_allowed() -> None:
+    """Raises `LLMKillSwitchError` khi cầu dao tổng bật. Gọi trước mọi lời gọi LLM / embedding tốn tiền."""
+    if flag("llm_kill_switch"):
+        raise LLMKillSwitchError("llm_kill_switch")
 
 
 class LLMUsageStore(Protocol):
@@ -181,8 +199,10 @@ class LLMDailyBudget:
         """Trừ 1 lượt trước khi gọi LLM.
 
         Raises:
+            LLMKillSwitchError: Cầu dao tổng `llm_kill_switch` đang bật (kiểm trước, không trừ lượt).
             LLMBudgetExceededError: Đã dùng đủ `cap` lượt trong ngày; không trừ thêm.
         """
+        ensure_llm_allowed()
         store = self._store
         if store is not None:
             store.consume(self._today(), self.cap)

@@ -6,7 +6,6 @@ import logging
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from functools import cache
-from os import getenv
 from time import perf_counter
 from typing import TypeVar
 
@@ -254,6 +253,7 @@ from src.agents.query_registry import (
     as_of_date,
 )
 from src.agents.question_aliases import normalize_question
+from src.flags import flag, registry
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 
@@ -298,7 +298,7 @@ _RAG_HEADING = "Ví dụ gần nhất với Ticket này:"
 
 def _rag_enabled() -> bool:
     """Return True when the experimental few-shot retrieval flag ``PLANNER_RAG_EXAMPLES=1`` is set."""
-    return getenv("PLANNER_RAG_EXAMPLES") == "1"
+    return flag("rag_examples")
 
 
 _RAG_MAX_PER_GROUP_DEFAULT = 2
@@ -310,19 +310,12 @@ def _rag_max_per_group() -> int:
     Returns:
         The env value as an int (``0`` = plain top-k), or 2 when unset or invalid.
     """
-    raw = getenv("PLANNER_RAG_MAX_PER_GROUP")
-    if raw is None:
-        return _RAG_MAX_PER_GROUP_DEFAULT
-    try:
-        return int(raw)
-    except ValueError:
-        logger.warning("invalid PLANNER_RAG_MAX_PER_GROUP=%r; using %d", raw, _RAG_MAX_PER_GROUP_DEFAULT)
-        return _RAG_MAX_PER_GROUP_DEFAULT
+    return flag("rag_max_per_group")
 
 
 def _rag_non_ready_top_only() -> bool:
     """Return False only when ``PLANNER_RAG_NON_READY_TOP1=0``; non-ready examples then rank freely."""
-    return getenv("PLANNER_RAG_NON_READY_TOP1") != "0"
+    return flag("rag_non_ready_top1")
 
 
 @cache
@@ -508,7 +501,7 @@ async def analyze_ticket(
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     question = raw_question = ticket.question
-    if getenv("PLANNER_NORMALIZE", "1") != "0":
+    if flag("normalize"):
         question = normalize_question(question)
     # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
     # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
@@ -524,7 +517,7 @@ async def analyze_ticket(
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
     context = None
     trace = RetrievalTrace("disabled")
-    if getenv("PLANNER_RAG_ENABLED") == "1":
+    if flag("rag_enabled"):
         context, trace = await retrieve_business_context(ticket.question, knowledge_scope, knowledge_retriever)
         log_retrieval(trace)
     if observe_retrieval is not None:
@@ -562,7 +555,7 @@ async def analyze_ticket(
     async def classify() -> PlannerRun:
         return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)
 
-    strong = getenv("PLANNER_CASCADE_MODEL", DEFAULT_CASCADE_MODEL).strip()
+    strong = flag("cascade_model")
     if not strong or llm is not None:  # cascade chỉ áp cho provider thật; llm inject (test/eval echo) giữ nguyên
         return await classify()
     try:
@@ -572,7 +565,7 @@ async def analyze_ticket(
             raise
         logger.info("planner_cascade_escalate reason=%s model=%s", exc, strong)
         return await _escalate(classify, strong)
-    if run.analysis.status == PlannerStatus.UNSUPPORTED and getenv("PLANNER_REFUSAL_VERIFIER", "1").strip() != "0":
+    if run.analysis.status == PlannerStatus.UNSUPPORTED and flag("refusal_verifier"):
         return await _review_refusal(run, ticket.question, classify, strong)
     if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
         return run
@@ -589,7 +582,7 @@ async def analyze_ticket(
 
 # Cascade (FrugalGPT): model rẻ trả lời trước; chỉ gọi PLANNER_CASCADE_MODEL khi nó hỏi lại hoặc lỗi output / 5xx.
 # Mặc định bật (AR12 full 107 @585fefe: 97 → 104 PASS, 0 🟢 rớt, $0.0005 → $0.00079/câu-lượt). PLANNER_CASCADE_MODEL= (rỗng) để tắt.
-DEFAULT_CASCADE_MODEL = "gpt-4.1-mini"
+DEFAULT_CASCADE_MODEL = registry()["cascade_model"].default  # nguồn: catalog/flags.yaml
 # Refusal verifier (prompts/refusal_verifier.md): mini từ chối → 4.1-mini prompt hẹp chọn out_of_scope / needs_info,
 # needs_info mới chạy lại planner trên model mạnh. Mặc định bật (HO1 23 câu từ chối: +5 🟢, AR12 25: 0 rớt, rẻ hơn
 # leo thang thẳng). PLANNER_REFUSAL_VERIFIER=0 để tắt.

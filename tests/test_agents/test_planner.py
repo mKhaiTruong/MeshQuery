@@ -1680,14 +1680,11 @@ async def test_rag_non_ready_rule_follows_env(ticket, ready, monkeypatch, raw, e
     assert _system_content(client) == f"{_prompt()}\n\nVí dụ gần nhất với Ticket này:\n\n{rendered}"
 
 
-@pytest.mark.parametrize("raw", [None, "abc"])
-async def test_rag_default_cap_keeps_two_per_group(ticket, ready, monkeypatch, raw):
-    # Unset or invalid PLANNER_RAG_MAX_PER_GROUP falls back to 2 per (intent, status).
+async def test_rag_default_cap_keeps_two_per_group(ticket, ready, monkeypatch):
+    # Unset PLANNER_RAG_MAX_PER_GROUP → registry default 2 per (intent, status). An invalid value now fails loudly
+    # (tests/test_flags.py::test_invalid_value_fails_loudly) instead of silently falling back.
     monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
-    if raw is None:
-        monkeypatch.delenv("PLANNER_RAG_MAX_PER_GROUP", raising=False)
-    else:
-        monkeypatch.setenv("PLANNER_RAG_MAX_PER_GROUP", raw)
+    monkeypatch.delenv("PLANNER_RAG_MAX_PER_GROUP", raising=False)
     client = provider(ready)
     retriever = ExampleRetriever(_RAG_BANK, _keyword_embed)
 

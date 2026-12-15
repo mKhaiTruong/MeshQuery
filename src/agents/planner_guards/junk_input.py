@@ -17,7 +17,6 @@ Without an API key the agent step is skipped (mock mode), so only the lexicon st
 
 import logging
 import re
-from os import getenv
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
@@ -26,13 +25,14 @@ from src.agents.planner_guards.lexicon import word_pattern
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _strip_accents
 from src.agents.prompts import load_prompt
+from src.flags import flag, registry
 from src.models.schemas import PlannerStatus
 from src.services.pipeline_monitor import MONITOR
 
 logger = logging.getLogger("ai20k.planner")
 
 DENSITY_THRESHOLD = 0.25  # chọn trên dev ở POC vòng 3b (recall kém agent-mọi-câu ≤ 5pp)
-DEFAULT_JUNK_MODEL = "gpt-4o-mini"
+DEFAULT_JUNK_MODEL = registry()["junk_model"].default  # nguồn: catalog/flags.yaml
 _VERDICTS = ("junk", "data_request")
 
 _B, _E = r"(?<![a-z0-9])", r"(?![a-z0-9])"
@@ -49,7 +49,7 @@ _SIGNAL = word_pattern("junk_signal", ascii_boundary=True)
 
 
 def junk_filter_enabled() -> bool:
-    return getenv("PLANNER_JUNK_FILTER", "1").strip() != "0"
+    return flag("junk_filter")
 
 
 def _fold(question: str) -> str:
@@ -89,7 +89,7 @@ def _agent_llm() -> Runnable | None:
 
     if not llm_api_key(get_settings()):
         return None  # mock mode: không gọi API, chỉ lexicon
-    model = getenv("PLANNER_JUNK_MODEL", DEFAULT_JUNK_MODEL).strip() or DEFAULT_JUNK_MODEL
+    model = flag("junk_model")
     return get_llm("classify", max_retries=0, model=model).bind(max_tokens=4)
 
 

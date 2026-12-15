@@ -32,6 +32,7 @@ from src.agents.planner import PlannerError
 from src.agents.template_selector import TemplateError
 from src.agents.text_to_sql import TextToSqlDrafter, text_to_sql_enabled
 from src.config import Settings, get_settings
+from src.flags import snapshot
 from src.models.schemas import (
     ChatRequest,
     ChatResponse,
@@ -48,7 +49,14 @@ from src.services.business_insights import BusinessInsightService
 from src.services.chart_selection import LlmChartSelector
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import Connector, DevQueryValidator, ForbiddenDomainsError
-from src.services.llm import RATE_LIMITED_MESSAGE, STUB_PLANNER_LABEL, LLMBudgetExceededError, stub_planner_llm
+from src.services.llm import (
+    LLM_DISABLED_MESSAGE,
+    RATE_LIMITED_MESSAGE,
+    STUB_PLANNER_LABEL,
+    LLMBudgetExceededError,
+    LLMKillSwitchError,
+    stub_planner_llm,
+)
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
@@ -350,6 +358,10 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
     if isinstance(exc, RevisionRefusedError):
         # Body = `Error` (`needs_clarification` kèm `suggestions` / `unsupported`) để UI hiện chip.
         return JSONResponse(status_code=422, content=exc.error.model_dump(mode="json", exclude_none=True))
+    if isinstance(exc, LLMKillSwitchError):
+        # Cầu dao tổng (catalog/flags.yaml › llm_kill_switch): không gọi LLM, ticket / plan / draft không đổi.
+        logger.warning("llm kill switch on ticket=%s", ticket_id)
+        return JSONResponse(status_code=503, content={"code": "llm_disabled", "message": LLM_DISABLED_MESSAGE})
     if isinstance(exc, LLMBudgetExceededError):
         # LLM10: hết trần LLM_DAILY_CAP của ngày → không gọi LLM, ticket / plan / draft không đổi.
         logger.warning("llm daily cap reached ticket=%s reason=%s", ticket_id, exc)
@@ -399,6 +411,12 @@ async def create_ticket(request: TicketCreate, user: Manager, service: Service) 
 async def get_pipeline_monitor(user: Analyst) -> dict[str, dict[str, int]]:
     """Tầng 6 (khung): đếm quyết định từng tầng (guard theo loại, planner, report, output guard, text-to-SQL)."""
     return MONITOR.snapshot()
+
+
+@router.get("/monitor/flags")
+async def get_flags(user: Analyst) -> dict[str, bool | str | int]:
+    """Giá trị THẬT của mọi công tắc trong catalog/flags.yaml (sau khi env ghi đè): app đang bật gì."""
+    return snapshot()
 
 
 @router.get("/tickets", response_model=list[TicketView])

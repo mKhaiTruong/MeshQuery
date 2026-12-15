@@ -10,7 +10,6 @@ On by default (live @5bc5be7: HO1 97 -> 98/106, K02 K04 K36 up; AR12 107/107). `
 
 import logging
 from datetime import date
-from os import getenv
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
@@ -19,6 +18,7 @@ from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_periods import _covered_months, ticket_periods
 from src.agents.planner_validation import _validate_analysis
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
+from src.flags import flag
 from src.models.schemas import PlannerStatus
 
 logger = logging.getLogger(__name__)
@@ -32,8 +32,8 @@ SLOT_INSTRUCTION = (
 
 
 def code_decides_enabled() -> bool:
-    """Return True unless ``PLANNER_CODE_DECIDES=0``."""
-    return getenv("PLANNER_CODE_DECIDES", "1").strip() != "0"
+    """Return True unless flag ``code_decides`` is off (``PLANNER_CODE_DECIDES``, default on)."""
+    return flag("code_decides")
 
 
 ROAS_PAIR = frozenset({"reported_roas", "reconciled_roas"})

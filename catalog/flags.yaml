@@ -1,0 +1,102 @@
+# 🎛️ Sổ công tắc của app: nguồn sự thật DUY NHẤT cho mọi cờ bật / tắt (đọc qua `src.flags.flag(name)`).
+#
+# Mỗi cờ:
+#   env      biến môi trường ghi đè (Railway / .env): đổi biến → restart, KHÔNG cần sửa code / deploy.
+#   type     bool | str | int.  bool nhận 1/0, true/false, on/off, yes/no. Giá trị sai → lỗi ngay khi khởi động.
+#   default  giá trị khi env không đặt hoặc rỗng (str có allow_empty: rỗng = tắt tính năng).
+#   what     cờ này làm gì (1 câu).
+#   runbook  "triệu chứng → làm gì": đọc khi có sự cố (RUNBOOK.md sinh từ file này).
+#
+# Thêm tính năng LLM mới = thêm 1 cờ ở đây + 1 dòng runbook (tests/test_flags.py chặn getenv cờ ngoài sổ).
+
+llm_kill_switch:
+  env: LLM_KILL_SWITCH
+  type: bool
+  default: off
+  what: "🔌 Cầu dao tổng: chặn MỌI lời gọi LLM (Planner, gate, verifier, insights, embedding). App trả 503 'AI đang bảo trì'; xem ticket / báo cáo đã duyệt vẫn chạy."
+  runbook: "$ API tăng vọt, provider sập / trả rác, bị prompt injection hàng loạt → đặt LLM_KILL_SWITCH=1. Hết sự cố → xoá biến."
+
+junk_filter:
+  env: PLANNER_JUNK_FILTER
+  type: bool
+  default: on
+  what: "Gate lọc câu nhảm (không có yêu cầu dữ liệu) trước Planner: lexicon + 1 lượt gpt-4o-mini trả 1 chữ."
+  runbook: "Câu hợp lệ bị trả 'unsupported' tăng (monitor junk_gate) → tắt (=0)."
+
+junk_model:
+  env: PLANNER_JUNK_MODEL
+  type: str
+  default: gpt-4o-mini
+  what: "Model của gate câu nhảm."
+  runbook: "Model bị khai tử / đắt lên → đổi tên model."
+
+normalize:
+  env: PLANNER_NORMALIZE
+  type: bool
+  default: on
+  what: "Chuẩn hoá câu hỏi bằng code (viết tắt, bỏ dấu, năm ngắn) trước guard và LLM."
+  runbook: "Câu bị hiểu sai sau khi chuẩn hoá (so log question gốc / đã chuẩn hoá) → tắt (=0) tạm thời."
+
+code_decides:
+  env: PLANNER_CODE_DECIDES
+  type: bool
+  default: on
+  what: "Kiến trúc 'LLM trích, code phán': code quyết định ready / chip / đề xuất thay vì LLM."
+  runbook: "Plan ready sai tăng đột biến sau deploy → tắt (=0) để quay về LLM tự phán."
+
+cascade_model:
+  env: PLANNER_CASCADE_MODEL
+  type: str
+  default: gpt-4.1-mini
+  allow_empty: true
+  what: "Model mạnh cho cascade (mini hỏi lại / lỗi → hỏi lại model này) và refusal verifier. Rỗng = tắt cascade."
+  runbook: "$ / câu tăng mạnh hoặc model mạnh lỗi 5xx liên tục → đặt rỗng (PLANNER_CASCADE_MODEL=) để chỉ dùng mini."
+
+refusal_verifier:
+  env: PLANNER_REFUSAL_VERIFIER
+  type: bool
+  default: on
+  what: "Mini từ chối → verifier (model cascade) xem lại: out_of_scope giữ, needs_info thì lập kế hoạch lại."
+  runbook: "Câu ngoài phạm vi lại được trả lời (từ chối sai giảm quá đà) → tắt (=0)."
+
+rag_enabled:
+  env: PLANNER_RAG_ENABLED
+  type: bool
+  default: off
+  what: "Agentic RAG: lấy ngữ cảnh nghiệp vụ (catalog / knowledge) đưa vào prompt Planner."
+  runbook: "Planner chậm / timeout do bước retrieve → tắt (=0)."
+
+rag_examples:
+  env: PLANNER_RAG_EXAMPLES
+  type: bool
+  default: off
+  what: "Few-shot RAG: chọn ví dụ gần nhất (embedding) đưa vào prompt Planner. Eval baseline chạy với =1."
+  runbook: "Embedding provider lỗi / chậm → tắt (=0); Planner vẫn chạy với prompt không ví dụ."
+
+rag_max_per_group:
+  env: PLANNER_RAG_MAX_PER_GROUP
+  type: int
+  default: 2
+  what: "Số ví dụ tối đa cho mỗi nhóm (intent, status) khi chọn few-shot; 0 = top-k thuần."
+  runbook: "Ví dụ few-shot lệch về 1 loại → chỉnh số này."
+
+rag_non_ready_top1:
+  env: PLANNER_RAG_NON_READY_TOP1
+  type: bool
+  default: on
+  what: "Ví dụ không-ready (hỏi lại / từ chối) chỉ được lấy 1 cái tốt nhất."
+  runbook: "Planner hỏi lại quá nhiều sau khi đổi kho ví dụ → thử tắt (=0)."
+
+embedding_model:
+  env: EMBEDDING_MODEL
+  type: str
+  default: text-embedding-3-small
+  what: "Model embedding cho few-shot RAG (OpenRouter: openai/text-embedding-3-small)."
+  runbook: "Đổi provider (LLM_BASE_URL) → đổi tên model cho khớp."
+
+text_to_sql:
+  env: PLANNER_TEXT_TO_SQL
+  type: bool
+  default: off
+  what: "Tầng 5 dự phòng: câu biến thể không khớp template → LLM viết SQL (khung, CHƯA có bộ kiểm SQL)."
+  runbook: "KHÔNG bật ở production trước khi có bộ kiểm SQL (IDEAS). SQL lạ trong log → tắt (=0) ngay."

@@ -8,7 +8,6 @@ pure Python, optionally capped per ``(intent, status)`` group.
 import asyncio
 import json
 import math
-import os
 from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
@@ -18,9 +17,11 @@ import yaml
 from langchain_openai import OpenAIEmbeddings
 
 from src.config import get_settings, llm_api_key
+from src.flags import flag, registry
+from src.services.llm import ensure_llm_allowed
 
 EXAMPLES_PATH = Path(__file__).with_name("planner_examples.yaml")
-EMBEDDING_MODEL = "text-embedding-3-small"
+EMBEDDING_MODEL = registry()["embedding_model"].default  # nguồn: catalog/flags.yaml
 
 Embedder = Callable[[list[str]], Awaitable[list[list[float]]]]
 
@@ -240,9 +241,10 @@ def default_embedder() -> Embedder:
     Returns:
         ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key and ``LLM_BASE_URL``.
     """
+    ensure_llm_allowed()  # kill switch: embedding cũng là lời gọi provider tốn tiền
     settings = get_settings()
     # Same OpenAI-compatible endpoint as the chat model (e.g. OpenRouter: EMBEDDING_MODEL=openai/text-embedding-3-small).
-    model = os.getenv("EMBEDDING_MODEL", EMBEDDING_MODEL).strip() or EMBEDDING_MODEL
+    model = flag("embedding_model")
     embeddings = OpenAIEmbeddings(
         model=model,
         api_key=llm_api_key(settings),

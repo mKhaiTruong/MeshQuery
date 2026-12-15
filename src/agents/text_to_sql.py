@@ -12,7 +12,6 @@ The retriever is keyword overlap for now; swap in embeddings once there are enou
 import logging
 import re
 from dataclasses import dataclass, field
-from os import getenv
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -21,6 +20,7 @@ from langchain_core.runnables import Runnable
 from src.agents.plan_builder import PlanBuildError, QueryValidator
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import Domain
+from src.flags import flag
 from src.services.pipeline_monitor import MONITOR
 
 logger = logging.getLogger("ai20k.text_to_sql")
@@ -32,8 +32,8 @@ _FENCE = re.compile(r"^```(?:sql)?\s*|\s*```$", re.IGNORECASE)
 
 
 def text_to_sql_enabled() -> bool:
-    """Return True only when ``PLANNER_TEXT_TO_SQL=1``."""
-    return getenv("PLANNER_TEXT_TO_SQL", "0").strip() == "1"
+    """Return True only when flag ``text_to_sql`` is on (``PLANNER_TEXT_TO_SQL``, default off)."""
+    return flag("text_to_sql")
 
 
 @dataclass(frozen=True)
