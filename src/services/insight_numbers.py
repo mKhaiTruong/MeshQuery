@@ -35,7 +35,8 @@ _NOT_METRIC = re.compile(
     r"|\b(?:tháng|quý|tuần|năm|ngày|kỳ|top|thứ|hạng|vị trí|nhóm|bước|giai đoạn|q|t)\s*\d+\b"
     r"|\b(?:19|20)\d{2}\b(?!\s*(?:tỷ|tỉ|triệu|nghìn|ngàn|đồng|%))"
     r"|\b\d+\s*(?:chiến dịch|kênh|kỳ|tháng|quý|tuần|ngày|năm|campaign|nguồn|chỉ số|lần liên tiếp)\b"
-    r"|[a-z_]\w*\d\w*|\b\d+(?!(?:k|x|tr|đ)\b)[a-z_]\w*",
+    # digit-led identifiers (``2nd``, ``3ad``), but never a number glued to its unit (``5triệu``, ``2tỷ``, ``3lần``)
+    r"|[a-z_]\w*\d\w*|\b\d+(?!(?:k|x|tr|đ|vnd)\b|tỷ|tỉ|triệu|nghìn|ngàn|lần)[a-z_]\w*",
     re.IGNORECASE,
 )
 _APPROX_TOLERANCE = Decimal("0.10")

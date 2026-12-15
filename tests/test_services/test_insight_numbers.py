@@ -27,6 +27,7 @@ def catalog():
     "Alpha chi 1500k, gấp 15 lần delta.",
     "Tháng 10/2026, top 3 chiến dịch, 2026-10, quý 4, 3 chiến dịch.",  # không phải số liệu
     "Cần đối chiếu thêm với Sales.",
+    "Alpha chi 1,5triệu.",  # số thật dính đơn vị vẫn khớp
 ])
 def test_true_numbers_and_non_metrics_pass(catalog, text):
     assert unverified_numbers(text, catalog) == []
@@ -37,6 +38,8 @@ def test_true_numbers_and_non_metrics_pass(catalog, text):
     ("Alpha chi 2,5 triệu đồng.", ["2,5 triệu"]),
     ("Alpha chiếm 56,6% chi phí, tổng 3,2 triệu.", ["3,2 triệu"]),
     ("Alpha chiếm 50% chi phí.", ["50%"]),  # không có từ ước lượng → không nới
+    ("Alpha chi 9triệu.", ["9triệu"]),  # số dính đơn vị không được coi là identifier
+    ("Alpha chi 2tỷ, gấp 7lần delta.", ["2tỷ", "7lần"]),
 ])
 def test_made_up_numbers_are_listed(catalog, text, bad):
     assert unverified_numbers(text, catalog) == bad
