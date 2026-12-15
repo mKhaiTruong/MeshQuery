@@ -66,6 +66,7 @@ design/refs/
 
 # Embedding cache of live eval runs (PLANNER_RAG_EMBED_CACHE_DIR)
 eval/.embed_cache/
+eval/.llm_cache/
 
 # Ghi chú làm việc riêng với Claude (backup ở repo private claude-backup, không public)
 .claude/memory/

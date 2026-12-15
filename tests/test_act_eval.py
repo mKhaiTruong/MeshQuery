@@ -149,3 +149,44 @@ def test_few_shot_miss_counter(monkeypatch):
     asyncio.run(planner._system_prompt("q", None))
     asyncio.run(planner._system_prompt("q", None))
     assert act_eval._few_shot_missed == [1]
+
+
+def test_llm_cache_record_then_replay_keeps_flaky_and_costs_nothing(monkeypatch, tmp_path):
+    """Record once, replay for $0: same verdicts (FLAKY stays FLAKY), 0 model calls; a changed prompt is not faithful."""
+    from src.services.llm_cache import active_cache
+    from tests.test_services.test_llm_cache import CountingModel
+
+    model = CountingModel()
+    question = {"text": "q"}
+    monkeypatch.setattr(act_eval, "load_cases", lambda _path: [_case(1)])
+
+    async def fake_runtime_case(ticket, llm=None, knowledge_scope=None):
+        model.cache = active_cache()  # get_llm attaches it the same way
+        answer = (await model.ainvoke(question["text"])).content
+        status = "needs_clarification" if answer.endswith(("1", "3", "5")) else "ready"  # sample 1 passes, 2 fails
+        return {"response": {"ticket": {"status": status}}, "http_status": 200}
+
+    monkeypatch.setattr(act_eval, "run_runtime_case", fake_runtime_case)
+    monkeypatch.setattr(act_eval, "usage_cost", lambda _usage: {"total": {"in": 0, "cached_in": 0, "out": 0, "usd": 0.0}})
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path / "rec"))
+
+    def run(mode):
+        monkeypatch.setenv("LLM_CACHE", mode)
+        out = tmp_path / f"{mode}.json"
+        args = SimpleNamespace(dataset="x.yaml", only=None, mode="live", repeats=2, quiet=True, output=str(out),
+                               max_usd=0)
+        asyncio.run(act_eval.run(args))
+        return json.loads(out.read_text(encoding="utf-8"))["summary"]
+
+    recorded = run("readwrite")
+    assert recorded["verdicts"] == {"FLAKY": 1} and model.calls == 2
+    assert recorded["llm_cache"] == {"mode": "readwrite", "hit": 0, "miss": 2, "write": 2}
+
+    replayed = run("replay")
+    assert replayed["verdicts"] == {"FLAKY": 1} and model.calls == 2
+    assert replayed["llm_cache"] == {"mode": "replay", "hit": 2, "miss": 0, "write": 0, "faithful": True}
+
+    question["text"] = "prompt changed"
+    drifted = run("replay")
+    assert drifted["llm_cache"]["faithful"] is False and model.calls == 2  # refused, never paid
+    assert "replay_misses" in act_eval.strict_failure(drifted)

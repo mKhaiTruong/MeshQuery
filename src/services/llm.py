@@ -26,6 +26,7 @@ from langchain_openai import ChatOpenAI
 
 from src.config import get_settings, llm_api_key
 from src.flags import flag
+from src.services.llm_cache import active_cache
 from src.services.llm_cost import SPEND_TRACKER
 
 TaskType = Literal["classify", "generate", "judge"]
@@ -87,6 +88,7 @@ def get_llm(
         max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
         extra_body=provider_routing(settings.llm_base_url, model_name),
         callbacks=[SPEND_TRACKER],  # $ thật / ngày → alert `llm_spend` (src/services/llm_cost.py)
+        cache=active_cache(),  # ghi / phát lại câu trả lời (cờ llm_cache, chỉ eval / dev); None = không cache
     )
 
 

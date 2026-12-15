@@ -2,7 +2,7 @@
 
 Run from the repo root (PYTHONIOENCODING=utf-8 on Windows); see eval/ar12/README.md:
 
-  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0]
+  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0] [--llm-cache readwrite|replay]
                                 [--workers 4] [--strict] --output <json>
                                 (--strict: exit 1 unless every case PASSes; CI runs echo AR12 + HO1 with it)
   compare  python act_eval.py compare --baseline <json> --colors <colors.yaml> --new <json>
@@ -18,6 +18,9 @@ Modes:
   echo  free: the LLM is a fixture that returns the expected label (and "match" from the verifier).
         A failure means deterministic code overrode a correct LLM reading -> likely a Yellow bug.
   live  paid: real provider (needs OPENAI_API_KEY).
+        --llm-cache readwrite: answers recorded in eval/.llm_cache; a re-run pays only for prompts that changed.
+        --llm-cache replay: $0, no key needed, an unrecorded prompt is an error (summary.llm_cache.faithful=false,
+        --strict fails). Repeat N uses recording slot N, so FLAKY cases replay as FLAKY.
 
 Cost: every chat call (Planner, verifier, cascade) is counted per case via LangChain usage metadata:
 tokens in / cached in / out per model and $ from PRICES. Embeddings (RAG question, ~20 tokens) are not counted.
@@ -77,6 +80,7 @@ from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 from src.flags import flag  # noqa: E402
+from src.services import llm_cache  # noqa: E402
 from src.services.llm_cost import usage_usd  # noqa: E402
 from src.services.tracing import setup_tracing, shutdown_tracing  # noqa: E402
 
@@ -247,15 +251,21 @@ async def run_cases(args, cases):
             print(f"STOP before {case['source_id']}: {stopped}", flush=True)
             break
         reps = []
-        for _ in range(args.repeats):
+        for repeat in range(args.repeats):
             llm = echo_llm(case) if args.mode == "echo" else None
             started, missed_before = time.perf_counter(), _few_shot_missed[0]
+            cache_before = dict(llm_cache.STATS)
+            slot = llm_cache.CACHE_SLOT.set(repeat)  # repeat N replays sample N: FLAKY stays FLAKY on replay
             with get_usage_metadata_callback() as usage:
                 try:
                     trace = await run_runtime_case(case["ticket"], llm=llm, knowledge_scope=scope)
                     rep = outcome(case, trace)
                 except Exception as exc:  # keep going; a crash is a fail
                     rep = {"pass": False, "kind": "crash", "errors": [f"{type(exc).__name__}:{exc}"[:300]]}
+                finally:
+                    llm_cache.CACHE_SLOT.reset(slot)
+            if flag("llm_cache"):
+                rep["llm_cache"] = {k: llm_cache.STATS[k] - cache_before.get(k, 0) for k in ("hit", "miss", "write")}
             rep["latency_s"] = round(time.perf_counter() - started, 3)
             rep["few_shot_missed"] = _few_shot_missed[0] - missed_before
             latencies.append(rep["latency_s"])
@@ -291,6 +301,8 @@ def run_sharded(args, cases):
                "--max-usd", str(args.max_usd / workers), "--output", str(out_dir / f"shard{i}.json"), "--quiet"]
         if getattr(args, "profile", None):
             cmd += ["--profile", args.profile]
+        if getattr(args, "llm_cache", "off") != "off":
+            cmd += ["--llm-cache", args.llm_cache]
         procs.append(_spawn(cmd))
     codes = [proc.wait() for proc in procs]
     if any(codes):
@@ -328,6 +340,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": total_cases} if stopped else None,
         "workers": getattr(args, "workers", 1),
         "few_shot_missed": sum(rep.get("few_shot_missed", 0) for r in rows for rep in r["repeats"]),
+        "llm_cache": cache_summary(rows) if flag("llm_cache") else None,
     }
     report = {"profile": getattr(args, "profile", None), "mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
@@ -343,17 +356,33 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         print(f"verdicts={summary['verdicts']} runs={calls} usd_total={total_usd or 0:.4f}"
               f" usd_per_run={usd or 0:.5f} p50={lat.get('p50')}s p95={lat.get('p95')}s"
               f"{' few_shot_missed=' + str(summary['few_shot_missed']) if summary['few_shot_missed'] else ''}"
+              f"{' llm_cache=' + json.dumps(summary['llm_cache']) if summary['llm_cache'] else ''}"
               f"{' STOPPED_EARLY' if stopped else ''} -> {args.output}")
     else:
         print(json.dumps(summary, ensure_ascii=False, indent=1))
     return summary
 
 
+def cache_summary(rows):
+    """{mode, hit, miss, write} over every repeat; ``faithful`` is False when a replay had to refuse a prompt."""
+    total = Counter()
+    for row in rows:
+        for rep in row["repeats"]:
+            total.update(rep.get("llm_cache") or {})
+    mode = str(flag("llm_cache"))
+    out = {"mode": mode, **{k: total[k] for k in ("hit", "miss", "write")}}
+    if mode == "replay":
+        out["faithful"] = total["miss"] == 0
+    return out
+
+
 def strict_failure(summary):
-    """--strict: message if any case is not PASS (or the run stopped early), else None."""
+    """--strict: message if any case is not PASS, the run stopped early or a replay missed a recording, else None."""
     bad = {k: v for k, v in summary["verdicts"].items() if k != "PASS"}
     if summary.get("stopped_early"):
         bad["stopped_early"] = summary["stopped_early"]["reason"]
+    if (summary.get("llm_cache") or {}).get("faithful") is False:
+        bad["replay_misses"] = summary["llm_cache"]["miss"]
     return f"--strict: not all PASS {bad}" if bad else None
 
 
@@ -393,6 +422,9 @@ def compare(args):
             print(f"⚠️ {label}: few-shot missed in {summary['few_shot_missed']} Planner prompt(s) (embedding over the few-shot budget)")
         if summary.get("stopped_early"):
             print(f"⚠️ {label}: STOPPED EARLY {summary['stopped_early']}")
+        if cache := summary.get("llm_cache"):
+            note = " ⚠️ NOT a faithful replay: prompts changed since recording" if cache.get("faithful") is False else ""
+            print(f"🎞️ {label}: llm_cache {cache['mode']} hit {cache['hit']} · miss {cache['miss']}{note}")
 
 
 def main():
@@ -411,6 +443,9 @@ def main():
                    help="live only: stop before the next case once the run has spent this much (0 = no cap)")
     r.add_argument("--quiet", action="store_true",
                    help="print only non-PASS cases + a one-line summary; mute app logs (full detail stays in --output)")
+    r.add_argument("--llm-cache", choices=["off", "readwrite", "replay"], default="off",
+                   help="live only: readwrite = pay only for prompts not recorded yet; replay = $0, unrecorded prompt"
+                        " → error (src/services/llm_cache.py, recordings in eval/.llm_cache)")
     r.add_argument("--profile",
                    help="flag profile from catalog/eval_profiles.yaml (beats .env); default: baseline for live, none for echo")
     c = sub.add_parser("compare")
@@ -425,6 +460,11 @@ def main():
                 apply_profile(args.profile)  # trước mọi lần đọc cờ; process con (--workers) thừa kế env + nhận --profile
             except ProfileError as exc:
                 sys.exit(f"eval profile: {exc}")
+        if args.llm_cache != "off":
+            if args.mode != "live":
+                sys.exit("--llm-cache needs --mode live (echo never calls the network)")
+            os.environ["LLM_CACHE"] = args.llm_cache  # sau profile: ghi/phát lại không đổi hành vi, chỉ đổi nguồn câu trả lời
+            os.environ.setdefault("LLM_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".llm_cache"))
         if args.mode == "live":
             # Cache embedding trên đĩa (không đổi hành vi, nên không nằm trong profile): 4 worker dùng chung, lần chạy sau ấm sẵn.
             os.environ.setdefault("PLANNER_RAG_EMBED_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".embed_cache"))
@@ -438,7 +478,7 @@ def main():
         if args.quiet:
             logging.disable(logging.WARNING)
         from src.config import get_settings, llm_api_key
-        if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or llm_api_key(get_settings())):
+        if args.mode == "live" and args.llm_cache != "replay" and not (os.getenv("OPENAI_API_KEY") or llm_api_key(get_settings())):
             sys.exit("live mode needs OPENAI_API_KEY")
         count_few_shot_misses()
         if args.mode == "echo":
