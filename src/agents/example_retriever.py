@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 from langchain_openai import OpenAIEmbeddings
 
+from src.agents.embedding_cache import EmbeddingCache
 from src.config import get_settings, llm_api_key
 from src.flags import flag, registry
 from src.services.llm import ensure_llm_allowed, provider_model
@@ -240,7 +241,9 @@ def default_embedder() -> Embedder:
 
     Returns:
         ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key and ``LLM_BASE_URL``, behind the
-        ``llm_kill_switch`` check on every call.
+        ``llm_kill_switch`` check on every network call, wrapped in an ``EmbeddingCache`` (in-process LRU, plus a
+        SQLite file under ``rag_embedding_cache_dir`` when that flag is set). Cache hits skip the network and the
+        kill switch check.
     """
     settings = get_settings()
     # Same OpenAI-compatible endpoint as the chat model (e.g. OpenRouter: EMBEDDING_MODEL=openai/text-embedding-3-small).
@@ -258,4 +261,4 @@ def default_embedder() -> Embedder:
         ensure_llm_allowed()
         return await embeddings.aembed_documents(texts)
 
-    return embed
+    return EmbeddingCache(model, flag("rag_embedding_cache_dir") or None).wrap(embed)

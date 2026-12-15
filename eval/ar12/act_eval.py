@@ -434,6 +434,9 @@ def main():
                 apply_profile(args.profile)  # trước mọi lần đọc cờ; process con (--workers) thừa kế env + nhận --profile
             except ProfileError as exc:
                 sys.exit(f"eval profile: {exc}")
+        if args.mode == "live":
+            # Cache embedding trên đĩa (không đổi hành vi, nên không nằm trong profile): 4 worker dùng chung, lần chạy sau ấm sẵn.
+            os.environ.setdefault("PLANNER_RAG_EMBED_CACHE_DIR", str(Path(__file__).resolve().parents[1] / ".embed_cache"))
         if args.mode == "echo":
             # Echo = $0 + deterministic: the LLM is a fixture, so few-shot text cannot change the result, but its
             # embedding call is the one paid network call left (key from .env). Pinned off; fingerprint shows it.

@@ -95,6 +95,14 @@ embedding_model:
   what: "Model embedding cho few-shot RAG (OpenRouter: openai/text-embedding-3-small)."
   runbook: "Đổi provider (LLM_BASE_URL) → đổi tên model cho khớp."
 
+rag_embedding_cache_dir:
+  env: PLANNER_RAG_EMBED_CACHE_DIR
+  type: str
+  default: ""
+  allow_empty: true
+  what: "Thư mục cache embedding trên đĩa (1 file SQLite / model, key sha256(model+text)) cho kho ví dụ + câu hỏi; rỗng = chỉ cache trong RAM (LRU). Không đổi hành vi, chỉ bớt gọi mạng."
+  runbook: "Few-shot hay bị timeout (log planner_rag_retrieval_timeout) → đặt thư mục ghi được. File hỏng → app tự bỏ qua (log embedding_cache_disk_disabled); xoá file để làm lại."
+
 rag_sql:
   env: PLANNER_RAG_SQL
   type: bool

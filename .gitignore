@@ -63,3 +63,6 @@ poc/**/embeddings.npz
 
 # Ảnh tham khảo có bản quyền (mood board), không commit
 design/refs/
+
+# Embedding cache of live eval runs (PLANNER_RAG_EMBED_CACHE_DIR)
+eval/.embed_cache/
