@@ -1,0 +1,36 @@
+# 🧪 Cấu hình chạy eval (act_eval --profile NAME): nguồn sự thật DUY NHẤT cho "bộ cờ nào được đo".
+#
+# Mỗi profile:
+#   what     dùng khi nào (1 câu).
+#   extends  (tuỳ chọn) kế thừa cờ của profile khác, rồi ghi đè bằng `flags` bên dưới.
+#   flags    {tên cờ trong catalog/flags.yaml: giá trị}. Áp vào os.environ TRƯỚC khi đọc cờ → thắng `.env`.
+#
+# Tên cờ lạ / giá trị sai kiểu → lỗi ngay khi nạp (eval/profiles.py). Live mặc định = `baseline`; run nào lệch
+# profile (env gõ sai…) bị dừng trước câu đầu tiên. Report ghi `"profile": tên`.
+# Đổi cấu hình baseline = đổi ở đây + chạy lại baseline live (màu cũ không còn so được).
+
+baseline:
+  what: "Baseline live chính thức (@de0e49a: AR12 105/107, HO1 105/106). So màu chỉ hợp lệ giữa 2 run cùng profile này."
+  flags:
+    rag_enabled: on
+    rag_examples: on
+    cascade_model: gpt-4.1-mini   # tên trần; OpenRouter tự thêm tiền tố openai/ (src/services/llm.py provider_model)
+    refusal_verifier: on
+    junk_filter: on
+    normalize: on
+    code_decides: on
+    rag_sql: off
+
+mini_only:
+  what: "Chỉ gpt-4o-mini: tắt cascade + junk gate (bench CDKD eval/codau_vs_khongdau). Đo model rẻ, không so màu với baseline."
+  extends: baseline
+  flags:
+    cascade_model: ""
+    junk_filter: off
+
+rag_off:
+  what: "Ablation: tắt agentic RAG + few-shot RAG (cấu hình .env cũ). Đo đóng góp của RAG, không so màu với baseline."
+  extends: baseline
+  flags:
+    rag_enabled: off
+    rag_examples: off

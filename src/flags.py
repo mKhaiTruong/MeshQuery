@@ -82,6 +82,22 @@ def registry() -> dict[str, FlagSpec]:
     return specs
 
 
+def parse_value(name: str, raw: object, source: str) -> FlagValue:
+    """``raw`` parsed as flag ``name``'s type (for other registries that set flags, e.g. eval profiles).
+
+    Raises:
+        FlagError: unknown name, a value that does not fit the type, or empty for a flag without ``allow_empty``.
+    """
+    try:
+        spec = registry()[name]
+    except KeyError:
+        raise FlagError(f"{source}: unknown flag {name!r}; declare it in catalog/flags.yaml") from None
+    value = _parse(spec, raw, source)
+    if value == "" and not spec.allow_empty:
+        raise FlagError(f"{source}: flag {name!r} cannot be empty (empty means 'use the default')")
+    return value
+
+
 @cache
 def _env_file_values(path: Path) -> dict[str, str | None]:
     return dotenv.dotenv_values(path) if path.is_file() else {}
