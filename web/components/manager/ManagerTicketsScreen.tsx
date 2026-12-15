@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, CalendarDays, ChevronDown, Database, Flag, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowUp, CalendarDays, ChevronDown, Database, Flag, Languages, Loader2, ShieldCheck } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import type { ApiError, Grain, Priority, TicketView } from "@/lib/contract";
 import { QUESTION_MAX } from "@/lib/contract";
@@ -11,6 +11,7 @@ import { ApiRequestError } from "@/lib/api-error";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { cn } from "@/lib/cn";
+import { looksUnaccented } from "@/lib/diacritics";
 import { Banner } from "@/components/ui";
 import { DevPanelButton } from "@/components/shell/DevPanel";
 import { UC03 } from "./ticketStyles";
@@ -288,6 +289,13 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
         </Banner>
       )}
       <div id="composer-hint" className="flex flex-col gap-1 pr-0 pl-[21px] text-[13px] leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        {/* Known limitation #1: câu không dấu → model đọc sai kênh / kỳ nhiều hơn. Nhắc thẳng, không chặn gửi. */}
+        {!locked && looksUnaccented(question) && (
+          <p role="status" className="flex items-start gap-2 font-semibold text-warning">
+            <Languages className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            Câu đang KHÔNG DẤU: AI dễ hiểu sai. Hãy gõ tiếng Việt có dấu để kết quả chính xác.
+          </p>
+        )}
         <p className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Câu hỏi được Analyst duyệt 2 lần (kế hoạch truy vấn, rồi kết quả) trước khi tới bạn.
