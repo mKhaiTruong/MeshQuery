@@ -99,6 +99,23 @@ async def test_write_sql_is_rejected_by_sql_guard():
     assert MONITOR.snapshot()["rag_sql"] == {"rejected_by_sql_guard": 1}
 
 
+async def test_draft_respects_kill_switch_without_calling_llm(monkeypatch):
+    monkeypatch.setenv("LLM_KILL_SWITCH", "1")
+    llm = FakeSqlLLM("SELECT 1")
+    assert await RagSqlDrafter(llm, DevQueryValidator()).draft("ad_spend theo channel") is None
+    assert llm.calls == []
+    assert MONITOR.snapshot()["rag_sql"] == {"skipped_llm_disabled": 1}
+
+
+async def test_draft_llm_error_is_counted_not_raised():
+    class BrokenLLM:
+        async def ainvoke(self, messages):
+            raise TimeoutError("provider down")
+
+    assert await RagSqlDrafter(BrokenLLM(), DevQueryValidator()).draft("ad_spend theo channel") is None
+    assert MONITOR.snapshot()["rag_sql"] == {"llm_error": 1}
+
+
 def test_ticket_flow_drafts_sql_for_unsupported_when_wired(monkeypatch):
     """Cờ bật: ticket unsupported vẫn unsupported với Manager, nháp SQL vào hàng đợi Analyst."""
     from src.api import routes

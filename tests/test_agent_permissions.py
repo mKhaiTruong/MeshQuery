@@ -21,7 +21,8 @@ def _llm_call_sites():
     skip = {"src/services/llm.py", "src/config.py"}
     for path in (ROOT / "src").rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
-        if rel not in skip and re.search(r"\bget_llm\(", path.read_text(encoding="utf-8")):
+        # get_llm(...) hoặc LLM được inject (self.llm.ainvoke, vd rag_sql) đều là lời gọi LLM.
+        if rel not in skip and re.search(r"\bget_llm\(|\bself\.llm\.ainvoke\(", path.read_text(encoding="utf-8")):
             yield rel
 
 

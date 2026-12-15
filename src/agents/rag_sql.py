@@ -10,6 +10,7 @@ The retriever is keyword overlap for now; swap in embeddings once there are enou
 Not free text-to-SQL: the LLM only adapts a retrieved, already-verified example; the main path stays the SQL templates.
 """
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from src.agents.plan_builder import PlanBuildError, QueryValidator
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import Domain
 from src.flags import flag
+from src.services.llm import LLMBudgetExceededError, LLMKillSwitchError, llm_budget
 from src.services.pipeline_monitor import MONITOR
 
 logger = logging.getLogger("ai20k.rag_sql")
@@ -90,7 +92,19 @@ class RagSqlDrafter:
         system = load_prompt("rag_sql.md").replace("{{domain}}", domain.value).replace(
             "{{examples}}", "\n\n".join(f"-- {ex.name}\n{ex.sql}" for ex in same_domain),
         )
-        response = await self.llm.ainvoke([SystemMessage(content=system), HumanMessage(content=question)])
+        # Best effort: the ticket is already saved as ``unsupported``; a draft failure must not turn it into an error.
+        try:
+            # Same daily budget + kill switch as every other LLM call (LLMKillSwitchError is a budget error).
+            await asyncio.to_thread(llm_budget.consume)
+        except LLMBudgetExceededError as exc:
+            MONITOR.record("rag_sql", "skipped_llm_disabled" if isinstance(exc, LLMKillSwitchError) else "skipped_budget")
+            return None
+        try:
+            response = await self.llm.ainvoke([SystemMessage(content=system), HumanMessage(content=question)])
+        except Exception as exc:  # noqa: BLE001 — counted + logged; the Manager's ticket is unaffected
+            MONITOR.record("rag_sql", "llm_error")
+            logger.warning("rag_sql_llm_error type=%s", type(exc).__name__)
+            return None
         sql = _FENCE.sub("", str(response.content).strip())
         try:
             self.validator.validate_sql(domain, sql)

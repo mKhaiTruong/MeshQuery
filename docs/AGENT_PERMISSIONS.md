@@ -16,6 +16,7 @@ người dùng bấm duyệt (Gate 1 plan, Gate 2 báo cáo).
 | `src/services/business_insights.py` | Nhận xét trên bảng kết quả | bảng số đã chạy xong | JSON, tắt được (`BUSINESS_INSIGHTS_ENABLED`) | ❌ | ❌ |
 | `src/services/chart_selection.py` | Chọn kiểu biểu đồ | tên cột + vài dòng | 1 lựa chọn trong danh sách, sai → luật mặc định | ❌ | ❌ |
 | `src/services/report_regeneration.py` | Phân loại feedback Gate 2: ready / requires_replan / needs_clarification | feedback + evidence đã gắn | JSON quyết định; bản nháp dựng lại từ evidence có sẵn, kiểm `validate_report_grounding` | ❌ | ❌ |
+| `src/agents/rag_sql.py` | Tầng 5 (cờ `rag_sql`, **tắt**): chỉnh 1 SQL mẫu đã kiểm thành nháp `SELECT` | câu hỏi + SQL mẫu gần nhất (`golden/sql`) | 1 câu SQL → SQL Guard → hàng đợi Analyst, **không chạy** | ❌ | ❌ |
 | `src/agents/nodes/reason_node.py` | (khung ReAct của template, **không** nằm trong luồng ticket) | — | quyết định tool | `search_knowledge`, `calculate`, `send_email` (HITL) | ❌ |
 | `src/agents/nodes/finalize_node.py` | (khung ReAct của template) | — | câu trả lời cuối | ❌ | ❌ |
 | `src/agents/nodes/synthesize_node.py` | (pipeline RAG của template) | — | câu trả lời | ❌ | ❌ |
