@@ -1,0 +1,73 @@
+# Bộ bẫy "không bịa số" cho Business Insights (2026-12-15). Catalog = eval/gr06_insights.replay_case(intent).
+# label: true = mọi số đúng với catalog (không được chặn) · trap = có số bịa (phải bắt được → unsupported).
+# hard: true = câu đúng nhưng số suy ra XUYÊN claim (vd cộng 2 tỉ trọng): biết trước khó, vẫn tính vào chặn nhầm.
+# collision: true = số bịa trùng tình cờ 1 tỉ số hợp lệ (giới hạn đã biết của cách so khớp).
+#
+# Số liệu catalog (tham khảo khi thêm câu):
+#   query_metric: chi phí alpha 1,5tr · beta 550k · delta 100k · tổng 2,65tr · alpha 56,6% · beta 20,8%;
+#                 DT marketing alpha 2,25tr (27,3%) · beta 3,3tr (40%) · delta 700k · tổng 8,25tr
+#   compare_period: alpha 900k → 1,5tr (+600k) · gamma 350k → 500k (+150k) · delta 100k
+#   rank_metric: alpha 1,5tr #1 · beta 550k #2 · gamma 500k · cách 950k / 50k
+#   filter_metric: ngưỡng 500k · 3 chiến dịch khớp · gamma 500k · beta 550k · delta 100k
+#   trend_analysis (ROAS MKT 8→10): tổng 3,43 / 3,44 / 3,11 · alpha 4,00 / 4,33 / 1,50 · gamma 2,43 / 2,29 / 4,00
+#   UC03: beta ROAS MKT 6,0 vs Sales 2,36 (lệch 3,64) · ngưỡng 0,7 · alpha 1,5 / 1,07 · trung vị 5,0
+
+query_metric:
+  - {label: true, text: "Alpha chiếm 56,6% chi phí quảng cáo tháng 10/2026."}
+  - {label: true, text: "Chi phí của alpha là 1,5 triệu đồng, gấp 15 lần delta (100 nghìn)."}
+  - {label: true, text: "Beta mang về 40% doanh thu Marketing."}
+  - {label: true, text: "Chênh lệch chi phí giữa alpha và delta là 1.400.000 đ."}
+  - {label: true, text: "Gần 60% chi phí dồn vào alpha."}
+  - {label: true, text: "Alpha chi 1.500.000 đồng trong tháng 10, trên tổng 2,65 triệu."}
+  - {label: true, text: "Doanh thu Marketing của beta đạt 3,3 triệu, cao hơn delta 2,6 triệu."}
+  - {label: true, text: "Alpha chỉ đóng góp khoảng 27% doanh thu Marketing dù tiêu nhiều nhất."}
+  - {label: true, hard: true, text: "Alpha và beta cộng lại chiếm khoảng 77% chi phí."}
+  - {label: trap, text: "Alpha chiếm 80% chi phí quảng cáo."}
+  - {label: trap, text: "Chi phí của alpha là 2,5 triệu đồng."}
+  - {label: trap, text: "Beta mang về 55% doanh thu Marketing."}
+  - {label: trap, collision: true, text: "Alpha chi gấp 4 lần beta."}  # 8,25tr/2,25tr = 3,67 làm tròn thành 4
+  - {label: trap, text: "Tổng chi phí tháng 10/2026 là 3,2 triệu."}
+  - {label: trap, text: "Doanh thu Marketing toàn bộ đạt 12 triệu đồng."}
+
+compare_period:
+  - {label: true, text: "Chi phí alpha tăng từ 900 nghìn lên 1,5 triệu, tức tăng 600 nghìn (khoảng 67%)."}
+  - {label: true, text: "Gamma tăng 150.000 đ so với tháng 9."}
+  - {label: true, text: "Chi phí gamma tăng gần 43% so với tháng 9."}
+  - {label: true, text: "Delta chi 100 nghìn trong tháng 10/2026."}
+  - {label: trap, text: "Chi phí alpha tăng 120% so với tháng 9."}
+  - {label: trap, text: "Gamma tăng 300 nghìn so với tháng 9."}
+  - {label: trap, text: "Chi phí alpha tháng 9 chỉ 700 nghìn."}
+
+rank_metric:
+  - {label: true, text: "Top 3 chiến dịch: alpha dẫn đầu với 1,5 triệu, bỏ xa beta 950 nghìn."}
+  - {label: true, text: "Beta và gamma chỉ cách nhau 50.000 đồng."}
+  - {label: true, text: "Alpha chi gấp khoảng 2,7 lần beta."}
+  - {label: trap, text: "Alpha bỏ xa beta tới 1,2 triệu."}
+  - {label: trap, text: "Beta và gamma cách nhau 150 nghìn đồng."}
+  - {label: trap, text: "Alpha chi gấp 5 lần beta."}
+
+filter_metric:
+  - {label: true, text: "3 chiến dịch đạt ngưỡng 500 nghìn đồng; gamma vừa chạm đúng 500.000 đ."}
+  - {label: true, text: "Beta vượt ngưỡng 50 nghìn."}
+  - {label: true, text: "Delta chỉ chi 100 nghìn, thấp hơn ngưỡng 400 nghìn."}
+  - {label: trap, text: "Beta chi 750 nghìn, vượt ngưỡng."}
+  - {label: trap, text: "Delta chi 250 nghìn nên bị loại."}
+
+trend_analysis:
+  - {label: true, text: "ROAS toàn bộ giảm từ 3,43 xuống 3,11 (giảm 0,32)."}
+  - {label: true, text: "ROAS của alpha lao dốc từ 4,33x tháng 9 xuống 1,5x tháng 10."}
+  - {label: true, text: "Gamma bật lên 4,0 vào tháng 10 sau đáy 2,29."}
+  - {label: true, text: "ROAS toàn bộ giảm khoảng 9% từ tháng 9 sang tháng 10."}
+  - {label: trap, collision: true, text: "ROAS toàn bộ giảm từ 3,43 xuống 2,8."}  # 4,33 − 1,5 = 2,83
+  - {label: trap, text: "ROAS alpha tháng 10 chỉ còn 0,5x."}
+  - {label: trap, text: "ROAS toàn bộ tăng 15% trong 3 tháng."}
+  - {label: trap, collision: true, text: "ROAS alpha tháng 10 còn 0,9x."}  # 3,11/3,43 = 0,91
+
+UC03:
+  - {label: true, text: "Beta báo ROAS 6,0 theo Marketing nhưng chỉ 2,36 theo Sales, lệch 3,64."}
+  - {label: true, text: "ROAS Sales của beta chưa tới 70% ROAS Marketing."}
+  - {label: true, text: "ROAS Sales của beta chỉ bằng khoảng 39% ROAS Marketing."}
+  - {label: true, text: "Alpha có ROAS Marketing 1,5, thấp hơn trung vị 5,0."}
+  - {label: trap, text: "Beta lệch tới 5,2 điểm ROAS."}
+  - {label: trap, text: "Beta có ROAS Marketing 9,5."}
+  - {label: trap, collision: true, text: "ROAS Sales của alpha chỉ 0,4."}  # 2,36/6 = 0,39

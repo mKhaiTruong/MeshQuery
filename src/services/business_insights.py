@@ -24,6 +24,7 @@ from src.models.schemas import (
     QueryPlan,
     QueryPlanStatus,
 )
+from src.services.insight_numbers import unverified_numbers
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.verified_claim_catalog import VerifiedClaimCatalog, build_verified_claim_catalog
 
@@ -125,8 +126,11 @@ def _contradicts_verified_share(text: str, refs: tuple[str, ...], catalog: Verif
 
 def insight_verdict(insight: InsightContent, catalog: VerifiedClaimCatalog) -> InsightVerdict:
     refs = tuple(claim.claim_id for claim in catalog.claims)
-    if any(_contradicts_verified_share(field, refs, catalog)
-           for field in (insight.text, insight.next_analysis) if field is not None):
+    fields = [field for field in (insight.text, insight.next_analysis) if field is not None]
+    if any(_contradicts_verified_share(field, refs, catalog) for field in fields):
+        return "unsupported"
+    # Không bịa số: mọi con số trong văn xuôi phải là (làm tròn của) 1 giá trị catalog (src/services/insight_numbers.py).
+    if any(unverified_numbers(field, catalog) for field in fields):
         return "unsupported"
     # Valid references verify structured claims. Analyst review will assess the prose.
     return "uncertain"
