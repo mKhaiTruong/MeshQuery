@@ -434,8 +434,13 @@ Lỗi LLM **không bao giờ chặn** Gate 1 / Gate 2: draft vẫn tạo, chỉ 
 `edit` / `remove` / `regenerate` tạo `DraftReport.revision + 1` và đưa **mọi** insight về `pending` (phải verify lại).
 `revise` bằng `feedback` thường (không `insight_review`) mà cùng evidence → giữ insight nhưng về `pending`.
 
-**Publish**: draft có `business_insights` thì mọi decision Gate 2 (kể cả `approve` / `reject`) bắt buộc `report_revision`. Insight chưa verify / `unsupported`
-bị **lọc bỏ** khỏi `PublishedReport` (approve **không** bị chặn).
+**Publish**: draft có `business_insights` thì mọi decision Gate 2 (kể cả `approve` / `reject`) bắt buộc `report_revision`. Còn insight chưa verify / `unsupported` /
+lệch revision → `approve` bị **`422 invalid_request`** ("Còn N/M Business Insight chưa xác minh…"), ticket không đổi: DA phải
+`verify` hoặc `remove` hết (từ 2026-12-16; trước đó bị lọc bỏ im lặng). Không chặn khi draft không có `business_insights`
+(cờ tắt / LLM insight lỗi) hoặc đã bỏ hết (`insights: []`). Grounding `edited_summary` được kiểm trước.
+
+**`TicketView.insight_gate`** (chỉ Analyst đủ quyền, khi draft có `business_insights`, còn lại `null`):
+`{total, publishable, blocking}`: cùng điều kiện với publish; UI khoá nút Duyệt khi `blocking > 0`.
 
 **`InsightEvidence`** (`GET /report/insights/evidence`): `{report_revision, evidence_id, verified_claims: {<claim_ref>: {…claim, operands: [...]}}}`.
 

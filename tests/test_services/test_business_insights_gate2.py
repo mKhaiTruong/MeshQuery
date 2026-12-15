@@ -1,7 +1,7 @@
 """#146: Business Insights trong draft sau Gate 1 và review từng insight ở Gate 2 (không gọi provider).
 
 Port từ test của Kim (952c126 / a880b31, nhánh feat/claim-level-grounding), sửa theo develop:
-publish chỉ lấy insight đã verified (không chặn approve), không có repository CAS.
+publish chỉ lấy insight đã verified; còn insight chưa verify → approve 422 (Gate 2), không có repository CAS.
 """
 
 import asyncio
@@ -149,12 +149,18 @@ async def test_gate1_binds_insights_and_verified_publish_for_every_intent(case):
 
     if draft.summary_text is None:  # draft không qua Number check: approve cần edited_summary, ngoài phạm vi #146
         return
+    # còn 1 insight pending → approve bị chặn, ticket không đổi
+    assert service.view(verified, ANA).insight_gate.model_dump() == {"total": 2, "publishable": 1, "blocking": 1}
+    with pytest.raises(InvalidTicketRequestError, match="1/2"):
+        await service.decide_report(ticket_id, _approve(1), ANA)
+    assert service.get(ticket_id, ANA).ticket.status == "awaiting_report_review"
+    await service.decide_report(ticket_id, _verify(second), ANA)
     published = await service.decide_report(ticket_id, _approve(1), ANA)
     assert published.ticket.status == "published"
     assert published.published_report.summary_text == draft.summary_text
-    # chỉ insight đã verified được publish; insight pending bị bỏ
+    fields = {"insight_id", "text", "next_analysis", "claim_refs", "operands"}
     assert [item.model_dump() for item in published.published_report.business_insights] == [
-        first.model_dump(include={"insight_id", "text", "next_analysis", "claim_refs", "operands"}),
+        first.model_dump(include=fields), second.model_dump(include=fields),
     ]
     assert connector.run_query.call_count == len(record.plan.queries)
     llm.ainvoke.assert_awaited_once()
@@ -248,18 +254,23 @@ async def test_edit_invalidates_verification_and_publish_uses_edited_text():
     assert current.insight_id == item.insight_id and current.text == "Đã sửa."
     assert current.report_revision == 2 and current.content_hash != item.content_hash
     assert current.review_status == "pending" and current.verification is None
-    # chưa verify bản sửa → approve được nhưng không publish insight nào
-    await service.decide_report(ticket_id, _verify(current), ANA)
-    published = await service.decide_report(ticket_id, _approve(2), ANA)
+    # bản sửa chưa verify (insight kia cũng về pending) → approve bị chặn; verify bản sửa + bỏ insight kia
+    with pytest.raises(InvalidTicketRequestError, match="2/2"):
+        await service.decide_report(ticket_id, _approve(2), ANA)
+    other = edited.draft_report.business_insights.insights[1]
+    removed = await service.decide_report(ticket_id, _review(2, "remove", insight_id=other.insight_id), ANA)
+    await service.decide_report(ticket_id, _verify(removed.draft_report.business_insights.insights[0]), ANA)
+    published = await service.decide_report(ticket_id, _approve(3), ANA)
     assert [i.text for i in published.published_report.business_insights] == ["Đã sửa."]
     llm.ainvoke.assert_awaited_once()
 
 
-async def test_unverified_insights_are_dropped_and_remove_all_publishes_baseline():
+async def test_unverified_insights_block_approve_and_remove_all_publishes_baseline():
     record, service, _, _ = await _enabled()
     ticket_id = record.ticket.ticket_id
-    pending = await service.decide_report(ticket_id, _approve(1), ANA)
-    assert pending.published_report.business_insights is None
+    with pytest.raises(InvalidTicketRequestError, match="2/2"):
+        await service.decide_report(ticket_id, _approve(1), ANA)
+    assert service.get(ticket_id, ANA).published_report is None
 
     record, service, _, _ = await _enabled()
     ticket_id = record.ticket.ticket_id
@@ -280,8 +291,9 @@ async def test_unsupported_or_tampered_insight_cannot_be_verified_or_published()
     draft.business_insights = draft.business_insights.model_copy(update={"insights": (tampered,)})
     with pytest.raises(InvalidTicketRequestError):
         await service.decide_report(ticket_id, _verify(tampered), ANA)
-    published = await service.decide_report(ticket_id, _approve(1), ANA)
-    assert published.published_report.business_insights is None
+    # receipt của bản bị sửa lén không còn khớp → chặn approve (trước đây: bỏ im lặng)
+    with pytest.raises(InvalidTicketRequestError, match="1/1"):
+        await service.decide_report(ticket_id, _approve(1), ANA)
 
     record, service, _, _ = await _enabled()
     draft = record.draft_report

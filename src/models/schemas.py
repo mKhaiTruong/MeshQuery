@@ -1,10 +1,4 @@
-"""Pydantic schemas — schema-first anti-hallucination (good practice #4, team 012).
-
-Vì sao tồn tại: output LLM không validate = không biết lúc nào agent bịa.
-Mọi output quan trọng (quyết định reasoning, câu trả lời cuối) PHẢI đi qua
-một Pydantic schema ở đây; sai schema → exception tường minh, không có
-silent fallback.
-"""
+"""Pydantic schemas: mọi output quan trọng (kể cả của LLM) đi qua schema ở đây; sai → exception, không fallback im lặng."""
 
 import re
 import unicodedata
@@ -323,13 +317,16 @@ class Error(BaseModel):
         return self
 
 
-class TicketView(BaseModel):
-    """Đóng gói response chung của `/tickets*` và 2 decision (contract mục 5 › TicketView).
+class InsightGate(BaseModel):
+    """Gate 2: đếm insight; `blocking` > 0 → approve bị 422 (phải verify hoặc remove trước)."""
+    total: int = Field(ge=0)
+    publishable: int = Field(ge=0)
+    blocking: int = Field(ge=0)
 
-    Validator ép `error` khớp `ticket.status` (mục 3), `draft_report` / `published_report`
-    chỉ đi với đúng status của nó. Không ép phải CÓ `plan` / `draft_report`: route lọc
-    về `null` cho Manager và Analyst thiếu quyền domain (mục 5 › Quyền xem).
-    """
+
+class TicketView(BaseModel):
+    """Response chung của `/tickets*` và 2 decision (contract mục 5). Validator ép `error` khớp status (mục 3),
+    report chỉ đi với đúng status; `plan` / `draft_report` có thể `null` theo quyền xem (mục 5 › Quyền xem)."""
 
     ticket: Ticket
     # Forward ref: QueryPlan / DraftReport / PublishedReport khai báo phía dưới, rebuild ở cuối file.
@@ -340,6 +337,7 @@ class TicketView(BaseModel):
     clarifications: list[str] = Field(
         default_factory=list, description="Câu Manager đã trả lời ở /clarification, theo thứ tự (mọi role)"
     )
+    insight_gate: InsightGate | None = Field(default=None, description="Chỉ khi draft_report có business_insights")
 
     @model_validator(mode="after")
     def _check_reports(self) -> "TicketView":

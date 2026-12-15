@@ -9,6 +9,7 @@ from src.models.schemas import (
     BusinessInsights,
     DraftReport,
     InsightEdit,
+    InsightGate,
     InsightRegenerate,
     InsightRemove,
     InsightVerification,
@@ -38,6 +39,25 @@ from src.services.ticket_records import (
 from src.services.verified_claim_catalog import VerifiedClaimCatalog, build_verified_claim_catalog
 
 logger = logging.getLogger("ai20k.tickets")
+
+
+def insight_publishable(item: BusinessInsight, draft: DraftReport, insights: BusinessInsights) -> bool:
+    """Điều kiện DUY NHẤT để 1 insight lên PublishedReport: DA đã verify đúng revision + nội dung + evidence hiện tại."""
+    receipt = item.verification
+    return (item.review_status == "verified" and receipt is not None and item.verdict != "unsupported"
+            and item.insight_id is not None and item.report_revision == draft.revision
+            and item.content_hash == insight_content_hash(item) and receipt.content_hash == item.content_hash
+            and receipt.report_revision == draft.revision and receipt.evidence_id == insights.evidence_id)
+
+
+def insight_gate(draft: DraftReport | None) -> InsightGate | None:
+    """Đếm insight cho Gate 2; `None` khi draft không có insight (cờ tắt / LLM lỗi) → không chặn gì."""
+    if draft is None or draft.business_insights is None:
+        return None
+    insights = draft.business_insights
+    publishable = sum(insight_publishable(item, draft, insights) for item in insights.insights)
+    total = len(insights.insights)
+    return InsightGate(total=total, publishable=publishable, blocking=total - publishable)
 
 
 class TicketInsightsMixin:
@@ -95,22 +115,25 @@ class TicketInsightsMixin:
 
     @staticmethod
     def _publish_insights(draft: DraftReport) -> tuple[PublishedInsight, ...] | None:
-        """Chỉ insight DA đã xác minh đúng revision + nội dung hiện tại; còn lại bị bỏ (không chặn approve)."""
+        """Insight đủ `insight_publishable`; approve đã chặn (422) nếu còn insight khác, nên đây là tất cả."""
         insights = draft.business_insights
         if insights is None:
             return None
-        published = []
-        for item in insights.insights:
-            receipt = item.verification
-            if (item.review_status != "verified" or receipt is None or item.verdict == "unsupported"
-                    or item.insight_id is None or item.report_revision != draft.revision
-                    or item.content_hash != insight_content_hash(item) or receipt.content_hash != item.content_hash
-                    or receipt.report_revision != draft.revision or receipt.evidence_id != insights.evidence_id):
-                continue
-            published.append(PublishedInsight(**item.model_dump(
-                include={"insight_id", "text", "next_analysis", "claim_refs", "operands"},
-            )))
+        published = [
+            PublishedInsight(**item.model_dump(include={"insight_id", "text", "next_analysis", "claim_refs", "operands"}))
+            for item in insights.insights if insight_publishable(item, draft, insights)
+        ]
         return tuple(published) or None
+
+    @staticmethod
+    def _check_insight_gate(draft: DraftReport) -> None:
+        """Gate 2 approve: còn insight chưa verify / unsupported / lệch revision → 422, không bỏ im lặng."""
+        gate = insight_gate(draft)
+        if gate is not None and gate.blocking:
+            raise InvalidTicketRequestError(
+                f"Còn {gate.blocking}/{gate.total} Business Insight chưa xác minh: hãy verify hoặc bỏ (remove) "
+                "trước khi publish."
+            )
 
     async def _review_insights(
         self, record: TicketRecord, plan: QueryPlan, draft: DraftReport, decision: ReportDecision, viewer: Viewer,

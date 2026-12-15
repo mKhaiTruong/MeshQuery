@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 800
 SOURCES = [("src", "*.py"), ("web/components", "*.tsx"), ("web/lib", "*.ts"), ("web/app", "*.tsx")]
 OVERSIZED = {
-    "src/models/schemas.py": 992,
+    "src/models/schemas.py": 990,
 }
 
 

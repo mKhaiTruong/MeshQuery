@@ -6,7 +6,7 @@
 import type { ApiError, ClarificationAnswer, DemoUser, DomainId, DraftReport, InsightEvidence, PlanDecision, PublishedInsight, PublishedReport, QueryPlan, ReportDecision, Ticket, TicketCreate, TicketStatus, TicketView } from "../contract";
 import { DOMAINS, EDITED_SUMMARY_MAX, FEEDBACK_MAX, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, VALIDATION_CODE, formatValidationDetail } from "../api-error";
-import { type InsightCatalog, type MockInsight, type MockInsights, bindInsights, checkInsight, insightContentHash, insightVerdict, publishInsights, validateInsightReview } from "./insights";
+import { type InsightCatalog, type MockInsight, type MockInsights, bindInsights, checkInsight, insightContentHash, insightGate, insightVerdict, publishInsights, validateInsightReview } from "./insights";
 import seedJson from "./data/seed-tickets.json";
 import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
@@ -540,6 +540,8 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
     published_report: published,
     error: mt.error ? clone(mt.error) : null,
     clarifications,
+    insight_gate: allowed && mt.draft && ticket.status === "awaiting_report_review"
+      ? insightGate(draftInsights(mt.draft), mt.draft.revision ?? 1) : null,
   };
 }
 
@@ -725,6 +727,9 @@ const rawEngine = {
       const summary = (body.edited_summary ?? mt.draft.summary_text ?? "").trim();
       if (!summary) err(422, "validation", "Lời diễn giải không được để trống.");
       if (body.edited_summary?.trim()) checkEditedSummaryGrounding(mt.draft, body.edited_summary);
+      const gate = insightGate(draftInsights(mt.draft), draftRev);
+      if (gate?.blocking)
+        err(422, "invalid_request", `Còn ${gate.blocking}/${gate.total} Business Insight chưa xác minh: hãy verify hoặc bỏ (remove) trước khi publish.`);
       const insights = publishInsights(draftInsights(mt.draft), draftRev);
       audit.push({ at: now(), user: user.id, ticket_id: id, action: "gate2_approve", detail: `draft revision ${draftRev}` });
       publish(mt, user, summary, insights);

@@ -865,6 +865,28 @@ def test_insights_flag_on_review_and_publish_over_http(api, connector, insights_
     assert ok.status_code == 200
     statuses = [item["review_status"] for item in ok.json()["draft_report"]["business_insights"]["insights"]]
     assert statuses == ["verified", "pending"]
+    assert ok.json()["insight_gate"] == {"total": 2, "publishable": 1, "blocking": 1}
+    assert api.get(_url(ticket_id), headers=MANAGER).json().get("insight_gate") is None
+
+    # Còn 1 insight chưa xác minh → approve bị chặn, không bỏ im lặng.
+    blocked = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST,
+                       json={**APPROVE, "report_revision": revision})
+    assert blocked.status_code == 422
+    assert blocked.json()["code"] == "invalid_request" and "1/2" in blocked.json()["message"]
+    assert api.get(_url(ticket_id), headers=ANALYST).json()["ticket"]["status"] == "awaiting_report_review"
+
+    # Bỏ insight thứ 2 → revision + 1, mọi insight về pending → verify lại insight còn lại rồi mới publish.
+    removed = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": revision,
+        "insight_review": {"action": "remove", "insight_id": items[1]["insight_id"]},
+    }).json()
+    revision = removed["draft_report"]["revision"]
+    kept = removed["draft_report"]["business_insights"]["insights"][0]
+    assert removed["insight_gate"] == {"total": 1, "publishable": 0, "blocking": 1}
+    reverify = {**verify, "content_hash": kept["content_hash"], "evidence_refs": kept["claim_refs"]}
+    assert api.post(_url(ticket_id, "/report/decision"), headers=ANALYST, json={
+        "action": "revise", "revision": 1, "report_revision": revision, "insight_review": reverify,
+    }).json()["insight_gate"] == {"total": 1, "publishable": 1, "blocking": 0}
 
     published = api.post(_url(ticket_id, "/report/decision"), headers=ANALYST,
                          json={**APPROVE, "report_revision": revision})

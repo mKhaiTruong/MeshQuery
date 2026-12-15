@@ -90,7 +90,7 @@ from src.services.ticket_errors import RevisionRefusedError as RevisionRefusedEr
 from src.services.ticket_errors import TicketConflictError as TicketConflictError
 from src.services.ticket_errors import TicketNotFoundError as TicketNotFoundError
 from src.services.ticket_errors import TicketServiceError as TicketServiceError
-from src.services.ticket_insights import TicketInsightsMixin
+from src.services.ticket_insights import TicketInsightsMixin, insight_gate
 from src.services.ticket_records import (  # re-export: ticket_service.py is the facade
     InMemoryTicketRepository as InMemoryTicketRepository,
 )
@@ -222,7 +222,7 @@ class TicketService(TicketInsightsMixin):
         draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
         return TicketView(
             ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
-            clarifications=clarifications,
+            clarifications=clarifications, insight_gate=insight_gate(draft),
         )
 
     def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
@@ -448,7 +448,7 @@ class TicketService(TicketInsightsMixin):
             ForbiddenDomainsError: Thiếu quyền domain (DraftReport chứa số mọi domain của plan).
             InvalidTicketRequestError: Approve khi draft chưa có lời tóm tắt mà thiếu `edited_summary`,
                 hoặc `edited_summary` không khớp số liệu (query / rank / filter / trend: phải đúng lời render
-                từ evidence).
+                từ evidence), hoặc còn Business Insight chưa xác minh (`insight_gate.blocking` > 0).
             RevisionRefusedError: Revise mà feedback mơ hồ (`ReportRevisionError`), hoặc đòi đổi dữ liệu
                 nhưng Planner không hiểu (`PlanRevisionError`); ticket không đổi.
             ReportRegenerationError | PlannerError | PlanBuildError: Lỗi kỹ thuật khi revise; ticket không đổi.
@@ -488,6 +488,7 @@ class TicketService(TicketInsightsMixin):
                 grounding = _ground_edited_summary(decision.edited_summary, draft, plan)
                 if not grounding.passed:
                     raise InvalidTicketRequestError(grounding.detail or "Lời tóm tắt đã sửa không khớp số liệu báo cáo")
+            self._check_insight_gate(draft)
             now = self._now()
             evidence = draft.evidence
             record.published_report = PublishedReport(

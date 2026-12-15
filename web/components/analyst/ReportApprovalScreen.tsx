@@ -307,8 +307,11 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
   const periods = deterministic ? [] : groupByPeriod(ev.rows);
   const comparison = ev.comparisons?.[0];
   const missingSummary = typeable && !summary.trim();
-  const insightsPending = insights?.insights.some((i) => i.verdict === "unsupported" || i.review_status !== "verified");
-  const canApprove = canApproveReport(view, summary) && !stale && !insightFormOpen;
+  // Backend đếm sẵn (`insight_gate`, cùng điều kiện với publish); backend cũ không gửi → tự đếm.
+  const insightsPending = view.insight_gate
+    ? view.insight_gate.blocking > 0
+    : insights?.insights.some((i) => i.verdict === "unsupported" || i.review_status !== "verified");
+  const canApprove = canApproveReport(view, summary) && !stale && !insightFormOpen && !insightsPending;
   // Việc Analyst cần biết, cạnh 2 nhãn check ở thanh đáy (kết quả check đã có ở nhãn).
   const notice = stale
     ? "Bản đang xem đã cũ, cần tải lại"
@@ -320,7 +323,7 @@ function ReportBody({ view, entering, summary, setSummary, clearSummary }: {
         ? "Cần viết lời diễn giải trước khi gửi"
         : dirty
           ? "Lời diễn giải đã sửa"
-          : insightsPending ? "Chỉ nhận định đã xác minh hợp lệ được gửi" : null;
+          : insightsPending ? "Xác minh hoặc bỏ hết nhận định trước khi gửi" : null;
 
   /** 409 sau revise: ticket không đổi → draft không tạo lại được; đã đổi → người khác vừa xử lý (stale). */
   const handleReviseConflict = async (e: ApiRequestError) => {

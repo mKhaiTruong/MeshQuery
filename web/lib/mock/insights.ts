@@ -3,7 +3,7 @@
  * `src/services/business_insights.py` (hash, verdict, bind) + `src/models/schemas.py` (validator của `insight_review`).
  * Luật đầy đủ ở docs/frontend/contract/mocks/README.md mục 12.
  */
-import type { DraftInsight, InsightEvidence, InsightReview, PublishedInsight, ReportDecision } from "../contract";
+import type { DraftInsight, InsightEvidence, InsightGate, InsightReview, PublishedInsight, ReportDecision } from "../contract";
 import { ApiRequestError, VALIDATION_CODE, formatValidationDetail } from "../api-error";
 import { sha256Hex } from "./sha256";
 
@@ -118,17 +118,28 @@ export function checkInsight(item: MockInsight, revision: number, catalog: Insig
 }
 
 /** Chỉ xuất bản nhận định đã xác minh đúng snapshot (PR #153). */
+/** Như backend `insight_publishable`: điều kiện duy nhất để 1 nhận định được xuất bản. */
+export function insightPublishable(item: MockInsight, insights: MockInsights, revision: number): boolean {
+  const r = item.verification;
+  return !(
+    item.review_status !== "verified" || !r || item.verdict === "unsupported" || !item.insight_id ||
+    item.report_revision !== revision || item.content_hash !== insightContentHash(item) ||
+    r.content_hash !== item.content_hash || r.report_revision !== revision || r.evidence_id !== insights.evidence_id
+  );
+}
+
+/** Như backend `insight_gate`: null khi draft không có nhận định → không chặn approve. */
+export function insightGate(insights: MockInsights | null, revision: number): InsightGate | null {
+  if (!insights) return null;
+  const publishable = insights.insights.filter((item) => insightPublishable(item, insights, revision)).length;
+  return { total: insights.insights.length, publishable, blocking: insights.insights.length - publishable };
+}
+
 export function publishInsights(insights: MockInsights | null, revision: number): PublishedInsight[] | undefined {
   if (!insights) return undefined;
   const published: PublishedInsight[] = [];
   for (const item of insights.insights) {
-    const r = item.verification;
-    if (
-      item.review_status !== "verified" || !r || item.verdict === "unsupported" || !item.insight_id ||
-      item.report_revision !== revision || item.content_hash !== insightContentHash(item) ||
-      r.content_hash !== item.content_hash || r.report_revision !== revision || r.evidence_id !== insights.evidence_id
-    )
-      continue;
+    if (!insightPublishable(item, insights, revision)) continue;
     published.push({
       insight_id: item.insight_id, text: item.text, next_analysis: item.next_analysis ?? null,
       claim_refs: [...item.claim_refs], operands: item.operands ?? [],

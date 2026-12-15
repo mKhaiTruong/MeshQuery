@@ -154,6 +154,14 @@ export interface TicketView {
   published_report?: PublishedReport | null; // khi published
   error?: ApiError | null;
   clarifications?: string[]; // câu Manager đã trả lời ở /clarification, theo thứ tự; mọi role (backend luôn gửi, [] nếu chưa có)
+  insight_gate?: InsightGate | null; // chỉ analyst khi draft có business_insights; blocking > 0 → approve 422
+}
+
+/** Gate 2: đếm nhận định; còn `blocking` (chưa xác minh / unsupported) thì không publish được. */
+export interface InsightGate {
+  total: number;
+  publishable: number;
+  blocking: number;
 }
 
 export interface Ticket {
