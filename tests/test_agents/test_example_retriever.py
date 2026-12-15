@@ -330,3 +330,35 @@ async def test_warm_example_bank_logs_and_swallows_embedder_error(monkeypatch, c
 
     assert len(embed.calls) == 1  # đã thử embed thật, rồi nuốt lỗi
     assert "planner_rag_warm_failed" in caplog.messages
+
+
+def test_default_embedder_follows_llm_base_url_and_model_env(monkeypatch):
+    """OpenRouter etc.: the embedder uses LLM_BASE_URL and EMBEDDING_MODEL like the chat model."""
+    from types import SimpleNamespace
+
+    from src.agents import example_retriever
+
+    captured = {}
+
+    class FakeEmbeddings:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+        async def aembed_documents(self, texts):
+            return [[0.0] for _ in texts]
+
+    settings = SimpleNamespace(openai_api_key="k", llm_base_url="https://openrouter.ai/api/v1")
+    monkeypatch.setattr(example_retriever, "get_settings", lambda: settings)
+    monkeypatch.setattr(example_retriever, "OpenAIEmbeddings", FakeEmbeddings)
+    monkeypatch.setenv("EMBEDDING_MODEL", "openai/text-embedding-3-small")
+    example_retriever.default_embedder()
+    assert captured["base_url"] == "https://openrouter.ai/api/v1"
+    assert captured["model"] == "openai/text-embedding-3-small"
+    assert captured["check_embedding_ctx_length"] is False
+
+    settings.llm_base_url = None
+    monkeypatch.delenv("EMBEDDING_MODEL")
+    example_retriever.default_embedder()
+    assert captured["base_url"] is None
+    assert captured["model"] == example_retriever.EMBEDDING_MODEL
+    assert captured["check_embedding_ctx_length"] is True

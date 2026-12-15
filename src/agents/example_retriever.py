@@ -8,6 +8,7 @@ pure Python, optionally capped per ``(intent, status)`` group.
 import asyncio
 import json
 import math
+import os
 from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
@@ -237,7 +238,16 @@ def default_embedder() -> Embedder:
     """Build the production embedder backed by OpenAI ``text-embedding-3-small``.
 
     Returns:
-        ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key.
+        ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key and ``LLM_BASE_URL``.
     """
-    embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL, api_key=get_settings().openai_api_key)
+    settings = get_settings()
+    # Same OpenAI-compatible endpoint as the chat model (e.g. OpenRouter: EMBEDDING_MODEL=openai/text-embedding-3-small).
+    model = os.getenv("EMBEDDING_MODEL", EMBEDDING_MODEL).strip() or EMBEDDING_MODEL
+    embeddings = OpenAIEmbeddings(
+        model=model,
+        api_key=settings.openai_api_key,
+        base_url=settings.llm_base_url or None,
+        # Token-array input is OpenAI-only; other endpoints get plain strings.
+        check_embedding_ctx_length=not settings.llm_base_url,
+    )
     return embeddings.aembed_documents
