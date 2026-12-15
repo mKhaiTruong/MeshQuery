@@ -309,7 +309,7 @@ async def test_warm_example_bank_skips_embedder_when_rag_off(monkeypatch):
     from src.agents import planner
 
     embed = FakeEmbedder()
-    monkeypatch.delenv("PLANNER_RAG_EXAMPLES", raising=False)
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
     monkeypatch.setattr(planner, "_default_retriever", lambda: ExampleRetriever(BANK, embed))
 
     await planner.warm_example_bank()

@@ -4,6 +4,9 @@ _Sinh tự động từ `catalog/flags.yaml` bằng `python -m src.flags`. Đừ
 
 Đổi biến môi trường trên Railway (hoặc `.env`) rồi restart; không cần sửa code / deploy.
 
+**Luật:** cột *Mặc định* = cấu hình shipping = cấu hình eval baseline (AR12 / HO1 live đo đúng các giá trị này).
+Env / `.env` chỉ để ghi đè local hoặc khẩn cấp; ghi đè lâu dài = app lệch baseline → đổi default + đo lại.
+
 | Cờ | Biến môi trường | Mặc định | Làm gì | Khi nào đụng tới |
 |---|---|---|---|---|
 | `llm_kill_switch` | `LLM_KILL_SWITCH` | tắt | 🔌 Cầu dao tổng: chặn MỌI lời gọi LLM (Planner, gate, verifier, insights, embedding). App trả 503 'AI đang bảo trì'; xem ticket / báo cáo đã duyệt vẫn chạy. | $ API tăng vọt, provider sập / trả rác, bị prompt injection hàng loạt → đặt LLM_KILL_SWITCH=1. Hết sự cố → xoá biến. |
@@ -13,8 +16,8 @@ _Sinh tự động từ `catalog/flags.yaml` bằng `python -m src.flags`. Đừ
 | `code_decides` | `PLANNER_CODE_DECIDES` | bật | Kiến trúc 'LLM trích, code phán': code quyết định ready / chip / đề xuất thay vì LLM. | Plan ready sai tăng đột biến sau deploy → tắt (=0) để quay về LLM tự phán. |
 | `cascade_model` | `PLANNER_CASCADE_MODEL` | gpt-4.1-mini | Model mạnh cho cascade (mini hỏi lại / lỗi → hỏi lại model này) và refusal verifier. Rỗng = tắt cascade. | $ / câu tăng mạnh hoặc model mạnh lỗi 5xx liên tục → đặt rỗng (PLANNER_CASCADE_MODEL=) để chỉ dùng mini. |
 | `refusal_verifier` | `PLANNER_REFUSAL_VERIFIER` | bật | Mini từ chối → verifier (model cascade) xem lại: out_of_scope giữ, needs_info thì lập kế hoạch lại. | Câu ngoài phạm vi lại được trả lời (từ chối sai giảm quá đà) → tắt (=0). |
-| `rag_enabled` | `PLANNER_RAG_ENABLED` | tắt | Agentic RAG: lấy ngữ cảnh nghiệp vụ (catalog / knowledge) đưa vào prompt Planner. | Planner chậm / timeout do bước retrieve → tắt (=0). |
-| `rag_examples` | `PLANNER_RAG_EXAMPLES` | tắt | Few-shot RAG: chọn ví dụ gần nhất (embedding) đưa vào prompt Planner. Eval baseline chạy với =1. | Embedding provider lỗi / chậm → tắt (=0); Planner vẫn chạy với prompt không ví dụ. |
+| `rag_enabled` | `PLANNER_RAG_ENABLED` | bật | Agentic RAG: lấy ngữ cảnh nghiệp vụ (catalog / knowledge) đưa vào prompt Planner. Thuộc cấu hình shipping = eval baseline (AR12 / HO1 đo với cờ này bật). | Planner chậm / timeout do bước retrieve → tắt (=0) tạm thời; tắt lâu dài = app lệch eval baseline, phải đo lại. |
+| `rag_examples` | `PLANNER_RAG_EXAMPLES` | bật | Few-shot RAG: chọn ví dụ gần nhất (embedding) đưa vào prompt Planner. Thuộc cấu hình shipping = eval baseline (AR12 / HO1 đo với cờ này bật). | Embedding provider lỗi / chậm → tắt (=0) tạm thời; Planner vẫn chạy với prompt không ví dụ nhưng lệch eval baseline. |
 | `rag_max_per_group` | `PLANNER_RAG_MAX_PER_GROUP` | 2 | Số ví dụ tối đa cho mỗi nhóm (intent, status) khi chọn few-shot; 0 = top-k thuần. | Ví dụ few-shot lệch về 1 loại → chỉnh số này. |
 | `rag_non_ready_top1` | `PLANNER_RAG_NON_READY_TOP1` | bật | Ví dụ không-ready (hỏi lại / từ chối) chỉ được lấy 1 cái tốt nhất. | Planner hỏi lại quá nhiều sau khi đổi kho ví dụ → thử tắt (=0). |
 | `embedding_model` | `EMBEDDING_MODEL` | text-embedding-3-small | Model embedding cho few-shot RAG (OpenRouter: openai/text-embedding-3-small). | Đổi provider (LLM_BASE_URL) → đổi tên model cho khớp. |

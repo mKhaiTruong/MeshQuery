@@ -185,7 +185,7 @@ Args, luật sắp xếp / làm tròn và module render của từng op: [api_co
 | Tầng | Cờ | Lấy gì | Đưa vào đâu | Khi lỗi |
 |------|----|--------|-------------|---------|
 | Tài liệu nghiệp vụ (#72) | `PLANNER_RAG_ENABLED=1` | Tài liệu `approved` trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role + domain, tối đa 2400 byte | HumanMessage `{"ticket": …, "retrieved_business_context": …}` + `CONTEXT_INSTRUCTIONS` cuối system prompt | Timeout 0.5 s, lỗi hoặc thiếu scope → trace `fallback`, chạy như không có RAG |
-| Few-shot (#73) | `PLANNER_RAG_EXAMPLES=1` | Top-4 ví dụ gần nhất theo embedding từ `src/agents/planner_examples.yaml` (chỉ AR02 development + câu tự soạn) | Cuối system prompt, trước `CONTEXT_INSTRUCTIONS` | Lỗi embedding → log `planner_rag_retrieval_failed`; quá **1.5 s** → log `planner_rag_retrieval_timeout` (lần quá hạn vẫn chạy nốt ở nền để cache embedding của kho). Cả hai trường hợp dùng prompt gốc, không trả 502 |
+| Few-shot (#73) | `PLANNER_RAG_EXAMPLES=1` | Top-4 ví dụ gần nhất theo embedding từ `src/agents/planner_examples.yaml` (chỉ AR02 development + câu tự soạn) | Cuối system prompt, trước `CONTEXT_INSTRUCTIONS` | Không dựng được embedder (vd thiếu key) → log `planner_rag_retriever_unavailable`; lỗi embedding → log `planner_rag_retrieval_failed`; quá **1.5 s** → log `planner_rag_retrieval_timeout` (lần quá hạn vẫn chạy nốt ở nền để cache embedding của kho). Cả hai trường hợp dùng prompt gốc, không trả 502 |
 
 - **Quyền đọc tài liệu tách khỏi quyền truy vấn DB:** scope của RAG lấy từ `knowledge_domains` của user (`RetrievalScope.from_permissions`), không dùng quyền domain dữ liệu. Ví dụ Manager `mgr_01` đọc được tài liệu Marketing + Sales nhưng vẫn không có quyền truy vấn DB. Tài liệu `analyst_only` chỉ Analyst đọc được.
 - RAG chỉ ảnh hưởng bước hiểu câu hỏi. Validate domain / metric (code), Gate 1 và SQL mẫu đã duyệt giữ nguyên, nên RAG không cấp thêm quyền truy vấn.
@@ -437,7 +437,7 @@ flowchart TD
 | Nguồn dữ liệu | Marketing và Sales là hai PostgreSQL, mỗi nguồn có reader; ghép sau aggregate theo `period × campaign_id`. | [Marketing contract](../catalog/marketing_contract.md), [Sales contract](../catalog/sales_contract.md), [lineage](data_lineage_contract.md). |
 | Planner / SQL mẫu | Các intent UC03, compare_period và 4 intent INT-02 đều đã có runtime. Selector lấy template trong manifest, bind kỳ/kênh; `exclude_channels` ở Marketing, Sales đối soát qua phép join. | [Capability registry](../src/agents/capability_registry.py), [Planner](../src/agents/planner.py), [Selector](../src/agents/template_selector.py), [manifest](../catalog/template_manifest.yaml). |
 | RAG tài liệu nghiệp vụ (#72) | `PLANNER_RAG_ENABLED=1` bổ sung tài liệu `approved` trong `catalog/knowledge/`, lọc theo role và `knowledge_domains`; timeout 0.5 s hoặc thiếu scope thì fallback. Quyền đọc tài liệu không cấp quyền query DB. | [Planner context](../src/agents/agentic_rag/planner_context.py), [Knowledge Base](../src/agents/agentic_rag/knowledge_base.py). |
-| RAG few-shot (#73/#74) | `PLANNER_RAG_EXAMPLES=1` lấy top-4 ví dụ từ bank riêng bằng embedding, nối vào system prompt. Hai cờ RAG độc lập và mặc định tắt. Search quá 1.5 s dùng prompt gốc, giữ search nền để làm ấm cache. | [Example retriever](../src/agents/example_retriever.py), [Planner](../src/agents/planner.py). |
+| RAG few-shot (#73/#74) | `PLANNER_RAG_EXAMPLES=1` lấy top-4 ví dụ từ bank riêng bằng embedding, nối vào system prompt. Hai cờ RAG độc lập, mặc định bật (cấu hình shipping = eval baseline, xem mục Công tắc). Search quá 1.5 s dùng prompt gốc, giữ search nền để làm ấm cache. | [Example retriever](../src/agents/example_retriever.py), [Planner](../src/agents/planner.py). |
 | Hai Gate / RBAC | Gate 1 duyệt trước query, Gate 2 trước publish; quyền dựa trên `X-User` demo. Backend kiểm lại quyền theo domain của plan. Auth header là cơ chế demo, không phải hệ thống đăng nhập production đầy đủ. | [TicketService](../src/services/ticket_service.py), [gate tests](../tests/test_api/test_ticket_gates.py), [Guardrails & Safety](guardrails_safety_report.md). |
 | UC03 / Number Check | Engine tính ROAS/cờ bằng code. `build_draft` render template UC03, kiểm grounding độc lập; khớp → `pass`, sai → `fail` và `summary_text=null`. Không mô tả đây là LLM tự tính số hay tự viết toàn bộ draft. | [Reconciliation](../src/services/reconciliation.py), [report generator](../src/services/report_generator.py), [grounding](../src/services/report_grounding.py). |
 | INT-02 (#62–#66) | Nhánh cuối `query_metric` / `rank_metric` / `filter_metric` dựng `metric_table`; `trend_analysis` dựng `trend_table`. Summary render bằng code từ bảng, không qua Writer LLM; Number Check `pass` theo cách dựng. Gate 2 chỉ nhận lời sửa khớp đúng bản render. | [Adapter](../src/services/report_builder_adapter.py), [metric evidence](../src/services/metric_evidence.py), [API contract](api_contract.md). |
@@ -475,7 +475,7 @@ flowchart TD
 | Bản live được ghi nhận mới hơn | Backend live `9099823` từ 06/12 22:10, đã có #100 (sửa lỗi verifier ở [issue #98](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/98)) và #105. Bản trước: `3e3e25d` từ 05/12 19:28 (bản chạy pilot 06/12, xem [`eval/pilot/`](../eval/pilot/)). |
 | Route boilerplate tắt (#105) | [PR #105](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/pull/105) merge `9099823`: `/chat`, `/chat/resume`, `/status` (không role, không qua `LLM_DAILY_CAP`, dùng gpt-4o) mặc định trả 404, chỉ bật bằng `LEGACY_CHAT_ENABLED`. Live 06/12 22:10: `/api/v1/status`, `/api/v1/chat` trả 404. |
 | Phạm vi code và dữ liệu | Mốc `2295b51` đã gồm 4 intent INT-02, RAG 2 tầng, lưu ticket/trần LLM bền, #79/#85/#86 và seed T8–11 (#80). Việc nạp seed production có xác nhận riêng của A ở #83, không chỉ suy từ file trong repo. |
-| RAG trên live | [Worklog 02/12](../WORKLOG.md#2026-12-02) ghi A đã bật `PLANNER_RAG_ENABLED` và `PLANNER_RAG_EXAMPLES`. Ngày 04/12, A chạy `load_knowledge_base()` qua Railway SSH và ghi nhận **31 tài liệu KB** trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). Mặc định hai cờ trong repo vẫn tắt. |
+| RAG trên live | [Worklog 02/12](../WORKLOG.md#2026-12-02) ghi A đã bật `PLANNER_RAG_ENABLED` và `PLANNER_RAG_EXAMPLES`. Ngày 04/12, A chạy `load_knowledge_base()` qua Railway SSH và ghi nhận **31 tài liệu KB** trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). Từ 15/12 hai cờ mặc định bật trong repo (xem mục Công tắc bên dưới). |
 | Seed production T8–11 (#80) | A xác nhận đã nạp ngày 04/12 trong [issue #83](https://github.com/AI20K-Build-Phase-Cohort-5/P-168/issues/83#issuecomment-7409399732). Số dòng nguồn A ghi theo tháng 08 / 09 / 10 / 11: Marketing `ad_spend` **3 / 5 / 4 / 4**, Sales `orders` **5 / 5 / 7 / 6**. Không đồng nhất số dòng `orders` nguồn với coverage chỉ đếm đơn `completed` có attribution. |
 | Kiểm tra chức năng trên live của A | Cùng cập nhật #83: trend chi phí T8–T11 **550 triệu / 875 triệu / 1 tỷ / 1,05 tỷ**, khớp tính tay; Revise Gate 1 đổi kỳ / chỉ lấy kênh / top N thành công. Đây là các phép thử được A ghi nhận, không thay cho toàn bộ golden suite hay benchmark hiệu năng. |
 | Kiểm tra dịch vụ ngày 04/12 | C gọi `/api/health`, nhận `status=ok`, `env=production`. Payload không có mã commit, nên health không xác minh độc lập live đang chạy SHA nào hoặc cờ RAG hiện tại. |
@@ -487,6 +487,15 @@ Khi A xác nhận hoặc redeploy phiên bản mới hơn, cập nhật SHA cùn
 giữ ngày và phạm vi của các phép thử đã có, rồi lưu golden/coverage và đo lại hiệu năng
 trên đúng bản đó. Không coi trạng thái merge trên GitHub là bằng chứng deploy hoặc
 gộp kết quả AR11 trước Gate 1 với kiểm thử SQL/báo cáo trên production.
+
+### Công tắc: một cấu hình shipping
+
+- Mọi cờ khai báo ở [`catalog/flags.yaml`](../catalog/flags.yaml), đọc qua `src.flags.flag(name)`; bảng sinh tự động ở [`RUNBOOK.md`](../RUNBOOK.md).
+- **Luật: `default` trong flags.yaml = cấu hình shipping (production) = cấu hình eval baseline.** Số AR12 / HO1 live
+  mô tả đúng app chạy với default, không cần tiền tố env. `act_eval.py` (live) từ chối chạy khi cờ baseline bị ghi đè.
+- Env (Railway) / `.env` chỉ để ghi đè local hoặc khẩn cấp (vd tắt RAG khi embedding provider sập). Ghi đè lâu dài
+  nghĩa là app lệch baseline → đổi `default`, đo lại, cập nhật baseline.
+- Unit test pin RAG 2 tầng tắt ([`tests/conftest.py`](../tests/conftest.py)) để chạy offline, $0; test nào kiểm RAG tự bật cờ.
 ---
 
 ## 11. Patterns áp dụng (gợi ý mentor, #82)

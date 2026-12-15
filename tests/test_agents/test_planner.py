@@ -1630,7 +1630,7 @@ def _system_content(client):
 
 
 async def test_rag_flag_off_keeps_base_prompt(ticket, ready, monkeypatch):
-    monkeypatch.delenv("PLANNER_RAG_EXAMPLES", raising=False)
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
     client = provider(ready)
     retriever = ExampleRetriever(_RAG_BANK, AsyncMock(side_effect=_keyword_embed))
 
@@ -1706,6 +1706,24 @@ async def test_rag_flag_on_without_retriever_uses_shared_default(ticket, ready, 
     assert "Ví dụ gần nhất với Ticket này:" in _system_content(client)
 
 
+async def test_rag_retriever_unbuildable_falls_back_to_base_prompt(ticket, ready, monkeypatch, caplog):
+    # RAG is on by default now: no API key for the embedder (echo eval, keyless dev) must not crash the Planner.
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
+
+    def no_key():
+        raise RuntimeError("Missing credentials")
+
+    monkeypatch.setattr("src.agents.planner._default_retriever", no_key)
+    client = provider(ready)
+
+    with caplog.at_level("WARNING"):
+        run = await analyze_ticket(ticket, llm=client)
+
+    assert run.analysis.status == "ready"
+    assert _system_content(client) == _prompt()
+    assert "planner_rag_retriever_unavailable" in caplog.text
+
+
 async def test_rag_embedder_error_falls_back_to_base_prompt(ticket, ready, monkeypatch, caplog):
     monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "1")
     client = provider(ready)
@@ -1776,7 +1794,7 @@ def _fake_business_context(calls):
 
 async def test_business_context_alone_skips_example_retrieval(ticket, ready, monkeypatch):
     monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
-    monkeypatch.delenv("PLANNER_RAG_EXAMPLES", raising=False)
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
     calls = []
     monkeypatch.setattr("src.agents.planner.retrieve_business_context", _fake_business_context(calls))
     client = provider(ready)

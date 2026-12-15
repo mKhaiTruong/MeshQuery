@@ -164,6 +164,9 @@ def runbook_markdown() -> str:
         "",
         "Đổi biến môi trường trên Railway (hoặc `.env`) rồi restart; không cần sửa code / deploy.",
         "",
+        "**Luật:** cột *Mặc định* = cấu hình shipping = cấu hình eval baseline (AR12 / HO1 live đo đúng các giá trị này).",
+        "Env / `.env` chỉ để ghi đè local hoặc khẩn cấp; ghi đè lâu dài = app lệch baseline → đổi default + đo lại.",
+        "",
         "| Cờ | Biến môi trường | Mặc định | Làm gì | Khi nào đụng tới |",
         "|---|---|---|---|---|",
     ]

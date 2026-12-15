@@ -364,8 +364,13 @@ async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> s
     base = _prompt()
     if not _rag_enabled():
         return base
+    try:
+        active = retriever or _default_retriever()
+    except Exception:  # noqa: BLE001 - e.g. no API key for the embedder: same fallback as a failed search
+        logger.warning("planner_rag_retriever_unavailable; using base prompt", exc_info=True)
+        return base
     search = asyncio.ensure_future(
-        (retriever or _default_retriever()).search(
+        active.search(
             question,
             k=_RAG_EXAMPLES_K,
             max_per_group=_rag_max_per_group(),
