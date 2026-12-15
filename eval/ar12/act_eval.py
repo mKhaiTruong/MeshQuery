@@ -235,8 +235,8 @@ def count_few_shot_misses() -> None:
         return
     inner = planner._system_prompt
 
-    async def wrapped(question, retriever):
-        prompt = await inner(question, retriever)
+    async def wrapped(*args, **kwargs):
+        prompt = await inner(*args, **kwargs)
         if flag("rag_examples") and planner._RAG_HEADING not in prompt:
             _few_shot_missed[0] += 1
         return prompt
@@ -250,6 +250,10 @@ async def run_cases(args, cases):
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
     rows, run_cost, latencies, stopped = [], {}, [], None
     max_usd = args.max_usd if args.mode == "live" else 0
+    if args.mode == "live":  # embed the example bank once per process, before the first case's clock starts
+        from src.agents.planner import warm_example_bank
+
+        await warm_example_bank()
     for case in cases:
         stopped = budget_stop(run_cost, max_usd)
         if stopped:

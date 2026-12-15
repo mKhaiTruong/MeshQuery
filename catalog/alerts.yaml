@@ -87,3 +87,13 @@ llm_budget_cap:
   window_s: 86400
   cooldown_s: 3600
   message: "Hết lượt LLM trong ngày: Planner / Insights tạm ngưng tới 0h (giờ VN). Nâng LLM_DAILY_CAP nếu cần và còn credit OpenRouter."
+
+rag_examples_missed:
+  stage: rag_examples
+  outcome: "timeout|error"
+  threshold: 5
+  rate: 0.2
+  min_events: 20
+  window_s: 1800
+  cooldown_s: 3600
+  message: "≥ 20% prompt Planner 30 phút qua mất few-shot (search ví dụ quá hạn / lỗi embedding) → độ chính xác giảm. Kiểm tra provider embedding; xem log planner_rag_retrieval_timeout."
