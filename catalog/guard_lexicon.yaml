@@ -228,3 +228,47 @@ junk_signal:
   - top
   - tang
   - giam
+
+# unsupported_metric.py — chỉ số ngành quảng cáo mà catalog CHƯA có → unsupported (HO1 L10 "CPM va CTR").
+# Từ nào sau này có trong catalog/knowledge/metrics.yaml (tên / alias) thì guard tự bỏ qua, không cần xoá ở đây.
+# KHÔNG thêm: "cac" (= "các" sau khi bỏ dấu), "roi" (user hay dùng thay ROAS → để LLM / hỏi lại),
+# "view" / "luot xem" (= "xem báo cáo"), "tan suat" (đa nghĩa).
+unsupported_metric:
+  - cpm
+  - ctr
+  - cpc
+  - cpa
+  - cpl
+  - cpi
+  - cpv
+  - cvr
+  - impression
+  - impressions
+  - luot hien thi
+  - click
+  - clicks
+  - luot click
+  - luot nhap
+  - luot nhan
+  - ty le click
+  - ti le click
+  - ty le nhap
+  - ti le nhap
+  - click through rate
+  - conversion rate
+  - conversions
+  - luot chuyen doi
+  - ty le chuyen doi
+  - ti le chuyen doi
+  - reach
+  - luot tiep can
+  - engagement
+  - luot tuong tac
+  - ty le tuong tac
+  - ti le tuong tac
+  - bounce rate
+  - ty le thoat
+  - ti le thoat
+  - aov
+  - ltv
+  - gia tri don hang trung binh
