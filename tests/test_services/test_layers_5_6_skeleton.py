@@ -1,4 +1,4 @@
-"""Layers 5 (text-to-SQL) and 6 (output guard + monitor): skeleton wiring, no behaviour change by default."""
+"""Layers 5 (RAG-SQL) and 6 (output guard + monitor): skeleton wiring, no behaviour change by default."""
 
 from types import SimpleNamespace
 
@@ -7,13 +7,13 @@ from fastapi.testclient import TestClient
 
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.query_registry import Domain
-from src.agents.text_to_sql import (
-    TextToSqlDrafter,
+from src.agents.rag_sql import (
+    RagSqlDrafter,
     load_sql_examples,
+    rag_sql_enabled,
     retrieve_sql_examples,
-    text_to_sql_enabled,
 )
-from src.api.routes import _text_to_sql_drafter
+from src.api.routes import _rag_sql_drafter
 from src.main import app
 from src.services.executor import DevQueryValidator
 from src.services.pipeline_monitor import MONITOR, inspect_output
@@ -67,10 +67,10 @@ class FakeSqlLLM:
         return SimpleNamespace(content=self.sql)
 
 
-def test_text_to_sql_off_by_default(monkeypatch):
-    monkeypatch.delenv("PLANNER_TEXT_TO_SQL", raising=False)
-    assert not text_to_sql_enabled()
-    assert _text_to_sql_drafter(object(), stub=False) is None
+def test_rag_sql_off_by_default(monkeypatch):
+    monkeypatch.delenv("PLANNER_RAG_SQL", raising=False)
+    assert not rag_sql_enabled()
+    assert _rag_sql_drafter(object(), stub=False) is None
 
 
 def test_examples_come_from_golden_sql_with_domain():
@@ -83,28 +83,28 @@ def test_examples_come_from_golden_sql_with_domain():
 async def test_draft_passes_sql_guard_and_waits_for_analyst():
     llm = FakeSqlLLM("```sql\nSELECT c.channel, SUM(s.spend) FROM ad_spend s JOIN campaigns c USING (campaign_id) "
                      "GROUP BY 1\n```")
-    drafter = TextToSqlDrafter(llm, DevQueryValidator())
+    drafter = RagSqlDrafter(llm, DevQueryValidator())
     draft = await drafter.draft("ad_spend theo channel cả năm")
     assert draft is not None and draft.status == "awaiting_analyst_review"
     assert draft.sql.startswith("SELECT") and "```" not in draft.sql
     assert drafter.queue == [draft]
     assert "mkt_spend_by_campaign" in llm.calls[0][0].content  # RAG: SQL mẫu nằm trong prompt
-    assert MONITOR.snapshot()["text_to_sql"] == {"drafted": 1}
+    assert MONITOR.snapshot()["rag_sql"] == {"drafted": 1}
 
 
 async def test_write_sql_is_rejected_by_sql_guard():
-    drafter = TextToSqlDrafter(FakeSqlLLM("DELETE FROM ad_spend"), DevQueryValidator())
+    drafter = RagSqlDrafter(FakeSqlLLM("DELETE FROM ad_spend"), DevQueryValidator())
     assert await drafter.draft("xoá chi phí") is None
     assert drafter.queue == []
-    assert MONITOR.snapshot()["text_to_sql"] == {"rejected_by_sql_guard": 1}
+    assert MONITOR.snapshot()["rag_sql"] == {"rejected_by_sql_guard": 1}
 
 
 def test_ticket_flow_drafts_sql_for_unsupported_when_wired(monkeypatch):
     """Cờ bật: ticket unsupported vẫn unsupported với Manager, nháp SQL vào hàng đợi Analyst."""
     from src.api import routes
 
-    drafter = TextToSqlDrafter(FakeSqlLLM("SELECT 1"), DevQueryValidator())
-    monkeypatch.setattr(routes, "_text_to_sql_drafter", lambda llm, stub: drafter)
+    drafter = RagSqlDrafter(FakeSqlLLM("SELECT 1"), DevQueryValidator())
+    monkeypatch.setattr(routes, "_rag_sql_drafter", lambda llm, stub: drafter)
     api = TestClient(app)
     response = api.post("/api/v1/tickets", json={"question": "dự báo chi phí tháng 12/2026"}, headers=MANAGER)
     assert response.status_code in (200, 201) and response.json()["ticket"]["status"] == "unsupported"

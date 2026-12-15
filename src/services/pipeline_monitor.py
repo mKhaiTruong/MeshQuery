@@ -1,7 +1,7 @@
 """Layer 6 (skeleton): output guard + monitor for the ticket pipeline ("LLM trích, code phán", IDEAS).
 
 Log-only on purpose: nothing here blocks or changes an answer yet. It counts what each layer decided
-(pre-LLM guard by kind, planner status, report status, text-to-SQL drafts) and scans report text with
+(pre-LLM guard by kind, planner status, report status, RAG-SQL drafts) and scans report text with
 the same banned-output patterns as the chat graph's finalize node. ``GET /api/v1/monitor/pipeline``
 shows the counts to an Analyst. Counts live in process memory (reset on restart); a real deployment
 would export them (Prometheus / OpenTelemetry) — TODO when Railway monitoring is chosen.

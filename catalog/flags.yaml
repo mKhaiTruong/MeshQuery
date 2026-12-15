@@ -94,11 +94,11 @@ embedding_model:
   what: "Model embedding cho few-shot RAG (OpenRouter: openai/text-embedding-3-small)."
   runbook: "Đổi provider (LLM_BASE_URL) → đổi tên model cho khớp."
 
-text_to_sql:
-  env: PLANNER_TEXT_TO_SQL
+rag_sql:
+  env: PLANNER_RAG_SQL
   type: bool
   default: off
-  what: "Tầng 5 dự phòng: câu biến thể không khớp template → LLM viết SQL (khung, CHƯA có bộ kiểm SQL)."
+  what: "Tầng 5 dự phòng (RAG): câu biến thể không khớp template → lấy SQL mẫu đã kiểm (golden/sql) → LLM chỉnh thành nháp → SQL Guard → Analyst duyệt (khung, CHƯA có bộ kiểm SQL)."
   runbook: "KHÔNG bật ở production trước khi có bộ kiểm SQL (IDEAS). SQL lạ trong log → tắt (=0) ngay."
 
 alert_discord_webhook:

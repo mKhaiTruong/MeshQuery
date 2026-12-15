@@ -52,10 +52,10 @@ report_failed_spike:
   cooldown_s: 1800
   message: "Nhiều báo cáo failed (lỗi nguồn dữ liệu / lệch grain). Kiểm tra DB reader và data coverage."
 
-text_to_sql_rejected:
-  stage: text_to_sql
+rag_sql_rejected:
+  stage: rag_sql
   outcome: "rejected_by_sql_guard"
   threshold: 1
   window_s: 60
   cooldown_s: 600
-  message: "LLM viết SQL bị bộ kiểm chặn. Xem log; nếu SQL lạ → PLANNER_TEXT_TO_SQL=0 ngay."
+  message: "LLM viết SQL bị bộ kiểm chặn. Xem log; nếu SQL lạ → PLANNER_RAG_SQL=0 ngay."

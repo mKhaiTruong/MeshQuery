@@ -13,14 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_registry_loads_and_every_flag_resolves():
     specs = registry()
-    assert {"llm_kill_switch", "junk_filter", "cascade_model", "text_to_sql"} <= set(specs)
+    assert {"llm_kill_switch", "junk_filter", "cascade_model", "rag_sql"} <= set(specs)
     assert all(s.what and s.runbook for s in specs.values())
     assert flags.validate_all().keys() == specs.keys()
 
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("llm_kill_switch", False), ("junk_filter", True), ("text_to_sql", False), ("rag_examples", False),
+    [("llm_kill_switch", False), ("junk_filter", True), ("rag_sql", False), ("rag_examples", False),
      ("cascade_model", "gpt-4.1-mini"), ("junk_model", "gpt-4o-mini"), ("rag_max_per_group", 2)],
 )
 def test_defaults_match_previous_hardcoded_behaviour(monkeypatch, name, expected):

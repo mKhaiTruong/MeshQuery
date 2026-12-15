@@ -1,4 +1,4 @@
-# Text-to-SQL (layer 5, skeleton — off by default, `PLANNER_TEXT_TO_SQL=1`)
+# RAG-SQL (layer 5, skeleton — off by default, `PLANNER_RAG_SQL=1`)
 
 Bạn viết MỘT câu PostgreSQL `SELECT` cho câu hỏi phân tích mà SQL mẫu chưa có.
 Kết quả chỉ là bản nháp: SQL Guard kiểm (chỉ đọc, đúng domain) rồi Analyst duyệt trước khi chạy.

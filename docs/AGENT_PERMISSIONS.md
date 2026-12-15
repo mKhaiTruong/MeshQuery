@@ -28,7 +28,7 @@ Embedding (`src/agents/example_retriever.py`, cờ `rag_examples`): chỉ biến
 |---|---|---|
 | DB marketing, DB sales | App đọc bằng user **reader** | session `default_transaction_read_only=on` + `statement_timeout` (`db_connectors._engine_for`); connector chỉ nhận đúng 1 câu `SELECT` (`_select_statement`); ACL reader dò bằng `tests/test_security_db_permissions.py` |
 | SQL chạy | Chỉ template trong `catalog/template_manifest.yaml` + `golden/sql/*.sql` | mọi file là 1 câu SELECT (test); tham số bind, không nối chuỗi |
-| Text-to-SQL (tầng 5) | **Tắt** (`PLANNER_TEXT_TO_SQL`) | chưa có bộ kiểm SQL → cấm bật ở production (IDEAS) |
+| RAG-SQL (tầng 5) | **Tắt** (`PLANNER_RAG_SQL`) | chưa có bộ kiểm SQL → cấm bật ở production (IDEAS) |
 | DB ticket (Postgres) | Code app ghi ticket / plan / báo cáo / bộ đếm lượt LLM | LLM không có đường ghi; trạng thái đổi qua `TicketService` sau khi người dùng duyệt |
 
 ## 3. Người dùng

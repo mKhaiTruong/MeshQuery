@@ -29,8 +29,8 @@ from pydantic import BaseModel
 from src.agents.graph import agent
 from src.agents.plan_builder import PlanBuildError
 from src.agents.planner import PlannerError
+from src.agents.rag_sql import RagSqlDrafter, rag_sql_enabled
 from src.agents.template_selector import TemplateError
-from src.agents.text_to_sql import TextToSqlDrafter, text_to_sql_enabled
 from src.config import Settings, get_settings
 from src.flags import snapshot
 from src.models.schemas import (
@@ -293,18 +293,18 @@ def get_ticket_service(
         ),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,
-        text_to_sql=_text_to_sql_drafter(llm, stub),
+        rag_sql=_rag_sql_drafter(llm, stub),
     )
 
 
-_TEXT_TO_SQL: dict[str, TextToSqlDrafter] = {}  # 1 drafter (+ hàng đợi nháp) cho cả process
+_RAG_SQL: dict[str, RagSqlDrafter] = {}  # 1 drafter (+ hàng đợi nháp) cho cả process
 
 
-def _text_to_sql_drafter(llm: Runnable | None, stub: bool) -> TextToSqlDrafter | None:
-    """Tầng 5 (khung): chỉ bật khi PLANNER_TEXT_TO_SQL=1 và có LLM thật; mặc định None = hành vi cũ."""
-    if not text_to_sql_enabled() or llm is None or stub:
+def _rag_sql_drafter(llm: Runnable | None, stub: bool) -> RagSqlDrafter | None:
+    """Tầng 5 (khung): chỉ bật khi PLANNER_RAG_SQL=1 và có LLM thật; mặc định None = hành vi cũ."""
+    if not rag_sql_enabled() or llm is None or stub:
         return None
-    return _TEXT_TO_SQL.setdefault("default", TextToSqlDrafter(llm, DevQueryValidator()))
+    return _RAG_SQL.setdefault("default", RagSqlDrafter(llm, DevQueryValidator()))
 
 
 Service = Annotated[TicketService, Depends(get_ticket_service)]
@@ -410,7 +410,7 @@ async def create_ticket(request: TicketCreate, user: Manager, service: Service) 
 
 @router.get("/monitor/pipeline")
 async def get_pipeline_monitor(user: Analyst) -> dict[str, dict[str, int]]:
-    """Tầng 6 (khung): đếm quyết định từng tầng (guard theo loại, planner, report, output guard, text-to-SQL)."""
+    """Tầng 6 (khung): đếm quyết định từng tầng (guard theo loại, planner, report, output guard, RAG-SQL)."""
     return MONITOR.snapshot()
 
 

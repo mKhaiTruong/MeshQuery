@@ -41,7 +41,7 @@ def _engine(**rule) -> tuple[AlertEngine, list[Alert], Clock]:
 def test_catalog_rules_load_and_cover_the_monitored_stages():
     rules = load_rules()
     assert {r.name for r in rules} >= {"output_leak", "planner_errors", "junk_gate_broken"}
-    assert {r.stage for r in rules} <= {"output_guard", "api_error", "junk_gate", "report", "text_to_sql", "guard",
+    assert {r.stage for r in rules} <= {"output_guard", "api_error", "junk_gate", "report", "rag_sql", "guard",
                                         "planner"}
 
 
