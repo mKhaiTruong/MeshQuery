@@ -113,3 +113,10 @@ def test_run_sharded_merges_in_dataset_order_and_sums_cost(monkeypatch, tmp_path
     assert report["summary"]["cost"]["usd_total"] == pytest.approx(0.05)
     assert report["summary"]["latency_s"]["n"] == 5 and report["summary"]["workers"] == 2
     assert not (tmp_path / "r.shards").exists()
+
+
+def test_strict_failure():
+    assert act_eval.strict_failure({"verdicts": {"PASS": 3}}) is None
+    assert "FLAKY" in act_eval.strict_failure({"verdicts": {"PASS": 2, "FLAKY": 1}})
+    assert "stopped_early" in act_eval.strict_failure(
+        {"verdicts": {"PASS": 2}, "stopped_early": {"reason": "max_usd 1 reached"}})

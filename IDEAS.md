@@ -47,7 +47,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `devops` **Bộ kiểm SQL khi bật `PLANNER_TEXT_TO_SQL`** (Go-live › quyền): chỉ SELECT, whitelist bảng / cột, có LIMIT, parse bằng sqlglot; sai → từ chối. Bắt buộc trước khi bật cờ ở production. _(2026-12-15)_
 - [ ] `devops` **Cảnh báo từ `pipeline_monitor`** (Go-live › vận hành): ngưỡng tỉ lệ 5xx / `unsupported` tăng vọt / $ ngày vượt trần → webhook Discord (free). Đội trực = Khuê, nên chỉ cần cảnh báo, không cần lịch trực. _(2026-12-14)_
 - [x] ✅ `quality` **Đo độ trễ p50 / p95 mỗi câu trong `act_eval.py`** (Go-live › hiệu năng): chưa ai dùng nên bỏ load test, nhưng gate junk + cascade + verifier cộng dồn độ trễ → nên có số trước pilot. _(2026-12-14)_ → xong 2026-12-15 (`--max-usd`, `summary.latency_s`; echo AR12 p50 0.011s / p95 0.092s, live: xem baseline OpenRouter).
-- [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
+- [x] ✅ `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_ → xong 2026-12-15: CI chạy echo AR12 + HO1 với `--strict` (exit 1 nếu có câu không PASS), $0.
 - [ ] `devops` **Gỡ phần riêng của trường** (hook log, `.ai-log`, `log_*.py`, `submit_log.py`) khi đã chắc không cần. _(2026-12-13)_
 - [ ] `portfolio` **Brand + README kể chuyện** (tên riêng, demo live, số eval, cách đo). Hỏi BTC về IP + báo team trước khi public. _(2026-12-13)_
 - [ ] `portfolio` **Bài viết** "NL → SQL trên Data Mesh: 53.8% → 96.2%" + LLMOps tiết kiệm chi phí. _(2026-12-13)_

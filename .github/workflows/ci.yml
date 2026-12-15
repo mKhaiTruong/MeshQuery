@@ -31,6 +31,16 @@ jobs:
           APP_ENV: test
           OPENAI_API_KEY: test-key
 
+      - name: Echo eval AR12 + HO1 (free, fixture LLM; a FAIL = deterministic code broke a correct reading)
+        run: |
+          python eval/ar12/act_eval.py run --mode echo --repeats 1 --quiet --strict \
+            --dataset eval/ar12/planner_unseen_v2.yaml --output /tmp/echo_ar12.json
+          python eval/ar12/act_eval.py run --mode echo --repeats 1 --quiet --strict \
+            --dataset eval/ho1/ho1_v1.yaml --output /tmp/echo_ho1.json
+        env:
+          APP_ENV: test
+          PYTHONIOENCODING: utf-8
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:

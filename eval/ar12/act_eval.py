@@ -3,7 +3,8 @@
 Run from the repo root (PYTHONIOENCODING=utf-8 on Windows); see eval/ar12/README.md:
 
   run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0]
-                                [--workers 4] --output <json>
+                                [--workers 4] [--strict] --output <json>
+                                (--strict: exit 1 unless every case PASSes; CI runs echo AR12 + HO1 with it)
   compare  python act_eval.py compare --baseline <json> --colors <colors.yaml> --new <json>
 
 PASS ("act as expected", judged on the API response the UI renders):
@@ -198,7 +199,7 @@ async def run(args):
     if getattr(args, "workers", 1) > 1 and len(cases) > 1:
         return run_sharded(args, cases)
     rows, run_cost, latencies, stopped = await run_cases(args, cases)
-    write_report(args, rows, run_cost, latencies, stopped, len(cases))
+    return write_report(args, rows, run_cost, latencies, stopped, len(cases))
 
 
 async def run_cases(args, cases):
@@ -273,7 +274,7 @@ def run_sharded(args, cases):
     for f in out_dir.glob("shard*.json"):
         f.unlink()
     out_dir.rmdir()
-    write_report(args, rows, run_cost, latencies, "; ".join(stops) or None, len(cases))
+    return write_report(args, rows, run_cost, latencies, "; ".join(stops) or None, len(cases))
 
 
 def write_report(args, rows, run_cost, latencies, stopped, total_cases):
@@ -305,6 +306,15 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
               f"{' STOPPED_EARLY' if stopped else ''} -> {args.output}")
     else:
         print(json.dumps(summary, ensure_ascii=False, indent=1))
+    return summary
+
+
+def strict_failure(summary):
+    """--strict: message if any case is not PASS (or the run stopped early), else None."""
+    bad = {k: v for k, v in summary["verdicts"].items() if k != "PASS"}
+    if summary.get("stopped_early"):
+        bad["stopped_early"] = summary["stopped_early"]["reason"]
+    return f"--strict: not all PASS {bad}" if bad else None
 
 
 def compare(args):
@@ -349,6 +359,7 @@ def main():
     r.add_argument("--repeats", type=int, default=2)
     r.add_argument("--only")
     r.add_argument("--output", required=True)
+    r.add_argument("--strict", action="store_true", help="exit 1 unless every case PASSes (CI gate for echo runs)")
     r.add_argument("--workers", type=int, default=1,
                    help="split cases over N child processes (faster; latency numbers include contention)")
     r.add_argument("--max-usd", type=float, default=1.0,
@@ -371,7 +382,9 @@ def main():
             # Gate câu nhảm tự tạo LLM và đọc key từ .env: echo thay bằng fixture "data_request" (lexicon vẫn chạy), $0.
             from src.agents.planner_guards import junk_input
             junk_input._agent_llm = lambda: RunnableLambda(lambda _: AIMessage(content="data_request"))
-        asyncio.run(run(args))
+        summary = asyncio.run(run(args))
+        if args.strict and (failure := strict_failure(summary)):
+            sys.exit(failure)
     else:
         compare(args)
 
