@@ -1,8 +1,0 @@
-- [MeshQuery solo continuation](meshquery-solo-continuation.md) — post-demo solo work, remotes, goals, API budget
-- [Eval "act as expected"](p168-eval-act-as-expected.md) — Green/Yellow/Red case colors, experiment success rule
-- [Visual design taste](visual-design-taste.md) — show don't tell, start from a real template
-- [Eval overfit policy](eval-overfit-policy.md) — concept-level fixes + paraphrase tests; track AR12 vs held-out gap
-- [Handoff](meshquery-handoff.md) — trạng thái mới nhất + việc tiếp theo, đọc đầu phiên
-- [Star retirement + HISTORY BOOK](star-retirement-history-book.md) — retired ★≥5 case fails → reset stars, back to dev, look up old rules by id
-- [Junk set tiers](junk-set-difficulty-tiers.md) — eval/junk/junk_v1.yaml: easy vs hard (hard = checklist end-to-end)
-- [Eval config parity](eval-config-parity.md) — live 'regression'? diff the run's RAG/cascade flags vs baseline first; act_eval refuses drift
