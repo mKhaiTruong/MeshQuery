@@ -11,6 +11,7 @@ from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
 from src.flags import validate_all
 from src.services import alerts
+from src.services.auth import auth_mode, check_production_ready
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
 from src.services.ticket_repository import PostgresLLMUsageStore
@@ -49,6 +50,9 @@ async def lifespan(app: FastAPI):
     print(f"Starting {settings.app_name} in {settings.app_env} mode")
     # catalog/flags.yaml + env ghi đè: giá trị sai (vd PLANNER_JUNK_FILTER=maybe) → không khởi động, thay vì lỗi giữa request.
     print(f"Flags: {validate_all()}")
+    # Auth: production cấm AUTH_MODE=mock / secret rỗng / file user demo → không khởi động.
+    check_production_ready(settings.app_env)
+    print(f"Auth: {auth_mode()}")
     # TRACING_ENABLED=1 → trace từng node (guard, LLM, validate…) tới Phoenix / Langfuse; tắt = no-op.
     print(f"Tracing: {setup_tracing()}")
     # Tầng 6: luật catalog/alerts.yaml nghe MONITOR; ALERT_DISCORD_WEBHOOK rỗng → chỉ log + đếm stage "alert".

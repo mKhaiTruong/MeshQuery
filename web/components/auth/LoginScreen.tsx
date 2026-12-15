@@ -3,11 +3,20 @@ import { useId, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
-import { homePath, userForLogin } from "@/lib/demo-users";
+import { homePath, userForEmployeeCode, userForLogin } from "@/lib/demo-users";
+import { USE_MOCK } from "@/lib/api";
+import { loginWithBackend, type LoginResult } from "@/lib/auth-token";
 import { cn } from "@/lib/cn";
 import { BrandAI } from "@/components/shell/BrandWordmark";
 import { Button } from "@/components/ui";
 import { useTheme, type Theme } from "@/lib/theme";
+import type { DemoUser } from "@/lib/contract";
+
+const LOGIN_ERRORS: Record<Exclude<LoginResult, { ok: true }>["reason"], string> = {
+  invalid: "Mã nhân viên hoặc mật khẩu không đúng",
+  locked: "Sai quá nhiều lần, thử lại sau vài phút",
+  network: "Không kết nối được máy chủ, thử lại sau",
+};
 
 /** Thời gian "đang xử lý" tối thiểu để spinner kịp hiện (đăng nhập demo chạy đồng bộ). */
 const SUBMIT_MS = 350;
@@ -99,20 +108,32 @@ export function LoginScreen() {
   const [mode, setMode] = useTheme();
   const t = TONE[mode];
 
+  const enter = (user: DemoUser) => {
+    // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: RoleGuard đưa về trang theo vai.
+    if (user.role === "manager") router.replace(homePath(user));
+    switchUser(user.id);
+  };
+
+  const fail = (reason: Exclude<LoginResult, { ok: true }>["reason"]) => {
+    setPending(false);
+    // Một thông báo chung, không nói sai ô nào.
+    setError(LOGIN_ERRORS[reason]);
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (pending || incomplete) return;
     setPending(true);
+    if (!USE_MOCK) {
+      // Backend thật (AUTH_MODE=jwt): mã nhân viên → user id, mật khẩu do backend kiểm, token lưu theo tab.
+      const user = userForEmployeeCode(code);
+      if (!user) return window.setTimeout(() => fail("invalid"), SUBMIT_MS);
+      void loginWithBackend(user.id, password).then((r) => (r.ok ? enter(user) : fail(r.reason)));
+      return;
+    }
     window.setTimeout(() => {
       const user = userForLogin(code, password);
-      if (user) {
-        // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: RoleGuard đưa về trang theo vai.
-        if (user.role === "manager") router.replace(homePath(user));
-        return switchUser(user.id);
-      }
-      setPending(false);
-      // Một thông báo chung, không nói sai ô nào.
-      setError("Mã nhân viên hoặc mật khẩu không đúng");
+      return user ? enter(user) : fail("invalid");
     }, SUBMIT_MS);
   };
 

@@ -89,7 +89,7 @@ def _plan_revise_suggestions(plan: QueryPlan, planner_suggestions: Sequence[str]
 
 
 class Viewer(Protocol):
-    """Người gọi API: `routes.MockUser` khớp interface này mà service không phải import routes."""
+    """Người gọi API: `auth.AuthUser` khớp interface này mà service không phải import routes."""
 
     @property
     def user_id(self) -> str: ...

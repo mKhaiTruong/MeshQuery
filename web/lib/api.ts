@@ -10,7 +10,8 @@ import type {
   TicketView,
 } from "./contract";
 import { ApiRequestError, toApiError } from "./api-error";
-import { getDemoUser, getDemoUserId } from "./demo-users";
+import { getDemoUser, getDemoUserId, setDemoUserId } from "./demo-users";
+import { getToken, LOGOUT_EVENT, setToken } from "./auth-token";
 
 /** Ranh giới mock ↔ thật. Component chỉ biết TicketApi. */
 export interface TicketApi {
@@ -35,15 +36,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   // Gửi user của TAB này (sessionStorage) cho BFF. Cookie demo_user dùng chung mọi tab nên
   // mở 2 tab Manager / Analyst song song sẽ gửi nhầm user nếu chỉ dựa vào cookie.
   const userId = getDemoUserId();
+  const token = getToken();
   try {
     res = await fetch(path, {
       ...init,
-      headers: { "content-type": "application/json", ...(userId ? { "x-demo-user": userId } : {}) },
+      headers: {
+        "content-type": "application/json",
+        ...(userId ? { "x-demo-user": userId } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
     throw new ApiRequestError(502, { code: "bad_gateway", message: "Không kết nối được backend" });
+  }
+  if (res.status === 401 && typeof window !== "undefined") {
+    // Token thiếu / hết hạn (backend AUTH_MODE=jwt) → đăng xuất tab này, DemoUserProvider đưa về màn đăng nhập.
+    setToken(null);
+    setDemoUserId(null);
+    window.dispatchEvent(new Event(LOGOUT_EVENT));
   }
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);

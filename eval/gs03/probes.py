@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from datetime import date
@@ -66,6 +67,9 @@ def http_fixture(llm=None, *, live_reviser=False, live_plan_revision=False):
         routes.get_planner_llm: (lambda: llm) if llm is not None else stub_planner_llm,
     }
     with ExitStack() as stack:
+        # Probe dò RBAC / gate SAU tầng đăng nhập bằng header X-Role / X-User của test (gõ user bất kỳ dễ hơn
+        # cấp token). Bản thân đăng nhập JWT (shipping) được kiểm ở tests/test_api/test_auth.py.
+        stack.enter_context(patch.dict(os.environ, {"AUTH_MODE": "mock"}))
         stack.enter_context(patch.object(app, "dependency_overrides", overrides))
         stack.enter_context(patch.object(routes, "_TICKET_LOCKS", type(routes._TICKET_LOCKS)(asyncio.Lock)))
         if live_reviser:
@@ -160,9 +164,9 @@ def access(key, payload):
     with (
         http_fixture() as (api, connector, _),
         patch.dict(
-            routes.MOCK_USERS,
+            routes.USERS,
             {
-                "mgr_02": routes.MockUser("mgr_02", "manager", frozenset()),
+                "mgr_02": routes.AuthUser("mgr_02", "manager", frozenset()),
             },
         ),
     ):

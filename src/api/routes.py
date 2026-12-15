@@ -15,7 +15,6 @@ import json
 import logging
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Literal
@@ -24,7 +23,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from langchain_core.runnables import Runnable
 from langgraph.types import Command
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.agents.graph import agent
 from src.agents.plan_builder import PlanBuildError
@@ -44,6 +43,17 @@ from src.models.schemas import (
     TicketCreate,
     TicketStatus,
     TicketView,
+)
+from src.services.auth import (
+    USERS,
+    AuthError,
+    AuthUser,
+    LoginLockedError,
+    auth_mode,
+    authenticate,
+    issue_token,
+    token_ttl,
+    user_from_token,
 )
 from src.services.business_insights import BusinessInsightService
 from src.services.chart_selection import LlmChartSelector
@@ -162,48 +172,67 @@ async def agent_status():
 Role = Literal["manager", "analyst"]
 
 
-@dataclass(frozen=True)
-class MockUser:
-    """Mô tả 1 user mock của bảng "User mock" (contract mục 1)."""
+class LoginRequest(BaseModel):
+    """Body của POST /auth/login."""
 
+    username: str = Field(..., min_length=1, max_length=64, description="user_id trong file user")
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+class LoginResponse(BaseModel):
+    """Token Bearer + user vừa đăng nhập."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_in: int = Field(..., description="Số giây token còn sống")
     user_id: str
     role: Role
-    domains: frozenset[str]
-    knowledge_domains: frozenset[str] = frozenset()
 
 
-MOCK_USERS: dict[str, MockUser] = {
-    "mgr_01": MockUser("mgr_01", "manager", frozenset(), knowledge_domains=frozenset({"marketing", "sales"})),
-    "ana_all": MockUser("ana_all", "analyst", frozenset({"marketing", "sales"})),
-    "ana_mkt": MockUser("ana_mkt", "analyst", frozenset({"marketing"})),
-}
+class MeResponse(BaseModel):
+    user_id: str
+    role: Role
+    domains: list[str]
+
 
 # Repository tạm trong RAM: ticket_id → TicketRecord. Restart server là mất.
 _TICKETS = InMemoryTicketRepository()
 # Khóa theo ticket sống cùng store (service tạo mới mỗi request, xem TicketService.locks).
 _TICKET_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
+_UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
+
 
 def current_user(
+    authorization: Annotated[str | None, Header()] = None,
     x_role: Annotated[str | None, Header()] = None,
     x_user: Annotated[str | None, Header()] = None,
-) -> MockUser:
-    """Xác thực mock bằng header X-Role + X-User (contract mục 1 #11).
+) -> AuthUser:
+    """Xác thực request (contract mục 1 #11): Bearer token; header X-Role + X-User chỉ khi ``AUTH_MODE=mock``.
 
     Args:
-        x_role: Header X-Role, `manager` hoặc `analyst`.
-        x_user: Header X-User, phải là 1 user trong `MOCK_USERS` có đúng role đó.
+        authorization: ``Bearer <token>`` từ POST /auth/login.
+        x_role: Header X-Role (chỉ mode mock), `manager` hoặc `analyst`.
+        x_user: Header X-User (chỉ mode mock), phải là 1 user trong `USERS` có đúng role đó.
 
     Returns:
-        User mock tương ứng.
+        User đã xác thực.
 
     Raises:
-        HTTPException: 401 nếu thiếu header, user không tồn tại hoặc role không khớp user.
+        HTTPException: 401 nếu token thiếu / sai / hết hạn, hoặc (mode mock) header sai.
     """
-    user = MOCK_USERS.get(x_user or "")
-    if user is None or user.role != x_role:
-        raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-Role / X-User")
-    return user
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() == "bearer" and token.strip():
+        try:
+            return user_from_token(token.strip())
+        except AuthError as exc:
+            raise HTTPException(status_code=401, detail=str(exc), headers=_UNAUTHORIZED_HEADERS) from exc
+    if auth_mode() == "mock":
+        user = USERS.get(x_user or "")
+        if user is None or user.role != x_role:
+            raise HTTPException(status_code=401, detail="Thiếu hoặc sai header X-Role / X-User")
+        return user
+    raise HTTPException(status_code=401, detail="Chưa đăng nhập: thiếu Authorization: Bearer", headers=_UNAUTHORIZED_HEADERS)
 
 
 class WrongRoleError(Exception):
@@ -222,7 +251,7 @@ async def wrong_role_handler(_request: Request, exc: WrongRoleError) -> JSONResp
     return JSONResponse(status_code=403, content={"code": "wrong_role", "message": exc.message})
 
 
-def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+def require_manager(user: Annotated[AuthUser, Depends(current_user)]) -> AuthUser:
     """Chặn request không phải role `manager` (service không tự check role).
 
     Raises:
@@ -233,7 +262,7 @@ def require_manager(user: Annotated[MockUser, Depends(current_user)]) -> MockUse
     return user
 
 
-def require_analyst(user: Annotated[MockUser, Depends(current_user)]) -> MockUser:
+def require_analyst(user: Annotated[AuthUser, Depends(current_user)]) -> AuthUser:
     """Chặn request không phải role `analyst` (service không tự check role).
 
     Raises:
@@ -319,9 +348,32 @@ def _rag_sql_drafter(llm: Runnable | None, stub: bool) -> RagSqlDrafter | None:
 
 
 Service = Annotated[TicketService, Depends(get_ticket_service)]
-Manager = Annotated[MockUser, Depends(require_manager)]
-Analyst = Annotated[MockUser, Depends(require_analyst)]
-AnyUser = Annotated[MockUser, Depends(current_user)]
+Manager = Annotated[AuthUser, Depends(require_manager)]
+Analyst = Annotated[AuthUser, Depends(require_analyst)]
+AnyUser = Annotated[AuthUser, Depends(current_user)]
+
+
+@router.post("/auth/login", response_model=LoginResponse, responses={401: {"model": Error}, 429: {"model": Error}})
+def login(body: LoginRequest) -> LoginResponse | JSONResponse:
+    """Đổi username + mật khẩu lấy Bearer token (JWT). Sai → 401 chung, sai quá nhiều lần → 429."""
+    try:
+        user = authenticate(body.username, body.password)
+    except LoginLockedError as exc:
+        return JSONResponse(status_code=429, content={"code": "login_locked", "message": str(exc)})
+    except AuthError as exc:
+        return JSONResponse(status_code=401, content={"code": "invalid_credentials", "message": str(exc)})
+    return LoginResponse(
+        access_token=issue_token(user),
+        expires_in=int(token_ttl().total_seconds()),
+        user_id=user.user_id,
+        role=user.role,
+    )
+
+
+@router.get("/auth/me", response_model=MeResponse)
+def me(user: AnyUser) -> MeResponse:
+    """User của token hiện tại (web dùng để kiểm phiên còn sống)."""
+    return MeResponse(user_id=user.user_id, role=user.role, domains=sorted(user.domains))
 
 # Message 502 `planner_error`: provider_* (mạng / HTTP / cấu hình) vs output LLM sai sau retry.
 PLANNER_UNAVAILABLE_MESSAGE = "Planner tạm thời lỗi, vui lòng thử lại."

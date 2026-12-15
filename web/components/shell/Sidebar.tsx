@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronsUpDown, Inbox, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, Waypoints } from "lucide-react";
 import { DOMAINS, type DomainId, type TicketStatus, type TicketView } from "@/lib/contract";
 import { DEMO_USERS, homePath } from "@/lib/demo-users";
+import { USE_MOCK } from "@/lib/api";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useTickets } from "@/hooks/tickets";
 import { managerTicketHref, reachedAnalyst } from "@/lib/ticket-selectors";
@@ -448,8 +449,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               Nguồn dữ liệu: <span className="font-medium text-sidebar-fg">{sources.map(domainLabel).join(", ") || "—"}</span>
             </div>
             <div className="mx-2 my-1 h-px bg-sidebar-line" aria-hidden />
-            <div className="px-3 pt-1 pb-1.5 text-[11px] font-medium tracking-[0.14em] text-sidebar-muted uppercase">Đăng nhập với (demo)</div>
-            {DEMO_USERS.map((u) => (
+            {/* Đổi user không cần mật khẩu: chỉ ở chế độ mock; backend thật (JWT) phải đăng xuất rồi đăng nhập lại. */}
+            {USE_MOCK && (
+              <div className="px-3 pt-1 pb-1.5 text-[11px] font-medium tracking-[0.14em] text-sidebar-muted uppercase">Đăng nhập với (demo)</div>
+            )}
+            {(USE_MOCK ? DEMO_USERS : []).map((u) => (
               <button
                 key={u.id}
                 role="menuitem"

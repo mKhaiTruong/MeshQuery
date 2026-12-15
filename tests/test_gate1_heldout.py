@@ -15,6 +15,13 @@ from eval import run_gate1_heldout as runner
 from eval.gate1_scoring import canonical_plan, score, summarize
 from src.agents import planner
 from src.models.schemas import TicketCreate
+from src.services.auth import user_from_token
+
+
+def _caller(request) -> str:
+    """user_id của request in-process: eval gửi Bearer token (shipping AUTH_MODE=jwt)."""
+    return user_from_token(request.headers["authorization"].removeprefix("Bearer ")).user_id
+
 
 ROOT = runner.DATASET.parents[2]
 
@@ -89,7 +96,7 @@ async def test_mock_uses_ticket_create_and_plan_api(cases, monkeypatch):
     send = httpx.ASGITransport.handle_async_request
 
     async def capture(transport, request):
-        received.append((request.method, request.url.path, request.headers["x-user"], await request.aread()))
+        received.append((request.method, request.url.path, _caller(request), await request.aread()))
         return await send(transport, request)
 
     monkeypatch.setattr(httpx.ASGITransport, "handle_async_request", capture)

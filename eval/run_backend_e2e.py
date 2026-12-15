@@ -46,13 +46,13 @@ from eval.run_ticket_semantics import latency, load_cases, plan_snapshot, rate
 from src.agents.planner import PlannerError
 from src.config import get_settings
 from src.models.schemas import PlanDecision, QueryPlan, ReportDecision, TicketCreate, TicketView
+from src.services.auth import bearer_headers
 
 HERE = Path(__file__).resolve().parent
 DATASET = HERE / "datasets/backend_e2e_v1.yaml"
 CHECKSUM = DATASET.with_suffix(".sha256")
 GOLDEN_SQL = HERE / "datasets/backend_e2e_golden.sql"
-ANALYST = {"x-role": "analyst", "x-user": "ana_all"}
-MANAGER = {"x-role": "manager", "x-user": MANAGER_ID}
+ANALYST_ID = "ana_all"
 STAGES = ("create", "plan", "gate1", "sql", "data", "reconciliation", "report", "insight", "grounding", "gate2", "final")
 LOGGER = logging.getLogger(__name__)
 NUMERIC_COLUMNS = {"ad_spend", "attributed_revenue", "reconciled_revenue"}
@@ -319,7 +319,7 @@ class RAGWarnings(logging.Handler):
 
 
 async def review_insights(client, ticket, plan, draft, case, event):
-    response = await client.get(f"{ticket}/report/insights/evidence", headers=ANALYST)
+    response = await client.get(f"{ticket}/report/insights/evidence", headers=bearer_headers(ANALYST_ID))
     if response.status_code != 200:
         return api_failure(event, response), draft
     evidence = response.json()
@@ -339,7 +339,7 @@ async def review_insights(client, ticket, plan, draft, case, event):
             action="revise", revision=plan.revision, report_revision=revision or draft.revision,
             insight_review=action, feedback=feedback,
         )
-        reply = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+        reply = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=bearer_headers(ANALYST_ID))
         actual["reviews"].append({"action": action, "http": reply.status_code, "response": reply.json()})
         return reply
 
@@ -398,7 +398,7 @@ async def review_insights(client, ticket, plan, draft, case, event):
     ok = len(verified) == len(insights.insights) and all(
         current.insight_id == original.insight_id and current.content_hash == original.content_hash
         and current.review_status == "verified" and current.verification
-        and current.verification.verified_by == ANALYST["x-user"]
+        and current.verification.verified_by == ANALYST_ID
         and current.verification.evidence_id == evidence["evidence_id"]
         and current.verification.report_revision == draft.revision == expected_revision
         and current.verification.content_hash == current.content_hash
@@ -421,7 +421,7 @@ async def continue_case(client, trace, result, case, connector):
             return
     ticket = f"/api/v1/tickets/{view.ticket.ticket_id}"
     with stage(result, "plan", case["plan"]) as event:
-        response = await client.get(f"{ticket}/plan", headers=ANALYST)
+        response = await client.get(f"{ticket}/plan", headers=bearer_headers(ANALYST_ID))
         if response.status_code != 200:
             return api_failure(event, response)
         plan = QueryPlan.model_validate(response.json())
@@ -433,7 +433,7 @@ async def continue_case(client, trace, result, case, connector):
             return
     with stage(result, "gate1", case["lifecycle"][1]) as event:
         decision = PlanDecision(action="approve", revision=plan.revision)
-        response = await client.post(f"{ticket}/plan/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+        response = await client.post(f"{ticket}/plan/decision", json=decision.model_dump(mode="json"), headers=bearer_headers(ANALYST_ID))
         if response.status_code != 200:
             return api_failure(event, response)
         approved = TicketView.model_validate(response.json())
@@ -466,7 +466,7 @@ async def continue_case(client, trace, result, case, connector):
         with stage(result, "report_regeneration", {"revision": draft.revision + 1, "same_evidence": True}) as event:
             decision = ReportDecision(action="revise", revision=plan.revision, report_revision=draft.revision,
                                       feedback="Giải thích số chiến dịch dùng để tính trung vị, giữ nguyên dữ liệu.")
-            response = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+            response = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=bearer_headers(ANALYST_ID))
             if response.status_code != 200:
                 return api_failure(event, response)
             revised = TicketView.model_validate(response.json()).draft_report
@@ -504,14 +504,14 @@ async def continue_case(client, trace, result, case, connector):
             action="approve", revision=plan.revision, report_revision=draft.revision,
             edited_summary=draft.summary_text if case["intent"] == "UC03" else None,
         )
-        response = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=ANALYST)
+        response = await client.post(f"{ticket}/report/decision", json=decision.model_dump(mode="json"), headers=bearer_headers(ANALYST_ID))
         if response.status_code != 200:
             return api_failure(event, response)
         publication = TicketView.model_validate(response.json())
         if not finish(event, publication.ticket.status == case["final_status"], response.json()):
             return
     with stage(result, "final", {"status": case["final_status"], "facts": case["facts"], "domains": case["domain"]}) as event:
-        response = await client.get(ticket, headers=MANAGER)
+        response = await client.get(ticket, headers=bearer_headers(MANAGER_ID))
         if response.status_code != 200:
             return api_failure(event, response)
         published = TicketView.model_validate(response.json())
@@ -525,7 +525,7 @@ async def continue_case(client, trace, result, case, connector):
         finish(event, published.ticket.status == case["final_status"] and compare(case["facts"], final_facts)
                and domains == sorted(case["domain"]) and final.summary_text == draft.summary_text
                and expected_insights == actual_insights
-               and final.approved_by == ANALYST["x-user"], response.json())
+               and final.approved_by == ANALYST_ID, response.json())
 
 
 @measure_case

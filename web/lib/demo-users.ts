@@ -1,5 +1,6 @@
 import type { DemoUser } from "./contract";
 import usersJson from "./mock/data/users.json";
+import { setToken } from "./auth-token";
 
 export const DEMO_USERS = usersJson as DemoUser[];
 const KEY = "demo_user";
@@ -59,6 +60,7 @@ export function getDemoUser(): DemoUser | null {
 }
 
 export function setDemoUserId(id: string | null) {
+  if (!id) setToken(null); // đăng xuất = bỏ luôn token đăng nhập thật của tab
   try {
     if (id) sessionStorage.setItem(KEY, id);
     else sessionStorage.removeItem(KEY);

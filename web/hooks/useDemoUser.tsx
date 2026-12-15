@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useQueryClient } from "@tanstack/react-query";
 import type { DemoUser } from "@/lib/contract";
 import { getDemoUser, setDemoUserId, findUser } from "@/lib/demo-users";
+import { LOGOUT_EVENT } from "@/lib/auth-token";
 
 interface Ctx {
   user: DemoUser | null;
@@ -20,7 +21,14 @@ export function DemoUserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUser(getDemoUser());
     setReady(true);
-  }, []);
+    // lib/api.ts phát sự kiện này khi backend trả 401 (token hết hạn) → về màn đăng nhập.
+    const onLogout = () => {
+      qc.clear();
+      setUser(null);
+    };
+    window.addEventListener(LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(LOGOUT_EVENT, onLogout);
+  }, [qc]);
 
   const switchUser = useCallback(
     (id: string | null) => {

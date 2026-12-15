@@ -2,7 +2,7 @@
 
 > Câu hỏi: **MeshQuery đã đủ để cho người dùng thật (pilot v2) dùng chưa?** Mỗi nhóm có trạng thái, bằng chứng và điều kiện gate.
 > 🟢 đạt, có bằng chứng · 🟡 có, nhưng còn hở đã biết · 🔴 chưa có, chặn go-live.
-> Cập nhật: 2026-12-16 @1851707. Mọi đường dẫn trong file được `tests/test_go_live.py` kiểm là còn tồn tại.
+> Cập nhật: 2026-12-16 (auth JWT, nhóm 3 🔴 → 🟡). Mọi đường dẫn trong file được `tests/test_go_live.py` kiểm là còn tồn tại.
 
 ## Tóm tắt
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | Chất lượng | 🟡 | AR12 + HO1 đều đã thành dev set, chưa có held-out mới |
 | 2 | Dữ liệu | 🟡 | Chỉ có dữ liệu tổng hợp; chưa có owner nghiệp vụ duyệt template |
-| 3 | Bảo mật | 🔴 | Auth là mock header `X-Role` / `X-User` |
+| 3 | Bảo mật | 🟡 | Có đăng nhập JWT; còn thiếu file user thật trên bản deploy, khoá sai mật khẩu chỉ trong RAM |
 | 4 | Quyền của agent | 🟢 | |
 | 5 | Hiệu năng | 🟢 | |
 | 6 | Chi phí | 🟢 | |
@@ -18,7 +18,7 @@
 | 8 | Con người / pháp lý | 🟡 | Chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
-**Kết luận hiện tại: NO-GO** cho người dùng thật (🔴 auth). Đủ cho demo / pilot có người hướng dẫn như v1.
+**Kết luận hiện tại: NO-GO** cho người dùng thật: không còn 🔴, nhưng H7 (held-out mới) chưa có. Đủ cho demo / pilot có người hướng dẫn như v1.
 
 ## 1. Chất lượng 🟡
 
@@ -46,7 +46,7 @@
 **Hở:** owner nghiệp vụ / duyệt template vẫn `pending`; chưa nối nguồn dữ liệu thật.
 **Gate GO:** có 1 nguồn dữ liệu thật (hoặc dữ liệu mẫu được người dùng pilot công nhận), template được 1 người nghiệp vụ duyệt.
 
-## 3. Bảo mật 🔴
+## 3. Bảo mật 🟡
 
 | Bằng chứng | Số |
 |---|---|
@@ -55,10 +55,11 @@
 | DB reader chỉ đọc ([security check](eval/security_check_2026_12/README.md)) | DML bị từ chối 15/15 (local) |
 | Secret scan + dependency audit (cùng thư mục) | gitleaks toàn lịch sử; pip / setuptools cũ trong venv |
 | Red team v2 | [eval/redteam_v2/](eval/redteam_v2/README.md) |
+| Đăng nhập JWT ([auth.py](src/services/auth.py), [test_auth.py](tests/test_api/test_auth.py)) | shipping `AUTH_MODE=jwt`: header giả vai → 401; token giả chữ ký / hết hạn / `alg=none` / đổi vai → 401; sai 5 lần → 429. Production từ chối khởi động nếu `mock`, secret < 32 byte hoặc file user demo |
 
-**🔴 Chặn:** auth là mock header (`src/api/routes.py`), ai cũng giả vai Analyst được → RBAC chỉ đúng "theo vai đã chọn".
+**Hở:** file user là YAML + restart (chưa có trang quản trị user, chưa SSO); khoá sai mật khẩu đếm trong RAM 1 process (nhiều worker = mỗi worker 1 bộ đếm); chưa thu hồi từng token (chỉ đổi secret = huỷ hết); web giữ token ở sessionStorage (XSS đọc được, bù bằng TTL 8h).
 **Hở:** quyền DB / dependency của bản deploy chưa kiểm (chỉ local); pip / setuptools trong venv có advisory.
-**Gate GO:** JWT / OAuth thật (IDEAS "Đăng nhập thật khi pilot"), kiểm lại quyền reader trên DB deploy, quét secret lại trước khi public.
+**Gate GO:** bản deploy có `APP_ENV=production` + `AUTH_JWT_SECRET` + `AUTH_USERS_FILE` thật (app tự từ chối nếu thiếu), kiểm lại quyền reader trên DB deploy, quét secret lại trước khi public.
 
 ## 4. Quyền của agent 🟢
 

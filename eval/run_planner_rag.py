@@ -190,7 +190,7 @@ async def _run_benchmark(experiment: str, split: str, flags: dict[str, str]) -> 
     rag = "on" if os.getenv("PLANNER_RAG_ENABLED") == "1" else "off"
     examples = "on" if os.getenv("PLANNER_RAG_EXAMPLES") == "1" else "off"
     settings = get_settings()
-    scope = _knowledge_scope(routes.MOCK_USERS["mgr_01"])
+    scope = _knowledge_scope(routes.USERS["mgr_01"])
     cases = [case for case in load_cases(DATASET) if case["split"] == split]
     if split == "held_out" and len(cases) != 26:
         raise ValueError("Expected 26 AR02 held-out cases")

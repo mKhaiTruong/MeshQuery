@@ -22,6 +22,7 @@ from src.config import get_settings
 from src.main import app
 from src.models.schemas import TicketCreate
 from src.services import ticket_adapters
+from src.services.auth import bearer_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER_ID = "mgr_01"
@@ -51,7 +52,7 @@ def _digest(path: Path) -> str:
 def runtime_snapshot(*, mode="live", flag_overrides=None) -> dict:
     """Snapshot effective evaluator inputs without serializing credentials or DSNs."""
     settings = get_settings()
-    user = routes.MOCK_USERS[MANAGER_ID]
+    user = routes.USERS[MANAGER_ID]
     scope = ticket_adapters._knowledge_scope(user)
     return {
         "entrypoint": "POST /api/v1/tickets",
@@ -245,14 +246,14 @@ async def run_runtime_case(
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://evaluator") as client:
             started = perf_counter()
             response = await client.post(
-                "/api/v1/tickets", json=payload, headers={"x-role": "manager", "x-user": MANAGER_ID},
+                "/api/v1/tickets", json=payload, headers=bearer_headers(MANAGER_ID),
             )
             trace["http_status"] = response.status_code
             trace["response"] = response.json()
             if read_gate1_plan and response.is_success:
                 ticket_id = trace["response"]["ticket"]["ticket_id"]
                 plan_response = await client.get(
-                    f"/api/v1/tickets/{ticket_id}/plan", headers={"x-role": "analyst", "x-user": "ana_all"},
+                    f"/api/v1/tickets/{ticket_id}/plan", headers=bearer_headers("ana_all"),
                 )
                 trace["plan_http_status"] = plan_response.status_code
                 trace["plan_response"] = plan_response.json()

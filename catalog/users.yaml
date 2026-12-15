@@ -1,0 +1,26 @@
+# 👤 User DEMO của app (đọc ở src/services/auth.py, chọn file bằng cờ auth_users_file / AUTH_USERS_FILE).
+#
+# demo: true → file này CÔNG KHAI (repo public, mật khẩu demo "demo123" ghi trong README / màn đăng nhập).
+# App từ chối khởi động với file này khi APP_ENV=production: user thật để ở file riêng, KHÔNG commit.
+#
+# Mỗi user:
+#   role               manager | analyst
+#   domains            domain dữ liệu được xem (RBAC của Analyst)
+#   knowledge_domains  domain tri thức Planner được dùng cho user này (Manager)
+#   password_hash      scrypt: `echo '<mật khẩu>' | python -m src.services.auth hash`
+demo: true
+
+users:
+  mgr_01:
+    role: manager
+    domains: []
+    knowledge_domains: [marketing, sales]
+    password_hash: "scrypt$16384$8$1$/nr63TvxgTIzF0mrRTzO0Q==$8Wtrb+iLUDGGqxiddtbwp3xEZkFOQKbmpJppG8W7Z4cGbyEwACoyIJ8T4XnpgskEVdHSvaZ69N0dn6koGXvBiA=="
+  ana_all:
+    role: analyst
+    domains: [marketing, sales]
+    password_hash: "scrypt$16384$8$1$CqohUMwJnFxTFo74b5DSSQ==$im3CETBnuknSZ7CdsUTY3ZmUKqbKTcj8yS8IO2dDJFeK0KWEN25T4NsXNkxav7TdP12hQWp86M/EIN0XT77IZw=="
+  ana_mkt:
+    role: analyst
+    domains: [marketing]
+    password_hash: "scrypt$16384$8$1$VQEwulBNF5jYJ/EOg6ffnw==$VQ5LkovVw6GjdO4zFcJgCTZPxHCiUGshMasGAnfBhkaoqff/E3fmdVJx7mmoYYZ6KB7PNWc1wWiaIMwJ6xCPCA=="

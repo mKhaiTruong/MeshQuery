@@ -144,3 +144,13 @@ def planner_rag_off(monkeypatch):
     """
     monkeypatch.setenv("PLANNER_RAG_ENABLED", "0")
     monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")
+
+
+@pytest.fixture(autouse=True)
+def auth_mock_headers(monkeypatch):
+    """Accept the X-Role / X-User headers most API tests send.
+
+    Shipping default is ``AUTH_MODE=jwt`` (Bearer only); tests/test_api/test_auth.py sets ``jwt`` itself and
+    checks that the headers are refused there.
+    """
+    monkeypatch.setenv("AUTH_MODE", "mock")

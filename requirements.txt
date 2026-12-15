@@ -4,6 +4,7 @@ uvicorn[standard]>=0.34.0
 pydantic>=2.13.0
 pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
+pyjwt>=2.10  # đăng nhập JWT (src/services/auth.py)
 
 # AI / LangChain (pin floor theo phiên bản đã verify 2026-09 — xem cost-management.md về chọn model)
 langchain>=1.4.0

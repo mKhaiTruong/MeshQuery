@@ -34,11 +34,11 @@ LOGGER = "src.agents.agentic_rag.planner_context"
 def test_ticket_create_passes_only_authorized_context(monkeypatch, caplog, enabled, domains, fail, expected):
     monkeypatch.setenv("PLANNER_RAG_ENABLED", enabled)
     caplog.set_level(logging.INFO, logger=LOGGER)
-    viewer = routes.MOCK_USERS["mgr_01"]
+    viewer = routes.USERS["mgr_01"]
     assert viewer.domains == frozenset()
     if domains is not None:
-        monkeypatch.setitem(routes.MOCK_USERS, viewer.user_id, replace(
-            viewer, domains=routes.MOCK_USERS["ana_mkt"].domains, knowledge_domains=frozenset(domains),
+        monkeypatch.setitem(routes.USERS, viewer.user_id, replace(
+            viewer, domains=routes.USERS["ana_mkt"].domains, knowledge_domains=frozenset(domains),
         ))
     else:
         domains = {"marketing", "sales"}
@@ -123,9 +123,9 @@ def test_semantic_metric_match_does_not_grant_analyst_domain_access(monkeypatch)
 
 def test_clarification_uses_current_viewer_permissions(monkeypatch):
     monkeypatch.setenv("PLANNER_RAG_ENABLED", "1")
-    viewer = routes.MOCK_USERS["mgr_01"]
+    viewer = routes.USERS["mgr_01"]
     monkeypatch.setitem(
-        routes.MOCK_USERS, viewer.user_id, replace(viewer, knowledge_domains=routes.MOCK_USERS["ana_mkt"].domains),
+        routes.USERS, viewer.user_id, replace(viewer, knowledge_domains=routes.USERS["ana_mkt"].domains),
     )
     repository = InMemoryTicketRepository()
     payloads = []
@@ -145,7 +145,7 @@ def test_clarification_uses_current_viewer_permissions(monkeypatch):
     assert ticket["status"] == "needs_clarification"
     assert payloads[0]["retrieved_business_context"]
 
-    monkeypatch.setitem(routes.MOCK_USERS, viewer.user_id, replace(viewer, knowledge_domains=frozenset()))
+    monkeypatch.setitem(routes.USERS, viewer.user_id, replace(viewer, knowledge_domains=frozenset()))
     clarified = client.post(
         f"/api/v1/tickets/{ticket['ticket_id']}/clarification", headers=HEADERS, json={"choice": choice},
     )

@@ -14,7 +14,14 @@ from eval.backend_e2e_fixture import FixtureConnector, source_truth
 from eval.backend_e2e_postgres import postgres_fixture
 from src.agents import planner
 from src.agents.query_registry import Domain
+from src.services.auth import bearer_headers, user_from_token
 from src.services.db_connectors import ConnectorError
+
+
+def _caller(request) -> str:
+    """user_id của request in-process: eval gửi Bearer token (shipping AUTH_MODE=jwt)."""
+    return user_from_token(request.headers["authorization"].removeprefix("Bearer ")).user_id
+
 
 
 @pytest.fixture(scope="module")
@@ -57,13 +64,13 @@ async def test_real_routes_approvals_grounding_and_final_view(cases, monkeypatch
     async def capture(transport, request):
         path = request.url.path
         body = await request.aread()
-        calls.append((request.method, path, request.headers["x-user"]))
+        calls.append((request.method, path, _caller(request)))
         if path.endswith("/plan/decision"):
-            wrong = httpx.Request("POST", request.url, headers=runner.MANAGER, content=body)
+            wrong = httpx.Request("POST", request.url, headers=bearer_headers(runner.MANAGER_ID), content=body)
             assert (await original(transport, wrong)).status_code == 403
         if path.endswith("/report/decision") and json.loads(body)["action"] == "approve":
             bad = {**json.loads(body), "edited_summary": "Doanh thu tăng chắc chắn 999999999 VND."}
-            wrong = httpx.Request("POST", request.url, headers=runner.ANALYST, json=bad)
+            wrong = httpx.Request("POST", request.url, headers=bearer_headers(runner.ANALYST_ID), json=bad)
             assert (await original(transport, wrong)).status_code == 422
         return await original(transport, request)
 

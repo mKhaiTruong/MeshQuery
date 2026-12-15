@@ -51,7 +51,7 @@ Manager ──POST /tickets──▶ Ticket
 | 8 | Validator **syntax/AST → `EXPLAIN`** chạy **trước Gate 1** (lúc tạo ticket) | Analyst chỉ thấy SQL đã hợp lệ + `est_cost`. **RBAC không chạy ở bước này**: lúc tạo ticket chưa biết Analyst nào sẽ mở (#15) |
 | 9 | **`reconciled_roas` là chỉ số liên domain duy nhất được phép**, tính bằng **code** (DuckDB aggregator), không phải LLM | Thay quyết định 17/11 "không có field tổng liên domain". `reported_roas` chỉ dùng số của Marketing nên không phải liên domain. Điều kiện: 2 domain cùng `currency`, cùng grain `period × campaign_id` (#16); lệch → `grain_error` |
 | 10 | `QueryPlan.revision` tăng mỗi lần Planner sửa plan; mọi decision phải gửi kèm `revision` | Lệch `revision` (Analyst duyệt bản cũ) → `409` |
-| 11 | Auth demo = header `X-Role: manager \| analyst` + `X-User` | **MOCK login**. Thiếu / sai → `401` |
+| 11 | Auth = `Authorization: Bearer <JWT>` lấy từ `POST /api/v1/auth/login` (`{username, password}` → `{access_token, expires_in, user_id, role}`; sai → `401 invalid_credentials`, sai 5 lần / 5 phút → `429 login_locked`). Vai + domain lấy từ file user, không tin header (2026-12-16) | Cờ `auth_mode` (`catalog/flags.yaml`): `jwt` = shipping; `mock` = nhận thêm header `X-Role` + `X-User` (test / eval / demo local), **cấm ở production**. Thiếu / sai / hết hạn token → `401` + `WWW-Authenticate: Bearer`. `GET /api/v1/auth/me` = user của token. Các chỗ ghi "theo `X-User`" bên dưới = user của token |
 | 12 | Prefix: `/api/v1` cho mọi endpoint, **trừ** `GET /health` (ở root) | Khớp `src/main.py`: `include_router(..., prefix="/api/v1")` và `@app.get("/health")` |
 | 13 | Ticket mơ hồ (`needs_clarification`) → **hỏi lại Manager**, kèm danh sách lựa chọn (`error.suggestions`) | Chốt 19/11. Chỉ người hỏi biết ý định; chọn chip cho nhanh, đỡ phải chờ Analyst. Manager trả lời qua `POST /tickets/{id}/clarification` |
 | 14 | Grain là **tham số** `week \| month`, mặc định **`month`** | Chốt 19/11. Câu demo hỏi theo tháng. `period`: `month` → `YYYY-MM`, `week` → ISO week `YYYY-Www` (vd `2026-W43`). SQL mẫu trong ngân hàng nhận `grain` làm param, không tách 2 mẫu |
@@ -61,9 +61,9 @@ Manager ──POST /tickets──▶ Ticket
 | 18 | **UC03 — 2 loại ROAS + đánh cờ bằng code** (plan v2.2, B đồng ý) | Query Marketing trả thêm `attributed_revenue` (doanh thu nền tảng ads **tự báo**). `reported_roas = attributed_revenue / ad_spend` · `reconciled_roas = reconciled_revenue / ad_spend` (`reconciled_revenue` theo #17; chính là `roas` của bản trước). **"Cao"** = `reported_roas ≥` trung vị `reported_roas` của các campaign có `ad_spend > 0` (tính riêng từng `period`). **"Thấp"** = `reconciled_roas < low_ratio × reported_roas`, `low_ratio` là param (mặc định `0.7`). Cờ `flagged` = cao **và** thấp. Ngưỡng + trung vị trả kèm trong `EvidenceBundle.thresholds` để Analyst kiểm |
 | 19 | **Đề xuất + xác nhận** (`Error.proposal`, `ClarificationAnswer.confirm`) — issue #120 | LLM điền **đủ slot** (`metric`, `period`, `channels`, `exclude_channels`) nhưng guard của code không kiểm được cách hiểu → không hỏi lại từ đầu mà **đề xuất 1 cách hiểu**: ticket vẫn `needs_clarification`, `error.proposal` = slot + câu diễn giải **do code sinh theo template** (không phải lời LLM), `error.message = proposal.interpretation`. Manager bấm **[Đúng]** → `confirm: true`, dựng plan từ proposal đã lưu, **không gọi LLM**. **Chặn cứng giữ nguyên, không bao giờ ra proposal**: RBAC, kênh / metric ngoài catalog, LLM điền kênh không có trong câu (`unmentioned_channel`), kỳ có tháng ngoài coverage dữ liệu (ứng viên bị bỏ, hỏi lại; mục 3 › `needs_clarification`). **Không có field evidence** trong prompt / schema: "kiểm bằng chứng" dùng check có sẵn bằng code (`unmentioned_channel`, `unavailable_channels`, verifier metric, code đọc lại kỳ từ câu); **chiều kênh mâu thuẫn** (kênh bị phủ định trong câu, vd "đừng lấy email" → `channels: ["email"]`; hoặc `tru` không dấu trước kênh mà ứng viên lấy kênh, vd "tru gg ra" → `channels: ["google"]`) → **không proposal, chỉ chip** (proposal ngược chiều nguy hiểm hơn hỏi lại); ứng viên đúng chiều (`exclude_channels`) vẫn ra proposal. **Phạm vi**: câu không đọc được mệnh đề kênh nhưng fallback kiểm bằng chứng cho qua (tập kênh LLM điền khớp đúng tập kênh câu nhắc, kênh không bị phủ định) → **READY như develop, không proposal**. **Proposal chỉ khi guard kênh chặn VÀ ứng viên là `query_metric` 1 metric** (đã qua verifier + builder); intent khác guard chặn thì hỏi lại chip như cũ (hiểu ngược chiều mà fallback không bắt được là giới hạn, mục 10 #13). **Không bao giờ có proposal** khi: verifier của ứng viên hết `LLM_DAILY_CAP` (bỏ proposal, vẫn hỏi lại, không `429` vì proposal); lượt làm rõ cuối cùng (lượt thứ `MAX_CLARIFICATIONS`, vì `[Đúng]` sẽ luôn `409`); `422` của Gate 1 `revise` |
 
-### User mock
+### User demo (`catalog/users.yaml`, mật khẩu `demo123`; file demo bị cấm ở production)
 
-| `X-Role` | `X-User` | Domain được cấp | Dùng để demo |
+| Vai | user (`username` / `X-User`) | Domain được cấp | Dùng để demo |
 |----------|----------|-----------------|--------------|
 | `manager` | `mgr_01` | — (không chạm DB) | Gửi ticket, đọc `PublishedReport` của ticket mình tạo |
 | `analyst` | `ana_all` | `marketing`, `sales` | Duyệt Gate 1 + Gate 2 → `published` |
@@ -96,7 +96,7 @@ Manager ──POST /tickets──▶ Ticket
 | Code | Khi nào |
 |------|---------|
 | `200` | Request hợp lệ (cả `POST /tickets`) |
-| `401` | Thiếu / sai `X-Role` hoặc `X-User` |
+| `401` | Thiếu / sai / hết hạn Bearer token (mode `mock`: sai `X-Role` / `X-User`) |
 | `403` | Sai role cho endpoint (vd `manager` gọi `/plan`, body `{code: wrong_role}`); hoặc Analyst không được cấp đủ domain của plan ở `/plan`, `/plan/decision`, `/report/decision` (body `Error{code: forbidden, denied_domains}`). Riêng `manager` xem ticket của người khác → trả **`404`** (không lộ ticket tồn tại) |
 | `404` | `ticket_id` không tồn tại |
 | `409` | Decision sai trạng thái (vd Gate 2 khi chưa có `DraftReport`; `/clarification` khi ticket không ở `needs_clarification`, hoặc đã làm rõ đủ 3 lượt (`MAX_CLARIFICATIONS`, lượt 4 không gọi LLM, ticket không đổi), hoặc `confirm: true` khi ticket không có `error.proposal`; `/plan/decision` với `action = approve` khi ticket `failed` hoặc plan `too_broad`); `/plan` khi ticket chưa có plan; hoặc `revision` trong body ≠ revision hiện tại; Gate 2: `report_revision` (nếu gửi) ≠ `DraftReport.revision`; `GET /report/insights/evidence` khi draft không có `business_insights` (#146); hoặc `revise` draft không tạo lại được (vd `checks.number = fail`): plan `query_metric` · `rank_metric` · `filter_metric` · `trend_analysis` (lời tóm tắt cố định theo số liệu, `edited_summary` phải đúng bản render) → message chỉ gợi ý từ chối báo cáo; UC03 / plan khác → message gợi ý sửa lời qua `edited_summary` hoặc từ chối |
@@ -112,7 +112,7 @@ Manager ──POST /tickets──▶ Ticket
 
 | HTTP | `code` | Khi nào |
 |------|--------|---------|
-| `401` | — (body `{detail}`) | Thiếu / sai `X-Role`, `X-User` |
+| `401` | — (body `{detail}`) | Thiếu / sai / hết hạn Bearer token (mode `mock`: sai `X-Role`, `X-User`) |
 | `403` | `wrong_role` | Sai role cho endpoint (`/clarification` chỉ `manager`; `/plan` + 2 decision chỉ `analyst`; `POST /tickets` chỉ `manager`) |
 | `403` | `forbidden` | RBAC domain, body `Error{code, message, denied_domains}` |
 | `404` | `not_found` | Ticket không tồn tại / Manager xem ticket người khác |

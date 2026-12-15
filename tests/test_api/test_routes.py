@@ -52,8 +52,8 @@ def _clear_tickets():
 
 @pytest.fixture
 def second_manager(monkeypatch):
-    """Thêm manager `mgr_02` vào MOCK_USERS chỉ trong phạm vi 1 test."""
-    monkeypatch.setitem(routes.MOCK_USERS, "mgr_02", routes.MockUser("mgr_02", "manager", frozenset()))
+    """Thêm manager `mgr_02` vào USERS chỉ trong phạm vi 1 test."""
+    monkeypatch.setitem(routes.USERS, "mgr_02", routes.AuthUser("mgr_02", "manager", frozenset()))
 
 
 @pytest.mark.asyncio
