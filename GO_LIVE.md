@@ -15,7 +15,7 @@
 | 5 | Hiệu năng | 🟢 | |
 | 6 | Chi phí | 🟢 | |
 | 7 | Vận hành | 🟡 | Đếm trần / $ trong RAM 1 process; chưa export metric |
-| 8 | Con người / pháp lý | 🟡 | Hook log của trường còn trong repo; chưa có trang điều khoản / dữ liệu |
+| 8 | Con người / pháp lý | 🟡 | Chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
 **Kết luận hiện tại: NO-GO** cho người dùng thật (🔴 auth). Đủ cho demo / pilot có người hướng dẫn như v1.
@@ -111,11 +111,13 @@
 | Hiện trạng | Ghi chú |
 |---|---|
 | Dự án cá nhân của Khuê, tách từ template khoá học (MIT) | không cần xin phép ai |
-| Hook log của trường (`.ai-log/`, `scripts/log_*.py`) còn trong repo | chỉ ghi local |
+| Hook log của khoá học | đã gỡ 2026-12-16 |
+| Gitleaks 8.30.1, 514 commit, mọi nhánh (2026-12-16) | 22 phát hiện đều báo nhầm: 21 UUID ticket trong `eval/pilot/backend_events.txt`, 1 key mẫu trong sách hướng dẫn |
+| `eval/pilot/pilot_tickets.csv` | chỉ user demo, không tên / email / SĐT |
 | Pilot v1 với sinh viên, 5 người ([go_no_go.md](docs/pilot/go_no_go.md), [kết quả](eval/pilot/pilot_usage_summary.md)) | |
 
-**Hở:** hook log của trường còn trong repo (chỉ ghi local).
-**Gate GO:** gỡ hook log của trường, quét gitleaks lịch sử, kiểm `eval/pilot/pilot_tickets.csv` trước khi public; có trang điều khoản / dữ liệu nếu nhận dữ liệu thật.
+**Hở:** chưa có trang điều khoản / dữ liệu cho người dùng thật.
+**Gate GO:** quét gitleaks lại trước mỗi đợt public lớn; có trang điều khoản / dữ liệu nếu nhận dữ liệu thật.
 
 ## 9. Gate 🟡
 

@@ -17,7 +17,7 @@
 - **Code map** (file src ≤ 800 dòng, `tests/test_file_size.py` chặn): `planner.py` = facade + `analyze_ticket`/cascade; luật trước LLM = `src/agents/planner_guards/` (1 luật 1 file; tầng 1 `INPUT_GUARDS` chỉ chặn vi phạm, còn lại `BUSINESS_RULES` có `kind` unsupported/ask; từ vựng ở `catalog/guard_lexicon.yaml`); `planner_validation.py` = `_validate_analysis`; `planner_channels/periods/metrics.py` = đọc kênh / kỳ / chỉ số. `ticket_service.py` = `TicketService` (+ `ticket_adapters/records/errors/insights.py`). Từ vựng dùng chung (1 nguồn, đừng chép regex): nhãn metric `planner_metrics.named_metrics`, từ so sánh `planner_patterns.COMPARE_WORDS` (+ `folded_regex` cho bản bỏ dấu), đơn vị tiền `capability_parameters.MONEY_UNITS`. Monkeypatch phải trỏ module đang GỌI hàm, không phải facade.
 - **Công tắc**: mọi cờ ở `catalog/flags.yaml` (env ghi đè, đọc qua `src.flags.flag(name)`; cấm `getenv` cờ trực tiếp, `tests/test_flags.py` chặn). Thêm cờ → sửa YAML + `python -m src.flags` (sinh `RUNBOOK.md`). **Luật: default trong flags.yaml = cấu hình shipping = eval baseline** (RAG 2 tầng bật mặc định từ 2026-12-15, live eval không cần tiền tố `PLANNER_RAG_*=1`); `.env` chỉ để ghi đè local / khẩn cấp. Test pin RAG tắt trong `tests/conftest.py` để chạy offline. Cầu dao tổng `LLM_KILL_SWITCH=1` → 503 `llm_disabled`, 0 lời gọi LLM. Xem giá trị thật: `GET /api/v1/monitor/flags` (cờ `secret` hiện `***`). **Cảnh báo**: luật ở `catalog/alerts.yaml` (stage/outcome glob, ngưỡng / cửa sổ / cooldown) → Discord qua `ALERT_DISCORD_WEBHOOK` (rỗng = chỉ log + đếm stage `alert`). $ thật / ngày: `src/services/llm_cost.py` (bảng giá dùng chung eval + app) → cờ `llm_daily_usd_alert` → alert `llm_spend_*`. **RAG-SQL**: nháp LLM qua `src/agents/rag_sql_guard.py` (sqlglot; bộ bẫy `eval/rag_sql_guard/run.py`).
 - **Trace từng node (2026-12-15)**: `src/services/tracing.py` (OpenTelemetry + OpenInference, cờ `TRACING_ENABLED` tắt = no-op). UI: `uvx --from arize-phoenix phoenix serve` → http://127.0.0.1:6006. Debug 1 câu: `python scripts/trace_question.py "<câu>" --replay '<json output LLM>'` ($0, kill switch bật) hoặc `--live`. Eval: `TRACING_ENABLED=1 python eval/ar12/act_eval.py run …`. Node mới → `@traced(...)` / `with node(...)`. Đổi sang Langfuse = đổi `TRACING_ENDPOINT`.
-- **Hook log của trường** (`.ai-log/`, `scripts/log_*.py`, `submit_log.py`): tạm giữ nguyên, chỉ ghi file local (đã gitignore), git hook gửi log chưa cài. Gỡ sau khi Khuê đồng ý.
+- **Hook log của trường**: ĐÃ GỠ 2026-12-16 (trước khi public). `.ai-log/session.jsonl` local cũ vẫn gitignore.
 - **Memory** của repo: `.claude/memory/` (ổ D, không ghi vào `~/.claude`). Lịch sử dài của P-168: `D:\projects\FinalProject\MANAGER_LOG.md`.
 - Làm xong feature → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
 
@@ -55,8 +55,7 @@
   prompt dài trong Python string.
 - **Safety guardrail**: DANGER_KEYWORDS ở `nodes/safety_node.py`. Domain-specific →
   team phải cập nhật theo app của mình.
-- **Logging hooks**: `.claude/.cursor/.codex/.gemini/.github` auto-log prompt vào
-  `.ai-log/`. KHÔNG disable, KHÔNG bypass `--no-verify`.
+- **Logging hooks**: hook log của khoá học đã gỡ (MeshQuery là dự án cá nhân).
 
 ## Commands hay dùng
 
