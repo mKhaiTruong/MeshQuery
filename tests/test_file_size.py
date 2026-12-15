@@ -15,7 +15,6 @@ SOURCES = [("src", "*.py"), ("tests", "*.py"), ("web/components", "*.tsx"), ("we
 OVERSIZED = {
     "src/models/schemas.py": 990,
     # tests/ vào ratchet từ 2026-12-16 (trước đó không quét → phình tự do); tách theo chủ đề, to nhất trước.
-    "tests/test_agents/test_planner.py": 4212,
     "tests/test_services/test_ticket_service.py": 2422,
     "tests/test_agents/test_plan_revision.py": 1324,
     "tests/test_api/test_ticket_gates.py": 946,

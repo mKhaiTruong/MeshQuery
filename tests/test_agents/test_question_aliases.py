@@ -1,6 +1,6 @@
 """Unit tests for the remaining normalize_question rules: "k", money units, unaccented period words.
 
-Basic cases of these rules already live in test_planner.py (test_normalize_question_*); this file
+Basic cases of these rules already live in planner/test_normalize.py (test_normalize_question_*); this file
 adds the edge / boundary cases and the alias-file loader.
 """
 
