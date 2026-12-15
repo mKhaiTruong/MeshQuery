@@ -29,4 +29,23 @@ alias metric / phủ định. `ds` / `dt` / `bc` **không** đổi khi đứng m
 "điện thoại" (`số dt khách` phải tới guard dữ liệu nhạy cảm). Echo viết tắt **40/45 → 45/45**; CDKD 100/100, AR12
 107/107, HO1 106/106, pytest 3047 pass.
 
-**Live**: chưa chạy.
+**Live chỉ gpt-4o-mini × 3 lượt** (@d9d51e1, profile `mini_only`, RAG bật; $0.117, 270 câu-lượt, $0.00043/câu-lượt,
+p50 2.1s, few_shot_missed 9/270):
+
+| Nhãn | Đầy đủ | Viết tắt | Chênh |
+|---|---|---|---|
+| ready | 55/60 = 91.7% | 57/60 = 95.0% | +3.3 điểm % |
+| needs_clarification | 42/45 = 93.3% | 42/45 = 93.3% | 0 |
+| unsupported | 30/30 = 100% | 30/30 = 100% | 0 |
+| **Tổng** | **127/135 = 94.1%** | **129/135 = 95.6%** | **+1.5 điểm %** |
+
+Cặp tệ đi khi viết tắt: **0** · tốt lên: 1 (HO1_K21: bản đầy đủ FLAKY 1/3) · không đổi: 44.
+Flake rate: đầy đủ 3/45 = 6.7% · viết tắt 3/45 = 6.7%. Chỉ **1/90** case lật `kind` giữa các lượt (HO1_K21_DD); 5 case
+còn lại PASS cả 3 lượt, chỉ khác chi tiết slot trong `planner_analysis`. FAIL ở CẢ 2 bản (AR12_10 hỏi lại, HO1_K63
+từ chối) → không liên quan viết tắt.
+
+**Kết luận.**
+1. Sau khi vá normalizer, gpt-4o-mini **không kém đi** khi gặp câu viết tắt (0 cặp tệ đi). N54 / N82 lâu lâu rớt
+   **không phải do viết tắt** (khớp với kết quả smoke: lượt rớt trùng lượt mất few-shot).
+2. Flake thật (lật kết quả) hiếm: 1/90 case, 2/270 lượt → self-consistency (2–3 mẫu, lấy đa số) tốn ×2–3 tiền
+   Planner để cứu ~1% → **không đáng** ở mức này.
