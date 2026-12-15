@@ -30,7 +30,7 @@ Mức chữ (`style`): L1 20 · L2 55 · L3 31 — L1 sạch có dấu (cho phé
 # echo ($0)
 env -u OPENAI_API_KEY PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py run --mode echo --repeats 1 \
   --quiet --dataset eval/ho1/ho1_v1.yaml --output eval/ho1/results/echo_<sha>.json
-# live (~$0.17, 2 lượt) — chỉ khi Khuê đồng ý
-PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 .venv/Scripts/python eval/ar12/act_eval.py run \
+# live (~$0.17, 2 lượt) — chỉ khi Khuê đồng ý. RAG 2 tầng = default flags.yaml (baseline), không cần tiền tố PLANNER_RAG_*=1
+PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py run \
   --mode live --repeats 2 --quiet --dataset eval/ho1/ho1_v1.yaml --output eval/ho1/results/live_<sha>_rag11.json
 ```

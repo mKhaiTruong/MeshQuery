@@ -133,3 +133,14 @@ def junk_gate_off(monkeypatch):
     Production default is on; tests/test_agents/test_planner_junk_input.py turns it on with a fake agent.
     """
     monkeypatch.setenv("PLANNER_JUNK_FILTER", "0")
+
+
+@pytest.fixture(autouse=True)
+def planner_rag_off(monkeypatch):
+    """Pin both Planner RAG layers off: tests stay offline ($0, no real embeddings, no 1.5 s few-shot timeout).
+
+    Shipping default is ON (catalog/flags.yaml: default = shipping config = eval baseline). Tests that exercise
+    RAG turn a layer on themselves with ``monkeypatch.setenv("PLANNER_RAG_ENABLED" / "PLANNER_RAG_EXAMPLES", "1")``.
+    """
+    monkeypatch.setenv("PLANNER_RAG_ENABLED", "0")
+    monkeypatch.setenv("PLANNER_RAG_EXAMPLES", "0")

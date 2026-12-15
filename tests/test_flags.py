@@ -20,12 +20,20 @@ def test_registry_loads_and_every_flag_resolves():
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("llm_kill_switch", False), ("junk_filter", True), ("rag_sql", False), ("rag_examples", False),
+    [("llm_kill_switch", False), ("junk_filter", True), ("rag_sql", False), ("rag_examples", True),
+     ("rag_enabled", True),
      ("cascade_model", "gpt-4.1-mini"), ("junk_model", "gpt-4o-mini"), ("rag_max_per_group", 2)],
 )
 def test_defaults_match_previous_hardcoded_behaviour(monkeypatch, name, expected):
     monkeypatch.delenv(registry()[name].env, raising=False)
     assert flag(name) == expected
+
+
+def test_shipping_defaults_equal_eval_baseline():
+    """flags.yaml default = shipping config = eval baseline: the live eval's required flags must be the defaults."""
+    from eval.ar12.act_eval import BASELINE_FLAGS
+
+    assert {name: registry()[name].default for name in BASELINE_FLAGS} == BASELINE_FLAGS
 
 
 @pytest.mark.parametrize(("raw", "expected"), [("1", True), ("on", True), ("TRUE", True), ("yes", True),

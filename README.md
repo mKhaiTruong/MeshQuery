@@ -24,12 +24,12 @@ Trong demo, mỗi domain được biểu diễn như một **sản phẩm dữ l
 
 ## RAG 2 tầng cho Planner
 
-Trước khi gọi LLM, Planner có thể bổ sung 2 loại ngữ cảnh. Mỗi tầng có cờ riêng, **mặc định tắt trong code**, **đang bật cả hai trên bản live từ 02/12/2026**.
+Trước khi gọi LLM, Planner có thể bổ sung 2 loại ngữ cảnh. Mỗi tầng có cờ riêng, **mặc định bật** (`catalog/flags.yaml`: default = cấu hình shipping = eval baseline); đặt cờ `=0` để tắt khi có sự cố.
 
 | Tầng | Cờ | Nội dung | Khi lỗi |
 |---|---|---|---|
-| Tài liệu nghiệp vụ | `PLANNER_RAG_ENABLED=1` | Tài liệu đã duyệt trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role và quyền đọc tài liệu của người hỏi (tách khỏi quyền truy vấn DB) | Timeout / lỗi → chạy như không có RAG |
-| Few-shot | `PLANNER_RAG_EXAMPLES=1` | Top-4 câu ví dụ gần nhất (embedding) từ `src/agents/planner_examples.yaml` | Lỗi hoặc quá 1.5 s → dùng prompt gốc |
+| Tài liệu nghiệp vụ | `PLANNER_RAG_ENABLED` | Tài liệu đã duyệt trong `catalog/knowledge/` (glossary, metric, policy, use case), lọc theo role và quyền đọc tài liệu của người hỏi (tách khỏi quyền truy vấn DB) | Timeout / lỗi → chạy như không có RAG |
+| Few-shot | `PLANNER_RAG_EXAMPLES` | Top-4 câu ví dụ gần nhất (embedding) từ `src/agents/planner_examples.yaml` | Thiếu key / lỗi hoặc quá 1.5 s → dùng prompt gốc |
 
 Trên 26 câu AR02 held-out (5 lượt, status cuối sau Builder), status đúng tăng **53.8% → 96.2%** khi bật cả hai tầng. Chi tiết và hạn chế: [báo cáo ablation](eval/results/planner_rag_ablation.md) · [kiến trúc mục 2](docs/architecture_diagram.md).
 

@@ -34,8 +34,9 @@ env -u OPENAI_API_KEY PYTHONIOENCODING=utf-8 \
   .venv/Scripts/python eval/ar12/act_eval.py run --mode echo \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/echo_<sha>.json
 
-# live — TỐN TIỀN (gpt-4o-mini, ~vài cent). Cấu hình baseline: PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1, 2 lượt
-PYTHONIOENCODING=utf-8 PLANNER_RAG_ENABLED=1 PLANNER_RAG_EXAMPLES=1 \
+# live — TỐN TIỀN (gpt-4o-mini, ~vài cent), 2 lượt. Cấu hình baseline = default trong catalog/flags.yaml
+# (RAG 2 tầng bật sẵn, không cần tiền tố PLANNER_RAG_*=1; act_eval từ chối chạy live nếu env / .env lệch baseline)
+PYTHONIOENCODING=utf-8 \
   .venv/Scripts/python eval/ar12/act_eval.py run --mode live --repeats 2 \
   --dataset eval/ar12/planner_unseen_v2.yaml --output eval/ar12/results/live_<sha>_rag11.json
 
