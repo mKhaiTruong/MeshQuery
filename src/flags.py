@@ -41,6 +41,7 @@ class FlagSpec:
     what: str
     runbook: str
     allow_empty: bool = False
+    secret: bool = False  # value never shown by snapshot() (/monitor/flags, startup log)
 
 
 def _parse(spec: FlagSpec, raw: object, source: str) -> FlagValue:
@@ -112,8 +113,9 @@ def flag(name: str) -> FlagValue:
 
 
 def snapshot() -> dict[str, FlagValue]:
-    """Every flag's effective value (for the monitor endpoint and startup log)."""
-    return {name: flag(name) for name in registry()}
+    """Every flag's effective value (for the monitor endpoint and startup log); ``secret`` flags show ``***`` if set."""
+    values = {name: flag(name) for name in registry()}
+    return {name: ("***" if value else "") if registry()[name].secret else value for name, value in values.items()}
 
 
 def validate_all() -> dict[str, FlagValue]:

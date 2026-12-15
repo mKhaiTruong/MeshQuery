@@ -100,3 +100,12 @@ text_to_sql:
   default: off
   what: "Tầng 5 dự phòng: câu biến thể không khớp template → LLM viết SQL (khung, CHƯA có bộ kiểm SQL)."
   runbook: "KHÔNG bật ở production trước khi có bộ kiểm SQL (IDEAS). SQL lạ trong log → tắt (=0) ngay."
+
+alert_discord_webhook:
+  env: ALERT_DISCORD_WEBHOOK
+  type: str
+  default: ""
+  allow_empty: true
+  secret: true
+  what: "Discord webhook nhận cảnh báo tầng 6 (luật ở catalog/alerts.yaml). Rỗng = chỉ log + đếm stage 'alert'. Bí mật: /monitor/flags chỉ hiện ***."
+  runbook: "Kênh bị spam → chỉnh threshold / cooldown_s trong catalog/alerts.yaml; webhook lộ → xoá webhook trên Discord, tạo cái mới, đổi biến."

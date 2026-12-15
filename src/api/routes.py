@@ -340,6 +340,7 @@ def _error_response(exc: Exception, ticket_id: str | None = None) -> JSONRespons
     response = _build_error_response(exc, ticket_id)
     code = json.loads(response.body).get("code")
     logger.info("api error ticket=%s status=%s code=%s", ticket_id, response.status_code, code)
+    MONITOR.record("api_error", str(code))  # tầng 6: 502 / 429 hàng loạt → catalog/alerts.yaml
     return response
 
 

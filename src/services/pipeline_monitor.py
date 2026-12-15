@@ -5,11 +5,13 @@ Log-only on purpose: nothing here blocks or changes an answer yet. It counts wha
 the same banned-output patterns as the chat graph's finalize node. ``GET /api/v1/monitor/pipeline``
 shows the counts to an Analyst. Counts live in process memory (reset on restart); a real deployment
 would export them (Prometheus / OpenTelemetry) — TODO when Railway monitoring is chosen.
+Alerts: ``src/services/alerts.py`` listens to every ``record`` (rules in ``catalog/alerts.yaml`` → Discord).
 """
 
 import logging
 import unicodedata
 from collections import Counter
+from collections.abc import Callable
 from threading import Lock
 
 from src.agents.guardrails import BANNED_OUTPUT_PATTERNS
@@ -23,10 +25,21 @@ class PipelineMonitor:
     def __init__(self) -> None:
         self._counts: Counter[tuple[str, str]] = Counter()
         self._lock = Lock()
+        self._listener: Callable[[str, str], object] | None = None
+
+    def set_listener(self, listener: Callable[[str, str], object] | None) -> None:
+        """One listener (the alert engine) called after every ``record``; ``None`` detaches it."""
+        self._listener = listener
 
     def record(self, stage: str, outcome: str) -> None:
         with self._lock:
             self._counts[(stage, outcome)] += 1
+        listener = self._listener
+        if listener is not None:
+            try:
+                listener(stage, outcome)
+            except Exception:  # noqa: BLE001 — alerting must never break the request that was counted
+                logger.exception("monitor listener failed stage=%s outcome=%s", stage, outcome)
 
     def snapshot(self) -> dict[str, dict[str, int]]:
         """Return ``{stage: {outcome: count}}``, e.g. ``{"planner": {"ready": 3, "unsupported": 1}}``."""

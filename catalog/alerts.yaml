@@ -1,0 +1,61 @@
+# 🚨 Luật cảnh báo của pipeline_monitor (tầng 6): đếm sự kiện → vượt ngưỡng → gửi Discord.
+#
+# Mỗi luật nhìn các lần MONITOR.record(stage, outcome):
+#   stage      tên tầng đúng như trong GET /api/v1/monitor/pipeline (guard, planner, report, output_guard, ...)
+#   outcome    glob (fnmatch), vd "*:api_key_leak", "error"; nhiều mẫu ngăn bằng "|"
+#   exclude    [tuỳ] glob loại trừ, vd "*:clean"
+#   threshold  số lần khớp trong window_s giây thì bắn (1 = bắn ngay)
+#   window_s   cửa sổ trượt (giây)
+#   cooldown_s sau khi bắn, im lặng bấy nhiêu giây cho luật này (chống spam)
+#   message    1 câu cho người trực: chuyện gì + làm gì (xem RUNBOOK.md)
+#
+# Webhook: biến môi trường ALERT_DISCORD_WEBHOOK (catalog/flags.yaml › alert_discord_webhook). Rỗng = chỉ log + đếm.
+
+output_leak:
+  stage: output_guard
+  outcome: "*"
+  exclude: "*:clean"
+  threshold: 1
+  window_s: 60
+  cooldown_s: 300
+  message: "Báo cáo sắp tới người dùng có dấu hiệu lộ system prompt / API key / nội dung cấm. Xem log ai20k.monitor; nếu lặp lại → LLM_KILL_SWITCH=1."
+
+planner_errors:
+  stage: api_error
+  outcome: "planner_error|report_regeneration_error|plan_build_error"
+  threshold: 3
+  window_s: 300
+  cooldown_s: 900
+  message: "Planner / tạo báo cáo lỗi kỹ thuật liên tục (502/500). Kiểm tra provider (OpenRouter status, credit) và log."
+
+rate_limited:
+  stage: api_error
+  outcome: "rate_limited"
+  threshold: 1
+  window_s: 60
+  cooldown_s: 3600
+  message: "Đã chạm ngân sách lượt LLM / ngày (429). Xem có ai spam không; nâng hạn mức nếu là tải thật."
+
+junk_gate_broken:
+  stage: junk_gate
+  outcome: "error|malformed"
+  threshold: 5
+  window_s: 300
+  cooldown_s: 900
+  message: "Gate câu nhảm lỗi / trả sai format liên tục (đang fail an toàn). Kiểm tra model PLANNER_JUNK_MODEL; tắt bằng PLANNER_JUNK_FILTER=0 nếu cần."
+
+report_failed_spike:
+  stage: report
+  outcome: "failed"
+  threshold: 5
+  window_s: 600
+  cooldown_s: 1800
+  message: "Nhiều báo cáo failed (lỗi nguồn dữ liệu / lệch grain). Kiểm tra DB reader và data coverage."
+
+text_to_sql_rejected:
+  stage: text_to_sql
+  outcome: "rejected_by_sql_guard"
+  threshold: 1
+  window_s: 60
+  cooldown_s: 600
+  message: "LLM viết SQL bị bộ kiểm chặn. Xem log; nếu SQL lạ → PLANNER_TEXT_TO_SQL=0 ngay."

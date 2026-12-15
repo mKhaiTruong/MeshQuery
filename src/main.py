@@ -10,6 +10,7 @@ from src.agents.planner import warm_example_bank
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
 from src.flags import validate_all
+from src.services import alerts
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
 from src.services.ticket_repository import PostgresLLMUsageStore
@@ -47,6 +48,8 @@ async def lifespan(app: FastAPI):
     print(f"Starting {settings.app_name} in {settings.app_env} mode")
     # catalog/flags.yaml + env ghi đè: giá trị sai (vd PLANNER_JUNK_FILTER=maybe) → không khởi động, thay vì lỗi giữa request.
     print(f"Flags: {validate_all()}")
+    # Tầng 6: luật catalog/alerts.yaml nghe MONITOR; ALERT_DISCORD_WEBHOOK rỗng → chỉ log + đếm stage "alert".
+    print(f"Alert rules: {[rule.name for rule in alerts.install().rules]}")
     if settings.ticket_db_url:
         # LLM10: bộ đếm lượt LLM / ngày dùng chung Postgres với ticket → không về 0 khi redeploy.
         llm_budget.attach_store(PostgresLLMUsageStore(settings.ticket_db_url))
@@ -59,6 +62,7 @@ async def lifespan(app: FastAPI):
     rag_warm.cancel()
     coverage_check.cancel()
     llm_budget.attach_store(None)
+    alerts.MONITOR.set_listener(None)
     print("Shutting down...")
 
 
