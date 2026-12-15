@@ -47,7 +47,7 @@ def usage_usd(model: str, usage: Mapping[str, Any]) -> float | None:
     if price is None:
         return None
     inp, out = usage.get("input_tokens", 0) or 0, usage.get("output_tokens", 0) or 0
-    cached = (usage.get("input_token_details") or {}).get("cache_read", 0) or 0
+    cached = min((usage.get("input_token_details") or {}).get("cache_read", 0) or 0, inp)  # never negative $
     return ((inp - cached) * price[0] + cached * price[1] + out * price[2]) / 1e6
 
 

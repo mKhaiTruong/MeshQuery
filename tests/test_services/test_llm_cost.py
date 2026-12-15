@@ -94,3 +94,8 @@ def test_every_model_from_get_llm_reports_spend(monkeypatch):
 def test_alert_rules_watch_all_three_outcomes():
     outcomes = {rule.outcome for rule in load_rules() if rule.stage == "llm_spend"}
     assert outcomes == {"80pct", "100pct", "unpriced"}
+
+
+def test_cached_tokens_above_input_never_price_negative():
+    assert usage_usd("gpt-4o-mini", {"input_tokens": 0, "output_tokens": 0,
+                                     "input_token_details": {"cache_read": 500}}) == 0

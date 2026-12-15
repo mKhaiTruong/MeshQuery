@@ -43,7 +43,8 @@ MODES = ("", "readwrite", "replay")
 CACHE_SLOT: ContextVar[int] = ContextVar("llm_cache_slot", default=0)
 STATS: Counter = Counter()  # hit / miss / write, this process
 
-_ZERO_USAGE = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+# Details too: a kept ``cache_read`` with 0 input tokens priced as negative dollars (live replay 2026-12-16).
+_ZERO_USAGE = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_token_details": {}, "output_token_details": {}}
 
 
 class LLMCacheMissError(RuntimeError):

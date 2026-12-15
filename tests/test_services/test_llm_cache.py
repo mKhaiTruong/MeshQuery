@@ -12,6 +12,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from src.services import llm_cache
 from src.services.llm import get_llm
 from src.services.llm_cache import CACHE_SLOT, LLMCache, LLMCacheMissError, active_cache
+from src.services.llm_cost import usage_usd
 
 
 class CountingModel(BaseChatModel):
@@ -32,7 +33,8 @@ class CountingModel(BaseChatModel):
         self.calls += 1
         message = AIMessage(
             content=f"answer#{self.calls}",
-            usage_metadata={"input_tokens": 100, "output_tokens": 10, "total_tokens": 110},
+            usage_metadata={"input_tokens": 100, "output_tokens": 10, "total_tokens": 110,
+                            "input_token_details": {"cache_read": 80}},
             response_metadata={"model_name": "gpt-4o-mini"},
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
@@ -57,7 +59,7 @@ def test_hit_is_free_and_skips_the_model(tmp_path):
     assert model.calls == 1
     assert second.content == first.content == "answer#1"
     assert second.response_metadata["llm_cache"] == "hit"
-    assert usage.usage_metadata["gpt-4o-mini"]["input_tokens"] == 0  # eval cost table / daily $ see $0
+    assert usage_usd("gpt-4o-mini", usage.usage_metadata["gpt-4o-mini"]) == 0  # eval cost table / daily $ see $0
     assert dict(llm_cache.STATS) == {"miss": 1, "write": 1, "hit": 1}
 
 
