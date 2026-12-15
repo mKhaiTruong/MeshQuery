@@ -115,3 +115,15 @@ def test_compare_prints_config_diff_before_verdict(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "flag rag_examples: True (env) → False (.env)" in out
     assert out.index("⚙️ config diff") < out.index("VERDICT:")
+
+
+def test_non_behaviour_flags_are_info_only():
+    from eval.fingerprint import NON_BEHAVIOUR_FLAGS, config_diff_lines
+    from src.flags import registry
+
+    assert NON_BEHAVIOUR_FLAGS <= set(registry())  # renamed flag → this list must follow
+    fp = lambda v: {"fingerprint": {"flags": {"rag_embedding_cache_dir": {"value": v, "source": "env"}},  # noqa: E731
+                                    "hashes": {}, "models": {}, "git": {}}}
+    lines = config_diff_lines(fp(""), fp("/tmp/cache"))
+    assert any("ℹ️ flag rag_embedding_cache_dir" in line for line in lines)
+    assert not any("⚠️" in line for line in lines)

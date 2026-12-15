@@ -96,6 +96,11 @@ def _show(value: object) -> str:
     return '""' if value == "" else str(value)
 
 
+# Flags that cannot change what the Planner answers (cache location, observability, alert sink): a diff is ℹ️, not ⚠️.
+NON_BEHAVIOUR_FLAGS = frozenset({"rag_embedding_cache_dir", "alert_discord_webhook",
+                                 "tracing", "tracing_endpoint", "tracing_project"})
+
+
 def config_diff_lines(baseline: dict, new: dict) -> list[str]:
     """Human lines describing how ``new``'s config differs from ``baseline``'s (two act_eval reports)."""
     fb, fn = baseline.get("fingerprint"), new.get("fingerprint")
@@ -110,7 +115,8 @@ def config_diff_lines(baseline: dict, new: dict) -> list[str]:
     lines = []
     for name, a, b in _diff(fb.get("flags", {}), fn.get("flags", {})):
         a, b = a or {}, b or {}
-        mark = "ℹ️" if a.get("value") == b.get("value") else "⚠️"  # same value, only the source moved
+        # same value (only the source moved) or a non-behaviour flag → info only
+        mark = "ℹ️" if a.get("value") == b.get("value") or name in NON_BEHAVIOUR_FLAGS else "⚠️"
         lines.append(f"  {mark} flag {name}: {_show(a.get('value'))} ({a.get('source')})"
                      f" → {_show(b.get('value'))} ({b.get('source')})")
     lines += [f"  ⚠️ hash {k}: {a} → {b}" for k, a, b in _diff(fb.get("hashes", {}), fn.get("hashes", {}))]
