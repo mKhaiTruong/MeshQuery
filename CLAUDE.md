@@ -23,6 +23,7 @@
 @.claude/memory/meshquery-solo-continuation.md
 @.claude/memory/p168-eval-act-as-expected.md
 @.claude/memory/visual-design-taste.md
+@.claude/memory/low-risk-first-cheap-smoke.md
 
 ---
 

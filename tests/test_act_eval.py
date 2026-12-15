@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -77,3 +78,38 @@ def test_run_records_latency_and_echo_ignores_cap(monkeypatch, tmp_path):
     lat = report["summary"]["latency_s"]
     assert lat["n"] == 10 and 0 <= lat["p50"] <= lat["p95"] <= lat["max"]
     assert all("latency_s" in r for c in report["cases"] for r in c["repeats"])
+
+
+def test_run_sharded_merges_in_dataset_order_and_sums_cost(monkeypatch, tmp_path):
+    """--workers N: child processes get disjoint round-robin shards with max_usd / N; merge keeps dataset order."""
+    cases = [_case(i) for i in range(1, 6)]
+    monkeypatch.setattr(act_eval, "load_cases", lambda _path: cases)
+    launched = []
+
+    class FakeProc:
+        def __init__(self, cmd):
+            arg = {
+                cmd[i]: cmd[i + 1] for i in range(len(cmd) - 1) if cmd[i].startswith("--")}
+            ids = arg["--only"].split(",")
+            launched.append((ids, float(arg["--max-usd"])))
+            row = {"in": 10, "cached_in": 0, "out": 1, "usd": 0.01 * len(ids)}
+            report = {"cases": [{"id": i, "source_id": i, "group": "g", "verdict": "PASS",
+                                 "repeats": [{"latency_s": 1.0, "kind": "ready"}]} for i in ids],
+                      "summary": {"cost": {"by_model": {"m": dict(row), "total": dict(row)}}, "stopped_early": None}}
+            Path(arg["--output"]).write_text(json.dumps(report), encoding="utf-8")
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(act_eval, "_spawn", FakeProc)
+    out = tmp_path / "r.json"
+    args = SimpleNamespace(dataset="x.yaml", only=None, mode="live", repeats=1, quiet=True, output=str(out),
+                           max_usd=1.0, workers=2)
+    asyncio.run(act_eval.run(args))
+    report = json.loads(out.read_text(encoding="utf-8"))
+
+    assert launched == [(["AR12_01", "AR12_03", "AR12_05"], 0.5), (["AR12_02", "AR12_04"], 0.5)]
+    assert [c["id"] for c in report["cases"]] == [f"AR12_0{i}" for i in range(1, 6)]
+    assert report["summary"]["cost"]["usd_total"] == pytest.approx(0.05)
+    assert report["summary"]["latency_s"]["n"] == 5 and report["summary"]["workers"] == 2
+    assert not (tmp_path / "r.shards").exists()

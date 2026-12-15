@@ -2,7 +2,8 @@
 
 Run from the repo root (PYTHONIOENCODING=utf-8 on Windows); see eval/ar12/README.md:
 
-  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0] --output <json>
+  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0]
+                                [--workers 4] --output <json>
   compare  python act_eval.py compare --baseline <json> --colors <colors.yaml> --new <json>
 
 PASS ("act as expected", judged on the API response the UI renders):
@@ -23,6 +24,11 @@ tokens in / cached in / out per model and $ from PRICES. Embeddings (RAG questio
 Budget cap (--max-usd, live only, default $1, 0 = off): checked before each case; once the run total reaches the cap
 (or a model has no price, so the cost is unknown) the run stops, the cases done so far are saved and
 summary.stopped_early says why. Overshoot is at most one case.
+
+Workers (--workers N): the cases are split round-robin over N child processes (each runs this script serially on
+its share, with --max-usd / N), then merged in dataset order. Processes, not asyncio tasks: run_runtime_case swaps
+module-level hooks per case, so cases must not share one process concurrently. Latency under N > 1 includes
+contention; use --workers 1 for latency numbers.
 
 Latency: wall time of each repeat (whole API path: guards, Planner, cascade, verifier); summary.latency_s has
 p50 / p95 / max over all repeats (nearest rank).
@@ -179,11 +185,24 @@ def outcome(case, trace):
     }
 
 
-async def run(args):
+def select_cases(args):
     cases = load_cases(Path(args.dataset))
     if args.only:
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["source_id"] in keep or c["id"] in keep]
+    return cases
+
+
+async def run(args):
+    cases = select_cases(args)
+    if getattr(args, "workers", 1) > 1 and len(cases) > 1:
+        return run_sharded(args, cases)
+    rows, run_cost, latencies, stopped = await run_cases(args, cases)
+    write_report(args, rows, run_cost, latencies, stopped, len(cases))
+
+
+async def run_cases(args, cases):
+    """Run ``cases`` serially in this process -> (rows, run_cost, latencies, stop_reason)."""
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
     rows, run_cost, latencies, stopped = [], {}, [], None
     max_usd = args.max_usd if args.mode == "live" else 0
@@ -216,6 +235,48 @@ async def run(args):
         if not args.quiet or verdict != "PASS":
             print(f"{case['source_id']:>5} {verdict:5} exp={case['expected_status']:<19} got={[r['kind'] for r in reps]}"
                   f" ${case_usd:.5f}", flush=True)
+    return rows, run_cost, latencies, stopped
+
+
+def _spawn(cmd):
+    return subprocess.Popen(cmd)
+
+
+def run_sharded(args, cases):
+    """Split ``cases`` over child processes (see module docstring), merge their reports in dataset order."""
+    workers = min(args.workers, len(cases))
+    shards = [cases[i::workers] for i in range(workers)]
+    out_dir = Path(args.output).parent / (Path(args.output).stem + ".shards")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    procs = []
+    for i, shard in enumerate(shards):
+        cmd = [sys.executable, str(Path(__file__).resolve()), "run", "--dataset", args.dataset, "--mode", args.mode,
+               "--repeats", str(args.repeats), "--only", ",".join(c["id"] for c in shard), "--workers", "1",
+               "--max-usd", str(args.max_usd / workers), "--output", str(out_dir / f"shard{i}.json"), "--quiet"]
+        procs.append(_spawn(cmd))
+    codes = [proc.wait() for proc in procs]
+    if any(codes):
+        sys.exit(f"worker exit codes {codes}; shard reports in {out_dir}")
+    by_id, run_cost, stops = {}, {}, []
+    for i in range(workers):
+        report = json.loads((out_dir / f"shard{i}.json").read_text(encoding="utf-8"))
+        by_id.update({row["id"]: row for row in report["cases"]})
+        for model, row in report["summary"]["cost"]["by_model"].items():
+            if model != "total":
+                add_cost(run_cost, {model: row})
+        add_cost(run_cost, {"total": report["summary"]["cost"]["by_model"].get("total", {
+            "in": 0, "cached_in": 0, "out": 0, "usd": 0.0})})
+        if report["summary"].get("stopped_early"):
+            stops.append(f"shard{i}: {report['summary']['stopped_early']['reason']}")
+    rows = [by_id[c["id"]] for c in cases if c["id"] in by_id]
+    latencies = [rep["latency_s"] for row in rows for rep in row["repeats"]]
+    for f in out_dir.glob("shard*.json"):
+        f.unlink()
+    out_dir.rmdir()
+    write_report(args, rows, run_cost, latencies, "; ".join(stops) or None, len(cases))
+
+
+def write_report(args, rows, run_cost, latencies, stopped, total_cases):
     rev = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
     calls = len(rows) * args.repeats
     total_usd = run_cost.get("total", {}).get("usd")
@@ -226,11 +287,13 @@ async def run(args):
         "by_group": {g: dict(Counter(r["verdict"] for r in rows if r["group"] == g))
                      for g in sorted({r["group"] for r in rows})},
         "latency_s": latency_summary(latencies),
-        "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": len(cases)} if stopped else None,
+        "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": total_cases} if stopped else None,
+        "workers": getattr(args, "workers", 1),
     }
     report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
-              "rag": {f: os.getenv(f, "0") for f in ("PLANNER_RAG_ENABLED", "PLANNER_RAG_EXAMPLES")},
+              "rag": {"PLANNER_RAG_ENABLED": "1" if flag("rag_enabled") else "0",
+                      "PLANNER_RAG_EXAMPLES": "1" if flag("rag_examples") else "0"},
               "cascade_model": (flag("cascade_model") or None)
               if args.mode == "live" else None,
               "summary": summary, "cases": rows}
@@ -286,6 +349,8 @@ def main():
     r.add_argument("--repeats", type=int, default=2)
     r.add_argument("--only")
     r.add_argument("--output", required=True)
+    r.add_argument("--workers", type=int, default=1,
+                   help="split cases over N child processes (faster; latency numbers include contention)")
     r.add_argument("--max-usd", type=float, default=1.0,
                    help="live only: stop before the next case once the run has spent this much (0 = no cap)")
     r.add_argument("--quiet", action="store_true",
