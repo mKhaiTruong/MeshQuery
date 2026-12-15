@@ -16,7 +16,7 @@ from src.agents.query_registry import DOMAIN_REGISTRY, METRIC_REGISTRY
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import DEV_MAX_ROWS_SCANNED, DevQueryValidator
 from src.services.llm import stub_planner_llm
-from tests.test_api.test_ticket_gates import ANALYST, MANAGER, QUESTION, _approve_gate1, _create, _url
+from tests.test_api.http_support import ANALYST, MANAGER, QUESTION, _approve_gate1, _create, _url
 
 
 class ScriptedLLM:

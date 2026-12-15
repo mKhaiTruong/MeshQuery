@@ -27,7 +27,7 @@ from src.services.ticket_service import (
     TicketService,
 )
 from tests.test_services.test_analytical_facts import _plan, _query_result
-from tests.test_services.test_ticket_service import ANA, APPROVE, MGR, QUESTION, FakePlanner
+from tests.test_services.ticket_support import ANA, APPROVE, MGR, QUESTION, FakePlanner
 
 INTENTS = ["query_metric", "compare_period", "compare_period_two_domains",
            "rank_metric", "filter_metric", "trend_analysis", "UC03"]

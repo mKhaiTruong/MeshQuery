@@ -15,9 +15,9 @@ from src.main import LOG_FORMAT
 from src.models.schemas import PlanDecision, ReportDecision, TicketCreate
 from src.services.ticket_repository import record_to_json
 from src.services.ticket_service import PlanRevisionError, TicketConflictError
+from tests.test_api.http_support import ANALYST, ANALYST_MKT, MANAGER, QUESTION
 from tests.test_api.test_llm_rate_limit import _seed_proposal_ticket
-from tests.test_api.test_ticket_gates import ANALYST, ANALYST_MKT, MANAGER, QUESTION
-from tests.test_services.test_ticket_service import (
+from tests.test_services.ticket_support import (
     ANA,
     APPROVE,
     MGR,

@@ -14,7 +14,7 @@ from src.api import routes
 from src.config import Settings, get_settings
 from src.main import app
 from src.services.llm import LLMDailyBudget, stub_planner_llm
-from tests.test_api.test_ticket_gates import FakeConnector
+from tests.test_api.http_support import FakeConnector
 
 
 class FakeLLM:

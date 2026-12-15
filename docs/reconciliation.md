@@ -52,7 +52,7 @@ thực hiện bởi C. Ranh giới và schema của A/B được giữ nguyên.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pytest tests/test_services/test_reconciliation.py tests/test_api/test_ticket_gates.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_services/test_reconciliation.py tests/test_api/gates/ -q
 .\.venv\Scripts\python.exe -m pytest tests/test_b04_evaluation.py -q
 .\.venv\Scripts\python.exe scripts/run_golden_sql.py
 ```

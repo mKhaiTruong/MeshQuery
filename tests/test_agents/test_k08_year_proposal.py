@@ -11,7 +11,7 @@ from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus, TicketCreate
 from src.services.ticket_records import InMemoryTicketRepository
 from src.services.ticket_service import LlmPlanner, TicketService
-from tests.test_services.test_ticket_service import MGR
+from tests.test_services.ticket_support import MGR
 
 K08 = "so raos bc và roas ds t11 của các kênh, trừ tiktok."
 # LLM đọc đủ slot nhưng hỏi lại vì thiếu năm (như live @0bd88a1 lượt 2).

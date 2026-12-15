@@ -8,7 +8,7 @@ from src.config import Settings, get_settings
 from src.main import app
 from src.services import chart_selection
 from src.services.llm import LLMDailyBudget, stub_planner_llm
-from tests.test_api.test_ticket_gates import ANALYST, ANALYST_MKT, APPROVE, MANAGER, QUESTION, FakeConnector
+from tests.test_api.http_support import ANALYST, ANALYST_MKT, APPROVE, MANAGER, QUESTION, FakeConnector
 from tests.test_services.test_chart_selection import FakeChartLLM
 
 

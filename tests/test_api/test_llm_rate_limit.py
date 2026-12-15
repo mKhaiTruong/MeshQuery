@@ -10,7 +10,7 @@ import pytest
 from src.api import routes
 from src.models.schemas import ReportDecision
 from src.services.llm import RATE_LIMITED_MESSAGE
-from tests.test_api.test_ticket_gates import ANALYST, APPROVE, MANAGER, QUESTION
+from tests.test_api.http_support import ANALYST, APPROVE, MANAGER, QUESTION
 
 # Fixture `api`, `llm`, `set_cap`, `real_llm_env` ở tests/test_api/conftest.py.
 pytestmark = pytest.mark.usefixtures("real_llm_env")

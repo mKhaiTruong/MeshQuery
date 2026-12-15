@@ -17,7 +17,7 @@ from src.api.routes import _rag_sql_drafter
 from src.main import app
 from src.services.executor import DevQueryValidator
 from src.services.pipeline_monitor import MONITOR, inspect_output
-from tests.test_api.test_ticket_gates import ANALYST, MANAGER
+from tests.test_api.http_support import ANALYST, MANAGER
 
 
 @pytest.fixture(autouse=True)

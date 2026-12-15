@@ -1,0 +1,256 @@
+"""Revise plan (Gate 1): đổi kênh / loại trừ kênh và các thay đổi cơ bản qua classifier."""
+
+import json
+from datetime import date
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.plan_builder import PlanBuildError, WriteNotAllowedError
+from src.agents.planner import (
+    PlannerError,
+)
+from src.agents.query_registry import Domain
+from src.models.schemas import PlannerStatus, QueryPlanStatus
+from tests.test_agents.plan_revision.support import TICKET, classifier, initial_plan, revise
+
+
+@pytest.mark.parametrize(
+    ("feedback", "change", "expected"),
+    [
+        ("Loại thêm Facebook", {"action": "add", "channels": ["Facebook"]}, ["google", "facebook"]),
+        ("Loại thêm TikTok", {"action": "add", "channels": ["TikTok"]}, ["google", "tiktok"]),
+        ("Không loại Google nữa", {"action": "remove", "channels": ["Google"]}, None),
+        ("Bỏ toàn bộ điều kiện loại trừ", {"action": "clear"}, None),
+        ("Chỉ loại Facebook và TikTok", {"action": "replace", "channels": ["Facebook", "TikTok"]}, ["facebook", "tiktok"]),
+    ],
+)
+async def test_revise_exclusion_with_existing_filter(guard, feedback, change, expected):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["google"]
+    built = await revise(guard, plan, feedback, classifier(exclude_channels=change))
+    assert built.plan.revision == 4
+    assert built.plan.status == "awaiting_approval"
+    assert built.plan.metrics == plan.metrics
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"exclude_channels": expected}
+    assert plan.params.exclude_channels == ["google"]
+    assert built.bindings["q_mkt_1"]["exclude_channels"] == expected
+    assert "exclude_channels" not in built.bindings["q_sales_1"]
+    assert guard.validate_sql.call_count == guard.estimate_rows.call_count == 2
+
+
+async def test_revise_unrelated_filter_keeps_exclusion(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(guard, plan, "Đổi ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
+    assert built.plan.params.exclude_channels == ["facebook"]
+    assert built.plan.params.low_ratio == 0.8
+
+
+@pytest.mark.parametrize(
+    ("feedback", "changes"),
+    [
+        ("Chỉ đổi ngưỡng 80%", {"low_ratio": "ngưỡng 80%", "exclude_channels": {"action": "clear"}}),
+        ("Giữ nguyên bộ lọc kênh Meta và Facebook, đổi ngưỡng 80%",
+         {"low_ratio": "ngưỡng 80%", "channels": ["Facebook"]}),
+        ("Không loại TikTok nữa", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Loại thêm TikTok và Google", {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}),
+        ("Giữ kỳ tháng 11/2026, đổi ngưỡng 80%", {"period": "tháng 11/2026", "low_ratio": "ngưỡng 80%"}),
+    ],
+)
+async def test_revise_rejects_ungrounded_filter_edit(guard, feedback, changes):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(guard, plan, feedback, classifier(**changes))
+    assert built.status == "needs_clarification"
+    assert built.plan is None
+    assert guard.mock_calls == []
+
+
+async def test_explicit_keep_scope_preserves_both_channel_lists(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook"]
+    built = await revise(
+        guard, plan, "Giữ nguyên bộ lọc kênh, chỉ đổi ngưỡng 80%", classifier(low_ratio="ngưỡng 80%")
+    )
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"low_ratio": 0.8}
+
+
+async def test_revise_remove_one_exclusion_keeps_other_channels(guard):
+    plan = initial_plan(guard)
+    plan.params.exclude_channels = ["facebook", "tiktok"]
+    built = await revise(
+        guard, plan, "Không loại Facebook nữa", classifier(exclude_channels={"action": "remove", "channels": ["Facebook"]})
+    )
+    assert built.plan.params.exclude_channels == ["tiktok"]
+
+
+async def test_revise_legacy_plan_without_exclusion_field(guard):
+    plan = initial_plan(guard)
+    saved = plan.model_dump(mode="json")
+    del saved["params"]["exclude_channels"]
+    legacy = type(plan).model_validate(saved)
+    built = await revise(
+        guard, legacy, "Loại thêm Facebook", classifier(exclude_channels={"action": "add", "channels": ["Facebook"]})
+    )
+    assert built.plan.params.channels == legacy.params.channels
+    assert built.plan.params.exclude_channels == ["facebook"]
+
+
+async def test_revise_conflicting_filters_refuses_before_validation(guard):
+    plan = initial_plan(guard)
+    plan.params.channels = ["facebook"]
+    built = await revise(
+        guard, plan, "Loại thêm Facebook", classifier(exclude_channels={"action": "add", "channels": ["Facebook"]})
+    )
+    assert built.status == "needs_clarification"
+    assert built.plan is None
+    assert guard.mock_calls == []
+async def test_channel_only_rebuilds_validated_plan_without_execution(guard):
+    plan = initial_plan(guard)
+    llm = classifier(channels=["Google Ads"])
+    built = await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
+
+    assert built.status == PlannerStatus.READY
+    assert built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.revision == 4
+    assert plan.revision == 3
+    assert plan.params.channels == ["Meta"]
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {"channels": ["google"]}
+    assert built.plan.metrics == plan.metrics
+    assert built.plan.domains == plan.domains
+    assert built.plan.operations == plan.operations
+    assert built.bindings["q_mkt_1"]["channels"] == ["google"]
+    assert all("Google Ads" not in query.sql for query in built.plan.queries)
+    assert [call[0] for call in guard.mock_calls] == ["validate_sql", "validate_sql", "estimate_rows", "estimate_rows"]
+    messages = llm.ainvoke.call_args.args[0]
+    context = json.loads(messages[1].content)
+    assert context["original_ticket"]["question"] == TICKET.question
+    assert context["current_analysis"]["filters"]["channels"] == ["Meta"]
+    assert context["analyst_feedback"] == "Đổi kênh sang Google Ads"
+
+
+@pytest.mark.parametrize(("feedback", "written", "expected"), [
+    ("Chỉ lấy gg", ["gg"], ["google"]),
+    ("Chỉ lấy fb và TikTok", ["fb", "TikTok"], ["facebook", "tiktok"]),
+    ("Chỉ lấy fb ads", ["fb ads"], ["facebook"]),
+    ("Chỉ lấy e-mail", ["e-mail"], ["email"]),
+])
+async def test_include_channel_alias_becomes_catalog_name(guard, feedback, written, expected):
+    # Was channels=["gg"]: SQL lọc chuỗi "gg" nên ra 0 dòng.
+    built = await revise(guard, initial_plan(guard), feedback, classifier(channels=written))
+    assert built.status == PlannerStatus.READY
+    assert built.plan.params.channels == expected
+    assert built.bindings["q_mkt_1"]["channels"] == expected
+
+
+async def test_period_replaces_old_ticket_hint_and_preserves_filters(guard):
+    plan = initial_plan(guard)
+    built = await revise(guard, plan, "Đổi kỳ sang tháng 11/2026", classifier(period="tháng 11/2026"))
+    assert built.plan.params.model_dump() == plan.params.model_dump() | {
+        "period_start": date(2026, 11, 1),
+        "period_end": date(2026, 12, 1),
+    }
+    assert {query.period for query in built.plan.queries} == {"2026-11"}
+    assert built.bindings["q_mkt_1"]["period_end"] == date(2026, 12, 1)
+
+
+@pytest.mark.parametrize(
+    ("feedback", "llm", "status"),
+    [
+        ("Đổi sang kỳ gần đây", classifier("needs_clarification"), PlannerStatus.NEEDS_CLARIFICATION),
+        ("Đổi sang tháng 11", classifier(period="tháng 11"), PlannerStatus.NEEDS_CLARIFICATION),
+        ("Chạy SQL ngay", classifier("unsupported"), PlannerStatus.UNSUPPORTED),
+        ("Chỉ dùng ad_spend", classifier(metric="ad_spend"), PlannerStatus.UNSUPPORTED),
+    ],
+)
+async def test_business_outcome_does_not_build_plan(guard, feedback, llm, status):
+    built = await revise(guard, initial_plan(guard), feedback, llm)
+    assert built.status == built.error.code == status
+    assert built.plan is None
+    assert not built.bindings
+    assert not guard.mock_calls
+    if status == PlannerStatus.NEEDS_CLARIFICATION:
+        assert built.error.suggestions
+
+
+async def test_revision_must_follow_current_revision(guard):
+    llm = classifier(channels=["Google Ads"])
+    with pytest.raises(PlanBuildError, match="invalid_revision"):
+        await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm, revision=5)
+    llm.ainvoke.assert_not_called()
+    assert not guard.mock_calls
+
+
+async def test_guard_rejection_stops_before_cost_estimation(guard):
+    plan = initial_plan(guard)
+    guard.validate_sql.side_effect = WriteNotAllowedError("write_not_allowed")
+    built = await revise(guard, plan, "Đổi kênh sang Google Ads", classifier(channels=["Google Ads"]))
+    assert built.status == PlannerStatus.UNSUPPORTED
+    assert built.error.code == "write_not_allowed"
+    assert built.plan is None
+    guard.estimate_rows.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "invalid JSON",
+        '{"status":"ready","changes":{"sql":"SELECT 1"}}',
+        '{"status":"ready","changes":{"channels":["TikTok"]}}',
+    ],
+)
+async def test_invalid_llm_output_is_retried_then_asks_back(guard, content, caplog):
+    plan = initial_plan(guard)
+    llm = Mock(ainvoke=AsyncMock(side_effect=[AIMessage(content=content), AIMessage(content=content)]))
+    with caplog.at_level("WARNING", logger="ai20k.plan_revision"):
+        built = await revise(guard, plan, "Đổi kênh sang Google Ads", llm)
+    assert llm.ainvoke.await_count == 2
+    assert built.status == built.error.code == PlannerStatus.NEEDS_CLARIFICATION
+    assert built.error.suggestions and built.plan is None
+    assert not guard.mock_calls
+    assert "plan_revision_invalid_output attempts=2 validation_errors=" in caplog.text
+
+
+async def test_ungrounded_llm_value_asks_back_with_validation_errors(guard, caplog):
+    # LLM luôn trả kênh không có trong góp ý → ungrounded_revision_value cả 2 lượt.
+    llm = classifier(channels=["TikTok"])
+    with caplog.at_level("WARNING", logger="ai20k.plan_revision"):
+        built = await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm)
+    assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
+    assert llm.ainvoke.await_count == 2
+    assert "validation_errors=ungrounded_revision_value,ungrounded_revision_value" in caplog.text
+
+
+async def test_provider_failure_still_raises(guard):
+    llm = Mock(ainvoke=AsyncMock(side_effect=RuntimeError("boom")))
+    with pytest.raises(PlannerError, match="provider_request_failed"):
+        await revise(guard, initial_plan(guard), "Đổi kênh sang Google Ads", llm)
+    assert llm.ainvoke.await_count == 1
+    assert not guard.mock_calls
+
+
+@pytest.mark.parametrize("compare_metric", ["reported_roas", "reconciled_roas"])
+async def test_compare_revision_preserves_single_domain_runtime(guard, compare_metric):
+    plan = initial_plan(guard, comparing=True, compare_metric=compare_metric)
+    plan = type(plan).model_validate_json(plan.model_dump_json())
+    built = await revise(
+        guard,
+        plan,
+        "Đổi metric sang ad_spend và kỳ đối chiếu sang 2026-08",
+        classifier(metric="ad_spend", compare_period="2026-08"),
+    )
+    assert built.status == PlannerStatus.READY and built.proposal is None
+    assert built.plan.revision == 4 and built.plan.status == QueryPlanStatus.AWAITING_APPROVAL
+    assert built.plan.metrics == ["ad_spend"] and built.plan.domains == [Domain.MARKETING]
+    assert built.plan.params.period_start == plan.params.period_start
+    assert built.plan.params.compare_start == date(2026, 8, 1)
+    assert built.plan.params.channels == ["Meta"]
+    assert built.bindings["q_mkt_2"]["period_start"] == date(2026, 8, 1)
+    assert guard.validate_sql.call_count == 1 and guard.estimate_rows.call_count == 2
+
+
+async def test_uc03_low_ratio_can_change(guard):
+    built = await revise(guard, initial_plan(guard), "Dùng ngưỡng 80%", classifier(low_ratio="ngưỡng 80%"))
+    assert built.plan.params.low_ratio == 0.8

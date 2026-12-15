@@ -26,7 +26,7 @@ from src.services.ticket_repository import (
     record_from_json,
     record_to_json,
 )
-from tests.test_services.test_ticket_service import (
+from tests.test_services.ticket_support import (
     ANA,
     APPROVE,
     MGR,

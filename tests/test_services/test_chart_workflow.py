@@ -15,7 +15,7 @@ from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.ticket_repository import record_from_json, record_to_json
 from src.services.ticket_service import InMemoryTicketRepository, TicketConflictError, TicketService
 from tests.test_services.test_chart_selection import FakeChartLLM
-from tests.test_services.test_ticket_service import (
+from tests.test_services.ticket_support import (
     ANA,
     ANA_MKT,
     APPROVE,

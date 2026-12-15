@@ -8,7 +8,7 @@ from src.main import app
 from src.services import alerts
 from src.services.alerts import Alert, AlertConfigError, AlertEngine, DiscordSender, load_rules, parse_rules
 from src.services.pipeline_monitor import MONITOR, PipelineMonitor
-from tests.test_api.test_ticket_gates import ANALYST
+from tests.test_api.http_support import ANALYST
 
 WEBHOOK = "https://discord.com/api/webhooks/1/test"
 

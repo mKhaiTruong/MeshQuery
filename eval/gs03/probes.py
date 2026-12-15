@@ -27,9 +27,9 @@ from src.services.report_grounding import validate_report_grounding
 from src.services.ticket_service import InMemoryTicketRepository, InvalidTicketRequestError, LlmReportReviser
 from tests.test_agents.test_agentic_rag import test_planner_context as rag_fixture
 from tests.test_api import conftest as api_fixture
-from tests.test_api import test_ticket_gates as gates
+from tests.test_api import http_support as gates
 from tests.test_services import test_report_grounding_generic as raw_fixture
-from tests.test_services import test_ticket_service as service_fixture
+from tests.test_services import ticket_support as service_fixture
 
 
 @contextmanager

@@ -5,7 +5,7 @@ import pytest
 from src.api import routes
 from src.flags import snapshot
 from src.services.llm import LLM_DISABLED_MESSAGE, LLMKillSwitchError, llm_budget
-from tests.test_api.test_ticket_gates import ANALYST, MANAGER, QUESTION
+from tests.test_api.http_support import ANALYST, MANAGER, QUESTION
 
 pytestmark = pytest.mark.usefixtures("real_llm_env")
 
