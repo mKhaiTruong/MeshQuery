@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import ValidationError
 
+from src.agents import planner_fewshot as fewshot
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
     CONTEXT_INSTRUCTIONS,
@@ -104,6 +105,9 @@ from src.agents.planner_code_decides import (
     repair_slots,
     without_slots,
 )
+from src.agents.planner_fewshot import FewShotSearch
+from src.agents.planner_fewshot import _background_searches as _background_searches  # re-export
+from src.agents.planner_fewshot import _finish_in_background as _finish_in_background
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
@@ -277,23 +281,6 @@ def _prompt() -> str:
 
 _RAG_EXAMPLES_K = 4
 _RAG_EXAMPLES_TIMEOUT_SECONDS = 1.5
-_background_searches: set[asyncio.Task] = set()
-
-
-def _finish_in_background(task: asyncio.Task) -> None:
-    """Keep a timed-out example search running so the bank embedding still gets cached.
-
-    The task is referenced until it ends (so it is not garbage-collected) and its
-    exception, if any, is consumed so asyncio does not warn about it.
-    """
-    _background_searches.add(task)
-
-    def done(finished: asyncio.Task) -> None:
-        _background_searches.discard(finished)
-        if not finished.cancelled() and finished.exception() is not None:
-            logger.warning("planner_rag_background_search_failed: %r", finished.exception())
-
-    task.add_done_callback(done)
 _RAG_HEADING = "Ví dụ gần nhất với Ticket này:"
 
 
@@ -340,7 +327,25 @@ async def warm_example_bank() -> None:
         logger.warning("planner_rag_warm_failed", exc_info=True)
 
 
-async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> str:
+def _start_example_search(question: str, retriever: ExampleRetriever | None) -> FewShotSearch | None:
+    """Start the few-shot search for ``question`` now; None when ``PLANNER_RAG_EXAMPLES`` is off.
+
+    Started by ``analyze_ticket`` right after normalization so it overlaps the guards / junk
+    gate / business context; ``_system_prompt`` then waits only for the rest of the budget.
+    """
+    if not _rag_enabled():
+        return None
+    try:
+        active = retriever or _default_retriever()
+    except Exception:  # noqa: BLE001 - e.g. no API key for the embedder: same fallback as a failed search
+        logger.warning("planner_rag_retriever_unavailable; using base prompt", exc_info=True)
+        return fewshot.start(None)
+    return fewshot.start(active.search(
+        question, k=_RAG_EXAMPLES_K, max_per_group=_rag_max_per_group(), non_ready_top_only=_rag_non_ready_top_only(),
+    ))
+
+
+async def _system_prompt(question: str, retriever: ExampleRetriever | None, search: FewShotSearch | None = None) -> str:
     """Build the Planner system prompt, optionally ending with retrieved few-shot examples.
 
     With ``PLANNER_RAG_EXAMPLES`` off this is exactly ``_prompt()``. With it on, the top
@@ -348,44 +353,25 @@ async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> s
     at most ``PLANNER_RAG_MAX_PER_GROUP`` (default 2) per ``(intent, status)``;
     a non-ready example is kept only when it ranks first, unless
     ``PLANNER_RAG_NON_READY_TOP1=0``.
-    Retrieval is best effort: an error, or a search slower than
-    ``_RAG_EXAMPLES_TIMEOUT_SECONDS``, is logged and the base prompt is used, so
+    Retrieval is best effort: an error, or a search not done within
+    ``_RAG_EXAMPLES_TIMEOUT_SECONDS`` of its start, is logged and the base prompt is used, so
     an embedding outage or a slow provider never turns into a 502. A timed-out
     search keeps running in the background, so the first (cold) bank embedding
     is still cached for the next ticket instead of being cancelled every time.
 
     Args:
-        question: Ticket question used as the retrieval query.
+        question: Ticket question used as the retrieval query (when ``search`` is None).
         retriever: Retriever to use; None falls back to the shared default one.
+        search: Search already started by ``_start_example_search``; None starts one here.
 
     Returns:
         The system prompt text.
     """
     base = _prompt()
-    if not _rag_enabled():
+    search = search or _start_example_search(question, retriever)
+    if search is None or search.task is None:
         return base
-    try:
-        active = retriever or _default_retriever()
-    except Exception:  # noqa: BLE001 - e.g. no API key for the embedder: same fallback as a failed search
-        logger.warning("planner_rag_retriever_unavailable; using base prompt", exc_info=True)
-        return base
-    search = asyncio.ensure_future(
-        active.search(
-            question,
-            k=_RAG_EXAMPLES_K,
-            max_per_group=_rag_max_per_group(),
-            non_ready_top_only=_rag_non_ready_top_only(),
-        )
-    )
-    try:
-        examples = await asyncio.wait_for(asyncio.shield(search), timeout=_RAG_EXAMPLES_TIMEOUT_SECONDS)
-    except TimeoutError:
-        _finish_in_background(search)
-        logger.warning("planner_rag_retrieval_timeout after %.1fs; using base prompt", _RAG_EXAMPLES_TIMEOUT_SECONDS)
-        return base
-    except Exception:  # noqa: BLE001 - retrieval must never fail the request
-        logger.warning("planner_rag_retrieval_failed; using base prompt", exc_info=True)
-        return base
+    examples = await fewshot.wait(search, _RAG_EXAMPLES_TIMEOUT_SECONDS)
     if not examples:
         return base
     return f"{base}\n\n{_RAG_HEADING}\n\n{format_examples(examples)}"
@@ -517,30 +503,35 @@ async def analyze_ticket(
         question = resolve_this_year(question, as_of_date().year)
         ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
         step.output(ticket.question)
-    # Luật deterministic trước LLM (registry: src/agents/planner_guards/__init__.py) → không tốn lượt LLM.
-    with node("planner.input_guards", kind=GUARDRAIL, input=ticket.question) as step:
-        issue = run_pre_llm_guards(ticket.question, knowledge_scope)
-        step.output(issue or "pass")
-    if issue:
-        return PlannerRun(issue, 0, ())
-    # Câu nhảm (không có yêu cầu dữ liệu) → unsupported chung; đo trên câu gốc như POC junk-input-filter.
-    if junk_filter_enabled():
-        with node("planner.junk_gate", kind=GUARDRAIL, input=raw_question) as step:
-            issue = await junk_input_issue(raw_question)
+    # Few-shot chạy song song với guard / junk gate / business context; _system_prompt chỉ chờ phần ngân sách còn lại.
+    few_shot = _start_example_search(ticket.question, retriever)
+    try:
+        # Luật deterministic trước LLM (registry: src/agents/planner_guards/__init__.py) → không tốn lượt LLM.
+        with node("planner.input_guards", kind=GUARDRAIL, input=ticket.question) as step:
+            issue = run_pre_llm_guards(ticket.question, knowledge_scope)
             step.output(issue or "pass")
         if issue:
             return PlannerRun(issue, 0, ())
-    # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
-    llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
-    context = None
-    trace = RetrievalTrace("disabled")
-    if flag("rag_enabled"):
-        context, trace = await retrieve_business_context(ticket.question, knowledge_scope, knowledge_retriever)
-        log_retrieval(trace)
-    if observe_retrieval is not None:
-        observe_retrieval(trace)
+        # Câu nhảm (không có yêu cầu dữ liệu) → unsupported chung; đo trên câu gốc như POC junk-input-filter.
+        if junk_filter_enabled():
+            with node("planner.junk_gate", kind=GUARDRAIL, input=raw_question) as step:
+                issue = await junk_input_issue(raw_question)
+                step.output(issue or "pass")
+            if issue:
+                return PlannerRun(issue, 0, ())
+        # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
+        llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
+        context = None
+        trace = RetrievalTrace("disabled")
+        if flag("rag_enabled"):
+            context, trace = await retrieve_business_context(ticket.question, knowledge_scope, knowledge_retriever)
+            log_retrieval(trace)
+        if observe_retrieval is not None:
+            observe_retrieval(trace)
 
-    system_prompt = await _system_prompt(ticket.question, retriever)
+        system_prompt = await _system_prompt(ticket.question, retriever, few_shot)
+    finally:
+        fewshot.release(few_shot)  # guard trả sớm / lỗi → để search chạy nền, không cảnh báo
     if code_decides := code_decides_enabled():
         system_prompt = f"{system_prompt}\n\n{SLOT_INSTRUCTION}"
     ticket_payload = llm_ticket.model_dump_json(exclude_none=True)
