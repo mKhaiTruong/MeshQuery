@@ -84,10 +84,10 @@ def parse_verdict(answer: object) -> str | None:
 
 
 def _agent_llm() -> Runnable | None:
-    from src.config import get_settings
+    from src.config import get_settings, llm_api_key
     from src.services.llm import get_llm
 
-    if not get_settings().openai_api_key:
+    if not llm_api_key(get_settings()):
         return None  # mock mode: không gọi API, chỉ lexicon
     model = getenv("PLANNER_JUNK_MODEL", DEFAULT_JUNK_MODEL).strip() or DEFAULT_JUNK_MODEL
     return get_llm("classify", max_retries=0, model=model).bind(max_tokens=4)

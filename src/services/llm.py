@@ -24,7 +24,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_openai import ChatOpenAI
 
-from src.config import get_settings
+from src.config import get_settings, llm_api_key
 
 TaskType = Literal["classify", "generate", "judge"]
 
@@ -77,7 +77,7 @@ def get_llm(
 
     return ChatOpenAI(
         model=model_name,
-        api_key=settings.openai_api_key,
+        api_key=llm_api_key(settings),
         base_url=settings.llm_base_url or None,
         temperature=temperature,
         max_retries=max_retries,

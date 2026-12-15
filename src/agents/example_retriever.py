@@ -17,7 +17,7 @@ from pathlib import Path
 import yaml
 from langchain_openai import OpenAIEmbeddings
 
-from src.config import get_settings
+from src.config import get_settings, llm_api_key
 
 EXAMPLES_PATH = Path(__file__).with_name("planner_examples.yaml")
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -245,7 +245,7 @@ def default_embedder() -> Embedder:
     model = os.getenv("EMBEDDING_MODEL", EMBEDDING_MODEL).strip() or EMBEDDING_MODEL
     embeddings = OpenAIEmbeddings(
         model=model,
-        api_key=settings.openai_api_key,
+        api_key=llm_api_key(settings),
         base_url=settings.llm_base_url or None,
         # Token-array input is OpenAI-only; other endpoints get plain strings.
         check_embedding_ctx_length=not settings.llm_base_url,

@@ -127,3 +127,16 @@ def test_act_eval_prices_openrouter_model_names():
 
     assert price_of("openai/gpt-4o-mini") == price_of("gpt-4o-mini-2024-07-18") == (0.15, 0.075, 0.60)
     assert price_of("openai/gpt-4.1-mini") == (0.40, 0.10, 1.60)
+
+
+@pytest.mark.parametrize(
+    ("base_url", "openrouter_key", "expected"),
+    [("https://openrouter.ai/api/v1", "sk-or-x", "sk-or-x"),   # OpenRouter → key riêng
+     ("https://openrouter.ai/api/v1", "", "sk-test"),           # chưa có key riêng → key chung
+     ("", "sk-or-x", "sk-test")],                               # gọi thẳng OpenAI → key OpenAI
+)
+def test_llm_api_key_picks_key_for_endpoint(monkeypatch, base_url, openrouter_key, expected):
+    monkeypatch.setenv("LLM_BASE_URL", base_url)
+    monkeypatch.setenv("OPENROUTER_API_KEY", openrouter_key)
+    get_settings.cache_clear()
+    assert get_llm("classify").openai_api_key.get_secret_value() == expected

@@ -245,8 +245,8 @@ def main():
     if args.cmd == "run":
         if args.quiet:
             logging.disable(logging.WARNING)
-        from src.config import get_settings
-        if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or get_settings().openai_api_key):
+        from src.config import get_settings, llm_api_key
+        if args.mode == "live" and not (os.getenv("OPENAI_API_KEY") or llm_api_key(get_settings())):
             sys.exit("live mode needs OPENAI_API_KEY")
         if args.mode == "echo":
             os.environ.pop("OPENAI_API_KEY", None)

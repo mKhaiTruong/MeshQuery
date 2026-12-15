@@ -25,8 +25,10 @@ class Settings(BaseSettings):
     # để tránh self-preference bias (bài học team 002 — eval judge riêng).
     openai_api_key: str = ""
     # Endpoint OpenAI-compatible cho chat model (Groq, Gemini, OpenRouter, Ollama...). Trống = api.openai.com.
-    # Chỉ áp cho get_llm(); embeddings (PLANNER_RAG_EXAMPLES) vẫn gọi OpenAI thật.
+    # Áp cho get_llm() và embeddings (PLANNER_RAG_EXAMPLES).
     llm_base_url: str | None = None
+    # Key riêng của OpenRouter: dùng thay openai_api_key khi llm_base_url trỏ tới openrouter.ai (xem llm_api_key()).
+    openrouter_api_key: str = ""
     model_name: str = "gpt-4o"  # legacy alias cho model_generate
     model_classify: str = "gpt-4o-mini"  # cheap: classify / route / quyết định tool
     model_generate: str = "gpt-4o"  # strong: sinh câu trả lời cuối
@@ -83,3 +85,10 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def llm_api_key(settings: "Settings") -> str:
+    """Key cho endpoint LLM đang dùng: OpenRouter → OPENROUTER_API_KEY (nếu có), còn lại → OPENAI_API_KEY."""
+    if settings.llm_base_url and "openrouter.ai" in settings.llm_base_url and settings.openrouter_api_key:
+        return settings.openrouter_api_key
+    return settings.openai_api_key

@@ -347,7 +347,7 @@ def test_default_embedder_follows_llm_base_url_and_model_env(monkeypatch):
         async def aembed_documents(self, texts):
             return [[0.0] for _ in texts]
 
-    settings = SimpleNamespace(openai_api_key="k", llm_base_url="https://openrouter.ai/api/v1")
+    settings = SimpleNamespace(openai_api_key="k", openrouter_api_key="or", llm_base_url="https://openrouter.ai/api/v1")
     monkeypatch.setattr(example_retriever, "get_settings", lambda: settings)
     monkeypatch.setattr(example_retriever, "OpenAIEmbeddings", FakeEmbeddings)
     monkeypatch.setenv("EMBEDDING_MODEL", "openai/text-embedding-3-small")
