@@ -3,7 +3,7 @@
 > Phần dưới mục này là CLAUDE.md gốc của template/khoá học P-168: vẫn đúng về kỹ thuật, nhưng các luật team (emp/root, reviewer, log nộp trường) **không còn áp dụng**.
 
 - **Bối cảnh**: P-168 (VinUni AI20K, DATA-08) đã demo xong, team giải tán. Khuê làm tiếp một mình: vừa làm sản phẩm thật, vừa làm portfolio AI Engineer (khoe được cả data, backend, devops).
-- **Remote**: `origin` = repo private `mKhaiTruong/MeshQuery` (push vào đây, nhánh chính `develop`) · `school` = repo trường, **không bao giờ push**.
+- **Remote**: `origin` = `mKhaiTruong/MeshQuery` (dự án **cá nhân**, không cần hỏi BTC / team) (push vào đây, nhánh chính `develop`) · `school` = repo trường, **không bao giờ push**.
 - **Ý tưởng**: `IDEAS.md` + skill `/ideas`. Đọc trước khi brainstorm; ý tưởng được giữ → ghi ngay; xong experiment → cập nhật ✅/❌ kèm số.
 - **POC**: skill `/poc` (thẻ POC + bảng đối chiếu + GO/NO-GO, lưu `poc/<ngày>-<slug>/`); bước 0 tự đánh giá có cần POC không.
 - **Experiment**: chốt baseline + metric trước khi code, báo bảng so sánh. Eval theo màu Green/Yellow/Red (memory bên dưới).

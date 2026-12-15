@@ -15,10 +15,10 @@
 | 5 | Hiệu năng | 🟢 | |
 | 6 | Chi phí | 🟢 | |
 | 7 | Vận hành | 🟡 | Đếm trần / $ trong RAM 1 process; chưa export metric |
-| 8 | Con người / pháp lý | 🔴 | Chưa hỏi BTC về IP, hook log của trường còn trong repo |
+| 8 | Con người / pháp lý | 🟡 | Hook log của trường còn trong repo; chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
-**Kết luận hiện tại: NO-GO** cho người dùng thật (2 🔴). Đủ cho demo / pilot có người hướng dẫn như v1.
+**Kết luận hiện tại: NO-GO** cho người dùng thật (🔴 auth). Đủ cho demo / pilot có người hướng dẫn như v1.
 
 ## 1. Chất lượng 🟡
 
@@ -106,16 +106,16 @@
 **Hở:** bộ đếm trần / $ / monitor nằm trong RAM 1 process (restart về 0, không scale ngang); chưa export metric (Prometheus / OTel); runbook chưa có lệnh Railway CLI.
 **Gate GO:** 1 instance + webhook Discord đã cấu hình là đủ cho pilot; scale ngang thì phải chuyển bộ đếm ra Postgres / Redis trước.
 
-## 8. Con người / pháp lý 🔴
+## 8. Con người / pháp lý 🟡
 
 | Hiện trạng | Ghi chú |
 |---|---|
-| Code đồng tác giả 4 người, template trường (MIT) | repo private |
+| Dự án cá nhân của Khuê, tách từ template khoá học (MIT) | không cần xin phép ai |
 | Hook log của trường (`.ai-log/`, `scripts/log_*.py`) còn trong repo | chỉ ghi local |
 | Pilot v1 với sinh viên, 5 người ([go_no_go.md](docs/pilot/go_no_go.md), [kết quả](eval/pilot/pilot_usage_summary.md)) | |
 
-**🔴 Chặn:** chưa hỏi BTC / mentor về IP, chưa báo team trước khi cho người ngoài dùng.
-**Gate GO:** hỏi BTC + báo team, gỡ hook log của trường, quét gitleaks lịch sử, kiểm `eval/pilot/pilot_tickets.csv` trước khi public; có trang điều khoản / dữ liệu nếu nhận dữ liệu thật.
+**Hở:** hook log của trường còn trong repo (chỉ ghi local).
+**Gate GO:** gỡ hook log của trường, quét gitleaks lịch sử, kiểm `eval/pilot/pilot_tickets.csv` trước khi public; có trang điều khoản / dữ liệu nếu nhận dữ liệu thật.
 
 ## 9. Gate 🟡
 
