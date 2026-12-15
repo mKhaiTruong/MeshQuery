@@ -42,7 +42,7 @@ def test_catalog_rules_load_and_cover_the_monitored_stages():
     rules = load_rules()
     assert {r.name for r in rules} >= {"output_leak", "planner_errors", "junk_gate_broken"}
     assert {r.stage for r in rules} <= {"output_guard", "api_error", "junk_gate", "report", "rag_sql", "guard",
-                                        "planner"}
+                                        "planner", "llm_budget"}
 
 
 @pytest.mark.parametrize("entry", [
@@ -164,3 +164,34 @@ def test_webhook_flag_is_secret_in_snapshot(monkeypatch):
     assert flags.snapshot()["alert_discord_webhook"] == "***"
     monkeypatch.setenv("ALERT_DISCORD_WEBHOOK", "")
     assert flags.snapshot()["alert_discord_webhook"] == ""
+
+
+def test_rate_rule_needs_min_events_and_share():
+    engine, fired, _ = _engine(stage="planner", outcome="unsupported", threshold=2, rate=0.5, min_events=4)
+    engine.observe("planner", "unsupported")
+    engine.observe("planner", "unsupported")
+    assert fired == []  # mới 2 sự kiện < min_events
+    for _ in range(4):
+        engine.observe("planner", "ready")
+    engine.observe("planner", "unsupported")
+    assert fired == []  # 3 / 7 < 50%
+    engine.observe("planner", "unsupported")
+    assert [(a.rule, a.count) for a in fired] == [("r", 4)]  # 4 / 8 = 50% ≥ rate
+
+
+def test_rate_rule_rejects_bad_config():
+    with pytest.raises(AlertConfigError):
+        parse_rules({"r": {"stage": "x", "outcome": "*", "threshold": 1, "window_s": 1, "cooldown_s": 0,
+                           "message": "m", "rate": 1.5, "min_events": 3}})
+
+
+def test_budget_milestones_recorded_once(monkeypatch):
+    from src.services import llm
+    from src.services.pipeline_monitor import MONITOR
+
+    monkeypatch.setattr(llm, "ensure_llm_allowed", lambda: None)
+    MONITOR.reset()
+    budget = llm.LLMDailyBudget(cap=5)
+    for _ in range(5):
+        budget.consume()
+    assert MONITOR.snapshot()["llm_budget"] == {"80pct": 1, "100pct": 1}

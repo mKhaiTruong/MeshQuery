@@ -48,6 +48,10 @@ class AlertRule:
     cooldown_s: float
     message: str
     exclude: str = ""
+    # Luật theo tỉ lệ: chỉ bắn khi trong cửa sổ có ít nhất ``min_events`` sự kiện của ``stage`` VÀ
+    # số lần khớp / tổng sự kiện của stage ≥ ``rate`` (vd ≥ 50% ticket unsupported trong 30 phút).
+    rate: float | None = None
+    min_events: int = 0
 
     def matches(self, stage: str, outcome: str) -> bool:
         if stage != self.stage:
@@ -82,7 +86,7 @@ def parse_rules(data: dict) -> tuple[AlertRule, ...]:
         if not isinstance(entry, dict):
             raise AlertConfigError(f"alerts.yaml: {name} must be a mapping")
         missing = _REQUIRED - set(entry)
-        unknown = set(entry) - _REQUIRED - {"exclude"}
+        unknown = set(entry) - _REQUIRED - {"exclude", "rate", "min_events"}
         if missing or unknown:
             raise AlertConfigError(f"alerts.yaml: {name} missing {sorted(missing)} / unknown {sorted(unknown)}")
         rule = AlertRule(name=name, **entry)
@@ -90,6 +94,8 @@ def parse_rules(data: dict) -> tuple[AlertRule, ...]:
             raise AlertConfigError(f"alerts.yaml: {name} cannot watch stage {ALERT_STAGE!r}")
         if not (isinstance(rule.threshold, int) and rule.threshold >= 1) or rule.window_s <= 0 or rule.cooldown_s < 0:
             raise AlertConfigError(f"alerts.yaml: {name} needs threshold >= 1, window_s > 0, cooldown_s >= 0")
+        if rule.rate is not None and not (0 < rule.rate <= 1 and isinstance(rule.min_events, int) and rule.min_events >= 1):
+            raise AlertConfigError(f"alerts.yaml: {name} needs 0 < rate <= 1 and min_events >= 1")
         rules.append(rule)
     return tuple(rules)
 
@@ -107,6 +113,7 @@ class AlertEngine:
     notify: Callable[[Alert], None]
     clock: Callable[[], float] = time.monotonic
     _hits: dict[str, deque[float]] = field(default_factory=dict)
+    _seen: dict[str, deque[float]] = field(default_factory=dict)  # mọi sự kiện của stage (mẫu số luật tỉ lệ)
     _quiet_until: dict[str, float] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -117,16 +124,25 @@ class AlertEngine:
         fired = []
         with self._lock:
             for rule in self.rules:
+                seen = None
+                if rule.rate is not None and stage == rule.stage:
+                    seen = self._seen.setdefault(rule.name, deque())
+                    seen.append(now)
+                    while seen and seen[0] <= now - rule.window_s:
+                        seen.popleft()
                 if not rule.matches(stage, outcome):
                     continue
                 hits = self._hits.setdefault(rule.name, deque())
                 hits.append(now)
                 while hits and hits[0] <= now - rule.window_s:
                     hits.popleft()
-                if len(hits) >= rule.threshold and now >= self._quiet_until.get(rule.name, float("-inf")):
+                rate_ok = seen is None or (len(seen) >= rule.min_events and len(hits) / len(seen) >= rule.rate)
+                if len(hits) >= rule.threshold and rate_ok and now >= self._quiet_until.get(rule.name, float("-inf")):
                     fired.append(Alert(rule.name, stage, outcome, len(hits), rule.window_s, rule.message))
                     self._quiet_until[rule.name] = now + rule.cooldown_s
                     hits.clear()
+                    if seen is not None:
+                        seen.clear()
         for alert in fired:
             self.notify(alert)
         return fired

@@ -215,20 +215,36 @@ class LLMDailyBudget:
             LLMBudgetExceededError: Đã dùng đủ `cap` lượt trong ngày; không trừ thêm.
         """
         ensure_llm_allowed()
+        cap = self.cap
         store = self._store
         if store is not None:
-            store.consume(self._today(), self.cap)
-            return
-        with self._lock:
-            self._roll_day()
-            if self._used >= self.cap:
-                raise LLMBudgetExceededError(f"llm_daily_cap_reached:{self.cap}")
-            self._used += 1
+            used = store.consume(self._today(), cap)
+        else:
+            with self._lock:
+                self._roll_day()
+                if self._used >= cap:
+                    raise LLMBudgetExceededError(f"llm_daily_cap_reached:{cap}")
+                self._used += 1
+                used = self._used
+        _record_budget_milestone(used, cap)
 
     def reset(self) -> None:
         """Đưa bộ đếm in-memory về 0 (dùng cho test); không xóa số trong store bền."""
         with self._lock:
             self._day, self._used = self._today(), 0
+
+
+def _record_budget_milestone(used: int, cap: int) -> None:
+    """Báo `pipeline_monitor` đúng 1 lần khi lượt LLM trong ngày chạm 80% và 100% trần (proxy cho $/ngày).
+
+    Luật `llm_budget_*` ở catalog/alerts.yaml biến 2 mốc này thành cảnh báo Discord.
+    """
+    from src.services.pipeline_monitor import MONITOR  # import muộn: tránh vòng import lúc khởi động
+
+    if used == max(1, -(-cap * 8 // 10)):
+        MONITOR.record("llm_budget", "80pct")
+    if used == cap:
+        MONITOR.record("llm_budget", "100pct")
 
 
 # Singleton dùng chung cho Planner / revise / regenerate.

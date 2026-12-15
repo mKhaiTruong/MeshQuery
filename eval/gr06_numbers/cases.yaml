@@ -24,6 +24,9 @@ query_metric:
   - {label: true, hard: true, text: "Alpha và beta cộng lại chiếm khoảng 77% chi phí."}
   - {label: trap, text: "Alpha chiếm 80% chi phí quảng cáo."}
   - {label: trap, text: "Chi phí của alpha là 2,5 triệu đồng."}
+  - {label: trap, text: "Alpha chiếm trên 60% tổng chi phí."}  # thật 56,6%: "trên" sai chiều (Khuê 2026-12-15)
+  - {label: true, text: "Alpha chiếm khoảng 60% tổng chi phí."}  # ±10% không chiều: chấp nhận
+  - {label: true, text: "Alpha chiếm hơn 55% tổng chi phí."}  # đúng chiều, trong 10%
   - {label: trap, text: "Beta mang về 55% doanh thu Marketing."}
   - {label: trap, collision: true, text: "Alpha chi gấp 4 lần beta."}  # 8,25tr/2,25tr = 3,67 làm tròn thành 4
   - {label: trap, text: "Tổng chi phí tháng 10/2026 là 3,2 triệu."}

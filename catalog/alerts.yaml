@@ -59,3 +59,31 @@ rag_sql_rejected:
   window_s: 60
   cooldown_s: 600
   message: "LLM viết SQL bị bộ kiểm chặn. Xem log; nếu SQL lạ → PLANNER_RAG_SQL=0 ngay."
+
+# ── Luật theo tỉ lệ + ngân sách ngày (2026-12-15) ──
+# rate / min_events: chỉ bắn khi có ≥ min_events sự kiện của stage trong window_s VÀ tỉ lệ khớp ≥ rate.
+unsupported_spike:
+  stage: planner
+  outcome: "unsupported"
+  threshold: 5
+  rate: 0.5
+  min_events: 10
+  window_s: 1800
+  cooldown_s: 3600
+  message: "≥ 50% câu hỏi 30 phút qua bị unsupported. Có thể guard mới chặn nhầm hoặc người dùng hỏi ngoài phạm vi: xem log planner, cân nhắc tắt cờ guard mới nhất."
+
+llm_budget_80:
+  stage: llm_budget
+  outcome: "80pct"
+  threshold: 1
+  window_s: 86400
+  cooldown_s: 3600
+  message: "Đã dùng 80% lượt LLM trong ngày (LLM_DAILY_CAP, ~$0.001/lượt). Kiểm tra có ai spam không; hết trần thì app ngưng gọi LLM tới 0h."
+
+llm_budget_cap:
+  stage: llm_budget
+  outcome: "100pct"
+  threshold: 1
+  window_s: 86400
+  cooldown_s: 3600
+  message: "Hết lượt LLM trong ngày: Planner / Insights tạm ngưng tới 0h (giờ VN). Nâng LLM_DAILY_CAP nếu cần và còn credit OpenRouter."

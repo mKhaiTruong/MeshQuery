@@ -7,8 +7,15 @@ plus, inside one claim, the ratio / difference / relative change between its ope
 "gấp 2,7 lần" can be checked). Tokens that are not metrics are dropped first: periods (``10/2026``,
 ``tháng 9``, ``Q4``), years, ranks (``top 3``, ``thứ 2``), counts (``3 chiến dịch``), digits inside identifiers.
 
-Tolerance follows what was displayed: ``62%`` covers [61.5, 62.5); approximate words (``khoảng``, ``gần``,
-``hơn``...) right before the number widen it to 10% relative. Decimal separators are ambiguous in Vietnamese
+Tolerance follows what was displayed: ``62%`` covers [61.5, 62.5); approximate words right before the number
+widen it to 10% relative. Neutral words (``khoảng``, ``gần``, ``tầm``...) go both ways; directional words must
+also point the right way: ``trên`` / ``hơn`` X needs the true value in [X, X + 10%], ``dưới`` / ``chưa tới`` X
+needs it in [X − 10%, X] ("trên 60%" when the truth is 56,6% is a made-up claim, Khuê 2026-12-15).
+
+Numbers are bound to campaigns, sentence by sentence: a value derived from campaign facts only counts when every
+campaign it is about is named in the same sentence (or the sentence names none and no aggregate word such as
+``toàn bộ`` / ``tổng``). So a fake number that happens to equal another campaign's value, or a ratio between
+unrelated facts, is still caught ("ROAS Sales của alpha chỉ 0,4" when 0,39 is beta's ratio). Decimal separators are ambiguous in Vietnamese
 (``1.500`` = 1500, ``1.5`` = 1.5), so both readings are tried.
 """
 
@@ -29,6 +36,11 @@ _NUMBER = re.compile(
     re.IGNORECASE,
 )
 _APPROX = re.compile(r"(khoảng|gần|xấp xỉ|hơn|trên|dưới|chưa tới|chưa đến|tầm|cỡ|~)\s*$", re.IGNORECASE)
+_UP_WORDS = {"hơn", "trên"}
+_DOWN_WORDS = {"dưới", "chưa tới", "chưa đến"}
+# Sentence talks about the whole population → only population values (not one campaign's) may back its numbers.
+_AGGREGATE = re.compile(r"toàn bộ|\btổng\b|tất cả|trung vị", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"[.!?;](?=\s|$)|\n")
 # Non-metric numbers, removed before extraction (replaced by spaces so offsets of the rest are unchanged).
 _NOT_METRIC = re.compile(
     r"\b\d{1,2}/\d{4}\b|\b\d{4}-\d{2}(?:-\d{2})?\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
@@ -87,13 +99,64 @@ def allowed_values(catalog: VerifiedClaimCatalog) -> set[Decimal]:
     return values
 
 
-def _supported(candidates: list[tuple[Decimal, Decimal]], approx: bool, allowed: set[Decimal]) -> bool:
+def _bound_values(catalog: VerifiedClaimCatalog) -> list[tuple[Decimal, frozenset[str]]]:
+    """Like ``allowed_values`` but each value carries the campaigns it is about (population subjects carry none)."""
+    facts = {fact.fact_id: fact for fact in catalog.facts}
+
+    def names(*fs) -> frozenset[str]:
+        return frozenset(f.subject for f in fs if f.subject_kind == "campaign")
+
+    out: list[tuple[Decimal, frozenset[str]]] = []
+    for fact in catalog.facts:
+        for part in (fact.measure, fact.numerator, fact.denominator):
+            if part is not None and part.value is not None:
+                out.append((abs(part.value), names(fact)))
+    for claim in catalog.claims:
+        members = [facts[ref] for ref in claim.fact_ids if ref in facts]
+        if claim.expected is not None and claim.expected.value is not None:
+            out.append((abs(claim.expected.value), names(*members)))
+        operands = [f for f in members if f.measure is not None and f.measure.value is not None]
+        for fa, fb in permutations(operands, 2):
+            a, b = fa.measure.value, fb.measure.value
+            pair = names(fa, fb)
+            out.append((abs(a - b), pair))
+            if b:
+                out.append((abs(a / b), pair))
+                out.append((abs((a - b) / b), pair))
+    return out
+
+
+def _sentence_at(text: str, pos: int) -> str:
+    start = 0
+    for end in _SENTENCE_END.finditer(text):
+        if end.start() >= pos:
+            return text[start:end.start()]
+        start = end.end()
+    return text[start:]
+
+
+def _allowed_for(sentence: str, bound: list[tuple[Decimal, frozenset[str]]], campaigns: set[str]) -> set[Decimal]:
+    mentioned = {n for n in campaigns if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", sentence, re.IGNORECASE)}
+    if not mentioned and not _AGGREGATE.search(sentence):
+        return {value for value, _ in bound}  # câu không nêu chiến dịch nào (vd "Nó tăng 600 nghìn"): không ràng buộc
+    return {value for value, who in bound if who <= mentioned}
+
+
+def _supported(candidates: list[tuple[Decimal, Decimal]], approx: str | None, allowed: set[Decimal]) -> bool:
+    """``approx`` = the approximate word before the number (lower-case) or None."""
     for shown, tolerance in candidates:
         shown = abs(shown)
         for value in allowed:
-            limit = max(tolerance, value * _APPROX_TOLERANCE) if approx else tolerance
-            # +1e-6 relative: catalog ratios are rounded to six places.
-            if abs(value - shown) <= limit + value * Decimal("0.000001"):
+            slack = tolerance + value * Decimal("0.000001")  # +1e-6 relative: catalog ratios are rounded to six places.
+            if approx in _UP_WORDS:
+                ok = shown - slack <= value <= shown * (1 + _APPROX_TOLERANCE) + slack
+            elif approx in _DOWN_WORDS:
+                ok = shown * (1 - _APPROX_TOLERANCE) - slack <= value <= shown + slack
+            elif approx:
+                ok = abs(value - shown) <= max(tolerance, value * _APPROX_TOLERANCE) + value * Decimal("0.000001")
+            else:
+                ok = abs(value - shown) <= slack
+            if ok:
                 return True
     return False
 
@@ -103,14 +166,17 @@ def unverified_numbers(text: str | None, catalog: VerifiedClaimCatalog) -> list[
     if not text:
         return []
     clean = text
-    allowed = allowed_values(catalog)
+    bound = _bound_values(catalog)
+    campaigns = {f.subject for f in catalog.facts if f.subject_kind == "campaign"}
     for name in {operand.subject for claim in catalog.claims for operand in claim.operands}:
         clean = re.sub(re.escape(name), lambda m: " " * len(m.group()), clean, flags=re.IGNORECASE)
     clean = _NOT_METRIC.sub(lambda m: " " * len(m.group()), clean)
     bad = []
     for match in _NUMBER.finditer(clean):
         raw, unit = match.group(1), (match.group(2) or "").lower()
-        approx = bool(_APPROX.search(clean[: match.start()]))
+        word = _APPROX.search(clean[: match.start()])
+        approx = word.group(1).lower() if word else None
+        allowed = _allowed_for(_sentence_at(text, match.start()), bound, campaigns)
         scale = Decimal("0.01") if unit == "%" else _SCALE.get(unit, Decimal(1))
         candidates = [(value * scale, _half_unit(value) * scale) for value in _readings(raw)]
         if candidates and not _supported(candidates, approx, allowed):
