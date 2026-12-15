@@ -68,6 +68,7 @@ from langchain_core.callbacks import get_usage_metadata_callback  # noqa: E402
 from langchain_core.messages import AIMessage  # noqa: E402
 from langchain_core.runnables import RunnableLambda  # noqa: E402
 
+from eval.fingerprint import config_diff_lines, fingerprint  # noqa: E402
 from eval.planner_runtime import run_runtime_case  # noqa: E402
 from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
@@ -341,6 +342,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
                       "PLANNER_RAG_EXAMPLES": "1" if flag("rag_examples") else "0"},
               "cascade_model": (flag("cascade_model") or None)
               if args.mode == "live" else None,
+              "fingerprint": fingerprint(args.dataset),
               "summary": summary, "cases": rows}
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     if args.quiet:
@@ -383,6 +385,9 @@ def compare(args):
     print("transitions:", {f"{a}->{b}": n for (a, b), n in sorted(moves.items())})
     print("❌ GREEN REGRESSIONS:", regress or "none")
     print("✅ newly green:", gained or "none")
+    if args.baseline:  # config diff right above the VERDICT: a drifted run must be impossible to miss
+        base_report = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        print("\n".join(config_diff_lines(base_report, new_report)))
     print("VERDICT:", "FAIL (green regressed)" if regress else ("SUCCESS" if gained else "NO GAIN"))
     for label, path in (("baseline", args.baseline), ("new", args.new)):
         summary = json.loads(Path(path).read_text(encoding="utf-8"))["summary"] if path else {}

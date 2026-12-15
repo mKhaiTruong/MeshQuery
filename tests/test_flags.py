@@ -85,3 +85,22 @@ def test_env_file_is_read_and_process_env_wins(monkeypatch, tmp_path):
     assert flag("junk_filter") is False
     monkeypatch.setenv("PLANNER_JUNK_FILTER", "1")
     assert flag("junk_filter") is True
+
+
+def test_flag_source_env_dotenv_default(monkeypatch, tmp_path):
+    """flag_source() nói giá trị lấy từ đâu (fingerprint của eval cần): env thật > .env > mặc định."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("PLANNER_JUNK_FILTER=0\n", encoding="utf-8")
+    monkeypatch.setattr(flags, "ENV_FILE", env_file)
+    monkeypatch.delenv("PLANNER_JUNK_FILTER", raising=False)
+    monkeypatch.delenv("PLANNER_NORMALIZE", raising=False)
+    assert flags.flag_source("junk_filter") == ".env"
+    assert flags.flag_source("normalize") == "default"
+    monkeypatch.setenv("PLANNER_JUNK_FILTER", "1")
+    assert flags.flag_source("junk_filter") == "env"
+    monkeypatch.setenv("PLANNER_NORMALIZE", "  ")  # rỗng = mặc định (giống flag())
+    assert flags.flag_source("normalize") == "default"
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "")  # allow_empty: rỗng là giá trị thật
+    assert flags.flag_source("cascade_model") == "env"
+    with pytest.raises(FlagError):
+        flags.flag_source("no_such_flag")

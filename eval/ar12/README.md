@@ -46,6 +46,8 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
 
 **Live thiếu cờ RAG → bị từ chối** (bài học 2026-12-15: smoke @4e501b3 chạy RAG tắt từ `.env` → N82/N54 "rớt" giả; cùng cờ thì messages gửi LLM giống từng byte với @de0e49a). Cố ý ablation: `--allow-config-drift`. Report có `few_shot_missed` = số prompt Planner mất few-shot vì embedding > 1.5s (nhiễu, không phải regression).
 
+**Dấu vân tay cấu hình (`fingerprint`)**: mỗi report có `report["fingerprint"]` (`eval/fingerprint.py`): mọi cờ trong `catalog/flags.yaml` kèm nguồn (`env` / `.env` / `default`; cờ `secret` ghi `***`), sha256 rút gọn của `prompts/*.md`, `catalog/*.yaml`, ngân hàng few-shot `planner_examples.yaml` và file dataset, model Planner / cascade / embedding / gate + host provider (không key), git sha + `dirty` (bỏ qua `eval/**/results/`). `compare` in mục **⚙️ config diff** ngay trên dòng VERDICT (cờ nào khác, nguồn ở đâu, file nào đổi hash, model nào đổi); giống hết → `⚙️ config: identical (except git sha)`. Baseline cũ chưa có fingerprint → chỉ so khối `rag` + `cascade_model` và nói rõ. Không bao giờ làm `compare` fail, chỉ làm nó "ồn".
+
 Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
 Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
 

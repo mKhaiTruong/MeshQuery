@@ -112,6 +112,22 @@ def flag(name: str) -> FlagValue:
     return _parse(spec, raw, spec.env)
 
 
+def flag_source(name: str) -> str:
+    """Where ``flag(name)`` got its value: ``"env"`` (process), ``".env"`` (file) or ``"default"`` (registry).
+
+    A blank env value counts as ``"default"`` unless the flag is ``allow_empty`` (same rule as ``flag``).
+    """
+    try:
+        spec = registry()[name]
+    except KeyError:
+        raise FlagError(f"unknown flag {name!r}; declare it in catalog/flags.yaml") from None
+    process = getenv(spec.env)
+    raw, source = (process, "env") if process is not None else (_raw(spec.env), ".env")
+    if raw is None or (not raw.strip() and not spec.allow_empty):
+        return "default"
+    return source
+
+
 def snapshot() -> dict[str, FlagValue]:
     """Every flag's effective value (for the monitor endpoint and startup log); ``secret`` flags show ``***`` if set."""
     values = {name: flag(name) for name in registry()}
