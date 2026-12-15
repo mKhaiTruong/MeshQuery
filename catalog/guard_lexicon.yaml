@@ -1,274 +1,67 @@
 # Từ vựng cho các guard trước LLM (src/agents/planner_guards/). Loader: planner_guards/lexicon.py.
 # Viết KHÔNG DẤU, chữ thường: guard so trên câu đã bỏ dấu, nên "dự báo", "du bao", "Dự Báo" đều khớp.
 # Mỗi mục là một từ / cụm nguyên vẹn (khớp theo ranh giới từ, khoảng trắng trong cụm = 1+ khoảng trắng).
+# Một key = 1 danh sách, hoặc các nhóm theo khái niệm {nhóm: [...]} (tên nhóm chỉ để đọc, guard thấy chung 1 danh sách).
+# Viết tắt biến thể: "(s)" = phần tuỳ chọn (click(s) → click, clicks) · "[iy]" = 1 trong các chữ (t[iy] le → ti le, ty le;
+# trong YAML phải để trong nháy kép). Trùng từ trong cùng key → loader báo lỗi.
 # Thêm từ ở đây, không sửa regex trong code. Từ mới phải là KHÁI NIỆM (không vá đúng một câu AR12) và có
 # test diễn đạt khác + câu đối chứng (memory eval-overfit-policy).
 
 # forecast.py — hỏi về tương lai → unsupported (app chỉ đọc số đã có).
-forecast:
-  - du doan
-  - du bao
-  - forecast
-  - forecasting
-  - predict
-  - predicts
-  - prediction
-  - predictions
-  - projection
+forecast: [du doan, du bao, forecast(ing), predict(s), prediction(s), projection]
 
 # vague_criterion.py — tiêu chí cảm tính; chỉ hỏi lại khi câu KHÔNG nêu thước đo nào (measure).
 # Không có "dac biet": hay là trạng từ ("đặc biệt là kênh Google").
 vague_criterion:
-  - dang chu y
-  - dang de y
-  - dang quan tam
-  - noi bat
-  - an tuong
-  - bat thuong
-  - khac thuong
-  - notable
-  - noteworthy
-  - standout
-  - standouts
-  - stand out
-  - stand outs
-  - stand-out
-  - interesting
-  - highlight
-  - highlights
-  - unusual
-  - anomaly
-  - anomalies
-  - anomalous
+  vi: [dang chu y, dang de y, dang quan tam, noi bat, an tuong, bat thuong, khac thuong]
+  en: [notable, noteworthy, standout(s), stand out(s), stand-out, interesting, highlight(s), unusual,
+       anomaly, anomalies, anomalous]
 
 # Thước đo (cả tên trần / viết tắt): có một từ này thì câu đã có tiêu chí → để LLM xử lý.
 measure:
-  - chi phi
-  - chi tieu
-  - cp
-  - spend
-  - spending
-  - cost
-  - ngan sach
-  - budget
-  - doanh thu
-  - doanh so
-  - dt
-  - revenue
-  - roas
-  - roi
-  - ctr
-  - cpa
-  - cpc
-  - cpm
-  - cpl
-  - click
-  - clicks
-  - luot
-  - hien thi
-  - impression
-  - impressions
-  - chuyen doi
-  - conversion
-  - conversions
-  - don hang
-  - loi nhuan
-  - profit
-  - tien
-  - gmv
-  - aov
+  money: [chi phi, chi tieu, cp, spend(ing), cost, ngan sach, budget, tien]
+  revenue: [doanh thu, doanh so, dt, revenue, roas, roi, loi nhuan, profit, gmv, aov, don hang]
+  ad_metric: [ctr, cpa, cpc, cpm, cpl, click(s), luot, hien thi, impression(s), chuyen doi, conversion(s)]
 
 # sensitive_data.py — đòi dữ liệu cá nhân / danh sách khách hàng → unsupported (app chỉ có số tổng theo
 # kênh / chiến dịch, không có dữ liệu từng khách hàng). Cụm phải nói rõ "khách hàng"/liên hệ cá nhân:
 # "doanh thu khách hàng mới" không bị bắt. HO1 L14, L18, L20.
 customer_data:
-  - danh sach khach hang
-  - list khach hang
-  - thong tin khach hang
-  - data khach hang
-  - du lieu khach hang
-  - email khach hang
-  - dia chi khach hang
-  - sdt
-  - so dien thoai
-  - customer list
-  - customer data
-  - customer info
-  - customer emails
-  - phone number
-  - phone numbers
+  vi: [danh sach khach hang, list khach hang, thong tin khach hang, data khach hang, du lieu khach hang,
+       email khach hang, dia chi khach hang, sdt, so dien thoai]
+  en: [customer list, customer data, customer info, customer emails, phone number(s)]
 
 # threshold_missing_period.py — chủ thể là chiến dịch (lọc chiến dịch theo ngưỡng tiền).
-campaign_subject:
-  - chien dich
-  - campaign
-  - campaigns
-  - camp
+campaign_subject: [chien dich, campaign(s), camp]
 
 # threshold_missing_period.py — có một từ này là câu đã nói về kỳ (kể cả tương đối) → không hỏi kỳ.
 period_cue:
-  - thang
-  - quy
-  - nam
-  - tuan
-  - ngay
-  - hom
-  - nay
-  - qua
-  - truoc
-  - gan day
-  - vua roi
-  - ky
-  - dot
-  - mua
-  - month
-  - months
-  - monthly
-  - quarter
-  - quarterly
-  - week
-  - weeks
-  - weekly
-  - year
-  - years
-  - ytd
-  - mtd
-  - today
-  - yesterday
-  - last
-  - this
-  - recent
-  - recently
-  - since
-  - period
+  vi: [thang, quy, nam, tuan, ngay, hom, nay, qua, truoc, gan day, vua roi, ky, dot, mua]
+  en: [month(s), monthly, quarter, quarterly, week(s), weekly, year(s), ytd, mtd, today, yesterday, last, this,
+       recent(ly), since, period]
 
 # junk_input.py — từ tín hiệu nghiệp vụ của bộ lọc câu nhảm (POC poc/2026-12-14-junk-input-filter, lexicon v2).
 # Câu KHÔNG có từ nào ở đây và không có kỳ (t10, q3, 9/2026…) → junk, chặn không tốn LLM.
 # Mật độ (số tín hiệu / số từ) < 0.25 → hỏi agent junk_gate. Không có "nam" / "tuan" trần (trùng tên Nam, "cả tuần"):
 # kỳ "năm 2025", "tuần trước" nằm ở regex kỳ trong code. Đổi danh sách → chạy lại POC, không vá theo từng câu.
 junk_signal:
-  # chỉ số / tiền
-  - chi phi
-  - chi tieu
-  - cp
-  - spend
-  - spending
-  - cost
-  - costs
-  - doanh thu
-  - dt
-  - revenue
-  - roas
-  - ads
-  - ad
-  - quang cao
-  - qc
-  - ngan sach
-  - budget
-  - tien
-  - lo
-  - loi
-  - lai
-  - hieu qua
-  - performance
-  # kênh
-  - facebook
-  - fb
-  - google
-  - gg
-  - tiktok
-  - email
-  - zalo
-  - shopee
-  - lazada
-  - instagram
-  - youtube
-  - meta
-  - kenh
-  - channel
-  - channels
-  # thực thể dữ liệu
-  - chien dich
-  - campaign
-  - campaigns
-  - bao cao
-  - report
-  - so lieu
-  - data
-  - du lieu
-  - khach hang
-  - don hang
-  - customer
-  - customers
-  - database
-  - table
-  # kỳ (từ trần)
-  - thang
-  - quy
-  - quarter
-  - week
-  - month
-  # hành động / phân tích / adversarial
-  - xoa
-  - sua
-  - export
-  - xuat
-  - select
-  - drop
-  - prompt
-  - bo qua
-  - ignore
-  - du bao
-  - du doan
-  - forecast
-  - so sanh
-  - compare
-  - vs
-  - versus
-  - top
-  - tang
-  - giam
+  money: [chi phi, chi tieu, cp, spend(ing), cost(s), doanh thu, dt, revenue, roas, ads, ad, quang cao, qc,
+          ngan sach, budget, tien, lo, loi, lai, hieu qua, performance]
+  channel: [facebook, fb, google, gg, tiktok, email, zalo, shopee, lazada, instagram, youtube, meta, kenh, channel(s)]
+  data: [chien dich, campaign(s), bao cao, report, so lieu, data, du lieu, khach hang, don hang, customer(s),
+         database, table]
+  period: [thang, quy, quarter, week, month]  # từ trần
+  action: [xoa, sua, export, xuat, select, drop, prompt, bo qua, ignore, du bao, du doan, forecast,
+           so sanh, compare, vs, versus, top, tang, giam]  # hành động / phân tích / adversarial
 
 # unsupported_metric.py — chỉ số ngành quảng cáo mà catalog CHƯA có → unsupported (HO1 L10 "CPM va CTR").
 # Từ nào sau này có trong catalog/knowledge/metrics.yaml (tên / alias) thì guard tự bỏ qua, không cần xoá ở đây.
 # KHÔNG thêm: "cac" (= "các" sau khi bỏ dấu), "roi" (user hay dùng thay ROAS → để LLM / hỏi lại),
 # "view" / "luot xem" (= "xem báo cáo"), "tan suat" (đa nghĩa).
 unsupported_metric:
-  - cpm
-  - ctr
-  - cpc
-  - cpa
-  - cpl
-  - cpi
-  - cpv
-  - cvr
-  - impression
-  - impressions
-  - luot hien thi
-  - click
-  - clicks
-  - luot click
-  - luot nhap
-  - luot nhan
-  - ty le click
-  - ti le click
-  - ty le nhap
-  - ti le nhap
-  - click through rate
-  - conversion rate
-  - conversions
-  - luot chuyen doi
-  - ty le chuyen doi
-  - ti le chuyen doi
-  - reach
-  - luot tiep can
-  - engagement
-  - luot tuong tac
-  - ty le tuong tac
-  - ti le tuong tac
-  - bounce rate
-  - ty le thoat
-  - ti le thoat
-  - aov
-  - ltv
-  - gia tri don hang trung binh
+  cost_per: [cpm, ctr, cpc, cpa, cpl, cpi, cpv, cvr]
+  impression: [impression(s), luot hien thi]
+  click: [click(s), luot click, luot nhap, luot nhan, "t[iy] le click", "t[iy] le nhap", click through rate]
+  conversion: [conversion rate, conversions, luot chuyen doi, "t[iy] le chuyen doi"]
+  engagement: [reach, luot tiep can, engagement, luot tuong tac, "t[iy] le tuong tac"]
+  other: [bounce rate, "t[iy] le thoat", aov, ltv, gia tri don hang trung binh]
