@@ -280,7 +280,10 @@ def _prompt() -> str:
 
 
 _RAG_EXAMPLES_K = 4
-_RAG_EXAMPLES_TIMEOUT_SECONDS = 1.5
+# Budget for the few-shot search, counted from its start (it runs alongside guards / junk gate / context).
+# 2026-12-15, 62 uncached questions via OpenRouter: p50 0.9s, p90 1.3-1.9s, p95 3.4-3.8s, max 6.2s.
+# 1.5s missed 15% of questions (and missed few-shot went with every failing smoke repeat); 4.0s misses ~3%.
+_RAG_EXAMPLES_TIMEOUT_SECONDS = 4.0
 _RAG_HEADING = "Ví dụ gần nhất với Ticket này:"
 
 

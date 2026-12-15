@@ -38,7 +38,7 @@ flag is read (beats .env; --workers children get it too) and checked; a mismatch
 `baseline`; echo runs with the process config unless --profile is given. Ablation = another profile (`rag_off`,
 `mini_only`); colours compare only between runs of the same profile. The report records "profile".
 
-Few-shot misses: with PLANNER_RAG_EXAMPLES on, a slow embedding (> 1.5 s) silently falls back to the base prompt.
+Few-shot misses: with PLANNER_RAG_EXAMPLES on, a slow embedding (over planner._RAG_EXAMPLES_TIMEOUT_SECONDS) silently falls back to the base prompt.
 Each repeat records few_shot_missed (Planner prompts built without examples); summary.few_shot_missed totals them,
 so a noisy run can be told apart from a real regression.
 
@@ -403,7 +403,7 @@ def compare(args):
         if lat:
             print(f"⏱ {label}: p50 {lat['p50']}s · p95 {lat['p95']}s · max {lat['max']}s ({lat['n']} lượt)")
         if summary.get("few_shot_missed"):
-            print(f"⚠️ {label}: few-shot missed in {summary['few_shot_missed']} Planner prompt(s) (embedding > 1.5s)")
+            print(f"⚠️ {label}: few-shot missed in {summary['few_shot_missed']} Planner prompt(s) (embedding over the few-shot budget)")
         if summary.get("stopped_early"):
             print(f"⚠️ {label}: STOPPED EARLY {summary['stopped_early']}")
 
