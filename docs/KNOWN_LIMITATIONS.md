@@ -3,34 +3,24 @@
 Những hạn chế đã biết, **cố ý không vá theo từng câu** (vá kiểu đó làm app giòn và overfit bộ eval).
 Mỗi mục: triệu chứng → bằng chứng → vì sao không vá → app làm gì thay vào đó.
 
-## 1. Câu tiếng Việt KHÔNG DẤU kém chính xác hơn
+## 1. Câu tiếng Việt KHÔNG DẤU: model ổn, một số luật của app thì không
 
-**Triệu chứng.** Câu như `roas bao cao google thay doi ra sao tu thang 8 den thang 11/2026?` thỉnh thoảng bị hỏi lại
-dù đủ thông tin (kênh, chỉ số, kỳ).
+**Triệu chứng.** Ở baseline live @de0e49a mọi lượt rớt đều là câu không dấu (có dấu 276/276, không dấu 146/150),
+nên ban đầu nghi model đọc câu không dấu kém (~−3%).
 
-**Bằng chứng** (baseline live @de0e49a, 2026-12-15, OpenRouter → OpenAI):
+**Bằng chứng đúng cách** (bench `eval/codau_vs_khongdau/`, 2026-12-15): cùng 50 câu, 2 bản có dấu / không dấu.
+- Chỉ gpt-4o-mini × 3 lượt: có dấu **81.3%**, không dấu **82.7%** → **không đo được** chênh do dấu (4 vs 5 cặp lệch).
+  Con số −3% cũ đến từ so 2 nhóm câu KHÁC nhau (câu không dấu trong eval cũng viết tắt / lủng củng hơn).
+- Echo ($0, LLM giả trả đúng): không dấu **47/50** — 3 câu ready rớt vì **luật code** (regex) đọc "nhat", "doi soat
+  duoi", "sau doi soat" không ra.
+- N27 (FLAKY ở baseline): gpt-4o-mini để trống `channels` ở hầu hết lượt, nhưng mini cũng chập chờn y như vậy với câu
+  có dấu → là tính rụt rè của mini (app đã có cascade gpt-4.1-mini), không phải do dấu.
 
-| Bộ | Có dấu | Không dấu |
-|---|---|---|
-| AR12 | 122/122 lượt = **100%** (61 câu) | 89/92 lượt = **96.7%** (46 câu) |
-| HO1 | 154/154 lượt = **100%** (77 câu) | 57/58 lượt = **98.3%** (29 câu) |
+**Hướng xử lý.** Khôi phục dấu bằng code cho **từ nghiệp vụ** trong normalizer (một nguồn từ vựng, mọi luật phía sau
+hưởng). Không dùng LLM thêm dấu: thêm 1 lượt gọi mỗi câu, đoán dấu sai thì giấu luôn chỗ mơ hồ (`tru` = trừ / trữ),
+guard trước LLM mất tính tất định. Từ mơ hồ để nguyên cho guard hỏi lại.
 
-Mọi lượt rớt của baseline đều là câu không dấu. AR12 / HO1 là dev set (đã sửa nhiều theo chúng), nên câu
-không dấu ngoài đời có thể kém hơn con số này.
+**App làm gì.** Vẫn nhận câu không dấu; ô hỏi Manager hiện gợi ý nhẹ "Mẹo: gõ tiếng Việt có dấu để hệ thống hiểu chắc
+hơn." (`web/lib/diacritics.ts`), không nêu con số vì không có số đo ủng hộ.
 
-Trace N27 (Phoenix, 5 lượt live): `gpt-4o-mini` để trống `channels` ở hầu hết các lời gọi (có lượt còn hỏi
-ngược "Google có nằm trong danh sách kênh không"), app phải cascade lên `gpt-4.1-mini` mới trích được `google`.
-`temperature=0` vẫn không tất định (batch / phần cứng phía provider): khi model "phân vân" giữa 2 đáp án, nhiễu
-nhỏ cũng lật kết quả → FLAKY.
-
-**Vì sao không vá.** Tiếng Việt bỏ dấu nhiều nghĩa (`tru` = trừ / trữ / trụ, `bao cao` = báo cáo / bao cao…).
-Luật riêng cho từng câu (ví dụ "LLM để trống kênh thì code tự điền kênh được nhắc") chỉ cứu đúng mẫu câu đó và
-thêm một đường code dễ sai. Normalizer (`PLANNER_NORMALIZE`) vẫn chuẩn hoá phần chắc chắn (viết tắt, `thang` →
-`tháng`), phần còn lại để model đọc.
-
-**App làm gì.** Vẫn cho gửi câu không dấu, nhưng ô hỏi của Manager hiện cảnh báo ngay khi gõ
-(`web/lib/diacritics.ts`, ≥ 4 từ mà không có ký tự có dấu): *"Câu KHÔNG DẤU làm độ chính xác giảm ~3% với
-model hiện tại (gpt-4o-mini). Hãy gõ tiếng Việt có dấu để kết quả chính xác."* Con số = gộp 2 bộ: có dấu 276/276
-(100%), không dấu 146/150 (97.3%); hằng số ở `UNACCENTED_ACCURACY_DROP_PCT`.
-
-**Đo lại khi** đổi model / provider: so cột "Không dấu" ở bảng trên với baseline mới.
+**Đo lại khi** đổi model / provider hoặc sửa normalizer: chạy bench CDKD (echo $0, live mini ~$0.12).

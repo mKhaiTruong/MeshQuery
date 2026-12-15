@@ -101,6 +101,19 @@ unaccented_words:
   thấp: [thap]
   chênh lệch: [chenh lech]
   kênh: [kenh]
+  # Bench CDKD (eval/codau_vs_khongdau, 2026-12-15): luật đọc phạm vi chiến dịch / kênh cần các từ này có dấu.
+  # "chi" đứng một mình KHÔNG thêm dấu (chi phí / chi tiêu) → chỉ thay cụm "chi lay / chi xet / …".
+  chiến dịch: [chien dich]
+  đối soát: [doi soat]
+  # Đi cặp với "đối soát": thêm dấu một phía mà phía kia không → luật ROAS gap thấy lệch (AR12_102).
+  báo cáo: [bao cao]
+  nền tảng: [nen tang]
+  toàn bộ: [toan bo]
+  tất cả: [tat ca]
+  chỉ lấy: [chi lay]
+  chỉ xét: [chi xet]
+  chỉ tính: [chi tinh]
+  chỉ xem: [chi xem]
 
 # Từ kỳ không dấu: chỉ thay khi có số đi kèm — số đứng sau khớp `number` (regex), hoặc một số
 # nguyên đứng ngay trước ("6 thang" -> "6 tháng").

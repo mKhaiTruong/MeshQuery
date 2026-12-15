@@ -44,3 +44,12 @@ Cặp tệ đi khi bỏ dấu: 4 (3 là lỗi code ở trên + AR12_75) · tốt
    do app có cascade lên gpt-4.1-mini.
 
 Trace từng lượt: Phoenix project `cdkd-mini`.
+
+## Sửa 2026-12-15: thêm dấu cho từ nghiệp vụ trong normalizer ($0)
+
+`catalog/aliases.yaml` → `unaccented_words` thêm: chiến dịch, đối soát, báo cáo, nền tảng, toàn bộ, tất cả, chỉ lấy /
+xét / tính / xem ("chi" đứng một mình giữ nguyên vì là chi phí / chi tiêu; "tru" giữ nguyên cho guard hỏi lại).
+Bài học: thêm dấu phải đủ cặp — chỉ thêm "đối soát" làm AR12_102 rớt ("ROAS nen tang bao cao" vs "ROAS sau đối
+soát" lệch nhau) → thêm luôn "báo cáo" / "nền tảng".
+
+Echo: không dấu **47/50 → 50/50**, AR12 107/107, HO1 106/106, pytest xanh. Chưa đo live.

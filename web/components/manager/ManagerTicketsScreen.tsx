@@ -11,7 +11,7 @@ import { ApiRequestError } from "@/lib/api-error";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { cn } from "@/lib/cn";
-import { CURRENT_MODEL_LABEL, UNACCENTED_ACCURACY_DROP_PCT, looksUnaccented } from "@/lib/diacritics";
+import { looksUnaccented } from "@/lib/diacritics";
 import { Banner } from "@/components/ui";
 import { DevPanelButton } from "@/components/shell/DevPanel";
 import { UC03 } from "./ticketStyles";
@@ -289,12 +289,11 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
         </Banner>
       )}
       <div id="composer-hint" className="flex flex-col gap-1 pr-0 pl-[21px] text-[13px] leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        {/* Known limitation #1: câu không dấu → model đọc sai kênh / kỳ nhiều hơn. Nhắc thẳng, không chặn gửi. */}
+        {/* Known limitation #1: vài luật đọc câu có dấu chắc hơn. Nhắc nhẹ, không chặn gửi. */}
         {!locked && looksUnaccented(question) && (
-          <p role="status" className="flex items-start gap-2 font-semibold text-warning">
+          <p role="status" className="flex items-start gap-2 text-warning">
             <Languages className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Câu KHÔNG DẤU làm độ chính xác giảm ~{UNACCENTED_ACCURACY_DROP_PCT}% với model hiện tại ({CURRENT_MODEL_LABEL}). Hãy gõ tiếng
-            Việt có dấu để kết quả chính xác.
+            Mẹo: gõ tiếng Việt có dấu để hệ thống hiểu chắc hơn.
           </p>
         )}
         <p className="flex items-start gap-2">

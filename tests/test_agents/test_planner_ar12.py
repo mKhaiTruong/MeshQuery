@@ -57,7 +57,7 @@ async def _analyze(question, *outputs):
         # Loại kênh: "bo" / "tru kenh" trước kênh, "ngoai tru", "ko lay"
         pytest.param("chi phi thang 9/2026 bo Email", "chi phi tháng 9/2026 bỏ Email", id="bo_kenh"),
         pytest.param("chi phi thang 9/2026, tru kenh fb", "chi phi tháng 9/2026, trừ kênh Facebook", id="tru_kenh"),
-        pytest.param("lay tat ca kenh ngoai tru Email", "lay tat ca kênh ngoại trừ Email", id="ngoai_tru"),
+        pytest.param("lay tat ca kenh ngoai tru Email", "lay tất cả kênh ngoại trừ Email", id="ngoai_tru"),
         pytest.param("ko lay TikTok", "không lấy TikTok", id="ko_lay"),
         # UC03: "nhung" trước chỉ số → "nhưng"; "nguong"; "chenh lech"
         pytest.param("roas bc cao nhung roas ds thap", "ROAS báo cáo cao nhưng ROAS đối soát thấp", id="nhung_uc03"),
@@ -76,7 +76,6 @@ def test_unaccented_aliases(question, expected):
     [
         # J32: "tru" trơn trước kênh (không có "kênh") giữ nguyên → guard _ascii_tru vẫn hỏi lại kèm proposal.
         pytest.param("roas bc thang 11/2026 tru gg ra", id="J32_tru_tron"),
-        pytest.param("chi phi toan bo Google", id="toan_bo"),
         pytest.param("chi phi bo phan Google", id="bo_phan"),
         pytest.param("nhung chien dich nao", id="nhung_la_nhung"),
         pytest.param("tháng 9/99", id="nam_ngoai_khoang"),
