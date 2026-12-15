@@ -82,7 +82,7 @@ def test_examples_come_from_golden_sql_with_domain():
 
 async def test_draft_passes_sql_guard_and_waits_for_analyst():
     llm = FakeSqlLLM("```sql\nSELECT c.channel, SUM(s.spend) FROM ad_spend s JOIN campaigns c USING (campaign_id) "
-                     "GROUP BY 1\n```")
+                     "GROUP BY 1 LIMIT 100\n```")
     drafter = RagSqlDrafter(llm, DevQueryValidator())
     draft = await drafter.draft("ad_spend theo channel cả năm")
     assert draft is not None and draft.status == "awaiting_analyst_review"
@@ -120,7 +120,7 @@ def test_ticket_flow_drafts_sql_for_unsupported_when_wired(monkeypatch):
     """Cờ bật: ticket unsupported vẫn unsupported với Manager, nháp SQL vào hàng đợi Analyst."""
     from src.api import routes
 
-    drafter = RagSqlDrafter(FakeSqlLLM("SELECT 1"), DevQueryValidator())
+    drafter = RagSqlDrafter(FakeSqlLLM("SELECT 1 LIMIT 1"), DevQueryValidator())
     monkeypatch.setattr(routes, "_rag_sql_drafter", lambda llm, stub: drafter)
     api = TestClient(app)
     response = api.post("/api/v1/tickets", json={"question": "dự báo chi phí tháng 12/2026"}, headers=MANAGER)

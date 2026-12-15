@@ -1,7 +1,8 @@
 """Layer 5 (skeleton): RAG-SQL — adapt a verified SQL example for questions the templates cannot express.
 
 Flow: question → retrieve the closest SQL examples (``golden/sql``) → LLM drafts one SELECT →
-SQL Guard (the same ``QueryValidator.validate_sql`` the template plans pass) → queue for Analyst review.
+SQL Guard (``rag_sql_guard.check_rag_sql``: sqlglot AST, domain tables / columns, function allowlist,
+LIMIT; then the same ``QueryValidator.validate_sql`` the template plans pass) → queue for Analyst review.
 A draft is NEVER executed here; running it needs the Analyst approval screen (TODO, UI not built).
 
 Off by default: ``PLANNER_RAG_SQL=1`` wires it into ``TicketService`` for ``unsupported`` tickets,
@@ -22,6 +23,7 @@ from langchain_core.runnables import Runnable
 from src.agents.plan_builder import PlanBuildError, QueryValidator
 from src.agents.prompts import load_prompt
 from src.agents.query_registry import Domain
+from src.agents.rag_sql_guard import RagSqlRejectedError, check_rag_sql
 from src.flags import flag
 from src.services.llm import LLMBudgetExceededError, LLMKillSwitchError, llm_budget
 from src.services.pipeline_monitor import MONITOR
@@ -107,10 +109,12 @@ class RagSqlDrafter:
             return None
         sql = _FENCE.sub("", str(response.content).strip())
         try:
+            check_rag_sql(domain, sql)
             self.validator.validate_sql(domain, sql)
         except PlanBuildError as exc:
             MONITOR.record("rag_sql", "rejected_by_sql_guard")
-            logger.info("rag_sql_rejected reason=%s", type(exc).__name__)
+            reason = exc.reason if isinstance(exc, RagSqlRejectedError) else type(exc).__name__
+            logger.info("rag_sql_rejected domain=%s reason=%s", domain.value, reason)
             return None
         draft = SqlDraft(question, domain, sql, tuple(ex.name for ex in same_domain))
         self.queue.append(draft)

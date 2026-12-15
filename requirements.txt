@@ -17,6 +17,7 @@ langchain-anthropic>=1.7.0     # Claude series
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.0
 duckdb>=1.1.0
+sqlglot>=26.0  # SQL Guard cho nháp RAG-SQL (src/agents/rag_sql_guard.py)
 # alembic>=1.14.0
 
 # Vector Store (uncomment as needed)
