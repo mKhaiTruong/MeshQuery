@@ -4,7 +4,7 @@ run:
 	uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 
 test:
-	pytest tests/ -v
+	pytest tests/ -n auto
 
 # Eval regression — chạy agent qua golden dataset, judge tách generator,
 # xuất eval/results/template_report.md (good practice #8/#9: team 002 + 008); không đè báo cáo thật report.md.
