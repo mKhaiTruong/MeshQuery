@@ -26,7 +26,7 @@ jobs:
         run: ruff check src/ tests/
 
       - name: Run tests
-        run: pytest tests/ -n auto --tb=short
+        run: pytest tests/ -v --tb=short  # xdist đo 2026-12-16: 45s tuần tự vs 53s -n auto → CI giữ tuần tự
         env:
           APP_ENV: test
           OPENAI_API_KEY: test-key
