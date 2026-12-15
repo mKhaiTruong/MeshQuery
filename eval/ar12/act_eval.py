@@ -2,7 +2,7 @@
 
 Run from the repo root (PYTHONIOENCODING=utf-8 on Windows); see eval/ar12/README.md:
 
-  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] --output <json>
+  run      python act_eval.py run --dataset <yaml> --mode echo|live [--repeats 2] [--only N01,N02] [--max-usd 1.0] --output <json>
   compare  python act_eval.py compare --baseline <json> --colors <colors.yaml> --new <json>
 
 PASS ("act as expected", judged on the API response the UI renders):
@@ -19,15 +19,24 @@ Modes:
 
 Cost: every chat call (Planner, verifier, cascade) is counted per case via LangChain usage metadata:
 tokens in / cached in / out per model and $ from PRICES. Embeddings (RAG question, ~20 tokens) are not counted.
+
+Budget cap (--max-usd, live only, default $1, 0 = off): checked before each case; once the run total reaches the cap
+(or a model has no price, so the cost is unknown) the run stops, the cases done so far are saved and
+summary.stopped_early says why. Overshoot is at most one case.
+
+Latency: wall time of each repeat (whole API path: guards, Planner, cascade, verifier); summary.latency_s has
+p50 / p95 / max over all repeats (nearest rank).
 """
 
 import argparse
 import asyncio
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
+import time
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,6 +95,32 @@ def add_cost(acc, cost):
         for k in ("in", "cached_in", "out"):
             cur[k] += row[k]
         cur["usd"] = None if row["usd"] is None or cur["usd"] is None else cur["usd"] + row["usd"]
+
+
+def percentile(values, q):
+    """Nearest-rank percentile (q in 0..100) of a non-empty list; None if empty."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(q / 100 * len(ordered)) - 1)]
+
+
+def latency_summary(seconds):
+    """{p50, p95, max, n} in seconds (3 decimals), or None when nothing ran."""
+    if not seconds:
+        return None
+    return {"p50": round(percentile(seconds, 50), 3), "p95": round(percentile(seconds, 95), 3),
+            "max": round(max(seconds), 3), "n": len(seconds)}
+
+
+def budget_stop(run_cost, max_usd):
+    """Reason to stop before the next case, or None. Unknown cost (unpriced model) stops too: fail safe."""
+    if not max_usd or not run_cost:
+        return None
+    spent = run_cost.get("total", {}).get("usd")
+    if spent is None:
+        return "unpriced_model"
+    return f"max_usd {max_usd} reached (${spent:.4f})" if spent >= max_usd else None
 
 
 UNSUP = {"status": "unsupported", "intent": None, "domains": [], "metrics": [], "filters": None, "suggestions": []}
@@ -150,17 +185,25 @@ async def run(args):
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["source_id"] in keep or c["id"] in keep]
     scope = RetrievalScope("manager", DOMAIN_REGISTRY)
-    rows, run_cost = [], {}
+    rows, run_cost, latencies, stopped = [], {}, [], None
+    max_usd = args.max_usd if args.mode == "live" else 0
     for case in cases:
+        stopped = budget_stop(run_cost, max_usd)
+        if stopped:
+            print(f"STOP before {case['source_id']}: {stopped}", flush=True)
+            break
         reps = []
         for _ in range(args.repeats):
             llm = echo_llm(case) if args.mode == "echo" else None
+            started = time.perf_counter()
             with get_usage_metadata_callback() as usage:
                 try:
                     trace = await run_runtime_case(case["ticket"], llm=llm, knowledge_scope=scope)
                     rep = outcome(case, trace)
                 except Exception as exc:  # keep going; a crash is a fail
                     rep = {"pass": False, "kind": "crash", "errors": [f"{type(exc).__name__}:{exc}"[:300]]}
+            rep["latency_s"] = round(time.perf_counter() - started, 3)
+            latencies.append(rep["latency_s"])
             rep["cost"] = usage_cost(usage.usage_metadata)
             add_cost(run_cost, rep["cost"])
             reps.append(rep)
@@ -182,6 +225,8 @@ async def run(args):
                  "usd_per_run": (total_usd / calls) if (total_usd is not None and calls) else None},
         "by_group": {g: dict(Counter(r["verdict"] for r in rows if r["group"] == g))
                      for g in sorted({r["group"] for r in rows})},
+        "latency_s": latency_summary(latencies),
+        "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": len(cases)} if stopped else None,
     }
     report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
@@ -191,9 +236,10 @@ async def run(args):
               "summary": summary, "cases": rows}
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     if args.quiet:
-        usd = summary["cost"]["usd_per_run"]
+        usd, lat = summary["cost"]["usd_per_run"], summary["latency_s"] or {}
         print(f"verdicts={summary['verdicts']} runs={calls} usd_total={total_usd or 0:.4f}"
-              f" usd_per_run={usd or 0:.5f} -> {args.output}")
+              f" usd_per_run={usd or 0:.5f} p50={lat.get('p50')}s p95={lat.get('p95')}s"
+              f"{' STOPPED_EARLY' if stopped else ''} -> {args.output}")
     else:
         print(json.dumps(summary, ensure_ascii=False, indent=1))
 
@@ -221,9 +267,14 @@ def compare(args):
     print("✅ newly green:", gained or "none")
     print("VERDICT:", "FAIL (green regressed)" if regress else ("SUCCESS" if gained else "NO GAIN"))
     for label, path in (("baseline", args.baseline), ("new", args.new)):
-        cost = json.loads(Path(path).read_text(encoding="utf-8"))["summary"].get("cost") if path else None
+        summary = json.loads(Path(path).read_text(encoding="utf-8"))["summary"] if path else {}
+        cost, lat = summary.get("cost"), summary.get("latency_s")
         if cost and cost.get("usd_per_run") is not None:
             print(f"$ {label}: total ${cost['usd_total']:.4f} · ${cost['usd_per_run']:.5f}/câu-lượt ({cost['runs']} lượt)")
+        if lat:
+            print(f"⏱ {label}: p50 {lat['p50']}s · p95 {lat['p95']}s · max {lat['max']}s ({lat['n']} lượt)")
+        if summary.get("stopped_early"):
+            print(f"⚠️ {label}: STOPPED EARLY {summary['stopped_early']}")
 
 
 def main():
@@ -235,6 +286,8 @@ def main():
     r.add_argument("--repeats", type=int, default=2)
     r.add_argument("--only")
     r.add_argument("--output", required=True)
+    r.add_argument("--max-usd", type=float, default=1.0,
+                   help="live only: stop before the next case once the run has spent this much (0 = no cap)")
     r.add_argument("--quiet", action="store_true",
                    help="print only non-PASS cases + a one-line summary; mute app logs (full detail stays in --output)")
     c = sub.add_parser("compare")

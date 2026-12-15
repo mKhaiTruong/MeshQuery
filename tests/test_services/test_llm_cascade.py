@@ -13,6 +13,9 @@ def _fresh_settings(monkeypatch):
     monkeypatch.setenv("MODEL_CLASSIFY", "gpt-4o-mini")
     monkeypatch.setenv("MODEL_GENERATE", "gpt-4o")
     monkeypatch.setenv("MODEL_JUDGE", "gpt-4o-mini")
+    # Rỗng tường minh (không delenv): delenv để pydantic đọc lại .env thật (có thể đang trỏ OpenRouter).
+    monkeypatch.setenv("LLM_BASE_URL", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -77,7 +80,7 @@ async def test_stub_planner_llm_still_asks_when_period_missing():
 
 def test_default_base_url_is_openai(monkeypatch):
     """Không set LLM_BASE_URL → hành vi cũ, gọi api.openai.com."""
-    for name in ("LLM_BASE_URL", "OPENAI_BASE_URL", "OPENAI_API_BASE"):
+    for name in ("OPENAI_BASE_URL", "OPENAI_API_BASE"):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     assert str(get_llm("classify").root_client.base_url).startswith("https://api.openai.com/")

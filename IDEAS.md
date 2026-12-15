@@ -16,7 +16,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **Fake LLM theo schema**: trả JSON plan hợp lệ để test luồng API/UI/builder không cần model. _(2026-12-13)_
 - [ ] `cost` **Tín hiệu leo thang tốt hơn "hỏi lại"** cho cascade: verifier bất đồng, logprob thấp, self-consistency 2 mẫu lệch nhau. Chỉ đáng làm khi khoảng giá rẻ/mạnh lớn. _(2026-12-13)_
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
-- [ ] `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_
+- [x] ✅ `cost` **Trần chi phí mỗi lần chạy eval**: dùng telemetry cost của #163, vượt thì dừng. _(2026-12-13)_ → xong 2026-12-15 (`--max-usd`, `summary.latency_s`; echo AR12 p50 0.011s / p95 0.092s, live: xem baseline OpenRouter).
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
 - [x] ✅ `quality` **Bộ held-out mới, sạch + metric generalization gap** (PASS AR12 − PASS held-out): AR12 đã dùng để tune → là dev set. Held-out chỉ chạy ở mốc, không tune theo; dùng rồi thì thành dev, viết bộ mới. Xem memory `eval-overfit-policy`. _(2026-12-13)_ → **HO1** (106 câu, `eval/ho1/`): live @74d6bf7 **85/106 (80.2%)**, gap **−19.8pp** so AR12; điểm có trọng số 77.8; ready 0/6, L1 85% → L3 74%; $0.279. Lỗi lớn nhất: từ chối nhầm câu thiếu thông tin (9) + không đọc "năm nay" (4). Xem `BASELINE_HO1.md`. _(2026-12-14)_
 - [ ] `feature` **"Ý bạn là '…'" + Tab để nhận câu gợi ý**: khi hỏi lại, đưa câu đã sửa lỗi gõ/viết tắt; Tab chèn vào ô nhập, user gõ nối phần còn thiếu. _(2026-12-14)_
@@ -42,7 +42,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `devops` **Bảng quyền của agent** (Go-live › quyền hạn): liệt kê mọi lời gọi LLM / tool + đọc hay ghi + chạm bảng nào; test khẳng định đường SQL chỉ đọc (template, user DB read-only) và LLM không có tool ghi. _(2026-12-14)_
 - [ ] `devops` **Runbook quay lui bằng cờ** (Go-live › vận hành): bảng "triệu chứng → tắt cờ nào" (`PLANNER_JUNK_FILTER`, `PLANNER_CASCADE_MODEL`, `PLANNER_REFUSAL_VERIFIER`, `PLANNER_TEXT_TO_SQL`…) + lệnh tắt trên Railway; mỗi tính năng LLM mới phải có cờ + 1 dòng runbook. _(2026-12-14)_
 - [ ] `devops` **Cảnh báo từ `pipeline_monitor`** (Go-live › vận hành): ngưỡng tỉ lệ 5xx / `unsupported` tăng vọt / $ ngày vượt trần → webhook Discord (free). Đội trực = Khuê, nên chỉ cần cảnh báo, không cần lịch trực. _(2026-12-14)_
-- [ ] `quality` **Đo độ trễ p50 / p95 mỗi câu trong `act_eval.py`** (Go-live › hiệu năng): chưa ai dùng nên bỏ load test, nhưng gate junk + cascade + verifier cộng dồn độ trễ → nên có số trước pilot. _(2026-12-14)_
+- [x] ✅ `quality` **Đo độ trễ p50 / p95 mỗi câu trong `act_eval.py`** (Go-live › hiệu năng): chưa ai dùng nên bỏ load test, nhưng gate junk + cascade + verifier cộng dồn độ trễ → nên có số trước pilot. _(2026-12-14)_ → xong 2026-12-15 (`--max-usd`, `summary.latency_s`; echo AR12 p50 0.011s / p95 0.092s, live: xem baseline OpenRouter).
 - [ ] `devops` **Echo AR12 trong CI**: $0, bắt bug code làm hỏng câu đúng (🟡) ở mọi push. Hiện 107/107. _(2026-12-13)_
 - [ ] `devops` **Gỡ phần riêng của trường** (hook log, `.ai-log`, `log_*.py`, `submit_log.py`) khi đã chắc không cần. _(2026-12-13)_
 - [ ] `portfolio` **Brand + README kể chuyện** (tên riêng, demo live, số eval, cách đo). Hỏi BTC về IP + báo team trước khi public. _(2026-12-13)_

@@ -47,5 +47,8 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
 Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
 Cascade **bật mặc định** (mini hỏi lại → hỏi lại gpt-4.1-mini). Đổi model: `PLANNER_CASCADE_MODEL=gpt-4o`; tắt (mini-only): `PLANNER_CASCADE_MODEL=`.
 
+**Trần chi phí** (live): `--max-usd 1.0` mặc định; chạm trần (hoặc model chưa có giá) → dừng trước câu kế, vẫn lưu phần đã chạy, `summary.stopped_early` ghi lý do. `--max-usd 0` = tắt.
+**Độ trễ**: mỗi lượt ghi `latency_s` (cả đường API: guard, Planner, cascade, verifier); `summary.latency_s` = p50 / p95 / max; `compare` in ⏱ cạnh $.
+
 **Chi phí**: mỗi lượt ghi token in / cached / out theo model + $ (bảng `PRICES` trong `act_eval.py`), tổng ở `summary.cost`.
 Không tính embedding (~20 token/câu). Mini-only: ~$0.0005/câu-lượt.
