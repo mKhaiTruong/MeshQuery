@@ -3,8 +3,10 @@
     from src.flags import flag
     if flag("junk_filter"): ...
 
-Resolution per call: environment variable (``env`` in the registry) > registry ``default``. The registry is read
-once; the environment is read on every call so tests (``monkeypatch.setenv``) and a restarted process see changes.
+Resolution per call: process environment > ``.env`` file (same file pydantic ``Settings`` reads) > registry
+``default``. The registry and ``.env`` are read once; the process environment on every call, so tests
+(``monkeypatch.setenv``) and a restarted process see changes. Tests set ``ENV_FILE = None`` (tests/conftest.py) so a
+developer's real ``.env`` never leaks into them.
 An unknown flag name or an invalid value raises ``FlagError`` instead of silently counting as off; ``validate_all``
 runs at app startup so a typo in Railway / ``.env`` stops the deploy rather than a request.
 """
@@ -14,9 +16,11 @@ from functools import cache
 from os import getenv
 from pathlib import Path
 
+import dotenv
 import yaml
 
 FLAGS_PATH = Path(__file__).resolve().parents[1] / "catalog" / "flags.yaml"
+ENV_FILE: Path | None = Path(__file__).resolve().parents[1] / ".env"
 _TRUE = {"1", "true", "on", "yes"}
 _FALSE = {"0", "false", "off", "no"}
 FlagValue = bool | str | int
@@ -77,8 +81,20 @@ def registry() -> dict[str, FlagSpec]:
     return specs
 
 
+@cache
+def _env_file_values(path: Path) -> dict[str, str | None]:
+    return dotenv.dotenv_values(path) if path.is_file() else {}
+
+
+def _raw(env: str) -> str | None:
+    value = getenv(env)
+    if value is None and ENV_FILE is not None:
+        value = _env_file_values(ENV_FILE).get(env)
+    return value
+
+
 def flag(name: str) -> FlagValue:
-    """Current value of flag ``name``: env override if set and non-empty, else the registry default.
+    """Current value of flag ``name``: env (process, then ``.env``) if set and non-empty, else the registry default.
 
     Raises:
         FlagError: unknown name, or the env value does not parse as the flag's type.
@@ -87,7 +103,7 @@ def flag(name: str) -> FlagValue:
         spec = registry()[name]
     except KeyError:
         raise FlagError(f"unknown flag {name!r}; declare it in catalog/flags.yaml") from None
-    raw = getenv(spec.env)
+    raw = _raw(spec.env)
     if raw is None:
         return spec.default
     if not raw.strip():

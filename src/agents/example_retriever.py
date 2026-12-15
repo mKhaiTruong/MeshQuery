@@ -18,7 +18,7 @@ from langchain_openai import OpenAIEmbeddings
 
 from src.config import get_settings, llm_api_key
 from src.flags import flag, registry
-from src.services.llm import ensure_llm_allowed
+from src.services.llm import ensure_llm_allowed, provider_model
 
 EXAMPLES_PATH = Path(__file__).with_name("planner_examples.yaml")
 EMBEDDING_MODEL = registry()["embedding_model"].default  # nguồn: catalog/flags.yaml
@@ -244,7 +244,7 @@ def default_embedder() -> Embedder:
     ensure_llm_allowed()  # kill switch: embedding cũng là lời gọi provider tốn tiền
     settings = get_settings()
     # Same OpenAI-compatible endpoint as the chat model (e.g. OpenRouter: EMBEDDING_MODEL=openai/text-embedding-3-small).
-    model = flag("embedding_model")
+    model = provider_model(settings.llm_base_url, flag("embedding_model"))
     embeddings = OpenAIEmbeddings(
         model=model,
         api_key=llm_api_key(settings),

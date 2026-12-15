@@ -109,6 +109,14 @@ from src.main import app  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
+def flags_ignore_env_file(monkeypatch):
+    """Flags read the real ``.env`` in dev (switches like PLANNER_CASCADE_MODEL); tests must not see it."""
+    from src import flags
+
+    monkeypatch.setattr(flags, "ENV_FILE", None)
+
+
+@pytest.fixture(autouse=True)
 def single_model_planner(monkeypatch):
     """Turn the Planner cascade off: tests mock one model and count its calls.
 

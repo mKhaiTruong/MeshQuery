@@ -72,3 +72,16 @@ def test_runbook_is_generated_from_registry():
     assert (ROOT / "RUNBOOK.md").read_text(encoding="utf-8") == flags.runbook_markdown(), (
         "RUNBOOK.md lệch catalog/flags.yaml → chạy: python -m src.flags"
     )
+
+
+def test_env_file_is_read_and_process_env_wins(monkeypatch, tmp_path):
+    """.env của dev phải có tác dụng như Settings (lỗi thật: PLANNER_* trong .env bị bỏ qua), env thật vẫn thắng."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("PLANNER_CASCADE_MODEL=openai/gpt-4.1-mini\nPLANNER_JUNK_FILTER=0\n", encoding="utf-8")
+    monkeypatch.setattr(flags, "ENV_FILE", env_file)
+    monkeypatch.delenv("PLANNER_CASCADE_MODEL", raising=False)
+    monkeypatch.delenv("PLANNER_JUNK_FILTER", raising=False)
+    assert flag("cascade_model") == "openai/gpt-4.1-mini"
+    assert flag("junk_filter") is False
+    monkeypatch.setenv("PLANNER_JUNK_FILTER", "1")
+    assert flag("junk_filter") is True

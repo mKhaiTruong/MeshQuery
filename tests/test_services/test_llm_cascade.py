@@ -143,3 +143,17 @@ def test_llm_api_key_picks_key_for_endpoint(monkeypatch, base_url, openrouter_ke
     monkeypatch.setenv("OPENROUTER_API_KEY", openrouter_key)
     get_settings.cache_clear()
     assert get_llm("classify").openai_api_key.get_secret_value() == expected
+
+
+def test_openrouter_bare_model_names_get_openai_prefix_and_pinning(monkeypatch):
+    """Lỗi thật 2026-12-15: tên trần từ cờ (gpt-4.1-mini) đi OpenRouter mà không bị ép provider OpenAI."""
+    monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    get_settings.cache_clear()
+    llm = get_llm("classify", model="gpt-4.1-mini")
+    assert llm.model_name == "openai/gpt-4.1-mini"
+    assert llm.extra_body == {"provider": {"only": ["openai"], "allow_fallbacks": False}}
+    assert get_llm("classify").model_name == "openai/gpt-4o-mini"
+
+
+def test_bare_model_names_untouched_without_openrouter():
+    assert get_llm("classify", model="gpt-4.1-mini").model_name == "gpt-4.1-mini"

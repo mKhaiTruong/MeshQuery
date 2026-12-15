@@ -76,6 +76,7 @@ def get_llm(
     # Judge cần temperature thấp để chấm điểm ổn định, không sáng tạo.
     temperature = 0.0 if task_type in ("classify", "judge") else settings.llm_temperature
 
+    model_name = provider_model(settings.llm_base_url, model_name)
     return ChatOpenAI(
         model=model_name,
         api_key=llm_api_key(settings),
@@ -85,6 +86,17 @@ def get_llm(
         max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
         extra_body=provider_routing(settings.llm_base_url, model_name),
     )
+
+
+def provider_model(base_url: str | None, model_name: str) -> str:
+    """OpenRouter cần tên có vendor: tên trần (``gpt-4.1-mini``, từ cờ / code) → ``openai/gpt-4.1-mini``.
+
+    Thiếu tiền tố thì OpenRouter vẫn nhận nhưng ``provider_routing`` không ép được provider OpenAI
+    (lỗi thật 2026-12-15: cascade / verifier / junk gate chạy không ép). Endpoint khác → giữ nguyên.
+    """
+    if base_url and "openrouter.ai" in base_url and "/" not in model_name:
+        return f"openai/{model_name}"
+    return model_name
 
 
 def provider_routing(base_url: str | None, model_name: str) -> dict | None:
