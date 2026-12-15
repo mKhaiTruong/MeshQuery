@@ -82,7 +82,21 @@ def get_llm(
         temperature=temperature,
         max_retries=max_retries,
         max_tokens=settings.llm_max_tokens,  # LLM10: chặn output dài vô hạn
+        extra_body=provider_routing(settings.llm_base_url, model_name),
     )
+
+
+def provider_routing(base_url: str | None, model_name: str) -> dict | None:
+    """OpenRouter + ``openai/*`` model → chỉ cho chạy trên server OpenAI (không fallback Azure / provider khác).
+
+    Giữ số liệu so được với baseline gọi thẳng api.openai.com. Endpoint khác → None (không gửi gì thêm).
+    """
+    if not base_url or "openrouter.ai" not in base_url:
+        return None
+    vendor, _, _ = model_name.partition("/")
+    if vendor != "openai":
+        return None
+    return {"provider": {"only": ["openai"], "allow_fallbacks": False}}
 
 
 # Ngày tính quota theo giờ Việt Nam (UTC+7 cố định, không cần tzdata trên Windows).

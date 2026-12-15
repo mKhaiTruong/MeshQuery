@@ -98,3 +98,32 @@ def test_empty_llm_base_url_falls_back_to_openai(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     assert str(get_llm("generate").root_client.base_url).startswith("https://api.openai.com/")
+
+
+def test_openrouter_pins_openai_models_to_openai(monkeypatch):
+    """OpenRouter: openai/* chỉ chạy trên server OpenAI, không fallback → so được với baseline gọi thẳng OpenAI."""
+    monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setenv("MODEL_CLASSIFY", "openai/gpt-4o-mini")
+    get_settings.cache_clear()
+    llm = get_llm("classify", model="openai/gpt-4.1-mini")
+    assert llm.model_name == "openai/gpt-4.1-mini"
+    assert llm.extra_body == {"provider": {"only": ["openai"], "allow_fallbacks": False}}
+    assert get_llm("classify").extra_body == {"provider": {"only": ["openai"], "allow_fallbacks": False}}
+
+
+@pytest.mark.parametrize(
+    ("base_url", "model"),
+    [("", "gpt-4o-mini"), ("https://api.groq.com/openai/v1", "openai/gpt-4o-mini"),
+     ("https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct")],
+)
+def test_no_provider_routing_outside_openrouter_openai(monkeypatch, base_url, model):
+    monkeypatch.setenv("LLM_BASE_URL", base_url)
+    get_settings.cache_clear()
+    assert get_llm("classify", model=model).extra_body is None
+
+
+def test_act_eval_prices_openrouter_model_names():
+    from eval.ar12.act_eval import price_of
+
+    assert price_of("openai/gpt-4o-mini") == price_of("gpt-4o-mini-2024-07-18") == (0.15, 0.075, 0.60)
+    assert price_of("openai/gpt-4.1-mini") == (0.40, 0.10, 1.60)

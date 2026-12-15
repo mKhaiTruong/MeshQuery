@@ -59,6 +59,7 @@ PRICES = {
 
 
 def price_of(model):
+    model = model.removeprefix("openai/")  # OpenRouter reports "openai/gpt-4o-mini"; same OpenAI price list.
     match = max((k for k in PRICES if model.startswith(k)), key=len, default=None)
     return PRICES.get(match)
 
