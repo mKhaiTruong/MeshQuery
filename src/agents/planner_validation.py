@@ -78,6 +78,7 @@ from src.agents.query_registry import (
     normalize_channels,
 )
 from src.models.schemas import PlannerStatus
+from src.services.tracing import GUARDRAIL, traced
 
 logger = logging.getLogger("ai20k.planner")
 _PERIOD_CLARIFICATION = re.compile(
@@ -146,6 +147,7 @@ _NON_CONTIGUOUS_SUM_SUGGESTION = (
 )
 
 
+@traced("planner.missing_slot_clarification", inputs=lambda result, ticket, question, *_: question)
 def _missing_slot_clarification(
     result: PlannerAnalysis,
     ticket: PlannerTicket,
@@ -330,6 +332,7 @@ def _channel_scope_candidate(
     return candidate
 
 
+@traced("planner.validate_analysis", kind=GUARDRAIL, inputs=lambda result, ticket, **kw: result)
 def _validate_analysis(
     result: PlannerAnalysis,
     ticket: PlannerTicket,

@@ -256,6 +256,7 @@ from src.agents.question_aliases import normalize_question
 from src.flags import flag, registry
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
+from src.services.tracing import GUARDRAIL, current_step, node, traced
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -385,6 +386,7 @@ async def _system_prompt(question: str, retriever: ExampleRetriever | None) -> s
     return f"{base}\n\n{_RAG_HEADING}\n\n{format_examples(examples)}"
 
 
+@traced("planner.verify_query_metric", inputs=lambda ticket, analysis, *_, **__: analysis)
 async def _verify_query_metric(
     ticket: PlannerTicket,
     analysis: PlannerAnalysis,
@@ -477,6 +479,7 @@ async def _verify_query_metric(
     return ask(shown)
 
 
+@traced("planner.analyze_ticket", inputs=lambda ticket, **_: ticket.question, output=lambda run: run.analysis)
 async def analyze_ticket(
     ticket: PlannerTicket,
     *,
@@ -501,18 +504,27 @@ async def analyze_ticket(
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     question = raw_question = ticket.question
-    if flag("normalize"):
-        question = normalize_question(question)
-    # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
-    # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
-    question = resolve_this_year(question, as_of_date().year)
-    ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+    with node("planner.normalize", input=raw_question) as step:
+        if flag("normalize"):
+            question = normalize_question(question)
+        # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
+        # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
+        question = resolve_this_year(question, as_of_date().year)
+        ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+        step.output(ticket.question)
     # Luật deterministic trước LLM (registry: src/agents/planner_guards/__init__.py) → không tốn lượt LLM.
-    if issue := run_pre_llm_guards(ticket.question, knowledge_scope):
+    with node("planner.input_guards", kind=GUARDRAIL, input=ticket.question) as step:
+        issue = run_pre_llm_guards(ticket.question, knowledge_scope)
+        step.output(issue or "pass")
+    if issue:
         return PlannerRun(issue, 0, ())
     # Câu nhảm (không có yêu cầu dữ liệu) → unsupported chung; đo trên câu gốc như POC junk-input-filter.
-    if junk_filter_enabled() and (issue := await junk_input_issue(raw_question)):
-        return PlannerRun(issue, 0, ())
+    if junk_filter_enabled():
+        with node("planner.junk_gate", kind=GUARDRAIL, input=raw_question) as step:
+            issue = await junk_input_issue(raw_question)
+            step.output(issue or "pass")
+        if issue:
+            return PlannerRun(issue, 0, ())
     # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
     llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
     context = None
@@ -535,6 +547,12 @@ async def analyze_ticket(
     messages = [SystemMessage(content=system_prompt), HumanMessage(content=ticket_payload)]
 
     def decode(content: str) -> PlannerAnalysis:
+        with node("planner.decode", input=content) as step:
+            result = _decode(content)
+            step.output(result)
+            return result
+
+    def _decode(content: str) -> PlannerAnalysis:
         raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
         if code_decides:
             raw = repair_slots(raw, ticket.question)  # "2 ROAS + 1 kỳ" đọc nhầm compare_period → UC03 (K04, K08)
@@ -564,12 +582,14 @@ async def analyze_ticket(
         if not _cascade_error(str(exc)):
             raise
         logger.info("planner_cascade_escalate reason=%s model=%s", exc, strong)
+        current_step().event("cascade_escalate", reason=str(exc), model=strong)
         return await _escalate(classify, strong)
     if run.analysis.status == PlannerStatus.UNSUPPORTED and flag("refusal_verifier"):
         return await _review_refusal(run, ticket.question, classify, strong)
     if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
         return run
     logger.info("planner_cascade_escalate reason=needs_clarification model=%s", strong)
+    current_step().event("cascade_escalate", reason="needs_clarification", model=strong)
     try:
         return await _escalate(classify, strong)
     except (PlannerError, LLMBudgetExceededError) as exc:
@@ -593,6 +613,7 @@ def _cascade_error(reason: str) -> bool:
     return reason == "invalid_planner_output" or reason.startswith("provider_http_5")
 
 
+@traced("planner.review_refusal", inputs=lambda run, question, *_: run.analysis, output=lambda run: run.analysis)
 async def _review_refusal(
     run: PlannerRun, question: str, classify: Callable[[], Awaitable[PlannerRun]], strong: str,
 ) -> PlannerRun:
@@ -622,6 +643,7 @@ async def _review_refusal(
         return run
 
 
+@traced("planner.cascade_escalate", inputs=lambda classify, model: model, output=lambda run: run.analysis)
 async def _escalate(classify: Callable[[], Awaitable[PlannerRun]], model: str) -> PlannerRun:
     token = _classify_model.set(model)
     try:

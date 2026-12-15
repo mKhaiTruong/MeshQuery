@@ -29,6 +29,7 @@ from src.agents.query_registry import (
 )
 from src.agents.question_aliases import CHANNEL_DISPLAY
 from src.models.schemas import PlannerStatus
+from src.services.tracing import GUARDRAIL, traced
 
 logger = logging.getLogger("ai20k.planner")
 _CHIP_JOIN, _CHIP_JOIN_LAST = ", ", " và "
@@ -434,6 +435,7 @@ def _ascii_tru_before_channel(question: str) -> bool:
     return any(_CHANNEL_MENTION.match(folded, hit.end()) for hit in _ASCII_TRU.finditer(masked))
 
 
+@traced("planner.validate_channel_scope", kind=GUARDRAIL)
 def _validate_channel_scope(question: str, channels: list[str] | None, excluded: list[str] | None) -> bool:
     """Check both polarities against explicit, bounded channel clauses.
 

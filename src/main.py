@@ -14,6 +14,7 @@ from src.services import alerts
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
 from src.services.ticket_repository import PostgresLLMUsageStore
+from src.services.tracing import setup_tracing, shutdown_tracing
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 NOISY_LOGGERS = ("httpx", "openai")
@@ -48,6 +49,8 @@ async def lifespan(app: FastAPI):
     print(f"Starting {settings.app_name} in {settings.app_env} mode")
     # catalog/flags.yaml + env ghi đè: giá trị sai (vd PLANNER_JUNK_FILTER=maybe) → không khởi động, thay vì lỗi giữa request.
     print(f"Flags: {validate_all()}")
+    # TRACING_ENABLED=1 → trace từng node (guard, LLM, validate…) tới Phoenix / Langfuse; tắt = no-op.
+    print(f"Tracing: {setup_tracing()}")
     # Tầng 6: luật catalog/alerts.yaml nghe MONITOR; ALERT_DISCORD_WEBHOOK rỗng → chỉ log + đếm stage "alert".
     print(f"Alert rules: {[rule.name for rule in alerts.install().rules]}")
     if settings.ticket_db_url:
@@ -63,6 +66,7 @@ async def lifespan(app: FastAPI):
     coverage_check.cancel()
     llm_budget.attach_store(None)
     alerts.MONITOR.set_listener(None)
+    shutdown_tracing()
     print("Shutting down...")
 
 

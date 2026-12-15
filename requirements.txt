@@ -30,3 +30,7 @@ httpx>=0.28.0
 
 # Eval
 pyyaml>=6.0
+
+# Observability: trace từng node (OpenTelemetry / OpenInference). Server UI chạy riêng: uvx --from arize-phoenix phoenix serve
+arize-phoenix-otel>=0.17
+openinference-instrumentation-langchain>=0.1.93

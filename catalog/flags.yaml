@@ -109,3 +109,24 @@ alert_discord_webhook:
   secret: true
   what: "Discord webhook nhận cảnh báo tầng 6 (luật ở catalog/alerts.yaml). Rỗng = chỉ log + đếm stage 'alert'. Bí mật: /monitor/flags chỉ hiện ***."
   runbook: "Kênh bị spam → chỉnh threshold / cooldown_s trong catalog/alerts.yaml; webhook lộ → xoá webhook trên Discord, tạo cái mới, đổi biến."
+
+tracing:
+  env: TRACING_ENABLED
+  type: bool
+  default: off
+  what: "🔭 Trace từng node (OpenTelemetry / OpenInference): input → output của guard, LLM, validate kênh… gửi tới Phoenix (hoặc Langfuse) để debug."
+  runbook: "Cần xem vì sao 1 câu bị hỏi lại / từ chối → chạy `uvx --from arize-phoenix phoenix serve`, đặt TRACING_ENABLED=1, mở localhost:6006. App chậm / log lỗi exporter → tắt (=0)."
+
+tracing_endpoint:
+  env: TRACING_ENDPOINT
+  type: str
+  default: http://127.0.0.1:6006/v1/traces
+  what: "OTLP/HTTP endpoint nhận trace (Phoenix local mặc định; Langfuse: https://<host>/api/public/otel/v1/traces)."
+  runbook: "Không thấy trace trên UI → kiểm server trace đang chạy và endpoint đúng cổng."
+
+tracing_project:
+  env: TRACING_PROJECT
+  type: str
+  default: meshquery
+  what: "Tên project gom trace trên UI (vd meshquery, meshquery-eval)."
+  runbook: "Trace eval lẫn với trace app → đặt TRACING_PROJECT khác cho lần chạy eval."

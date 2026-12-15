@@ -37,6 +37,7 @@ p50 / p95 / max over all repeats (nearest rank).
 
 import argparse
 import asyncio
+import atexit
 import json
 import logging
 import math
@@ -63,6 +64,7 @@ from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 from src.flags import flag  # noqa: E402
+from src.services.tracing import setup_tracing, shutdown_tracing  # noqa: E402
 
 # USD per 1M tokens (input, cached input, output), https://openai.com/api/pricing (2026-12-13).
 # Keyed by model prefix: the API reports dated names such as "gpt-4o-mini-2024-07-18". Longest prefix wins.
@@ -372,6 +374,9 @@ def main():
     c.add_argument("--new", required=True)
     args = p.parse_args()
     if args.cmd == "run":
+        # TRACING_ENABLED=1 → mỗi câu eval là 1 cây trace trên Phoenix (xem vì sao FAIL không cần gọi lại API).
+        setup_tracing()
+        atexit.register(shutdown_tracing)
         if args.quiet:
             logging.disable(logging.WARNING)
         from src.config import get_settings, llm_api_key

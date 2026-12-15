@@ -20,6 +20,7 @@ from src.agents.planner_validation import _validate_analysis
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
 from src.flags import flag
 from src.models.schemas import PlannerStatus
+from src.services.tracing import traced
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ def _is_two_roas_one_period(analysis: PlannerAnalysis, question: str) -> bool:
     )
 
 
+@traced("planner.repair_slots", inputs=lambda raw, question: raw)
 def repair_slots(raw: PlannerAnalysis, question: str) -> PlannerAnalysis:
     """Fix a known LLM slot mix-up before validation: both ROAS + one period read as compare_period → UC03.
 
@@ -71,6 +73,7 @@ def without_slots(analysis: PlannerAnalysis) -> PlannerAnalysis | None:
     return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=analysis.suggestions)
 
 
+@traced("planner.overrule_clarification")
 def overrule_clarification(
     raw: PlannerAnalysis,
     validated: PlannerAnalysis,
