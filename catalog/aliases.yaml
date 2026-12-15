@@ -28,13 +28,18 @@ channels:
 # Metric: tên chuẩn -> alias. Thay vô điều kiện.
 metrics:
   # "đối sát" / "doi sat": lỗi gõ thiếu chữ o hay gặp (HO1 K02).
-  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat, doanh thu đối sát, doanh thu doi sat, dt đối sát]
+  # Bench VTDD (eval/viettat_vs_daydu, 2026-12-15): "ds" / "bc" chỉ đổi trong cụm có ngữ cảnh — "ds" đứng một mình
+  # còn là "danh sách", "dt" còn là "điện thoại" ("số dt khách" phải tới guard dữ liệu nhạy cảm).
+  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat, doanh thu đối sát, doanh thu doi sat, dt đối sát,
+                       dt ds, dt sau ds, dt sau đối soát, doanh thu sau ds]
   doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan,
-                      doanh thu nền tảng báo cáo, doanh thu nen tang bao cao]
-  ROAS báo cáo: [roas bc, roas bao cao]
+                      doanh thu nền tảng báo cáo, doanh thu nen tang bao cao,
+                      dt nền tảng bc, dt nen tang bc, dt nền tảng báo cáo, doanh thu nền tảng bc]
+  ROAS báo cáo: [roas bc, roas bao cao, roas nền tảng bc, roas nen tang bc]
   # "ROAS thực tế" = ROAS đối soát (planner._QUERY_METRIC_COMPATIBILITY_LABELS); live AR12: LLM hỏi lại
   # "ROAS báo cáo hay đối soát?" khi thấy "thực tế" → đổi thẳng sang tên chuẩn.
-  ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te, roas đối sát, roas doi sat]
+  ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te, roas đối sát, roas doi sat,
+                 roas sau ds]
   chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
                       cp qc, cp ads, cp quang cao, chi phi ads, chi phí ads]
 
@@ -43,7 +48,7 @@ negations:
   # "k tính" không đặt ở đây: chữ "k" do luật riêng question_aliases._replace_k xử lý (chốt A).
   không tính: [ko tinh, khong tinh, ko tính]
   không gồm: [khong gom, ko gồm]
-  không lấy: [khong lay, ko lay]
+  không lấy: [khong lay, ko lay, ko lấy]
   ngoại trừ: [ngoai tru]
   loại trừ: [loai tru]
   ngoài: [ngoai]
