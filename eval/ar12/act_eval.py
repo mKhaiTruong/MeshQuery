@@ -216,16 +216,7 @@ async def run(args):
     else:
         rows, run_cost, latencies, stopped = await run_cases(args, cases)
         summary = write_report(args, rows, run_cost, latencies, stopped, len(cases))
-    stamp_profile(args.output, getattr(args, "profile", None))
     return summary
-
-
-def stamp_profile(output, profile):
-    """Record the eval profile in the report JSON (top-level "profile"; None = process config, no profile)."""
-    path = Path(output)
-    report = json.loads(path.read_text(encoding="utf-8"))
-    report = {"profile": profile, **report}
-    path.write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
 def resolve_profile(mode, profile):
@@ -347,7 +338,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         "workers": getattr(args, "workers", 1),
         "few_shot_missed": sum(rep.get("few_shot_missed", 0) for r in rows for rep in r["repeats"]),
     }
-    report = {"mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
+    report = {"profile": getattr(args, "profile", None), "mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
               "generated_at": datetime.now(UTC).isoformat(),
               "rag": {"PLANNER_RAG_ENABLED": "1" if flag("rag_enabled") else "0",
                       "PLANNER_RAG_EXAMPLES": "1" if flag("rag_examples") else "0"},
@@ -443,6 +434,10 @@ def main():
                 apply_profile(args.profile)  # trước mọi lần đọc cờ; process con (--workers) thừa kế env + nhận --profile
             except ProfileError as exc:
                 sys.exit(f"eval profile: {exc}")
+        if args.mode == "echo":
+            # Echo = $0 + deterministic: the LLM is a fixture, so few-shot text cannot change the result, but its
+            # embedding call is the one paid network call left (key from .env). Pinned off; fingerprint shows it.
+            os.environ["PLANNER_RAG_EXAMPLES"] = "0"
         # TRACING_ENABLED=1 → mỗi câu eval là 1 cây trace trên Phoenix (xem vì sao FAIL không cần gọi lại API).
         setup_tracing()
         atexit.register(shutdown_tracing)
