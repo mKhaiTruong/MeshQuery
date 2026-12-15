@@ -88,6 +88,30 @@ llm_budget_cap:
   cooldown_s: 3600
   message: "Hết lượt LLM trong ngày: Planner / Insights tạm ngưng tới 0h (giờ VN). Nâng LLM_DAILY_CAP nếu cần và còn credit OpenRouter."
 
+llm_spend_80:
+  stage: llm_spend
+  outcome: "80pct"
+  threshold: 1
+  window_s: 86400
+  cooldown_s: 3600
+  message: "Tiền LLM hôm nay đã tới 80% mức LLM_DAILY_USD_ALERT (tính $ thật từ token). Xem ai đang gọi nhiều; còn credit OpenRouter không?"
+
+llm_spend_cap:
+  stage: llm_spend
+  outcome: "100pct"
+  threshold: 1
+  window_s: 86400
+  cooldown_s: 3600
+  message: "Tiền LLM hôm nay đã VƯỢT mức LLM_DAILY_USD_ALERT. App vẫn chạy (chỉ LLM_DAILY_CAP mới chặn): spam / injection → LLM_KILL_SWITCH=1."
+
+llm_spend_unpriced:
+  stage: llm_spend
+  outcome: "unpriced"
+  threshold: 1
+  window_s: 3600
+  cooldown_s: 86400
+  message: "Có model chưa có giá trong src/services/llm_cost.py PRICES → $ ngày đang đếm THIẾU. Thêm giá model đó."
+
 rag_examples_missed:
   stage: rag_examples
   outcome: "timeout|error"

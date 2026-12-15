@@ -11,6 +11,7 @@ An unknown flag name or an invalid value raises ``FlagError`` instead of silentl
 runs at app startup so a typo in Railway / ``.env`` stops the deploy rather than a request.
 """
 
+import math
 from dataclasses import dataclass
 from functools import cache
 from os import getenv
@@ -23,7 +24,7 @@ FLAGS_PATH = Path(__file__).resolve().parents[1] / "catalog" / "flags.yaml"
 ENV_FILE: Path | None = Path(__file__).resolve().parents[1] / ".env"
 _TRUE = {"1", "true", "on", "yes"}
 _FALSE = {"0", "false", "off", "no"}
-FlagValue = bool | str | int
+FlagValue = bool | str | int | float
 
 
 class FlagError(ValueError):
@@ -58,6 +59,14 @@ def _parse(spec: FlagSpec, raw: object, source: str) -> FlagValue:
             return int(str(raw).strip())
         except ValueError:
             pass
+    elif spec.type == "float":
+        try:
+            value = float(str(raw).strip())
+        except ValueError:
+            pass
+        else:
+            if math.isfinite(value):
+                return value
     elif spec.type == "str":
         return str(raw).strip()
     raise FlagError(f"{source}: {raw!r} is not a valid {spec.type} for flag {spec.name!r}")
@@ -72,7 +81,7 @@ def registry() -> dict[str, FlagSpec]:
         missing = {"env", "type", "default", "what", "runbook"} - set(entry)
         if missing:
             raise FlagError(f"flags.yaml: {name} is missing {sorted(missing)}")
-        if entry["type"] not in {"bool", "str", "int"}:
+        if entry["type"] not in {"bool", "str", "int", "float"}:
             raise FlagError(f"flags.yaml: {name} has unknown type {entry['type']!r}")
         spec = FlagSpec(name=name, **entry)
         specs[name] = FlagSpec(**{**spec.__dict__, "default": _parse(spec, spec.default, f"flags.yaml:{name}")})

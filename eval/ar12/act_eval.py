@@ -77,22 +77,10 @@ from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
 from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 from src.flags import flag  # noqa: E402
+from src.services.llm_cost import usage_usd  # noqa: E402
 from src.services.tracing import setup_tracing, shutdown_tracing  # noqa: E402
 
-# USD per 1M tokens (input, cached input, output), https://openai.com/api/pricing (2026-12-13).
-# Keyed by model prefix: the API reports dated names such as "gpt-4o-mini-2024-07-18". Longest prefix wins.
-PRICES = {
-    "gpt-4o-mini": (0.15, 0.075, 0.60),
-    "gpt-4o": (2.50, 1.25, 10.00),
-    "gpt-4.1-mini": (0.40, 0.10, 1.60),
-    "gpt-4.1": (2.00, 0.50, 8.00),
-}
-
-
-def price_of(model):
-    model = model.removeprefix("openai/")  # OpenRouter reports "openai/gpt-4o-mini"; same OpenAI price list.
-    match = max((k for k in PRICES if model.startswith(k)), key=len, default=None)
-    return PRICES.get(match)
+# One price table for eval and the app's daily spend alert: src/services/llm_cost.py.
 
 
 def usage_cost(usage_by_model):
@@ -101,8 +89,7 @@ def usage_cost(usage_by_model):
     for model, u in usage_by_model.items():
         inp, out = u.get("input_tokens", 0), u.get("output_tokens", 0)
         cached = (u.get("input_token_details") or {}).get("cache_read", 0) or 0
-        price = price_of(model)
-        usd = None if price is None else ((inp - cached) * price[0] + cached * price[1] + out * price[2]) / 1e6
+        usd = usage_usd(model, u)
         rows[model] = {"in": inp, "cached_in": cached, "out": out, "usd": usd}
         for k in ("in", "cached_in", "out"):
             total[k] += rows[model][k]

@@ -53,7 +53,10 @@ def test_empty_env_means_default_except_allow_empty(monkeypatch):
     assert flag("cascade_model") == ""  # allow_empty: rỗng = tắt cascade
 
 
-@pytest.mark.parametrize(("env", "raw"), [("PLANNER_JUNK_FILTER", "maybe"), ("PLANNER_RAG_MAX_PER_GROUP", "two")])
+@pytest.mark.parametrize(("env", "raw"), [
+    ("PLANNER_JUNK_FILTER", "maybe"), ("PLANNER_RAG_MAX_PER_GROUP", "two"),
+    ("LLM_DAILY_USD_ALERT", "1 đô"), ("LLM_DAILY_USD_ALERT", "nan"), ("LLM_DAILY_USD_ALERT", "inf"),
+])
 def test_invalid_value_fails_loudly(monkeypatch, env, raw):
     monkeypatch.setenv(env, raw)
     with pytest.raises(FlagError):

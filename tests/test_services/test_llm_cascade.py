@@ -126,7 +126,7 @@ def test_no_provider_routing_outside_openrouter_openai(monkeypatch, base_url, mo
 
 
 def test_act_eval_prices_openrouter_model_names():
-    from eval.ar12.act_eval import price_of
+    from src.services.llm_cost import price_of
 
     assert price_of("openai/gpt-4o-mini") == price_of("gpt-4o-mini-2024-07-18") == (0.15, 0.075, 0.60)
     assert price_of("openai/gpt-4.1-mini") == (0.40, 0.10, 1.60)

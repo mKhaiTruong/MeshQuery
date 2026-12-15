@@ -10,6 +10,7 @@ Env / `.env` chỉ để ghi đè local hoặc khẩn cấp; ghi đè lâu dài 
 | Cờ | Biến môi trường | Mặc định | Làm gì | Khi nào đụng tới |
 |---|---|---|---|---|
 | `llm_kill_switch` | `LLM_KILL_SWITCH` | tắt | 🔌 Cầu dao tổng: chặn MỌI lời gọi LLM (Planner, gate, verifier, insights, embedding). App trả 503 'AI đang bảo trì'; xem ticket / báo cáo đã duyệt vẫn chạy. | $ API tăng vọt, provider sập / trả rác, bị prompt injection hàng loạt → đặt LLM_KILL_SWITCH=1. Hết sự cố → xoá biến. |
+| `llm_daily_usd_alert` | `LLM_DAILY_USD_ALERT` | 1.0 | Mức $ / ngày (giờ VN) để cảnh báo: cộng tiền thật của mọi lời gọi chat LLM từ token × bảng giá (`src/services/llm_cost.py`); chạm 80% và 100% → monitor `llm_spend` → alert Discord. Chỉ cảnh báo, không chặn (chặn là LLM_DAILY_CAP). Đếm trong RAM của 1 process: restart là về 0; embedding không tính. 0 = tắt. | Nhận alert llm_spend → xem log `llm_spend` + GET /monitor/pipeline: ai đang gọi nhiều? Spam / injection → LLM_KILL_SWITCH=1; chi tiêu hợp lệ → nâng mức này. |
 | `junk_filter` | `PLANNER_JUNK_FILTER` | bật | Gate lọc câu nhảm (không có yêu cầu dữ liệu) trước Planner: lexicon + 1 lượt gpt-4o-mini trả 1 chữ. | Câu hợp lệ bị trả 'unsupported' tăng (monitor junk_gate) → tắt (=0). |
 | `junk_model` | `PLANNER_JUNK_MODEL` | gpt-4o-mini | Model của gate câu nhảm. | Model bị khai tử / đắt lên → đổi tên model. |
 | `normalize` | `PLANNER_NORMALIZE` | bật | Chuẩn hoá câu hỏi bằng code (viết tắt, bỏ dấu, năm ngắn) trước guard và LLM. | Câu bị hiểu sai sau khi chuẩn hoá (so log question gốc / đã chuẩn hoá) → tắt (=0) tạm thời. |
