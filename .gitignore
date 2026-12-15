@@ -60,3 +60,6 @@ out/
 .ai-log/*.jsonl
 .ai-log/archive/
 poc/**/embeddings.npz
+
+# Ảnh tham khảo có bản quyền (mood board), không commit
+design/refs/
