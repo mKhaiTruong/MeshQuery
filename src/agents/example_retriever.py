@@ -239,9 +239,9 @@ def default_embedder() -> Embedder:
     """Build the production embedder backed by OpenAI ``text-embedding-3-small``.
 
     Returns:
-        ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key and ``LLM_BASE_URL``.
+        ``OpenAIEmbeddings.aembed_documents`` bound to the configured API key and ``LLM_BASE_URL``, behind the
+        ``llm_kill_switch`` check on every call.
     """
-    ensure_llm_allowed()  # kill switch: embedding cũng là lời gọi provider tốn tiền
     settings = get_settings()
     # Same OpenAI-compatible endpoint as the chat model (e.g. OpenRouter: EMBEDDING_MODEL=openai/text-embedding-3-small).
     model = provider_model(settings.llm_base_url, flag("embedding_model"))
@@ -252,4 +252,10 @@ def default_embedder() -> Embedder:
         # Token-array input is OpenAI-only; other endpoints get plain strings.
         check_embedding_ctx_length=not settings.llm_base_url,
     )
-    return embeddings.aembed_documents
+
+    async def embed(texts: list[str]) -> list[list[float]]:
+        # Kill switch checked per call (not only when built): the retriever is built once and cached.
+        ensure_llm_allowed()
+        return await embeddings.aembed_documents(texts)
+
+    return embed

@@ -113,6 +113,17 @@ def test_legacy_routes_not_in_openapi(api):
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("legacy_chat")
+@pytest.mark.parametrize(("method", "path", "body"), LEGACY_ROUTES[:2])
+async def test_legacy_chat_respects_kill_switch(client, monkeypatch, method, path, body):
+    monkeypatch.setenv("LLM_KILL_SWITCH", "1")
+    monkeypatch.setattr(routes, "agent", None)  # lỡ gọi tới agent (LLM) thì nổ ngay
+    response = await getattr(client, method)(path, json=body)
+    assert response.status_code == 503
+    assert (await client.get("/api/v1/status")).status_code == 200  # không gọi LLM → vẫn chạy
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("legacy_chat")
 async def test_chat_empty_message(client):
     response = await client.post("/api/v1/chat", json={"message": ""})
     assert response.status_code == 422  # Validation error

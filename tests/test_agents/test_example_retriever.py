@@ -362,3 +362,31 @@ def test_default_embedder_follows_llm_base_url_and_model_env(monkeypatch):
     assert captured["base_url"] is None
     assert captured["model"] == example_retriever.EMBEDDING_MODEL
     assert captured["check_embedding_ctx_length"] is True
+
+
+async def test_default_embedder_checks_kill_switch_on_every_call(monkeypatch):
+    """The retriever caches the embedder, so the kill switch must be checked per call, not only when built."""
+    from types import SimpleNamespace
+
+    from src.agents import example_retriever
+    from src.services.llm import LLMKillSwitchError
+
+    calls = []
+
+    class FakeEmbeddings:
+        def __init__(self, **kwargs):
+            pass
+
+        async def aembed_documents(self, texts):
+            calls.append(texts)
+            return [[0.0] for _ in texts]
+
+    settings = SimpleNamespace(openai_api_key="k", openrouter_api_key="or", llm_base_url=None)
+    monkeypatch.setattr(example_retriever, "get_settings", lambda: settings)
+    monkeypatch.setattr(example_retriever, "OpenAIEmbeddings", FakeEmbeddings)
+    embed = example_retriever.default_embedder()
+    assert await embed(["a"]) == [[0.0]]
+    monkeypatch.setenv("LLM_KILL_SWITCH", "1")
+    with pytest.raises(LLMKillSwitchError):
+        await embed(["b"])
+    assert calls == [["a"]]

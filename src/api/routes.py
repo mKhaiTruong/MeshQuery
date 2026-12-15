@@ -32,7 +32,7 @@ from src.agents.planner import PlannerError
 from src.agents.rag_sql import RagSqlDrafter, rag_sql_enabled
 from src.agents.template_selector import TemplateError
 from src.config import Settings, get_settings
-from src.flags import snapshot
+from src.flags import flag, snapshot
 from src.models.schemas import (
     ChatRequest,
     ChatResponse,
@@ -89,7 +89,18 @@ def require_legacy_chat(settings: Annotated[Settings, Depends(get_settings)]) ->
         raise HTTPException(status_code=404, detail="Not Found")
 
 
+def require_llm_allowed() -> None:
+    """503 when the kill switch is on: the ReAct graph calls get_llm directly (not via llm_budget).
+
+    Raises:
+        HTTPException: 503 with the same message as the ticket flow's ``llm_disabled``.
+    """
+    if flag("llm_kill_switch"):
+        raise HTTPException(status_code=503, detail=LLM_DISABLED_MESSAGE)
+
+
 _LEGACY = [Depends(require_legacy_chat)]
+_LEGACY_LLM = [*_LEGACY, Depends(require_llm_allowed)]  # /chat, /chat/resume gọi LLM; /status thì không
 
 
 def _config(session_id: str) -> dict:
@@ -111,7 +122,7 @@ def _to_chat_response(result: dict, session_id: str) -> ChatResponse:
     return ChatResponse(response=result.get("response", ""), analysis=analysis, session_id=session_id)
 
 
-@router.post("/chat", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
+@router.post("/chat", response_model=ChatResponse, dependencies=_LEGACY_LLM, include_in_schema=False)
 async def chat(request: ChatRequest) -> ChatResponse:
     """Chat với AI agent. Nếu agent đang chờ human review, response chứa hướng dẫn resume."""
     try:
@@ -127,7 +138,7 @@ class ResumeRequest(BaseModel):
     resume: str  # "approve" | "reject"
 
 
-@router.post("/chat/resume", response_model=ChatResponse, dependencies=_LEGACY, include_in_schema=False)
+@router.post("/chat/resume", response_model=ChatResponse, dependencies=_LEGACY_LLM, include_in_schema=False)
 async def chat_resume(request: ResumeRequest) -> ChatResponse:
     """Resume sau HITL interrupt — phê duyệt hoặc từ chối hành động rủi ro."""
     try:
