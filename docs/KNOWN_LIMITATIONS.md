@@ -29,7 +29,8 @@ thêm một đường code dễ sai. Normalizer (`PLANNER_NORMALIZE`) vẫn chu�
 `tháng`), phần còn lại để model đọc.
 
 **App làm gì.** Vẫn cho gửi câu không dấu, nhưng ô hỏi của Manager hiện cảnh báo ngay khi gõ
-(`web/lib/diacritics.ts`, ≥ 4 từ mà không có ký tự có dấu): *"Câu đang KHÔNG DẤU: AI dễ hiểu sai. Hãy gõ
-tiếng Việt có dấu để kết quả chính xác."*
+(`web/lib/diacritics.ts`, ≥ 4 từ mà không có ký tự có dấu): *"Câu KHÔNG DẤU làm độ chính xác giảm ~3% với
+model hiện tại (gpt-4o-mini). Hãy gõ tiếng Việt có dấu để kết quả chính xác."* Con số = gộp 2 bộ: có dấu 276/276
+(100%), không dấu 146/150 (97.3%); hằng số ở `UNACCENTED_ACCURACY_DROP_PCT`.
 
 **Đo lại khi** đổi model / provider: so cột "Không dấu" ở bảng trên với baseline mới.

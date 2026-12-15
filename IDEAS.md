@@ -51,6 +51,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `devops` **Gỡ phần riêng của trường** (hook log, `.ai-log`, `log_*.py`, `submit_log.py`) khi đã chắc không cần. _(2026-12-13)_
 - [ ] `portfolio` **Brand + README kể chuyện** (tên riêng, demo live, số eval, cách đo). Hỏi BTC về IP + báo team trước khi public. _(2026-12-13)_
 - [ ] `portfolio` **Bài viết** "NL → SQL trên Data Mesh: 53.8% → 96.2%" + LLMOps tiết kiệm chi phí. _(2026-12-13)_
+- [ ] `feature` `portfolio` **Chọn model mạnh hơn: tự nhập API key (BYOK) hoặc nạp credit — MOCK** (Khuê 2026-12-15, ăn theo known limitation #1 "câu không dấu −3% với gpt-4o-mini"): Manager thấy cảnh báo kèm nút "Dùng model mạnh hơn" → (a) nhập API key riêng (chỉ lưu phía client / mã hoá, không log, không gửi đi đâu khác) hoặc (b) "nạp credit" để dùng model mạnh của app. Làm kiểu MOCK: UI + luồng + cờ chọn model theo user, KHÔNG thu tiền thật, KHÔNG nhận key thật lúc demo. Đo trước khi khoe: chạy cột "không dấu" với model mạnh (vd gpt-4.1 / 4.1-mini làm model chính) để có số "−3% → −x%". Rủi ro: BYOK = bề mặt lộ key (guard 2 đầu, xem memory llm-guard-both-ends). _(2026-12-15)_
 
 ## ✅❌ Đã làm
 

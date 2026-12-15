@@ -11,7 +11,7 @@ import { ApiRequestError } from "@/lib/api-error";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { cn } from "@/lib/cn";
-import { looksUnaccented } from "@/lib/diacritics";
+import { CURRENT_MODEL_LABEL, UNACCENTED_ACCURACY_DROP_PCT, looksUnaccented } from "@/lib/diacritics";
 import { Banner } from "@/components/ui";
 import { DevPanelButton } from "@/components/shell/DevPanel";
 import { UC03 } from "./ticketStyles";
@@ -293,7 +293,8 @@ function TicketForm({ question, setQuestion }: { question: string; setQuestion(v
         {!locked && looksUnaccented(question) && (
           <p role="status" className="flex items-start gap-2 font-semibold text-warning">
             <Languages className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Câu đang KHÔNG DẤU: AI dễ hiểu sai. Hãy gõ tiếng Việt có dấu để kết quả chính xác.
+            Câu KHÔNG DẤU làm độ chính xác giảm ~{UNACCENTED_ACCURACY_DROP_PCT}% với model hiện tại ({CURRENT_MODEL_LABEL}). Hãy gõ tiếng
+            Việt có dấu để kết quả chính xác.
           </p>
         )}
         <p className="flex items-start gap-2">
