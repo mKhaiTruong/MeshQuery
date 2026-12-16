@@ -1,0 +1,212 @@
+# 🗺️ Bản đồ pipeline của app: nguồn sự thật DUY NHẤT cho "app có những node nào, nối ra sao".
+#
+# docs/PIPELINE.md (sơ đồ Mermaid, GitHub tự vẽ) sinh từ file này: python -m src.pipeline_map
+# tests/test_pipeline_map.py chặn bản đồ nói dối:
+#   - file src/ nào gọi LLM / embedding (get_llm, .ainvoke, aembed_) mà không node nào khai `file` → đỏ
+#   - prompt prompts/*.md nào không node nào khai `prompt` → đỏ
+#   - node trỏ tới file / prompt / cờ không tồn tại, cạnh trỏ tới node lạ, PIPELINE.md cũ → đỏ
+# Thêm LLM / RAG mới = thêm 1 node + cạnh ở đây, chạy lại lệnh trên.
+#
+# Mỗi node:
+#   label    tên hiện trên sơ đồ (ngắn)
+#   kind     llm | rag | guard | code | human | io
+#   stage    nhóm trên sơ đồ (subgraph)
+#   file     file chính (đường dẫn từ gốc repo); prompt: file trong prompts/ (nếu là LLM)
+#   model    model mặc định (chỉ để đọc; nguồn thật là cờ / config)
+#   flag     tên cờ trong catalog/flags.yaml bật / tắt node (cờ bool default off → vẽ nét đứt)
+#   setting  công tắc còn nằm trong src/config.py (chưa vào flags.yaml), kèm `default: on|off`
+
+stages:
+  plan: "① Hiểu câu hỏi (POST /tickets, /clarification)"
+  gate1: "② Duyệt plan (Analyst)"
+  report: "③ Chạy + báo cáo"
+  gate2: "④ Duyệt báo cáo (Analyst)"
+
+nodes:
+  question:
+    label: "Manager hỏi"
+    kind: io
+    stage: plan
+    file: src/services/ticket_service.py
+  normalize:
+    label: "Chuẩn hoá câu (viết tắt, dấu, năm)"
+    kind: code
+    stage: plan
+    file: src/agents/question_aliases.py
+    flag: normalize
+  fewshot:
+    label: "Few-shot: câu mẫu gần nhất"
+    kind: rag
+    stage: plan
+    file: src/agents/example_retriever.py
+    model: text-embedding-3-small
+    flag: rag_examples
+  input_guards:
+    label: "Guard trước LLM (luật cứng)"
+    kind: guard
+    stage: plan
+    file: src/agents/planner_guards/__init__.py
+  junk_gate:
+    label: "Gate câu nhảm"
+    kind: llm
+    stage: plan
+    file: src/agents/planner_guards/junk_input.py
+    prompt: junk_gate.md
+    model: gpt-4o-mini
+    flag: junk_filter
+  business_context:
+    label: "Ngữ cảnh nghiệp vụ (từ khoá)"
+    kind: rag
+    stage: plan
+    file: src/agents/agentic_rag/planner_context.py
+    flag: rag_enabled
+  planner:
+    label: "Planner: trích slot"
+    kind: llm
+    stage: plan
+    file: src/agents/planner.py
+    prompt: planner.md
+    model: gpt-4o-mini
+  code_decides:
+    label: "Code phán: ready / hỏi lại / chip"
+    kind: code
+    stage: plan
+    file: src/agents/planner_code_decides.py
+    flag: code_decides
+  refusal_verifier:
+    label: "Kiểm từ chối"
+    kind: llm
+    stage: plan
+    file: src/agents/planner.py
+    prompt: refusal_verifier.md
+    model: gpt-4.1-mini
+    flag: refusal_verifier
+  cascade:
+    label: "Cascade: hỏi lại model mạnh"
+    kind: llm
+    stage: plan
+    file: src/agents/planner.py
+    model: gpt-4.1-mini
+  metric_verifier:
+    label: "Kiểm metric của plan"
+    kind: llm
+    stage: plan
+    file: src/agents/planner.py
+    prompt: metric_verifier.md
+    model: gpt-4o-mini
+  clarify:
+    label: "Hỏi lại / chip / từ chối"
+    kind: io
+    stage: plan
+    file: src/services/ticket_service.py
+  rag_sql:
+    label: "RAG-SQL: nháp SQL cho câu lạ"
+    kind: llm
+    stage: plan
+    file: src/agents/rag_sql.py
+    prompt: rag_sql.md
+    flag: rag_sql
+  sql_examples:
+    label: "SQL mẫu đã kiểm (từ khoá)"
+    kind: rag
+    stage: plan
+    file: src/agents/rag_sql.py
+    flag: rag_sql
+  gate1:
+    label: "Analyst duyệt plan"
+    kind: human
+    stage: gate1
+    file: src/services/ticket_service.py
+  plan_revision:
+    label: "Sửa plan theo góp ý"
+    kind: llm
+    stage: gate1
+    file: src/agents/plan_revision.py
+    prompt: plan_revision.md
+    model: gpt-4o-mini
+  execute:
+    label: "Chạy SQL template"
+    kind: code
+    stage: report
+    file: src/services/executor.py
+  chart_selection:
+    label: "Chọn biểu đồ"
+    kind: llm
+    stage: report
+    file: src/services/chart_selection.py
+    prompt: chart_selection.md
+    setting: DASHBOARD_LLM
+    default: off
+  business_insights:
+    label: "Business insights có trích dẫn"
+    kind: llm
+    stage: report
+    file: src/services/business_insights.py
+    prompt: verified_claim_synthesis.md
+    model: gpt-4o
+    setting: BUSINESS_INSIGHTS_ENABLED
+    default: off
+  gate2:
+    label: "Analyst duyệt báo cáo"
+    kind: human
+    stage: gate2
+    file: src/services/ticket_service.py
+  report_regeneration:
+    label: "Viết lại báo cáo theo góp ý"
+    kind: llm
+    stage: gate2
+    file: src/services/report_regeneration.py
+    prompt: report_regeneration.md
+    model: gpt-4o-mini
+  published:
+    label: "Báo cáo gửi Manager"
+    kind: io
+    stage: gate2
+    file: src/services/ticket_service.py
+
+# [từ, tới] hoặc [từ, tới, "nhãn"]
+edges:
+  - [question, normalize]
+  - [normalize, fewshot, "song song"]
+  - [normalize, input_guards]
+  - [input_guards, clarify, "vi phạm"]
+  - [input_guards, junk_gate]
+  - [junk_gate, clarify, "câu nhảm"]
+  - [junk_gate, business_context]
+  - [business_context, planner]
+  - [fewshot, planner, "≤ 4s"]
+  - [planner, code_decides]
+  - [planner, cascade, "hỏi lại / lỗi"]
+  - [cascade, code_decides]
+  - [code_decides, refusal_verifier, "từ chối"]
+  - [refusal_verifier, cascade, "thiếu thông tin"]
+  - [code_decides, metric_verifier, "ready"]
+  - [code_decides, clarify, "thiếu slot"]
+  - [clarify, question, "Manager trả lời"]
+  - [clarify, sql_examples, "unsupported"]
+  - [sql_examples, rag_sql]
+  - [metric_verifier, gate1]
+  - [gate1, plan_revision, "sửa"]
+  - [plan_revision, gate1]
+  - [gate1, execute, "duyệt"]
+  - [execute, chart_selection]
+  - [execute, business_insights]
+  - [chart_selection, gate2]
+  - [business_insights, gate2]
+  - [gate2, report_regeneration, "sửa"]
+  - [report_regeneration, gate2]
+  - [gate2, published, "duyệt"]
+
+# Không vẽ: ReAct /chat của template cũ (ẩn khỏi docs, không nằm trong luồng /tickets) + hạ tầng.
+not_drawn:
+  files:
+    - src/agents/nodes/finalize_node.py
+    - src/agents/nodes/reason_node.py
+    - src/agents/nodes/synthesize_node.py
+    - src/api/routes.py      # chỉ nối dịch vụ (wiring), node thật nằm ở file khác
+    - src/config.py          # chỉ có comment nhắc get_llm
+    - src/services/llm.py    # nhà máy get_llm
+  prompts:
+    - system_prompt.md       # ReAct /chat cũ
+    - safeguards.md
+    - citation_rules.md
