@@ -68,7 +68,7 @@ nodes:
     prompt: planner.md
     model: gpt-4o-mini
   code_decides:
-    label: "Code phán: ready / hỏi lại / chip"
+    label: "Code phán: ready / hỏi lại / từ chối"
     kind: code
     stage: plan
     file: src/agents/planner_code_decides.py
@@ -95,7 +95,7 @@ nodes:
     prompt: metric_verifier.md
     model: gpt-4o-mini
   clarify:
-    label: "Hỏi lại / chip / từ chối"
+    label: "Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối"
     kind: io
     stage: plan
     file: src/services/ticket_service.py
@@ -180,8 +180,9 @@ edges:
   - [cascade, code_decides]
   - [code_decides, refusal_verifier, "từ chối"]
   - [refusal_verifier, cascade, "thiếu thông tin"]
+  - [refusal_verifier, clarify, "ngoài phạm vi → từ chối"]
   - [code_decides, metric_verifier, "ready"]
-  - [code_decides, clarify, "thiếu slot"]
+  - [code_decides, clarify, "hỏi lại: thiếu / mơ hồ slot"]
   - [clarify, question, "Manager trả lời"]
   - [clarify, sql_examples, "unsupported"]
   - [sql_examples, rag_sql]

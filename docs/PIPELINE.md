@@ -14,11 +14,11 @@ flowchart TD
     n_junk_gate(["🤖 Gate câu nhảm<br/><small>gpt-4o-mini</small>"])
     n_business_context[("📚 Ngữ cảnh nghiệp vụ (từ khoá)")]
     n_planner(["🤖 Planner: trích slot<br/><small>gpt-4o-mini</small>"])
-    n_code_decides["⚙️ Code phán: ready / hỏi lại / chip"]
+    n_code_decides["⚙️ Code phán: ready / hỏi lại / từ chối"]
     n_refusal_verifier(["🤖 Kiểm từ chối<br/><small>gpt-4.1-mini</small>"])
     n_cascade(["🤖 Cascade: hỏi lại model mạnh<br/><small>gpt-4.1-mini</small>"])
     n_metric_verifier(["🤖 Kiểm metric của plan<br/><small>gpt-4o-mini</small>"])
-    n_clarify("💬 Hỏi lại / chip / từ chối")
+    n_clarify("💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối")
     n_rag_sql(["🤖 RAG-SQL: nháp SQL cho câu lạ<br/><small>tắt mặc định</small>"])
     n_sql_examples[("📚 SQL mẫu đã kiểm (từ khoá)<br/><small>tắt mặc định</small>")]
   end
@@ -50,8 +50,9 @@ flowchart TD
   n_cascade --> n_code_decides
   n_code_decides -->|"từ chối"| n_refusal_verifier
   n_refusal_verifier -->|"thiếu thông tin"| n_cascade
+  n_refusal_verifier -->|"ngoài phạm vi → từ chối"| n_clarify
   n_code_decides -->|"ready"| n_metric_verifier
-  n_code_decides -->|"thiếu slot"| n_clarify
+  n_code_decides -->|"hỏi lại: thiếu / mơ hồ slot"| n_clarify
   n_clarify -->|"Manager trả lời"| n_question
   n_clarify -->|"unsupported"| n_sql_examples
   n_sql_examples --> n_rag_sql
@@ -112,11 +113,11 @@ flowchart TD
 | 🤖 Gate câu nhảm | llm | gpt-4o-mini | `junk_filter` | `src/agents/planner_guards/junk_input.py` |
 | 📚 Ngữ cảnh nghiệp vụ (từ khoá) | rag |  | `rag_enabled` | `src/agents/agentic_rag/planner_context.py` |
 | 🤖 Planner: trích slot | llm | gpt-4o-mini |  | `src/agents/planner.py` |
-| ⚙️ Code phán: ready / hỏi lại / chip | code |  | `code_decides` | `src/agents/planner_code_decides.py` |
+| ⚙️ Code phán: ready / hỏi lại / từ chối | code |  | `code_decides` | `src/agents/planner_code_decides.py` |
 | 🤖 Kiểm từ chối | llm | gpt-4.1-mini | `refusal_verifier` | `src/agents/planner.py` |
 | 🤖 Cascade: hỏi lại model mạnh | llm | gpt-4.1-mini |  | `src/agents/planner.py` |
 | 🤖 Kiểm metric của plan | llm | gpt-4o-mini |  | `src/agents/planner.py` |
-| 💬 Hỏi lại / chip / từ chối | io |  |  | `src/services/ticket_service.py` |
+| 💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối | io |  |  | `src/services/ticket_service.py` |
 | 🤖 RAG-SQL: nháp SQL cho câu lạ | llm |  | `rag_sql` · tắt | `src/agents/rag_sql.py` |
 | 📚 SQL mẫu đã kiểm (từ khoá) | rag |  | `rag_sql` · tắt | `src/agents/rag_sql.py` |
 | 🧑 Analyst duyệt plan | human |  |  | `src/services/ticket_service.py` |
