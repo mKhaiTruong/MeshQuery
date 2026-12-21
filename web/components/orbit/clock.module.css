@@ -3,6 +3,7 @@
 /* Lớp chồng khít: canvas dây (dưới) / SVG tĩnh / SVG động / SVG phai. */
 .clockStack {
   position: relative;
+  container-type: inline-size; /* cqw cho cỡ chữ số giây */
   /* Vệt sáng chạy dọc dây: 3 lớp nét quầng / thân / lõi (canvas đọc qua getComputedStyle, đọc lại khi Invert Color;
      width theo đơn vị viewBox 456, alpha 0 = bỏ lớp). Nền kem: trắng tinh gần như vô hình → thân vàng hổ phách
      + lõi trắng mảnh ở giữa (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài. */
@@ -34,11 +35,18 @@
   pointer-events: none;
 }
 
-/* Vòng số giây: xoay quanh tâm (= tâm viewBox), layer GPU riêng → xoay không vẽ lại chữ. */
+/* Vòng số giây: khung vuông giữ chỗ cho cả khối, xoay quanh tâm theo --turn (canvas ghi mỗi frame).
+   Từng số xoay ngược --turn → luôn đứng thẳng. Cỡ chữ theo bề rộng khối (cqw) = 13 đơn vị viewBox 456 như bản SVG. */
 .ring {
-  position: relative; /* nằm trên canvas, giữ chỗ cho cả khối */
-  transform-origin: 50% 50%;
+  position: relative; /* nằm trên canvas */
+  width: 100%;
+  aspect-ratio: 1;
+  transform: rotate(var(--turn, 0deg));
   will-change: transform;
+}
+.ringLayer {
+  position: absolute;
+  inset: 0;
 }
 
 .clock {
@@ -66,15 +74,18 @@
 
 .sec,
 .secLive {
-  fill: var(--sec-ink);
+  position: absolute;
+  color: var(--sec-ink);
   font-family: var(--font-mono);
-  font-size: 13px;
-  text-anchor: middle;
-  dominant-baseline: central;
+  font-size: calc(100cqw * 13 / 456);
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(calc(var(--turn, 0deg) * -1));
+  will-change: transform; /* layer riêng: xoay ngược không vẽ lại chữ */
 }
 /* Giây hiện tại: số hiện dần (0.4s), màu nhấn. Dây của nó kéo về tâm trong canvas (0.7s). */
 .secLive {
-  fill: var(--sec-accent);
+  color: var(--sec-accent);
   animation: fadeIn 0.4s ease both;
 }
 @keyframes fadeIn {

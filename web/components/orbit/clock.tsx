@@ -185,9 +185,10 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       const rad = (deg * Math.PI) / 180;
       const rc = Math.cos(rad);
       const rs = Math.sin(rad);
-      // Vòng số (SVG) xoay bằng CSS transform trên layer riêng: compositor làm, không vẽ lại chữ.
-      const rt = `rotate(${deg.toFixed(2)}deg)`;
-      if (ring.current && ring.current.style.transform !== rt) ring.current.style.transform = rt;
+      // Vòng số xoay theo --turn, từng số xoay ngược --turn để luôn đứng thẳng (như cabin vòng đu quay).
+      // Mọi thứ là transform trên layer riêng → compositor làm, không vẽ lại chữ; mỗi frame chỉ ghi 1 biến CSS.
+      const turn = `${deg.toFixed(2)}deg`;
+      if (ring.current && ring.current.style.getPropertyValue("--turn") !== turn) ring.current.style.setProperty("--turn", turn);
       const count = fading ? N : sec + 1;
       for (let i = 0; i < count; i++) sample(i, t, breath, motion, rc, rs, pts);
 
@@ -315,28 +316,27 @@ export function OrbitClock() {
   const sec = now?.getSeconds() ?? -1;
   const hh = now ? pad(now.getHours()) : "";
   const mm = now ? pad(now.getMinutes()) : "";
-  const label = (i: number, cls: string) => (
-    <text key={i} className={cls} x={ORBIT[i].label.x.toFixed(1)} y={ORBIT[i].label.y.toFixed(1)}>
+  // Số giây là chữ HTML (không phải SVG) để từng số xoay ngược riêng mà không vẽ lại: vị trí theo % của khung vuông.
+  const label = (i: number, cls: string, key: string | number = i) => (
+    <span
+      key={key}
+      className={cls}
+      style={{ left: `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`, top: `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%` }}
+    >
       {pad(i)}
-    </text>
+    </span>
   );
   return (
     <div className={s.clockStack}>
       <Strings reduced={reduced} ring={ring} />
       {/* Vòng số: 3 lớp SVG (tĩnh / số mới / phai) cùng xoay 6° mỗi giây (Strings ghi transform). Giờ ở giữa không xoay. */}
       <div ref={ring} className={s.ring} aria-hidden>
-        <svg className={s.clock} viewBox={VB}>
-          {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
-        </svg>
-        {sec >= 0 && (
-          <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB}>
-            {label(sec, s.secLive)}
-          </svg>
-        )}
+        {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
+        {sec >= 0 && label(sec, s.secLive, `live-${sec}`)}
         {rolled > 0 && sec === 0 && (
-          <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB}>
+          <div key={rolled} className={`${s.ringLayer} ${s.clockFade}`}>
             {ORBIT.map((_, i) => label(i, s.sec))}
-          </svg>
+          </div>
         )}
       </div>
       <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
