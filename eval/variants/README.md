@@ -1,0 +1,49 @@
+# Bench biến thể tự động (metamorphic testing)
+
+Tổng quát hoá 2 bench viết tay CDKD (`eval/codau_vs_khongdau/`) + VTDD (`eval/viettat_vs_daydu/`): **mỗi câu AR12 + HO1**
+sinh các biến thể **giữ nghĩa bằng code** (không LLM, $0, chạy lại ra y hệt). Luật: biến thể giữ nghĩa → app phải trả
+**cùng verdict** với câu gốc. Metric = **tỉ lệ bất biến** theo từng phép.
+
+| Phép | Loại | Ví dụ |
+|---|---|---|
+| `khongdau` | strict | Doanh thu tháng 10 → Doanh thu thang 10 |
+| `viettat` | strict | doanh thu Facebook → dt fb (bảng chữ tắt của VTDD, chỉ chữ user thật đã gõ) |
+| `thuong` / `hoa` | strict | ROAS → roas / tháng 10 → THÁNG 10 |
+| `tudem` | strict | … thấp? → Cho mình hỏi … thấp ạ? |
+| `daucau` | strict | bỏ dấu câu cuối + khoảng trắng đôi |
+| `tien` | strict | 20 triệu → 20 củ, 500 nghìn → 500k (KHÔNG có `5m`: app cố ý hỏi lại) |
+| `ky` | plausible | tháng 10/2026, tháng 10 năm 2026 → 10/2026 |
+
+`strict` lật = bug code (normalizer / guard / đối chiếu slot) gần như chắc chắn. `plausible` lật = ứng viên 🟡, duyệt
+trước khi sửa. Không có typo / đổi thứ tự cụm (có thể đổi nghĩa thật → là stress test, không phải bất biến).
+⚠️ Không thay held-out thật: biến thể vẫn nằm trong trí tưởng tượng của mình.
+
+```bash
+python eval/variants/build_dataset.py      # → variants_v1.yaml (tests/test_variant_bench.py báo đỏ khi file cũ)
+# $0: echo (LLM giả trả đúng nhãn) → lật = code tất định làm hỏng
+python eval/ar12/act_eval.py run --mode echo --dataset eval/variants/variants_v1.yaml --repeats 1 --output eval/variants/results/echo_v1.json
+python eval/variants/invariance.py eval/variants/results/echo_v1.json [--markdown]
+```
+
+Live chỉ nên chạy cho **nhóm phép có lật** (lọc dataset), không chạy cả 1246 case.
+
+## Kết quả 2026-12-21 (echo, $0, 2.5 phút)
+
+1246 case = 213 câu gốc (AR12 107 + HO1 106) + 1033 biến thể. Gốc rớt: 0.
+
+| Phép | Loại | Bất biến | Tỉ lệ |
+|---|---|---|---|
+| khongdau | strict | 138/138 | 100.0% |
+| viettat | strict | 112/112 | 100.0% |
+| thuong | strict | 98/98 | 100.0% |
+| hoa | strict | 213/213 | 100.0% |
+| tudem | strict | 213/213 | 100.0% |
+| daucau | strict | 213/213 | 100.0% |
+| tien | strict | 3/3 | 100.0% |
+| ky | plausible | 25/43 | 58.1% |
+| **Tổng** | | **1015/1033** | **98.3%** |
+
+- **7/7 phép strict bất biến 100%**: code tất định đã vững với bỏ dấu, viết tắt, hoa / thường, từ đệm, dấu câu, tiền
+  kiểu nói (công vá CDKD / VTDD giữ được). `tien` mới có 3 câu đủ điều kiện (số + triệu / nghìn) → mẫu nhỏ.
+- **`ky`: 18 lật, cùng 1 kiểu**: kỳ viết `10/2026` (không có chữ "tháng") → app **hỏi lại kỳ** thay vì ready. Ứng
+  viên 🟡 (chờ Khuê duyệt): `MM/YYYY` không thể là ngày/tháng (2026 không phải tháng) nên không mơ hồ.
