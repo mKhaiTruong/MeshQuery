@@ -41,11 +41,9 @@ class Settings(BaseSettings):
     # cho toàn app (đếm in-memory, 1 instance). Vượt trần → HTTP 429 `rate_limited`, không gọi LLM.
     llm_max_tokens: int = Field(default=1024, ge=1, le=16384)
     llm_daily_cap: int = Field(default=150, ge=0)
-    # #146 Business Insights trong draft Gate 2: mặc định TẮT → flow / response y hệt trước #146.
-    business_insights_enabled: bool = False
+    # #146 Business Insights trong draft Gate 2: công tắc bật / tắt là cờ `business_insights` (catalog/flags.yaml).
     business_insights_timeout_seconds: float = Field(default=15, gt=0, le=120)
-    # #144/#148: optional chart choice after query execution; off until evaluated.
-    dashboard_llm: bool = False
+    # #144/#148 chọn biểu đồ bằng LLM: công tắc là cờ `dashboard_llm` (catalog/flags.yaml).
     # Route boilerplate /chat, /chat/resume, /status: không role, không qua LLM_DAILY_CAP, dùng model_generate.
     # BFF chuyển mọi path nên mặc định TẮT (404); chỉ bật khi demo local.
     legacy_chat_enabled: bool = False

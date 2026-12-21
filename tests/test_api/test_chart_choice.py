@@ -14,7 +14,8 @@ from tests.test_services.test_chart_selection import FakeChartLLM
 
 @pytest.fixture
 def setup_chart_api(monkeypatch):
-    settings = Settings(_env_file=None, dashboard_llm=True, planner_llm="openai")
+    monkeypatch.setenv("DASHBOARD_LLM", "1")
+    settings = Settings(_env_file=None, planner_llm="openai")
     llm = FakeChartLLM({"chart_id": "roas:kpi", "intent": "single_value"})
     budget = LLMDailyBudget(cap=10)
     monkeypatch.setattr(chart_selection, "llm_budget", budget)
@@ -35,7 +36,7 @@ def create(api):
     return f"/api/v1/tickets/{response.json()['ticket']['ticket_id']}"
 
 
-def test_chart_choice_is_reviewed_and_published_unchanged_over_http(setup_chart_api):
+def test_chart_choice_is_reviewed_and_published_unchanged_over_http(setup_chart_api, monkeypatch):
     api, settings, llm, budget = setup_chart_api
     url = create(api)
     assert llm.calls == []
@@ -47,7 +48,7 @@ def test_chart_choice_is_reviewed_and_published_unchanged_over_http(setup_chart_
     assert choice == {"id": "roas:kpi", "kind": "kpi", "intent": "single_value", "source": "llm"}
     assert api.get(url, headers=MANAGER).json()["draft_report"] is None
     assert api.post(url + "/report/decision", json=APPROVE, headers=ANALYST_MKT).status_code == 403
-    settings.dashboard_llm = False
+    monkeypatch.setenv("DASHBOARD_LLM", "0")
     response = api.post(url + "/report/decision", json=APPROVE, headers=ANALYST)
     assert response.status_code == 200
     assert response.json()["published_report"]["chart_choice"] == choice
@@ -56,9 +57,9 @@ def test_chart_choice_is_reviewed_and_published_unchanged_over_http(setup_chart_
 
 
 @pytest.mark.parametrize("disabled,stub", [(True, False), (False, True)])
-def test_feature_disabled_or_mock_preserves_old_behavior(setup_chart_api, disabled, stub):
+def test_feature_disabled_or_mock_preserves_old_behavior(setup_chart_api, monkeypatch, disabled, stub):
     api, settings, llm, budget = setup_chart_api
-    settings.dashboard_llm = not disabled
+    monkeypatch.setenv("DASHBOARD_LLM", "0" if disabled else "1")
     settings.planner_llm = "stub" if stub else "openai"
     response = api.post(create(api) + "/plan/decision", json=APPROVE, headers=ANALYST)
     assert response.status_code == 200

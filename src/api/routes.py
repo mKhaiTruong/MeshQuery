@@ -326,10 +326,10 @@ def get_ticket_service(
         store,
         LlmPlanner(llm, summary_label=STUB_PLANNER_LABEL if stub else None, stub_revise=stub),
         report_reviser=LlmReportReviser(llm, stub=stub),
-        chart_selector=LlmChartSelector(enabled=settings.dashboard_llm, stub=stub),
+        chart_selector=LlmChartSelector(enabled=bool(flag("dashboard_llm")), stub=stub),
         business_insights=(
             BusinessInsightService(timeout=settings.business_insights_timeout_seconds, stub=stub)
-            if settings.business_insights_enabled else None
+            if flag("business_insights") else None
         ),
         now=lambda: _now(),  # lambda: test monkeypatch routes._now vẫn có tác dụng
         locks=_TICKET_LOCKS,

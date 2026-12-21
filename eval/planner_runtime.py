@@ -226,12 +226,14 @@ async def run_runtime_case(
         overrides[routes.get_planner_llm] = lambda: llm
     if connector is not None:
         overrides[routes.get_connector] = lambda: connector
+    flag_env = {}  # cờ của catalog/flags.yaml: flag() đọc env mỗi lần gọi → patch env trong lúc chạy case
     if enable_insights or (continue_ticket is not None and llm is not None):
-        settings_update = {"business_insights_enabled": True} if enable_insights else {}
+        if enable_insights:
+            flag_env["BUSINESS_INSIGHTS_ENABLED"] = "1"
         if llm is not None:
-            settings_update["dashboard_llm"] = False
-        overrides[get_settings] = lambda: get_settings().model_copy(update=settings_update)
+            flag_env["DASHBOARD_LLM"] = "0"
     with ExitStack() as stack:
+        stack.enter_context(patch.dict(os.environ, flag_env))
         if insight_llm is not None:
             service = routes.BusinessInsightService
             stack.enter_context(patch.object(

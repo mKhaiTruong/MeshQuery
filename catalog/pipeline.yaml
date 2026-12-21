@@ -13,8 +13,8 @@
 #   stage    nhóm trên sơ đồ (subgraph)
 #   file     file chính (đường dẫn từ gốc repo); prompt: file trong prompts/ (nếu là LLM)
 #   model    model mặc định (chỉ để đọc; nguồn thật là cờ / config)
-#   flag     tên cờ trong catalog/flags.yaml bật / tắt node (cờ bool default off → vẽ nét đứt)
-#   setting  công tắc còn nằm trong src/config.py (chưa vào flags.yaml), kèm `default: on|off`
+#   flag     tên cờ trong catalog/flags.yaml bật / tắt node (cờ bool default off → vẽ nét đứt).
+#            Công tắc CHỈ được nằm trong flags.yaml (không có khoá `setting`: loader báo khoá lạ).
 
 stages:
   plan: "① Hiểu câu hỏi (POST /tickets, /clarification)"
@@ -135,8 +135,7 @@ nodes:
     stage: report
     file: src/services/chart_selection.py
     prompt: chart_selection.md
-    setting: DASHBOARD_LLM
-    default: off
+    flag: dashboard_llm
   business_insights:
     label: "Business insights có trích dẫn"
     kind: llm
@@ -144,8 +143,7 @@ nodes:
     file: src/services/business_insights.py
     prompt: verified_claim_synthesis.md
     model: gpt-4o
-    setting: BUSINESS_INSIGHTS_ENABLED
-    default: off
+    flag: business_insights
   gate2:
     label: "Analyst duyệt báo cáo"
     kind: human

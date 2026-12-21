@@ -36,8 +36,10 @@ def test_planner_llm_rejects_unknown_value():
         Settings(_env_file=None, planner_llm="mock")
 
 
-def test_dashboard_llm_is_opt_in(monkeypatch):
-    monkeypatch.delenv("DASHBOARD_LLM", raising=False)
-    assert Settings(_env_file=None).dashboard_llm is False
-    monkeypatch.setenv("DASHBOARD_LLM", "true")
-    assert Settings(_env_file=None).dashboard_llm is True
+def test_no_switch_lives_in_both_settings_and_flag_registry():
+    """1 công tắc = 1 nơi khai báo: env của cờ trong catalog/flags.yaml không được là field của Settings."""
+    from src.flags import registry
+
+    flag_envs = {spec.env.lower() for spec in registry().values()}
+    both = sorted(flag_envs & set(Settings.model_fields))
+    assert not both, f"Cờ khai báo 2 nơi (bỏ field khỏi src/config.py, đọc bằng flag()): {both}"

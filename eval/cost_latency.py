@@ -21,6 +21,7 @@ from openai._base_client import AsyncAPIClient
 from src.agents import planner, planner_validation
 from src.agents.example_retriever import EMBEDDING_MODEL, ExampleRetriever
 from src.config import get_settings
+from src.flags import flag
 from src.services import (
     business_insights,
     chart_selection,
@@ -396,7 +397,7 @@ def attach_cost_report(report, pricing, repository):
         "planner_llm": config.planner_llm, "llm_max_tokens": config.llm_max_tokens,
         "llm_daily_cap": config.llm_daily_cap, "insight_timeout_seconds": config.business_insights_timeout_seconds,
         "insights_enabled_for_suite": "fixture" in report,
-        "chart_llm_enabled_for_suite": "fixture" in report and report["mode"] == "live" and config.dashboard_llm,
+        "chart_llm_enabled_for_suite": "fixture" in report and report["mode"] == "live" and bool(flag("dashboard_llm")),
     }
     report["pricing_configuration"] = pricing
     report["cost_latency"] = summarize_cost(report["cases"], pricing)

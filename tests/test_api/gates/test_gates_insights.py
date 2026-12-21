@@ -39,7 +39,7 @@ def _insight_llm(fail=False):
 @pytest.fixture
 def insights_on(settings, monkeypatch):
     """Bật cờ + thay LLM insight bằng bản giả (không gọi provider)."""
-    settings.business_insights_enabled = True
+    monkeypatch.setenv("BUSINESS_INSIGHTS_ENABLED", "1")
     state = {"fail": False}
     real = routes.BusinessInsightService
     monkeypatch.setattr(

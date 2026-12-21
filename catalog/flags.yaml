@@ -133,6 +133,20 @@ rag_sql:
   what: "Tầng 5 dự phòng (RAG): câu biến thể không khớp template → lấy SQL mẫu đã kiểm (golden/sql) → LLM chỉnh thành nháp → SQL Guard (`rag_sql_guard`: sqlglot, bảng / cột đúng domain, whitelist hàm, LIMIT ≤ 1000) → hàng đợi Analyst (khung, CHƯA có UI duyệt, nháp không được chạy)."
   runbook: "KHÔNG bật ở production trước khi có UI Analyst duyệt nháp + retriever thật (IDEAS tầng 5). Alert `rag_sql_rejected` / SQL lạ trong log → tắt (=0) ngay."
 
+dashboard_llm:
+  env: DASHBOARD_LLM
+  type: bool
+  default: off
+  what: "Gate 2: sau khi chạy SQL, 1 lượt LLM chọn biểu đồ (`chart_selection.py`, #144/#148) → `chart_choice` trong draft. Tắt = `chart_choice=null`, UI tự chọn. Lỗi / hết quota → draft vẫn ra với biểu đồ dự phòng."
+  runbook: "Biểu đồ chọn sai / LLM chọn biểu đồ tốn quota LLM_DAILY_CAP → tắt (=0); draft vẫn chạy, chart_choice=null."
+
+business_insights:
+  env: BUSINESS_INSIGHTS_ENABLED
+  type: bool
+  default: off
+  what: "Gate 2: nhận xét trên bảng kết quả, mỗi câu phải trích claim đã kiểm (`business_insights.py`, #146). Tắt = key `business_insights` vắng hẳn khỏi draft (response y hệt trước #146). Timeout: BUSINESS_INSIGHTS_TIMEOUT_SECONDS (config)."
+  runbook: "Insight bịa / không trích được claim, Gate 2 chậm (timeout) hoặc $ tăng → tắt (=0); draft vẫn ra, chỉ thiếu phần nhận xét."
+
 alert_discord_webhook:
   env: ALERT_DISCORD_WEBHOOK
   type: str

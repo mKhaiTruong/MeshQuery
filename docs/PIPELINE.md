@@ -123,8 +123,8 @@ flowchart TD
 | 🧑 Analyst duyệt plan | human |  |  | `src/services/ticket_service.py` |
 | 🤖 Sửa plan theo góp ý | llm | gpt-4o-mini |  | `src/agents/plan_revision.py` |
 | ⚙️ Chạy SQL template | code |  |  | `src/services/executor.py` |
-| 🤖 Chọn biểu đồ | llm |  | `DASHBOARD_LLM` (config) · tắt | `src/services/chart_selection.py` |
-| 🤖 Business insights có trích dẫn | llm | gpt-4o | `BUSINESS_INSIGHTS_ENABLED` (config) · tắt | `src/services/business_insights.py` |
+| 🤖 Chọn biểu đồ | llm |  | `dashboard_llm` · tắt | `src/services/chart_selection.py` |
+| 🤖 Business insights có trích dẫn | llm | gpt-4o | `business_insights` · tắt | `src/services/business_insights.py` |
 | 🧑 Analyst duyệt báo cáo | human |  |  | `src/services/ticket_service.py` |
 | 🤖 Viết lại báo cáo theo góp ý | llm | gpt-4o-mini |  | `src/services/report_regeneration.py` |
 | 💬 Báo cáo gửi Manager | io |  |  | `src/services/ticket_service.py` |

@@ -45,15 +45,13 @@ class Node:
     prompt: str | None = None
     model: str | None = None
     flag: str | None = None
-    setting: str | None = None
-    default: bool | None = None
 
     @property
     def on_by_default(self) -> bool:
         if self.flag:
             spec = flag_registry()[self.flag]
             return spec.type != "bool" or bool(spec.default)
-        return self.default is not False
+        return True
 
 
 @cache
@@ -114,7 +112,7 @@ def markdown() -> str:
     on = {kind: sum(n.kind == kind and n.on_by_default for n in nodes.values()) for kind in ("llm", "rag")}
     table = ["| Node | Loại | Model | Công tắc | File |", "|---|---|---|---|---|"]
     for node in nodes.values():
-        switch = f"`{node.flag}`" if node.flag else (f"`{node.setting}` (config)" if node.setting else "")
+        switch = f"`{node.flag}`" if node.flag else ""
         if switch and not node.on_by_default:
             switch += " · tắt"
         table.append(f"| {_ICON[node.kind]} {node.label} | {node.kind} | {node.model or ''} | {switch} "

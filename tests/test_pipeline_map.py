@@ -33,8 +33,6 @@ def test_nodes_point_to_real_things():
             assert (ROOT / "prompts" / node.prompt).is_file(), f"{node.id}: không có prompt {node.prompt}"
         if node.flag:
             assert node.flag in flags, f"{node.id}: cờ {node.flag} không có trong catalog/flags.yaml"
-        if node.setting:
-            assert node.default is not None, f"{node.id}: setting cần kèm default on|off"
     for path in REG["not_drawn"]["files"]:
         assert (ROOT / path).is_file(), f"not_drawn trỏ tới file không tồn tại: {path}"
 

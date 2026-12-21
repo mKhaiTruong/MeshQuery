@@ -21,7 +21,7 @@ def test_registry_loads_and_every_flag_resolves():
 @pytest.mark.parametrize(
     ("name", "expected"),
     [("llm_kill_switch", False), ("junk_filter", True), ("rag_sql", False), ("rag_examples", True),
-     ("rag_enabled", True),
+     ("rag_enabled", True), ("dashboard_llm", False), ("business_insights", False),
      ("cascade_model", "gpt-4.1-mini"), ("junk_model", "gpt-4o-mini"), ("rag_max_per_group", 2)],
 )
 def test_defaults_match_previous_hardcoded_behaviour(monkeypatch, name, expected):
