@@ -1,0 +1,17 @@
+{
+  "id": "clarify",
+  "description": "Ticket mơ hồ (thiếu kỳ) → needs_clarification, Manager chọn chip → Planner chạy lại theo next_by_choice (contract mục 7).",
+  "match": ["dao nay", "gan day", "the nao"],
+  "planner": {
+    "outcome": "needs_clarification",
+    "error": {
+      "code": "needs_clarification",
+      "message": "Bạn muốn xem kỳ nào?",
+      "suggestions": ["Tháng 10/2026", "Quý 3/2026"]
+    },
+    "next_by_choice": {
+      "Tháng 10/2026": "uc03-happy",
+      "Quý 3/2026": "too-broad"
+    }
+  }
+}

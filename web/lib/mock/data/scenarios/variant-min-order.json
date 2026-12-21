@@ -1,0 +1,38 @@
+{
+  "id": "variant-min-order",
+  "description": "Biến thể (MVP3, contract 6.2): mẫu Sales không có tham số ngưỡng → LLM thêm điều kiện. Plan awaiting_variant_approval, phải gửi confirmed_variants = [\"q_sales_1\"].",
+  "match": ["500k", "tu 500", "tro len"],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "status": "awaiting_variant_approval",
+      "operations_remove": ["flag_roas_gap"],
+      "params": { "low_ratio": null },
+      "summary": "Lấy chi phí và doanh thu tự báo theo campaign (Marketing), Net Sales Linear theo campaign chỉ tính đơn từ 500.000đ (Sales), tháng 10/2026; ghép theo tháng × campaign, tính Reported ROAS và Reconciled ROAS.",
+      "queries_patch": {
+        "q_sales_1": {
+          "kind": "variant",
+          "sql": "SELECT to_char(o.order_date, 'YYYY-MM') AS period, a.campaign_id, SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue FROM orders o JOIN order_attribution a ON a.order_id = o.order_id LEFT JOIN (SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d FROM refunds rf JOIN orders o2 ON o2.order_id = rf.order_id WHERE rf.refunded_at < o2.order_date + INTERVAL '30 days' GROUP BY rf.order_id) r ON r.order_id = o.order_id WHERE o.order_status = 'completed' AND (o.gross_amount - o.discount_amount) >= 500000 AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01' GROUP BY 1, 2",
+          "diff_from_template": "  WHERE o.order_status = 'completed'\n+   AND (o.gross_amount - o.discount_amount) >= 500000\n    AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01'",
+          "variant_reason": "Ticket chỉ tính đơn từ 500k trở lên; mẫu gốc không có tham số ngưỡng giá trị đơn."
+        }
+      }
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_variant",
+      "summary_text": "Tháng 10/2026, chỉ tính đơn từ 500.000đ: Reconciled ROAS của mọi campaign đều thấp hơn số nền tảng báo, thấp nhất là FB Prospecting (0) và TikTok Awareness (1,9).",
+      "rows_patch": {
+        "fb_1024": { "reconciled_revenue": 1110000000, "reconciled_roas": 3.7 },
+        "gg_2031": { "reconciled_revenue": 1000000000, "reconciled_roas": 2.5 },
+        "tt_3007": { "reconciled_revenue": 190000000, "reconciled_roas": 1.9 }
+      },
+      "drop_flags": true
+    }
+  },
+  "sources_ref": "uc03-happy"
+}

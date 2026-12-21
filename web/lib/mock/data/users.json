@@ -1,0 +1,5 @@
+[
+  { "id": "mgr_01", "role": "manager", "label": "Manager", "domains": [] },
+  { "id": "ana_all", "role": "analyst", "label": "Analyst · Marketing, Sales", "domains": ["marketing", "sales"] },
+  { "id": "ana_mkt", "role": "analyst", "label": "Analyst · chỉ Marketing", "domains": ["marketing"] }
+]

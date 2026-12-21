@@ -31,6 +31,8 @@ Thumbs.db
 
 # Data (never commit large data)
 data/
+# ...nhưng mock data của web là code (web import trực tiếp) → phải track
+!web/lib/mock/data/
 *.db
 *.sqlite3
 

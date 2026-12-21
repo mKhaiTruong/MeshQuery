@@ -1,0 +1,27 @@
+{
+  "id": "clarify-missing-metric",
+  "description": "Thiếu slot chỉ số (issue #133, backend PR #136), câu mẫu \"Tháng 10/2026 thế nào?\" (kỳ có năm nên chỉ hỏi chỉ số; \"Tháng 10\" không năm thì backend còn hỏi lại kỳ); message chung của backend hiện tại; needs_clarification, proposal = null, chip CHỈ mang giá trị. Chọn chip → ra luôn kết quả: chi phí → metric-query, còn lại (doanh thu / ROAS) → uc03-happy.",
+  "match": ["thang 10/2026 the nao"],
+  "planner": {
+    "outcome": "needs_clarification",
+    "error": {
+      "code": "needs_clarification",
+      "message": "Cần làm rõ yêu cầu phân tích.",
+      "suggestions": [
+        "Dùng chi phí quảng cáo.",
+        "Dùng doanh thu quy gán quảng cáo.",
+        "Dùng doanh thu đối soát.",
+        "Dùng ROAS báo cáo.",
+        "Dùng ROAS đối soát."
+      ],
+      "proposal": null
+    },
+    "next_by_choice": {
+      "Dùng chi phí quảng cáo.": "metric-query",
+      "Dùng doanh thu quy gán quảng cáo.": "uc03-happy",
+      "Dùng doanh thu đối soát.": "uc03-happy",
+      "Dùng ROAS báo cáo.": "uc03-happy",
+      "Dùng ROAS đối soát.": "uc03-happy"
+    }
+  }
+}

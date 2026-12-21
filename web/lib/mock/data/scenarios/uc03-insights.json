@@ -1,0 +1,484 @@
+{
+  "id": "uc03-insights",
+  "description": "Dữ liệu mẫu Business Insights cho UC03 tháng 10/2026. Mock gắn nhận định và đưa chúng về pending sau khi duyệt Gate 1.",
+  "match": [],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy"
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_uc03_bi",
+      "business_insights": {
+        "evidence_id": "ev1_9bef6d80ab4d307cd8351fda6303370ab4b47b4ac696c351d9434f8a26223042",
+        "insights": [
+          {
+            "insight_id": "4a5eac38c70f560da581875c54c34e6f",
+            "text": "TikTok Awareness có Reported ROAS 6,5 nhưng Reconciled ROAS chỉ 2,6, chênh 3,9 điểm; mức 2,6 thấp hơn ngưỡng 0,7 × 6,5 = 4,55 nên campaign bị gắn cờ.",
+            "next_analysis": "Đối chiếu đơn TikTok Awareness với Net Sales theo ngày để tìm phần doanh thu nền tảng ghi nhận nhưng không thành đơn thực.",
+            "claim_refs": [
+              "ac1_2d3eedffc999b5cb401b5122f71794d3c133a6ce1a3b2173665cc795ae2eceb4",
+              "ac1_4c32b67ee95521266cf78199483febcfb0ba81d5840764d0f36e95bddfdbe101",
+              "ac1_95bd29e4ba9823aa673169ff3365f8335da137bfc1fe6a64c39f968d990730eb"
+            ],
+            "verdict": "supported",
+            "content_hash": "74aae3b1d038a43747ba0e5db7025d7ee17de2b110337b37efccb774344f34d9",
+            "report_revision": 1,
+            "review_status": "pending",
+            "verification": null
+          },
+          {
+            "insight_id": "abd04f3bfd863585fe213a77a408878d",
+            "text": "FB Q4 Retarget có Reported ROAS 6,0, trên trung vị 5,5, nhưng Reconciled ROAS 4,5 vẫn cao hơn ngưỡng 0,7 × 6,0 = 4,2 nên không bị gắn cờ.",
+            "next_analysis": null,
+            "claim_refs": [
+              "ac1_2b718699a338d149cdf6970eb04705fa43c1b5e908ac3c10a01d4b6cde0dcc1d",
+              "ac1_d8d0d2cf9b4afa0de4b64d66f807b5462e6e48d3e1b3aa6ae2e939585610912a",
+              "ac1_ca573306ad05e05708a33ad3780ca1104763769ca4e0cab54e4c36a486f9ab48"
+            ],
+            "verdict": "uncertain",
+            "content_hash": "7397ff823c1235f0fdf5e619270488ce4e208a191cc25dca97dbae5e68d44a37",
+            "report_revision": 1,
+            "review_status": "pending",
+            "verification": null
+          },
+          {
+            "insight_id": "b8cc459983cdc6d1eee6551c619c23e8",
+            "text": "Có thể cân nhắc dời một phần ngân sách TikTok Awareness sang FB Q4 Retarget, vì FB Q4 Retarget giữ được doanh thu sau đối soát tốt hơn (Reconciled ROAS 4,5 so với 2,6).",
+            "next_analysis": "Kiểm tra tệp khách retarget của Facebook còn đủ lớn để nhận thêm ngân sách mà không làm giảm Reconciled ROAS.",
+            "claim_refs": [
+              "ac1_2d3eedffc999b5cb401b5122f71794d3c133a6ce1a3b2173665cc795ae2eceb4",
+              "ac1_d8d0d2cf9b4afa0de4b64d66f807b5462e6e48d3e1b3aa6ae2e939585610912a"
+            ],
+            "verdict": "uncertain",
+            "content_hash": "4c655e982a6a76ab9d8f843252ca78e4b8a9fee407d53a3ab482b0ad4f9c4a9f",
+            "report_revision": 1,
+            "review_status": "pending",
+            "verification": null
+          },
+          {
+            "insight_id": "3b12aa0dfd4cb1e0943701d0e7ee54a9",
+            "text": "Mọi campaign có Reported ROAS trên trung vị 5,5 trong tháng 10/2026 đều bị gắn cờ chênh lệch ROAS.",
+            "next_analysis": null,
+            "claim_refs": [
+              "ac1_5320cdd5e66d00841526868d1e3c3e278169bc6dd72360cfb99c42082bd5aa78",
+              "ac1_2b718699a338d149cdf6970eb04705fa43c1b5e908ac3c10a01d4b6cde0dcc1d",
+              "ac1_ca573306ad05e05708a33ad3780ca1104763769ca4e0cab54e4c36a486f9ab48"
+            ],
+            "verdict": "unsupported",
+            "content_hash": "165146fd08cd88e067f2c7e2943fbad7247dee4881294d7ccc22c69cae750ab1",
+            "report_revision": 1,
+            "review_status": "pending",
+            "verification": null
+          }
+        ]
+      }
+    }
+  },
+  "sources_ref": "uc03-happy",
+  "insight_evidence": {
+    "evidence_id": "ev1_9bef6d80ab4d307cd8351fda6303370ab4b47b4ac696c351d9434f8a26223042",
+    "verified_claims": {
+      "ac1_2d3eedffc999b5cb401b5122f71794d3c133a6ce1a3b2173665cc795ae2eceb4": {
+        "relation": "difference",
+        "operation": "roas_gap",
+        "expected": {
+          "value": "3.9",
+          "state": "observed"
+        },
+        "result_metric": "roas_gap",
+        "result_unit": "ratio",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "6.5",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "650000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "100000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "metric_value",
+            "metric": "reconciled_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "2.6",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "260000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "100000000",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_4c32b67ee95521266cf78199483febcfb0ba81d5840764d0f36e95bddfdbe101": {
+        "relation": "lt",
+        "operation": "threshold",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reconciled_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "2.6",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "260000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "100000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "6.5",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "650000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "100000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "low_ratio",
+            "metric": "reconciled_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "0.7",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_95bd29e4ba9823aa673169ff3365f8335da137bfc1fe6a64c39f968d990730eb": {
+        "relation": "asserts",
+        "operation": "assertion",
+        "expected_decision": true,
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "uc03_flag",
+            "metric": "reconciled_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "boolean",
+            "decision": true
+          }
+        ]
+      },
+      "ac1_5320cdd5e66d00841526868d1e3c3e278169bc6dd72360cfb99c42082bd5aa78": {
+        "relation": "gt",
+        "operation": "uc03_condition",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "tt_3007",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "6.5",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "650000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "100000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "median",
+            "metric": "reported_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "5.5",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_2b718699a338d149cdf6970eb04705fa43c1b5e908ac3c10a01d4b6cde0dcc1d": {
+        "relation": "gt",
+        "operation": "uc03_condition",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "fb_1024",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "6.0",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "1800000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "300000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "median",
+            "metric": "reported_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "5.5",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_d8d0d2cf9b4afa0de4b64d66f807b5462e6e48d3e1b3aa6ae2e939585610912a": {
+        "relation": "gt",
+        "operation": "uc03_condition",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reconciled_roas",
+            "subject": "fb_1024",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "4.5",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "1350000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "300000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "fb_1024",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "6.0",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "1800000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "300000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "low_ratio",
+            "metric": "reconciled_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "0.7",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_ca573306ad05e05708a33ad3780ca1104763769ca4e0cab54e4c36a486f9ab48": {
+        "relation": "asserts",
+        "operation": "assertion",
+        "expected_decision": false,
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "uc03_flag",
+            "metric": "reconciled_roas",
+            "subject": "fb_1024",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "boolean",
+            "decision": false
+          }
+        ]
+      },
+      "ac1_9a188398f0fb4b23540bc6a37ff451d353e6fd43092e9c8ea292cca79e95719a": {
+        "relation": "lt",
+        "operation": "uc03_condition",
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "metric_value",
+            "metric": "reported_roas",
+            "subject": "gg_2031",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "3.5",
+              "state": "observed"
+            },
+            "numerator": {
+              "value": "1400000000",
+              "state": "observed"
+            },
+            "denominator": {
+              "value": "400000000",
+              "state": "observed"
+            }
+          },
+          {
+            "kind": "median",
+            "metric": "reported_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "ratio",
+            "measure": {
+              "value": "5.5",
+              "state": "observed"
+            }
+          }
+        ]
+      },
+      "ac1_e1c68609c63dca7df286bc371a2b727172cb3436630023992f00bbecaa693ca1": {
+        "relation": "asserts",
+        "operation": "assertion",
+        "expected_decision": false,
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "uc03_flag",
+            "metric": "reconciled_roas",
+            "subject": "gg_2031",
+            "subject_kind": "campaign",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "boolean",
+            "decision": false
+          }
+        ]
+      },
+      "ac1_f33a0f4406ab047a7059d01e3539044cc498d597b1ac728bba6a2fbd3a1542fa": {
+        "relation": "asserts",
+        "operation": "assertion",
+        "expected": {
+          "value": "4",
+          "state": "observed"
+        },
+        "allow_imputed": false,
+        "operands": [
+          {
+            "kind": "eligible_count",
+            "metric": "reported_roas",
+            "subject": "campaigns_with_spend",
+            "subject_kind": "population",
+            "periods": [
+              "2026-10"
+            ],
+            "unit": "count",
+            "measure": {
+              "value": "4",
+              "state": "observed"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

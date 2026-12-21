@@ -1,0 +1,16 @@
+{
+  "id": "metric-no-summary",
+  "description": "INT-02 query_metric nhưng draft chưa có lời (summary_text = null, Number check fail). Backend develop không tạo ra draft này (schema bắt number=pass phải có lời); giữ để kiểm UI phòng thủ: ô lời ẩn, Approve tắt, chỉ còn Reject (issue #77).",
+  "match": ["[demo] metric null"],
+  "planner": { "outcome": "plan", "plan_ref": "metric-query" },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "metric-query",
+    "draft_patch": {
+      "report_id": "rp_metric_nosum",
+      "summary_text": null,
+      "checks": { "grain": "pass", "number": "fail" }
+    }
+  },
+  "sources_ref": "metric-query"
+}

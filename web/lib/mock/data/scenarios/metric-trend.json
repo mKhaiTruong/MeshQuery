@@ -1,0 +1,270 @@
+{
+  "id": "metric-trend",
+  "description": "INT-02 trend_analysis (PR #66): chi phí quảng cáo 3 kỳ 08 → 10/2026, 1 query / kỳ; trend_table có kỳ thiếu (null, không nội suy).",
+  "match": [
+    "xu huong",
+    "3 thang gan nhat"
+  ],
+  "planner": {
+    "outcome": "plan",
+    "plan_ref": "uc03-happy",
+    "plan_patch": {
+      "domains": [
+        "marketing"
+      ],
+      "metrics": [
+        "ad_spend"
+      ],
+      "operations": [
+        {
+          "op": "aggregate",
+          "args": {
+            "by": [
+              "period",
+              "campaign_id"
+            ]
+          }
+        },
+        {
+          "op": "trend_analysis",
+          "args": {
+            "metric": "ad_spend",
+            "periods": [
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ]
+          }
+        }
+      ],
+      "params": {
+        "low_ratio": null,
+        "period_start": "2026-08-01"
+      },
+      "summary": "Lấy chi phí quảng cáo theo campaign (Marketing) cho từng tháng 08, 09, 10/2026 (1 query / tháng), rồi xếp thành chuỗi theo kỳ.",
+      "queries_patch": {
+        "q_mkt_1": {
+          "query_id": "q_mkt_3"
+        }
+      },
+      "queries_clone_for_period": [
+        {
+          "period": "2026-08",
+          "id_suffix": "_1",
+          "start": "2026-08-01",
+          "end": "2026-09-01"
+        },
+        {
+          "period": "2026-09",
+          "id_suffix": "_2",
+          "start": "2026-09-01",
+          "end": "2026-10-01"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "outcome": "ok",
+    "draft_ref": "uc03-happy",
+    "draft_patch": {
+      "report_id": "rp_metric_trend",
+      "chart_choice": { "id": "trend_total:line", "kind": "line", "intent": "change_over_time", "source": "llm" },
+      "summary_text": "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n- Tổng: 630000000 → 730000000 → 1000000000 VND\n- FB Q4 Retarget (fb_1024): 250000000 → 280000000 → 300000000 VND\n- FB Prospecting (fb_1031): – → – → 200000000 VND\n- Google Search Brand (gg_2031): 380000000 → 390000000 → 400000000 VND\n- TikTok Awareness (tt_3007): – → 60000000 → 100000000 VND",
+      "checks": {
+        "grain": "pass",
+        "number": "pass"
+      },
+      "rows": [],
+      "drop_flags": true,
+      "domain_results": [
+        {
+          "query_id": "q_mkt_1",
+          "domain": "marketing",
+          "status": "ok",
+          "elapsed_ms": 110,
+          "columns": [
+            "period",
+            "campaign_id",
+            "campaign_name",
+            "channel",
+            "ad_spend",
+            "attributed_revenue"
+          ],
+          "rows": [
+            [
+              "2026-08",
+              "fb_1024",
+              "FB Q4 Retarget",
+              "facebook",
+              250000000,
+              1500000000
+            ],
+            [
+              "2026-08",
+              "gg_2031",
+              "Google Search Brand",
+              "google",
+              380000000,
+              1330000000
+            ]
+          ]
+        },
+        {
+          "query_id": "q_mkt_2",
+          "domain": "marketing",
+          "status": "ok",
+          "elapsed_ms": 120,
+          "columns": [
+            "period",
+            "campaign_id",
+            "campaign_name",
+            "channel",
+            "ad_spend",
+            "attributed_revenue"
+          ],
+          "rows": [
+            [
+              "2026-09",
+              "fb_1024",
+              "FB Q4 Retarget",
+              "facebook",
+              280000000,
+              1680000000
+            ],
+            [
+              "2026-09",
+              "gg_2031",
+              "Google Search Brand",
+              "google",
+              390000000,
+              1365000000
+            ],
+            [
+              "2026-09",
+              "tt_3007",
+              "TikTok Awareness",
+              "tiktok",
+              60000000,
+              390000000
+            ]
+          ]
+        },
+        {
+          "query_id": "q_mkt_3",
+          "domain": "marketing",
+          "status": "ok",
+          "elapsed_ms": 130,
+          "columns": [
+            "period",
+            "campaign_id",
+            "campaign_name",
+            "channel",
+            "ad_spend",
+            "attributed_revenue"
+          ],
+          "rows": [
+            [
+              "2026-10",
+              "fb_1024",
+              "FB Q4 Retarget",
+              "facebook",
+              300000000,
+              1800000000
+            ],
+            [
+              "2026-10",
+              "fb_1031",
+              "FB Prospecting",
+              "facebook",
+              200000000,
+              1000000000
+            ],
+            [
+              "2026-10",
+              "gg_2031",
+              "Google Search Brand",
+              "google",
+              400000000,
+              1400000000
+            ],
+            [
+              "2026-10",
+              "tt_3007",
+              "TikTok Awareness",
+              "tiktok",
+              100000000,
+              650000000
+            ]
+          ]
+        }
+      ],
+      "trend_table": {
+        "metric": "ad_spend",
+        "unit": "VND",
+        "periods": [
+          "2026-08",
+          "2026-09",
+          "2026-10"
+        ],
+        "rows": [
+          {
+            "campaign_id": "fb_1024",
+            "campaign_name": "FB Q4 Retarget",
+            "channel": "facebook",
+            "values": [
+              "250000000",
+              "280000000",
+              "300000000"
+            ]
+          },
+          {
+            "campaign_id": "fb_1031",
+            "campaign_name": "FB Prospecting",
+            "channel": "facebook",
+            "values": [
+              null,
+              null,
+              "200000000"
+            ]
+          },
+          {
+            "campaign_id": "gg_2031",
+            "campaign_name": "Google Search Brand",
+            "channel": "google",
+            "values": [
+              "380000000",
+              "390000000",
+              "400000000"
+            ]
+          },
+          {
+            "campaign_id": "tt_3007",
+            "campaign_name": "TikTok Awareness",
+            "channel": "tiktok",
+            "values": [
+              null,
+              "60000000",
+              "100000000"
+            ]
+          }
+        ],
+        "totals": [
+          "630000000",
+          "730000000",
+          "1000000000"
+        ]
+      }
+    }
+  },
+  "sources": [
+    {
+      "domain": "marketing",
+      "tables": [
+        "marketing.ad_spend",
+        "marketing.campaigns"
+      ],
+      "metric_definition": "spend và attributed_revenue (doanh thu nền tảng ads tự báo) theo ngày chi, theo campaign",
+      "template_id": "mkt_spend_by_campaign"
+    }
+  ]
+}
