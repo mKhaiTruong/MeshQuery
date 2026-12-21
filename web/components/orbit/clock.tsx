@@ -6,7 +6,8 @@
  * Dây theo video ref của Khuê (design/refs/Screen Recording 2026-12-21 214120.mp4): mỗi sợi là 1 đường cong mềm
  * (bezier bậc 3), 2 điểm điều khiển đung đưa chậm, lệch pha → thân dây uốn C rồi S rồi duỗi, biên độ lớn; 2 đầu
  * ghim chặt. Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
- * Ánh sáng thở (Khuê giữ): độ sáng lên xuống nhẹ thành sóng chạy dọc dây, mỗi sợi 1 nhịp thở riêng, không có vệt đậm.
+ * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos"): độ sáng CẢ sợi = (1 + sin(ωt − φ·i)) / 2 → sáng lên, dịu xuống đều
+ * đặn như đèn ngủ; sợi sau trễ pha sợi trước 1 chút → nhịp thở lan dần quanh vòng.
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -32,7 +33,9 @@ const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
 const SWING = 0.2; // biên độ đung đưa của mỗi điểm điều khiển (tỉ lệ độ dài dây)
 const THROW = 0.5; // dây mới: độ võng ban đầu (tỉ lệ độ dài dây), tắt dần
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
-const LEVELS = 8; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke
+const LEVELS = 12; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke
+const BREATH_S = 4; // 1 nhịp thở (hít vào + thở ra)
+const BREATH_LAG = 0.3; // sợi i trễ pha sợi i-1 (rad) → nhịp thở lan dần quanh vòng
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -62,12 +65,6 @@ const ORBIT = Array.from({ length: N }, (_, i) => {
     w2: TAU / (5 + 4 * hash(i, 3)),
     ph2: TAU * hash(i, 4),
     throwDir: hash(i, 5) < 0.5 ? -1 : 1,
-    // Ánh sáng thở: 1 sóng sáng chạy từ số về tâm (~0.7–1.1 bước sóng / dây), cả sợi sáng lên / dịu xuống theo nhịp riêng.
-    glowK: TAU * (0.7 + 0.4 * hash(i, 8)),
-    glowW: TAU / (4 + 3 * hash(i, 9)),
-    glowPh: TAU * hash(i, 10),
-    breathW: TAU / (6 + 4 * hash(i, 17)),
-    breathPh: TAU * hash(i, 18),
   };
 });
 
@@ -218,17 +215,15 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
         return;
       }
 
-      // Ánh sáng thở: mỗi khúc 1 mức sáng = sóng sáng chạy dọc dây × nhịp thở của cả sợi; mờ dần về 2 đầu (tâm hội tụ
-      // 60 sợi → không để sáng dồn thành đốm). Khúc cùng mức gom chung 1 lần stroke.
+      // Ánh sáng thở: cả sợi cùng 1 độ sáng theo hình sin của thời gian (sợi sau trễ pha 1 chút); chỉ mờ dần ở 2 đầu
+      // (tâm hội tụ 60 sợi → không để sáng dồn thành đốm). Khúc cùng mức gom chung 1 lần stroke.
       for (const b of buckets) b.length = 0;
       for (let i = 0; i < sec; i++) {
-        const o = ORBIT[i];
-        const breathe = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(o.breathW * t + o.breathPh));
+        const breathe = 0.5 + 0.5 * Math.sin((TAU * t) / BREATH_S - BREATH_LAG * i);
         for (let j = 0; j < SEG; j++) {
           const u = (j + 0.5) / SEG;
           const ends = Math.min(1, u * 5) * Math.min(1, (1 - u) * 3);
-          const wave = 0.5 + 0.5 * Math.sin(o.glowK * u - o.glowW * t + o.glowPh);
-          const level = Math.round(breathe * ends * wave * wave * LEVELS) - 1;
+          const level = Math.round(breathe * ends * LEVELS) - 1;
           if (level >= 0) buckets[level].push(i, j / SEG, (j + 1) / SEG);
         }
       }
