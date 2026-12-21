@@ -57,7 +57,7 @@
    animate border-radius (sẽ vẽ lại ảnh to mỗi frame). */
 .menu {
   --browse-scale: 0.7;
-  --reel-gap: 40px;
+  --reel-gap: 140px; /* khe giữa các banner lúc thu nhỏ (Khuê: cách nhau xa) */
   --zoom-ms: 550ms;
 }
 .zoom {
