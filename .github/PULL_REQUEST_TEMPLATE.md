@@ -1,22 +1,17 @@
 ## Thay đổi gì
 
-<!-- Mô tả ngắn gọn. Nếu sửa Technical Book, ghi rõ chương nào và vì sao. -->
+<!-- Mô tả ngắn gọn + vì sao. -->
 
 ## Loại thay đổi
 
 - [ ] `fix` — sửa lỗi
 - [ ] `feat` — tính năng mới
-- [ ] `docs` — **nội dung Technical Book** (`docs/guide/**`) → cần review của @AI20K-Build-Phase/book-maintainers
+- [ ] `docs`
 - [ ] `chore` / `refactor` / `test`
 
 ## Checklist
 
-- [ ] `ruff check .` sạch
+- [ ] `ruff check src tests` sạch
 - [ ] `pytest` xanh
+- [ ] Đổi hành vi Planner → echo AR12 + HO1 xanh (`eval/README.md`)
 - [ ] **Không có API key / token / credential** trong diff (kể cả `.env.example`)
-- [ ] Nếu đụng `docs/guide/**`: đã kiểm tra nội dung hiển thị đúng và link không chết
-
-<!--
-Nhắc: nội dung docs/guide/ merge vào main sẽ được đồng bộ lên
-https://phoenix.note.transformerlabs.ai/technical-book
--->

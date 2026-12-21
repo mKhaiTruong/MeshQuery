@@ -4,7 +4,7 @@
 
 **Không** mở public issue cho lỗ hổng bảo mật.
 
-Dùng [GitHub Security Advisories](https://github.com/AI20K-Build-Phase/starter-code-template/security/advisories/new)
+Dùng [GitHub Security Advisories](https://github.com/mKhaiTruong/MeshQuery/security/advisories/new)
 để báo cáo riêng tư. Vui lòng mô tả: loại lỗ hổng, file/dòng liên quan, các bước
 tái hiện, và tác động bạn đánh giá.
 
@@ -23,17 +23,14 @@ Làm theo thứ tự này:
 3. Nếu cần xoá khỏi history, dùng
    [git-filter-repo](https://github.com/newren/git-filter-repo) rồi force-push.
    Lưu ý việc này viết lại history, mọi người phải re-clone.
-4. Báo maintainer để kiểm tra fork và cache của GitHub.
+4. Báo maintainer (qua Security Advisories ở trên) để kiểm tra fork và cache của GitHub.
 
-## Bảo mật khi dùng template này
+## Khi làm việc với repo
 
 - **Không bao giờ** đặt key thật vào `.env.example` — file đó được commit.
   Key thật đặt trong `.env` (đã có trong `.gitignore`).
-- `AI_LOG_API_KEY` là key **riêng của từng đội**, lấy từ link mời của BTC.
-  Không chia sẻ, không commit.
 - Trước khi push, tự kiểm tra nhanh:
   ```bash
   git diff --cached | grep -iE "api[_-]?key|secret|token|password"
   ```
-- Thư mục `.ai-log/` chứa nội dung prompt của bạn. Kiểm tra trước khi public
-  một repo có sẵn log — prompt có thể vô tình chứa dữ liệu nhạy cảm.
+- Quét toàn bộ history: `python scripts/run_security_scans.py` (gitleaks + audit dependency).
