@@ -1,21 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useTickets } from "@/hooks/tickets";
 import { useClarify, useCreateTicket } from "@/hooks/mutations";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { QUESTION_MAX, type TicketView } from "@/lib/contract";
+import { QUESTION_MAX, type TicketStatus, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
 import s from "./den.module.css";
 
 /**
- * UI Manager "Bàn hỏi" (prototype): ngồi một mình ở bàn, một ngọn đèn treo, nhà cái (app) khuất trong bóng tối.
- * Câu hỏi = mảnh giấy · hỏi lại = nhà cái chia bài (chip) · "Ý bạn là…" = 1 lá ngửa + dấu sáp [Đúng] ·
- * chờ Analyst = lá úp · báo cáo = lá đỏ lật được. Lịch sử cũ chìm dần vào bóng tối phía trên.
- * Dữ liệu thật qua `api` (mock khi NEXT_PUBLIC_USE_MOCK != 0); không đụng /ask, /tickets.
+ * UI Manager "Bàn hỏi" (prototype): một ván bài dưới một ngọn đèn.
+ * Bàn 4×2 — hàng trên: 4 lá úp của nhà cái (hình nhân trùm đen); hàng dưới: 4 ô của Manager.
+ * Hỏi → lá câu hỏi nằm ở ô dưới. OK → lật "ĐÃ NHẬN" rồi ném vào kho bài (= hàng đợi Analyst);
+ * không hỗ trợ → lật ✕, vẫn vào kho. Chưa rõ → nhà cái lên tiếng, lật hàng trên thành lựa chọn, Manager bấm.
+ * Bấm kho → xem mọi lá đã hỏi. Dữ liệu thật qua `api` (mock mặc định); không đụng /ask, /tickets.
  */
+
+const SLOTS = 4;
+const FLIP_MS = 650;
+const HOLD_MS = 1100;
+const THROW_MS = 700;
+
+type Phase = "flip" | "throw";
+
 export function ManagerDen() {
   const { user, ready, switchUser } = useDemoUser();
   // Prototype: vào thẳng vai Manager demo (đăng nhập thật thuộc bước "login chung theme").
@@ -23,39 +32,80 @@ export function ManagerDen() {
     if (ready && user?.role !== "manager") switchUser("mgr_01");
   }, [ready, user, switchUser]);
 
+  const reduced = useReducedMotion();
   const { data: tickets } = useTickets();
   const create = useCreateTicket();
   const [pending, setPending] = useState<string | null>(null);
-  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [phases, setPhases] = useState<Record<string, Phase>>({});
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [deckOpen, setDeckOpen] = useState(false);
+  const [voiceOverride, setVoiceOverride] = useState<string | null>(null);
+  const deckRef = useRef<HTMLButtonElement>(null);
+  // Mọi lá úp lúc vào bàn; chỉ lật khi Manager ra tay (hỏi / trả lời / bấm lá của mình). Kết quả thì đã được dàn sẵn.
+  const [revealed, setRevealed] = useState<Record<string, true>>({});
+  const reveal = (id: string) => {
+    setRevealed((r) => ({ ...r, [id]: true }));
+    setFocusId(id);
+  };
 
-  const history = useMemo(
+  const all = useMemo(
     () => [...(tickets ?? [])].sort((a, b) => Date.parse(a.ticket.created_at) - Date.parse(b.ticket.created_at)),
     [tickets],
   );
-  const last = history.at(-1);
-  // Câu cuối đang chờ làm rõ → ô nhập trả lời nhà cái (bấm "hỏi câu khác" để bỏ).
-  const answering = replyTo ?? (last?.ticket.status === "needs_clarification" ? last.ticket.ticket_id : null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const target = answering && answering !== dismissed ? history.find((v) => v.ticket.ticket_id === answering) ?? null : null;
+  // Ô dưới: lá đang chờ làm rõ + lá đang lật / bay vào kho. Còn lại nằm trong kho.
+  const onTable = all.filter((v) => v.ticket.status === "needs_clarification" || phases[v.ticket.ticket_id]);
+  const slots = onTable.slice(-SLOTS + (pending ? 1 : 0));
+  const deck = all.filter((v) => !onTable.includes(v)).reverse();
+  const clarifying = slots.filter((v) => v.ticket.status === "needs_clarification" && !phases[v.ticket.ticket_id]);
+  const focused = clarifying.find((v) => v.ticket.ticket_id === focusId && revealed[focusId]) ?? null;
+  const clarify = useClarify(focused?.ticket.ticket_id ?? "");
+  const busy = !!pending || clarify.isPending;
 
-  const scroller = useRef<HTMLDivElement>(null);
-  const seen = useRef(false);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el || !history.length) return;
-    // Lần đầu: nhảy thẳng xuống cuối; sau đó: trượt êm khi có lượt mới.
-    el.scrollTo({ top: el.scrollHeight, behavior: seen.current ? "smooth" : "auto" });
-    seen.current = true;
-  }, [history.length, pending, last?.ticket.status, last?.clarifications?.length]);
+  /** Lá vừa có kết quả (không còn hỏi lại): lật → giữ → ném vào kho. */
+  const resolve = (view: TicketView) => {
+    if (view.ticket.status === "needs_clarification") {
+      reveal(view.ticket.ticket_id);
+      return;
+    }
+    const id = view.ticket.ticket_id;
+    if (view.ticket.status === "unsupported") setVoiceOverride(view.error?.message ?? "Điều đó nằm ngoài những gì ta nắm giữ.");
+    else setVoiceOverride("Ta nhận lá này. Nó sẽ nằm trong kho, chờ Analyst.");
+    if (reduced) return;
+    setPhases((p) => ({ ...p, [id]: "flip" }));
+    window.setTimeout(() => setPhases((p) => ({ ...p, [id]: "throw" })), FLIP_MS + HOLD_MS);
+    window.setTimeout(() => {
+      setPhases(({ [id]: _, ...rest }) => rest);
+      setVoiceOverride(null);
+    }, FLIP_MS + HOLD_MS + THROW_MS);
+  };
 
   const ask = (question: string) => {
     setPending(question);
-    create.mutate({ question }, { onSettled: () => setPending(null) });
+    setVoiceOverride(null);
+    // mutateAsync: promise luôn về, không như callback của mutate() (TanStack có lúc bỏ qua → lá vào kho mà không lật).
+    create
+      .mutateAsync({ question })
+      .then(resolve)
+      .catch(() => undefined) // lỗi hiện qua create.error
+      .finally(() => setPending(null));
   };
+  const answer = (body: { choice?: string; confirm?: boolean }) => {
+    setWriting(false);
+    clarify
+      .mutateAsync(body)
+      .then(resolve)
+      .catch(() => undefined); // lỗi hiện qua clarify.error
+  };
+
+  const voice = pending
+    ? "…"
+    : (voiceOverride ?? (focused ? (focused.error?.message ?? "Ta cần biết thêm.") : "Đặt câu hỏi lên bàn."));
+  const error = create.error ?? clarify.error;
 
   return (
     <div className={s.root}>
-      <Scene awake={!!pending || create.isPending} />
+      <Scene />
       <div className={s.frame}>
         <header className={s.top}>
           <span className={s.brand}>MESHQUERY</span>
@@ -64,46 +114,55 @@ export function ManagerDen() {
           </span>
         </header>
 
-        <div ref={scroller} className={s.scroll}>
-          <div className={s.column}>
-            <p className={s.opening}>Ngồi đi. Hỏi điều anh muốn biết về những con số.</p>
-            {history.map((view) => (
-              <Exchange
-                key={view.ticket.ticket_id}
-                view={view}
-                live={view === last && !pending}
-                onChatMore={() => {
-                  setDismissed(null);
-                  setReplyTo(view.ticket.ticket_id);
-                }}
-              />
-            ))}
-            {pending && (
-              <div className={s.exchange}>
-                <Note text={pending} />
-                <Shuffle />
-              </div>
-            )}
-            {create.error && !pending && <p className={s.voiceError}>{errorText(create.error)}</p>}
+        <div className={s.dealerZone}>
+          <Dealer awake={busy} />
+          <Voice text={voice} warn={!!error} />
+          {error && <p className={s.voiceError}>{errorText(error)}</p>}
+        </div>
+
+        <div className={s.board}>
+          <div className={s.grid}>
+            <DealerRow focused={busy ? null : focused} onChoose={(choice) => answer({ choice })} onConfirm={() => answer({ confirm: true })} onWrite={() => setWriting(true)} />
+            {Array.from({ length: SLOTS }, (_, i) => {
+              const view = slots[i];
+              if (view)
+                return (
+                  <TicketCard
+                    key={view.ticket.ticket_id}
+                    view={view}
+                    phase={phases[view.ticket.ticket_id]}
+                    focused={view === focused}
+                    revealed={!!revealed[view.ticket.ticket_id]}
+                    deckRef={deckRef}
+                    onFocus={() => reveal(view.ticket.ticket_id)}
+                  />
+                );
+              if (pending && i === slots.length)
+                return (
+                  <div key="pending" className={`${s.slot} ${s.mine}`}>
+                    <div className={`${s.card} ${s.back} ${s.reading}`} aria-label={pending} />
+                  </div>
+                );
+              return <div key={`empty-${i}`} className={`${s.slot} ${s.mine}`} />;
+            })}
           </div>
+          <DeckPile ref={deckRef} count={deck.length} onOpen={() => setDeckOpen(true)} />
         </div>
 
         <Slip
-          key={target?.ticket.ticket_id ?? "new"}
-          target={target}
-          disabled={!!pending}
+          target={writing ? focused : null}
+          disabled={busy}
           onAsk={ask}
-          onLeave={() => {
-            setDismissed(target?.ticket.ticket_id ?? null);
-            setReplyTo(null);
-          }}
+          onAnswer={(choice) => answer({ choice })}
+          onLeave={() => setWriting(false)}
         />
       </div>
+      {deckOpen && <DeckView cards={deck} onClose={() => setDeckOpen(false)} />}
     </div>
   );
 }
 
-/* ───────────── Cảnh: bóng tối, đèn treo, nón sáng, bụi, đôi mắt ───────────── */
+/* ───────────── Cảnh: bóng tối, đèn treo, nón sáng, bụi ───────────── */
 
 const DUST = Array.from({ length: 14 }, (_, i) => ({
   left: 38 + ((i * 37) % 24),
@@ -112,15 +171,11 @@ const DUST = Array.from({ length: 14 }, (_, i) => ({
   size: 1 + (i % 3),
 }));
 
-function Scene({ awake }: { awake: boolean }) {
+function Scene() {
   return (
     <div className={s.scene} aria-hidden>
       <div className={s.table} />
       <div className={s.grain} />
-      <div className={s.eyes} data-awake={awake}>
-        <i />
-        <i />
-      </div>
       <div className={s.cone} />
       <div className={s.lamp}>
         <span className={s.cord} />
@@ -139,187 +194,273 @@ function Scene({ awake }: { awake: boolean }) {
   );
 }
 
-/* ───────────── Một lượt: mảnh giấy của Manager + lời / lá bài của nhà cái ───────────── */
-
-function Exchange({ view, live, onChatMore }: { view: TicketView; live: boolean; onChatMore: () => void }) {
-  const { ticket, published_report: report } = view;
-  const clarify = useClarify(ticket.ticket_id);
-  const answers = view.clarifications ?? [];
+/** Hình nhân trùm đen bên kia bàn; mắt đỏ, sáng rực khi đang đọc câu hỏi. */
+function Dealer({ awake }: { awake: boolean }) {
   return (
-    <div className={s.exchange} data-live={live}>
-      <Note text={ticket.question} />
-      {answers.map((a, i) => (
-        <Note key={i} text={a} small />
-      ))}
-      {clarify.isPending ? (
-        <Shuffle />
-      ) : (
-        <Dealer view={view} live={live} onChoose={(choice) => clarify.mutate({ choice })} onConfirm={() => clarify.mutate({ confirm: true })} onChatMore={onChatMore} />
-      )}
-      {clarify.error && <p className={s.voiceError}>{errorText(clarify.error)}</p>}
-      {ticket.status === "published" && report && (
-        <Link href={`/tickets/${ticket.ticket_id}`} className={`${s.card} ${s.report}`} style={{ "--i": 0 } as CSSProperties}>
-          <span className={s.cardTitle}>BÁO CÁO</span>
-          <span className={s.cardBody}>{excerpt(report.summary_text)}</span>
-          <span className={s.cardFoot}>duyệt bởi {report.approved_by} · lật bài →</span>
-        </Link>
-      )}
-    </div>
+    <svg className={s.dealer} data-awake={awake} viewBox="0 0 300 220" aria-hidden>
+      <defs>
+        <radialGradient id="den-rim" cx="50%" cy="100%" r="80%">
+          <stop offset="0%" stopColor="rgb(160 20 14 / 0.55)" />
+          <stop offset="60%" stopColor="rgb(40 4 3 / 0.2)" />
+          <stop offset="100%" stopColor="transparent" />
+        </radialGradient>
+        <filter id="den-glow" x="-200%" y="-400%" width="500%" height="900%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <path
+        className={s.cloak}
+        d="M150 6 C 96 6 72 56 70 104 C 68 146 58 170 26 196 L 0 220 L 300 220 L 274 196 C 242 170 232 146 230 104 C 228 56 204 6 150 6 Z"
+      />
+      <path d="M150 6 C 96 6 72 56 70 104 C 68 146 58 170 26 196 L 0 220 L 300 220 L 274 196 C 242 170 232 146 230 104 C 228 56 204 6 150 6 Z" fill="url(#den-rim)" />
+      <ellipse cx="150" cy="104" rx="40" ry="50" fill="#000" />
+      <g className={s.eyes} filter="url(#den-glow)">
+        <ellipse cx="133" cy="102" rx="8" ry="2.6" />
+        <ellipse cx="167" cy="102" rx="8" ry="2.6" />
+      </g>
+    </svg>
   );
 }
 
-function Dealer({
-  view,
-  live,
-  onChoose,
-  onConfirm,
-  onChatMore,
-}: {
-  view: TicketView;
-  live: boolean;
-  onChoose: (choice: string) => void;
-  onConfirm: () => void;
-  onChatMore: () => void;
-}) {
-  const { ticket, error } = view;
-  switch (ticket.status) {
-    case "needs_clarification": {
-      const proposal = error?.proposal;
-      return (
-        <>
-          <Voice text={error?.message ?? "Ta cần biết thêm."} live={live} />
-          {proposal ? (
-            <div className={`${s.card} ${s.proposal}`} style={{ "--i": 0 } as CSSProperties}>
-              <span className={s.cardTitle}>Ý BẠN LÀ</span>
-              <span className={s.cardBody}>{proposal.interpretation}</span>
-              <span className={s.proposalActions}>
-                <button type="button" className={s.seal} onClick={onConfirm}>
-                  Đúng
-                </button>
-                <button type="button" className={s.ghost} onClick={onChatMore}>
-                  chat thêm
-                </button>
-              </span>
-            </div>
-          ) : (
-            <div className={s.hand}>
-              {(error?.suggestions ?? []).map((chip, i) => (
-                <button key={chip} type="button" className={`${s.card} ${s.chip}`} style={{ "--i": i } as CSSProperties} onClick={() => onChoose(chip)}>
-                  <span className={s.cardIndex}>{toRoman(i + 1)}</span>
-                  <span className={s.cardBody}>{chip}</span>
-                  <span className={s.sigil} />
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      );
-    }
-    case "unsupported":
-      return (
-        <>
-          <Voice text={error?.message ?? "Điều đó nằm ngoài những gì ta nắm giữ."} live={live} />
-          <div className={`${s.card} ${s.burned}`} style={{ "--i": 0 } as CSSProperties}>
-            <span className={s.cross}>✕</span>
-            <span className={s.cardFoot}>không thể</span>
-          </div>
-        </>
-      );
-    case "awaiting_plan_approval":
-    case "awaiting_report_review":
-      return (
-        <>
-          <Voice
-            text={ticket.status === "awaiting_plan_approval" ? "Câu hỏi đã nằm trên bàn Analyst. Kế hoạch đang được xem." : "Số đã có. Analyst đang soát từng dòng."}
-            live={live}
-          />
-          <div className={s.faceDown}>
-            <span className={`${s.card} ${s.back}`} style={{ "--i": 0 } as CSSProperties} />
-            <span className={s.backCaption}>{ticket.status === "awaiting_plan_approval" ? "cổng 1 · kế hoạch" : "cổng 2 · báo cáo"}</span>
-          </div>
-        </>
-      );
-    case "published":
-      return <Voice text="Bài đã lật." live={live} />;
-    case "rejected":
-      return (
-        <>
-          <Voice text="Analyst trả lá bài lại." live={live} />
-          <div className={`${s.card} ${s.torn}`} style={{ "--i": 0 } as CSSProperties}>
-            <span className={s.cardTitle}>TRẢ VỀ</span>
-            <span className={s.cardBody}>{ticket.feedback ?? "Không kèm lời nào."}</span>
-          </div>
-        </>
-      );
-    case "failed":
-      return <Voice text={error?.message ?? "Nguồn dữ liệu không trả lời."} live={live} warn />;
-    default:
-      return null;
-  }
-}
-
-/* ───────────── Mảnh ghép nhỏ ───────────── */
-
-function Note({ text, small }: { text: string; small?: boolean }) {
-  return <p className={small ? `${s.note} ${s.noteSmall}` : s.note}>{text}</p>;
-}
-
-/** Lời nhà cái; lượt đang sống thì gõ từng chữ (tắt khi giảm chuyển động). */
-function Voice({ text, live, warn }: { text: string; live: boolean; warn?: boolean }) {
+/** Lời nhà cái: gõ từng chữ mỗi khi đổi câu (tắt khi giảm chuyển động). */
+function Voice({ text, warn }: { text: string; warn?: boolean }) {
   const reduced = useReducedMotion();
-  const animate = live && !reduced;
-  const [shown, setShown] = useState(animate ? 0 : text.length);
+  const [shown, setShown] = useState(text.length);
   useEffect(() => {
-    if (!animate) {
+    if (reduced) {
       setShown(text.length);
       return;
     }
     setShown(0);
-    const id = window.setInterval(() => setShown((n) => (n >= text.length ? (window.clearInterval(id), n) : n + 1)), 28);
+    const id = window.setInterval(() => setShown((n) => (n >= text.length ? (window.clearInterval(id), n) : n + 1)), 26);
     return () => window.clearInterval(id);
-  }, [text, animate]);
+  }, [text, reduced]);
   return (
-    <p className={warn ? `${s.voice} ${s.voiceWarn}` : s.voice}>
+    <p className={warn ? `${s.voice} ${s.voiceWarn}` : s.voice} aria-live="polite">
       {text.slice(0, shown)}
       {shown < text.length && <span className={s.caret} />}
     </p>
   );
 }
 
-/** Nhà cái đang xào bài (chờ Planner). */
-function Shuffle() {
+/* ───────────── Hàng trên: 4 lá của nhà cái ───────────── */
+
+function DealerRow({
+  focused,
+  onChoose,
+  onConfirm,
+  onWrite,
+}: {
+  focused: TicketView | null;
+  onChoose: (choice: string) => void;
+  onConfirm: () => void;
+  onWrite: () => void;
+}) {
+  const proposal = focused?.error?.proposal;
+  const chips = focused && !proposal ? (focused.error?.suggestions ?? []).slice(0, SLOTS - 1) : [];
+  const faces: (ReactNode | null)[] = Array.from({ length: SLOTS }, () => null);
+  if (proposal) {
+    faces[0] = (
+      <div className={`${s.face} ${s.proposalFace}`}>
+        <span className={s.cardTitle}>Ý BẠN LÀ</span>
+        <span className={s.cardBody}>{proposal.interpretation}</span>
+        <button type="button" className={s.seal} onClick={onConfirm}>
+          Đúng
+        </button>
+      </div>
+    );
+    faces[1] = <WriteFace onWrite={onWrite} label="chat thêm" />;
+  } else if (focused) {
+    chips.forEach((chip, i) => {
+      faces[i] = (
+        <button type="button" className={`${s.face} ${s.chipFace}`} onClick={() => onChoose(chip)}>
+          <span className={s.cardIndex}>{toRoman(i + 1)}</span>
+          <span className={s.cardBody}>{chip}</span>
+          <span className={s.sigil} />
+        </button>
+      );
+    });
+    faces[chips.length] = <WriteFace onWrite={onWrite} label="tự viết" />;
+  }
   return (
-    <div className={s.shuffle} role="status" aria-label="Đang xử lý">
-      <i />
-      <i />
-      <i />
+    <>
+      {faces.map((face, i) => (
+        <div key={i} className={`${s.slot} ${s.theirs}`}>
+          <div className={s.flip} data-flipped={face !== null} style={{ "--i": i } as CSSProperties}>
+            <div className={`${s.card} ${s.back}`} />
+            <div className={s.front}>{face}</div>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function WriteFace({ onWrite, label }: { onWrite: () => void; label: string }) {
+  return (
+    <button type="button" className={`${s.face} ${s.writeFace}`} onClick={onWrite}>
+      <span className={s.quill}>✎</span>
+      <span className={s.cardFoot}>{label}</span>
+    </button>
+  );
+}
+
+/* ───────────── Hàng dưới: lá câu hỏi của Manager ───────────── */
+
+function TicketCard({
+  view,
+  phase,
+  focused,
+  revealed,
+  deckRef,
+  onFocus,
+}: {
+  view: TicketView;
+  phase?: Phase;
+  focused: boolean;
+  revealed: boolean;
+  deckRef: RefObject<HTMLButtonElement | null>;
+  onFocus: () => void;
+}) {
+  const self = useRef<HTMLDivElement>(null);
+  const [toss, setToss] = useState<CSSProperties>({});
+  useEffect(() => {
+    if (phase !== "throw" || !self.current || !deckRef.current) return;
+    const a = self.current.getBoundingClientRect();
+    const b = deckRef.current.getBoundingClientRect();
+    setToss({ "--dx": `${b.left - a.left}px`, "--dy": `${b.top - a.top}px` } as CSSProperties);
+  }, [phase, deckRef]);
+  const unsupported = view.ticket.status === "unsupported";
+  const asking = view.ticket.status === "needs_clarification" && !phase;
+  return (
+    <div ref={self} className={`${s.slot} ${s.mine}`}>
+      <div className={s.flip} data-flipped={!!phase || (asking && revealed)} data-throw={phase === "throw"} style={toss}>
+        <button type="button" className={`${s.card} ${s.back}`} onClick={onFocus} disabled={!asking} aria-label="Lật lá này" />
+        <div className={s.front}>
+          {asking ? (
+            <div className={`${s.face} ${s.paperFace}`} data-focused={focused}>
+              <span className={s.cardBody}>{excerpt(view.ticket.question, 110)}</span>
+              <span className={s.askMark}>?</span>
+            </div>
+          ) : unsupported ? (
+            <div className={`${s.face} ${s.burnedFace}`}>
+              <span className={s.cross}>✕</span>
+              <span className={s.cardFoot}>không thể</span>
+            </div>
+          ) : (
+            <div className={`${s.face} ${s.acceptedFace}`}>
+              <span className={s.cardBody}>{excerpt(view.ticket.question, 80)}</span>
+              <span className={s.stamp}>ĐÃ NHẬN</span>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-/** Mảnh giấy dưới đèn: hỏi câu mới, hoặc trả lời nhà cái khi câu cuối đang chờ làm rõ. */
+/* ───────────── Kho bài ───────────── */
+
+function DeckPile({ ref, count, onOpen }: { ref: RefObject<HTMLButtonElement | null>; count: number; onOpen: () => void }) {
+  const [bump, setBump] = useState(false);
+  const prev = useRef(count);
+  useEffect(() => {
+    if (count > prev.current) {
+      setBump(true);
+      const id = window.setTimeout(() => setBump(false), 600);
+      prev.current = count;
+      return () => window.clearTimeout(id);
+    }
+    prev.current = count;
+  }, [count]);
+  return (
+    <button ref={ref} type="button" className={s.deck} data-bump={bump} onClick={onOpen} aria-label={`Kho bài: ${count} lá`}>
+      <span className={`${s.card} ${s.back} ${s.deckCard}`} style={{ "--k": 2 } as CSSProperties} />
+      <span className={`${s.card} ${s.back} ${s.deckCard}`} style={{ "--k": 1 } as CSSProperties} />
+      <span className={`${s.card} ${s.back} ${s.deckCard}`} style={{ "--k": 0 } as CSSProperties} />
+      <span className={s.deckLabel}>KHO · {count}</span>
+    </button>
+  );
+}
+
+const STATUS_MARK: Partial<Record<TicketStatus, string>> = {
+  awaiting_plan_approval: "cổng 1 · kế hoạch",
+  awaiting_report_review: "cổng 2 · báo cáo",
+  published: "đã lật · xem báo cáo",
+  rejected: "bị trả về",
+  failed: "nguồn lỗi",
+  unsupported: "không thể",
+};
+
+function DeckView({ cards, onClose }: { cards: TicketView[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className={s.overlay} onClick={onClose} role="dialog" aria-label="Kho bài của bạn">
+      <div className={s.spread} onClick={(e) => e.stopPropagation()}>
+        <p className={s.spreadTitle}>KHO BÀI · {cards.length} lá</p>
+        <div className={s.spreadGrid}>
+          {cards.map((view, i) => {
+            const status = view.ticket.status;
+            const body = (
+              <>
+                {status === "unsupported" ? <span className={s.crossSmall}>✕</span> : null}
+                <span className={s.cardBody}>{excerpt(view.ticket.question, 90)}</span>
+                <span className={s.cardFoot}>{STATUS_MARK[status] ?? status}</span>
+              </>
+            );
+            const cls = `${s.card} ${s.spreadCard}`;
+            const style = { "--i": Math.min(i, 12) } as CSSProperties;
+            return status === "published" ? (
+              <Link key={view.ticket.ticket_id} href={`/tickets/${view.ticket.ticket_id}`} className={cls} data-status={status} style={style}>
+                {body}
+              </Link>
+            ) : (
+              <div key={view.ticket.ticket_id} className={cls} data-status={status} style={style}>
+                {body}
+              </div>
+            );
+          })}
+          {cards.length === 0 && <p className={s.voice}>Kho còn trống.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── Mảnh giấy để viết ───────────── */
+
 function Slip({
   target,
   disabled,
   onAsk,
+  onAnswer,
   onLeave,
 }: {
   target: TicketView | null;
   disabled: boolean;
   onAsk: (question: string) => void;
+  onAnswer: (choice: string) => void;
   onLeave: () => void;
 }) {
   const [text, setText] = useState("");
-  const clarify = useClarify(target?.ticket.ticket_id ?? "");
-  const busy = disabled || clarify.isPending;
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (target) input.current?.focus();
+  }, [target]);
   const submit = () => {
     const value = text.trim();
-    if (!value || busy) return;
-    if (target) clarify.mutate({ choice: value }, { onSuccess: () => setText("") });
-    else {
-      onAsk(value);
-      setText("");
-    }
+    if (!value || disabled) return;
+    if (target) onAnswer(value);
+    else onAsk(value);
+    setText("");
   };
   return (
     <form
@@ -331,19 +472,20 @@ function Slip({
     >
       {target && (
         <p className={s.replying}>
-          đang trả lời: “{excerpt(target.ticket.question, 60)}” ·{" "}
+          đang trả lời nhà cái về: “{excerpt(target.ticket.question, 60)}” ·{" "}
           <button type="button" onClick={onLeave}>
-            hỏi câu khác
+            thôi
           </button>
         </p>
       )}
       <div className={s.slip}>
         <textarea
+          ref={input}
           id="question"
           rows={1}
           value={text}
           maxLength={QUESTION_MAX}
-          placeholder={target ? "Trả lời nhà cái…" : "Viết câu hỏi lên mảnh giấy…"}
+          placeholder={target ? "Viết câu trả lời…" : "Viết câu hỏi lên mảnh giấy…"}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -352,7 +494,7 @@ function Slip({
             }
           }}
         />
-        <button type="submit" className={s.send} disabled={busy || !text.trim()} aria-label="Gửi">
+        <button type="submit" className={s.send} disabled={disabled || !text.trim()} aria-label="Gửi">
           ↑
         </button>
       </div>
@@ -366,7 +508,7 @@ function excerpt(text: string, max = 180) {
 }
 
 function toRoman(n: number) {
-  return ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][n - 1] ?? String(n);
+  return ["I", "II", "III", "IV"][n - 1] ?? String(n);
 }
 
 function errorText(err: unknown) {
