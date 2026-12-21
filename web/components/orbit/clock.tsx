@@ -6,8 +6,9 @@
  * Dây theo video ref của Khuê (design/refs/Screen Recording 2026-12-21 214120.mp4): mỗi sợi là 1 đường cong mềm
  * (bezier bậc 3), 2 điểm điều khiển đung đưa chậm, lệch pha → thân dây uốn C rồi S rồi duỗi, biên độ lớn; 2 đầu
  * ghim chặt. Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
- * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos"): độ sáng CẢ sợi = (1 + sin(ωt − φ·i)) / 2 → sáng lên, dịu xuống đều
- * đặn như đèn ngủ; sợi sau trễ pha sợi trước 1 chút → nhịp thở lan dần quanh vòng.
+ * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos", chia dây 3 khúc s1 s2 s3): sóng đứng dọc dây,
+ * sáng(u, t) = (1 + cos(2πu) · cos(ωt)) / 2, u = 0 ở đầu số → 1 ở tâm. Lúc cos(ωt) = 1: s1 + s3 sáng, s2 tối;
+ * nửa nhịp sau: s2 sáng, s1 + s3 tối; chuyển qua lại mượt. 60 sợi cùng pha.
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -35,7 +36,6 @@ const THROW = 0.5; // dây mới: độ võng ban đầu (tỉ lệ độ dài d
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 12; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke
 const BREATH_S = 4; // 1 nhịp thở (hít vào + thở ra)
-const BREATH_LAG = 0.3; // sợi i trễ pha sợi i-1 (rad) → nhịp thở lan dần quanh vòng
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -215,17 +215,16 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
         return;
       }
 
-      // Ánh sáng thở: cả sợi cùng 1 độ sáng theo hình sin của thời gian (sợi sau trễ pha 1 chút); chỉ mờ dần ở 2 đầu
-      // (tâm hội tụ 60 sợi → không để sáng dồn thành đốm). Khúc cùng mức gom chung 1 lần stroke.
+      // Ánh sáng thở = sóng đứng dọc dây (xem đầu file), 60 sợi cùng pha → mức sáng mỗi khúc chỉ phụ thuộc j, tính 1 lần.
+      // Sát tâm mờ đi 1 đoạn ngắn: 60 sợi hội tụ ở đó, không để sáng dồn thành đốm. Khúc cùng mức gom chung 1 lần stroke.
       for (const b of buckets) b.length = 0;
-      for (let i = 0; i < sec; i++) {
-        const breathe = 0.5 + 0.5 * Math.sin((TAU * t) / BREATH_S - BREATH_LAG * i);
-        for (let j = 0; j < SEG; j++) {
-          const u = (j + 0.5) / SEG;
-          const ends = Math.min(1, u * 5) * Math.min(1, (1 - u) * 3);
-          const level = Math.round(breathe * ends * LEVELS) - 1;
-          if (level >= 0) buckets[level].push(i, j / SEG, (j + 1) / SEG);
-        }
+      const pulse = Math.cos((TAU * t) / BREATH_S);
+      for (let j = 0; j < SEG; j++) {
+        const u = (j + 0.5) / SEG;
+        const ends = Math.min(1, u * 10) * Math.min(1, (1 - u) * 8);
+        const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) * ends * LEVELS) - 1;
+        if (level < 0) continue;
+        for (let i = 0; i < sec; i++) buckets[level].push(i, j / SEG, (j + 1) / SEG);
       }
       // Quầng (nét rộng, mờ) trước, lõi (nét mảnh, sáng) sau; mỗi lớp × mỗi mức sáng = 1 lần stroke.
       ctx.lineCap = "butt";
