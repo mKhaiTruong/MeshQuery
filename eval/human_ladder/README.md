@@ -19,7 +19,7 @@ Dùng cho 2 việc:
 | | Số ý hỏi |
 |---|---|
 | Template làm được / gần được / không | 8 / 2 / 30 |
-| App nên: `ready` / hỏi lại / từ chối | 7 / 10 / 23 (Q10 `ready` + `warning: period_cap`) |
+| App nên: `ready` / hỏi lại / từ chối | 6 / 11 / 23 (Q10 `ready` + `warning: period_cap`; Q03 sửa → hỏi lại vì Q3/2026 có tháng 7 ngoài dữ liệu) |
 | Vào bộ đo RAG-SQL (có SQL chuẩn) | **24** (+ Q13 có SQL làm số tham chiếu), trong đó 4 cần cả 2 DB (RAG-SQL 1 lượt không làm được → chỗ cho ReAct) |
 
 Kết quả chuẩn: `expected_v1.json` = 25 SQL chuẩn (Postgres) chạy trên seed qua DuckDB + sqlglot, $0:
@@ -28,4 +28,22 @@ python eval/human_ladder/build_expected.py --run-name expected_v1 --note "..."
 ```
 `tests/test_human_ladder.py` đỏ khi sửa SQL mà quên chạy lại lệnh trên, hoặc nhãn lệch bộ câu.
 Khuê chốt 2026-12-21: Q01 PASS chỉ khi 1 dòng / kênh (app hôm nay FAIL: template group theo chiến dịch) · Q10 trả 12 tuần đầy đủ gần nhất + warning (app hôm nay hỏi lại) · Q13 `ready` = `reconciled_revenue` tổng (seed T10 mọi đơn đều ghi công nên bằng doanh thu thuần) · Q31 hỏi lại, chuẩn theo sales. Q01 / Q10 là `expect` đi trước app → IDEAS "Mở rộng SQL pool" và "Warning mềm".
-Còn thiếu: tự tính `needs_clarification` cho bản rút gọn bỏ năm / kỳ, và nối vào `act_eval` để chạy.
+## Chạy bằng act_eval (`ladder_v1.yaml`, 160 câu)
+
+```bash
+python eval/human_ladder/build_dataset.py      # dựng lại sau khi sửa nhãn / câu (test đỏ nếu quên)
+python eval/ar12/act_eval.py run --dataset eval/human_ladder/ladder_v1.yaml --mode echo --repeats 1 --workers 4 \
+    --output eval/human_ladder/results/echo_ladder_v1.json
+```
+Luật dựng: intent `ready` mà câu không có năm → `needs_clarification` (`derived: missing_year`, 10 câu); bậc khác giữ
+nhãn của intent. Q01 / Q10 (`beyond_template`) mang plan giả → luôn FAIL tới khi có template / tính năng.
+
+**Echo @ladder_v1 ($0): 147/160.** 13 FAIL:
+| Câu | App làm | Loại |
+|---|---|---|
+| Q01 ×4 | từ chối ("từng kênh" = tách số theo kênh, contract không có) / bậc `voi` hỏi kỳ | đi trước app (đúng dự kiến) |
+| Q10 `lich_su` | **plan theo THÁNG** dù hỏi theo tuần: `TicketCreate.grain` mặc định `month` đè cách đọc của LLM | 🐛 bug thật |
+| Q10 `gon` | từ chối | đi trước app |
+| Q13 / Q25 `lich_su` + `gon` | hỏi "quy gán hay đối soát?": từ vựng chưa nhận "doanh thu thuần" = đối soát | 🟡 |
+| Q26 `gon` | hỏi "ROAS nào?": chưa nhận "roas thật" = ROAS đối soát | 🟡 |
+| Q27 `voi`, Q37 `tat` | từ chối câu siêu ngắn (nhãn: hỏi lại) | cần xem lại nhãn hoặc app |

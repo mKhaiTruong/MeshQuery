@@ -43,3 +43,16 @@ def test_expected_results_are_fresh(tmp_path):
     fresh = json.loads(out.read_text(encoding="utf-8"))["results"]
     stored = json.loads((LADDER / "expected_v1.json").read_text(encoding="utf-8"))["results"]
     assert fresh == stored, "Chạy lại: python eval/human_ladder/build_expected.py"
+
+
+def test_act_eval_dataset_is_fresh_and_loads():
+    """Sửa nhãn / câu mà quên dựng lại ladder_v1.yaml → đỏ; dataset phải đọc được bằng loader của act_eval."""
+    from eval.run_ticket_semantics import load_cases
+
+    check = subprocess.run([sys.executable, str(LADDER / "build_dataset.py"), "--check"], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8")
+    assert check.returncode == 0, "Chạy lại: python eval/human_ladder/build_dataset.py"
+    cases = load_cases(LADDER / "ladder_v1.yaml")
+    assert len(cases) == 160
+    beyond = {c["source_id"] for c in cases if c.get("beyond_template")}
+    assert beyond == {"Q01", "Q10"}

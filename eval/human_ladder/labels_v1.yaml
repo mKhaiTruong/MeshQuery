@@ -26,8 +26,8 @@ intents:
      sql: "SELECT c.channel, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-10-01' AND s.spend_date < DATE '2026-11-01' GROUP BY c.channel ORDER BY ad_spend DESC, c.channel"}
   - {id: Q02, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: false,
      reason: "\"ROAS\" đứng riêng → hỏi lại ROAS báo cáo hay đối soát (luật planner)"}
-  - {id: Q03, template: "yes", expect: ready, rag_sql: false, cross_db: false,
-     reason: "rank_metric top 1 ad_spend, Q3/2026"}
+  - {id: Q03, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: false,
+     reason: "rank_metric top 1 ad_spend, nhưng Q3/2026 = 7–9 mà dữ liệu từ 08/2026 → period_coverage_issue hỏi lại (tháng 7 thiếu sẽ đọc thành 0). Sửa 2026-12-21 khi dựng dataset (nháp cũ ghi ready)"}
   - {id: Q04, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: false,
      reason: "\"doanh thu được ghi nhận\" không khớp tên metric (quy gán / đối soát) → hỏi lại; câu `gon` ghi \"ghi nhận\" cũng vậy"}
   - {id: Q05, template: "no", expect: unsupported, rag_sql: true, cross_db: false,

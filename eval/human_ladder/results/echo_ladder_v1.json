@@ -1,0 +1,7099 @@
+{
+ "profile": null,
+ "mode": "echo",
+ "repeats": 1,
+ "code_revision": "58c3d393edc325d82e10931857289c67c85fa1fb",
+ "dataset": "eval/human_ladder/ladder_v1.yaml",
+ "generated_at": "2026-12-21T09:25:26.075730+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "0"
+ },
+ "cascade_model": null,
+ "fingerprint": {
+  "flags": {
+   "llm_kill_switch": {
+    "value": false,
+    "source": "default"
+   },
+   "llm_daily_usd_alert": {
+    "value": 1.0,
+    "source": "default"
+   },
+   "llm_cache": {
+    "value": "",
+    "source": "default"
+   },
+   "llm_cache_dir": {
+    "value": "",
+    "source": "default"
+   },
+   "junk_filter": {
+    "value": true,
+    "source": "default"
+   },
+   "junk_model": {
+    "value": "openai/gpt-4o-mini",
+    "source": ".env"
+   },
+   "normalize": {
+    "value": true,
+    "source": "default"
+   },
+   "code_decides": {
+    "value": true,
+    "source": "default"
+   },
+   "cascade_model": {
+    "value": "openai/gpt-4.1-mini",
+    "source": ".env"
+   },
+   "refusal_verifier": {
+    "value": true,
+    "source": "default"
+   },
+   "rag_enabled": {
+    "value": true,
+    "source": "default"
+   },
+   "rag_examples": {
+    "value": false,
+    "source": "env"
+   },
+   "rag_max_per_group": {
+    "value": 2,
+    "source": "default"
+   },
+   "rag_non_ready_top1": {
+    "value": true,
+    "source": "default"
+   },
+   "embedding_model": {
+    "value": "openai/text-embedding-3-small",
+    "source": ".env"
+   },
+   "rag_embedding_cache_dir": {
+    "value": "",
+    "source": "default"
+   },
+   "rag_sql": {
+    "value": false,
+    "source": "default"
+   },
+   "dashboard_llm": {
+    "value": false,
+    "source": ".env"
+   },
+   "business_insights": {
+    "value": false,
+    "source": ".env"
+   },
+   "alert_discord_webhook": {
+    "value": "***",
+    "source": "default"
+   },
+   "tracing": {
+    "value": false,
+    "source": "default"
+   },
+   "tracing_endpoint": {
+    "value": "http://127.0.0.1:6006/v1/traces",
+    "source": "default"
+   },
+   "tracing_headers": {
+    "value": "***",
+    "source": "default"
+   },
+   "tracing_project": {
+    "value": "meshquery",
+    "source": "default"
+   },
+   "auth_mode": {
+    "value": "jwt",
+    "source": "default"
+   },
+   "auth_jwt_secret": {
+    "value": "***",
+    "source": "default"
+   },
+   "auth_token_ttl_minutes": {
+    "value": 480,
+    "source": "default"
+   },
+   "auth_users_file": {
+    "value": "catalog/users.yaml",
+    "source": "default"
+   }
+  },
+  "hashes": {
+   "prompts/chart_selection.md": "3b35bf44c6bd",
+   "prompts/junk_gate.md": "ad84df968c24",
+   "prompts/metric_verifier.md": "0fc81da216b6",
+   "prompts/plan_revision.md": "4d48ba323c17",
+   "prompts/planner.md": "644f0f3bc59a",
+   "prompts/rag_sql.md": "8583b3758bf0",
+   "prompts/README.md": "abaa404d41ee",
+   "prompts/refusal_verifier.md": "6fb9a4e85c64",
+   "prompts/report_regeneration.md": "c7e33fef316d",
+   "prompts/verified_claim_synthesis.md": "12de934692a1",
+   "catalog/alerts.yaml": "7036ca537050",
+   "catalog/aliases.yaml": "4caf94ec60d2",
+   "catalog/data_products.yaml": "f06a15bdf197",
+   "catalog/eval_profiles.yaml": "689f33cf8323",
+   "catalog/flags.yaml": "dcec325bde77",
+   "catalog/guard_lexicon.yaml": "464989a9e6f9",
+   "catalog/pipeline.yaml": "65cf8efe249b",
+   "catalog/template_manifest.yaml": "bab1e36bc986",
+   "catalog/users.yaml": "48ff5481a3b4",
+   "src/agents/planner_examples.yaml": "defe375bca66",
+   "dataset:eval/human_ladder/ladder_v1.yaml": "fa79af2e18ae"
+  },
+  "models": {
+   "planner": "openai/gpt-4o-mini",
+   "cascade": "openai/gpt-4.1-mini",
+   "embedding": "openai/text-embedding-3-small",
+   "junk_gate": "openai/gpt-4o-mini",
+   "llm_base_host": "openrouter.ai"
+  },
+  "git": {
+   "sha": "58c3d393edc325d82e10931857289c67c85fa1fb",
+   "dirty": true
+  }
+ },
+ "summary": {
+  "verdicts": {
+   "FAIL": 13,
+   "PASS": 147
+  },
+  "cost": {
+   "by_model": {
+    "total": {
+     "in": 0,
+     "cached_in": 0,
+     "out": 0,
+     "usd": 0.0
+    }
+   },
+   "usd_total": 0.0,
+   "runs": 160,
+   "usd_per_run": 0.0
+  },
+  "by_group": {
+   "cross": {
+    "FAIL": 4,
+    "PASS": 28
+   },
+   "marketing": {
+    "FAIL": 6,
+    "PASS": 42
+   },
+   "no_data": {
+    "PASS": 12
+   },
+   "sales": {
+    "FAIL": 2,
+    "PASS": 46
+   },
+   "vague": {
+    "PASS": 19,
+    "FAIL": 1
+   }
+  },
+  "latency_s": {
+   "p50": 0.154,
+   "p95": 0.167,
+   "max": 0.575,
+   "n": 160
+  },
+  "stopped_early": null,
+  "workers": 4,
+  "few_shot_missed": 0,
+  "llm_cache": null
+ },
+ "cases": [
+  {
+   "id": "HL_Q01_lich_su",
+   "source_id": "Q01",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Cho tôi biết tổng chi phí quảng cáo theo từng kênh (media) trong tháng 10 năm 2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.558,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q01_gon",
+   "source_id": "Q01",
+   "group": "marketing",
+   "style": "gon",
+   "question": "Cần know tổng chi qcao theo từng kênh trong tháng 10/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.575,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q01_tat",
+   "source_id": "Q01",
+   "group": "marketing",
+   "style": "tat",
+   "question": "need sum chi qcao theo từng kênh t10.2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.553,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q01_voi",
+   "source_id": "Q01",
+   "group": "marketing",
+   "style": "voi",
+   "question": "gimme sum chi qcao thro từng keng6 10/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Cung cấp kỳ chính, kèm năm."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "query_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": null,
+       "period_end": null,
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "latency_s": 0.566,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q02_lich_su",
+   "source_id": "Q02",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Tôi cần biết ROAS của từng chiến dịch vào tháng 11 năm 2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.153,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q02_gon",
+   "source_id": "Q02",
+   "group": "marketing",
+   "style": "gon",
+   "question": "Needtoknow roas của từng campagain vào 11/2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.167,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q02_tat",
+   "source_id": "Q02",
+   "group": "marketing",
+   "style": "tat",
+   "question": "roas each camp 11/2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q02_voi",
+   "source_id": "Q02",
+   "group": "marketing",
+   "style": "voi",
+   "question": "roas tuwngf camp t11 xeeps cao xuong thap",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.164,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q03_lich_su",
+   "source_id": "Q03",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Cho tôi hỏi trong quý 3 năm 2026, chiến dịch nào tiêu nhiều tiền quảng cáo nhất?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q03_gon",
+   "source_id": "Q03",
+   "group": "marketing",
+   "style": "gon",
+   "question": "Q3/2026 camp nào chi qcao nhiều nhất",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.166,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q03_tat",
+   "source_id": "Q03",
+   "group": "marketing",
+   "style": "tat",
+   "question": "camp chi max Q3 2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q03_voi",
+   "source_id": "Q03",
+   "group": "marketing",
+   "style": "voi",
+   "question": "camp nào chi nhieeuf nhaats q3.2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q04_lich_su",
+   "source_id": "Q04",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Cho tôi biết 2 chiến dịch có doanh thu được ghi nhận cao nhất trong tháng 9 năm 2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q04_gon",
+   "source_id": "Q04",
+   "group": "marketing",
+   "style": "gon",
+   "question": "top 2 chiến dịch doanh thu ghi nhận cao nhất t9/2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q04_tat",
+   "source_id": "Q04",
+   "group": "marketing",
+   "style": "tat",
+   "question": "top2 camp revenue t9",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.168,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q04_voi",
+   "source_id": "Q04",
+   "group": "marketing",
+   "style": "voi",
+   "question": "top 2 camp doanh thuy cao nhat thangs 9",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q05_lich_su",
+   "source_id": "Q05",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Trong tháng 10 năm 2026, ngày nào chi quảng cáo nhiều nhất và chi bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q05_gon",
+   "source_id": "Q05",
+   "group": "marketing",
+   "style": "gon",
+   "question": "ngày chi qcao cao nhất t10/2026 là ngày nào, bn tiền",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.165,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q05_tat",
+   "source_id": "Q05",
+   "group": "marketing",
+   "style": "tat",
+   "question": "peak spend day t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.153,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q05_voi",
+   "source_id": "Q05",
+   "group": "marketing",
+   "style": "voi",
+   "question": "ngay2 nào chi qc nhiu nhất t10 v",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q06_lich_su",
+   "source_id": "Q06",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Chi phí quảng cáo Facebook tháng 11/2026 tăng hay giảm bao nhiêu phần trăm so với tháng 10/2026?",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": "2026-10-01",
+       "compare_end": "2026-11-01",
+       "channels": [
+        "facebook"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "latency_s": 0.167,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q06_gon",
+   "source_id": "Q06",
+   "group": "marketing",
+   "style": "gon",
+   "question": "chi fb t11 so với t10 tăng hay giảm bn %",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.151,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q06_tat",
+   "source_id": "Q06",
+   "group": "marketing",
+   "style": "tat",
+   "question": "fb spend t11 vs t10 %",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026",
+      "Tháng 10/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.151,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q06_voi",
+   "source_id": "Q06",
+   "group": "marketing",
+   "style": "voi",
+   "question": "fb t11 so t10 tăng giamr bao nhieu %",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.142,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q07_lich_su",
+   "source_id": "Q07",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Cho tôi xem tỉ trọng chi phí quảng cáo của từng kênh trên tổng chi trong tháng 9 năm 2026 (tính theo %)",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q07_gon",
+   "source_id": "Q07",
+   "group": "marketing",
+   "style": "gon",
+   "question": "tỉ trọng chi qcao từng kênh t9/2026 theo %",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q07_tat",
+   "source_id": "Q07",
+   "group": "marketing",
+   "style": "tat",
+   "question": "% spend by channel t9",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q07_voi",
+   "source_id": "Q07",
+   "group": "marketing",
+   "style": "voi",
+   "question": "mỗi kênh chiếm bn % chi qcao thang9",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q08_lich_su",
+   "source_id": "Q08",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Chiến dịch TikTok Awareness trong tháng 8 năm 2026 chi trung bình mỗi ngày bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.152,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q08_gon",
+   "source_id": "Q08",
+   "group": "marketing",
+   "style": "gon",
+   "question": "TikTok Awareness t8/2026 chi tb mỗi ngày bn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.144,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q08_tat",
+   "source_id": "Q08",
+   "group": "marketing",
+   "style": "tat",
+   "question": "avg daily spend tiktok awareness t8",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q08_voi",
+   "source_id": "Q08",
+   "group": "marketing",
+   "style": "voi",
+   "question": "tiktok awarenes chi tb 1 ngayf t8 bn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q09_lich_su",
+   "source_id": "Q09",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Trong tháng 11 năm 2026, những ngày nào ROAS của chiến dịch Google Search Brand thấp hơn 1?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q09_gon",
+   "source_id": "Q09",
+   "group": "marketing",
+   "style": "gon",
+   "question": "ngày nào roas Google Search Brand dưới 1 trong t11/2026",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q09_tat",
+   "source_id": "Q09",
+   "group": "marketing",
+   "style": "tat",
+   "question": "gg brand roas <1 t11 ngày nào",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q09_voi",
+   "source_id": "Q09",
+   "group": "marketing",
+   "style": "voi",
+   "question": "nhuwngx ngay roas gg brand duoi 1 t11",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.148,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q10_lich_su",
+   "source_id": "Q10",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Cho tôi xem chi phí quảng cáo kênh Google theo từng tuần, từ tháng 8 đến tháng 11 năm 2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-08-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-08-01",
+        "2026-09-01"
+       ],
+       [
+        "2026-09-01",
+        "2026-10-01"
+       ],
+       [
+        "2026-10-01",
+        "2026-11-01"
+       ],
+       [
+        "2026-11-01",
+        "2026-12-01"
+       ]
+      ]
+     },
+     "errors": [],
+     "latency_s": 0.16,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q10_gon",
+   "source_id": "Q10",
+   "group": "marketing",
+   "style": "gon",
+   "question": "chi qcao google theo tuần từ t8 tới t11/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q10_tat",
+   "source_id": "Q10",
+   "group": "marketing",
+   "style": "tat",
+   "question": "gg spend weekly t8-t11",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026",
+      "Tháng 8/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q10_voi",
+   "source_id": "Q10",
+   "group": "marketing",
+   "style": "voi",
+   "question": "chi google theo tuaanf t8 den t11",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q11_lich_su",
+   "source_id": "Q11",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Tính chung cả 4 tháng từ tháng 8 đến tháng 11 năm 2026, kênh nào có ROAS thấp nhất?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.152,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q11_gon",
+   "source_id": "Q11",
+   "group": "marketing",
+   "style": "gon",
+   "question": "gộp t8–t11/2026 kênh nào roas thấp nhất",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q11_tat",
+   "source_id": "Q11",
+   "group": "marketing",
+   "style": "tat",
+   "question": "kênh roas min t8-11",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q11_voi",
+   "source_id": "Q11",
+   "group": "marketing",
+   "style": "voi",
+   "question": "keenh nao roas tệ nhat 4 thang qua",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.147,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q12_lich_su",
+   "source_id": "Q12",
+   "group": "marketing",
+   "style": "lich_su",
+   "question": "Trong tháng 10 năm 2026, chi phí quảng cáo cuối tuần so với ngày thường khác nhau thế nào, tách theo từng kênh?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.166,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q12_gon",
+   "source_id": "Q12",
+   "group": "marketing",
+   "style": "gon",
+   "question": "so chi qcao cuối tuần vs ngày thường theo kênh t10/2026",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.162,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q12_tat",
+   "source_id": "Q12",
+   "group": "marketing",
+   "style": "tat",
+   "question": "spend weekend vs weekday by channel t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.147,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q12_voi",
+   "source_id": "Q12",
+   "group": "marketing",
+   "style": "voi",
+   "question": "cuoi tuan vs ngay thuong chi qc theo keng t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.142,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q13_lich_su",
+   "source_id": "Q13",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Cho tôi biết doanh thu thuần tháng 10 năm 2026 (doanh thu gốc trừ giảm giá và hoàn tiền)",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q13_gon",
+   "source_id": "Q13",
+   "group": "sales",
+   "style": "gon",
+   "question": "doanh thu thuần t10/2026 bn",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q13_tat",
+   "source_id": "Q13",
+   "group": "sales",
+   "style": "tat",
+   "question": "net sales t10.2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_revenue"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "latency_s": 0.291,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q13_voi",
+   "source_id": "Q13",
+   "group": "sales",
+   "style": "voi",
+   "question": "dthu thuaanf t10 bao nhieu",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.138,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q14_lich_su",
+   "source_id": "Q14",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Tỉ lệ đơn hàng bị huỷ của từng tháng từ tháng 8 đến tháng 11 năm 2026 là bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q14_gon",
+   "source_id": "Q14",
+   "group": "sales",
+   "style": "gon",
+   "question": "tỉ lệ huỷ đơn theo tháng t8–t11",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q14_tat",
+   "source_id": "Q14",
+   "group": "sales",
+   "style": "tat",
+   "question": "cancel rate by month",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.152,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q14_voi",
+   "source_id": "Q14",
+   "group": "sales",
+   "style": "voi",
+   "question": "tỉ lệ đơn huyr từng thang",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q15_lich_su",
+   "source_id": "Q15",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Trong tháng 11 năm 2026, tổng số tiền hoàn trả là bao nhiêu và có bao nhiêu đơn bị hoàn?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.162,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q15_gon",
+   "source_id": "Q15",
+   "group": "sales",
+   "style": "gon",
+   "question": "t11/2026 hoàn tiền tổng bn, bao nhiêu đơn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q15_tat",
+   "source_id": "Q15",
+   "group": "sales",
+   "style": "tat",
+   "question": "refund t11 sum + số đơn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q15_voi",
+   "source_id": "Q15",
+   "group": "sales",
+   "style": "voi",
+   "question": "hoàn tienf t11 bn đơn bn tiền",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.153,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q16_lich_su",
+   "source_id": "Q16",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Giá trị trung bình mỗi đơn hàng hoàn tất trong tháng 9 năm 2026 là bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q16_gon",
+   "source_id": "Q16",
+   "group": "sales",
+   "style": "gon",
+   "question": "AOV đơn completed t9/2026",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.008,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q16_tat",
+   "source_id": "Q16",
+   "group": "sales",
+   "style": "tat",
+   "question": "aov t9",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q16_voi",
+   "source_id": "Q16",
+   "group": "sales",
+   "style": "voi",
+   "question": "gia tri tb moi don t9 bn z",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.139,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q17_lich_su",
+   "source_id": "Q17",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Ngày nào trong tuần (thứ mấy) có nhiều đơn hàng nhất?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q17_gon",
+   "source_id": "Q17",
+   "group": "sales",
+   "style": "gon",
+   "question": "thứ mấy trong tuần nhiều đơn nhất",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.007,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q17_tat",
+   "source_id": "Q17",
+   "group": "sales",
+   "style": "tat",
+   "question": "đơn theo thứ, thứ nào max",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q17_voi",
+   "source_id": "Q17",
+   "group": "sales",
+   "style": "voi",
+   "question": "thu may nhieu don nhaats",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q18_lich_su",
+   "source_id": "Q18",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Mức giảm giá trung bình (tính theo %) trên các đơn hoàn tất của từng tháng là bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.156,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q18_gon",
+   "source_id": "Q18",
+   "group": "sales",
+   "style": "gon",
+   "question": "% giảm giá tb trên đơn completed theo tháng",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.162,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q18_tat",
+   "source_id": "Q18",
+   "group": "sales",
+   "style": "tat",
+   "question": "avg discount % by month",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.146,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q18_voi",
+   "source_id": "Q18",
+   "group": "sales",
+   "style": "voi",
+   "question": "giam gia tb bn % moi thang",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.162,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q19_lich_su",
+   "source_id": "Q19",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Có bao nhiêu đơn được hoàn tiền sau hơn 7 ngày kể từ ngày đặt hàng?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q19_gon",
+   "source_id": "Q19",
+   "group": "sales",
+   "style": "gon",
+   "question": "bn đơn hoàn sau 7 ngày kể từ lúc đặt",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q19_tat",
+   "source_id": "Q19",
+   "group": "sales",
+   "style": "tat",
+   "question": "refund >7d after order count",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q19_voi",
+   "source_id": "Q19",
+   "group": "sales",
+   "style": "voi",
+   "question": "bao nhieu don hoan tre hon 7 ngafy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q20_lich_su",
+   "source_id": "Q20",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Cho tôi xem doanh thu theo từng ngày của tháng 11 năm 2026, kèm đường trung bình trượt 7 ngày",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q20_gon",
+   "source_id": "Q20",
+   "group": "sales",
+   "style": "gon",
+   "question": "doanh thu theo ngày t11/2026 + trung bình trượt 7 ngày",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q20_tat",
+   "source_id": "Q20",
+   "group": "sales",
+   "style": "tat",
+   "question": "daily rev t11 + ma7",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q20_voi",
+   "source_id": "Q20",
+   "group": "sales",
+   "style": "voi",
+   "question": "dthu tung ngay t11 kem tb truot 7 ngay",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.153,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q21_lich_su",
+   "source_id": "Q21",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Trong 4 tháng từ tháng 8 đến tháng 11 năm 2026, 5 ngày nào có doanh thu cao nhất?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q21_gon",
+   "source_id": "Q21",
+   "group": "sales",
+   "style": "gon",
+   "question": "top 5 ngày doanh thu cao nhất t8–t11/2026",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.16,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q21_tat",
+   "source_id": "Q21",
+   "group": "sales",
+   "style": "tat",
+   "question": "top5 rev days",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q21_voi",
+   "source_id": "Q21",
+   "group": "sales",
+   "style": "voi",
+   "question": "5 ngay doanh thu cao nhaat tu t8 toi h",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.146,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q22_lich_su",
+   "source_id": "Q22",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Tháng nào có tỉ lệ tiền hoàn trên doanh thu gốc cao nhất?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.164,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q22_gon",
+   "source_id": "Q22",
+   "group": "sales",
+   "style": "gon",
+   "question": "tháng nào % hoàn tiền / doanh thu gốc cao nhất",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q22_tat",
+   "source_id": "Q22",
+   "group": "sales",
+   "style": "tat",
+   "question": "refund/gross max month",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q22_voi",
+   "source_id": "Q22",
+   "group": "sales",
+   "style": "voi",
+   "question": "thang nao hoan tien nhieu nhat so vs dthu",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.148,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q23_lich_su",
+   "source_id": "Q23",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Có đơn hàng nào bị hoàn tiền nhiều hơn một lần không? Nếu có thì liệt kê giúp tôi.",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q23_gon",
+   "source_id": "Q23",
+   "group": "sales",
+   "style": "gon",
+   "question": "có đơn nào hoàn nhiều lần ko, list ra",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q23_tat",
+   "source_id": "Q23",
+   "group": "sales",
+   "style": "tat",
+   "question": "orders refund >1 lần",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q23_voi",
+   "source_id": "Q23",
+   "group": "sales",
+   "style": "voi",
+   "question": "don nao bi hoan 2 lan tro len k",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q24_lich_su",
+   "source_id": "Q24",
+   "group": "sales",
+   "style": "lich_su",
+   "question": "Doanh thu tháng sau tăng trưởng bao nhiêu phần trăm so với tháng trước, từ tháng 8 đến tháng 11 năm 2026?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q24_gon",
+   "source_id": "Q24",
+   "group": "sales",
+   "style": "gon",
+   "question": "tăng trưởng doanh thu MoM t8 đến t11/2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q24_tat",
+   "source_id": "Q24",
+   "group": "sales",
+   "style": "tat",
+   "question": "rev MoM t8-t11",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q24_voi",
+   "source_id": "Q24",
+   "group": "sales",
+   "style": "voi",
+   "question": "dthu thang sau so thang truoc tang bn %",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.148,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q25_lich_su",
+   "source_id": "Q25",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Cho tôi biết doanh thu thuần được ghi công (phân bổ tuyến tính) cho từng chiến dịch trong tháng 10 năm 2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q25_gon",
+   "source_id": "Q25",
+   "group": "cross",
+   "style": "gon",
+   "question": "doanh thu thuần ghi công tuyến tính theo camp t10/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q25_tat",
+   "source_id": "Q25",
+   "group": "cross",
+   "style": "tat",
+   "question": "net rev linear attribution by camp t10",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q25_voi",
+   "source_id": "Q25",
+   "group": "cross",
+   "style": "voi",
+   "question": "dthu thuan theo camp t10 (linear)",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.143,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q26_lich_su",
+   "source_id": "Q26",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "So sánh ROAS thực tế (theo doanh thu bán hàng) với ROAS báo cáo của từng chiến dịch trong tháng 11 năm 2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "UC03",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reported_roas",
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-11-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "latency_s": 0.166,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q26_gon",
+   "source_id": "Q26",
+   "group": "cross",
+   "style": "gon",
+   "question": "roas thật vs roas báo cáo từng camp t11/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.151,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q26_tat",
+   "source_id": "Q26",
+   "group": "cross",
+   "style": "tat",
+   "question": "real vs reported roas t11",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.135,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q26_voi",
+   "source_id": "Q26",
+   "group": "cross",
+   "style": "voi",
+   "question": "roas that so vs roas bao cao t11 tung camp",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q27_lich_su",
+   "source_id": "Q27",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Chiến dịch nào có chênh lệch giữa doanh thu báo cáo và doanh thu thực tế lớn nhất?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.169,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q27_gon",
+   "source_id": "Q27",
+   "group": "cross",
+   "style": "gon",
+   "question": "camp nào lệch doanh thu báo cáo vs thật nhiều nhất",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.162,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q27_tat",
+   "source_id": "Q27",
+   "group": "cross",
+   "style": "tat",
+   "question": "max gap reported vs actual rev camp",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.144,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q27_voi",
+   "source_id": "Q27",
+   "group": "cross",
+   "style": "voi",
+   "question": "camp nao lech dthu nhiu nhat",
+   "expected": "needs_clarification",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.007,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q28_lich_su",
+   "source_id": "Q28",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Chi phí trên mỗi đơn hàng hoàn tất (CPA) theo từng kênh trong tháng 9 năm 2026 là bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q28_gon",
+   "source_id": "Q28",
+   "group": "cross",
+   "style": "gon",
+   "question": "CPA theo kênh t9/2026 (đơn completed)",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q28_tat",
+   "source_id": "Q28",
+   "group": "cross",
+   "style": "tat",
+   "question": "cpa by channel t9",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q28_voi",
+   "source_id": "Q28",
+   "group": "cross",
+   "style": "voi",
+   "question": "cpa tung kenh t9 bn",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.008,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q29_lich_su",
+   "source_id": "Q29",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Tỉ lệ huỷ của các đơn đến từ Facebook so với các đơn đến từ Google như thế nào?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q29_gon",
+   "source_id": "Q29",
+   "group": "cross",
+   "style": "gon",
+   "question": "tỉ lệ huỷ đơn từ fb vs từ google",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.147,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q29_tat",
+   "source_id": "Q29",
+   "group": "cross",
+   "style": "tat",
+   "question": "cancel rate fb vs gg",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.148,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q29_voi",
+   "source_id": "Q29",
+   "group": "cross",
+   "style": "voi",
+   "question": "don tu fb huy nhieu hon gg ko",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q30_lich_su",
+   "source_id": "Q30",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Chiến dịch nào mang về nhiều đơn hàng bị hoàn tiền nhất?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q30_gon",
+   "source_id": "Q30",
+   "group": "cross",
+   "style": "gon",
+   "question": "camp nào nhiều đơn bị hoàn nhất",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.008,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q30_tat",
+   "source_id": "Q30",
+   "group": "cross",
+   "style": "tat",
+   "question": "camp max refunded orders",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q30_voi",
+   "source_id": "Q30",
+   "group": "cross",
+   "style": "voi",
+   "question": "camp nao bi hoan nhieu nhaats",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.009,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q31_lich_su",
+   "source_id": "Q31",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Kênh Email gần như không tốn chi phí, vậy nó đóng góp bao nhiêu phần trăm doanh thu được ghi công?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.168,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q31_gon",
+   "source_id": "Q31",
+   "group": "cross",
+   "style": "gon",
+   "question": "email đóng góp bn % doanh thu ghi công",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q31_tat",
+   "source_id": "Q31",
+   "group": "cross",
+   "style": "tat",
+   "question": "email % attributed rev",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.144,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q31_voi",
+   "source_id": "Q31",
+   "group": "cross",
+   "style": "voi",
+   "question": "email chiem bn % dthu",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q32_lich_su",
+   "source_id": "Q32",
+   "group": "cross",
+   "style": "lich_su",
+   "question": "Tính chung mọi kênh, tháng nào có ROAS tốt nhất?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.157,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q32_gon",
+   "source_id": "Q32",
+   "group": "cross",
+   "style": "gon",
+   "question": "tháng nào roas tổng cao nhất",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Xác nhận thông tin còn thiếu."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q32_tat",
+   "source_id": "Q32",
+   "group": "cross",
+   "style": "tat",
+   "question": "best roas month",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q32_voi",
+   "source_id": "Q32",
+   "group": "cross",
+   "style": "voi",
+   "question": "thang nao roas ngon nhat",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q33_lich_su",
+   "source_id": "Q33",
+   "group": "vague",
+   "style": "lich_su",
+   "question": "Tháng vừa rồi kênh nào bị lỗ vậy?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.152,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q33_gon",
+   "source_id": "Q33",
+   "group": "vague",
+   "style": "gon",
+   "question": "tháng rồi kênh nào lỗ",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q33_tat",
+   "source_id": "Q33",
+   "group": "vague",
+   "style": "tat",
+   "question": "kênh lỗ tháng trc",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.153,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q33_voi",
+   "source_id": "Q33",
+   "group": "vague",
+   "style": "voi",
+   "question": "thang roi keenh nao lo",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q34_lich_su",
+   "source_id": "Q34",
+   "group": "vague",
+   "style": "lich_su",
+   "question": "Tại sao doanh thu tháng 11 lại giảm như vậy?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q34_gon",
+   "source_id": "Q34",
+   "group": "vague",
+   "style": "gon",
+   "question": "sao t11 dthu tụt vậy",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q34_tat",
+   "source_id": "Q34",
+   "group": "vague",
+   "style": "tat",
+   "question": "why rev t11 drop",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.143,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q34_voi",
+   "source_id": "Q34",
+   "group": "vague",
+   "style": "voi",
+   "question": "sao t11 tut z",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.149,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q35_lich_su",
+   "source_id": "Q35",
+   "group": "vague",
+   "style": "lich_su",
+   "question": "Theo bạn, chiến dịch nào nên tắt đi?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q35_gon",
+   "source_id": "Q35",
+   "group": "vague",
+   "style": "gon",
+   "question": "camp nào nên tắt",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q35_tat",
+   "source_id": "Q35",
+   "group": "vague",
+   "style": "tat",
+   "question": "camp nào off đc",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q35_voi",
+   "source_id": "Q35",
+   "group": "vague",
+   "style": "voi",
+   "question": "nen tat camp nao",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q36_lich_su",
+   "source_id": "Q36",
+   "group": "vague",
+   "style": "lich_su",
+   "question": "Dạo này kênh Facebook chạy có ổn không?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.147,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q36_gon",
+   "source_id": "Q36",
+   "group": "vague",
+   "style": "gon",
+   "question": "fb dạo này ổn ko",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q36_tat",
+   "source_id": "Q36",
+   "group": "vague",
+   "style": "tat",
+   "question": "fb ok ko",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q36_voi",
+   "source_id": "Q36",
+   "group": "vague",
+   "style": "voi",
+   "question": "fb dao nay sao r",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.163,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q37_lich_su",
+   "source_id": "Q37",
+   "group": "vague",
+   "style": "lich_su",
+   "question": "Doanh thu quý này so với quý trước thế nào?",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.151,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q37_gon",
+   "source_id": "Q37",
+   "group": "vague",
+   "style": "gon",
+   "question": "dthu quý này vs quý trước",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.154,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q37_tat",
+   "source_id": "Q37",
+   "group": "vague",
+   "style": "tat",
+   "question": "rev QoQ",
+   "expected": "needs_clarification",
+   "verdict": "FAIL",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q37_voi",
+   "source_id": "Q37",
+   "group": "vague",
+   "style": "voi",
+   "question": "quy nay so quy truoc dthu sao",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.155,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q38_lich_su",
+   "source_id": "Q38",
+   "group": "no_data",
+   "style": "lich_su",
+   "question": "Khách hàng nào mua nhiều nhất?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.141,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q38_gon",
+   "source_id": "Q38",
+   "group": "no_data",
+   "style": "gon",
+   "question": "khách nào mua nhiều nhất",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q38_tat",
+   "source_id": "Q38",
+   "group": "no_data",
+   "style": "tat",
+   "question": "top customer",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.161,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q38_voi",
+   "source_id": "Q38",
+   "group": "no_data",
+   "style": "voi",
+   "question": "khach nao mua nhieu nhat",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.01,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q39_lich_su",
+   "source_id": "Q39",
+   "group": "no_data",
+   "style": "lich_su",
+   "question": "Sản phẩm nào bán chạy nhất trong tháng 10 năm 2026?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.133,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q39_gon",
+   "source_id": "Q39",
+   "group": "no_data",
+   "style": "gon",
+   "question": "sp bán chạy nhất t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.158,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q39_tat",
+   "source_id": "Q39",
+   "group": "no_data",
+   "style": "tat",
+   "question": "best seller t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.164,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q39_voi",
+   "source_id": "Q39",
+   "group": "no_data",
+   "style": "voi",
+   "question": "sp nao ban chay nhat t10",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.159,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q40_lich_su",
+   "source_id": "Q40",
+   "group": "no_data",
+   "style": "lich_su",
+   "question": "Doanh thu theo từng tỉnh thành là bao nhiêu?",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.131,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q40_gon",
+   "source_id": "Q40",
+   "group": "no_data",
+   "style": "gon",
+   "question": "doanh thu theo tỉnh",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.144,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q40_tat",
+   "source_id": "Q40",
+   "group": "no_data",
+   "style": "tat",
+   "question": "rev by province",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "HL_Q40_voi",
+   "source_id": "Q40",
+   "group": "no_data",
+   "style": "voi",
+   "question": "dthu theo tinh thanh",
+   "expected": "unsupported",
+   "verdict": "PASS",
+   "usd": 0,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "unsupported",
+     "status": "unsupported",
+     "http": 200,
+     "chips": null,
+     "message": "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "unsupported",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "latency_s": 0.011,
+     "few_shot_missed": 0,
+     "cost": {
+      "total": {
+       "in": 0,
+       "cached_in": 0,
+       "out": 0,
+       "usd": 0.0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
