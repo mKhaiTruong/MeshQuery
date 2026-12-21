@@ -15,11 +15,12 @@
   --chat-muted: #aaaaaa;
   --chat-off: #dcdcdc;
   --radius: 40px;
+  --gap: 12px; /* lề ngoài + khe giữa clock-div và chat-div */
 
   display: flex;
-  gap: 2vw;
+  gap: var(--gap);
   min-height: 100dvh;
-  padding: 2vw;
+  padding: var(--gap);
   background: var(--page);
   color: var(--ink);
 }
@@ -30,11 +31,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: calc(100dvh - 4vw);
+  min-height: calc(100dvh - 2 * var(--gap));
 }
 
 .clockFrame {
-  flex: 0 0 40%;
+  flex: 0 0 calc(40% - var(--gap) / 2);
   background: var(--clock-bg);
   color: var(--clock-ink);
 }
