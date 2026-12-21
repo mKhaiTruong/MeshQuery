@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 from openai import APIConnectionError, APIStatusError
 from pydantic import ValidationError
 
+from src.agents import input_shift
 from src.agents import planner_fewshot as fewshot
 from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from src.agents.agentic_rag.planner_context import (
@@ -345,6 +346,7 @@ def _start_example_search(question: str, retriever: ExampleRetriever | None) -> 
         return fewshot.start(None)
     return fewshot.start(active.search(
         question, k=_RAG_EXAMPLES_K, max_per_group=_rag_max_per_group(), non_ready_top_only=_rag_non_ready_top_only(),
+        on_top_score=input_shift.record,
     ))
 
 

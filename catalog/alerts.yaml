@@ -121,3 +121,13 @@ rag_examples_missed:
   window_s: 1800
   cooldown_s: 3600
   message: "≥ 20% prompt Planner 30 phút qua mất few-shot (search ví dụ quá hạn / lỗi embedding) → độ chính xác giảm. Kiểm tra provider embedding; xem log planner_rag_retrieval_timeout."
+
+input_shift_low:
+  stage: input_shift
+  outcome: low
+  threshold: 10
+  rate: 0.35
+  min_events: 30
+  window_s: 3600
+  cooldown_s: 21600
+  message: "≥ 35% câu hỏi 1 giờ qua rất khác few-shot bank (top-1 cosine < 0.45; eval HO1 chỉ 25%, AR12 4%) → người dùng đang hỏi ra ngoài vùng eval phủ. Lấy mẫu câu vùng này để gán nhãn (held-out / bank); app chưa sai nhưng độ chính xác đo được không còn đại diện."

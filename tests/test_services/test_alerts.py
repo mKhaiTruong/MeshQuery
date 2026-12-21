@@ -42,7 +42,7 @@ def test_catalog_rules_load_and_cover_the_monitored_stages():
     rules = load_rules()
     assert {r.name for r in rules} >= {"output_leak", "planner_errors", "junk_gate_broken"}
     assert {r.stage for r in rules} <= {"output_guard", "api_error", "junk_gate", "report", "rag_sql", "guard",
-                                        "planner", "llm_budget", "rag_examples", "llm_spend"}
+                                        "planner", "llm_budget", "rag_examples", "llm_spend", "input_shift"}
 
 
 @pytest.mark.parametrize("entry", [
@@ -177,6 +177,19 @@ def test_rate_rule_needs_min_events_and_share():
     assert fired == []  # 3 / 7 < 50%
     engine.observe("planner", "unsupported")
     assert [(a.rule, a.count) for a in fired] == [("r", 4)]  # 4 / 8 = 50% ≥ rate
+
+
+def test_input_shift_rule_from_catalog_fires_only_above_eval_level():
+    """Traffic giống HO1 (25% low) không bắn; vượt 35% low trong 1 giờ thì bắn."""
+    (rule,) = [r for r in load_rules() if r.name == "input_shift_low"]
+    fired, now = [], [0.0]
+    engine = AlertEngine([rule], fired.append, lambda: now[0])
+    for i in range(40):  # 10/40 = 25% low
+        engine.observe("input_shift", "low" if i % 4 == 0 else "high")
+    assert fired == []
+    for _ in range(12):  # 22/52 = 42% low
+        engine.observe("input_shift", "low")
+    assert [a.rule for a in fired] == ["input_shift_low"]
 
 
 def test_rate_rule_rejects_bad_config():

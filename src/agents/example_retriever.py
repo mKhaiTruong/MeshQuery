@@ -195,7 +195,13 @@ class ExampleRetriever:
         return other
 
     async def search(
-        self, question: str, k: int = 4, max_per_group: int = 0, *, non_ready_top_only: bool = False
+        self,
+        question: str,
+        k: int = 4,
+        max_per_group: int = 0,
+        *,
+        non_ready_top_only: bool = False,
+        on_top_score: Callable[[float], None] | None = None,
     ) -> list[PlannerExample]:
         """Return the ``k`` examples whose questions are closest to ``question``.
 
@@ -205,6 +211,7 @@ class ExampleRetriever:
             max_per_group: At most this many examples per ``(intent, status)``
                 group (see ``select_diverse``); ``0`` keeps the plain top-k.
             non_ready_top_only: Keep a non-ready example only when it ranks first.
+            on_top_score: Called with the best cosine similarity (input-shift signal, see ``input_shift``).
 
         Returns:
             Examples sorted by descending cosine similarity; ties keep bank order.
@@ -215,6 +222,8 @@ class ExampleRetriever:
         (query,) = await self._embed([question])
         scores = [_cosine(query, vector) for vector in bank]
         ranked = sorted(range(len(scores)), key=lambda index: -scores[index])
+        if on_top_score is not None:
+            on_top_score(scores[ranked[0]])
         return select_diverse(
             [self._examples[index] for index in ranked], k, max_per_group, non_ready_top_only=non_ready_top_only
         )

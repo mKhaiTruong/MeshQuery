@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from langchain_core.messages import AIMessage
 
-from src.agents import planner, planner_fewshot
+from src.agents import input_shift, planner, planner_fewshot
 from src.agents.example_retriever import PlannerExample, format_examples
 from src.agents.planner import PlannerTicket, analyze_ticket
 from src.agents.question_aliases import normalize_question
@@ -31,10 +31,12 @@ _QUESTION = "Tháng 10/2026, campaign nào Reported ROAS cao nhưng Reconciled R
 class FakeRetriever:
     """Returns ``_BANK`` after ``delay`` seconds (or raises ``error``); records each call."""
 
-    def __init__(self, delay=0.0, error=None):
-        self.delay, self.error, self.calls = delay, error, []
+    def __init__(self, delay=0.0, error=None, top_score=0.9):
+        self.delay, self.error, self.calls, self.top_score = delay, error, [], top_score
 
-    async def search(self, question, *, k, max_per_group, non_ready_top_only):
+    async def search(self, question, *, k, max_per_group, non_ready_top_only, on_top_score=None):
+        if on_top_score is not None:
+            on_top_score(self.top_score)
         self.calls.append({"question": question, "k": k, "max_per_group": max_per_group,
                            "non_ready_top_only": non_ready_top_only, "at": perf_counter()})
         await asyncio.sleep(self.delay)
@@ -82,6 +84,13 @@ async def test_prompt_text_unchanged_and_query_is_normalized_question():
     assert call["question"] == expected_query
     assert (call["k"], call["max_per_group"], call["non_ready_top_only"]) == (4, 2, True)
     assert _rag_counts() == {"applied": 1}
+
+
+@pytest.mark.parametrize(("score", "zone"), [(0.3, "low"), (0.5, "mid"), (0.9, "high")])
+async def test_top_score_is_counted_as_input_shift_zone(score, zone):
+    await analyze_ticket(PlannerTicket(question=_QUESTION), llm=provider(_READY), retriever=FakeRetriever(top_score=score))
+    assert MONITOR.snapshot().get(input_shift.STAGE) == {zone: 1}
+    assert _rag_counts() == {"applied": 1}  # tín hiệu không đổi kết quả few-shot
 
 
 async def test_search_overlaps_slow_junk_gate(monkeypatch):
