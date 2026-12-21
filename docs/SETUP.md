@@ -38,7 +38,7 @@ Trên 26 câu AR02 held-out (5 lượt, status cuối sau Builder), status đún
 |---|---|
 | Giao diện | Next.js 15.5.29, React 19.1.1, TypeScript, Tailwind CSS, TanStack Query và Recharts. Proxy phía máy chủ Next.js chuyển request đến FastAPI. |
 | Backend | FastAPI, Uvicorn, Pydantic Settings. API ticket điều phối Planner, hai bước duyệt, Executor, Reconciliation và Report Generator. |
-| AI | LangChain và OpenAI. Planner mặc định dùng `gpt-4o-mini` để phân loại yêu cầu và trích tham số có cấu trúc. Selector chọn mẫu từ manifest. Repository cũng có luồng chat LangGraph riêng; demo dưới đây dùng luồng ticket. |
+| AI | LangChain và OpenAI. Planner mặc định dùng `gpt-4o-mini` để phân loại yêu cầu và trích tham số có cấu trúc. Selector chọn mẫu từ manifest. |
 | Dữ liệu | Hai PostgreSQL 16, mỗi domain có tài khoản reader riêng. SQLAlchemy và psycopg2 kết nối từng nguồn với giao dịch mặc định read-only. |
 | Báo cáo | Reconciliation ghép kết quả tổng hợp theo `period × campaign_id`, tính ROAS và gắn cờ. Report Generator dựng tóm tắt UC03 từ dữ liệu đối soát. 4 intent INT-02 dựng bảng metric / trend và render tóm tắt bằng code. |
 
@@ -257,7 +257,7 @@ Pop-Location
 ```text
 MeshQuery/
 ├── src/
-│   ├── agents/        Planner, Selector, trình dựng plan và luồng LangGraph
+│   ├── agents/        Planner, Selector, guard và trình dựng plan
 │   ├── api/           Route FastAPI và phân quyền demo
 │   ├── models/        Schema ticket, plan, dữ liệu và báo cáo
 │   └── services/      TicketService, Executor, connector, đối soát và dựng báo cáo

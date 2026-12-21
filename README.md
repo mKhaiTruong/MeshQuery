@@ -50,4 +50,4 @@ cd web && npm ci && npm run dev                                      # http://lo
 
 Cài đặt chi tiết: [docs/SETUP.md](docs/SETUP.md) · Kiến trúc: [ARCHITECTURE.md](ARCHITECTURE.md)
 
-**Stack:** FastAPI · LangGraph · OpenAI · PostgreSQL · Next.js · OpenTelemetry. Giấy phép [MIT](LICENSE).
+**Stack:** FastAPI · LangChain · OpenAI · PostgreSQL · Next.js · OpenTelemetry. Giấy phép [MIT](LICENSE).

@@ -75,8 +75,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI20K Agent",
-    description="AI Agent built with LangGraph",
+    title="MeshQuery API",
+    description="Hỏi số liệu marketing / sales bằng tiếng Việt, có 2 bước duyệt của Analyst",
     version="1.0.0",
     lifespan=lifespan,
 )

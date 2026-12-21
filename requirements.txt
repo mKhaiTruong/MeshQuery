@@ -6,13 +6,9 @@ pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
 pyjwt>=2.10  # đăng nhập JWT (src/services/auth.py)
 
-# AI / LangChain (pin floor theo phiên bản đã verify 2026-09 — xem cost-management.md về chọn model)
-langchain>=1.4.0
-langgraph>=1.2.0
-# Chọn provider theo model đội dùng (đủ cả 3 để học viên đổi model không đổi code flow):
-langchain-openai>=1.6.0        # GPT series
-langchain-anthropic>=1.7.0     # Claude series
-# langchain-google-genai>=4.4.0 # Gemini series (uncomment nếu dùng)
+# AI: chỉ dùng langchain-core (Runnable, message) + client OpenAI-compatible (OpenAI / OpenRouter)
+langchain-core>=1.4.0
+langchain-openai>=1.6.0
 
 # Database
 sqlalchemy>=2.0.0
@@ -20,9 +16,6 @@ psycopg2-binary>=2.9.0
 duckdb>=1.1.0
 sqlglot>=26.0  # SQL Guard cho nháp RAG-SQL (src/agents/rag_sql_guard.py)
 # alembic>=1.14.0
-
-# Vector Store (uncomment as needed)
-# chromadb>=0.5.0
 
 # Dev tools
 ruff>=0.8.0

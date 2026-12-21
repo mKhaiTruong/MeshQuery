@@ -166,7 +166,7 @@ class Ticket(BaseModel):
     (`/clarification`, `revise`) mà không cần client gửi lại.
     """
 
-    ticket_id: str = Field(..., min_length=1, description="uuid, = LangGraph thread_id")
+    ticket_id: str = Field(..., min_length=1, description="uuid")
     created_by: str = Field(..., min_length=1, description="Lấy từ header X-User")
     question: str = Field(..., min_length=1)
     status: TicketStatus
