@@ -5,7 +5,7 @@
  * Hỏi lại / chip / proposal, Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useCreateTicket } from "@/hooks/mutations";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
@@ -34,10 +34,27 @@ export function ManagerOrbit() {
 /* ───────────── Đồng hồ quỹ đạo ───────────── */
 
 const SECONDS = Array.from({ length: 60 }, (_, i) => i);
-const R = 182; // bán kính quỹ đạo số giây (viewBox 400×400, tâm 0,0)
+const R = 205; // bán kính quỹ đạo số giây (viewBox 456×456, tâm 0,0)
+const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới dấu ":" của giờ
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Giữa: giờ HH:MM. Quanh: 00 → 59 hiện dần theo từng giây, lấp kín vòng; sang phút mới bắt đầu lại. */
+/** Giây i: 00 ở hướng ~1 giờ, chạy NGƯỢC chiều kim đồng hồ (05 ở đỉnh, 20 bên trái). Toạ độ SVG (y hướng xuống). */
+const ORBIT = SECONDS.map((i) => {
+  const a = ((60 + 6 * i) * Math.PI) / 180;
+  const at = (r: number) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
+  const label = at(R);
+  const from = at(R - 16);
+  // Dây cong: điểm điều khiển lệch vuông góc khỏi đường thẳng, độ cong khác nhau từng giây (cố định, không ngẫu nhiên).
+  const dx = HUB.x - from.x;
+  const dy = HUB.y - from.y;
+  const bend = Math.sin(i * 2.39) * 0.17;
+  const cx = from.x + dx / 2 - dy * bend;
+  const cy = from.y + dy / 2 + dx * bend;
+  const f = (n: number) => n.toFixed(1);
+  return { label, d: `M${f(from.x)} ${f(from.y)} Q${f(cx)} ${f(cy)} ${f(HUB.x)} ${f(HUB.y)}` };
+});
+
+/** Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây, mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại. */
 function OrbitClock() {
   // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
   const [now, setNow] = useState<Date | null>(null);
@@ -53,28 +70,25 @@ function OrbitClock() {
   }, []);
 
   const sec = now?.getSeconds() ?? -1;
-  const time = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
+  const hh = now ? pad(now.getHours()) : "";
+  const mm = now ? pad(now.getMinutes()) : "";
   return (
-    <svg className={s.clock} viewBox="-200 -200 400 400" role="img" aria-label={time ? `Bây giờ là ${time}` : "Đồng hồ"}>
-      <circle className={s.ring} r={R - 24} />
-      {SECONDS.map((i) => {
-        const a = (i / 60) * 2 * Math.PI; // 00 ở đỉnh, chạy theo chiều kim đồng hồ
-        return (
-          <text
-            key={i}
-            className={s.sec}
-            x={(R * Math.sin(a)).toFixed(2)}
-            y={(-R * Math.cos(a)).toFixed(2)}
-            data-on={i <= sec}
-            data-now={i === sec}
-          >
-            {pad(i)}
-          </text>
-        );
-      })}
-      <text className={s.time} x="0" y="0">
-        {time}
-      </text>
+    <svg className={s.clock} viewBox="-228 -228 456 456" role="img" aria-label={now ? `Bây giờ là ${hh}:${mm}` : "Đồng hồ"}>
+      {ORBIT.map(({ d }, i) => (
+        <path key={i} className={s.string} d={d} pathLength={1} data-on={i <= sec} />
+      ))}
+      {ORBIT.map(({ label }, i) => (
+        <text key={i} className={s.sec} x={label.x.toFixed(1)} y={label.y.toFixed(1)} data-on={i <= sec} data-now={i === sec}>
+          {pad(i)}
+        </text>
+      ))}
+      {now && (
+        <text className={s.time} x="0" y="0">
+          {hh}
+          <tspan className={s.colon} dx="6">:</tspan>
+          <tspan dx="6">{mm}</tspan>
+        </text>
+      )}
     </svg>
   );
 }
@@ -120,14 +134,14 @@ function Chat() {
           <>
             <p className={`${s.bubble} ${s.mine}`}>{turn.question}</p>
             {create.isPending && !turn.view && !turn.error ? (
-              <p className={`${s.bubble} ${s.reply} ${s.typing}`} aria-label="Đang đọc câu hỏi">
-                <span />
-                <span />
-                <span />
+              <p className={s.reply}>
+                <Mark />
+                <span className={s.shimmer}>Đang đọc câu hỏi…</span>
               </p>
             ) : (
-              <p className={`${s.bubble} ${s.reply}`} data-error={!!turn.error}>
-                {turn.error ? errorText(turn.error) : replyText(turn.view)}
+              <p className={s.reply} data-error={!!turn.error}>
+                <Mark />
+                <span>{turn.error ? errorText(turn.error) : replyText(turn.view)}</span>
               </p>
             )}
           </>
@@ -151,6 +165,15 @@ function Chat() {
         </button>
       </form>
     </div>
+  );
+}
+
+/** Dấu của app (cùng icon logo ở sidebar) đứng trước lời trả lời. */
+function Mark() {
+  return (
+    <span className={s.mark} aria-hidden>
+      <Waypoints size={15} strokeWidth={2.4} />
+    </span>
   );
 }
 

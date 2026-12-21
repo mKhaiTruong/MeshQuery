@@ -1,15 +1,17 @@
-/* UI Manager v2: 2 khung riêng, khác màu, bo tròn 30% (Khuê chốt; % theo cạnh → góc hơi elip với khung lớn). */
+/* UI Manager v2: 2 khung riêng, khác màu, bo góc 40px (Khuê: 30% ra viên thuốc → 40px).
+   Ảnh tham khảo của Khuê: đồng hồ nền kem, số giây chạy ngược chiều kim kéo dây về tâm; chat bong bóng to, chờ = chữ chạy ánh sáng. */
 
 .root {
-  --page: #efeee9;
+  --page: #e4e2dc;
   --ink: #1f1f1d;
-  --clock-bg: #222220;
-  --clock-ink: #efe9da;
-  --chat-bg: #c6c5c0; /* nền xám */
-  --sand: #e3dbc6; /* vàng cát nhạt, ngả xám */
-  --sand-deep: #d2c8ae;
-  --sand-soft: #ebe6d8; /* bong bóng trả lời: cùng họ cát, nhạt hơn */
-  --radius: 30%;
+  --clock-bg: #fcf8f5; /* kem */
+  --clock-ink: #1a0f0a;
+  --sec-ink: #8a847e;
+  --sec-accent: #a0604c; /* giây mới nhất */
+  --chat-bg: #efefed; /* nền xám */
+  --sand: #e6dfcb; /* vàng cát nhạt, ngả xám */
+  --sand-deep: #d6ccb1;
+  --radius: 40px;
 
   display: flex;
   gap: 2vw;
@@ -42,43 +44,51 @@
 /* ───────────── Đồng hồ ───────────── */
 
 .clock {
-  width: min(84%, 72vh);
+  width: min(96%, 84vh);
   aspect-ratio: 1;
   overflow: visible;
 }
 
-.ring {
+.string {
   fill: none;
-  stroke: currentColor;
-  stroke-opacity: 0.12;
-  stroke-width: 1;
+  stroke: var(--clock-ink);
+  stroke-opacity: 0.28;
+  stroke-width: 0.6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1; /* chưa tới giây → dây chưa kéo */
+  transition: stroke-dashoffset 0.7s ease-out;
+}
+.string[data-on="true"] {
+  stroke-dashoffset: 0;
 }
 
 .sec {
-  fill: currentColor;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
+  fill: var(--sec-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
   text-anchor: middle;
   dominant-baseline: central;
   opacity: 0;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.4s ease;
 }
 .sec[data-on="true"] {
-  opacity: 0.55;
+  opacity: 1;
 }
 .sec[data-now="true"] {
-  opacity: 1;
-  font-weight: 700;
+  fill: var(--sec-accent);
 }
 
 .time {
-  fill: currentColor;
-  font-size: 78px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  fill: var(--clock-ink);
+  font-size: 92px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   text-anchor: middle;
   dominant-baseline: central;
+}
+.colon {
+  font-weight: 600;
 }
 
 /* ───────────── Chat ───────────── */
@@ -89,8 +99,7 @@
   width: 100%;
   height: 100%;
   min-height: inherit;
-  /* góc bo 30% ăn sâu vào khung → nội dung lùi vào trong */
-  padding: 12% 14% 11%;
+  padding: 6% 8% 5%;
 }
 
 .exchange {
@@ -98,56 +107,64 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 14px;
-  padding-bottom: 20px;
+  gap: 40px;
+  padding-bottom: 36px;
 }
 
 .bubble {
-  max-width: 80%;
-  padding: 14px 20px;
-  border-radius: 22px;
-  font-size: 1.125rem;
-  line-height: 1.55;
+  max-width: 78%;
+  padding: 24px 36px;
+  border-radius: 36px;
+  font-size: 1.375rem;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .mine {
   align-self: flex-end;
   background: var(--sand);
-  border-bottom-right-radius: 6px;
 }
+
+/* Lời app: không bong bóng, dấu logo + chữ (như ảnh tham khảo). */
 .reply {
   align-self: flex-start;
-  background: var(--sand-soft);
-  border-bottom-left-radius: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 86%;
+  font-size: 1.375rem;
+  line-height: 1.6;
 }
 .reply[data-error="true"] {
   color: #7a1f14;
 }
 
-.typing {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 1.55em;
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 0.3em;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
 }
-.typing span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.35;
-  animation: blink 1.2s infinite ease-in-out;
+
+/* Chữ chờ: dải sáng quét qua chữ xám. */
+.shimmer {
+  color: transparent;
+  background: linear-gradient(90deg, #9b9994 0%, #9b9994 40%, #2a2a28 50%, #9b9994 60%, #9b9994 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: sweep 1.8s linear infinite;
 }
-.typing span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.typing span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes blink {
-  40% {
-    opacity: 0.9;
+@keyframes sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
   }
 }
 
@@ -155,10 +172,9 @@
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 10px 10px 10px 22px;
-  border-radius: 28px;
+  padding: 10px 10px 10px 26px;
+  border-radius: 32px;
   background: var(--sand);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
 }
 .ask:focus-within {
   outline: 2px solid var(--ink);
@@ -173,9 +189,9 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1.55;
-  padding: 8px 0;
+  padding: 10px 0;
   max-height: 200px;
 }
 .input::placeholder {
@@ -186,8 +202,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: 0;
   background: var(--ink);
@@ -218,11 +234,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sec {
+  .sec,
+  .string {
     transition: none;
   }
-  .typing span {
+  .shimmer {
     animation: none;
-    opacity: 0.6;
+    color: #6f6d68;
+    background: none;
   }
 }
