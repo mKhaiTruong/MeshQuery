@@ -222,7 +222,8 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       for (let j = 0; j < SEG; j++) {
         const u = (j + 0.5) / SEG;
         const ends = Math.min(1, u * 10) * Math.min(1, (1 - u) * 8);
-        const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) * ends * LEVELS) - 1;
+        // mũ 1.6: khúc tối tối hẳn, khúc sáng giữ sáng → nhìn rõ 2 nhóm khúc đổi chỗ cho nhau
+        const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** 1.6 * ends * LEVELS) - 1;
         if (level < 0) continue;
         for (let i = 0; i < sec; i++) buckets[level].push(i, j / SEG, (j + 1) / SEG);
       }

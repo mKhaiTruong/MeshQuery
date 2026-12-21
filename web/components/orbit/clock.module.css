@@ -9,22 +9,22 @@
      + lõi trắng mảnh (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài; tất cả để nhẹ, không thành vệt đậm. */
   --string-glow: #e0a463;
   --string-glow-width: 3.2;
-  --string-glow-alpha: 0.12;
+  --string-glow-alpha: 0.22;
   --string-body: #c27a3a;
   --string-body-width: 1;
-  --string-body-alpha: 0.5;
+  --string-body-alpha: 0.9;
   --string-light: #fffaf0;
   --string-light-width: 0.4;
-  --string-light-alpha: 0.7;
+  --string-light-alpha: 0.9;
 }
 /* Nền tối: trắng đúng như Khuê tả, không cần thân màu. */
 :global([data-inverted="true"]) .clockStack {
   --string-glow: #ffffff;
-  --string-glow-alpha: 0.1;
+  --string-glow-alpha: 0.18;
   --string-body-alpha: 0;
   --string-light: #ffffff;
   --string-light-width: 0.9;
-  --string-light-alpha: 0.6;
+  --string-light-alpha: 0.9;
 }
 .strings {
   position: absolute;
