@@ -14,7 +14,8 @@ export async function proxy(req: NextRequest, path: string) {
   const authorization = req.headers.get("authorization");
   if (authorization) headers["authorization"] = authorization;
   const idempotencyKey = req.headers.get("idempotency-key");
-  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+  // Có mặt là chuyển (kể cả rỗng): key hỏng phải nhận 422 từ backend, không âm thầm thành request không key.
+  if (idempotencyKey !== null) headers["idempotency-key"] = idempotencyKey;
   if (user) {
     headers["x-role"] = user.role;
     headers["x-user"] = user.id;
