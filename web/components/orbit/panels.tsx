@@ -130,11 +130,19 @@ function ReportRow({ v }: { v: TicketView }) {
   );
 }
 
-/** Nút chữ nghiêng trong cột trái (cùng kiểu Invert Color). */
-export function NavButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+/** Tab trong cột trái: chữ nhỏ, gọn. Hover → từng chữ lăn lên quanh trục ngang, lệch pha nhau
+ * nên cả chữ xoắn lên như dải băng (mỗi chữ là 1 khối 2 mặt, mặt dưới cùng chữ quay lên thay). */
+export function NavButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <button type="button" className={s.nav} aria-current={active ? "page" : undefined} onClick={onClick}>
-      {children}
+    <button type="button" className={s.nav} aria-current={active ? "page" : undefined} aria-label={label} onClick={onClick}>
+      {[...label].map((c, i) => {
+        const ch = c === " " ? "\u00a0" : c;
+        return (
+          <span key={i} className={s.char} data-c={ch} style={{ "--i": i } as CSSProperties} aria-hidden>
+            {ch}
+          </span>
+        );
+      })}
     </button>
   );
 }

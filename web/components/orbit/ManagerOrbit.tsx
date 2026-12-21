@@ -53,9 +53,7 @@ export function ManagerOrbit() {
         </div>
         <nav className={s.navList} aria-label="Xem thông tin" inert={!open}>
           {VIEWS.map((v) => (
-            <NavButton key={v} active={view === v} onClick={() => setView(v)}>
-              {v === "chat" ? "Chat" : PANEL_TITLE[v]}
-            </NavButton>
+            <NavButton key={v} active={view === v} onClick={() => setView(v)} label={v === "chat" ? "Chat" : PANEL_TITLE[v]} />
           ))}
         </nav>
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
