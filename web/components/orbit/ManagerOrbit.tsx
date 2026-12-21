@@ -34,11 +34,11 @@ export function ManagerOrbit() {
     <main className={s.root} data-inverted={inverted}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
         <OrbitClock />
-      </section>
-      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
           Invert Color
         </button>
+      </section>
+      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
         <Chat />
       </section>
     </main>
