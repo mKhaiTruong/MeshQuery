@@ -96,7 +96,7 @@
 
 .time {
   fill: var(--clock-ink);
-  font-size: 92px;
+  font-size: 80px;
   font-weight: 700;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
