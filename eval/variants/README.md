@@ -46,4 +46,5 @@ Live chỉ nên chạy cho **nhóm phép có lật** (lọc dataset), không ch�
 - **7/7 phép strict bất biến 100%**: code tất định đã vững với bỏ dấu, viết tắt, hoa / thường, từ đệm, dấu câu, tiền
   kiểu nói (công vá CDKD / VTDD giữ được). `tien` mới có 3 câu đủ điều kiện (số + triệu / nghìn) → mẫu nhỏ.
 - **`ky`: 18 lật, cùng 1 kiểu**: kỳ viết `10/2026` (không có chữ "tháng") → app **hỏi lại kỳ** thay vì ready. Ứng
-  viên 🟡 (chờ Khuê duyệt): `MM/YYYY` không thể là ngày/tháng (2026 không phải tháng) nên không mơ hồ.
+  viên 🟡, Khuê duyệt = bug → [issue #1](https://github.com/mKhaiTruong/MeshQuery/issues/1) (vá gom vào lượt live cuối đợt
+  vì normalizer đổi chữ gửi tới LLM). `MM/YYYY` không mơ hồ (2026 không phải tháng); bẫy khi vá: `quý 3/2026`, `tuần 36/2026`.
