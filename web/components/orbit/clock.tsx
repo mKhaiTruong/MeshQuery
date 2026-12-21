@@ -3,8 +3,8 @@
  * Đồng hồ quỹ đạo của clock-div (/manager). Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây (ngược chiều kim),
  * mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
  *
- * Dây "thở" (Khuê 2026-12-21): mỗi sợi đung đưa nhẹ + gợn sóng chạy dọc thân (2 đầu ghim chặt), và 1 vệt sáng chạy
- * từ số về tâm, mỗi sợi lệch pha nhau.
+ * Dây "thở" (Khuê 2026-12-21): mỗi sợi đung đưa + 2 lớp gợn sóng chạy dọc thân (2 đầu ghim chặt, biên độ phập phồng
+ * theo thời gian cho mềm), và độ sáng dây lên xuống nhẹ thành sóng chạy dọc dây như đang thở (không có vệt đậm).
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ mờ (≤ ~20 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -27,9 +27,7 @@ const STRING_W = 0.6; // bề dày dây, đơn vị viewBox
 const STRING_A = 0.28;
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
-const LIGHT_LEN = 0.22; // độ dài vệt sáng (tỉ lệ thân dây)
-const LIGHT_PARTS = 8; // vệt sáng = 8 khúc nối đầu (đầu cắt bằng → không chồng mép thành "hạt"), càng gần đầu càng sáng
-const LEVELS = 6; // lượng tử hoá độ mờ → gom mọi khúc cùng mức vào 1 lần stroke
+const LEVELS = 8; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -56,13 +54,23 @@ const ORBIT = Array.from({ length: N }, (_, i) => {
     swayAmp: 3 + 3 * hash(i, 1),
     swayW: TAU / (4 + 3 * hash(i, 2)), // chu kỳ 4–7s
     swayPh: TAU * hash(i, 3),
-    waveAmp: 1.1 + 0.9 * hash(i, 4),
-    waveK: TAU * (1.1 + 0.6 * hash(i, 5)), // ~1.1–1.7 bước sóng trên thân dây
-    waveW: TAU / (3 + 2 * hash(i, 6)),
+    // Sóng chính (dài, chậm) + sóng phụ (ngắn, nhanh hơn): chồng 2 lớp → thân dây uốn mềm, không cứng như 1 hình sin.
+    waveAmp: 3.2 + 1.8 * hash(i, 4),
+    waveK: TAU * (0.9 + 0.5 * hash(i, 5)), // ~0.9–1.4 bước sóng trên thân dây
+    waveW: TAU / (3.5 + 2 * hash(i, 6)),
     wavePh: TAU * hash(i, 7),
-    lightPeriod: 5.5 + 2.5 * hash(i, 8),
-    lightTravel: 2.6 + 0.8 * hash(i, 9),
-    lightPh: 10 * hash(i, 10),
+    wave2Amp: 1.2 + 0.8 * hash(i, 11),
+    wave2K: TAU * (2 + 0.8 * hash(i, 12)),
+    wave2W: TAU / (2 + 1.2 * hash(i, 13)),
+    wave2Ph: TAU * hash(i, 14),
+    swellW: TAU / (5 + 4 * hash(i, 15)), // biên độ sóng phập phồng 60–100%, chu kỳ 5–9s
+    swellPh: TAU * hash(i, 16),
+    // Độ sáng "thở": 1 sóng sáng chạy từ số về tâm (~0.7–1.1 bước sóng / dây), cả sợi sáng lên / dịu xuống theo nhịp riêng.
+    glowK: TAU * (0.7 + 0.4 * hash(i, 8)),
+    glowW: TAU / (4 + 3 * hash(i, 9)),
+    glowPh: TAU * hash(i, 10),
+    breathW: TAU / (6 + 4 * hash(i, 17)),
+    breathPh: TAU * hash(i, 18),
   };
 });
 
@@ -94,6 +102,7 @@ function sample(i: number, t: number, breath: number, motion: boolean, rc: numbe
   const cx = fx + dx / 2 - dy * o.bend + nx * sw;
   const cy = fy + dy / 2 + dx * o.bend + ny * sw;
   const base = i * (SEG + 1) * 2;
+  const swell = motion ? 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(o.swellW * t + o.swellPh)) : 0;
   for (let j = 0; j <= SEG; j++) {
     const u = j / SEG;
     const v = 1 - u;
@@ -101,7 +110,10 @@ function sample(i: number, t: number, breath: number, motion: boolean, rc: numbe
     let y = v * v * fy + 2 * v * u * cy + u * u * HUB.y;
     if (motion) {
       // Sóng chạy từ số về tâm; bao sin(πu) = 0 ở 2 đầu → đầu số và đầu tâm đứng yên.
-      const off = o.waveAmp * Math.sin(o.waveK * u - o.waveW * t + o.wavePh) * Math.sin(Math.PI * u);
+      const off =
+        swell *
+        Math.sin(Math.PI * u) *
+        (o.waveAmp * Math.sin(o.waveK * u - o.waveW * t + o.wavePh) + o.wave2Amp * Math.sin(o.wave2K * u - o.wave2W * t + o.wave2Ph));
       x += nx * off;
       y += ny * off;
     }
@@ -209,20 +221,18 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       ctx.stroke();
       if (!motion) return;
 
-      // Vệt sáng: đầu vệt đi 0 → 1 + LIGHT_LEN (đuôi ra hết ở tâm), hiện dần / tắt dần theo sin; nghỉ giữa 2 lượt.
+      // Dây thở: mỗi khúc 1 mức sáng = sóng sáng chạy dọc dây × nhịp thở của cả sợi; mờ dần về 2 đầu (tâm hội tụ
+      // 60 sợi → không để sáng dồn thành đốm). Khúc cùng mức gom chung 1 lần stroke.
       for (const b of buckets) b.length = 0;
       for (let i = 0; i < sec; i++) {
         const o = ORBIT[i];
-        const u = ((t + o.lightPh) % o.lightPeriod) / o.lightTravel;
-        if (u >= 1) continue;
-        const env = Math.sin(Math.PI * u);
-        const head = easeInOut(u) * (1 + LIGHT_LEN);
-        for (let k = 0; k < LIGHT_PARTS; k++) {
-          const a = Math.max(0, head - LIGHT_LEN + (k * LIGHT_LEN) / LIGHT_PARTS);
-          const b = Math.min(1, head - LIGHT_LEN + ((k + 1) * LIGHT_LEN) / LIGHT_PARTS);
-          if (b <= a) continue;
-          const level = Math.round(env * ((k + 1) / LIGHT_PARTS) ** 1.5 * LEVELS) - 1;
-          if (level >= 0) buckets[level].push(i, a, b);
+        const breathe = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(o.breathW * t + o.breathPh));
+        for (let j = 0; j < SEG; j++) {
+          const u = (j + 0.5) / SEG;
+          const ends = Math.min(1, u * 5) * Math.min(1, (1 - u) * 3);
+          const wave = 0.5 + 0.5 * Math.sin(o.glowK * u - o.glowW * t + o.glowPh);
+          const level = Math.round(breathe * ends * wave * wave * LEVELS) - 1;
+          if (level >= 0) buckets[level].push(i, j / SEG, (j + 1) / SEG);
         }
       }
       // Quầng (nét rộng, mờ) trước, lõi (nét mảnh, sáng) sau; mỗi lớp × mỗi mức sáng = 1 lần stroke.

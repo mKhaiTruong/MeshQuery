@@ -4,27 +4,27 @@
 .clockStack {
   position: relative;
   container-type: inline-size; /* cqw cho cỡ chữ số giây */
-  /* Vệt sáng chạy dọc dây: 3 lớp nét quầng / thân / lõi (canvas đọc qua getComputedStyle, đọc lại khi Invert Color;
-     width theo đơn vị viewBox 456, alpha 0 = bỏ lớp). Nền kem: trắng tinh gần như vô hình → thân vàng hổ phách
-     + lõi trắng mảnh ở giữa (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài. */
+  /* Dây thở (độ sáng lên xuống chạy dọc dây): 3 lớp nét quầng / thân / lõi (canvas đọc qua getComputedStyle, đọc lại
+     khi Invert Color; width theo đơn vị viewBox 456, alpha = mức sáng tối đa, 0 = bỏ lớp). Nền kem: thân vàng hổ phách
+     + lõi trắng mảnh (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài; tất cả để nhẹ, không thành vệt đậm. */
   --string-glow: #e0a463;
   --string-glow-width: 3.2;
-  --string-glow-alpha: 0.2;
+  --string-glow-alpha: 0.12;
   --string-body: #c27a3a;
-  --string-body-width: 1.3;
-  --string-body-alpha: 0.8;
+  --string-body-width: 1;
+  --string-body-alpha: 0.5;
   --string-light: #fffaf0;
-  --string-light-width: 0.45;
-  --string-light-alpha: 0.95;
+  --string-light-width: 0.4;
+  --string-light-alpha: 0.7;
 }
 /* Nền tối: trắng đúng như Khuê tả, không cần thân màu. */
 :global([data-inverted="true"]) .clockStack {
   --string-glow: #ffffff;
-  --string-glow-alpha: 0.16;
+  --string-glow-alpha: 0.1;
   --string-body-alpha: 0;
   --string-light: #ffffff;
-  --string-light-width: 1.1;
-  --string-light-alpha: 0.95;
+  --string-light-width: 0.9;
+  --string-light-alpha: 0.6;
 }
 
 .strings {
@@ -96,7 +96,7 @@
 
 .time {
   fill: var(--clock-ink);
-  font-size: 80px;
+  font-size: 68px;
   font-weight: 700;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
