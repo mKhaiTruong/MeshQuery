@@ -64,6 +64,7 @@ def setup_tracing(project: str | None = None) -> bool:
     provider = register(
         project_name=project or flag("tracing_project"),
         endpoint=flag("tracing_endpoint"),
+        headers=parse_headers(flag("tracing_headers")),
         batch=True,
         auto_instrument=False,
         set_global_tracer_provider=True,
@@ -73,6 +74,23 @@ def setup_tracing(project: str | None = None) -> bool:
     _provider = provider
     logger.info("tracing_enabled endpoint=%s project=%s", flag("tracing_endpoint"), project or flag("tracing_project"))
     return True
+
+
+def parse_headers(raw: str) -> dict[str, str] | None:
+    """Parse ``k=v,k2=v2`` (flag ``tracing_headers``) into a dict; empty → None.
+
+    Raises:
+        ValueError: A part has no ``=`` or an empty key (fail loud, not a silently dropped header).
+    """
+    if not raw or not raw.strip():
+        return None
+    headers = {}
+    for part in raw.split(","):
+        key, sep, value = part.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"TRACING_HEADERS sai dạng k=v: {part!r}")
+        headers[key.strip()] = value.strip()
+    return headers
 
 
 def use_provider(provider: TracerProvider | None) -> None:

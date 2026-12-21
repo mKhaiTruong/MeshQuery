@@ -73,3 +73,11 @@ async def test_failed_node_records_the_error(spans):
 def test_long_values_are_truncated():
     text = tracing.to_trace_value("x" * 30_000)
     assert len(text) < 20_100 and text.endswith(")")
+
+
+def test_parse_headers_for_mlflow_experiment():
+    """Kiểm tra cờ tracing_headers tách đúng header (vd experiment id của MLflow); rỗng = không header."""
+    assert tracing.parse_headers("") is None
+    assert tracing.parse_headers("x-mlflow-experiment-id=7, a = b") == {"x-mlflow-experiment-id": "7", "a": "b"}
+    with pytest.raises(ValueError):
+        tracing.parse_headers("x-mlflow-experiment-id")

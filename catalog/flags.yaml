@@ -170,6 +170,14 @@ tracing_endpoint:
   what: "OTLP/HTTP endpoint nhận trace (Phoenix local mặc định; Langfuse: https://<host>/api/public/otel/v1/traces)."
   runbook: "Không thấy trace trên UI → kiểm server trace đang chạy và endpoint đúng cổng."
 
+tracing_headers:
+  env: TRACING_HEADERS
+  type: str
+  default: ""
+  secret: true
+  what: "Header gửi kèm trace OTLP, dạng `k=v,k2=v2` (MLflow: `x-mlflow-experiment-id=<id>`; Langfuse: header auth). Rỗng = không gửi header."
+  runbook: "Server trace báo 400 / thiếu experiment → kiểm TRACING_HEADERS đúng dạng k=v."
+
 tracing_project:
   env: TRACING_PROJECT
   type: str
