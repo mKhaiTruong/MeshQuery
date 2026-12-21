@@ -82,8 +82,98 @@
 }
 
 .item {
+  position: relative; /* neo nút xoá góc phải */
   padding: 20px 0;
   border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent);
+}
+
+/* ───────── Xoá ticket (History): "\" mảnh bên phải → bấm → "remove?" trồi lên từ dưới ───────── */
+
+.remove {
+  position: absolute;
+  top: 18px;
+  right: 0;
+  display: flex;
+  flex-direction: row-reverse; /* "\" sát mép phải, "remove?" mọc ra bên trái nó */
+  align-items: center;
+  gap: 12px;
+}
+.remove + .question {
+  padding-right: 130px; /* chừa chỗ cho "remove?  \" */
+}
+.slash {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-ink);
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.25;
+  transition:
+    opacity 200ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.item:hover .slash,
+.slash:focus-visible {
+  opacity: 0.6;
+}
+.slash:hover,
+.remove[data-armed="true"] .slash {
+  opacity: 1;
+}
+/* Đã bấm: gạch nghiêng thêm 1 chút như con dao đang giơ lên. */
+.remove[data-armed="true"] .slash {
+  transform: rotate(12deg);
+}
+.slash:focus-visible,
+.confirm:focus-visible {
+  outline: 1px solid var(--chat-ink);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Khung cắt: "remove?" nằm dưới mép, bấm "\" thì trượt lên. */
+.confirmBox {
+  display: block;
+  overflow: hidden;
+  padding: 4px 2px;
+}
+.confirm {
+  display: inline-flex;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--chat-error);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  cursor: pointer;
+  perspective: 300px;
+  transform: translateY(160%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 250ms ease,
+    visibility 0s 380ms;
+}
+.remove[data-armed="true"] .confirm {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 250ms ease,
+    visibility 0s;
+}
+.confirm:disabled {
+  cursor: progress;
+  opacity: 0.5;
 }
 
 .question {
@@ -227,8 +317,8 @@
   transform-origin: 50% 0;
   transform: rotateX(-90deg);
 }
-.nav:hover .char,
-.nav:focus-visible .char {
+.roll:hover .char,
+.roll:focus-visible .char {
   transform: rotateX(90deg);
 }
 
@@ -239,8 +329,11 @@
   .char {
     transition: none;
   }
-  .nav:hover .char,
-  .nav:focus-visible .char {
+  .roll:hover .char,
+  .roll:focus-visible .char {
     transform: none;
+  }
+  .confirm {
+    transition: none;
   }
 }

@@ -94,6 +94,21 @@ function reportReviseToast(v: TicketView, prev: DraftReport | null): [string, "s
     : [`Đã trình bày lại — bản nháp ${n}`, "success"];
 }
 
+/** Xoá ticket (History /manager): bỏ ngay khỏi danh sách trong cache, rồi làm mới từ server. */
+export function useDeleteTicket() {
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteTicket(id),
+    onSuccess: (_, id) => {
+      qc.setQueryData<TicketView[]>(keys.tickets(user?.id), (old) => old?.filter((v) => v.ticket.ticket_id !== id));
+      qc.removeQueries({ queryKey: keys.ticket(user?.id, id) });
+      qc.invalidateQueries({ queryKey: keys.tickets(user?.id) });
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : "Không xoá được ticket.", "danger"),
+  });
+}
+
 /** Làm mới ticket + plan (nút "Tải lại" sau 409). */
 export function useReloadTicket(id: string) {
   const qc = useQueryClient();

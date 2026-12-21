@@ -25,6 +25,8 @@ export interface TicketApi {
   reportDecision(id: string, body: ReportDecision): Promise<TicketView>;
   /** Business Insights (issue #146): claim đã kiểm của draft đang chờ Gate 2, để Analyst đối chiếu trước khi xác minh. */
   getInsightEvidence(id: string): Promise<InsightEvidence>;
+  /** Manager xoá ticket của mình (History trên /manager). Mới có ở mock; backend chưa có API. */
+  deleteTicket(id: string): Promise<void>;
   health(): Promise<HealthResponse>;
 }
 
@@ -78,6 +80,10 @@ export const httpApi: TicketApi = {
   planDecision: (id, b) => call(`/api/v1/tickets/${id}/plan/decision`, post(b)),
   reportDecision: (id, b) => call(`/api/v1/tickets/${id}/report/decision`, post(b)),
   getInsightEvidence: (id) => call(`/api/v1/tickets/${id}/report/insights/evidence`),
+  // Backend chưa có DELETE /tickets/{id} (Khuê chốt 2026-12-21: làm UI + mock trước) → báo rõ thay vì gọi 405.
+  deleteTicket: async () => {
+    throw new ApiRequestError(501, { code: "not_implemented", message: "Backend chưa hỗ trợ xoá ticket." });
+  },
   health: () => call("/api/health"),
 };
 
@@ -117,6 +123,7 @@ export const mockApi: TicketApi = {
   reportDecision: (id, b) =>
     mock(b.action === "revise" && (!b.insight_review || b.insight_review.action === "regenerate"), (e) => e.reportDecision(getDemoUser(), id, b)),
   getInsightEvidence: (id) => mock(false, (e) => e.getInsightEvidence(getDemoUser(), id)),
+  deleteTicket: (id) => mock(false, (e) => e.deleteTicket(getDemoUser(), id)),
   health: async () => ({ status: "ok" }),
 };
 

@@ -3,7 +3,8 @@
  * Nội dung các lớp mở từ cột trái khi OPEN: History (mọi câu đã hỏi), Gates (ticket đang ở cổng nào), Reports (báo cáo đã có).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import s from "./panels.module.css";
@@ -72,9 +73,42 @@ function When({ iso }: { iso: string }) {
   );
 }
 
+const DISARM_MS = 4000; // bấm dấu gạch chéo ngược rồi bỏ đó → tự thu "remove?" lại
+
+/** Xoá ticket: bấm dấu gạch chéo ngược → "remove?" trồi từ dưới lên → bấm "remove?" mới xoá (Khuê chốt: không dùng dấu X, không popup). */
+function RemoveTicket({ v }: { v: TicketView }) {
+  const del = useDeleteTicket();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const id = window.setTimeout(() => setArmed(false), DISARM_MS);
+    return () => window.clearTimeout(id);
+  }, [armed]);
+  return (
+    <span className={s.remove} data-armed={armed} onMouseLeave={() => setArmed(false)}>
+      <button type="button" className={s.slash} aria-label="Remove this question" aria-expanded={armed} onClick={() => setArmed(true)}>
+        {"\\"}
+      </button>
+      <span className={s.confirmBox}>
+        <button
+          type="button"
+          className={`${s.confirm} ${s.roll}`}
+          aria-label="Confirm remove"
+          tabIndex={armed ? 0 : -1}
+          disabled={del.isPending}
+          onClick={() => del.mutate(v.ticket.ticket_id)}
+        >
+          <RollText text="remove?" />
+        </button>
+      </span>
+    </span>
+  );
+}
+
 function HistoryRow({ v }: { v: TicketView }) {
   return (
     <>
+      <RemoveTicket v={v} />
       <p className={s.question}>{v.ticket.question}</p>
       <p className={s.meta}>
         <When iso={v.ticket.created_at} />
@@ -130,19 +164,24 @@ function ReportRow({ v }: { v: TicketView }) {
   );
 }
 
-/** Tab trong cột trái: chữ nhỏ, gọn. Hover → từng chữ lăn lên quanh trục ngang, lệch pha nhau
- * nên cả chữ xoắn lên như dải băng (mỗi chữ là 1 khối 2 mặt, mặt dưới cùng chữ quay lên thay). */
+/** Chữ lăn xoắn khi hover vào phần tử cha có class `s.roll`: từng chữ là khối 2 mặt lăn lên quanh trục ngang,
+ * lệch pha nhau nên cả chữ xoắn như dải băng. Dùng chung cho tab cột trái và "remove?". */
+function RollText({ text }: { text: string }) {
+  return [...text].map((c, i) => {
+    const ch = c === " " ? "\u00a0" : c;
+    return (
+      <span key={i} className={s.char} data-c={ch} style={{ "--i": i } as CSSProperties} aria-hidden>
+        {ch}
+      </span>
+    );
+  });
+}
+
+/** Tab trong cột trái: chữ nhỏ, gọn, hover lăn xoắn. */
 export function NavButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <button type="button" className={s.nav} aria-current={active ? "page" : undefined} aria-label={label} onClick={onClick}>
-      {[...label].map((c, i) => {
-        const ch = c === " " ? "\u00a0" : c;
-        return (
-          <span key={i} className={s.char} data-c={ch} style={{ "--i": i } as CSSProperties} aria-hidden>
-            {ch}
-          </span>
-        );
-      })}
+    <button type="button" className={`${s.nav} ${s.roll}`} aria-current={active ? "page" : undefined} aria-label={label} onClick={onClick}>
+      <RollText text={label} />
     </button>
   );
 }

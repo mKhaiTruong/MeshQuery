@@ -758,15 +758,16 @@ const rawEngine = {
 
   /* ── Dev panel ── */
 
-  /** Bật / tắt giả lập hết lượt gọi AI trong ngày (429). Trả trạng thái mới. */
-  devToggleRateLimited(): boolean {
-    llmExhausted = !llmExhausted;
-    return llmExhausted;
+  /** Manager xoá ticket của mình: biến khỏi mọi danh sách, kể cả hàng đợi Analyst (backend thật chưa có). */
+  deleteTicket(u: DemoUser | null, id: string): void {
+    const user = requireUser(u);
+    requireRole(user, "manager");
+    store.delete(getOwned(user, id).ticket.ticket_id);
   },
 
-  devIsRateLimited(): boolean {
-    return llmExhausted;
-  },
+  /** Bật / tắt giả lập hết lượt gọi AI trong ngày (429). Trả trạng thái mới. */
+  devToggleRateLimited: (): boolean => (llmExhausted = !llmExhausted),
+  devIsRateLimited: (): boolean => llmExhausted,
 
   /** Giả lập Analyst khác vừa revise: tăng revision → lần bấm sau gặp 409. */
   devBumpRevision(id: string): boolean {

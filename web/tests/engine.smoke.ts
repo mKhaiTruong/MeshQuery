@@ -470,5 +470,15 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   ok(reportSummaryMode(mq.v.draft_report!) === "locked" && canApproveReport(mq.v, mq.v.draft_report!.summary_text!), "INT-02 có lời: locked, Approve bật");
 }
 
+// Xoá ticket (History /manager, chỉ mock): chỉ Manager chủ ticket; xoá xong biến khỏi danh sách của cả Analyst.
+{
+  const del = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?" }).ticket.ticket_id;
+  ok(status(() => engine.deleteTicket(all, del)) === 403, "xoá: Analyst → 403");
+  ok(status(() => engine.deleteTicket({ ...mgr, id: "mgr_02" }, del)) === 404, "xoá: Manager khác → 404");
+  ok(status(() => engine.deleteTicket(mgr, del)) === 200, "xoá: chủ ticket → OK");
+  ok(!engine.listTickets(mgr).some((v) => v.ticket.ticket_id === del) && !engine.listTickets(all).some((v) => v.ticket.ticket_id === del), "xoá: mất khỏi danh sách Manager + Analyst");
+  ok(status(() => engine.getTicket(mgr, del)) === 404, "xoá: đọc lại → 404");
+}
+
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");
 process.exit(fails ? 1 : 0);
