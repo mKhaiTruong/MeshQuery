@@ -44,6 +44,7 @@ from src.models.schemas import (
     TicketStatus,
     TicketView,
 )
+from src.services import idempotency
 from src.services.auth import (
     USERS,
     AuthError,
@@ -199,6 +200,8 @@ class MeResponse(BaseModel):
 _TICKETS = InMemoryTicketRepository()
 # Khóa theo ticket sống cùng store (service tạo mới mỗi request, xem TicketService.locks).
 _TICKET_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+# Idempotency-Key của POST /tickets: (user, key) → ticket_id, trong RAM (xem src/services/idempotency.py).
+_IDEMPOTENCY = idempotency.IdempotencyStore()
 
 _UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
 
@@ -456,8 +459,17 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
 
 
 @router.post("/tickets", response_model=TicketView)
-async def create_ticket(request: TicketCreate, user: Manager, service: Service) -> TicketView | JSONResponse:
+async def create_ticket(
+    request: TicketCreate,
+    user: Manager,
+    service: Service,
+    response: Response,
+    idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
+) -> TicketView | JSONResponse:
     """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ.
+
+    Header `Idempotency-Key` (tuỳ chọn, vd uuid mỗi lần soạn câu): gửi lại cùng key + cùng body → trả lại ticket
+    đã tạo (header `Idempotent-Replayed: true`, không gọi Planner / LLM); cùng key khác body → 422.
 
     Returns:
         Ticket ở `awaiting_plan_approval` (plan có thể `too_broad`), `needs_clarification`
@@ -465,7 +477,17 @@ async def create_ticket(request: TicketCreate, user: Manager, service: Service) 
         (ticket không được lưu).
     """
     try:
-        record = await service.create(request, user)
+        if idempotency_key is None:
+            return service.view(await service.create(request, user), user)
+        key = idempotency.check_key(idempotency_key)
+        body = idempotency.fingerprint(request.model_dump_json())
+        async with _IDEMPOTENCY.slot(user.user_id, key, body) as slot:
+            if slot.ticket_id is not None and service.store.get(slot.ticket_id) is not None:
+                response.headers["Idempotent-Replayed"] = "true"
+                MONITOR.record("idempotency", "replayed")
+                return service.view(service.get(slot.ticket_id, user), user)
+            record = await service.create(request, user)
+            _IDEMPOTENCY.remember(slot, record.ticket.ticket_id, body)
     except _HANDLED_ERRORS as exc:
         return _error_response(exc)
     return service.view(record, user)

@@ -65,6 +65,7 @@ def real_llm_env():
     settings = Settings(_env_file=None)
     routes._TICKETS.clear()
     routes._TICKET_LOCKS.clear()
+    routes._IDEMPOTENCY.clear()
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[routes.get_planner_llm] = lambda: None
     app.dependency_overrides[routes.get_connector] = FakeConnector

@@ -1,5 +1,6 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import type { ClarificationAnswer, DraftReport, PlanDecision, ReportDecision, TicketCreate, TicketView } from "@/lib/contract";
 import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
@@ -20,9 +21,17 @@ function useApply() {
 
 export function useCreateTicket() {
   const apply = useApply();
+  // 1 câu đang soạn = 1 Idempotency-Key: bấm đúp / gửi lại sau lỗi mạng dùng lại key (backend trả ticket cũ, 0 lượt LLM);
+  // đổi nội dung → key mới; gửi thành công → xoá, lần gửi sau (kể cả cùng câu) là ticket mới.
+  const draft = useRef<{ body: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: (b: TicketCreate) => api.createTicket(b),
+    mutationFn: (b: TicketCreate) => {
+      const body = JSON.stringify(b);
+      if (draft.current?.body !== body) draft.current = { body, key: crypto.randomUUID() };
+      return api.createTicket(b, draft.current.key);
+    },
     onSuccess: (v) => {
+      draft.current = null;
       apply(v);
       // Cần làm rõ / không hỗ trợ → màn gửi hiện ngay tại chỗ.
       if (reachedAnalyst(v)) toast("Đã gửi ticket", "success");

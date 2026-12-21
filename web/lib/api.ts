@@ -15,7 +15,8 @@ import { getToken, LOGOUT_EVENT, setToken } from "./auth-token";
 
 /** Ranh giới mock ↔ thật. Component chỉ biết TicketApi. */
 export interface TicketApi {
-  createTicket(body: TicketCreate): Promise<TicketView>;
+  /** `idempotencyKey`: cùng key + cùng body → backend trả lại ticket đã tạo, không chạy Planner lần 2. */
+  createTicket(body: TicketCreate, idempotencyKey?: string): Promise<TicketView>;
   listTickets(status?: TicketStatus): Promise<TicketView[]>;
   getTicket(id: string): Promise<TicketView>;
   clarify(id: string, body: ClarificationAnswer): Promise<TicketView>;
@@ -41,6 +42,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     res = await fetch(path, {
       ...init,
       headers: {
+        ...(init?.headers as Record<string, string> | undefined),
         "content-type": "application/json",
         ...(userId ? { "x-demo-user": userId } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -67,7 +69,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const httpApi: TicketApi = {
-  createTicket: (b) => call("/api/v1/tickets", post(b)),
+  createTicket: (b, key) =>
+    call("/api/v1/tickets", { ...post(b), ...(key ? { headers: { "idempotency-key": key } } : {}) }),
   listTickets: (s) => call(`/api/v1/tickets${s ? `?status=${s}` : ""}`),
   getTicket: (id) => call(`/api/v1/tickets/${id}`),
   clarify: (id, b) => call(`/api/v1/tickets/${id}/clarification`, post(b)),

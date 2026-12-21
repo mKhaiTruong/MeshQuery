@@ -13,6 +13,8 @@ export async function proxy(req: NextRequest, path: string) {
   const headers: Record<string, string> = { "content-type": "application/json" };
   const authorization = req.headers.get("authorization");
   if (authorization) headers["authorization"] = authorization;
+  const idempotencyKey = req.headers.get("idempotency-key");
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
   if (user) {
     headers["x-role"] = user.role;
     headers["x-user"] = user.id;
@@ -27,7 +29,10 @@ export async function proxy(req: NextRequest, path: string) {
     });
     return new Response(upstream.body, {
       status: upstream.status,
-      headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" },
+      headers: {
+        "content-type": upstream.headers.get("content-type") ?? "application/json",
+        ...(upstream.headers.get("idempotent-replayed") ? { "idempotent-replayed": "true" } : {}),
+      },
     });
   } catch {
     return Response.json({ code: "bad_gateway", message: "Không kết nối được backend" }, { status: 502 });

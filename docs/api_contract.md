@@ -76,7 +76,7 @@ Manager ──POST /tickets──▶ Ticket
 | Method | Path | Role | Body | Response | Ghi chú |
 |--------|------|------|------|----------|---------|
 | `GET` | `/health` | — | — | `HealthResponse` | Không cần header, không prefix |
-| `POST` | `/api/v1/tickets` | `manager` | `TicketCreate` | `TicketView` | Tạo ticket; Planner chạy đồng bộ → trả ticket kèm trạng thái plan |
+| `POST` | `/api/v1/tickets` | `manager` | `TicketCreate` | `TicketView` | Tạo ticket; Planner chạy đồng bộ → trả ticket kèm trạng thái plan. Header tuỳ chọn `Idempotency-Key` (mục 4 › `TicketCreate`) |
 | `GET` | `/api/v1/tickets` | `manager` · `analyst` | query `?status=` | `TicketView[]` | `manager`: chỉ ticket có `created_by = X-User` (danh sách ở M1) · `analyst`: hàng đợi việc (mọi ticket). Lọc theo `Ticket.status`; field theo mục 5 › Quyền xem |
 | `GET` | `/api/v1/tickets/{ticket_id}` | `manager` (ticket của mình) · `analyst` | — | `TicketView` | Manager chỉ thấy field theo mục 5 › Quyền xem |
 | `POST` | `/api/v1/tickets/{ticket_id}/clarification` | `manager` (ticket của mình) | `ClarificationAnswer` | `TicketView` | Trả lời câu hỏi lại khi `needs_clarification` → Planner chạy lại (đồng bộ). `confirm: true` → dựng plan từ `error.proposal` đã lưu, không gọi LLM (mục 1 #19) |
@@ -176,6 +176,12 @@ Manager ──POST /tickets──▶ Ticket
 | `grain` | `"week" \| "month"` | optional | D (dropdown) | Mặc định `month` (mục 1 #14). Planner vẫn có thể suy ra từ câu hỏi ("tuần trước") |
 | `period_hint` | `string \| null` | optional | D | Gợi ý kỳ nếu form có chọn; format theo `grain`: `"2026-10"` hoặc `"2026-W43"` |
 | `priority` | `"normal" \| "high"` | optional | D | Mặc định `normal`; chỉ để sắp hàng đợi Analyst |
+
+**Header `Idempotency-Key`** (tuỳ chọn, `src/services/idempotency.py`): FE sinh 1 uuid cho mỗi câu đang soạn, gửi lại đúng câu đó (bấm đúp, retry sau lỗi mạng) thì dùng lại key, gửi thành công thì bỏ key.
+- Cùng user + cùng key + cùng body (trong 24h) → `200` ticket đã tạo (trạng thái hiện tại), header `Idempotent-Replayed: true`, **không chạy Planner / LLM**.
+- Cùng key, khác body → `422 invalid_request`. Key sai dạng (cần 8–128 ký tự `A-Z a-z 0-9 . _ : -`) → `422 invalid_request`.
+- 2 request cùng key gửi đồng thời → request sau chờ request đầu, nhận cùng ticket. Planner lỗi (ticket không lưu) → key không được nhớ, retry chạy lại.
+- Không gửi header → hành vi như cũ. Giới hạn: nhớ trong RAM 1 process (restart là quên).
 
 ### `ClarificationAnswer` (Manager trả lời câu hỏi lại)
 
