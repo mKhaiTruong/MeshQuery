@@ -196,16 +196,10 @@ edges:
   - [report_regeneration, gate2]
   - [gate2, published, "duyệt"]
 
-# Không vẽ: ReAct /chat của template cũ (ẩn khỏi docs, không nằm trong luồng /tickets) + hạ tầng.
+# Không vẽ: hạ tầng (wiring, nhà máy get_llm).
 not_drawn:
   files:
-    - src/agents/nodes/finalize_node.py
-    - src/agents/nodes/reason_node.py
-    - src/agents/nodes/synthesize_node.py
     - src/api/routes.py      # chỉ nối dịch vụ (wiring), node thật nằm ở file khác
     - src/config.py          # chỉ có comment nhắc get_llm
     - src/services/llm.py    # nhà máy get_llm
-  prompts:
-    - system_prompt.md       # ReAct /chat cũ
-    - safeguards.md
-    - citation_rules.md
+  prompts: []

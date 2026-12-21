@@ -11,7 +11,7 @@ from src.services import db_connectors
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "AGENT_PERMISSIONS.md"
-# Luồng ticket thật (không tính khung ReAct của template ở src/agents/nodes/).
+# Luồng ticket: mọi file gọi LLM trong src/.
 TICKET_FLOW = [*(ROOT / "src" / "agents").glob("planner*.py"), *(ROOT / "src" / "agents" / "planner_guards").glob("*.py"),
                ROOT / "src/services/business_insights.py", ROOT / "src/services/chart_selection.py",
                ROOT / "src/services/report_regeneration.py"]

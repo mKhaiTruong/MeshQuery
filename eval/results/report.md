@@ -102,5 +102,3 @@ Chạy từ thư mục gốc repo, bằng Python trong venv của repo.
 | Golden SQL UC03 | `python scripts/run_golden_sql.py` (thêm `--json` để in đủ evidence) | Cần 2 PostgreSQL local đã seed (marketing, sales). Không gọi LLM. |
 | Ablation RAG (AR02) | xem "Phụ lục: Chi phí và tái lập" trong [`planner_rag_ablation.md`](planner_rag_ablation.md) | Gọi OpenAI có tính phí. |
 
-> `eval/run_eval.py` / `make eval` là harness mẫu của template AI20K (agent ReAct, bộ `golden_sample.jsonl` 10 case); **không** đo Planner / SQL của MeshQuery.
-> Harness này ghi ra `eval/results/template_report.md` (`REPORT_PATH`), không đè báo cáo này.

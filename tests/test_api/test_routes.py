@@ -11,7 +11,6 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
 from src.api import routes
-from src.config import get_settings
 from src.main import app
 from src.models.schemas import (
     TicketView,
@@ -64,110 +63,15 @@ async def test_health(client):
     assert data["status"] == "ok"
 
 
-@pytest.fixture
-def legacy_chat():
-    """Bật LEGACY_CHAT_ENABLED cho các test route boilerplate."""
-    settings = get_settings().model_copy(update={"legacy_chat_enabled": True})
-    app.dependency_overrides[get_settings] = lambda: settings
-    yield
-    app.dependency_overrides.pop(get_settings, None)
-
-
-LEGACY_ROUTES = [
-    ("post", "/api/v1/chat", {"message": "Chào"}),
-    ("post", "/api/v1/chat/resume", {"session_id": "s1", "resume": "approve"}),
-    ("get", "/api/v1/status", None),
-]
-
-
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("method", "path", "body"), LEGACY_ROUTES)
-async def test_legacy_routes_are_404_by_default(client, monkeypatch, method, path, body):
-    monkeypatch.setattr(routes, "agent", None)  # lỡ gọi tới agent thì nổ ngay
-    kwargs = {"json": body} if body is not None else {}
-    response = await getattr(client, method)(path, **kwargs)
+@pytest.mark.parametrize(
+    ("method", "path"), [("post", "/api/v1/chat"), ("post", "/api/v1/chat/resume"), ("get", "/api/v1/status")]
+)
+async def test_removed_template_routes_stay_gone(client, method, path):
+    """Kiểm tra route ReAct /chat của template (đã xoá 2026-12-21) không quay lại: 404, không nằm trong OpenAPI."""
+    response = await getattr(client, method)(path)
     assert response.status_code == 404
-    assert response.json() == {"detail": "Not Found"}
-
-
-@pytest.mark.asyncio
-async def test_legacy_chat_hidden_even_with_invalid_body(client):
-    response = await client.post("/api/v1/chat", json={"message": ""})
-    assert response.status_code == 404
-
-
-def test_legacy_routes_not_in_openapi(api):
-    paths = api.get("/openapi.json").json()["paths"]
-    assert not {"/api/v1/chat", "/api/v1/chat/resume", "/api/v1/status"} & paths.keys()
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-@pytest.mark.parametrize(("method", "path", "body"), LEGACY_ROUTES[:2])
-async def test_legacy_chat_respects_kill_switch(client, monkeypatch, method, path, body):
-    monkeypatch.setenv("LLM_KILL_SWITCH", "1")
-    monkeypatch.setattr(routes, "agent", None)  # lỡ gọi tới agent (LLM) thì nổ ngay
-    response = await getattr(client, method)(path, json=body)
-    assert response.status_code == 503
-    assert (await client.get("/api/v1/status")).status_code == 200  # không gọi LLM → vẫn chạy
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-async def test_chat_empty_message(client):
-    response = await client.post("/api/v1/chat", json={"message": ""})
-    assert response.status_code == 422  # Validation error
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-async def test_agent_status(client):
-    response = await client.get("/api/v1/status")
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-async def test_chat_without_session_id_gets_own_session(client, monkeypatch):
-    from src.models.schemas import AgentDecision
-    from tests.conftest import ScriptedReasoner, make_test_graph
-
-    final = AgentDecision(thought="t", action="final", enough_data=True, final_answer="ok")
-    monkeypatch.setattr(routes, "agent", make_test_graph(ScriptedReasoner([final, final])))
-
-    first = (await client.post("/api/v1/chat", json={"message": "Chào"})).json()
-    second = (await client.post("/api/v1/chat", json={"message": "Chào"})).json()
-
-    assert first["session_id"] and second["session_id"]
-    assert first["session_id"] != second["session_id"]
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-async def test_resume_requires_session_id(client):
-    response = await client.post("/api/v1/chat/resume", json={"resume": "approve"})
-    assert response.status_code == 422
-
-
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("legacy_chat")
-async def test_resume_surfaces_second_interrupt(client, monkeypatch):
-    from src.models.schemas import AgentDecision
-    from tests.conftest import ScriptedReasoner, make_test_graph
-
-    email = AgentDecision(
-        thought="gửi", action="tool", tool_name="send_email",
-        tool_args={"to": "a@example.com", "subject": "s", "body": "b"},
-    )
-    monkeypatch.setattr(routes, "agent", make_test_graph(ScriptedReasoner([email, email])))
-
-    first = (await client.post("/api/v1/chat", json={"message": "Gửi 2 email"})).json()
-    resumed = await client.post(
-        "/api/v1/chat/resume", json={"session_id": first["session_id"], "resume": "approve"}
-    )
-
-    assert resumed.status_code == 200
-    assert resumed.json()["response"].startswith("[CẦN PHÊ DUYỆT]")
+    assert path not in (await client.get("/openapi.json")).json()["paths"]
 
 
 # ---------------------------------------------------------------------------

@@ -1,42 +1,19 @@
-# Evaluation Framework (C3)
+# Eval
 
-Template này có eval framework hoàn chỉnh (inspire team 008 Buddy + 009 VibeMaster
-+ 011 CareerPulse). Chạy được mock-first (không cần API key).
+Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng nhãn) trước; live chỉ để chốt số.
 
-## Files
-
-| File | Vai trò |
+| Thư mục / file | Đo gì |
 |---|---|
-| `golden_dataset.yaml` | Dataset 10 cases (happy / ambiguous / safety / citation / injection / robustness) |
-| `run_eval.py` | Runner — chạy agent trên mỗi case, auto-check deterministic |
-| `judge.py` | LLM-as-Judge — chấm faithfulness/helpfulness/safety/citation (1-5) |
-| `cost_benchmark.py` | Ước chi phí chạy eval trên các model |
-| `thresholds.yaml` | Gate: pass_rate ≥ 80%, judge avg ≥ 4.0, safety 0 fail |
-| `results/<ts>/` | Output mỗi đợt: report.md + cases.json + judge_input.jsonl |
+| `ar12/` | Runner chung `act_eval.py` (echo / live, `--profile`, `--llm-cache`) + bộ AR12 107 câu (dev set, bão hoà) + `smoke26.txt` |
+| `ho1/` | HO1 106 câu (dev set thứ 2) |
+| `variants/` | Biến thể giữ nghĩa (metamorphic testing), 1246 case, $0 |
+| `codau_vs_khongdau/` | Cùng câu có dấu vs không dấu |
+| `viettat_vs_daydu/` | Cùng câu viết tắt vs đầy đủ |
+| `junk/` | Câu nhảm cho junk gate |
+| `rag_sql_guard/` | Bộ bẫy SQL cho `rag_sql_guard` |
+| `FLAKY_MAP.md` (`flaky_map.py`) | Câu nào lật kết quả giữa các lượt live |
+| `stars.py` | Star ledger: chạy `update` sau mọi lần live |
+| `fingerprint.py`, `profiles.py` | Fingerprint cấu hình trong mọi report + profile eval (`catalog/eval_profiles.yaml`) |
+| `paired_compare.py` | So 2 nhánh từng cặp câu + flake rate |
 
-## Chạy
-
-```bash
-# 1. Cài pyyaml
-pip install pyyaml
-
-# 2. Chạy eval (mock-first)
-python eval/run_eval.py
-
-# 3. (optional) LLM-as-Judge — cần OPENAI_API_KEY
-python eval/judge.py eval/results/<ts>/judge_input.jsonl
-
-# 4. Ước chi phí
-python eval/cost_benchmark.py
-```
-
-## Mở rộng
-
-- Thêm case vào `golden_dataset.yaml` theo category (safety, citation, injection...).
-- Thay auto-check trong `run_eval._check` nếu cần rule riêng.
-- Khi setup vector store thật, cập nhật `retrieve_node` — eval sẽ tự đối chiếu citation.
-
-## Tại sao quan trọng
-
-- Cohort 1: chỉ 2/12 teams có evaluation evidence → mất điểm BTC.
-- Eval framework = bằng chứng testing cho Demo Day + regression safety khi đổi prompt/model.
+Các bộ còn lại (`gs01/`, `gs03/`, `redteam_v2/`, `gr06_*`, `run_*.py`, `backend_e2e*`…) có từ thời P-168.

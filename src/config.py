@@ -44,13 +44,6 @@ class Settings(BaseSettings):
     # #146 Business Insights trong draft Gate 2: công tắc bật / tắt là cờ `business_insights` (catalog/flags.yaml).
     business_insights_timeout_seconds: float = Field(default=15, gt=0, le=120)
     # #144/#148 chọn biểu đồ bằng LLM: công tắc là cờ `dashboard_llm` (catalog/flags.yaml).
-    # Route boilerplate /chat, /chat/resume, /status: không role, không qua LLM_DAILY_CAP, dùng model_generate.
-    # BFF chuyển mọi path nên mặc định TẮT (404); chỉ bật khi demo local.
-    legacy_chat_enabled: bool = False
-
-    # Agent loop — escape hatch chống loop vô hạn (bài học team 011:
-    # luôn phải có một đường tới END dù LLM cứ đòi gọi tool mãi)
-    agent_max_iterations: int = Field(default=8, ge=1, le=50)
 
     # Database
     database_url: str = "sqlite:///./data/app.db"

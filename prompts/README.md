@@ -1,34 +1,16 @@
-# Prompts — external file pattern (C2)
+# Prompts
 
-Thư mục này chứa prompt dưới dạng `.md` file tách khỏi code (inspire team 004 —
-`prompts/*.md` với `{{placeholder}}`). Lợi ích:
+Prompt nằm ở file `.md` tách khỏi code: diff rõ, đọc / review không cần mở Python.
+Đọc qua `src.agents.prompts.load_prompt(name)` (cache `@lru_cache`).
 
-- Đổi prompt KHÔNG cần sửa code / deploy lại.
-- Copywriter / mentor review được prompt mà không cần đọc Python.
-- Diff history rõ ràng trên git.
-
-## Cấu trúc
-
-- `system_prompt.md` — system prompt đầy đủ, XML tags (`<role>` / `<context>` /
-  `<instructions>` / `<rules>` / `<safeguards>` / `<output_format>` /
-  `<verification>`). Inspire team 002, 004, 007.
-- `safeguards.md` — quy tắc an toàn tách bạch khỏi personality (inspire team 005).
-- `citation_rules.md` — contract citation với frontend (inspire team 006).
-
-## Placeholder
-
-Dùng `{{tên_biến}}` — `src/agents/prompts.py` sẽ substitute. Ví dụ:
-`{{shared_rules}}`, `{{safeguards}}`.
-
-## Loader
-
-```python
-from src.agents.prompts import load_prompt, SHARED_RULES
-
-prompt = load_prompt("system_prompt.md").format(
-    shared_rules=SHARED_RULES,
-    safeguards=load_prompt("safeguards.md"),
-)
-```
-
-Loader cache (`@lru_cache`) để không đọc disk nhiều lần (inspire team 003).
+| File | Ai dùng |
+|---|---|
+| `planner.md` | Planner chính (`src/agents/planner.py`) |
+| `junk_gate.md` | Junk gate (`src/agents/planner_guards/junk_input.py`) |
+| `metric_verifier.md` | Kiểm chỉ số (`src/agents/planner.py`) |
+| `refusal_verifier.md` | Kiểm từ chối (`src/agents/planner.py`) |
+| `plan_revision.md` | Sửa plan theo feedback (`src/agents/plan_revision.py`) |
+| `rag_sql.md` | Nháp SQL RAG, cờ `rag_sql` (`src/agents/rag_sql.py`) |
+| `chart_selection.md` | Chọn biểu đồ (`src/services/chart_selection.py`) |
+| `verified_claim_synthesis.md` (+ `_examples.json`) | Business insights (`src/services/business_insights.py`) |
+| `report_regeneration.md` | Viết lại báo cáo (`src/services/report_regeneration.py`) |
