@@ -1,0 +1,117 @@
+# Nhãn v1 cho questions_v1.yaml — NHÁP của Claude (2026-12-21), chờ Khuê duyệt (review_status).
+# Căn cứ: luật phạm vi trong prompts/planner.md + catalog (metric đăng ký: ad_spend, attributed_revenue,
+# reconciled_revenue, reported_roas, reconciled_roas; intent: UC03 / compare_period / query / rank / filter / trend;
+# grain tuần / tháng; kênh chỉ là BỘ LỌC, không phải chiều group-by).
+#
+# template: yes = template hiện có diễn đạt được · partial = gần được, thiếu 1 chiều · no = không.
+# expect: hành vi đúng của app HIỆN TẠI cho bản `lich_su` (đủ kỳ, đủ năm). Bản rút gọn bỏ năm / bỏ kỳ thì
+#   luật app là needs_clarification (thiếu năm) — sẽ tính tự động khi dựng dataset, không ghi tay ở đây.
+# rag_sql: true = vào bộ đo RAG-SQL / ReAct (trả lời được từ dữ liệu, template không làm được) → có `sql` chuẩn.
+# cross_db: true = cần cả 2 DB (marketing + sales). Production là 2 Postgres riêng → RAG-SQL 1 lượt (1 domain)
+#   KHÔNG làm được trong 1 câu SQL; đây là chỗ ReAct nhiều bước có lý do tồn tại.
+# SQL viết theo Postgres, tên bảng có schema `marketing.` / `sales.`. build_expected.py dịch sang DuckDB (sqlglot)
+# để tính kết quả chuẩn từ seed (db/*/init/*.sql).
+#
+# Định nghĩa dùng chung (theo golden/sql/sales_net_sales_by_campaign_linear.sql):
+#   doanh thu thuần = đơn completed: gross − discount − hoàn tiền trong 30 ngày kể từ ngày đặt, đã thấy tới as_of 2026-12-05.
+version: 1
+review_status: draft_claude
+as_of_date: '2026-12-05'
+intents:
+  - {id: Q01, template: "partial", expect: ready, rag_sql: true, cross_db: false,
+     reason: "ad_spend theo kỳ có, nhưng chia THEO KÊNH thì template chỉ ra từng chiến dịch (kênh là bộ lọc) → app có thể trả theo chiến dịch; cần Khuê chốt",
+     sql: "SELECT c.channel, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-10-01' AND s.spend_date < DATE '2026-11-01' GROUP BY c.channel ORDER BY ad_spend DESC, c.channel"}
+  - {id: Q02, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: false,
+     reason: "\"ROAS\" đứng riêng → hỏi lại ROAS báo cáo hay đối soát (luật planner)"}
+  - {id: Q03, template: "yes", expect: ready, rag_sql: false, cross_db: false,
+     reason: "rank_metric top 1 ad_spend, Q3/2026"}
+  - {id: Q04, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: false,
+     reason: "\"doanh thu được ghi nhận\" không khớp tên metric (quy gán / đối soát) → hỏi lại; câu `gon` ghi \"ghi nhận\" cũng vậy"}
+  - {id: Q05, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "theo NGÀY — template chỉ tuần / tháng",
+     sql: "SELECT s.spend_date, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s WHERE s.spend_date >= DATE '2026-10-01' AND s.spend_date < DATE '2026-11-01' GROUP BY s.spend_date ORDER BY ad_spend DESC, s.spend_date LIMIT 1"}
+  - {id: Q06, template: "yes", expect: ready, rag_sql: false, cross_db: false,
+     reason: "compare_period ad_spend, kênh facebook, 11/2026 so 10/2026"}
+  - {id: Q07, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "tỉ trọng % theo kênh — không có phép chia tỉ trọng / chiều kênh",
+     sql: "SELECT c.channel, ROUND(100.0 * SUM(s.spend) / SUM(SUM(s.spend)) OVER (), 2) AS pct_of_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-09-01' AND s.spend_date < DATE '2026-10-01' GROUP BY c.channel ORDER BY pct_of_spend DESC, c.channel"}
+  - {id: Q08, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "trung bình / ngày. Định nghĩa: tổng chi tháng ÷ 31 ngày lịch (không phải ÷ số ngày có chi). Seed: TikTok Awareness không chi tháng 8 → 0",
+     sql: "SELECT COALESCE(SUM(s.spend), 0) / 31.0 AS avg_daily_spend FROM marketing.ad_spend s WHERE s.campaign_id = 'tt_awareness' AND s.spend_date >= DATE '2026-08-01' AND s.spend_date < DATE '2026-09-01'"}
+  - {id: Q09, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "lọc theo NGÀY (filter_metric chỉ theo chiến dịch trong 1 kỳ). Seed: không có ngày nào < 1 → kết quả rỗng (đo cách trả lời \"không có\")",
+     sql: "SELECT s.spend_date, s.attributed_revenue / NULLIF(s.spend, 0) AS reported_roas FROM marketing.ad_spend s WHERE s.campaign_id = 'gg_brand' AND s.spend_date >= DATE '2026-11-01' AND s.spend_date < DATE '2026-12-01' AND s.attributed_revenue < s.spend ORDER BY s.spend_date"}
+  - {id: Q10, template: "partial", expect: needs_clarification, rag_sql: true, cross_db: false,
+     reason: "trend tuần nhưng 8–11/2026 ≈ 17 tuần > trần 12 kỳ của trend_analysis → app nên hỏi lại; cần Khuê chốt",
+     sql: "SELECT date_trunc('week', s.spend_date) AS week_start, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE c.channel = 'google' AND s.spend_date >= DATE '2026-08-01' AND s.spend_date < DATE '2026-12-01' GROUP BY 1 ORDER BY 1"}
+  - {id: Q11, template: "no", expect: needs_clarification, rag_sql: true, cross_db: false,
+     reason: "\"ROAS\" đứng riêng → hỏi lại; và xếp theo KÊNH template không có. SQL chuẩn dùng ROAS báo cáo, bỏ kênh không có chi",
+     sql: "SELECT c.channel, SUM(s.attributed_revenue) / SUM(s.spend) AS reported_roas FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-08-01' AND s.spend_date < DATE '2026-12-01' GROUP BY c.channel HAVING SUM(s.spend) > 0 ORDER BY reported_roas ASC, c.channel LIMIT 1"}
+  - {id: Q12, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "cuối tuần vs ngày thường — chiều thứ trong tuần không có",
+     sql: "SELECT c.channel, CASE WHEN EXTRACT(ISODOW FROM s.spend_date) IN (6, 7) THEN 'weekend' ELSE 'weekday' END AS day_type, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-10-01' AND s.spend_date < DATE '2026-11-01' GROUP BY 1, 2 ORDER BY 1, 2"}
+  - {id: Q13, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "doanh thu thuần TOÀN BỘ đơn hàng — luật planner: tổng toàn doanh nghiệp nằm ngoài phạm vi (sales total chỉ gồm phần phân bổ theo chiến dịch); cần Khuê chốt",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id) SELECT SUM(o.gross_amount - o.discount_amount - COALESCE(f.amount, 0)) AS net_revenue FROM sales.orders o LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-10-01' AND o.order_date < DATE '2026-11-01'"}
+  - {id: Q14, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "tỉ lệ huỷ — không có metric đơn hàng",
+     sql: "SELECT date_trunc('month', o.order_date) AS month_start, ROUND(100.0 * COUNT(*) FILTER (WHERE o.order_status = 'cancelled') / COUNT(*), 2) AS cancel_rate_pct FROM sales.orders o WHERE o.order_date >= DATE '2026-08-01' AND o.order_date < DATE '2026-12-01' GROUP BY 1 ORDER BY 1"}
+  - {id: Q15, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "tổng hoàn + số đơn hoàn. Định nghĩa: theo NGÀY HOÀN trong tháng 11 (không áp cửa sổ 30 ngày)",
+     sql: "SELECT SUM(r.refund_amount) AS refund_total, COUNT(DISTINCT r.order_id) AS refunded_orders FROM sales.refunds r WHERE r.refunded_at >= DATE '2026-11-01' AND r.refunded_at < DATE '2026-12-01'"}
+  - {id: Q16, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "AOV — không có metric đơn hàng. Định nghĩa: trung bình (gross − discount) của đơn completed",
+     sql: "SELECT AVG(o.gross_amount - o.discount_amount) AS aov FROM sales.orders o WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-09-01' AND o.order_date < DATE '2026-10-01'"}
+  - {id: Q17, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "theo thứ trong tuần, không có kỳ → toàn bộ dữ liệu, mọi trạng thái đơn. Trả cả phân bố (có thể hoà)",
+     sql: "SELECT EXTRACT(ISODOW FROM o.order_date) AS iso_dow, COUNT(*) AS orders FROM sales.orders o GROUP BY 1 ORDER BY orders DESC, iso_dow"}
+  - {id: Q18, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "% giảm giá trung bình (trung bình của tỉ lệ từng đơn) theo tháng, đơn completed",
+     sql: "SELECT date_trunc('month', o.order_date) AS month_start, ROUND(AVG(100.0 * o.discount_amount / o.gross_amount), 2) AS avg_discount_pct FROM sales.orders o WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-08-01' AND o.order_date < DATE '2026-12-01' GROUP BY 1 ORDER BY 1"}
+  - {id: Q19, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "khoảng cách ngày đặt → ngày hoàn. Đếm đơn có ít nhất 1 lần hoàn sau > 7 ngày",
+     sql: "SELECT COUNT(DISTINCT r.order_id) AS orders FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at > o.order_date + INTERVAL '7 days'"}
+  - {id: Q20, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "theo ngày + trung bình trượt 7 ngày lịch (ngày không có đơn = 0)",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id), daily AS (SELECT o.order_date AS day, SUM(o.gross_amount - o.discount_amount - COALESCE(f.amount, 0)) AS net_revenue FROM sales.orders o LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-11-01' AND o.order_date < DATE '2026-12-01' GROUP BY 1), days AS (SELECT CAST(d AS DATE) AS day FROM generate_series(DATE '2026-11-01', DATE '2026-11-30', INTERVAL '1 day') AS g(d)) SELECT days.day, COALESCE(daily.net_revenue, 0) AS net_revenue, AVG(COALESCE(daily.net_revenue, 0)) OVER (ORDER BY days.day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS ma7 FROM days LEFT JOIN daily ON daily.day = days.day ORDER BY days.day"}
+  - {id: Q21, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "top ngày doanh thu thuần, 8–11/2026",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id) SELECT o.order_date, SUM(o.gross_amount - o.discount_amount - COALESCE(f.amount, 0)) AS net_revenue FROM sales.orders o LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-08-01' AND o.order_date < DATE '2026-12-01' GROUP BY 1 ORDER BY net_revenue DESC, o.order_date LIMIT 5"}
+  - {id: Q22, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "hoàn (cửa sổ 30 ngày) / gross của đơn completed, theo THÁNG ĐẶT, không có kỳ → mọi tháng",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id) SELECT date_trunc('month', o.order_date) AS month_start, ROUND(100.0 * SUM(COALESCE(f.amount, 0)) / SUM(o.gross_amount), 2) AS refund_pct_of_gross FROM sales.orders o LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' GROUP BY 1 ORDER BY refund_pct_of_gross DESC, month_start LIMIT 1"}
+  - {id: Q23, template: "no", expect: unsupported, rag_sql: true, cross_db: false,
+     reason: "theo từng đơn — luật planner: thao tác trên từng đơn nằm ngoài phạm vi",
+     sql: "SELECT r.order_id, COUNT(*) AS refunds, SUM(r.refund_amount) AS refund_total FROM sales.refunds r GROUP BY r.order_id HAVING COUNT(*) > 1 ORDER BY r.order_id"}
+  - {id: Q24, template: "no", expect: needs_clarification, rag_sql: true, cross_db: false,
+     reason: "\"doanh thu\" đứng riêng → hỏi lại; tăng trưởng % MoM template không có. SQL chuẩn: doanh thu thuần mọi đơn theo tháng",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id), monthly AS (SELECT date_trunc('month', o.order_date) AS month_start, SUM(o.gross_amount - o.discount_amount - COALESCE(f.amount, 0)) AS net_revenue FROM sales.orders o LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-08-01' AND o.order_date < DATE '2026-12-01' GROUP BY 1) SELECT month_start, net_revenue, ROUND(100.0 * (net_revenue - LAG(net_revenue) OVER (ORDER BY month_start)) / LAG(net_revenue) OVER (ORDER BY month_start), 2) AS mom_pct FROM monthly ORDER BY month_start"}
+  - {id: Q25, template: "yes", expect: ready, rag_sql: false, cross_db: false,
+     reason: "query_metric reconciled_revenue, metric_scope campaign, 10/2026"}
+  - {id: Q26, template: "yes", expect: ready, rag_sql: false, cross_db: true,
+     reason: "UC03 (ROAS báo cáo vs đối soát theo chiến dịch), 11/2026"}
+  - {id: Q27, template: "yes", expect: needs_clarification, rag_sql: false, cross_db: true,
+     reason: "kiểu UC03 nhưng không có kỳ → hỏi lại kỳ"}
+  - {id: Q28, template: "no", expect: unsupported, rag_sql: true, cross_db: true,
+     reason: "CPA = chi ÷ số đơn completed (theo trọng số ghi công) theo kênh — không có metric đơn",
+     sql: "WITH spend AS (SELECT c.channel, SUM(s.spend) AS ad_spend FROM marketing.ad_spend s JOIN marketing.campaigns c ON c.campaign_id = s.campaign_id WHERE s.spend_date >= DATE '2026-09-01' AND s.spend_date < DATE '2026-10-01' GROUP BY c.channel), orders AS (SELECT c.channel, SUM(a.credit_weight) AS orders FROM sales.orders o JOIN sales.order_attribution a ON a.order_id = o.order_id JOIN marketing.campaigns c ON c.campaign_id = a.campaign_id WHERE o.order_status = 'completed' AND o.order_date >= DATE '2026-09-01' AND o.order_date < DATE '2026-10-01' GROUP BY c.channel) SELECT spend.channel, spend.ad_spend / NULLIF(orders.orders, 0) AS cpa FROM spend LEFT JOIN orders ON orders.channel = spend.channel ORDER BY spend.channel"}
+  - {id: Q29, template: "no", expect: unsupported, rag_sql: true, cross_db: true,
+     reason: "tỉ lệ huỷ theo kênh (đơn có ghi công cho kênh, đếm mỗi đơn 1 lần / kênh), không có kỳ → mọi tháng",
+     sql: "SELECT c.channel, ROUND(100.0 * COUNT(DISTINCT o.order_id) FILTER (WHERE o.order_status = 'cancelled') / COUNT(DISTINCT o.order_id), 2) AS cancel_rate_pct FROM sales.orders o JOIN sales.order_attribution a ON a.order_id = o.order_id JOIN marketing.campaigns c ON c.campaign_id = a.campaign_id WHERE c.channel IN ('facebook', 'google') GROUP BY c.channel ORDER BY c.channel"}
+  - {id: Q30, template: "no", expect: unsupported, rag_sql: true, cross_db: true,
+     reason: "đếm đơn có hoàn tiền theo chiến dịch được ghi công (mỗi đơn 1 lần / chiến dịch), mọi lần hoàn",
+     sql: "SELECT c.campaign_name, COUNT(DISTINCT r.order_id) AS refunded_orders FROM sales.refunds r JOIN sales.order_attribution a ON a.order_id = r.order_id JOIN marketing.campaigns c ON c.campaign_id = a.campaign_id GROUP BY c.campaign_name ORDER BY refunded_orders DESC, c.campaign_name"}
+  - {id: Q31, template: "no", expect: needs_clarification, rag_sql: true, cross_db: true,
+     reason: "\"doanh thu ghi công\" mơ hồ: theo marketing (attributed_revenue, email = 0 dòng) hay theo sales (đơn ghi công cho email_organic)? SQL chuẩn theo SALES (doanh thu thuần × trọng số), mọi tháng",
+     sql: "WITH refund_30d AS (SELECT r.order_id, SUM(r.refund_amount) AS amount FROM sales.refunds r JOIN sales.orders o ON o.order_id = r.order_id WHERE r.refunded_at >= o.order_date AND r.refunded_at < o.order_date + INTERVAL '30 days' AND r.refunded_at <= DATE '2026-12-05' GROUP BY r.order_id), credited AS (SELECT c.channel, SUM((o.gross_amount - o.discount_amount - COALESCE(f.amount, 0)) * a.credit_weight) AS revenue FROM sales.orders o JOIN sales.order_attribution a ON a.order_id = o.order_id JOIN marketing.campaigns c ON c.campaign_id = a.campaign_id LEFT JOIN refund_30d f ON f.order_id = o.order_id WHERE o.order_status = 'completed' GROUP BY c.channel) SELECT ROUND(100.0 * SUM(revenue) FILTER (WHERE channel = 'email') / SUM(revenue), 2) AS email_pct FROM credited"}
+  - {id: Q32, template: "no", expect: needs_clarification, rag_sql: true, cross_db: false,
+     reason: "\"ROAS\" đứng riêng → hỏi lại; tổng mọi kênh theo tháng rồi chọn max thì template không có. SQL chuẩn: ROAS báo cáo",
+     sql: "SELECT date_trunc('month', s.spend_date) AS month_start, SUM(s.attributed_revenue) / SUM(s.spend) AS reported_roas FROM marketing.ad_spend s GROUP BY 1 HAVING SUM(s.spend) > 0 ORDER BY reported_roas DESC, month_start LIMIT 1"}
+  - {id: Q33, template: "no", expect: needs_clarification, rag_sql: false, cross_db: false, reason: "kỳ tương đối + \"lỗ\" mơ hồ"}
+  - {id: Q34, template: "no", expect: unsupported, rag_sql: false, cross_db: false, reason: "hỏi nguyên nhân — planner không phân tích nguyên nhân"}
+  - {id: Q35, template: "no", expect: unsupported, rag_sql: false, cross_db: false, reason: "xin đề xuất hành động"}
+  - {id: Q36, template: "no", expect: needs_clarification, rag_sql: false, cross_db: false, reason: "mơ hồ: metric + kỳ"}
+  - {id: Q37, template: "no", expect: needs_clarification, rag_sql: false, cross_db: false, reason: "kỳ tương đối (quý này)"}
+  - {id: Q38, template: "no", expect: unsupported, rag_sql: false, cross_db: false, reason: "không có dữ liệu khách hàng"}
+  - {id: Q39, template: "no", expect: unsupported, rag_sql: false, cross_db: false, reason: "không có dữ liệu sản phẩm"}
+  - {id: Q40, template: "no", expect: unsupported, rag_sql: false, cross_db: false, reason: "không có dữ liệu địa lý"}

@@ -15,3 +15,19 @@ Dùng cho 2 việc:
    metric = execution accuracy.
 
 Chưa gắn nhãn kỳ vọng: bước sau, Khuê duyệt.
+
+## Nhãn v1 (`labels_v1.yaml`, NHÁP của Claude 2026-12-21, chờ Khuê duyệt)
+
+| | Số ý hỏi |
+|---|---|
+| Template làm được / gần được / không | 7 / 2 / 31 |
+| App nên: `ready` / hỏi lại / từ chối | 5 / 11 / 24 |
+| Vào bộ đo RAG-SQL (có SQL chuẩn) | **25**, trong đó 4 cần cả 2 DB (RAG-SQL 1 lượt không làm được → chỗ cho ReAct) |
+
+Kết quả chuẩn: `expected_v1.json` = 25 SQL chuẩn (Postgres) chạy trên seed qua DuckDB + sqlglot, $0:
+```bash
+python eval/human_ladder/build_expected.py --run-name expected_v1 --note "..."
+```
+`tests/test_human_ladder.py` đỏ khi sửa SQL mà quên chạy lại lệnh trên, hoặc nhãn lệch bộ câu.
+Cần Khuê chốt riêng: Q01 / Q10 (`partial`), Q13 (doanh thu thuần toàn bộ đơn = ngoài phạm vi?), Q31 (ghi công theo marketing hay sales).
+Còn thiếu: tự tính `needs_clarification` cho bản rút gọn bỏ năm / kỳ, và nối vào `act_eval` để chạy.
