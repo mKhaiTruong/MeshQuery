@@ -7,8 +7,9 @@
  * (bezier bậc 3), 2 điểm điều khiển đung đưa chậm, lệch pha → thân dây uốn C rồi S rồi duỗi, biên độ lớn; 2 đầu
  * ghim chặt. Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
  * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos", chia dây 3 khúc s1 s2 s3): sóng đứng dọc dây,
- * sáng(u, t) = (1 + cos(2πu) · cos(ωt)) / 2, u = 0 ở đầu số → 1 ở tâm. Lúc cos(ωt) = 1: s1 + s3 sáng, s2 tối;
- * nửa nhịp sau: s2 sáng, s1 + s3 tối; chuyển qua lại mượt. 60 sợi cùng pha.
+ * sáng(u, t) = ((1 + cos(2πu) · cos(ωt)) / 2) ^ LIGHT_SHARP, u = 0 ở đầu số → 1 ở tâm. Lúc cos(ωt) = 1: s1 + s3
+ * sáng, s2 tối; nửa nhịp sau: s2 sáng, s1 + s3 tối; chuyển qua lại mượt. Mũ > 1 → khúc sáng ngắn và nổi, khúc tối
+ * dài, chỉ còn màu xám của dây (Khuê: phần tối dài hơn phần sáng). 60 sợi cùng pha.
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -26,15 +27,17 @@ const VB = "-228 -228 456 456";
 const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới dấu ":" của giờ
 const pad = (n: number) => String(n).padStart(2, "0");
 
-const SEG = 24; // số đoạn lấy mẫu 1 sợi dây
+const SEG = 32; // số đoạn lấy mẫu 1 sợi dây
 const STRING_W = 0.6; // bề dày dây, đơn vị viewBox
 const STRING_A = 0.28;
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
-const SWING = 0.2; // biên độ đung đưa của mỗi điểm điều khiển (tỉ lệ độ dài dây)
-const THROW = 0.5; // dây mới: độ võng ban đầu (tỉ lệ độ dài dây), tắt dần
+const SWING = 0.14; // biên độ đung đưa của mỗi điểm điều khiển (tỉ lệ độ dài dây)
+const THROW = 0.4; // dây mới: độ võng ban đầu (tỉ lệ độ dài dây), tắt dần
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
-const LEVELS = 12; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke
+const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
+const LIGHT_SEG = 64; // số khúc tính độ sáng trên 1 dây (mịn hơn điểm mẫu hình dáng)
+const LIGHT_SHARP = 3; // mũ độ sáng: càng lớn khúc sáng càng ngắn, khúc tối (xám) càng dài
 const BREATH_S = 4; // 1 nhịp thở (hít vào + thở ra)
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
@@ -219,14 +222,22 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       // Sát tâm mờ đi 1 đoạn ngắn: 60 sợi hội tụ ở đó, không để sáng dồn thành đốm. Khúc cùng mức gom chung 1 lần stroke.
       for (const b of buckets) b.length = 0;
       const pulse = Math.cos((TAU * t) / BREATH_S);
-      for (let j = 0; j < SEG; j++) {
-        const u = (j + 0.5) / SEG;
-        const ends = Math.min(1, u * 10) * Math.min(1, (1 - u) * 8);
-        // mũ 1.6: khúc tối tối hẳn, khúc sáng giữ sáng → nhìn rõ 2 nhóm khúc đổi chỗ cho nhau
-        const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** 1.6 * ends * LEVELS) - 1;
-        if (level < 0) continue;
-        for (let i = 0; i < sec; i++) buckets[level].push(i, j / SEG, (j + 1) / SEG);
+      // Gom các khúc liền nhau cùng mức thành 1 đoạn → ít mối nối, nét liền mạch.
+      let runStart = 0;
+      let runLevel = -1;
+      const flush = (end: number) => {
+        if (runLevel >= 0) for (let i = 0; i < sec; i++) buckets[runLevel].push(i, runStart / LIGHT_SEG, end / LIGHT_SEG);
+      };
+      for (let j = 0; j < LIGHT_SEG; j++) {
+        const u = (j + 0.5) / LIGHT_SEG;
+        const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
+        const level = Math.round(((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** LIGHT_SHARP) * ends * LEVELS) - 1;
+        if (level === runLevel) continue;
+        flush(j);
+        runStart = j;
+        runLevel = level;
       }
+      flush(LIGHT_SEG);
       // Quầng (nét rộng, mờ) trước, lõi (nét mảnh, sáng) sau; mỗi lớp × mỗi mức sáng = 1 lần stroke.
       ctx.lineCap = "butt";
       for (const { color, width, alpha } of layers) {
