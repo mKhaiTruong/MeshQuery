@@ -1,6 +1,6 @@
 # POC: MLflow issue detection trên trace của MeshQuery
 
-> Ngày: 2026-12-21 · Commit: `ad837ec` · Idea: IDEAS.md › **MLflow tracing + issue detection** · Trạng thái: 🧪 chờ Khuê duyệt thẻ (chưa chạy, chưa code tích hợp)
+> Ngày: 2026-12-21 · Commit: `ad837ec` · Idea: IDEAS.md › **MLflow tracing + issue detection** · Trạng thái: 🧪 Khuê duyệt thẻ + ngân sách ≤ $1 (2026-12-21); cờ `tracing_headers` @643f6ed; T2 ✅ T5 ✅; **chặn ở T1: cần server Linux** → chưa quét, $0 đã tiêu
 
 **Issue detection là gì:** một LLM giám khảo (model do mình chọn) lấy mẫu trace, tìm lỗi rồi gom thành các "issue" có tên,
 kèm trace làm bằng chứng; mỗi issue có vòng đời Pending / Resolved / Rejected
@@ -10,8 +10,8 @@ kèm trace làm bằng chứng; mỗi issue có vòng đời Pending / Resolved 
 
 | # | Câu hỏi | Vì sao |
 |---|---|---|
-| T1 | MLflow bản nào có tab Issues? Nguồn ghi lệch nhau: 3.11.1+ và 3.18+ | Chốt version trước khi cài |
-| T2 | Trace của MeshQuery (OpenTelemetry + OpenInference, đã có sẵn) gửi qua OTLP/HTTP vào MLflow (`/v1/traces`, MLflow ≥ 3.6, header `x-mlflow-experiment-id`) có hiện đủ input / output từng span không? | MLflow quen thuộc tính kiểu `mlflow.spanInputs`, còn mình ghi `input.value` / `output.value`. Không hiện → giám khảo đọc trace rỗng, POC vô nghĩa |
+| T1 | ⚠️ **Đã kiểm 2026-12-21**: PyPI mới nhất 3.19.0 (blog: Issues từ 3.11.1+). Docs: issue detection cần server **Linux / macOS** + SQL backend + job nền, và **chỉ bấm được trên UI** (không có API khởi chạy). Chạy thử `mlflow server` 3.19.0 trên Windows (SQLite): UI + nhận trace OK, nhưng log `MLflow job backend does not support Windows system` → **nút issue detection không chạy trên máy này** | Server phải ở Linux: GitHub Codespaces (forward cổng 5000 ra trình duyệt) / WSL (cần admin + reboot) / Kaggle + tunnel |
+| T2 | ✅ **Đã kiểm 2026-12-21 @643f6ed**: `TRACING_ENDPOINT=http://127.0.0.1:5000/v1/traces TRACING_HEADERS=x-mlflow-experiment-id=<id>` + `scripts/trace_question.py --replay` ($0) → MLflow nhận 1 trace 10 span; tự map `input.value` / `output.value` → `mlflow.spanInputs` / `spanOutputs`, `openinference.span.kind` → span type (CHAIN / GUARDRAIL), có request / response preview. Bẫy: experiment id phải tồn tại, sai id → 404 | Không cần phương án B |
 | T3 | Giám khảo gọi được qua OpenRouter (key đang dùng) không, hay bắt buộc OpenAI trực tiếp / AI Gateway? | Thẻ VietinBank bị OpenAI từ chối |
 | T4 | Mỗi lần quét gửi bao nhiêu trace / token cho giám khảo? Chỉnh được số mẫu không? | Ước $ trước khi bấm |
 | T5 | ✅ **Đã kiểm 2026-12-21 @ad837ec**: replay smoke26 × 2 lượt ở HEAD trúng **86/86 prompt, 0 miss, $0**; 25 PASS + N27 FAIL 2/2 | Trượt = prompt đã đổi từ lúc ghi → phần "lỗi thật" phải ghi lại (tốn tiền) |
