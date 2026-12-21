@@ -30,7 +30,9 @@ def test_label_values_and_rag_sql_have_sql():
     for item in _load("labels_v1.yaml")["intents"]:
         assert item["template"] in {"yes", "partial", "no"}, item["id"]
         assert item["expect"] in {"ready", "needs_clarification", "unsupported"}, item["id"]
-        assert bool(item.get("sql")) == bool(item["rag_sql"]), f"{item['id']}: rag_sql ⇔ có sql"
+        assert item.get("warning") in {None, "period_cap"}, item["id"]
+        assert not item.get("warning") or item["expect"] == "ready", f"{item['id']}: warning chỉ đi với ready"
+        assert item.get("sql") or not item["rag_sql"], f"{item['id']}: rag_sql ⇒ có sql"
 
 
 def test_expected_results_are_fresh(tmp_path):
