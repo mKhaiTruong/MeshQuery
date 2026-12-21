@@ -8,9 +8,12 @@
   --clock-ink: #1a0f0a;
   --sec-ink: #8a847e;
   --sec-accent: #a0604c; /* giây mới nhất */
-  --chat-bg: #efefed; /* nền xám */
-  --sand: #e6dfcb; /* vàng cát nhạt, ngả xám */
-  --sand-deep: #d6ccb1;
+  /* chat-div: màu lấy từ ảnh tham khảo của Khuê (design/refs/manager-v2-chat-ref.png) */
+  --chat-bg: #f4f4f4;
+  --chat-bubble: #eaeaea;
+  --chat-ink: #141414;
+  --chat-muted: #aaaaaa;
+  --chat-off: #dcdcdc;
   --radius: 40px;
 
   display: flex;
@@ -39,6 +42,7 @@
 .chatFrame {
   flex: 1 1 0;
   background: var(--chat-bg);
+  color: var(--chat-ink);
 }
 
 /* ───────────── Đồng hồ ───────────── */
@@ -122,7 +126,7 @@
 }
 .mine {
   align-self: flex-end;
-  background: var(--sand);
+  background: var(--chat-bubble);
 }
 
 /* Lời app: không bong bóng, dấu logo + chữ (như ảnh tham khảo). */
@@ -147,14 +151,14 @@
   height: 30px;
   margin-top: 0.3em;
   border-radius: 8px;
-  background: var(--ink);
+  background: var(--chat-ink);
   color: #fff;
 }
 
 /* Chữ chờ: dải sáng quét qua chữ xám. */
 .shimmer {
   color: transparent;
-  background: linear-gradient(90deg, #9b9994 0%, #9b9994 40%, #2a2a28 50%, #9b9994 60%, #9b9994 100%) 0 0 / 250% 100%;
+  background: linear-gradient(90deg, #aaaaaa 0%, #aaaaaa 40%, #6e6e6e 50%, #aaaaaa 60%, #aaaaaa 100%) 0 0 / 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   animation: sweep 1.8s linear infinite;
@@ -174,10 +178,10 @@
   gap: 10px;
   padding: 10px 10px 10px 26px;
   border-radius: 32px;
-  background: var(--sand);
+  background: var(--chat-bubble);
 }
 .ask:focus-within {
-  outline: 2px solid var(--ink);
+  outline: 1.5px solid rgb(20 20 20 / 0.35);
   outline-offset: 2px;
 }
 
@@ -195,7 +199,7 @@
   max-height: 200px;
 }
 .input::placeholder {
-  color: rgb(31 31 29 / 0.5);
+  color: #8a8a8a;
 }
 
 .send {
@@ -206,13 +210,13 @@
   height: 48px;
   border-radius: 50%;
   border: 0;
-  background: var(--ink);
-  color: var(--sand);
+  background: var(--chat-ink);
+  color: #fff;
   cursor: pointer;
 }
 .send:disabled {
-  background: var(--sand-deep);
-  color: rgb(31 31 29 / 0.4);
+  background: var(--chat-off);
+  color: #9a9a9a;
   cursor: default;
 }
 
@@ -240,7 +244,7 @@
   }
   .shimmer {
     animation: none;
-    color: #6f6d68;
+    color: #7c7c7c;
     background: none;
   }
 }
