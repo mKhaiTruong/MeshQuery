@@ -18,6 +18,7 @@
   --shim-base: #aaaaaa;
   --shim-peak: #6e6e6e;
   --radius: 40px;
+  --clock-w: min(calc((40vw - 16px) * 0.96), 84vh); /* = 96% bề rộng clock-div lúc đóng (40% trừ lề / khe) */
   --gap: 12px;
   --open-ease: cubic-bezier(0.65, 0, 0.35, 1);
   --open-ms: 750ms; /* lề ngoài + khe giữa clock-div và chat-div */
@@ -75,19 +76,23 @@
 /* ───────────── Đồng hồ ───────────── */
 
 /* Đóng: giữa khung. OPEN: trượt lên đầu cột hẹp (top + transform đều nội suy được). */
+/* Kích thước layout của đồng hồ KHÔNG phụ thuộc bề rộng khung (tính từ vw / vh), OPEN chỉ thu nhỏ bằng transform.
+   Lý do (trace 2026-12-21): để width theo % khung thì lúc khung co giãn, SVG (~120 phần tử) phải tính layout lại
+   mỗi frame → frame tệ nhất 167ms. --clock-open-scale do ManagerOrbit đo và ghi (bề rộng cột OPEN / bề rộng thật). */
 .clockWrap {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(96%, 84vh);
+  width: var(--clock-w);
   transform: translate(-50%, -50%);
+  transform-origin: 50% 0;
   transition:
     top var(--open-ms) var(--open-ease),
     transform var(--open-ms) var(--open-ease);
 }
 .root[data-open="true"] .clockWrap {
   top: 20px;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) scale(var(--clock-open-scale, 0.3));
 }
 
 .clock {
@@ -368,6 +373,7 @@
 /* Màn hẹp: xếp dọc, đồng hồ trên. */
 @media (max-width: 820px) {
   .root {
+    --clock-w: min(calc((100vw - 24px) * 0.96), 84vh);
     flex-direction: column;
   }
   .frame {

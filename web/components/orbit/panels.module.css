@@ -43,9 +43,14 @@
 
 /* ───────────── Panel ───────────── */
 
+.panel::-webkit-scrollbar {
+  display: none;
+}
+
 .panel {
   width: 100%;
   overflow-y: auto;
+  scrollbar-width: none; /* cuộn vẫn được, chỉ ẩn thanh cuộn mặc định của trình duyệt */
   padding: 104px 8% 48px;
   color: var(--chat-ink);
 }

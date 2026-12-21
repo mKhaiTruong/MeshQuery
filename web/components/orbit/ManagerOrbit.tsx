@@ -50,10 +50,28 @@ export function ManagerOrbit() {
   }, []);
   const close = () => setOpen(false);
 
+  // Chat đã dựng sẵn nên không dùng autoFocus: mở ra mới đưa con trỏ vào ô hỏi.
+  const chatRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open && view === "chat") chatRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [open, view]);
+
+  // Đồng hồ thu nhỏ khi OPEN bằng transform (không đổi layout, xem .clockWrap): tỉ lệ = bề rộng cột OPEN / bề rộng thật.
+  const clockRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = clockRef.current;
+    if (!el) return;
+    const fit = () => el.style.setProperty("--clock-open-scale", (OPEN_CLOCK_PX / el.offsetWidth).toFixed(4));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
   return (
     <main className={s.root} data-inverted={inverted} data-open={open}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Clock">
         <div
+          ref={clockRef}
           className={s.clockWrap}
           role={open ? "button" : undefined}
           tabIndex={open ? 0 : undefined}
@@ -72,8 +90,12 @@ export function ManagerOrbit() {
           Invert Color
         </button>
       </section>
-      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Menu">
-        {open && <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />}
+      <section ref={chatRef} className={`${s.frame} ${s.chatFrame}`} aria-label="Menu">
+        {/* Chat dựng sẵn ngay từ đầu (nằm dưới menu, inert khi đóng): click chỉ còn đổi CSS, không phải dựng React lúc chuyển
+            (trace: lần mở đầu tiên có frame 67ms vì dựng chat). display: contents → wrapper không ảnh hưởng bố cục. */}
+        <div style={{ display: "contents" }} inert={!open}>
+          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
+        </div>
         {/* menu-div luôn nằm trên, OPEN thì mờ đi (click là mở ngay, lớp TV tan trong lúc mở). */}
         <MenuDiv hidden={open} onPick={openChannel} />
       </section>
@@ -82,6 +104,7 @@ export function ManagerOrbit() {
 }
 
 type View = "chat" | PanelView;
+const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
 const VIEWS: View[] = ["chat", "history", "gates", "reports"];
 
 /* ───────────── Đồng hồ quỹ đạo ───────────── */
@@ -218,7 +241,7 @@ function Chat() {
             {create.isPending && !turn.view && !turn.error ? (
               <p className={s.reply}>
                 <Mark />
-                <span className={s.shimmer}>Reading your question…</span>
+                <span className={s.shimmer}>Đang đọc câu hỏi…</span>
               </p>
             ) : (
               <p className={s.reply} data-error={!!turn.error}>
@@ -240,7 +263,6 @@ function Chat() {
           aria-label="Question"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
-          autoFocus
         />
         <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Send">
           <ArrowUp size={22} strokeWidth={2.4} />
@@ -264,17 +286,17 @@ function replyText(view?: TicketView) {
   if (!view) return "";
   switch (view.ticket.status) {
     case "needs_clarification":
-      return view.error?.message ?? "I need a bit more detail for this question.";
+      return view.error?.message ?? "Mình cần thêm thông tin cho câu này.";
     case "unsupported":
-      return view.error?.message ?? "This is outside the data we have.";
+      return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
     case "failed":
-      return view.error?.message ?? "Could not fetch the data. Try again later.";
+      return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
     default:
-      return "Got it. An analyst will check it and send you a report.";
+      return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
   }
 }
 
 function errorText(err: unknown) {
   if (err instanceof ApiRequestError) return err.message;
-  return "Could not send your question. Try again.";
+  return "Không gửi được câu hỏi. Thử lại.";
 }
