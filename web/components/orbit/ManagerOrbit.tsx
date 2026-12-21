@@ -15,6 +15,7 @@ import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
 import { NavButton, Panel, PANEL_TITLE, type PanelView } from "./panels";
 import { MenuDiv, type Channel } from "./menu";
+import { OrbitClock } from "./clock";
 import s from "./orbit.module.css";
 
 const INVERT_KEY = "mq.manager.inverted";
@@ -106,97 +107,6 @@ export function ManagerOrbit() {
 type View = "chat" | PanelView;
 const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
 const VIEWS: View[] = ["chat", "history", "gates", "reports"];
-
-/* ───────────── Đồng hồ quỹ đạo ───────────── */
-
-const SECONDS = Array.from({ length: 60 }, (_, i) => i);
-const R = 205; // bán kính quỹ đạo số giây (viewBox 456×456, tâm 0,0)
-const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới dấu ":" của giờ
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** Giây i: 00 ở hướng ~1 giờ, chạy NGƯỢC chiều kim đồng hồ (05 ở đỉnh, 20 bên trái). Toạ độ SVG (y hướng xuống). */
-const ORBIT = SECONDS.map((i) => {
-  const a = ((60 + 6 * i) * Math.PI) / 180;
-  const at = (r: number) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
-  const label = at(R);
-  const from = at(R - 16);
-  // Dây cong: điểm điều khiển lệch vuông góc khỏi đường thẳng, độ cong khác nhau từng giây (cố định, không ngẫu nhiên).
-  const dx = HUB.x - from.x;
-  const dy = HUB.y - from.y;
-  const bend = Math.sin(i * 2.39) * 0.17;
-  const cx = from.x + dx / 2 - dy * bend;
-  const cy = from.y + dy / 2 + dx * bend;
-  const f = (n: number) => n.toFixed(1);
-  return { label, d: `M${f(from.x)} ${f(from.y)} Q${f(cx)} ${f(cy)} ${f(HUB.x)} ${f(HUB.y)}` };
-});
-
-/** Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây, mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
- * Hiệu năng (đo bằng trace 2026-12-21): 1 SVG chung → mỗi frame vẽ lại cả 60 dây + 60 số (~45 lần vẽ / giây, nặng ở
- * màn 2880×1800 @120Hz). Nên tách 3 lớp: TĨNH (dây + số đã xong, mỗi giây vẽ lại 1 lần), ĐỘNG (layer GPU riêng, chỉ
- * sợi dây + số của giây hiện tại), PHAI (sang phút mới: cả bộ phút cũ mờ đi bằng opacity, compositor làm). */
-function OrbitClock() {
-  // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
-  const [now, setNow] = useState<Date | null>(null);
-  const [rolled, setRolled] = useState(0); // số lần sang phút mới đã thấy (key cho lớp PHAI)
-  useEffect(() => {
-    let id = 0;
-    let last = -1;
-    const tick = () => {
-      const d = new Date();
-      if (last > d.getSeconds()) setRolled((r) => r + 1);
-      last = d.getSeconds();
-      setNow(d);
-      id = window.setTimeout(tick, 1000 - d.getMilliseconds() + 8); // canh đúng mép giây
-    };
-    tick();
-    return () => window.clearTimeout(id);
-  }, []);
-
-  const sec = now?.getSeconds() ?? -1;
-  const hh = now ? pad(now.getHours()) : "";
-  const mm = now ? pad(now.getMinutes()) : "";
-  const VB = "-228 -228 456 456";
-  const done = (all: boolean) =>
-    ORBIT.map(({ d, label }, i) =>
-      all || i < sec ? (
-        <g key={i}>
-          <path className={s.string} d={d} />
-          <text className={s.sec} x={label.x.toFixed(1)} y={label.y.toFixed(1)}>
-            {pad(i)}
-          </text>
-        </g>
-      ) : null,
-    );
-  return (
-    <div className={s.clockStack}>
-      <svg className={s.clock} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
-        {done(false)}
-        {now && (
-          <text className={s.time} x="0" y="0">
-            {hh}
-            <tspan className={s.colon} dx="6">:</tspan>
-            <tspan dx="6">{mm}</tspan>
-          </text>
-        )}
-      </svg>
-      {sec >= 0 && (
-        <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} aria-hidden>
-          <g key={sec}>
-            <path className={s.stringLive} d={ORBIT[sec].d} pathLength={1} />
-            <text className={s.secLive} x={ORBIT[sec].label.x.toFixed(1)} y={ORBIT[sec].label.y.toFixed(1)}>
-              {pad(sec)}
-            </text>
-          </g>
-        </svg>
-      )}
-      {rolled > 0 && sec === 0 && (
-        <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB} aria-hidden>
-          {done(true)}
-        </svg>
-      )}
-    </div>
-  );
-}
 
 /* ───────────── Chat tối giản ───────────── */
 

@@ -1,0 +1,326 @@
+"use client";
+/**
+ * Đồng hồ quỹ đạo của clock-div (/manager). Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây (ngược chiều kim),
+ * mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
+ *
+ * Dây "thở" (Khuê 2026-12-21): mỗi sợi đung đưa nhẹ + gợn sóng chạy dọc thân (2 đầu ghim chặt), và 1 vệt sáng chạy
+ * từ số về tâm, mỗi sợi lệch pha nhau.
+ * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
+ * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ mờ (≤ ~20 lần stroke, không shadowBlur),
+ * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
+ * SVG chia lớp: TĨNH (số đã xong + giờ), ĐỘNG (chỉ số của giây hiện tại, layer GPU riêng), PHAI (sang phút mới:
+ * bộ số cũ mờ đi bằng opacity). Dây của phút cũ mờ đi trong canvas cùng nhịp 0.6s.
+ */
+import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import s from "./clock.module.css";
+
+const N = 60;
+const R = 205; // bán kính quỹ đạo số giây (viewBox 456×456, tâm 0,0)
+const VIEW = 456;
+const VB = "-228 -228 456 456";
+const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới dấu ":" của giờ
+const pad = (n: number) => String(n).padStart(2, "0");
+
+const SEG = 24; // số đoạn lấy mẫu 1 sợi dây (gợn sóng cần điểm giữa thân dây)
+const STRING_W = 0.6; // bề dày dây, đơn vị viewBox
+const STRING_A = 0.28;
+const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
+const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
+const LIGHT_LEN = 0.22; // độ dài vệt sáng (tỉ lệ thân dây)
+const LIGHT_PARTS = 8; // vệt sáng = 8 khúc nối đầu (đầu cắt bằng → không chồng mép thành "hạt"), càng gần đầu càng sáng
+const LEVELS = 6; // lượng tử hoá độ mờ → gom mọi khúc cùng mức vào 1 lần stroke
+const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
+const TAU = Math.PI * 2;
+
+/** Số giả ngẫu nhiên cố định theo (giây, khoá): mỗi sợi 1 nhịp riêng nhưng lần nào tải trang cũng giống nhau. */
+const hash = (i: number, k: number) => {
+  const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** Giây i: 00 ở hướng ~1 giờ, chạy NGƯỢC chiều kim đồng hồ (05 ở đỉnh, 20 bên trái). Toạ độ SVG (y hướng xuống). */
+const ORBIT = Array.from({ length: N }, (_, i) => {
+  const a = ((60 + 6 * i) * Math.PI) / 180;
+  const at = (r: number) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
+  const label = at(R);
+  const from = at(R - 16);
+  // Dây cong: điểm điều khiển lệch vuông góc khỏi đường thẳng, độ cong khác nhau từng giây (cố định).
+  const dx = HUB.x - from.x;
+  const dy = HUB.y - from.y;
+  const len = Math.hypot(dx, dy);
+  const bend = Math.sin(i * 2.39) * 0.17;
+  return {
+    label,
+    fx: from.x,
+    fy: from.y,
+    cx: from.x + dx / 2 - dy * bend,
+    cy: from.y + dy / 2 + dx * bend,
+    nx: -dy / len, // pháp tuyến của dây cung: hướng đung đưa / gợn
+    ny: dx / len,
+    swayAmp: 3 + 3 * hash(i, 1),
+    swayW: TAU / (4 + 3 * hash(i, 2)), // chu kỳ 4–7s
+    swayPh: TAU * hash(i, 3),
+    waveAmp: 1.1 + 0.9 * hash(i, 4),
+    waveK: TAU * (1.1 + 0.6 * hash(i, 5)), // ~1.1–1.7 bước sóng trên thân dây
+    waveW: TAU / (3 + 2 * hash(i, 6)),
+    wavePh: TAU * hash(i, 7),
+    lightPeriod: 5.5 + 2.5 * hash(i, 8),
+    lightTravel: 2.6 + 0.8 * hash(i, 9),
+    lightPh: 10 * hash(i, 10),
+  };
+});
+
+type Ctx = CanvasRenderingContext2D;
+
+/** Lấy mẫu sợi i vào out (SEG+1 điểm). motion = false → đúng đường cong gốc, không đung đưa. */
+function sample(i: number, t: number, breath: number, motion: boolean, out: Float32Array) {
+  const o = ORBIT[i];
+  const sw = motion ? o.swayAmp * breath * Math.sin(o.swayW * t + o.swayPh) : 0;
+  const cx = o.cx + o.nx * sw;
+  const cy = o.cy + o.ny * sw;
+  const base = i * (SEG + 1) * 2;
+  for (let j = 0; j <= SEG; j++) {
+    const u = j / SEG;
+    const v = 1 - u;
+    let x = v * v * o.fx + 2 * v * u * cx + u * u * HUB.x;
+    let y = v * v * o.fy + 2 * v * u * cy + u * u * HUB.y;
+    if (motion) {
+      // Sóng chạy từ số về tâm; bao sin(πu) = 0 ở 2 đầu → đầu số và đầu tâm đứng yên.
+      const off = o.waveAmp * Math.sin(o.waveK * u - o.waveW * t + o.wavePh) * Math.sin(Math.PI * u);
+      x += o.nx * off;
+      y += o.ny * off;
+    }
+    out[base + 2 * j] = x;
+    out[base + 2 * j + 1] = y;
+  }
+}
+
+/** Thêm vào path khúc [a, b] (0 = đầu số, 1 = tâm) của sợi i, nội suy giữa các điểm mẫu. */
+function tracePart(ctx: Ctx, p: Float32Array, i: number, a: number, b: number) {
+  const base = i * (SEG + 1) * 2;
+  const at = (f: number) => {
+    const j = Math.min(Math.floor(f), SEG - 1);
+    const r = f - j;
+    const k = base + 2 * j;
+    return [p[k] + (p[k + 2] - p[k]) * r, p[k + 1] + (p[k + 3] - p[k + 1]) * r] as const;
+  };
+  const fa = a * SEG;
+  const fb = b * SEG;
+  const [x0, y0] = at(fa);
+  ctx.moveTo(x0, y0);
+  for (let j = Math.floor(fa) + 1; j < fb; j++) ctx.lineTo(p[base + 2 * j], p[base + 2 * j + 1]);
+  const [x1, y1] = at(fb);
+  ctx.lineTo(x1, y1);
+}
+
+const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
+const easeInOut = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+
+/** Lớp dây: canvas tự chạy theo Date.now() (không cần React re-render mỗi frame). */
+function Strings({ reduced }: { reduced: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const motion = !reduced;
+    const pts = new Float32Array(N * (SEG + 1) * 2);
+    const buckets: number[][] = Array.from({ length: LEVELS }, () => []); // [i, a, b, …] theo mức sáng
+    const startMinute = Math.floor(Date.now() / 60000); // phút đầu tiên không có dây cũ để mờ
+    let scale = 1;
+    let ink = "#1a0f0a";
+    // 3 lớp nét của vệt sáng (quầng rộng → thân → lõi); alpha 0 = bỏ lớp đó.
+    let layers: { color: string; width: number; alpha: number }[] = [];
+
+    // Màu từ biến CSS (đổi theo Invert Color): đọc lại khi <main data-inverted> đổi, không đọc mỗi frame.
+    const readColors = () => {
+      const cs = getComputedStyle(cv);
+      const v = (name: string, dflt: string) => cs.getPropertyValue(name).trim() || dflt;
+      ink = v("--clock-ink", ink);
+      layers = ["glow", "body", "light"]
+        .map((k) => ({
+          color: v(`--string-${k}`, "#ffffff"),
+          width: parseFloat(v(`--string-${k}-width`, "1")),
+          alpha: parseFloat(v(`--string-${k}-alpha`, "0")),
+        }))
+        .filter((l) => l.alpha > 0);
+    };
+    // clientWidth = kích thước layout, KHÔNG tính transform scale lúc OPEN → canvas không đổi cỡ khi mở / đóng.
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(cv.clientWidth * dpr);
+      if (!w) return;
+      if (cv.width !== w) cv.width = cv.height = w;
+      scale = w / VIEW;
+    };
+
+    const draw = (now: number) => {
+      const t = now / 1000;
+      const ms = Date.now() % 60000;
+      const sec = Math.floor(ms / 1000);
+      const fading = motion && Math.floor(Date.now() / 60000) > startMinute && ms < FADE_MS;
+      const breath = motion ? 0.8 + 0.2 * Math.sin((TAU * t) / 6.5) : 1; // nhịp thở chung, rất nhẹ
+      const W = cv.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, W);
+      ctx.setTransform(scale, 0, 0, scale, W / 2, W / 2);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const count = fading ? N : sec + 1;
+      for (let i = 0; i < count; i++) sample(i, t, breath, motion, pts);
+
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = STRING_W;
+      if (fading) {
+        ctx.globalAlpha = STRING_A * (1 - easeOut(ms / FADE_MS));
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
+        ctx.stroke();
+      }
+      // Dây đã xong + dây của giây hiện tại (đang kéo về tâm), chung 1 lần stroke.
+      ctx.globalAlpha = STRING_A * (motion ? 0.92 + 0.08 * breath : 1);
+      ctx.beginPath();
+      for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
+      const p = motion ? easeOut(Math.min(1, (ms % 1000) / DRAW_MS)) : 1;
+      if (p > 0) tracePart(ctx, pts, sec, 0, p);
+      ctx.stroke();
+      if (!motion) return;
+
+      // Vệt sáng: đầu vệt đi 0 → 1 + LIGHT_LEN (đuôi ra hết ở tâm), hiện dần / tắt dần theo sin; nghỉ giữa 2 lượt.
+      for (const b of buckets) b.length = 0;
+      for (let i = 0; i < sec; i++) {
+        const o = ORBIT[i];
+        const u = ((t + o.lightPh) % o.lightPeriod) / o.lightTravel;
+        if (u >= 1) continue;
+        const env = Math.sin(Math.PI * u);
+        const head = easeInOut(u) * (1 + LIGHT_LEN);
+        for (let k = 0; k < LIGHT_PARTS; k++) {
+          const a = Math.max(0, head - LIGHT_LEN + (k * LIGHT_LEN) / LIGHT_PARTS);
+          const b = Math.min(1, head - LIGHT_LEN + ((k + 1) * LIGHT_LEN) / LIGHT_PARTS);
+          if (b <= a) continue;
+          const level = Math.round(env * ((k + 1) / LIGHT_PARTS) ** 1.5 * LEVELS) - 1;
+          if (level >= 0) buckets[level].push(i, a, b);
+        }
+      }
+      // Quầng (nét rộng, mờ) trước, lõi (nét mảnh, sáng) sau; mỗi lớp × mỗi mức sáng = 1 lần stroke.
+      ctx.lineCap = "butt";
+      for (const { color, width, alpha } of layers) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        for (let q = 0; q < LEVELS; q++) {
+          const list = buckets[q];
+          if (!list.length) continue;
+          ctx.globalAlpha = (alpha * (q + 1)) / LEVELS;
+          ctx.beginPath();
+          for (let n = 0; n < list.length; n += 3) tracePart(ctx, pts, list[n], list[n + 1], list[n + 2]);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    readColors();
+    resize();
+    draw(performance.now());
+    const ro = new ResizeObserver(() => {
+      resize();
+      draw(performance.now());
+    });
+    ro.observe(cv);
+    const main = cv.closest("main");
+    const mo = new MutationObserver(() => {
+      readColors();
+      draw(performance.now());
+    });
+    if (main) mo.observe(main, { attributes: true, attributeFilter: ["data-inverted"] });
+
+    let raf = 0;
+    let timer = 0;
+    let last = 0;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < MIN_FRAME_MS) return;
+      last = now;
+      draw(now);
+    };
+    // Giảm chuyển động: dây đứng yên, chỉ vẽ lại 1 lần mỗi giây (canh mép giây như đồng hồ).
+    const tick = () => {
+      draw(performance.now());
+      timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 8);
+    };
+    const start = () => {
+      if (document.hidden) return;
+      if (motion) raf = requestAnimationFrame(frame);
+      else tick();
+    };
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+    const onVisible = () => (document.hidden ? stop() : (stop(), start()));
+    document.addEventListener("visibilitychange", onVisible);
+    start();
+    return () => {
+      stop();
+      ro.disconnect();
+      mo.disconnect();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [reduced]);
+  return <canvas ref={ref} className={s.strings} aria-hidden />;
+}
+
+export function OrbitClock() {
+  const reduced = useReducedMotion();
+  // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
+  const [now, setNow] = useState<Date | null>(null);
+  const [rolled, setRolled] = useState(0); // số lần sang phút mới đã thấy (key cho lớp PHAI)
+  useEffect(() => {
+    let id = 0;
+    let last = -1;
+    const tick = () => {
+      const d = new Date();
+      if (last > d.getSeconds()) setRolled((r) => r + 1);
+      last = d.getSeconds();
+      setNow(d);
+      id = window.setTimeout(tick, 1000 - d.getMilliseconds() + 8); // canh đúng mép giây
+    };
+    tick();
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const sec = now?.getSeconds() ?? -1;
+  const hh = now ? pad(now.getHours()) : "";
+  const mm = now ? pad(now.getMinutes()) : "";
+  const label = (i: number, cls: string) => (
+    <text key={i} className={cls} x={ORBIT[i].label.x.toFixed(1)} y={ORBIT[i].label.y.toFixed(1)}>
+      {pad(i)}
+    </text>
+  );
+  return (
+    <div className={s.clockStack}>
+      <Strings reduced={reduced} />
+      <svg className={s.clock} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
+        {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
+        {now && (
+          <text className={s.time} x="0" y="0">
+            {hh}
+            <tspan className={s.colon} dx="6">:</tspan>
+            <tspan dx="6">{mm}</tspan>
+          </text>
+        )}
+      </svg>
+      {sec >= 0 && (
+        <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} aria-hidden>
+          {label(sec, s.secLive)}
+        </svg>
+      )}
+      {rolled > 0 && sec === 0 && (
+        <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB} aria-hidden>
+          {ORBIT.map((_, i) => label(i, s.sec))}
+        </svg>
+      )}
+    </div>
+  );
+}

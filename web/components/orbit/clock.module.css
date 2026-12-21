@@ -1,0 +1,97 @@
+/* Đồng hồ quỹ đạo (clock.tsx). Màu gốc lấy từ biến của .root (orbit.module.css): --clock-ink, --sec-ink, --sec-accent. */
+
+/* Lớp chồng khít: canvas dây (dưới) / SVG tĩnh / SVG động / SVG phai. */
+.clockStack {
+  position: relative;
+  /* Vệt sáng chạy dọc dây: 3 lớp nét quầng / thân / lõi (canvas đọc qua getComputedStyle, đọc lại khi Invert Color;
+     width theo đơn vị viewBox 456, alpha 0 = bỏ lớp). Nền kem: trắng tinh gần như vô hình → thân vàng hổ phách
+     + lõi trắng mảnh ở giữa (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài. */
+  --string-glow: #e0a463;
+  --string-glow-width: 3.2;
+  --string-glow-alpha: 0.2;
+  --string-body: #c27a3a;
+  --string-body-width: 1.3;
+  --string-body-alpha: 0.8;
+  --string-light: #fffaf0;
+  --string-light-width: 0.45;
+  --string-light-alpha: 0.95;
+}
+/* Nền tối: trắng đúng như Khuê tả, không cần thân màu. */
+:global([data-inverted="true"]) .clockStack {
+  --string-glow: #ffffff;
+  --string-glow-alpha: 0.16;
+  --string-body-alpha: 0;
+  --string-light: #ffffff;
+  --string-light-width: 1.1;
+  --string-light-alpha: 0.95;
+}
+
+.strings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.clock {
+  position: relative; /* nằm trên canvas */
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+
+.clockLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform; /* layer riêng: vẽ lại lớp động không đụng lớp tĩnh */
+}
+.clockFade {
+  animation: fadeOut 0.6s ease-out forwards;
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+.sec,
+.secLive {
+  fill: var(--sec-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+/* Giây hiện tại: số hiện dần (0.4s), màu nhấn. Dây của nó kéo về tâm trong canvas (0.7s). */
+.secLive {
+  fill: var(--sec-accent);
+  animation: fadeIn 0.4s ease both;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.time {
+  fill: var(--clock-ink);
+  font-size: 92px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.colon {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secLive,
+  .clockFade {
+    animation: none;
+  }
+}

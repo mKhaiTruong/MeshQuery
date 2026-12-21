@@ -95,13 +95,6 @@
   transform: translate(-50%, 0) scale(var(--clock-open-scale, 0.3));
 }
 
-.clock {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: visible;
-}
-
 /* Các nút mở thông tin: chỉ hiện khi OPEN, dưới đồng hồ; hiện sau khi cột đã co gần xong. */
 .navList {
   position: absolute;
@@ -127,77 +120,6 @@
     opacity 450ms ease 450ms,
     transform 450ms ease 450ms,
     visibility 0s 0s;
-}
-
-/* 3 lớp chồng khít (xem OrbitClock): tĩnh / động / phai. */
-.clockStack {
-  position: relative;
-}
-.clockLayer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  will-change: transform; /* layer riêng: vẽ lại lớp động không đụng lớp tĩnh */
-}
-.clockFade {
-  animation: fadeOut 0.6s ease-out forwards;
-}
-@keyframes fadeOut {
-  to {
-    opacity: 0;
-  }
-}
-
-.string,
-.stringLive {
-  fill: none;
-  stroke: var(--clock-ink);
-  stroke-opacity: 0.28;
-  stroke-width: 0.6;
-}
-/* Giây hiện tại: dây kéo từ số về tâm (0.7s), số hiện dần (0.4s), màu nhấn. */
-.stringLive {
-  stroke-dasharray: 1;
-  animation: draw 0.7s ease-out both;
-}
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.sec,
-.secLive {
-  fill: var(--sec-ink);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-.secLive {
-  fill: var(--sec-accent);
-  animation: fadeIn 0.4s ease both;
-}
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-}
-
-.time {
-  fill: var(--clock-ink);
-  font-size: 92px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-.colon {
-  font-weight: 600;
 }
 
 /* ───────────── Chat ───────────── */
@@ -404,11 +326,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stringLive,
-  .secLive,
-  .clockFade {
-    animation: none;
-  }
   .clockFrame,
   .clockWrap,
   .navList {
