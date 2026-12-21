@@ -11,7 +11,7 @@
  * SVG chia lớp: TĨNH (số đã xong + giờ), ĐỘNG (chỉ số của giây hiện tại, layer GPU riêng), PHAI (sang phút mới:
  * bộ số cũ mờ đi bằng opacity). Dây của phút cũ mờ đi trong canvas cùng nhịp 0.6s.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import s from "./clock.module.css";
 
@@ -30,6 +30,7 @@ const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
 const LIGHT_LEN = 0.22; // độ dài vệt sáng (tỉ lệ thân dây)
 const LIGHT_PARTS = 8; // vệt sáng = 8 khúc nối đầu (đầu cắt bằng → không chồng mép thành "hạt"), càng gần đầu càng sáng
 const LEVELS = 6; // lượng tử hoá độ mờ → gom mọi khúc cùng mức vào 1 lần stroke
+const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
 
@@ -45,19 +46,13 @@ const ORBIT = Array.from({ length: N }, (_, i) => {
   const at = (r: number) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
   const label = at(R);
   const from = at(R - 16);
-  // Dây cong: điểm điều khiển lệch vuông góc khỏi đường thẳng, độ cong khác nhau từng giây (cố định).
-  const dx = HUB.x - from.x;
-  const dy = HUB.y - from.y;
-  const len = Math.hypot(dx, dy);
+  // Dây cong: điểm điều khiển lệch vuông góc khỏi dây cung, độ cong khác nhau từng giây (cố định; tính ở sample()).
   const bend = Math.sin(i * 2.39) * 0.17;
   return {
     label,
     fx: from.x,
     fy: from.y,
-    cx: from.x + dx / 2 - dy * bend,
-    cy: from.y + dy / 2 + dx * bend,
-    nx: -dy / len, // pháp tuyến của dây cung: hướng đung đưa / gợn
-    ny: dx / len,
+    bend,
     swayAmp: 3 + 3 * hash(i, 1),
     swayW: TAU / (4 + 3 * hash(i, 2)), // chu kỳ 4–7s
     swayPh: TAU * hash(i, 3),
@@ -73,23 +68,42 @@ const ORBIT = Array.from({ length: N }, (_, i) => {
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Lấy mẫu sợi i vào out (SEG+1 điểm). motion = false → đúng đường cong gốc, không đung đưa. */
-function sample(i: number, t: number, breath: number, motion: boolean, out: Float32Array) {
+/**
+ * Góc xoay vòng số (độ, theo chiều kim): mỗi giây +6° (1/60 vòng), xoay trong TURN_MS đầu giây.
+ * Số mọc NGƯỢC chiều kim, vòng xoay THEO chiều kim → số giây mới nhất luôn hiện đúng 1 chỗ (hướng ~1 giờ).
+ * Tính thuần từ đồng hồ máy → canvas (đầu dây) và lớp số (CSS transform) luôn khớp nhau.
+ */
+function orbitTurn(nowMs: number, motion: boolean) {
+  const sec = Math.floor(nowMs / 1000) % 60;
+  const f = motion ? easeInOut(Math.min(1, (nowMs % 1000) / TURN_MS)) : 1;
+  return 6 * (sec - 1 + f); // giây 0: -6° → 0° (= 354° → 360°), không quay ngược cả vòng
+}
+
+/** Lấy mẫu sợi i vào out (SEG+1 điểm). Đầu số xoay theo vòng (rc, rs = cos / sin góc), đầu tâm đứng yên.
+ *  motion = false → đúng đường cong gốc, không đung đưa. */
+function sample(i: number, t: number, breath: number, motion: boolean, rc: number, rs: number, out: Float32Array) {
   const o = ORBIT[i];
+  const fx = o.fx * rc - o.fy * rs;
+  const fy = o.fx * rs + o.fy * rc;
+  const dx = HUB.x - fx;
+  const dy = HUB.y - fy;
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / len; // pháp tuyến của dây cung: hướng đung đưa / gợn
+  const ny = dx / len;
   const sw = motion ? o.swayAmp * breath * Math.sin(o.swayW * t + o.swayPh) : 0;
-  const cx = o.cx + o.nx * sw;
-  const cy = o.cy + o.ny * sw;
+  const cx = fx + dx / 2 - dy * o.bend + nx * sw;
+  const cy = fy + dy / 2 + dx * o.bend + ny * sw;
   const base = i * (SEG + 1) * 2;
   for (let j = 0; j <= SEG; j++) {
     const u = j / SEG;
     const v = 1 - u;
-    let x = v * v * o.fx + 2 * v * u * cx + u * u * HUB.x;
-    let y = v * v * o.fy + 2 * v * u * cy + u * u * HUB.y;
+    let x = v * v * fx + 2 * v * u * cx + u * u * HUB.x;
+    let y = v * v * fy + 2 * v * u * cy + u * u * HUB.y;
     if (motion) {
       // Sóng chạy từ số về tâm; bao sin(πu) = 0 ở 2 đầu → đầu số và đầu tâm đứng yên.
       const off = o.waveAmp * Math.sin(o.waveK * u - o.waveW * t + o.wavePh) * Math.sin(Math.PI * u);
-      x += o.nx * off;
-      y += o.ny * off;
+      x += nx * off;
+      y += ny * off;
     }
     out[base + 2 * j] = x;
     out[base + 2 * j + 1] = y;
@@ -118,7 +132,7 @@ const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
 const easeInOut = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
 /** Lớp dây: canvas tự chạy theo Date.now() (không cần React re-render mỗi frame). */
-function Strings({ reduced }: { reduced: boolean }) {
+function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -167,8 +181,15 @@ function Strings({ reduced }: { reduced: boolean }) {
       ctx.setTransform(scale, 0, 0, scale, W / 2, W / 2);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      const deg = orbitTurn(Date.now(), motion);
+      const rad = (deg * Math.PI) / 180;
+      const rc = Math.cos(rad);
+      const rs = Math.sin(rad);
+      // Vòng số (SVG) xoay bằng CSS transform trên layer riêng: compositor làm, không vẽ lại chữ.
+      const rt = `rotate(${deg.toFixed(2)}deg)`;
+      if (ring.current && ring.current.style.transform !== rt) ring.current.style.transform = rt;
       const count = fading ? N : sec + 1;
-      for (let i = 0; i < count; i++) sample(i, t, breath, motion, pts);
+      for (let i = 0; i < count; i++) sample(i, t, breath, motion, rc, rs, pts);
 
       ctx.strokeStyle = ink;
       ctx.lineWidth = STRING_W;
@@ -273,6 +294,7 @@ function Strings({ reduced }: { reduced: boolean }) {
 
 export function OrbitClock() {
   const reduced = useReducedMotion();
+  const ring = useRef<HTMLDivElement>(null);
   // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
   const [now, setNow] = useState<Date | null>(null);
   const [rolled, setRolled] = useState(0); // số lần sang phút mới đã thấy (key cho lớp PHAI)
@@ -300,9 +322,24 @@ export function OrbitClock() {
   );
   return (
     <div className={s.clockStack}>
-      <Strings reduced={reduced} />
-      <svg className={s.clock} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
-        {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
+      <Strings reduced={reduced} ring={ring} />
+      {/* Vòng số: 3 lớp SVG (tĩnh / số mới / phai) cùng xoay 6° mỗi giây (Strings ghi transform). Giờ ở giữa không xoay. */}
+      <div ref={ring} className={s.ring} aria-hidden>
+        <svg className={s.clock} viewBox={VB}>
+          {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
+        </svg>
+        {sec >= 0 && (
+          <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB}>
+            {label(sec, s.secLive)}
+          </svg>
+        )}
+        {rolled > 0 && sec === 0 && (
+          <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB}>
+            {ORBIT.map((_, i) => label(i, s.sec))}
+          </svg>
+        )}
+      </div>
+      <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
         {now && (
           <text className={s.time} x="0" y="0">
             {hh}
@@ -311,16 +348,6 @@ export function OrbitClock() {
           </text>
         )}
       </svg>
-      {sec >= 0 && (
-        <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} aria-hidden>
-          {label(sec, s.secLive)}
-        </svg>
-      )}
-      {rolled > 0 && sec === 0 && (
-        <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB} aria-hidden>
-          {ORBIT.map((_, i) => label(i, s.sec))}
-        </svg>
-      )}
     </div>
   );
 }

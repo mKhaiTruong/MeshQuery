@@ -34,6 +34,13 @@
   pointer-events: none;
 }
 
+/* Vòng số giây: xoay quanh tâm (= tâm viewBox), layer GPU riêng → xoay không vẽ lại chữ. */
+.ring {
+  position: relative; /* nằm trên canvas, giữ chỗ cho cả khối */
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
 .clock {
   position: relative; /* nằm trên canvas */
   display: block;
