@@ -14,8 +14,6 @@ Dùng cho 2 việc:
 2. Câu template không làm được → bộ đo **RAG-SQL** (baseline một lượt, rồi ReAct): SQL chuẩn + kết quả chuẩn,
    metric = execution accuracy.
 
-Chưa gắn nhãn kỳ vọng: bước sau, Khuê duyệt.
-
 ## Nhãn v1 (`labels_v1.yaml`, NHÁP của Claude 2026-12-21, chờ Khuê duyệt)
 
 | | Số ý hỏi |
