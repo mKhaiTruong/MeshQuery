@@ -10,6 +10,8 @@ import { useDemoUser } from "@/hooks/useDemoUser";
 import { useCreateTicket } from "@/hooks/mutations";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { waveSwap } from "./wave";
 import s from "./orbit.module.css";
 
 const INVERT_KEY = "mq.manager.inverted";
@@ -22,16 +24,21 @@ export function ManagerOrbit() {
   }, [ready, user, switchUser]);
 
   // Invert Color: bảng màu tối cho cả 2 khung; nhớ trong localStorage (đọc sau mount → khỏi lệch hydrate).
+  // Đổi màu = làn sóng từ góc trái dưới (chỗ nút) lên phải trên (wave.ts).
+  const reduced = useReducedMotion();
   const [inverted, setInverted] = useState(false);
   useEffect(() => setInverted(localStorage.getItem(INVERT_KEY) === "1"), []);
-  const toggleInvert = () =>
-    setInverted((v) => {
-      localStorage.setItem(INVERT_KEY, v ? "0" : "1");
-      return !v;
-    });
+  const toggleInvert = () => {
+    const next = !inverted;
+    localStorage.setItem(INVERT_KEY, next ? "1" : "0");
+    waveSwap(() => setInverted(next), reduced);
+  };
+
+  // OPEN: chat-div phóng to, clock-div thu lại thành cột hẹp (bên trong có gì thêm: Khuê tính sau).
+  const [open, setOpen] = useState(false);
 
   return (
-    <main className={s.root} data-inverted={inverted}>
+    <main className={s.root} data-inverted={inverted} data-open={open}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
         <OrbitClock />
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
@@ -39,6 +46,9 @@ export function ManagerOrbit() {
         </button>
       </section>
       <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
+        <button type="button" className={s.open} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "CLOSE" : "OPEN"}
+        </button>
         <Chat />
       </section>
     </main>

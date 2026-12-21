@@ -784,3 +784,10 @@ html:not(.dark) [data-user-block]::before {
     scroll-behavior: auto !important;
   }
 }
+
+/* /manager "Invert Color": sóng đổi màu (components/orbit/wave.ts) — tắt crossfade mặc định, chỉ còn clip-path. */
+html.mq-wave::view-transition-old(root),
+html.mq-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
