@@ -23,9 +23,19 @@ const TICK_GAP = 10; // px giữa 2 vạch → mỗi mục cách nhau ITEM_STEP 
 const TICKS = 41; // đủ dài để trượt qua mọi kênh mà 2 đầu thước không lộ
 const WHEEL_STEP = 40; // cộng dồn deltaY tới ngưỡng này mới đổi 1 kênh (trackpad bắn rất nhiều sự kiện nhỏ)
 const WHEEL_LOCK_MS = 700; // nghỉ sau mỗi lần đổi, khỏi trượt qua nhiều kênh 1 lúc
+const SETTLE_MS = 450; // ngừng cuộn chừng này (touchpad còn bắn quán tính ~1s) → banner giữa phóng to lại kín khung
 
 export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Channel) => void }) {
   const [sel, setSel] = useState(0);
+  // Đang lướt: vừa cuộn là cả dải banner thu nhỏ thành thẻ cùng cỡ; ngừng cuộn SETTLE_MS → thẻ giữa phóng to kín khung.
+  const [browsing, setBrowsing] = useState(false);
+  const settleTimer = useRef(0);
+  const browse = () => {
+    setBrowsing(true);
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => setBrowsing(false), SETTLE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
   const acc = useRef(0);
   const lockUntil = useRef(0);
   const grain = useGrainTile();
@@ -33,6 +43,7 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
 
   const step = (d: number) => setSel((i) => Math.min(CHANNELS.length - 1, Math.max(0, i + d)));
   const onWheel = (e: WheelEvent) => {
+    browse();
     const now = performance.now();
     if (now < lockUntil.current) return;
     acc.current += e.deltaY;
@@ -44,6 +55,7 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      browse();
       step(e.key === "ArrowDown" ? 1 : -1);
     }
   };
@@ -63,6 +75,7 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
       type="button"
       className={s.menu}
       data-hidden={hidden}
+      data-browsing={browsing}
       tabIndex={hidden ? -1 : undefined}
       aria-hidden={hidden}
       onClick={pick}
@@ -72,13 +85,13 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
       aria-disabled={ch.id !== "chat"}
       style={{ "--sel": sel, "--item-step": `${ITEM_STEP}px`, "--tick-gap": `${TICK_GAP}px`, "--grain": grain } as CSSProperties}
     >
-      {/* Ảnh các kênh xếp dọc thành 1 dải; đổi kênh = cả dải trượt lên / xuống. */}
-      <span className={s.reel} aria-hidden>
-        {CHANNELS.map((c, i) => (
-          <span key={c.id} className={s.slide} data-on={i === sel}>
-            <span className={s.photo} style={{ backgroundImage: `url(${c.image})` }} />
-          </span>
-        ))}
+      {/* Ảnh các kênh xếp dọc thành 1 dải. 2 lớp, 2 nhịp: .zoom thu / phóng cả dải (nhanh), .reel trượt dải (chậm). */}
+      <span className={s.zoom} aria-hidden>
+        <span className={s.reel}>
+          {CHANNELS.map((c, i) => (
+            <span key={c.id} className={s.slide} data-on={i === sel} style={{ backgroundImage: `url(${c.image})` }} />
+          ))}
+        </span>
       </span>
       <span className={s.tv} aria-hidden>
         <span className={s.grain} />

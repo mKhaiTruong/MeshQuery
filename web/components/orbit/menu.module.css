@@ -50,33 +50,46 @@
   animation-play-state: paused;
 }
 
-/* ───────── Dải ảnh: các kênh xếp dọc, trượt chậm ───────── */
-
+/* ───────── Dải ảnh: các kênh xếp dọc ─────────
+   Nghỉ: thẻ giữa kín khung (thẻ khác nằm ngoài khung). Đang lướt (data-browsing): .zoom thu cả dải về --browse-scale
+   quanh tâm khung → mọi thẻ cùng cỡ, thấy thẻ trên / dưới. Ngừng lướt: .zoom về 1 → thẻ giữa phóng to dần kín khung.
+   Bo góc + khe để tĩnh: lúc kín khung chúng nằm ngoài vùng nhìn thấy (góc khung bo 40px che góc thẻ) → không phải
+   animate border-radius (sẽ vẽ lại ảnh to mỗi frame). */
+.menu {
+  --browse-scale: 0.7;
+  --reel-gap: 40px;
+  --zoom-ms: 550ms;
+}
+.zoom {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--zoom-ms) var(--slide-ease);
+  will-change: transform;
+}
+.menu[data-browsing="true"] .zoom {
+  transform: scale(var(--browse-scale));
+}
 .reel {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  transform: translateY(calc(var(--sel) * -100%));
+  gap: var(--reel-gap);
+  transform: translateY(calc(var(--sel) * (-100% - var(--reel-gap))));
   transition: transform var(--slide-ms) var(--slide-ease);
-  will-change: transform;
 }
 .slide {
-  position: relative;
   flex: 0 0 100%;
-  overflow: hidden; /* ảnh phóng to không tràn sang kênh bên cạnh */
-}
-/* Kênh không chọn: ảnh hơi phóng to; lúc được chọn thì từ từ lùi về 1 (như máy quay lùi ra). */
-.photo {
-  position: absolute;
-  inset: 0;
+  border-radius: 28px;
   background-position: center;
   background-size: cover;
-  transform: scale(1.12);
-  transition: transform calc(var(--slide-ms) + 300ms) var(--slide-ease);
+  opacity: 0.55;
+  transition: opacity var(--zoom-ms) ease;
+  will-change: opacity; /* layer riêng: mờ / rõ không vẽ lại ảnh */
 }
-.slide[data-on="true"] .photo {
-  transform: scale(1);
+.slide[data-on="true"],
+.menu[data-browsing="false"] .slide {
+  opacity: 1;
 }
 
 /* ───────── Lớp TV cũ: tối nhẹ + viền tối + vạch quét + hạt nhiễu nhảy ───────── */
@@ -223,8 +236,9 @@
   .grain {
     animation: none;
   }
+  .zoom,
   .reel,
-  .photo,
+  .slide,
   .item,
   .rulerTrack {
     transition: none;
