@@ -67,16 +67,61 @@
 .chatFrame {
   position: relative; /* neo nút OPEN */
   flex: 1 1 0;
+  align-items: stretch; /* chồng lớp (silk.tsx) phủ kín khung */
   background: var(--chat-bg);
   color: var(--chat-ink);
 }
 
 /* ───────────── Đồng hồ ───────────── */
 
-.clock {
+/* Đóng: giữa khung. OPEN: trượt lên đầu cột hẹp (top + transform đều nội suy được). */
+.clockWrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: min(96%, 84vh);
+  transform: translate(-50%, -50%);
+  transition:
+    top var(--open-ms) var(--open-ease),
+    transform var(--open-ms) var(--open-ease);
+}
+.root[data-open="true"] .clockWrap {
+  top: 20px;
+  transform: translate(-50%, 0);
+}
+
+.clock {
+  display: block;
+  width: 100%;
   aspect-ratio: 1;
   overflow: visible;
+}
+
+/* Các nút mở thông tin: chỉ hiện khi OPEN, dưới đồng hồ; hiện sau khi cột đã co gần xong. */
+.navList {
+  position: absolute;
+  left: 34px;
+  top: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease,
+    visibility 0s 300ms;
+}
+.root[data-open="true"] .navList {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 450ms ease 450ms,
+    transform 450ms ease 450ms,
+    visibility 0s 0s;
 }
 
 .string {
@@ -329,14 +374,26 @@
   .root[data-open="true"] .clockFrame {
     flex-basis: auto;
     aspect-ratio: auto;
-    height: 160px;
+    height: 200px;
+  }
+  .root[data-open="true"] .clockWrap {
+    left: 20px;
+    width: 160px;
+    transform: none;
+  }
+  .navList {
+    left: auto;
+    right: 24px;
+    top: 20px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sec,
   .string,
-  .clockFrame {
+  .clockFrame,
+  .clockWrap,
+  .navList {
     transition: none;
   }
   .shimmer {

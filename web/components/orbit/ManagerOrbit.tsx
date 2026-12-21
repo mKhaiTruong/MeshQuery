@@ -12,6 +12,8 @@ import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";
+import { SilkStack } from "./silk";
+import { NavButton, Panel, PANEL_TITLE, type PanelView } from "./panels";
 import s from "./orbit.module.css";
 
 const INVERT_KEY = "mq.manager.inverted";
@@ -34,26 +36,44 @@ export function ManagerOrbit() {
     waveSwap(() => setInverted(next), reduced);
   };
 
-  // OPEN: chat-div phóng to, clock-div thu lại thành cột hẹp (bên trong có gì thêm: Khuê tính sau).
+  // OPEN: chat-div phóng to, clock-div thu thành cột hẹp: đồng hồ lên đầu cột, dưới là các nút mở thông tin.
+  // Bấm nút → màn lụa lướt từ trên xuống chat-div rồi nội dung hiện dần (silk.tsx, panels.tsx).
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>("chat");
+  const toggleOpen = () => {
+    if (open) setView("chat");
+    setOpen(!open);
+  };
 
   return (
     <main className={s.root} data-inverted={inverted} data-open={open}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
-        <OrbitClock />
+        <div className={s.clockWrap}>
+          <OrbitClock />
+        </div>
+        <nav className={s.navList} aria-label="Xem thông tin" inert={!open}>
+          {VIEWS.map((v) => (
+            <NavButton key={v} active={view === v} onClick={() => setView(v)}>
+              {v === "chat" ? "Chat" : PANEL_TITLE[v]}
+            </NavButton>
+          ))}
+        </nav>
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
           Invert Color
         </button>
       </section>
       <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
-        <button type="button" className={s.open} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className={s.open} aria-expanded={open} onClick={toggleOpen}>
           {open ? "CLOSE" : "OPEN"}
         </button>
-        <Chat />
+        <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
       </section>
     </main>
   );
 }
+
+type View = "chat" | PanelView;
+const VIEWS: View[] = ["chat", "history", "gates", "reports"];
 
 /* ───────────── Đồng hồ quỹ đạo ───────────── */
 
