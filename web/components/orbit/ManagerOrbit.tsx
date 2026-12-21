@@ -52,18 +52,18 @@ export function ManagerOrbit() {
 
   return (
     <main className={s.root} data-inverted={inverted} data-open={open}>
-      <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
+      <section className={`${s.frame} ${s.clockFrame}`} aria-label="Clock">
         <div
           className={s.clockWrap}
           role={open ? "button" : undefined}
           tabIndex={open ? 0 : undefined}
-          aria-label={open ? "Về trang đầu" : undefined}
+          aria-label={open ? "Back to start" : undefined}
           onClick={open ? close : undefined}
           onKeyDown={open ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), close()) : undefined}
         >
           <OrbitClock />
         </div>
-        <nav className={s.navList} aria-label="Xem thông tin" inert={!open}>
+        <nav className={s.navList} aria-label="Sections" inert={!open}>
           {VIEWS.map((v) => (
             <NavButton key={v} active={view === v} onClick={() => setView(v)} label={v === "chat" ? "Chat" : PANEL_TITLE[v]} />
           ))}
@@ -72,12 +72,10 @@ export function ManagerOrbit() {
           Invert Color
         </button>
       </section>
-      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
-        {open ? (
-          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
-        ) : (
-          <MenuDiv onPick={openChannel} reduced={reduced} />
-        )}
+      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Menu">
+        {open && <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />}
+        {/* menu-div luôn nằm trên, OPEN thì mờ đi (click là mở ngay, lớp TV tan trong lúc mở). */}
+        <MenuDiv hidden={open} onPick={openChannel} />
       </section>
     </main>
   );
@@ -109,14 +107,21 @@ const ORBIT = SECONDS.map((i) => {
   return { label, d: `M${f(from.x)} ${f(from.y)} Q${f(cx)} ${f(cy)} ${f(HUB.x)} ${f(HUB.y)}` };
 });
 
-/** Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây, mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại. */
+/** Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây, mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
+ * Hiệu năng (đo bằng trace 2026-12-21): 1 SVG chung → mỗi frame vẽ lại cả 60 dây + 60 số (~45 lần vẽ / giây, nặng ở
+ * màn 2880×1800 @120Hz). Nên tách 3 lớp: TĨNH (dây + số đã xong, mỗi giây vẽ lại 1 lần), ĐỘNG (layer GPU riêng, chỉ
+ * sợi dây + số của giây hiện tại), PHAI (sang phút mới: cả bộ phút cũ mờ đi bằng opacity, compositor làm). */
 function OrbitClock() {
   // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
   const [now, setNow] = useState<Date | null>(null);
+  const [rolled, setRolled] = useState(0); // số lần sang phút mới đã thấy (key cho lớp PHAI)
   useEffect(() => {
     let id = 0;
+    let last = -1;
     const tick = () => {
       const d = new Date();
+      if (last > d.getSeconds()) setRolled((r) => r + 1);
+      last = d.getSeconds();
       setNow(d);
       id = window.setTimeout(tick, 1000 - d.getMilliseconds() + 8); // canh đúng mép giây
     };
@@ -127,24 +132,46 @@ function OrbitClock() {
   const sec = now?.getSeconds() ?? -1;
   const hh = now ? pad(now.getHours()) : "";
   const mm = now ? pad(now.getMinutes()) : "";
+  const VB = "-228 -228 456 456";
+  const done = (all: boolean) =>
+    ORBIT.map(({ d, label }, i) =>
+      all || i < sec ? (
+        <g key={i}>
+          <path className={s.string} d={d} />
+          <text className={s.sec} x={label.x.toFixed(1)} y={label.y.toFixed(1)}>
+            {pad(i)}
+          </text>
+        </g>
+      ) : null,
+    );
   return (
-    <svg className={s.clock} viewBox="-228 -228 456 456" role="img" aria-label={now ? `Bây giờ là ${hh}:${mm}` : "Đồng hồ"}>
-      {ORBIT.map(({ d }, i) => (
-        <path key={i} className={s.string} d={d} pathLength={1} data-on={i <= sec} />
-      ))}
-      {ORBIT.map(({ label }, i) => (
-        <text key={i} className={s.sec} x={label.x.toFixed(1)} y={label.y.toFixed(1)} data-on={i <= sec} data-now={i === sec}>
-          {pad(i)}
-        </text>
-      ))}
-      {now && (
-        <text className={s.time} x="0" y="0">
-          {hh}
-          <tspan className={s.colon} dx="6">:</tspan>
-          <tspan dx="6">{mm}</tspan>
-        </text>
+    <div className={s.clockStack}>
+      <svg className={s.clock} viewBox={VB} role="img" aria-label={now ? `It is ${hh}:${mm}` : "Clock"}>
+        {done(false)}
+        {now && (
+          <text className={s.time} x="0" y="0">
+            {hh}
+            <tspan className={s.colon} dx="6">:</tspan>
+            <tspan dx="6">{mm}</tspan>
+          </text>
+        )}
+      </svg>
+      {sec >= 0 && (
+        <svg className={`${s.clock} ${s.clockLayer}`} viewBox={VB} aria-hidden>
+          <g key={sec}>
+            <path className={s.stringLive} d={ORBIT[sec].d} pathLength={1} />
+            <text className={s.secLive} x={ORBIT[sec].label.x.toFixed(1)} y={ORBIT[sec].label.y.toFixed(1)}>
+              {pad(sec)}
+            </text>
+          </g>
+        </svg>
       )}
-    </svg>
+      {rolled > 0 && sec === 0 && (
+        <svg key={rolled} className={`${s.clock} ${s.clockLayer} ${s.clockFade}`} viewBox={VB} aria-hidden>
+          {done(true)}
+        </svg>
+      )}
+    </div>
   );
 }
 
@@ -191,7 +218,7 @@ function Chat() {
             {create.isPending && !turn.view && !turn.error ? (
               <p className={s.reply}>
                 <Mark />
-                <span className={s.shimmer}>Đang đọc câu hỏi…</span>
+                <span className={s.shimmer}>Reading your question…</span>
               </p>
             ) : (
               <p className={s.reply} data-error={!!turn.error}>
@@ -209,13 +236,13 @@ function Chat() {
           rows={1}
           value={text}
           maxLength={QUESTION_MAX}
-          placeholder="Hỏi về chi phí, doanh thu, ROAS…"
-          aria-label="Câu hỏi"
+          placeholder="Ask about spend, revenue, ROAS…"
+          aria-label="Question"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
           autoFocus
         />
-        <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Gửi">
+        <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Send">
           <ArrowUp size={22} strokeWidth={2.4} />
         </button>
       </form>
@@ -237,17 +264,17 @@ function replyText(view?: TicketView) {
   if (!view) return "";
   switch (view.ticket.status) {
     case "needs_clarification":
-      return view.error?.message ?? "Mình cần thêm thông tin cho câu này.";
+      return view.error?.message ?? "I need a bit more detail for this question.";
     case "unsupported":
-      return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
+      return view.error?.message ?? "This is outside the data we have.";
     case "failed":
-      return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
+      return view.error?.message ?? "Could not fetch the data. Try again later.";
     default:
-      return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
+      return "Got it. An analyst will check it and send you a report.";
   }
 }
 
 function errorText(err: unknown) {
   if (err instanceof ApiRequestError) return err.message;
-  return "Không gửi được câu hỏi. Thử lại.";
+  return "Could not send your question. Try again.";
 }

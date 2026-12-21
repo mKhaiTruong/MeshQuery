@@ -13,13 +13,13 @@ export type PanelView = "history" | "gates" | "reports";
 export const PANEL_TITLE: Record<PanelView, string> = { history: "History", gates: "Gates", reports: "Reports" };
 
 const STATUS_TEXT: Record<TicketStatus, string> = {
-  needs_clarification: "Chờ bạn trả lời",
-  unsupported: "Ngoài phạm vi",
-  awaiting_plan_approval: "Gate 1 · Analyst duyệt kế hoạch",
-  awaiting_report_review: "Gate 2 · Analyst duyệt báo cáo",
-  published: "Đã có báo cáo",
-  rejected: "Bị trả về",
-  failed: "Lỗi nguồn dữ liệu",
+  needs_clarification: "Waiting for your answer",
+  unsupported: "Out of scope",
+  awaiting_plan_approval: "Gate 1 · Analyst reviews the plan",
+  awaiting_report_review: "Gate 2 · Analyst reviews the report",
+  published: "Report ready",
+  rejected: "Sent back",
+  failed: "Data source error",
 };
 
 export function Panel({ view }: { view: PanelView }) {
@@ -55,9 +55,9 @@ export function Panel({ view }: { view: PanelView }) {
 }
 
 const EMPTY: Record<PanelView, string> = {
-  history: "Chưa có câu hỏi nào.",
-  gates: "Chưa có câu nào tới tay Analyst.",
-  reports: "Chưa có báo cáo nào.",
+  history: "No questions yet.",
+  gates: "Nothing has reached an analyst yet.",
+  reports: "No reports yet.",
 };
 
 const rise = (i: number) => ({ "--i": Math.min(i, 12) }) as CSSProperties; // tối đa 12 nhịp, danh sách dài không phải chờ lâu
@@ -67,7 +67,7 @@ function When({ iso }: { iso: string }) {
   const p = (n: number) => String(n).padStart(2, "0");
   return (
     <time className={s.when} dateTime={iso}>
-      {p(d.getHours())}:{p(d.getMinutes())} · {p(d.getDate())}/{p(d.getMonth() + 1)}
+      {p(d.getHours())}:{p(d.getMinutes())} · {p(d.getMonth() + 1)}/{p(d.getDate())}
     </time>
   );
 }
@@ -91,7 +91,7 @@ const GATE_STEP: Partial<Record<TicketStatus, number>> = {
   published: 3,
   rejected: -1,
 };
-const STEPS = ["Đã gửi", "Gate 1 · kế hoạch", "Gate 2 · báo cáo", "Báo cáo"];
+const STEPS = ["Sent", "Gate 1 · plan", "Gate 2 · report", "Report"];
 
 function GateRow({ v }: { v: TicketView }) {
   const step = GATE_STEP[v.ticket.status] ?? 0;
@@ -101,10 +101,10 @@ function GateRow({ v }: { v: TicketView }) {
       {step < 0 ? (
         <p className={s.meta}>
           <When iso={v.ticket.updated_at} />
-          <span data-status="rejected">Bị trả về{v.ticket.feedback ? `: ${v.ticket.feedback}` : ""}</span>
+          <span data-status="rejected">Sent back{v.ticket.feedback ? `: ${v.ticket.feedback}` : ""}</span>
         </p>
       ) : (
-        <ol className={s.track} aria-label={`Đang ở: ${STEPS[step]}`}>
+        <ol className={s.track} aria-label={`Now at: ${STEPS[step]}`}>
           {STEPS.map((label, i) => (
             <li key={label} data-step={i < step || step === 3 ? "done" : i === step ? "now" : "todo"}>
               {label}
@@ -124,7 +124,7 @@ function ReportRow({ v }: { v: TicketView }) {
       {r?.summary_text && <p className={s.summary}>{r.summary_text}</p>}
       <p className={s.meta}>
         <When iso={r?.published_at ?? v.ticket.updated_at} />
-        {r?.approved_by && <span>Duyệt bởi {r.approved_by}</span>}
+        {r?.approved_by && <span>Approved by {r.approved_by}</span>}
       </p>
     </>
   );

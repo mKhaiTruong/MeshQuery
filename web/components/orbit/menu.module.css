@@ -1,130 +1,121 @@
-/* menu-div: kênh TV cũ. Màu lấy từ biến của orbit.module.css (.root) → Invert Color vẫn chạy. */
+/* menu-div: kênh TV cũ phủ lên khung phải. Chữ trắng trên ảnh tối (như ảnh ref), không đổi theo Invert Color. */
 
 .menu {
-  position: relative;
-  width: 100%;
-  min-height: inherit;
+  --menu-ink: #f4efe9;
+  --slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --slide-ms: 1100ms;
+  --wheel-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --wheel-ms: 600ms;
+
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   overflow: hidden;
   border: 0;
   padding: 0;
-  background: var(--chat-bg);
-  color: var(--chat-ink);
+  background: #111;
+  color: var(--menu-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    opacity 500ms ease,
+    visibility 0s 0s;
 }
 .menu[aria-disabled="true"] {
   cursor: default;
 }
 .menu:focus-visible {
-  outline: 1.5px solid var(--chat-ink);
+  outline: 1.5px solid var(--menu-ink);
   outline-offset: -14px;
   border-radius: var(--radius);
 }
 
-/* ───────── Màn hình: ảnh tĩnh từng kênh ───────── */
-
-.screen {
-  position: absolute;
-  inset: 0;
-  filter: blur(0.7px) saturate(0.7);
-}
-.channel {
-  position: absolute;
-  inset: 0;
-  display: block;
+/* Đã OPEN: lớp TV tan trước (nhanh), rồi cả menu mờ đi để lộ chat bên dưới. */
+.menu[data-hidden="true"] {
   opacity: 0;
-  transition: opacity 300ms ease;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 500ms ease 150ms,
+    visibility 0s 650ms;
 }
-.channel[data-on="true"] {
-  opacity: 0.42;
+.menu[data-hidden="true"] .tv,
+.menu[data-hidden="true"] .wheel,
+.menu[data-hidden="true"] .no,
+.menu[data-hidden="true"] .tag {
+  opacity: 0;
+}
+.menu[data-hidden="true"] .grain {
+  animation-play-state: paused;
 }
 
-.chatStill {
+/* ───────── Dải ảnh: các kênh xếp dọc, trượt chậm ───────── */
+
+.reel {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 40px;
-  padding: 6% 8% 5%;
+  transform: translateY(calc(var(--sel) * -100%));
+  transition: transform var(--slide-ms) var(--slide-ease);
+  will-change: transform;
 }
-.bubble {
-  align-self: flex-start;
-  max-width: 70%;
-  font-size: 1.375rem;
-  line-height: 1.6;
+.slide {
+  position: relative;
+  flex: 0 0 100%;
+  overflow: hidden; /* ảnh phóng to không tràn sang kênh bên cạnh */
 }
-.mine {
-  align-self: flex-end;
-  padding: 24px 36px;
-  border-radius: 36px;
-  background: var(--chat-bubble);
-}
-.askBar {
-  display: block;
-  height: 68px;
-  border-radius: 32px;
-  background: var(--chat-bubble);
-}
-
-.resultStill {
+/* Kênh không chọn: ảnh hơi phóng to; lúc được chọn thì từ từ lùi về 1 (như máy quay lùi ra). */
+.photo {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.12);
+  transition: transform calc(var(--slide-ms) + 300ms) var(--slide-ease);
 }
-.grid {
-  stroke: var(--chat-ink);
-  stroke-opacity: 0.15;
-  stroke-width: 1;
-}
-.bar {
-  fill: var(--chat-ink);
-  fill-opacity: 0.18;
-}
-.line {
-  fill: none;
-  stroke: var(--chat-ink);
-  stroke-width: 3;
-  stroke-linejoin: round;
+.slide[data-on="true"] .photo {
+  transform: scale(1);
 }
 
-/* ───────── Lớp TV cũ: hạt nhiễu nhảy + vạch quét + viền tối ───────── */
+/* ───────── Lớp TV cũ: tối nhẹ + viền tối + vạch quét + hạt nhiễu nhảy ───────── */
 
 .tv {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.22) 100%),
-    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px);
+    radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.45) 100%),
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px),
+    rgb(0 0 0 / 0.28);
+  transition: opacity 250ms ease;
 }
+/* Hạt nhiễu: ô PNG vẽ 1 lần (menu.tsx), chỉ dịch layer theo từng nấc → compositor làm, không vẽ lại. */
 .grain {
   position: absolute;
-  inset: -50%;
-  opacity: 0.16;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain 0.5s steps(5) infinite;
+  inset: -80px;
+  background-image: var(--grain);
+  opacity: 0.1;
+  will-change: transform;
+  animation: grain 0.5s steps(1) infinite;
 }
 @keyframes grain {
   0% {
     transform: translate(0, 0);
   }
   20% {
-    transform: translate(-7%, 4%);
+    transform: translate(-53px, 31px);
   }
   40% {
-    transform: translate(5%, -6%);
+    transform: translate(37px, -61px);
   }
   60% {
-    transform: translate(-3%, -9%);
+    transform: translate(-19px, -43px);
   }
   80% {
-    transform: translate(8%, 6%);
-  }
-  100% {
-    transform: translate(0, 0);
+    transform: translate(67px, 47px);
   }
 }
 
@@ -135,10 +126,11 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.85rem;
   letter-spacing: 0.08em;
-  opacity: 0.7;
+  opacity: 0.8;
+  transition: opacity 250ms ease;
 }
 .no {
   left: 40px;
@@ -154,6 +146,8 @@
   grid-template-columns: 1fr 64px 1fr;
   align-items: center;
   column-gap: 24px;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+  transition: opacity 250ms ease;
 }
 .col {
   position: relative;
@@ -167,11 +161,11 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transform: translateY(calc(-50% + var(--off) * 60px)) scale(0.62);
-  opacity: 0.5;
+  transform: translateY(calc(-50% + var(--off) * var(--item-step))) scale(0.62);
+  opacity: 0.55;
   transition:
-    transform 450ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 450ms ease;
+    transform var(--wheel-ms) var(--wheel-ease),
+    opacity var(--wheel-ms) ease;
 }
 .item[data-on="true"] {
   transform: translateY(-50%) scale(1);
@@ -186,101 +180,53 @@
   transform-origin: 0 50%;
 }
 
+/* Thước: dải vạch dài trượt cùng nhịp wheel (mỗi kênh = --item-step px), kim dài đứng yên ở giữa. */
 .ruler {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
+  position: relative;
+  height: calc(var(--item-step) * 1.5);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+.rulerTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 20 * var(--tick-gap)); /* vạch thứ 21 (giữa dải) nằm đúng đường giữa khi --sel = 0 */
+  transform: translateY(calc(var(--sel) * -1 * var(--item-step)));
+  transition: transform var(--wheel-ms) var(--wheel-ease);
 }
 .tick {
+  position: relative;
   display: block;
+  height: var(--tick-gap);
+}
+.tick::before {
+  content: "";
+  position: absolute;
+  top: -0.75px;
+  left: 50%;
   width: 26px;
   height: 1.5px;
   background: currentColor;
-  opacity: 0.45;
+  opacity: 0.55;
+  transform: translateX(-50%);
 }
-.tick[data-mid="true"] {
-  width: 64px;
-  opacity: 1;
-}
-
-/* ───────── Animation ───────── */
-
-/* Đổi kênh: hình mới giật ngang 1 nhịp (dựng lại theo key) + 1 lớp nhiễu dày nháy lên rồi tắt. */
-.channel[data-on="true"] {
-  animation: tune 260ms steps(4) both;
-}
-@keyframes tune {
-  0% {
-    transform: translate(-3%, 1%) skewX(-4deg);
-    filter: contrast(1.8) brightness(1.4);
-  }
-  50% {
-    transform: translate(2%, -1%) skewX(3deg);
-  }
-  100% {
-    transform: none;
-    filter: none;
-  }
-}
-.flash {
+.needle {
   position: absolute;
-  inset: -50%;
-  pointer-events: none;
-  opacity: 0;
-  animation:
-    static 300ms ease-out,
-    grain 0.15s steps(3) 2;
-}
-.flash::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-@keyframes static {
-  0% {
-    opacity: 0.75;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* Bấm chọn: lớp TV tan, hình nét + rõ lên, chữ wheel lùi đi → rồi mới OPEN (CLEAR_MS trong menu.tsx). */
-.tv,
-.screen,
-.wheel,
-.no,
-.tag {
-  transition:
-    opacity 400ms ease,
-    filter 400ms ease;
-}
-.menu[data-clearing="true"] .tv,
-.menu[data-clearing="true"] .wheel,
-.menu[data-clearing="true"] .no,
-.menu[data-clearing="true"] .tag {
-  opacity: 0;
-}
-.menu[data-clearing="true"] .screen {
-  filter: none;
-}
-.menu[data-clearing="true"] .channel[data-on="true"] {
-  opacity: 1;
+  top: calc(50% - 0.75px);
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: currentColor;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .grain,
-  .channel[data-on="true"],
-  .flash {
+  .grain {
     animation: none;
   }
-  .flash {
-    display: none;
-  }
-  .channel,
-  .item {
+  .reel,
+  .photo,
+  .item,
+  .rulerTrack {
     transition: none;
   }
 }

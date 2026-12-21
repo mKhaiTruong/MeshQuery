@@ -124,33 +124,62 @@
     visibility 0s 0s;
 }
 
-.string {
+/* 3 lớp chồng khít (xem OrbitClock): tĩnh / động / phai. */
+.clockStack {
+  position: relative;
+}
+.clockLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform; /* layer riêng: vẽ lại lớp động không đụng lớp tĩnh */
+}
+.clockFade {
+  animation: fadeOut 0.6s ease-out forwards;
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+.string,
+.stringLive {
   fill: none;
   stroke: var(--clock-ink);
   stroke-opacity: 0.28;
   stroke-width: 0.6;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1; /* chưa tới giây → dây chưa kéo */
-  transition: stroke-dashoffset 0.7s ease-out;
 }
-.string[data-on="true"] {
-  stroke-dashoffset: 0;
+/* Giây hiện tại: dây kéo từ số về tâm (0.7s), số hiện dần (0.4s), màu nhấn. */
+.stringLive {
+  stroke-dasharray: 1;
+  animation: draw 0.7s ease-out both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-.sec {
+.sec,
+.secLive {
   fill: var(--sec-ink);
   font-family: var(--font-mono);
   font-size: 13px;
   text-anchor: middle;
   dominant-baseline: central;
-  opacity: 0;
-  transition: opacity 0.4s ease;
 }
-.sec[data-on="true"] {
-  opacity: 1;
-}
-.sec[data-now="true"] {
+.secLive {
   fill: var(--sec-accent);
+  animation: fadeIn 0.4s ease both;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
 }
 
 .time {
@@ -369,8 +398,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sec,
-  .string,
+  .stringLive,
+  .secLive,
+  .clockFade {
+    animation: none;
+  }
   .clockFrame,
   .clockWrap,
   .navList {

@@ -1,9 +1,12 @@
 "use client";
 /**
- * menu-div (thay chat-div khi chưa OPEN): mỗi mục là 1 "kênh TV". Nội dung kênh chỉ là ảnh tĩnh, KHÔNG bấm vào trong được.
- * Cuộn (hoặc ↑ ↓) để đổi kênh qua wheel picker ở giữa; bấm vào menu-div = chọn kênh đang hiện.
- * Chat → OPEN (chat-div thật). Result → chưa làm gì (để sau).
- * Ảnh tham khảo: design/refs/ (ảnh chụp 2026-12-21 20:21): ảnh nền + lớp hạt nhiễu kiểu đài TV cũ, wheel 3 cột.
+ * menu-div (khung phải khi chưa OPEN): mỗi mục là 1 "kênh TV" có ảnh banner tạm (public/manager/, xem CREDITS.md).
+ * Nội dung kênh chỉ là ảnh, KHÔNG bấm vào trong được. Cuộn (hoặc ↑ ↓) để đổi kênh: ảnh trượt dọc chậm, wheel chữ
+ * + thước vạch trượt cùng nhịp. Bấm vào menu-div = chọn kênh đang hiện: Chat → OPEN ngay (lớp TV tan trong lúc mở),
+ * Result → chưa làm gì (để sau).
+ * Lớp TV cũ (hạt nhiễu + vạch quét + viền tối) chỉ có ở đây. Hạt nhiễu = 1 ô PNG vẽ 1 lần bằng canvas, chỉ dịch layer
+ * (composited, không vẽ lại), nên gần như không tốn.
+ * Ảnh tham khảo: design/refs/ (ảnh chụp 2026-12-21 20:21).
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type WheelEvent } from "react";
 import s from "./menu.module.css";
@@ -11,29 +14,24 @@ import s from "./menu.module.css";
 export type Channel = "chat" | "result";
 
 const CHANNELS = [
-  { id: "chat", no: "01", kicker: "Hỏi dữ liệu", name: "Chat", tag: "LIVE" },
-  { id: "result", no: "02", kicker: "Biểu đồ", name: "Result", tag: "SOON" },
-] as const satisfies readonly { id: Channel; no: string; kicker: string; name: string; tag: string }[];
+  { id: "chat", no: "01", kicker: "Ask your data", name: "Chat", tag: "LIVE", image: "/manager/channel-chat.jpg" },
+  { id: "result", no: "02", kicker: "Diagrams", name: "Result", tag: "SOON", image: "/manager/channel-result.jpg" },
+] as const satisfies readonly { id: Channel; no: string; kicker: string; name: string; tag: string; image: string }[];
 
-const TICKS = 9; // thước vạch giữa 2 cột; vạch giữa dài = mục đang chọn
+const ITEM_STEP = 60; // px giữa 2 mục trên wheel; thước vạch trượt đúng bằng chừng này mỗi lần đổi
+const TICK_GAP = 10; // px giữa 2 vạch → mỗi mục cách nhau ITEM_STEP / TICK_GAP = 6 vạch
+const TICKS = 41; // đủ dài để trượt qua mọi kênh mà 2 đầu thước không lộ
 const WHEEL_STEP = 40; // cộng dồn deltaY tới ngưỡng này mới đổi 1 kênh (trackpad bắn rất nhiều sự kiện nhỏ)
-const WHEEL_LOCK_MS = 450; // nghỉ sau mỗi lần đổi, khỏi trượt qua nhiều kênh 1 lúc
-const CLEAR_MS = 420; // bấm chọn: lớp TV tan + hình nét lại, xong mới OPEN (khớp .menu[data-clearing] trong CSS)
+const WHEEL_LOCK_MS = 700; // nghỉ sau mỗi lần đổi, khỏi trượt qua nhiều kênh 1 lúc
 
-export function MenuDiv({ onPick, reduced }: { onPick: (c: Channel) => void; reduced: boolean }) {
+export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Channel) => void }) {
   const [sel, setSel] = useState(0);
-  const [clearing, setClearing] = useState(false);
-  const [flips, setFlips] = useState(0); // số lần đổi kênh: key cho nhịp nhiễu, chạy lại mỗi lần đổi
   const acc = useRef(0);
   const lockUntil = useRef(0);
+  const grain = useGrainTile();
   const ch = CHANNELS[sel];
 
-  const step = (d: number) => {
-    const next = Math.min(CHANNELS.length - 1, Math.max(0, sel + d));
-    if (next === sel || clearing) return;
-    setSel(next);
-    setFlips((f) => f + 1);
-  };
+  const step = (d: number) => setSel((i) => Math.min(CHANNELS.length - 1, Math.max(0, i + d)));
   const onWheel = (e: WheelEvent) => {
     const now = performance.now();
     if (now < lockUntil.current) return;
@@ -50,15 +48,8 @@ export function MenuDiv({ onPick, reduced }: { onPick: (c: Channel) => void; red
     }
   };
   const pick = () => {
-    if (ch.id !== "chat" || clearing) return; // Result: để sau
-    if (reduced) onPick("chat");
-    else setClearing(true);
+    if (ch.id === "chat") onPick("chat"); // Result: để sau
   };
-  useEffect(() => {
-    if (!clearing) return;
-    const id = window.setTimeout(() => onPick("chat"), CLEAR_MS);
-    return () => window.clearTimeout(id);
-  }, [clearing, onPick]);
 
   const items = (field: "kicker" | "name") =>
     CHANNELS.map((c, i) => (
@@ -71,26 +62,27 @@ export function MenuDiv({ onPick, reduced }: { onPick: (c: Channel) => void; red
     <button
       type="button"
       className={s.menu}
-      data-channel={ch.id}
-      data-clearing={clearing}
+      data-hidden={hidden}
+      tabIndex={hidden ? -1 : undefined}
+      aria-hidden={hidden}
       onClick={pick}
       onWheel={onWheel}
       onKeyDown={onKey}
-      aria-label={`${ch.name}, ${ch.kicker}${ch.id === "chat" ? "" : " (sắp có)"}. Cuộn hoặc dùng phím mũi tên để đổi mục.`}
+      aria-label={`${ch.name}, ${ch.kicker}${ch.id === "chat" ? "" : " (coming soon)"}. Scroll or use the arrow keys to switch.`}
       aria-disabled={ch.id !== "chat"}
+      style={{ "--sel": sel, "--item-step": `${ITEM_STEP}px`, "--tick-gap": `${TICK_GAP}px`, "--grain": grain } as CSSProperties}
     >
-      <span className={s.screen} aria-hidden>
+      {/* Ảnh các kênh xếp dọc thành 1 dải; đổi kênh = cả dải trượt lên / xuống. */}
+      <span className={s.reel} aria-hidden>
         {CHANNELS.map((c, i) => (
-          <span key={i === sel ? `${c.id}:${flips}` : c.id} className={s.channel} data-on={i === sel}>
-            {c.id === "chat" ? <ChatStill /> : <ResultStill />}
+          <span key={c.id} className={s.slide} data-on={i === sel}>
+            <span className={s.photo} style={{ backgroundImage: `url(${c.image})` }} />
           </span>
         ))}
       </span>
       <span className={s.tv} aria-hidden>
         <span className={s.grain} />
       </span>
-      {/* Đổi kênh: key mới → dựng lại → chạy lại 1 nhịp nhiễu (lần đầu vào trang không nháy). */}
-      {flips > 0 && <span key={flips} className={s.flash} aria-hidden />}
 
       <span className={s.no} aria-hidden>
         {ch.no}
@@ -101,9 +93,12 @@ export function MenuDiv({ onPick, reduced }: { onPick: (c: Channel) => void; red
       <span className={s.wheel} aria-hidden>
         <span className={`${s.col} ${s.left}`}>{items("kicker")}</span>
         <span className={s.ruler}>
-          {Array.from({ length: TICKS }, (_, i) => (
-            <span key={i} className={s.tick} data-mid={i === (TICKS - 1) / 2} />
-          ))}
+          <span className={s.rulerTrack}>
+            {Array.from({ length: TICKS }, (_, i) => (
+              <span key={i} className={s.tick} />
+            ))}
+          </span>
+          <span className={s.needle} />
         </span>
         <span className={`${s.col} ${s.right}`}>{items("name")}</span>
       </span>
@@ -111,30 +106,23 @@ export function MenuDiv({ onPick, reduced }: { onPick: (c: Channel) => void; red
   );
 }
 
-/** Ảnh tĩnh kênh Chat: 1 lượt hỏi đáp mẫu + ô hỏi (trang trí, không tương tác). */
-function ChatStill() {
-  return (
-    <span className={s.chatStill}>
-      <span className={`${s.bubble} ${s.mine}`}>Chi phí quảng cáo Facebook tháng 11 là bao nhiêu?</span>
-      <span className={s.bubble}>Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.</span>
-      <span className={s.askBar} />
-    </span>
-  );
-}
-
-/** Ảnh tĩnh kênh Result: biểu đồ cột + đường (trang trí). */
-function ResultStill() {
-  const bars = [38, 62, 47, 80, 66, 92, 74, 58];
-  const line = bars.map((v, i) => `${i ? "L" : "M"}${60 + i * 70} ${300 - v * 2.4 - 20}`).join(" ");
-  return (
-    <svg className={s.resultStill} viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
-      {[80, 140, 200, 260].map((y) => (
-        <line key={y} x1="30" x2="610" y1={y} y2={y} className={s.grid} />
-      ))}
-      {bars.map((v, i) => (
-        <rect key={i} x={40 + i * 70} y={300 - v * 2.4} width="40" height={v * 2.4} rx="6" className={s.bar} />
-      ))}
-      <path d={line} className={s.line} />
-    </svg>
-  );
+/** Ô nhiễu 160×160 vẽ 1 lần (xám ngẫu nhiên) → data URL cho CSS. */
+function useGrainTile() {
+  const [url, setUrl] = useState("none");
+  useEffect(() => {
+    const n = 160;
+    const c = document.createElement("canvas");
+    c.width = c.height = n;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const img = ctx.createImageData(n, n);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() * 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    setUrl(`url(${c.toDataURL("image/png")})`);
+  }, []);
+  return url;
 }
