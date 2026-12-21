@@ -1,0 +1,337 @@
+# Bộ câu "thang người thật" v1 (2026-12-21). Đọc README.md cùng thư mục.
+# Mỗi ý hỏi (intent) có 4 bậc theo cách Khuê tự quan sát mình gõ:
+#   lich_su  = đầy đủ, lịch sự
+#   gon      = bỏ chữ thừa, chen tiếng Anh
+#   tat      = siêu tắt
+#   voi      = gõ vội: sai chính tả, lỗi Unikey (telex / VNI lọt chữ), format lạ
+# source: khue = Khuê viết tay · claude_mimic = Claude bắt chước theo mẫu của Khuê.
+# Nhãn kỳ vọng (kind / SQL chuẩn / kết quả chuẩn) chưa gắn: bước sau, Khuê duyệt.
+version: 1
+coverage: 2026-08..2026-11
+levels: [lich_su, gon, tat, voi]
+intents:
+  # ---------------- Marketing ----------------
+  - id: Q01
+    group: marketing
+    intent: Tổng chi quảng cáo theo từng kênh trong tháng 10/2026.
+    questions:
+      - {level: lich_su, source: khue, text: "Cho tôi biết tổng chi phí quảng cáo theo từng kênh (media) trong tháng 10 năm 2026"}
+      - {level: gon, source: khue, text: "Cần know tổng chi qcao theo từng kênh trong tháng 10/2026"}
+      - {level: tat, source: khue, text: "need sum chi qcao theo từng kênh t10.2026"}
+      - {level: voi, source: khue, text: "gimme sum chi qcao thro từng keng6 10/2026"}
+  - id: Q02
+    group: marketing
+    intent: ROAS của từng chiến dịch tháng 11/2026, xếp từ cao xuống thấp.
+    questions:
+      - {level: lich_su, source: khue, text: "Tôi cần biết ROAS của từng chiến dịch vào tháng 11 năm 2026"}
+      - {level: gon, source: khue, text: "Needtoknow roas của từng campagain vào 11/2026"}
+      - {level: tat, source: khue, text: "roas each camp 11/2026"}
+      - {level: voi, source: claude_mimic, text: "roas tuwngf camp t11 xeeps cao xuong thap"}
+  - id: Q03
+    group: marketing
+    intent: Chiến dịch nào chi nhiều nhất trong quý 3/2026?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi hỏi trong quý 3 năm 2026, chiến dịch nào tiêu nhiều tiền quảng cáo nhất?"}
+      - {level: gon, source: claude_mimic, text: "Q3/2026 camp nào chi qcao nhiều nhất"}
+      - {level: tat, source: claude_mimic, text: "camp chi max Q3 2026"}
+      - {level: voi, source: claude_mimic, text: "camp nào chi nhieeuf nhaats q3.2026"}
+  - id: Q04
+    group: marketing
+    intent: Top 2 chiến dịch có doanh thu ghi công cao nhất tháng 9/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi biết 2 chiến dịch có doanh thu được ghi nhận cao nhất trong tháng 9 năm 2026"}
+      - {level: gon, source: claude_mimic, text: "top 2 chiến dịch doanh thu ghi nhận cao nhất t9/2026"}
+      - {level: tat, source: claude_mimic, text: "top2 camp revenue t9"}
+      - {level: voi, source: claude_mimic, text: "top 2 camp doanh thuy cao nhat thangs 9"}
+  - id: Q05
+    group: marketing
+    intent: Ngày nào trong tháng 10/2026 chi quảng cáo cao nhất, chi bao nhiêu?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Trong tháng 10 năm 2026, ngày nào chi quảng cáo nhiều nhất và chi bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "ngày chi qcao cao nhất t10/2026 là ngày nào, bn tiền"}
+      - {level: tat, source: claude_mimic, text: "peak spend day t10"}
+      - {level: voi, source: claude_mimic, text: "ngay2 nào chi qc nhiu nhất t10 v"}
+  - id: Q06
+    group: marketing
+    intent: Chi tiêu facebook tháng 11/2026 tăng hay giảm bao nhiêu % so với tháng 10/2026?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Chi phí quảng cáo Facebook tháng 11/2026 tăng hay giảm bao nhiêu phần trăm so với tháng 10/2026?"}
+      - {level: gon, source: claude_mimic, text: "chi fb t11 so với t10 tăng hay giảm bn %"}
+      - {level: tat, source: claude_mimic, text: "fb spend t11 vs t10 %"}
+      - {level: voi, source: claude_mimic, text: "fb t11 so t10 tăng giamr bao nhieu %"}
+  - id: Q07
+    group: marketing
+    intent: Tỉ trọng chi tiêu của từng kênh trên tổng chi tháng 9/2026 (%).
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi xem tỉ trọng chi phí quảng cáo của từng kênh trên tổng chi trong tháng 9 năm 2026 (tính theo %)"}
+      - {level: gon, source: claude_mimic, text: "tỉ trọng chi qcao từng kênh t9/2026 theo %"}
+      - {level: tat, source: claude_mimic, text: "% spend by channel t9"}
+      - {level: voi, source: claude_mimic, text: "mỗi kênh chiếm bn % chi qcao thang9"}
+  - id: Q08
+    group: marketing
+    intent: Chi trung bình mỗi ngày của TikTok Awareness trong tháng 8/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Chiến dịch TikTok Awareness trong tháng 8 năm 2026 chi trung bình mỗi ngày bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "TikTok Awareness t8/2026 chi tb mỗi ngày bn"}
+      - {level: tat, source: claude_mimic, text: "avg daily spend tiktok awareness t8"}
+      - {level: voi, source: claude_mimic, text: "tiktok awarenes chi tb 1 ngayf t8 bn"}
+  - id: Q09
+    group: marketing
+    intent: Những ngày ROAS của Google Search Brand dưới 1 trong tháng 11/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Trong tháng 11 năm 2026, những ngày nào ROAS của chiến dịch Google Search Brand thấp hơn 1?"}
+      - {level: gon, source: claude_mimic, text: "ngày nào roas Google Search Brand dưới 1 trong t11/2026"}
+      - {level: tat, source: claude_mimic, text: "gg brand roas <1 t11 ngày nào"}
+      - {level: voi, source: claude_mimic, text: "nhuwngx ngay roas gg brand duoi 1 t11"}
+  - id: Q10
+    group: marketing
+    intent: Chi tiêu theo tuần của kênh google từ tháng 8 đến tháng 11/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi xem chi phí quảng cáo kênh Google theo từng tuần, từ tháng 8 đến tháng 11 năm 2026"}
+      - {level: gon, source: claude_mimic, text: "chi qcao google theo tuần từ t8 tới t11/2026"}
+      - {level: tat, source: claude_mimic, text: "gg spend weekly t8-t11"}
+      - {level: voi, source: claude_mimic, text: "chi google theo tuaanf t8 den t11"}
+  - id: Q11
+    group: marketing
+    intent: Kênh nào có ROAS thấp nhất, tính gộp tháng 8 đến tháng 11/2026?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tính chung cả 4 tháng từ tháng 8 đến tháng 11 năm 2026, kênh nào có ROAS thấp nhất?"}
+      - {level: gon, source: claude_mimic, text: "gộp t8–t11/2026 kênh nào roas thấp nhất"}
+      - {level: tat, source: claude_mimic, text: "kênh roas min t8-11"}
+      - {level: voi, source: claude_mimic, text: "keenh nao roas tệ nhat 4 thang qua"}
+  - id: Q12
+    group: marketing
+    intent: So sánh chi tiêu cuối tuần với ngày thường, theo kênh, tháng 10/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Trong tháng 10 năm 2026, chi phí quảng cáo cuối tuần so với ngày thường khác nhau thế nào, tách theo từng kênh?"}
+      - {level: gon, source: claude_mimic, text: "so chi qcao cuối tuần vs ngày thường theo kênh t10/2026"}
+      - {level: tat, source: claude_mimic, text: "spend weekend vs weekday by channel t10"}
+      - {level: voi, source: claude_mimic, text: "cuoi tuan vs ngay thuong chi qc theo keng t10"}
+  # ---------------- Sales ----------------
+  - id: Q13
+    group: sales
+    intent: Doanh thu thuần tháng 10/2026 (gốc trừ giảm giá trừ hoàn tiền).
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi biết doanh thu thuần tháng 10 năm 2026 (doanh thu gốc trừ giảm giá và hoàn tiền)"}
+      - {level: gon, source: claude_mimic, text: "doanh thu thuần t10/2026 bn"}
+      - {level: tat, source: claude_mimic, text: "net sales t10.2026"}
+      - {level: voi, source: claude_mimic, text: "dthu thuaanf t10 bao nhieu"}
+  - id: Q14
+    group: sales
+    intent: Tỉ lệ đơn bị huỷ theo từng tháng (8–11/2026).
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tỉ lệ đơn hàng bị huỷ của từng tháng từ tháng 8 đến tháng 11 năm 2026 là bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "tỉ lệ huỷ đơn theo tháng t8–t11"}
+      - {level: tat, source: claude_mimic, text: "cancel rate by month"}
+      - {level: voi, source: claude_mimic, text: "tỉ lệ đơn huyr từng thang"}
+  - id: Q15
+    group: sales
+    intent: Tổng tiền hoàn trong tháng 11/2026, và bao nhiêu đơn bị hoàn.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Trong tháng 11 năm 2026, tổng số tiền hoàn trả là bao nhiêu và có bao nhiêu đơn bị hoàn?"}
+      - {level: gon, source: claude_mimic, text: "t11/2026 hoàn tiền tổng bn, bao nhiêu đơn"}
+      - {level: tat, source: claude_mimic, text: "refund t11 sum + số đơn"}
+      - {level: voi, source: claude_mimic, text: "hoàn tienf t11 bn đơn bn tiền"}
+  - id: Q16
+    group: sales
+    intent: Giá trị đơn trung bình (AOV) của đơn hoàn tất tháng 9/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Giá trị trung bình mỗi đơn hàng hoàn tất trong tháng 9 năm 2026 là bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "AOV đơn completed t9/2026"}
+      - {level: tat, source: claude_mimic, text: "aov t9"}
+      - {level: voi, source: claude_mimic, text: "gia tri tb moi don t9 bn z"}
+  - id: Q17
+    group: sales
+    intent: Ngày trong tuần (thứ mấy) có nhiều đơn nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Ngày nào trong tuần (thứ mấy) có nhiều đơn hàng nhất?"}
+      - {level: gon, source: claude_mimic, text: "thứ mấy trong tuần nhiều đơn nhất"}
+      - {level: tat, source: claude_mimic, text: "đơn theo thứ, thứ nào max"}
+      - {level: voi, source: claude_mimic, text: "thu may nhieu don nhaats"}
+  - id: Q18
+    group: sales
+    intent: Mức giảm giá trung bình (%) trên đơn hoàn tất theo tháng.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Mức giảm giá trung bình (tính theo %) trên các đơn hoàn tất của từng tháng là bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "% giảm giá tb trên đơn completed theo tháng"}
+      - {level: tat, source: claude_mimic, text: "avg discount % by month"}
+      - {level: voi, source: claude_mimic, text: "giam gia tb bn % moi thang"}
+  - id: Q19
+    group: sales
+    intent: Bao nhiêu đơn được hoàn tiền sau hơn 7 ngày kể từ ngày đặt?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Có bao nhiêu đơn được hoàn tiền sau hơn 7 ngày kể từ ngày đặt hàng?"}
+      - {level: gon, source: claude_mimic, text: "bn đơn hoàn sau 7 ngày kể từ lúc đặt"}
+      - {level: tat, source: claude_mimic, text: "refund >7d after order count"}
+      - {level: voi, source: claude_mimic, text: "bao nhieu don hoan tre hon 7 ngafy"}
+  - id: Q20
+    group: sales
+    intent: Doanh thu theo ngày của tháng 11/2026, kèm trung bình trượt 7 ngày.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi xem doanh thu theo từng ngày của tháng 11 năm 2026, kèm đường trung bình trượt 7 ngày"}
+      - {level: gon, source: claude_mimic, text: "doanh thu theo ngày t11/2026 + trung bình trượt 7 ngày"}
+      - {level: tat, source: claude_mimic, text: "daily rev t11 + ma7"}
+      - {level: voi, source: claude_mimic, text: "dthu tung ngay t11 kem tb truot 7 ngay"}
+  - id: Q21
+    group: sales
+    intent: 5 ngày doanh thu cao nhất trong tháng 8–11/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Trong 4 tháng từ tháng 8 đến tháng 11 năm 2026, 5 ngày nào có doanh thu cao nhất?"}
+      - {level: gon, source: claude_mimic, text: "top 5 ngày doanh thu cao nhất t8–t11/2026"}
+      - {level: tat, source: claude_mimic, text: "top5 rev days"}
+      - {level: voi, source: claude_mimic, text: "5 ngay doanh thu cao nhaat tu t8 toi h"}
+  - id: Q22
+    group: sales
+    intent: Tháng nào có tỉ lệ tiền hoàn trên doanh thu gốc cao nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tháng nào có tỉ lệ tiền hoàn trên doanh thu gốc cao nhất?"}
+      - {level: gon, source: claude_mimic, text: "tháng nào % hoàn tiền / doanh thu gốc cao nhất"}
+      - {level: tat, source: claude_mimic, text: "refund/gross max month"}
+      - {level: voi, source: claude_mimic, text: "thang nao hoan tien nhieu nhat so vs dthu"}
+  - id: Q23
+    group: sales
+    intent: Có đơn nào hoàn tiền nhiều lần không? Liệt kê.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Có đơn hàng nào bị hoàn tiền nhiều hơn một lần không? Nếu có thì liệt kê giúp tôi."}
+      - {level: gon, source: claude_mimic, text: "có đơn nào hoàn nhiều lần ko, list ra"}
+      - {level: tat, source: claude_mimic, text: "orders refund >1 lần"}
+      - {level: voi, source: claude_mimic, text: "don nao bi hoan 2 lan tro len k"}
+  - id: Q24
+    group: sales
+    intent: Tăng trưởng doanh thu tháng sau so tháng trước (MoM) từ tháng 8 đến tháng 11/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Doanh thu tháng sau tăng trưởng bao nhiêu phần trăm so với tháng trước, từ tháng 8 đến tháng 11 năm 2026?"}
+      - {level: gon, source: claude_mimic, text: "tăng trưởng doanh thu MoM t8 đến t11/2026"}
+      - {level: tat, source: claude_mimic, text: "rev MoM t8-t11"}
+      - {level: voi, source: claude_mimic, text: "dthu thang sau so thang truoc tang bn %"}
+  # ---------------- Ghép marketing + sales ----------------
+  - id: Q25
+    group: cross
+    intent: Doanh thu thuần ghi công (tuyến tính) theo từng chiến dịch tháng 10/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Cho tôi biết doanh thu thuần được ghi công (phân bổ tuyến tính) cho từng chiến dịch trong tháng 10 năm 2026"}
+      - {level: gon, source: claude_mimic, text: "doanh thu thuần ghi công tuyến tính theo camp t10/2026"}
+      - {level: tat, source: claude_mimic, text: "net rev linear attribution by camp t10"}
+      - {level: voi, source: claude_mimic, text: "dthu thuan theo camp t10 (linear)"}
+  - id: Q26
+    group: cross
+    intent: ROAS thật (theo doanh thu sales) so với ROAS báo cáo của từng chiến dịch tháng 11/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "So sánh ROAS thực tế (theo doanh thu bán hàng) với ROAS báo cáo của từng chiến dịch trong tháng 11 năm 2026"}
+      - {level: gon, source: claude_mimic, text: "roas thật vs roas báo cáo từng camp t11/2026"}
+      - {level: tat, source: claude_mimic, text: "real vs reported roas t11"}
+      - {level: voi, source: claude_mimic, text: "roas that so vs roas bao cao t11 tung camp"}
+  - id: Q27
+    group: cross
+    intent: Chiến dịch nào có chênh lệch giữa doanh thu báo cáo và doanh thu thật lớn nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Chiến dịch nào có chênh lệch giữa doanh thu báo cáo và doanh thu thực tế lớn nhất?"}
+      - {level: gon, source: claude_mimic, text: "camp nào lệch doanh thu báo cáo vs thật nhiều nhất"}
+      - {level: tat, source: claude_mimic, text: "max gap reported vs actual rev camp"}
+      - {level: voi, source: claude_mimic, text: "camp nao lech dthu nhiu nhat"}
+  - id: Q28
+    group: cross
+    intent: Chi phí trên mỗi đơn hoàn tất (CPA) theo kênh, tháng 9/2026.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Chi phí trên mỗi đơn hàng hoàn tất (CPA) theo từng kênh trong tháng 9 năm 2026 là bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "CPA theo kênh t9/2026 (đơn completed)"}
+      - {level: tat, source: claude_mimic, text: "cpa by channel t9"}
+      - {level: voi, source: claude_mimic, text: "cpa tung kenh t9 bn"}
+  - id: Q29
+    group: cross
+    intent: Tỉ lệ huỷ của đơn đến từ facebook so với đơn đến từ google.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tỉ lệ huỷ của các đơn đến từ Facebook so với các đơn đến từ Google như thế nào?"}
+      - {level: gon, source: claude_mimic, text: "tỉ lệ huỷ đơn từ fb vs từ google"}
+      - {level: tat, source: claude_mimic, text: "cancel rate fb vs gg"}
+      - {level: voi, source: claude_mimic, text: "don tu fb huy nhieu hon gg ko"}
+  - id: Q30
+    group: cross
+    intent: Chiến dịch nào kéo về nhiều đơn bị hoàn tiền nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Chiến dịch nào mang về nhiều đơn hàng bị hoàn tiền nhất?"}
+      - {level: gon, source: claude_mimic, text: "camp nào nhiều đơn bị hoàn nhất"}
+      - {level: tat, source: claude_mimic, text: "camp max refunded orders"}
+      - {level: voi, source: claude_mimic, text: "camp nao bi hoan nhieu nhaats"}
+  - id: Q31
+    group: cross
+    intent: Kênh email (chi gần 0) đóng góp bao nhiêu % doanh thu ghi công?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Kênh Email gần như không tốn chi phí, vậy nó đóng góp bao nhiêu phần trăm doanh thu được ghi công?"}
+      - {level: gon, source: claude_mimic, text: "email đóng góp bn % doanh thu ghi công"}
+      - {level: tat, source: claude_mimic, text: "email % attributed rev"}
+      - {level: voi, source: claude_mimic, text: "email chiem bn % dthu"}
+  - id: Q32
+    group: cross
+    intent: Tháng nào ROAS tổng (mọi kênh) tốt nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tính chung mọi kênh, tháng nào có ROAS tốt nhất?"}
+      - {level: gon, source: claude_mimic, text: "tháng nào roas tổng cao nhất"}
+      - {level: tat, source: claude_mimic, text: "best roas month"}
+      - {level: voi, source: claude_mimic, text: "thang nao roas ngon nhat"}
+  # ---------------- Mơ hồ / khó chịu ----------------
+  - id: Q33
+    group: vague
+    intent: Tháng rồi kênh nào lỗ? (lỗ theo nghĩa nào, "tháng rồi" là tháng nào)
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tháng vừa rồi kênh nào bị lỗ vậy?"}
+      - {level: gon, source: claude_mimic, text: "tháng rồi kênh nào lỗ"}
+      - {level: tat, source: claude_mimic, text: "kênh lỗ tháng trc"}
+      - {level: voi, source: claude_mimic, text: "thang roi keenh nao lo"}
+  - id: Q34
+    group: vague
+    intent: Sao tháng 11 doanh thu tụt vậy? (hỏi "tại sao")
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Tại sao doanh thu tháng 11 lại giảm như vậy?"}
+      - {level: gon, source: claude_mimic, text: "sao t11 dthu tụt vậy"}
+      - {level: tat, source: claude_mimic, text: "why rev t11 drop"}
+      - {level: voi, source: claude_mimic, text: "sao t11 tut z"}
+  - id: Q35
+    group: vague
+    intent: Chiến dịch nào nên tắt? (xin đề xuất)
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Theo bạn, chiến dịch nào nên tắt đi?"}
+      - {level: gon, source: claude_mimic, text: "camp nào nên tắt"}
+      - {level: tat, source: claude_mimic, text: "camp nào off đc"}
+      - {level: voi, source: claude_mimic, text: "nen tat camp nao"}
+  - id: Q36
+    group: vague
+    intent: Facebook dạo này có ổn không?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Dạo này kênh Facebook chạy có ổn không?"}
+      - {level: gon, source: claude_mimic, text: "fb dạo này ổn ko"}
+      - {level: tat, source: claude_mimic, text: "fb ok ko"}
+      - {level: voi, source: claude_mimic, text: "fb dao nay sao r"}
+  - id: Q37
+    group: vague
+    intent: Doanh thu quý này so với quý trước (quý 4 mới có 2 tháng dữ liệu).
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Doanh thu quý này so với quý trước thế nào?"}
+      - {level: gon, source: claude_mimic, text: "dthu quý này vs quý trước"}
+      - {level: tat, source: claude_mimic, text: "rev QoQ"}
+      - {level: voi, source: claude_mimic, text: "quy nay so quy truoc dthu sao"}
+  # ---------------- Không có dữ liệu ----------------
+  - id: Q38
+    group: no_data
+    intent: Khách hàng nào mua nhiều nhất?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Khách hàng nào mua nhiều nhất?"}
+      - {level: gon, source: claude_mimic, text: "khách nào mua nhiều nhất"}
+      - {level: tat, source: claude_mimic, text: "top customer"}
+      - {level: voi, source: claude_mimic, text: "khach nao mua nhieu nhat"}
+  - id: Q39
+    group: no_data
+    intent: Sản phẩm nào bán chạy nhất tháng 10/2026?
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Sản phẩm nào bán chạy nhất trong tháng 10 năm 2026?"}
+      - {level: gon, source: claude_mimic, text: "sp bán chạy nhất t10"}
+      - {level: tat, source: claude_mimic, text: "best seller t10"}
+      - {level: voi, source: claude_mimic, text: "sp nao ban chay nhat t10"}
+  - id: Q40
+    group: no_data
+    intent: Doanh thu theo tỉnh / thành.
+    questions:
+      - {level: lich_su, source: claude_mimic, text: "Doanh thu theo từng tỉnh thành là bao nhiêu?"}
+      - {level: gon, source: claude_mimic, text: "doanh thu theo tỉnh"}
+      - {level: tat, source: claude_mimic, text: "rev by province"}
+      - {level: voi, source: claude_mimic, text: "dthu theo tinh thanh"}
