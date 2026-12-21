@@ -12,6 +12,8 @@ import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
 import s from "./orbit.module.css";
 
+const INVERT_KEY = "mq.manager.inverted";
+
 export function ManagerOrbit() {
   const { user, ready, switchUser } = useDemoUser();
   // Prototype: vào thẳng vai Manager demo (đăng nhập thật thuộc bước "login chung theme").
@@ -19,12 +21,24 @@ export function ManagerOrbit() {
     if (ready && user?.role !== "manager") switchUser("mgr_01");
   }, [ready, user, switchUser]);
 
+  // Invert Color: bảng màu tối cho cả 2 khung; nhớ trong localStorage (đọc sau mount → khỏi lệch hydrate).
+  const [inverted, setInverted] = useState(false);
+  useEffect(() => setInverted(localStorage.getItem(INVERT_KEY) === "1"), []);
+  const toggleInvert = () =>
+    setInverted((v) => {
+      localStorage.setItem(INVERT_KEY, v ? "0" : "1");
+      return !v;
+    });
+
   return (
-    <main className={s.root}>
+    <main className={s.root} data-inverted={inverted}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
         <OrbitClock />
       </section>
       <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
+        <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
+          Invert Color
+        </button>
         <Chat />
       </section>
     </main>

@@ -14,6 +14,9 @@
   --chat-ink: #141414;
   --chat-muted: #aaaaaa;
   --chat-off: #dcdcdc;
+  --chat-error: #7a1f14;
+  --shim-base: #aaaaaa;
+  --shim-peak: #6e6e6e;
   --radius: 40px;
   --gap: 12px; /* lề ngoài + khe giữa clock-div và chat-div */
 
@@ -23,6 +26,23 @@
   padding: var(--gap);
   background: var(--page);
   color: var(--ink);
+}
+
+/* Invert Color: cùng bố cục, bảng màu tối (giữ tương quan sáng / tối của từng phần). */
+.root[data-inverted="true"] {
+  --page: #050505;
+  --clock-bg: #15120f;
+  --clock-ink: #f4efe9;
+  --sec-ink: #7f7972;
+  --sec-accent: #d0907a;
+  --chat-bg: #1b1b1b;
+  --chat-bubble: #2a2a2a;
+  --chat-ink: #ededed;
+  --chat-muted: #6f6f6f;
+  --chat-off: #333333;
+  --chat-error: #f0a090;
+  --shim-base: #5f5f5f;
+  --shim-peak: #c8c8c8;
 }
 
 .frame {
@@ -41,6 +61,7 @@
 }
 
 .chatFrame {
+  position: relative; /* neo nút Invert Color */
   flex: 1 1 0;
   background: var(--chat-bg);
   color: var(--chat-ink);
@@ -141,7 +162,7 @@
   line-height: 1.6;
 }
 .reply[data-error="true"] {
-  color: #7a1f14;
+  color: var(--chat-error);
 }
 
 .mark {
@@ -153,13 +174,13 @@
   margin-top: 0.3em;
   border-radius: 8px;
   background: var(--chat-ink);
-  color: #fff;
+  color: var(--chat-bg);
 }
 
 /* Chữ chờ: dải sáng quét qua chữ xám. */
 .shimmer {
   color: transparent;
-  background: linear-gradient(90deg, #aaaaaa 0%, #aaaaaa 40%, #6e6e6e 50%, #aaaaaa 60%, #aaaaaa 100%) 0 0 / 250% 100%;
+  background: linear-gradient(90deg, var(--shim-base) 0%, var(--shim-base) 40%, var(--shim-peak) 50%, var(--shim-base) 60%, var(--shim-base) 100%) 0 0 / 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   animation: sweep 1.8s linear infinite;
@@ -182,7 +203,7 @@
   background: var(--chat-bubble);
 }
 .ask:focus-within {
-  outline: 1.5px solid rgb(20 20 20 / 0.35);
+  outline: 1.5px solid color-mix(in srgb, var(--chat-ink) 35%, transparent);
   outline-offset: 2px;
 }
 
@@ -212,13 +233,37 @@
   border-radius: 50%;
   border: 0;
   background: var(--chat-ink);
-  color: #fff;
+  color: var(--chat-bg);
   cursor: pointer;
 }
 .send:disabled {
   background: var(--chat-off);
-  color: #9a9a9a;
+  color: var(--chat-muted);
   cursor: default;
+}
+
+/* Nút trong suốt, chỉ có chữ, góc trên phải chat-div. */
+.invert {
+  position: absolute;
+  top: 22px;
+  right: 30px;
+  z-index: 1;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--chat-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.invert:hover {
+  color: var(--chat-ink);
+}
+.invert:focus-visible {
+  outline: 1.5px solid var(--chat-ink);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* Màn hẹp: xếp dọc, đồng hồ trên. */
@@ -245,7 +290,7 @@
   }
   .shimmer {
     animation: none;
-    color: #7c7c7c;
+    color: var(--shim-base);
     background: none;
   }
 }
