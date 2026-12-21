@@ -4,7 +4,7 @@
  * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Không lịch sử chat; chỉ hiện lượt hỏi gần nhất.
  * Hỏi lại / chip / proposal, Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
  */
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useCreateTicket } from "@/hooks/mutations";
@@ -14,6 +14,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
 import { NavButton, Panel, PANEL_TITLE, type PanelView } from "./panels";
+import { MenuDiv, type Channel } from "./menu";
 import s from "./orbit.module.css";
 
 const INVERT_KEY = "mq.manager.inverted";
@@ -36,19 +37,30 @@ export function ManagerOrbit() {
     waveSwap(() => setInverted(next), reduced);
   };
 
-  // OPEN: chat-div phóng to, clock-div thu thành cột hẹp: đồng hồ lên đầu cột, dưới là các nút mở thông tin.
+  // Trang đầu: bên phải là menu-div (kênh TV, menu.tsx). Bấm kênh Chat → OPEN: khung phải phóng to thành chat-div,
+  // clock-div thu thành cột hẹp: đồng hồ nhỏ lên đầu cột, dưới là các nút mở thông tin.
   // Bấm nút → màn lụa lướt từ trên xuống chat-div rồi nội dung hiện dần (silk.tsx, panels.tsx).
+  // Bấm đồng hồ nhỏ → về trang đầu (không còn nút OPEN / CLOSE).
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("chat");
-  const toggleOpen = () => {
-    if (open) setView("chat");
-    setOpen(!open);
-  };
+  const openChannel = useCallback((c: Channel) => {
+    if (c !== "chat") return;
+    setView("chat");
+    setOpen(true);
+  }, []);
+  const close = () => setOpen(false);
 
   return (
     <main className={s.root} data-inverted={inverted} data-open={open}>
       <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
-        <div className={s.clockWrap}>
+        <div
+          className={s.clockWrap}
+          role={open ? "button" : undefined}
+          tabIndex={open ? 0 : undefined}
+          aria-label={open ? "Về trang đầu" : undefined}
+          onClick={open ? close : undefined}
+          onKeyDown={open ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), close()) : undefined}
+        >
           <OrbitClock />
         </div>
         <nav className={s.navList} aria-label="Xem thông tin" inert={!open}>
@@ -61,10 +73,11 @@ export function ManagerOrbit() {
         </button>
       </section>
       <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
-        <button type="button" className={s.open} aria-expanded={open} onClick={toggleOpen}>
-          {open ? "CLOSE" : "OPEN"}
-        </button>
-        <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
+        {open ? (
+          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
+        ) : (
+          <MenuDiv onPick={openChannel} reduced={reduced} />
+        )}
       </section>
     </main>
   );
