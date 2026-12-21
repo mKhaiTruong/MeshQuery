@@ -1,0 +1,175 @@
+"use client";
+/**
+ * UI Manager v2 (prototype, route /manager): đồng hồ quỹ đạo TRÁI 40% + chat tối giản PHẢI 60%.
+ * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Không lịch sử chat; chỉ hiện lượt hỏi gần nhất.
+ * Hỏi lại / chip / proposal, Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
+ */
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowUp } from "lucide-react";
+import { useDemoUser } from "@/hooks/useDemoUser";
+import { useCreateTicket } from "@/hooks/mutations";
+import { QUESTION_MAX, type TicketView } from "@/lib/contract";
+import { ApiRequestError } from "@/lib/api-error";
+import s from "./orbit.module.css";
+
+export function ManagerOrbit() {
+  const { user, ready, switchUser } = useDemoUser();
+  // Prototype: vào thẳng vai Manager demo (đăng nhập thật thuộc bước "login chung theme").
+  useEffect(() => {
+    if (ready && user?.role !== "manager") switchUser("mgr_01");
+  }, [ready, user, switchUser]);
+
+  return (
+    <main className={s.root}>
+      <section className={`${s.frame} ${s.clockFrame}`} aria-label="Đồng hồ">
+        <OrbitClock />
+      </section>
+      <section className={`${s.frame} ${s.chatFrame}`} aria-label="Hỏi dữ liệu">
+        <Chat />
+      </section>
+    </main>
+  );
+}
+
+/* ───────────── Đồng hồ quỹ đạo ───────────── */
+
+const SECONDS = Array.from({ length: 60 }, (_, i) => i);
+const R = 182; // bán kính quỹ đạo số giây (viewBox 400×400, tâm 0,0)
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Giữa: giờ HH:MM. Quanh: 00 → 59 hiện dần theo từng giây, lấp kín vòng; sang phút mới bắt đầu lại. */
+function OrbitClock() {
+  // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    let id = 0;
+    const tick = () => {
+      const d = new Date();
+      setNow(d);
+      id = window.setTimeout(tick, 1000 - d.getMilliseconds() + 8); // canh đúng mép giây
+    };
+    tick();
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const sec = now?.getSeconds() ?? -1;
+  const time = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
+  return (
+    <svg className={s.clock} viewBox="-200 -200 400 400" role="img" aria-label={time ? `Bây giờ là ${time}` : "Đồng hồ"}>
+      <circle className={s.ring} r={R - 24} />
+      {SECONDS.map((i) => {
+        const a = (i / 60) * 2 * Math.PI; // 00 ở đỉnh, chạy theo chiều kim đồng hồ
+        return (
+          <text
+            key={i}
+            className={s.sec}
+            x={(R * Math.sin(a)).toFixed(2)}
+            y={(-R * Math.cos(a)).toFixed(2)}
+            data-on={i <= sec}
+            data-now={i === sec}
+          >
+            {pad(i)}
+          </text>
+        );
+      })}
+      <text className={s.time} x="0" y="0">
+        {time}
+      </text>
+    </svg>
+  );
+}
+
+/* ───────────── Chat tối giản ───────────── */
+
+type Turn = { question: string; view?: TicketView; error?: unknown };
+
+function Chat() {
+  const create = useCreateTicket({ toast: false }); // câu trả lời đã nằm trong khung chat
+  const [text, setText] = useState("");
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  // Ô hỏi tự cao theo nội dung (tối đa ~6 dòng, còn lại cuộn).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [text]);
+
+  const send = (e?: FormEvent) => {
+    e?.preventDefault();
+    const question = text.trim();
+    if (!question || create.isPending) return;
+    setTurn({ question });
+    setText("");
+    // mutateAsync: promise luôn về (callback của mutate() có lúc không chạy).
+    create
+      .mutateAsync({ question })
+      .then((view) => setTurn({ question, view }))
+      .catch((error: unknown) => setTurn({ question, error }));
+  };
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
+  };
+
+  return (
+    <div className={s.chat}>
+      <div className={s.exchange} aria-live="polite">
+        {turn && (
+          <>
+            <p className={`${s.bubble} ${s.mine}`}>{turn.question}</p>
+            {create.isPending && !turn.view && !turn.error ? (
+              <p className={`${s.bubble} ${s.reply} ${s.typing}`} aria-label="Đang đọc câu hỏi">
+                <span />
+                <span />
+                <span />
+              </p>
+            ) : (
+              <p className={`${s.bubble} ${s.reply}`} data-error={!!turn.error}>
+                {turn.error ? errorText(turn.error) : replyText(turn.view)}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      <form className={s.ask} onSubmit={send}>
+        <textarea
+          ref={box}
+          className={s.input}
+          rows={1}
+          value={text}
+          maxLength={QUESTION_MAX}
+          placeholder="Hỏi về chi phí, doanh thu, ROAS…"
+          aria-label="Câu hỏi"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+          autoFocus
+        />
+        <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Gửi">
+          <ArrowUp size={22} strokeWidth={2.4} />
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Tạm thời: 1 câu chữ theo trạng thái ticket. Cách hiện hỏi lại / Gate / thông báo: chờ Khuê. */
+function replyText(view?: TicketView) {
+  if (!view) return "";
+  switch (view.ticket.status) {
+    case "needs_clarification":
+      return view.error?.message ?? "Mình cần thêm thông tin cho câu này.";
+    case "unsupported":
+      return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
+    case "failed":
+      return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
+    default:
+      return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
+  }
+}
+
+function errorText(err: unknown) {
+  if (err instanceof ApiRequestError) return err.message;
+  return "Không gửi được câu hỏi. Thử lại.";
+}

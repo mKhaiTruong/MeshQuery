@@ -19,7 +19,8 @@ function useApply() {
   };
 }
 
-export function useCreateTicket() {
+/** `toast: false` khi màn tự hiện kết quả gửi (vd chat /manager) → khỏi báo 2 lần. */
+export function useCreateTicket({ toast: notify = true }: { toast?: boolean } = {}) {
   const apply = useApply();
   // 1 câu đang soạn = 1 Idempotency-Key: bấm đúp / gửi lại sau lỗi mạng dùng lại key (backend trả ticket cũ, 0 lượt LLM);
   // đổi nội dung → key mới; gửi thành công → xoá, lần gửi sau (kể cả cùng câu) là ticket mới.
@@ -34,7 +35,7 @@ export function useCreateTicket() {
       draft.current = null;
       apply(v);
       // Cần làm rõ / không hỗ trợ → màn gửi hiện ngay tại chỗ.
-      if (reachedAnalyst(v)) toast("Đã gửi ticket", "success");
+      if (notify && reachedAnalyst(v)) toast("Đã gửi ticket", "success");
     },
   });
 }
