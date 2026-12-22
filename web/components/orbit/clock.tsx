@@ -449,7 +449,14 @@ export function OrbitClock({ compact = false }: { compact?: boolean }) {
     <span
       key={key}
       className={cls}
-      style={{ left: `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`, top: `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%`, ...extra }}
+      style={
+        {
+          left: `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`,
+          top: `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%`,
+          "--ad": `${250 + Math.round(hash(i, 13) * 750)}ms`, // lúc hiện lại khi hết compact (clock.module.css)
+          ...extra,
+        } as CSSProperties
+      }
     >
       {pad(i)}
     </span>

@@ -40,14 +40,26 @@
   height: 100%;
   pointer-events: none;
 }
-/* Đồng hồ thu nhỏ khi OPEN (data-compact): chỉ còn HH : MM, dây + vòng số mờ đi (300ms = HIDE_MS trong clock.tsx). */
-.strings,
-.ring {
-  transition: opacity 300ms ease;
+/* Đồng hồ thu nhỏ khi OPEN (data-compact): chỉ còn HH : MM, dây + số giây tan nhanh (300ms = HIDE_MS trong clock.tsx).
+   Phóng to lại: hiện ra "từ hư không" (Khuê 2026-12-22): mờ + nhoè → rõ dần; dây 1.2s, mỗi số giây 0.7s, bắt đầu ở 1
+   lúc ngẫu nhiên --ad (250–1000ms, clock.tsx) trong lúc đồng hồ đang phóng to (750ms). */
+.strings {
+  transition:
+    opacity 1200ms ease 250ms,
+    filter 1200ms ease 250ms;
 }
-.clockStack[data-compact="true"] .strings,
-.clockStack[data-compact="true"] .ring {
+.sec,
+.secLive {
+  transition:
+    opacity 700ms ease var(--ad, 250ms),
+    filter 700ms ease var(--ad, 250ms);
+}
+.clockStack[data-compact="true"] :is(.strings, .sec, .secLive) {
   opacity: 0;
+  filter: blur(6px);
+  transition:
+    opacity 300ms ease,
+    filter 300ms ease;
 }
 
 /* Vòng số giây: khung vuông giữ chỗ cho cả khối, xoay quanh tâm theo --turn (canvas ghi mỗi frame).
@@ -133,6 +145,11 @@
 @media (prefers-reduced-motion: reduce) {
   .secLive {
     animation: none;
+  }
+  .strings,
+  .sec,
+  .secLive {
+    transition: none !important;
   }
   .secSuck {
     display: none;

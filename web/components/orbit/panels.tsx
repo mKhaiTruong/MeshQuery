@@ -1,6 +1,7 @@
 "use client";
 /**
- * Nội dung các lớp mở từ cột trái khi OPEN: History (mọi câu đã hỏi), Gates (ticket đang ở cổng nào), Reports (báo cáo đã có).
+ * Nội dung các lớp mở từ cột trái khi OPEN (gọn lại 2026-12-22, bỏ tab Gates): History (mọi câu đã hỏi + đang ở bước nào,
+ * 1 dòng) và Result = result-div (báo cáo đã published). Kết quả từng câu còn hiện thẳng trong chat-div (ManagerOrbit).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -9,29 +10,25 @@ import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import s from "./panels.module.css";
 
-export type PanelView = "history" | "gates" | "reports";
+export type PanelView = "history" | "result";
 
-export const PANEL_TITLE: Record<PanelView, string> = { history: "History", gates: "Gates", reports: "Reports" };
+export const PANEL_TITLE: Record<PanelView, string> = { history: "History", result: "Result" };
 
+/** Trạng thái 1 dòng ngắn (Gate 1 / Gate 2 = Analyst đang duyệt plan / báo cáo). */
 const STATUS_TEXT: Record<TicketStatus, string> = {
-  needs_clarification: "Waiting for your answer",
+  needs_clarification: "Waiting for you",
   unsupported: "Out of scope",
-  awaiting_plan_approval: "Gate 1 · Analyst reviews the plan",
-  awaiting_report_review: "Gate 2 · Analyst reviews the report",
-  published: "Report ready",
+  awaiting_plan_approval: "Gate 1 · plan",
+  awaiting_report_review: "Gate 2 · report",
+  published: "Ready",
   rejected: "Sent back",
-  failed: "Data source error",
+  failed: "Error",
 };
 
 export function Panel({ view }: { view: PanelView }) {
   const { data, isLoading } = useTickets();
   const all = [...(data ?? [])].sort((a, b) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at));
-  const rows =
-    view === "history"
-      ? all
-      : view === "gates"
-        ? all.filter((v) => GATE_STEP[v.ticket.status] !== undefined)
-        : all.filter((v) => v.ticket.status === "published");
+  const rows = view === "history" ? all : all.filter((v) => v.ticket.status === "published");
   return (
     <div className={s.panel}>
       <h2 className={`${s.title} ${s.rise}`} style={rise(0)}>
@@ -46,8 +43,7 @@ export function Panel({ view }: { view: PanelView }) {
         {rows.map((v, i) => (
           <li key={v.ticket.ticket_id} className={`${s.item} ${s.rise}`} style={rise(i + 1)}>
             {view === "history" && <HistoryRow v={v} />}
-            {view === "gates" && <GateRow v={v} />}
-            {view === "reports" && <ReportRow v={v} />}
+            {view === "result" && <ResultRow v={v} />}
           </li>
         ))}
       </ol>
@@ -57,8 +53,7 @@ export function Panel({ view }: { view: PanelView }) {
 
 const EMPTY: Record<PanelView, string> = {
   history: "No questions yet.",
-  gates: "Nothing has reached an analyst yet.",
-  reports: "No reports yet.",
+  result: "No reports yet."
 };
 
 const rise = (i: number) => ({ "--i": Math.min(i, 12) }) as CSSProperties; // tối đa 12 nhịp, danh sách dài không phải chờ lâu
@@ -118,39 +113,8 @@ function HistoryRow({ v }: { v: TicketView }) {
   );
 }
 
-/** Bước hiện tại trên đường Gửi → Gate 1 → Gate 2 → Báo cáo (chỉ ticket đã tới tay Analyst). */
-const GATE_STEP: Partial<Record<TicketStatus, number>> = {
-  awaiting_plan_approval: 1,
-  awaiting_report_review: 2,
-  published: 3,
-  rejected: -1,
-};
-const STEPS = ["Sent", "Gate 1 · plan", "Gate 2 · report", "Report"];
-
-function GateRow({ v }: { v: TicketView }) {
-  const step = GATE_STEP[v.ticket.status] ?? 0;
-  return (
-    <>
-      <p className={s.question}>{v.ticket.question}</p>
-      {step < 0 ? (
-        <p className={s.meta}>
-          <When iso={v.ticket.updated_at} />
-          <span data-status="rejected">Sent back{v.ticket.feedback ? `: ${v.ticket.feedback}` : ""}</span>
-        </p>
-      ) : (
-        <ol className={s.track} aria-label={`Now at: ${STEPS[step]}`}>
-          {STEPS.map((label, i) => (
-            <li key={label} data-step={i < step || step === 3 ? "done" : i === step ? "now" : "todo"}>
-              {label}
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
-  );
-}
-
-function ReportRow({ v }: { v: TicketView }) {
+/** result-div: chỉ câu hỏi + tóm tắt + ngày. Cách trình bày (diagram…) brainstorm sau. */
+function ResultRow({ v }: { v: TicketView }) {
   const r = v.published_report;
   return (
     <>
@@ -158,7 +122,6 @@ function ReportRow({ v }: { v: TicketView }) {
       {r?.summary_text && <p className={s.summary}>{r.summary_text}</p>}
       <p className={s.meta}>
         <When iso={r?.published_at ?? v.ticket.updated_at} />
-        {r?.approved_by && <span>Approved by {r.approved_by}</span>}
       </p>
     </>
   );

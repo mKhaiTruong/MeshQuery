@@ -169,6 +169,29 @@
 .reply[data-error="true"] {
   color: var(--chat-error);
 }
+.reply[data-status="rejected"],
+.reply[data-status="failed"] {
+  color: var(--chat-error);
+}
+/* Báo cáo đã xong: nút nhỏ chữ nghiêng sau tóm tắt (cùng giọng nút Invert Color) → mở result-div. */
+.toResult {
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  font-style: italic;
+  white-space: nowrap;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+.toResult:hover,
+.toResult:focus-visible {
+  opacity: 1;
+}
 
 .mark {
   flex: none;

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
+import { useTicket } from "@/hooks/tickets";
 import { useCreateTicket } from "@/hooks/mutations";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
@@ -45,8 +46,7 @@ export function ManagerOrbit() {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("chat");
   const openChannel = useCallback((c: Channel) => {
-    if (c !== "chat") return;
-    setView("chat");
+    setView(c); // kênh Chat → chat-div, kênh Result → result-div
     setOpen(true);
   }, []);
   const close = () => setOpen(false);
@@ -95,7 +95,7 @@ export function ManagerOrbit() {
         {/* Chat dựng sẵn ngay từ đầu (nằm dưới menu, inert khi đóng): click chỉ còn đổi CSS, không phải dựng React lúc chuyển
             (trace: lần mở đầu tiên có frame 67ms vì dựng chat). display: contents → wrapper không ảnh hưởng bố cục. */}
         <div style={{ display: "contents" }} inert={!open}>
-          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat /> : <Panel view={v} />)} />
+          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat onResult={() => setView("result")} /> : <Panel view={v} />)} />
         </div>
         {/* menu-div luôn nằm trên, OPEN thì mờ đi (click là mở ngay, lớp TV tan trong lúc mở). */}
         <MenuDiv hidden={open} onPick={openChannel} />
@@ -106,13 +106,13 @@ export function ManagerOrbit() {
 
 type View = "chat" | PanelView;
 const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
-const VIEWS: View[] = ["chat", "history", "gates", "reports"];
+const VIEWS: View[] = ["chat", "history", "result"];
 
 /* ───────────── Chat tối giản ───────────── */
 
 type Turn = { question: string; view?: TicketView; error?: unknown };
 
-function Chat() {
+function Chat({ onResult }: { onResult: () => void }) {
   const create = useCreateTicket({ toast: false }); // câu trả lời đã nằm trong khung chat
   const [text, setText] = useState("");
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -153,10 +153,12 @@ function Chat() {
                 <Mark />
                 <span className={s.shimmer}>Đang đọc câu hỏi…</span>
               </p>
+            ) : turn.view ? (
+              <LiveReply key={turn.view.ticket.ticket_id} initial={turn.view} onResult={onResult} />
             ) : (
-              <p className={s.reply} data-error={!!turn.error}>
+              <p className={s.reply} data-error>
                 <Mark />
-                <span>{turn.error ? errorText(turn.error) : replyText(turn.view)}</span>
+                <span>{errorText(turn.error)}</span>
               </p>
             )}
           </>
@@ -191,16 +193,45 @@ function Mark() {
   );
 }
 
-/** Tạm thời: 1 câu chữ theo trạng thái ticket. Cách hiện hỏi lại / Gate / thông báo: chờ Khuê. */
-function replyText(view?: TicketView) {
-  if (!view) return "";
-  switch (view.ticket.status) {
+/** Lời trả lời của lượt cuối, tự cập nhật khi Analyst duyệt (useTicket poll tới khi ticket xong): kết quả Gate 1 /
+ *  Gate 2 / báo cáo về thẳng chat-div, chỗ đã hỏi (Khuê 2026-12-22: chuẩn nghiệp vụ, khỏi đi tìm ở tab khác).
+ *  Báo cáo xong → tóm tắt + nút mở result-div. */
+function LiveReply({ initial, onResult }: { initial: TicketView; onResult: () => void }) {
+  const { data } = useTicket(initial.ticket.ticket_id);
+  const v = data ?? initial;
+  const report = v.ticket.status === "published" ? v.published_report : null;
+  return (
+    <p className={s.reply} data-status={v.ticket.status}>
+      <Mark />
+      <span>
+        {replyText(v)}
+        {report && (
+          <button type="button" className={s.toResult} onClick={onResult}>
+            Result →
+          </button>
+        )}
+      </span>
+    </p>
+  );
+}
+
+function replyText(view: TicketView) {
+  const t = view.ticket;
+  switch (t.status) {
     case "needs_clarification":
       return view.error?.message ?? "Mình cần thêm thông tin cho câu này.";
     case "unsupported":
       return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
     case "failed":
       return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
+    case "awaiting_plan_approval":
+      return "Gate 1 · Analyst đang duyệt kế hoạch truy vấn.";
+    case "awaiting_report_review":
+      return "Gate 2 · Analyst đang duyệt báo cáo.";
+    case "rejected":
+      return `Analyst trả câu này về${t.feedback ? `: ${t.feedback}` : "."}`;
+    case "published":
+      return view.published_report?.summary_text ?? "Báo cáo đã xong.";
     default:
       return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
   }

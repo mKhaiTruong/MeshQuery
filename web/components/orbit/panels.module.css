@@ -214,41 +214,6 @@
 }
 
 /* Đường Gửi → Gate 1 → Gate 2 → Báo cáo */
-.track {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 26px;
-  margin-top: 12px;
-  font-size: 0.9375rem;
-}
-.track li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--chat-muted);
-}
-.track li::before {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-}
-.track li[data-step="done"] {
-  color: var(--chat-ink);
-}
-.track li[data-step="done"]::before {
-  background: currentColor;
-}
-.track li[data-step="now"] {
-  color: var(--chat-ink);
-  font-weight: 600;
-}
-.track li[data-step="now"]::before {
-  border-width: 3px;
-}
-
-/* Hiện dần sau khi màn lụa đi qua: mờ + nhoè → rõ, nhích lên; mỗi mục trễ thêm 1 nhịp. */
 .rise {
   animation: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(420ms + var(--i, 0) * 70ms);
