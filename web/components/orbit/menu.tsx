@@ -18,12 +18,13 @@ const CHANNELS = [
   { id: "result", no: "02", kicker: "Diagrams", name: "Result", tag: "SOON", image: "/manager/channel-result.jpg" },
 ] as const satisfies readonly { id: Channel; no: string; kicker: string; name: string; tag: string; image: string }[];
 
-const ITEM_STEP = 60; // px giữa 2 mục trên wheel; thước vạch trượt đúng bằng chừng này mỗi lần đổi
-const TICK_GAP = 10; // px giữa 2 vạch → mỗi mục cách nhau ITEM_STEP / TICK_GAP = 6 vạch
+// Số chốt bằng design/labs/menu-lab.html (2026-12-22).
+const ITEM_STEP = 80; // px giữa 2 mục trên wheel; thước vạch trượt đúng bằng chừng này mỗi lần đổi
+const TICK_GAP = 10; // px giữa 2 vạch → mỗi mục cách nhau ITEM_STEP / TICK_GAP = 8 vạch
 const TICKS = 41; // đủ dài để trượt qua mọi kênh mà 2 đầu thước không lộ
-const WHEEL_STEP = 40; // cộng dồn deltaY tới ngưỡng này mới đổi 1 kênh (trackpad bắn rất nhiều sự kiện nhỏ)
-const WHEEL_LOCK_MS = 700; // nghỉ sau mỗi lần đổi, khỏi trượt qua nhiều kênh 1 lúc
-const SETTLE_MS = 450; // ngừng cuộn chừng này (touchpad còn bắn quán tính ~1s) → banner giữa phóng to lại kín khung
+const WHEEL_STEP = 100; // cộng dồn deltaY tới ngưỡng này mới đổi 1 kênh (trackpad bắn rất nhiều sự kiện nhỏ)
+const WHEEL_LOCK_MS = 500; // nghỉ sau mỗi lần đổi, khỏi trượt qua nhiều kênh 1 lúc
+const SETTLE_MS = 500; // ngừng cuộn chừng này (touchpad còn bắn quán tính ~1s) → banner giữa phóng to lại kín khung
 
 export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Channel) => void }) {
   const [sel, setSel] = useState(0);

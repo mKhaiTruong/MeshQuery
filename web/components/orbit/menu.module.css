@@ -3,9 +3,9 @@
 .menu {
   --menu-ink: #f4efe9;
   --slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --slide-ms: 1100ms;
+  --slide-ms: 1500ms;
   --wheel-ease: cubic-bezier(0.65, 0, 0.35, 1);
-  --wheel-ms: 600ms;
+  --wheel-ms: 1000ms;
 
   position: absolute;
   inset: 0;
@@ -66,10 +66,11 @@
    quanh tâm khung → mọi thẻ cùng cỡ, thấy thẻ trên / dưới. Ngừng lướt: .zoom về 1 → thẻ giữa phóng to dần kín khung.
    Bo góc + khe để tĩnh: lúc kín khung chúng nằm ngoài vùng nhìn thấy (góc khung bo 40px che góc thẻ) → không phải
    animate border-radius (sẽ vẽ lại ảnh to mỗi frame). */
+/* Số chốt bằng design/labs/menu-lab.html (2026-12-22). Đổi số → vặn lab trước. */
 .menu {
-  --browse-scale: 0.7;
-  --reel-gap: 140px; /* khe giữa các banner lúc thu nhỏ (Khuê: cách nhau xa) */
-  --zoom-ms: 550ms;
+  --browse-scale: 0.5;
+  --reel-gap: 150px; /* khe giữa các banner lúc thu nhỏ (Khuê: cách nhau xa) */
+  --zoom-ms: 1000ms;
 }
 .zoom {
   position: absolute;
@@ -91,10 +92,10 @@
 }
 .slide {
   flex: 0 0 100%;
-  border-radius: 28px;
+  border-radius: 30px;
   background-position: center;
   background-size: cover;
-  opacity: 0.55;
+  opacity: 0.75;
   transition: opacity var(--zoom-ms) ease;
   will-change: opacity; /* layer riêng: mờ / rõ không vẽ lại ảnh */
 }
@@ -111,9 +112,9 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.45) 100%),
+    radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.25) 100%),
     repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px),
-    rgb(0 0 0 / 0.28);
+    rgb(0 0 0 / 0.2);
   transition: opacity 250ms ease;
 }
 /* Hạt nhiễu: ô PNG vẽ 1 lần (menu.tsx), chỉ dịch layer theo từng nấc → compositor làm, không vẽ lại. */
@@ -181,12 +182,12 @@
   position: absolute;
   top: 0;
   display: block;
-  font-size: 1.75rem;
+  font-size: 25px;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  transform: translateY(calc(-50% + var(--off) * var(--item-step))) scale(0.62);
-  opacity: 0.55;
+  transform: translateY(calc(-50% + var(--off) * var(--item-step))) scale(0.5);
+  opacity: 0.5;
   transition:
     transform var(--wheel-ms) var(--wheel-ease),
     opacity var(--wheel-ms) ease;
@@ -228,7 +229,7 @@
   position: absolute;
   top: -0.75px;
   left: 50%;
-  width: 26px;
+  width: 25px;
   height: 1.5px;
   background: currentColor;
   opacity: 0.55;
