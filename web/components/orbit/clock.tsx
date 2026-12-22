@@ -7,10 +7,10 @@
  * bezier bậc 3, 2 đầu ghim, thân võng qua lại theo cos như quả lắc. Mỗi sợi 1 kiểu riêng (hash cố định theo giây):
  * pha, hướng lắc (nghiêng tới ±90° so với trục ngang màn hình), biên độ, chu kỳ → cả bó không đánh cùng 1 phía.
  * Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
- * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos", chia dây 3 khúc s1 s2 s3): sóng đứng dọc dây,
- * sáng(u, t) = ((1 + cos(2πu) · cos(ωt)) / 2) ^ LIGHT_SHARP, u = 0 ở đầu số → 1 ở tâm. Lúc cos(ωt) = 1: s1 + s3
- * sáng, s2 tối; nửa nhịp sau: s2 sáng, s1 + s3 tối; chuyển qua lại mượt. Mũ > 1 → khúc sáng ngắn và nổi, khúc tối
- * dài, chỉ còn màu xám của dây (Khuê: phần tối dài hơn phần sáng). 60 sợi cùng pha.
+ * Ánh sáng chạy (Khuê 2026-12-22, thay cho ánh sáng thở): 1 khúc sáng dài LIGHT_LEN (1/5 dây) chạy từ đầu số (u = 0)
+ * về tâm (u = 1) trong LIGHT_TRAVEL_S giây, nghỉ LIGHT_GAP_S rồi lặp lại; ngoài khúc chỉ còn màu xám của dây. Tâm khúc
+ * đi từ -L/2 tới 1 + L/2 → khúc vào từ ngoài đầu số và ra hẳn quá tâm, lặp lại không giật. Mép khúc mềm theo nửa cos
+ * (LIGHT_FEATHER). RAND_LIGHT = lệch pha từng sợi (0 = 60 sợi cùng lúc → vòng sáng co dần về tâm).
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -45,8 +45,13 @@ const THROW = 0.4; // dây mới: độ võng ban đầu (tỉ lệ độ dài d
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
 const LIGHT_SEG = 64; // số khúc tính độ sáng trên 1 dây (mịn hơn điểm mẫu hình dáng)
-const LIGHT_SHARP = 5; // mũ độ sáng: càng lớn khúc sáng càng ngắn, khúc tối (xám) càng dài
-const BREATH_S = 2.4; // 1 nhịp thở (hít vào + thở ra)
+// Ánh sáng chạy (giá trị chốt từ design/labs/clock-lab.html, mục "Ánh sáng chạy").
+const LIGHT_LEN = 0.2; // độ dài khúc sáng, tỉ lệ độ dài dây
+const LIGHT_TRAVEL_S = 2.4; // khúc sáng đi từ đầu số về tâm trong chừng này
+const LIGHT_GAP_S = 0; // nghỉ giữa 2 lượt
+const LIGHT_FEATHER = 0.6; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
+const RAND_LIGHT = 0; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
+const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -79,6 +84,7 @@ const ORBIT = Array.from({ length: N }, (_, i) => {
     dirX: Math.cos(dir),
     dirY: Math.sin(dir),
     throwDir: hash(i, 5) < 0.5 ? -1 : 1,
+    lightLag: RAND_LIGHT * hash(i, 10) * LIGHT_CYCLE_S, // giây
   };
 });
 
@@ -151,6 +157,43 @@ function tracePart(ctx: Ctx, p: Float32Array, i: number, a: number, b: number) {
   ctx.lineTo(x1, y1);
 }
 
+/** Tâm khúc sáng (u) lúc t giây; null = đang nghỉ giữa 2 lượt. */
+function lightCenter(t: number) {
+  const k = ((t % LIGHT_CYCLE_S) + LIGHT_CYCLE_S) % LIGHT_CYCLE_S;
+  if (k >= LIGHT_TRAVEL_S) return null;
+  return -LIGHT_LEN / 2 + (k / LIGHT_TRAVEL_S) * (1 + LIGHT_LEN);
+}
+
+/** Độ sáng 0..1 tại u khi tâm khúc ở c: lõi phẳng rộng (1 - LIGHT_FEATHER) × LIGHT_LEN, 2 mép hạ theo nửa cos. */
+function lightAt(u: number, c: number) {
+  const d = Math.abs(u - c) / (LIGHT_LEN / 2);
+  if (d >= 1) return 0;
+  const core = 1 - LIGHT_FEATHER;
+  if (d <= core) return 1;
+  return 0.5 + 0.5 * Math.cos((Math.PI * (d - core)) / LIGHT_FEATHER);
+}
+
+/** Ghi vào out các đoạn [a, b, mức] liền nhau cùng mức sáng trên 1 dây (gom → ít mối nối, nét liền mạch). Sát 2 đầu
+ *  mờ đi 1 đoạn ngắn: 60 sợi hội tụ ở tâm, không để sáng dồn thành đốm. */
+function lightRuns(c: number, out: number[]) {
+  out.length = 0;
+  let runStart = 0;
+  let runLevel = -1;
+  const flush = (end: number) => {
+    if (runLevel >= 0) out.push(runStart / LIGHT_SEG, end / LIGHT_SEG, runLevel);
+  };
+  for (let j = 0; j < LIGHT_SEG; j++) {
+    const u = (j + 0.5) / LIGHT_SEG;
+    const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
+    const level = Math.round(lightAt(u, c) * ends * LEVELS) - 1;
+    if (level === runLevel) continue;
+    flush(j);
+    runStart = j;
+    runLevel = level;
+  }
+  flush(LIGHT_SEG);
+}
+
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
 const easeInOut = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
@@ -169,6 +212,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
 
     // Màu từ biến CSS (đổi theo Invert Color): đọc lại khi <main data-inverted> đổi, không đọc mỗi frame.
     const buckets: number[][] = Array.from({ length: LEVELS }, () => []); // [i, a, b, …] theo mức sáng
+    const runs: number[] = []; // [a, b, mức, …] của 1 dây (dùng lại, không cấp phát mỗi frame)
     // 3 lớp nét của ánh sáng (quầng rộng → thân → lõi); alpha 0 = bỏ lớp đó.
     let layers: { color: string; width: number; alpha: number }[] = [];
     const readColors = () => {
@@ -234,26 +278,19 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
         return;
       }
 
-      // Ánh sáng thở = sóng đứng dọc dây (xem đầu file), 60 sợi cùng pha → mức sáng mỗi khúc chỉ phụ thuộc j, tính 1 lần.
-      // Sát tâm mờ đi 1 đoạn ngắn: 60 sợi hội tụ ở đó, không để sáng dồn thành đốm. Khúc cùng mức gom chung 1 lần stroke.
+      // Ánh sáng chạy (xem đầu file). Mỗi sợi 1 tâm khúc c; cùng c (RAND_LIGHT = 0) → chỉ tính đoạn sáng 1 lần.
+      // Khúc cùng mức của mọi sợi gom chung 1 lần stroke.
       for (const b of buckets) b.length = 0;
-      const pulse = Math.cos((TAU * t) / BREATH_S);
-      // Gom các khúc liền nhau cùng mức thành 1 đoạn → ít mối nối, nét liền mạch.
-      let runStart = 0;
-      let runLevel = -1;
-      const flush = (end: number) => {
-        if (runLevel >= 0) for (let i = 0; i < sec; i++) buckets[runLevel].push(i, runStart / LIGHT_SEG, end / LIGHT_SEG);
-      };
-      for (let j = 0; j < LIGHT_SEG; j++) {
-        const u = (j + 0.5) / LIGHT_SEG;
-        const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
-        const level = Math.round(((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** LIGHT_SHARP) * ends * LEVELS) - 1;
-        if (level === runLevel) continue;
-        flush(j);
-        runStart = j;
-        runLevel = level;
+      let lastC = NaN;
+      for (let i = 0; i < sec; i++) {
+        const c = lightCenter(t + ORBIT[i].lightLag);
+        if (c === null) continue;
+        if (c !== lastC) {
+          lightRuns(c, runs);
+          lastC = c;
+        }
+        for (let n = 0; n < runs.length; n += 3) buckets[runs[n + 2]].push(i, runs[n], runs[n + 1]);
       }
-      flush(LIGHT_SEG);
       // Quầng (nét rộng, mờ) trước, lõi (nét mảnh, sáng) sau; mỗi lớp × mỗi mức sáng = 1 lần stroke.
       ctx.lineCap = "butt";
       for (const { color, width, alpha } of layers) {

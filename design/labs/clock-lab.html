@@ -2,8 +2,9 @@
 <!--
   Clock lab: bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next) để chỉnh chuyển động dây
   bằng thanh trượt. Mở thẳng file này bằng trình duyệt. Ưng số nào → "Copy config" → port về clock.tsx.
-  Khác bản app: dây KHÔNG còn uốn lượn C ↔ S (2 điểm điều khiển lệch pha); thay bằng quả lắc: cả thân dây võng
-  qua trái rồi qua phải đều đặn (sin), 2 đầu vẫn ghim. Chu kỳ 2s = mỗi giây đánh sang 1 phía (tick-tock).
+  Dây = quả lắc: cả thân dây võng qua trái rồi qua phải đều đặn (cos), 2 đầu vẫn ghim, mỗi sợi 1 nhịp riêng.
+  Ánh sáng = 1 khúc sáng dài segLen (tỉ lệ dây) chạy từ đầu số (u = 0) về tâm (u = 1) trong travel giây, nghỉ gap giây
+  rồi lặp lại. Khúc sáng vào từ ngoài đầu số và ra quá tâm → lúc lặp không bị giật.
 -->
 <html lang="en">
 <head>
@@ -152,26 +153,29 @@ const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 // ---- Thông số chỉnh được (lưu localStorage) ----
 const SPEC = [
   ["Quả lắc"],
-  ["amp", "Biên độ", 0, 0.3, 0.005, 0.05, "độ võng tối đa, tỉ lệ độ dài dây (bản app cũ: lượn 0.14)"],
-  ["period", "Chu kỳ (s)", 0.5, 8, 0.1, 2, "trái → phải → trái. 2s = mỗi giây đánh 1 phía, khớp nhịp giây"],
-  ["lag", "Lệch pha", 0, 1, 0.01, 0, "0 = 60 sợi đánh cùng lúc; > 0 = nhịp lan dần quanh vòng"],
+  ["amp", "Biên độ", 0, 0.3, 0.005, 0.1, "độ võng tối đa, tỉ lệ độ dài dây (bản app cũ: lượn 0.14)"],
+  ["period", "Chu kỳ (s)", 0.5, 8, 0.1, 3, "trái → phải → trái. 2s = mỗi giây đánh 1 phía, khớp nhịp giây"],
+  ["lag", "Lệch pha", 0, 1, 0.01, 1, "0 = 60 sợi đánh cùng lúc; > 0 = nhịp lan dần quanh vòng"],
   ["shape", "Dáng võng", 0, 1, 0.05, 1, "1 = võng chữ C (cả thân); 0 = chỉ nửa gần số lắc"],
   ["mode", "Hướng lắc", 0, 1, 1, 1, "0 = ngang thân mỗi dây; 1 = cùng sang trái / phải màn hình"],
   ["Ngẫu nhiên (mỗi sợi 1 kiểu, cố định)"],
   ["rPhase", "Pha", 0, 1, 0.05, 1, "0 = cùng lúc; 1 = mỗi sợi bắt đầu ở 1 điểm bất kỳ của nhịp"],
-  ["rDir", "Hướng", 0, 1, 0.05, 0.5, "chỉ hướng lắc = 1: 0 = cùng ngang; 1 = nghiêng tới ±90°"],
+  ["rDir", "Hướng", 0, 1, 0.05, 1, "chỉ hướng lắc = 1: 0 = cùng ngang; 1 = nghiêng tới ±90°"],
   ["rAmp", "Biên độ", 0, 1, 0.05, 0.4, "0 = mọi sợi như nhau; 1 = có sợi gần đứng yên"],
   ["rPeriod", "Chu kỳ", 0, 1, 0.05, 0.2, "0 = cùng nhịp (tick-tock); > 0 = nhịp lệch nhau, lúc khớp lúc vênh"],
   ["Dáng tĩnh + dây mới"],
   ["bend", "Cong tĩnh", 0, 0.3, 0.005, 0.04, "độ cong cố định khác nhau từng sợi (app: 0.17); 0 = dây thẳng"],
-  ["throw", "Quăng dây mới", 0, 0.6, 0.01, 0.3, "dây vừa mọc võng to rồi dịu (app: 0.4); 0 = tắt"],
-  ["Ánh sáng thở"],
+  ["throw", "Quăng dây mới", 0, 0.6, 0.01, 0.4, "dây vừa mọc võng to rồi dịu (app: 0.4); 0 = tắt"],
+  ["Ánh sáng chạy"],
   ["light", "Bật", 0, 1, 1, 1, ""],
-  ["breath", "Nhịp thở (s)", 1, 10, 0.1, 6, ""],
-  ["sharp", "Độ gắt", 1, 6, 0.1, 4, "lớn = khúc sáng ngắn, khúc xám dài"],
+  ["segLen", "Độ dài khúc sáng", 0.05, 0.6, 0.01, 0.2, "tỉ lệ độ dài dây (0.2 = 1/5 dây)"],
+  ["travel", "Thời gian chạy (s)", 0.5, 8, 0.1, 2.4, "khúc sáng đi từ đầu số về tâm trong chừng này"],
+  ["gap", "Nghỉ (s)", 0, 6, 0.1, 0, "chờ bao lâu rồi mới chạy lượt tiếp; 0 = chạy liền"],
+  ["feather", "Mép mềm", 0, 1, 0.05, 0.6, "0 = mép cắt gọn; 1 = sáng dần lên rồi tắt dần (như cos)"],
+  ["rLight", "Lệch pha từng sợi", 0, 1, 0.05, 0, "0 = 60 sợi chạy cùng lúc (vòng sáng co về tâm); 1 = mỗi sợi 1 lúc"],
 ];
 const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
-const KEY = "clock-lab-v2";
+const KEY = "clock-lab-v3";
 let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
 
 const controls = document.getElementById("controls");
@@ -334,6 +338,43 @@ function resize() {
   scale = w / VIEW;
 }
 
+// ---- Ánh sáng chạy ----
+/** Tâm khúc sáng (u, 0 = đầu số, 1 = tâm) lúc t giây; null = đang nghỉ. Tâm đi từ -L/2 tới 1 + L/2: khúc vào từ ngoài
+ *  đầu số và ra hẳn quá tâm, nên lúc lặp lại không bị giật. */
+function lightCenter(t) {
+  const L = P.segLen;
+  const cycle = P.travel + P.gap;
+  const k = ((t % cycle) + cycle) % cycle;
+  if (k >= P.travel) return null;
+  return -L / 2 + (k / P.travel) * (1 + L);
+}
+/** Độ sáng 0..1 tại u khi tâm khúc ở c: lõi phẳng rộng (1 - feather) × L, 2 mép hạ theo nửa cos. */
+function lightAt(u, c) {
+  const d = Math.abs(u - c) / (P.segLen / 2);
+  if (d >= 1) return 0;
+  const core = 1 - P.feather;
+  if (d <= core) return 1;
+  return 0.5 + 0.5 * Math.cos((Math.PI * (d - core)) / P.feather);
+}
+/** Các đoạn [a, b, mức] liền nhau cùng mức sáng trên 1 dây. Sát 2 đầu (nhất là tâm, nơi 60 sợi hội tụ) mờ đi 1 đoạn
+ *  ngắn để sáng không dồn thành đốm. */
+function lightRuns(c) {
+  const out = [];
+  let runStart = 0, runLevel = -1;
+  const flush = (end) => { if (runLevel >= 0) out.push(runStart / LIGHT_SEG, end / LIGHT_SEG, runLevel); };
+  for (let j = 0; j < LIGHT_SEG; j++) {
+    const u = (j + 0.5) / LIGHT_SEG;
+    const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
+    const level = Math.round(lightAt(u, c) * ends * LEVELS) - 1;
+    if (level === runLevel) continue;
+    flush(j);
+    runStart = j;
+    runLevel = level;
+  }
+  flush(LIGHT_SEG);
+  return out;
+}
+
 let paused = false, pauseAt = 0, offset = 0; // space = dừng hình để soi
 const clockNow = () => (paused ? pauseAt : Date.now() - offset);
 
@@ -374,20 +415,16 @@ function draw(perfNow) {
   ctx.globalAlpha = 1;
   if (!P.light) return;
 
+  // Khúc sáng chạy: mỗi sợi 1 vị trí tâm khúc c (cùng c khi rLight = 0 → tính 1 lần). Khúc cùng mức gom 1 lần stroke.
   for (const b of buckets) b.length = 0;
-  const pulse = Math.cos((TAU * t) / P.breath);
-  let runStart = 0, runLevel = -1;
-  const flush = (end) => { if (runLevel >= 0) for (let i = 0; i < sec; i++) buckets[runLevel].push(i, runStart / LIGHT_SEG, end / LIGHT_SEG); };
-  for (let j = 0; j < LIGHT_SEG; j++) {
-    const u = (j + 0.5) / LIGHT_SEG;
-    const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
-    const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** P.sharp * ends * LEVELS) - 1;
-    if (level === runLevel) continue;
-    flush(j);
-    runStart = j;
-    runLevel = level;
+  const cycle = P.travel + P.gap;
+  let runs = null, lastC = NaN;
+  for (let i = 0; i < sec; i++) {
+    const c = lightCenter(t + P.rLight * hash(i, 10) * cycle);
+    if (c === null) continue;
+    if (c !== lastC) { runs = lightRuns(c); lastC = c; }
+    for (let n = 0; n < runs.length; n += 3) buckets[runs[n + 2]].push(i, runs[n], runs[n + 1]);
   }
-  flush(LIGHT_SEG);
   ctx.lineCap = "butt";
   for (const { color, width, alpha } of layers) {
     ctx.strokeStyle = color;
