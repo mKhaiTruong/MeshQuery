@@ -7,9 +7,11 @@
  * (hoặc Esc) → card về chỗ. Mọi thông tin nằm TRONG card (Khuê: bên ngoài chỉ header + card): card mở = biểu đồ đọc được
  * + các câu của lời tóm tắt nói về nó + chân (ngày duyệt · người duyệt · nguồn). Card 01 thêm thẻ số + các câu không nhắc
  * biểu đồ nào.
+ * Từ 2026-12-22 (Khuê: card 01 "vẫn ngộn"): số của CẢ báo cáo + ngày / người duyệt / nguồn tách ra 1 card Tổng quan rộng
+ * ~44% hàng, 3 card biểu đồ nhỏ đứng sau (mặt card = tên biểu đồ). Card biểu đồ mở = chỉ biểu đồ + các câu nói về nó.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { DashCard, DashChart } from "@/lib/dashboard-rules";
 import { format } from "@/components/report/dashboardFormat";
@@ -31,6 +33,7 @@ const EASE = "cubic-bezier(0.65, 0, 0.25, 1)";
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
+const OVERVIEW = "__overview"; // id của card Tổng quan (không trùng id biểu đồ)
 
 export function Shelf({ report }: { report: PublishedReport }) {
   const { cards, charts, sentences, links } = useReportParts(report);
@@ -110,32 +113,38 @@ export function Shelf({ report }: { report: PublishedReport }) {
   const opened = open ? charts.find((c) => c.id === open.id) : undefined;
   const openedAt = opened ? charts.indexOf(opened) : -1;
   const to = open ? target(open.frame) : null;
-  // Tiêu đề card = câu đầu tiên của lời tóm tắt nói về biểu đồ đó; không có → tên biểu đồ.
-  const headline = (c: DashChart) => {
-    const i = links.findIndex((l) => l.some((x) => x.chartId === c.id));
-    return i >= 0 ? formatSummaryMoney(sentences[i]) : c.title;
+  const keep = (id: string) => (el: HTMLButtonElement | null) => {
+    if (el) sleeves.current.set(id, el);
+    else sleeves.current.delete(id);
   };
 
   return (
     <div ref={box} className={s.grid}>
+      <button
+        ref={keep(OVERVIEW)}
+        type="button"
+        className={`${s.sleeve} ${s.overview}`}
+        data-out={open?.id === OVERVIEW}
+        aria-label="Open overview"
+        onClick={() => pick(OVERVIEW)}
+      >
+        <OverviewFace cards={cards} report={report} />
+      </button>
       {charts.map((c, i) => (
         <button
           key={c.id}
-          ref={(el) => {
-            if (el) sleeves.current.set(c.id, el);
-            else sleeves.current.delete(c.id);
-          }}
+          ref={keep(c.id)}
           type="button"
-          className={s.sleeve}
+          className={`${s.sleeve} ${s.mini}`}
           data-out={open?.id === c.id}
           aria-label={`Open chart ${i + 1}: ${c.title}`}
           onClick={() => pick(c.id)}
         >
-          <Face chart={c} index={i} headline={headline(c)} />
+          <Face chart={c} index={i} />
         </button>
       ))}
       {open &&
-        opened &&
+        (opened || open.id === OVERVIEW) &&
         to &&
         createPortal(
           <>
@@ -146,19 +155,25 @@ export function Shelf({ report }: { report: PublishedReport }) {
               onClick={close}
               aria-hidden
             />
-            <div ref={record} className={s.record} data-phase={open.phase} role="dialog" aria-modal aria-label={opened.title}>
+            <div ref={record} className={s.record} data-phase={open.phase} role="dialog" aria-modal aria-label={opened?.title ?? "Overview"}>
               <div className={s.recordCover} aria-hidden>
-                <Face chart={opened} index={openedAt} headline={headline(opened)} />
+                {opened ? <Face chart={opened} index={openedAt} /> : <OverviewFace cards={cards} report={report} />}
               </div>
-              <div className={s.recordBody}>
-                <span className={s.recordNo}>
-                  {pad(openedAt + 1)} / {pad(charts.length)}
-                </span>
-                {openedAt === 0 && cards.length > 0 && <Stats cards={cards} />}
-                <MiniChart chart={opened} height={Math.max(200, Math.round(to.height * (openedAt === 0 && cards.length ? 0.4 : 0.5)))} />
-                <Related id={opened.id} first={openedAt === 0} sentences={sentences} links={links} />
-                <Meta report={report} />
-              </div>
+              {opened ? (
+                <div className={s.recordBody}>
+                  <span className={s.recordNo}>
+                    {pad(openedAt + 1)} / {pad(charts.length)}
+                  </span>
+                  <MiniChart chart={opened} height={Math.max(220, Math.round(to.height * 0.5))} />
+                  <Related id={opened.id} first={openedAt === 0} sentences={sentences} links={links} />
+                </div>
+              ) : (
+                <div className={`${s.recordBody} ${s.overviewBody}`}>
+                  <span className={s.recordNo}>OVERVIEW</span>
+                  {cards.length > 0 && <Stats cards={cards} />}
+                  <Meta report={report} />
+                </div>
+              )}
             </div>
           </>,
           open.host,
@@ -174,20 +189,53 @@ const KIND: Record<DashChart["kind"], { icon: LucideIcon; label: string }> = {
   donut: { icon: ChartPie, label: "Share" },
 };
 
-/** Mặt card: icon kiểu biểu đồ + số (như logo) góc trên; câu chính ở đáy; dòng meta chỉ lộ khi hover. */
-function Face({ chart, index, headline }: { chart: DashChart; index: number; headline: string }) {
+/** Mặt card biểu đồ (nhỏ): icon kiểu biểu đồ + số (như logo) góc trên; tên biểu đồ ở đáy; dòng meta chỉ lộ khi hover. */
+function Face({ chart, index }: { chart: DashChart; index: number }) {
   const { icon: Icon, label } = KIND[chart.kind];
   return (
     <span className={s.face}>
       <span className={s.logo}>
-        <Icon size={30} strokeWidth={2.2} />
+        <Icon size={22} strokeWidth={2.2} />
         <span>{pad(index + 1)}</span>
       </span>
       <span className={s.foot}>
-        <span className={s.headline}>{headline}</span>
+        <span className={s.headline}>{chart.title}</span>
         <span className={s.more}>
           <span>
             {label} · Open chart <ArrowRight size={16} strokeWidth={2} />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** Mặt card Tổng quan: logo "Overview", lưới số của cả báo cáo, đáy = ai duyệt lúc nào. */
+function OverviewFace({ cards, report }: { cards: DashCard[]; report: PublishedReport }) {
+  const d = new Date(report.published_at);
+  return (
+    <span className={`${s.face} ${s.overviewFace}`}>
+      <span className={s.logo}>
+        <LayoutDashboard size={26} strokeWidth={2.2} />
+        <span>Overview</span>
+      </span>
+      {cards.length > 0 && (
+        <span className={s.grid3}>
+          {cards.map((c) => (
+            <span key={c.label} className={s.cell} data-attention={!!c.attention}>
+              <span>{c.label}</span>
+              <b>{format(c.value, c.unit, c.signed)}</b>
+            </span>
+          ))}
+        </span>
+      )}
+      <span className={s.foot}>
+        <span className={s.byline}>
+          Approved by {report.approved_by} · {pad(d.getDate())}/{pad(d.getMonth() + 1)}/{d.getFullYear()}
+        </span>
+        <span className={s.more}>
+          <span>
+            Sources · Open overview <ArrowRight size={16} strokeWidth={2} />
           </span>
         </span>
       </span>
@@ -208,7 +256,7 @@ function Related({ id, first, sentences, links }: { id: string; first: boolean; 
   );
 }
 
-/** Số của cả báo cáo (card 01): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối); ghi chú của ô
+/** Số của cả báo cáo (card Tổng quan mở ra): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối); ghi chú của ô
  *  "Cần chú ý" thành 1 dòng ⚑ dưới dải. */
 function Stats({ cards }: { cards: DashCard[] }) {
   const notes = cards.filter((c) => c.attention && c.note);

@@ -3,17 +3,16 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  grid-template-columns: minmax(0, 44fr) repeat(3, minmax(0, 18.67fr)); /* Tổng quan ~44% + 3 card biểu đồ nhỏ */
+  gap: 16px;
   padding-top: 88px; /* Khuê 2026-12-22: 3 card thấp hẳn xuống, tách khỏi header */
 }
 
 /* Card dọc bo tròn lớn, trắng trên nền xám nhạt; hover → xám đi + lộ dòng meta. Đang mở → để lại chỗ trống. */
 .sleeve {
-  aspect-ratio: 4 / 5;
   padding: 0;
   border: 0;
-  border-radius: 30px;
+  border-radius: 26px;
   background: var(--chat-card);
   color: var(--chat-ink);
   text-align: left;
@@ -28,6 +27,9 @@
   outline: 1.5px solid var(--chat-ink);
   outline-offset: 4px;
 }
+.mini {
+  aspect-ratio: 3 / 5; /* chiều cao hàng = card nhỏ; card Tổng quan giãn theo */
+}
 .sleeve[data-out="true"] {
   opacity: 0;
   pointer-events: none;
@@ -40,13 +42,13 @@
   justify-content: space-between;
   width: 100%;
   height: 100%;
-  padding: 11% 11% 10%;
+  padding: 22px 18px 20px; /* px (không %): bìa đang bay giữ y lề của card nhỏ */
 }
 .logo {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1.5rem;
+  gap: 7px;
+  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -56,9 +58,9 @@
   flex-direction: column;
 }
 .headline {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 500;
-  line-height: 1.28;
+  line-height: 1.3;
   letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 5;
@@ -80,8 +82,47 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-top: 14px;
-  font-size: 0.95rem;
+  padding-top: 10px;
+  font-size: 0.8rem;
+  color: var(--chat-muted);
+}
+
+/* Card Tổng quan: logo chữ + lưới số 3 cột + dòng ai duyệt. */
+.overviewFace {
+  padding: 28px 30px 26px;
+}
+.overviewFace .logo {
+  font-size: 1.3rem;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cell > span {
+  font-size: 0.72rem;
+  color: var(--chat-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell > b {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.cell[data-attention="true"] > span {
+  color: var(--chat-ink);
+}
+.byline {
+  font-size: 0.85rem;
   color: var(--chat-muted);
 }
 .sleeve:hover .more,
@@ -109,7 +150,7 @@
   position: fixed;
   z-index: 41;
   overflow: hidden;
-  border-radius: 30px;
+  border-radius: 26px;
   outline: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent); /* theme tối: card không chìm vào nền */
   background: var(--chat-card);
   color: var(--chat-ink);
@@ -141,13 +182,16 @@
 }
 /* Chữ ở đáy bìa (câu tóm tắt + "Bars · Open chart") (Khuê 2026-12-22):
    bấm → tắt ngay lúc card vừa nhấc (chìm xuống + nhoè); đóng → card gần về chỗ thì chữ trồi lại (dòng meta không về). */
-.record[data-phase="opening"] .recordCover .foot {
+.record[data-phase="opening"] .recordCover .foot,
+.record[data-phase="opening"] .recordCover .grid3 {
   animation: footOut 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
-.record[data-phase="open"] .recordCover .foot {
+.record[data-phase="open"] .recordCover .foot,
+.record[data-phase="open"] .recordCover .grid3 {
   opacity: 0;
 }
-.record[data-phase="closing"] .recordCover .foot {
+.record[data-phase="closing"] .recordCover .foot,
+.record[data-phase="closing"] .recordCover .grid3 {
   animation: footIn 340ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; /* 380 + 340 < CLOSE_MS 750 */
 }
 @keyframes footOut {
@@ -238,6 +282,22 @@
 .stat[data-attention="true"] dt {
   color: var(--chat-ink);
 }
+/* Card Tổng quan mở: card to mà ít chữ → số to hơn, thoáng hơn. */
+.overviewBody {
+  gap: 28px;
+}
+.overviewBody .stat dd {
+  font-size: 2.2rem;
+}
+.overviewBody .stat dt {
+  font-size: 0.8rem;
+}
+.overviewBody .stat {
+  padding: 0 32px;
+}
+.overviewBody .stat:first-child {
+  padding-left: 0;
+}
 .flag {
   font-size: 0.85rem;
   color: var(--chat-muted);
@@ -263,7 +323,8 @@
   .scrim {
     transition: none;
   }
-  .recordCover .foot {
+  .recordCover .foot,
+  .recordCover .grid3 {
     animation: none !important;
   }
 }
