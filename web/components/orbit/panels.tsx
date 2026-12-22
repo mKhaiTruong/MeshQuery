@@ -3,7 +3,7 @@
  * Nội dung chat-div ngoài Chat (gọn lại 2026-12-22, Khuê: chuẩn chỉ chỉ cần Chat + History):
  * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
  *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
- * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang TicketFocus chỉ còn ticket đó (nội dung: để sau).
+ * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó ở result-div (result.tsx).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -118,27 +118,9 @@ export function History({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-/** Ticket đã Ready, mở sau màn lụa: chỉ còn ticket đó. Nội dung "ticket hoàn hảo": Khuê thiết kế sau. */
-export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
-  const { data } = useTickets();
-  const v = data?.find((x) => x.ticket.ticket_id === id);
-  return (
-    <div className={s.panel}>
-      <button type="button" className={`${s.back} ${s.roll} ${s.rise}`} style={rise(0)} onClick={onBack}>
-        <RollText text="← History" />
-      </button>
-      {v && (
-        <h2 className={`${s.focusTitle} ${s.rise}`} style={rise(1)}>
-          {v.ticket.question}
-        </h2>
-      )}
-    </div>
-  );
-}
+export const rise = (i: number) => ({ "--i": Math.min(i, 12) }) as CSSProperties; // tối đa 12 nhịp, danh sách dài không phải chờ lâu
 
-const rise = (i: number) => ({ "--i": Math.min(i, 12) }) as CSSProperties; // tối đa 12 nhịp, danh sách dài không phải chờ lâu
-
-function When({ iso }: { iso: string }) {
+export function When({ iso }: { iso: string }) {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
   return (
@@ -234,7 +216,7 @@ function Track({ step }: { step: number }) {
 
 /** Chữ lăn xoắn khi hover vào phần tử cha có class `s.roll`: từng chữ là khối 2 mặt lăn lên quanh trục ngang,
  * lệch pha nhau nên cả chữ xoắn như dải băng. Dùng chung cho tab cột trái và "remove?". */
-function RollText({ text }: { text: string }) {
+export function RollText({ text }: { text: string }) {
   return [...text].map((c, i) => {
     const ch = c === " " ? "\u00a0" : c;
     return (

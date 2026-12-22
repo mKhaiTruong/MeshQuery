@@ -1,0 +1,181 @@
+/* Biểu đồ tối giản (charts.tsx). Màu chỉ từ --chat-ink / --chat-muted của .root (orbit.module.css) → Invert Color tự đổi. */
+
+.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.caption {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.note {
+  font-size: 0.8rem;
+  color: var(--chat-muted);
+}
+
+.fade,
+.hrow,
+.hbar,
+.hvalue > span {
+  transition: opacity 260ms ease;
+}
+
+/* ── thanh ngang ── */
+.hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hrow {
+  display: grid;
+  grid-template-columns: minmax(90px, 26%) 1fr auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.85rem;
+}
+.hlabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.htrack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hbar {
+  position: relative;
+  display: block;
+  height: 9px;
+}
+.hbar > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+.href {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-left: 1px dashed var(--chat-muted);
+}
+.href[data-lit="true"] {
+  border-left: 1.5px dashed var(--chat-ink);
+}
+.hvalue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+.refNote {
+  font-size: 0.75rem;
+  color: var(--chat-muted);
+}
+.refNote[data-lit="true"] {
+  color: var(--chat-ink);
+}
+
+/* ── SVG ── */
+.svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.axis {
+  stroke: var(--chat-off);
+  stroke-width: 1;
+}
+.ref {
+  stroke: var(--chat-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.ref[data-lit="true"] {
+  stroke: var(--chat-ink);
+}
+.val {
+  fill: var(--chat-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.cat {
+  fill: var(--chat-muted);
+  font-size: 11px;
+  transition: opacity 260ms ease;
+}
+.dot {
+  transition: r 200ms ease;
+}
+
+/* ── donut ── */
+.donutWrap {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.donut {
+  flex: none;
+  width: 150px;
+  height: 150px;
+}
+.donutLegend {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.donutLegend li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.donutLegend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* ── chú thích chuỗi ── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.78rem;
+  color: var(--chat-muted);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.legend i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+.legend i[data-dashed="true"] {
+  height: 0;
+  background: none !important;
+  border-top: 2px dashed var(--chat-muted);
+}

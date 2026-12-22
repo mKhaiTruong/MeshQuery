@@ -1,0 +1,125 @@
+/* Báo cáo Ready ở tông chat-div (report.tsx). Màu từ biến của .root (orbit.module.css). */
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Lời tóm tắt: rê lên 1 câu → câu đó đậm, các câu khác nhạt đi (biểu đồ câu đó nói tới hiện / sáng lên). */
+.summary {
+  font-size: 1.375rem;
+  line-height: 1.6;
+}
+.sentence {
+  transition: color 220ms ease;
+}
+.sentence[data-off="true"] {
+  color: var(--chat-muted);
+}
+.sentence[data-linked="true"] {
+  cursor: default;
+}
+.sentence[data-linked="true"][data-on="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-decoration-color: color-mix(in srgb, var(--chat-ink) 35%, transparent);
+}
+
+/* chat: 1 khung biểu đồ + hàng số nhỏ để đổi biểu đồ. */
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 30px 24px;
+  border-radius: 24px;
+  background: var(--chat-bubble);
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: -6px 0 -4px -8px;
+}
+.tab {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--chat-muted);
+  transition: color 200ms ease;
+}
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--chat-ink);
+}
+.tab[aria-selected="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* full: thẻ số + mọi biểu đồ + nguồn. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 22px;
+  border-radius: 20px;
+  background: var(--chat-bubble);
+}
+.card[data-attention="true"] {
+  outline: 1.5px solid var(--chat-ink);
+}
+.cardLabel {
+  font-size: 0.78rem;
+  color: var(--chat-muted);
+}
+.cardValue {
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.cardNote {
+  font-size: 0.78rem;
+  color: var(--chat-muted);
+}
+
+.charts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.panel {
+  padding: 26px 30px 24px;
+  border-radius: 24px;
+  background: var(--chat-bubble);
+  transition: opacity 260ms ease;
+}
+.panel[data-dim="true"] {
+  opacity: 0.35;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--chat-muted);
+}
+.sources > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 14px;
+}
+.sources dt {
+  color: var(--chat-ink);
+}

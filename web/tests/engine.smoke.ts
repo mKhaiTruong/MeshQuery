@@ -480,5 +480,17 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   ok(status(() => engine.getTicket(mgr, del)) === 404, "xoá: đọc lại → 404");
 }
 
+// devPublish (demo 1 người / tự kiểm UI Manager): duyệt luôn 2 gate → Ready có lời + biểu đồ cho chat-div; câu cần hỏi lại thì không đổi.
+{
+  for (const q of ["ROAS tháng 10 so với tháng 9 theo campaign", "xu hướng ROAS 3 tháng gần nhất", "tổng chi phí quảng cáo tháng 10", uc03Question]) {
+    const t = engine.createTicket(mgr, { question: q }).ticket.ticket_id;
+    ok(engine.devPublish(t) === "published", `devPublish: ${q} → published`);
+    const r = engine.getTicket(mgr, t).published_report;
+    ok(!!r?.summary_text && buildDashboard(r).charts.length > 0, `devPublish: ${q} → có lời + ≥ 1 biểu đồ`);
+  }
+  const c = engine.createTicket(mgr, { question: "ROAS dạo này thế nào?" }).ticket.ticket_id;
+  ok(engine.devPublish(c) === "needs_clarification", "devPublish: câu cần hỏi lại → giữ nguyên");
+}
+
 console.log(fails ? `\n${fails} lỗi` : "\nTất cả qua");
 process.exit(fails ? 1 : 0);

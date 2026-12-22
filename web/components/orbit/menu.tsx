@@ -3,7 +3,7 @@
  * menu-div (khung phải khi chưa OPEN): mỗi mục là 1 "kênh TV" có ảnh banner tạm (public/manager/, xem CREDITS.md).
  * Nội dung kênh chỉ là ảnh, KHÔNG bấm vào trong được. Cuộn (hoặc ↑ ↓) để đổi kênh: ảnh trượt dọc chậm, wheel chữ
  * + thước vạch trượt cùng nhịp. Bấm vào menu-div = chọn kênh đang hiện: Chat → OPEN ngay (lớp TV tan trong lúc mở),
- * Result → giữ chỗ cho nội dung sau (Khuê 2026-12-22), bấm chưa làm gì.
+ * Result → OPEN thẳng vào result-div (kho báo cáo Ready, result.tsx).
  * Lớp TV cũ (hạt nhiễu + vạch quét + viền tối) chỉ có ở đây. Hạt nhiễu = 1 ô PNG vẽ 1 lần bằng canvas, chỉ dịch layer
  * (composited, không vẽ lại), nên gần như không tốn.
  * Ảnh tham khảo: design/refs/ (ảnh chụp 2026-12-21 20:21).
@@ -15,7 +15,7 @@ export type Channel = "chat" | "result";
 
 const CHANNELS = [
   { id: "chat", no: "01", kicker: "Ask your data", name: "Chat", tag: "LIVE", image: "/manager/channel-chat.jpg" },
-  { id: "result", no: "02", kicker: "Diagrams", name: "Result", tag: "SOON", image: "/manager/channel-result.jpg" },
+  { id: "result", no: "02", kicker: "Finished reports", name: "Result", tag: "READY", image: "/manager/channel-result.jpg" },
 ] as const satisfies readonly { id: Channel; no: string; kicker: string; name: string; tag: string; image: string }[];
 
 // Số chốt bằng design/labs/menu-lab.html (2026-12-22).
@@ -61,7 +61,7 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
     }
   };
   const pick = () => {
-    onPick(ch.id); // ManagerOrbit bỏ qua kênh Result (giữ chỗ)
+    onPick(ch.id);
   };
 
   const items = (field: "kicker" | "name") =>
@@ -82,7 +82,7 @@ export function MenuDiv({ hidden, onPick }: { hidden: boolean; onPick: (c: Chann
       onClick={pick}
       onWheel={onWheel}
       onKeyDown={onKey}
-      aria-label={`${ch.name}, ${ch.kicker}${ch.id === "chat" ? "" : " (coming soon)"}. Scroll or use the arrow keys to switch.`}
+      aria-label={`${ch.name}, ${ch.kicker}. Scroll or use the arrow keys to switch.`}
       aria-disabled={ch.id !== "chat"}
       style={{ "--sel": sel, "--item-step": `${ITEM_STEP}px`, "--tick-gap": `${TICK_GAP}px`, "--grain": grain } as CSSProperties}
     >

@@ -769,6 +769,17 @@ const rawEngine = {
   devToggleRateLimited: (): boolean => (llmExhausted = !llmExhausted),
   devIsRateLimited: (): boolean => llmExhausted,
 
+  /** Đóng vai Analyst duyệt luôn cả 2 gate (demo 1 người, tự kiểm UI Manager bằng CDP: `window.__mqMock.devPublish(id)`).
+   *  Gate 1 → chạy kịch bản; ra được bản nháp thì Gate 2 → publish (không kèm Business Insights). Trả trạng thái cuối. */
+  devPublish(id: string): TicketStatus | null {
+    const mt = store.get(id);
+    if (!mt) return null;
+    if (mt.ticket.status === "awaiting_plan_approval" && mt.plan) runExecution(mt, false);
+    if (mt.ticket.status === "awaiting_report_review" && mt.draft)
+      publish(mt, { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] }, mt.draft.summary_text ?? "");
+    return mt.ticket.status;
+  },
+
   /** Giả lập Analyst khác vừa revise: tăng revision → lần bấm sau gặp 409. */
   devBumpRevision(id: string): boolean {
     const mt = store.get(id);
@@ -798,3 +809,6 @@ function wrap<T extends Record<string, Fn>>(o: T): T {
 }
 
 export const engine = wrap(rawEngine);
+
+// Dev: mở engine cho script tự kiểm UI (CDP Runtime.evaluate). Không có ở bản build production.
+if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") (window as unknown as { __mqMock?: typeof engine }).__mqMock = engine;

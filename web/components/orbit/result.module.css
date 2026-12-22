@@ -1,0 +1,35 @@
+/* result-div (result.tsx). Khung panel, tiêu đề, dòng danh sách dùng chung panels.module.css. */
+
+.row {
+  min-width: 0; /* ô grid của .item: không co thì câu tóm tắt 1 dòng tràn ra ngoài thay vì "…" */
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+.row:hover {
+  opacity: 0.75;
+}
+.row:focus-visible {
+  outline: 1px solid var(--chat-ink);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+/* Câu đầu của lời tóm tắt: 1 dòng, đủ để nhớ báo cáo nói gì. */
+.headline {
+  margin-top: 6px;
+  font-size: 1rem;
+  color: var(--chat-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stamp {
+  margin-top: 10px;
+  font-size: 0.875rem;
+  color: var(--chat-muted);
+}
+
+.body {
+  margin-top: 36px;
+}

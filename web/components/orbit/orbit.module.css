@@ -133,13 +133,23 @@
   padding: 6% 8% 5%;
 }
 
+/* Lượt cuối dính đáy (margin-top: auto ở phần tử đầu, không dùng justify-content: flex-end vì khi tràn sẽ cắt mất
+   phần trên); báo cáo Ready có biểu đồ nên dài → khung tự cuộn, thanh cuộn ẩn. */
 .exchange {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 40px;
   padding-bottom: 36px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.exchange::-webkit-scrollbar {
+  display: none;
+}
+.exchange > :first-child {
+  margin-top: auto;
 }
 
 .bubble {
@@ -173,18 +183,31 @@
 .reply[data-status="failed"] {
   color: var(--chat-error);
 }
-/* Báo cáo đã xong: cả lời trả lời bấm được → hạ màn sang ticket đó. */
-.reply[data-open="true"] {
+/* Báo cáo đã xong: lời tóm tắt + biểu đồ (report.tsx) chiếm hết bề rộng, "Result →" mở ticket ở result-div. */
+.reply[data-status="published"] {
+  max-width: 100%;
+  width: 100%;
+}
+.readyBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+.toResult {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chat-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.2;
   cursor: pointer;
-  border-radius: 12px;
-  transition: opacity 200ms ease;
-}
-.reply[data-open="true"]:hover {
-  opacity: 0.75;
-}
-.reply[data-open="true"]:focus-visible {
-  outline: 1px solid var(--chat-ink);
-  outline-offset: 6px;
+  perspective: 300px;
 }
 
 .mark {
