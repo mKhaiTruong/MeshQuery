@@ -18,9 +18,7 @@
   color: var(--chat-ink);
   text-align: left;
   cursor: pointer;
-  transition:
-    background-color 260ms ease,
-    opacity 200ms ease;
+  transition: background-color 260ms ease; /* không fade opacity: card bay đáp xuống là card gốc hiện NGAY, không nháy */
 }
 .sleeve:hover,
 .sleeve:focus-visible {
@@ -117,12 +115,26 @@
   color: var(--chat-ink);
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45);
 }
+/* Bay về: card bay đổi dần thành đúng dáng card gốc (mất bóng + viền, nền trắng) → lúc tráo sang card gốc không giật. */
+.record[data-phase="closing"] {
+  outline-color: transparent;
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0);
+  transition:
+    outline-color 600ms ease,
+    box-shadow 600ms ease 100ms; /* xong trước CLOSE_MS 750 */
+}
 /* Lúc bay: thấy bìa; mở xong: bìa tan, nội dung hiện. */
 .recordCover {
   position: absolute;
   inset: 0;
   background: var(--chat-bubble);
   transition: opacity 380ms ease;
+}
+.record[data-phase="closing"] .recordCover {
+  background: var(--chat-card);
+  transition:
+    opacity 380ms ease,
+    background-color 600ms ease;
 }
 .record[data-phase="open"] .recordCover {
   opacity: 0;
