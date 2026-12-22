@@ -16,14 +16,14 @@
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
  * SVG chia lớp: TĨNH (số đã xong + giờ), ĐỘNG (chỉ số của giây hiện tại, layer GPU riêng), PHAI (sang phút mới:
- * bộ số cũ mờ đi bằng opacity). Dây của phút cũ mờ đi trong canvas cùng nhịp 0.6s.
+ * bộ số cũ bị hút về tâm, xem SUCK_MS). Dây của phút cũ rút ngắn trong canvas cùng nhịp.
  */
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import s from "./clock.module.css";
 
 const N = 60;
-const R = 205; // bán kính quỹ đạo số giây (viewBox 456×456, tâm 0,0)
+const R = 185; // bán kính quỹ đạo số giây (viewBox 456×456, tâm 0,0). Khuê 2026-12-22: thu nhỏ (cũ 205), giờ giữ cỡ
 const VIEW = 456;
 const VB = "-228 -228 456 456";
 const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới dấu ":" của giờ
@@ -31,7 +31,18 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 const SEG = 32; // số đoạn lấy mẫu 1 sợi dây
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
-const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
+// Sang phút mới (Khuê 2026-12-22): 60 số bị HÚT về tâm theo thứ tự ngẫu nhiên (cố định theo giây) trong SUCK_MS đầu
+// giây 00: mỗi số hút trong SUCK_ONE_MS, dây rút ngắn từ đầu số về tâm, số bay về tâm + nhỏ dần (CSS .secSuck cùng
+// delay / thời lượng / easing). Hút xong 00 mới hiện (CSS .secLate) và dây của nó kéo về tâm trong phần còn lại của giây.
+const SUCK_MS = 700;
+const SUCK_ONE_MS = 320;
+/** Lúc bắt đầu bị hút của số i (ms tính từ đầu giây 00). */
+const suckDelay = (i: number) => hash(i, 12) * (SUCK_MS - SUCK_ONE_MS);
+/** Tiến độ hút 0..1 của số i, ease-in (chậm rồi vụt vào) = cubic-bezier(0.55, 0, 1, 0.45) của CSS. */
+const suckAt = (i: number, ms: number) => {
+  const x = Math.min(1, Math.max(0, (ms - suckDelay(i)) / SUCK_ONE_MS));
+  return x * x * x;
+};
 // Quả lắc (giá trị chốt từ lab). Đổi số → thử ở design/labs/clock-lab.html trước.
 const PEND_AMP = 0.2; // độ võng tối đa, tỉ lệ độ dài dây
 const PEND_PERIOD_S = 3; // trái → phải → trái
@@ -250,7 +261,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       const t = now / 1000;
       const ms = Date.now() % 60000;
       const sec = Math.floor(ms / 1000);
-      const fading = motion && Math.floor(Date.now() / 60000) > startMinute && ms < FADE_MS;
+      const sucking = motion && Math.floor(Date.now() / 60000) > startMinute && ms < SUCK_MS;
       const W = cv.width;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, W);
@@ -265,20 +276,24 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       // Mọi thứ là transform trên layer riêng → compositor làm, không vẽ lại chữ; mỗi frame chỉ ghi 1 biến CSS.
       const turn = `${deg.toFixed(2)}deg`;
       if (ring.current && ring.current.style.getPropertyValue("--turn") !== turn) ring.current.style.setProperty("--turn", turn);
-      const count = fading ? N : sec + 1;
-      for (let i = 0; i < count; i++) sample(i, Date.now(), fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
+      const count = sucking ? N : sec + 1;
+      for (let i = 0; i < count; i++) sample(i, Date.now(), sucking ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
 
       // Nét dây. taper = 0 → 1 path, 1 lần stroke. taper ≠ 0 → chia STR_PIECES khúc; độ nhạt chỉ phụ thuộc vị trí dọc
       // dây (mọi sợi như nhau) → khúc k của mọi sợi chung 1 lần stroke (12 lần / lớp). full = số sợi đã mọc xong,
-      // partial = độ dài đã kéo của sợi kế tiếp (0 = không có).
-      const strokeStrings = (full: number, partial: number, mul: number) => {
+      // partial = độ dài đã kéo của sợi kế tiếp (0 = không có), from(i) = dây bắt đầu từ đâu (> 0 = đang bị hút ngắn lại).
+      const noCut = () => 0;
+      const strokeStrings = (full: number, partial: number, mul: number, from: (i: number) => number = noCut) => {
         ctx.strokeStyle = ink;
         ctx.lineWidth = strW;
         if (strTaper === 0) {
           ctx.lineCap = "round";
           ctx.globalAlpha = strA * mul;
           ctx.beginPath();
-          for (let i = 0; i < full; i++) tracePart(ctx, pts, i, 0, 1);
+          for (let i = 0; i < full; i++) {
+            const f = from(i);
+            if (f < 1) tracePart(ctx, pts, i, f, 1);
+          }
           if (partial > 0) tracePart(ctx, pts, full, 0, partial);
           ctx.stroke();
           return;
@@ -292,14 +307,22 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
           if (g <= 0) continue;
           ctx.globalAlpha = strA * mul * g;
           ctx.beginPath();
-          for (let i = 0; i < full; i++) tracePart(ctx, pts, i, a, b);
+          for (let i = 0; i < full; i++) {
+            const f = Math.max(a, from(i));
+            if (f < b) tracePart(ctx, pts, i, f, b);
+          }
           if (partial > a) tracePart(ctx, pts, full, a, Math.min(b, partial));
           ctx.stroke();
         }
       };
-      if (fading) strokeStrings(N, 0, 1 - easeOut(ms / FADE_MS));
-      // Dây đã xong + dây của giây hiện tại (đang kéo về tâm).
-      strokeStrings(sec, motion ? easeOut(Math.min(1, (ms % 1000) / DRAW_MS)) : 1, 1);
+      // Đang hút (đầu giây 00 của phút mới): chỉ có 60 dây cũ đang rút ngắn, 00 mới chưa mọc.
+      if (sucking) strokeStrings(N, 0, 1, (i) => suckAt(i, ms));
+      else {
+        // Dây đã xong + dây của giây hiện tại (đang kéo về tâm). Giây 00 sau đợt hút: kéo trong phần còn lại của giây.
+        const late = sec === 0 && Math.floor(Date.now() / 60000) > startMinute;
+        const k = late ? (ms - SUCK_MS) / (1000 - SUCK_MS) : (ms % 1000) / DRAW_MS;
+        strokeStrings(sec, motion ? easeOut(Math.min(1, k)) : 1, 1);
+      }
       if (!motion) {
         ctx.globalAlpha = 1;
         return;
@@ -410,11 +433,11 @@ export function OrbitClock() {
   const hh = now ? pad(now.getHours()) : "";
   const mm = now ? pad(now.getMinutes()) : "";
   // Số giây là chữ HTML (không phải SVG) để từng số xoay ngược riêng mà không vẽ lại: vị trí theo % của khung vuông.
-  const label = (i: number, cls: string, key: string | number = i) => (
+  const label = (i: number, cls: string, key: string | number = i, extra?: CSSProperties) => (
     <span
       key={key}
       className={cls}
-      style={{ left: `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`, top: `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%` }}
+      style={{ left: `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`, top: `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%`, ...extra }}
     >
       {pad(i)}
     </span>
@@ -425,10 +448,17 @@ export function OrbitClock() {
       {/* Vòng số: 3 lớp SVG (tĩnh / số mới / phai) cùng xoay 6° mỗi giây (Strings ghi transform). Giờ ở giữa không xoay. */}
       <div ref={ring} className={s.ring} aria-hidden>
         {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}
-        {sec >= 0 && label(sec, s.secLive, `live-${sec}`)}
+        {sec >= 0 && label(sec, rolled > 0 && sec === 0 ? `${s.secLive} ${s.secLate}` : s.secLive, `live-${sec}`)}
+        {/* Sang phút mới: bộ số cũ bị hút về tâm, mỗi số 1 lúc (cùng delay với dây trong canvas). */}
         {rolled > 0 && sec === 0 && (
-          <div key={rolled} className={`${s.ringLayer} ${s.clockFade}`}>
-            {ORBIT.map((_, i) => label(i, s.sec))}
+          <div key={rolled} className={s.ringLayer}>
+            {ORBIT.map((o, i) =>
+              label(i, `${s.sec} ${s.secSuck}`, i, {
+                "--sx": `${((-o.label.x / VIEW) * 100).toFixed(2)}cqw`,
+                "--sy": `${((-o.label.y / VIEW) * 100).toFixed(2)}cqw`,
+                animationDelay: `${Math.round(suckDelay(i))}ms`,
+              } as CSSProperties),
+            )}
           </div>
         )}
       </div>

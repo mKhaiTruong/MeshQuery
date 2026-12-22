@@ -69,15 +69,19 @@
   pointer-events: none;
   will-change: transform; /* layer riêng: vẽ lại lớp động không đụng lớp tĩnh */
 }
-.clockFade {
-  animation: fadeOut 0.6s ease-out forwards;
+/* Sang phút mới: số cũ bay về tâm (--sx / --sy = cqw tới tâm khung) + nhỏ dần về 0. Thời lượng / easing / delay
+   khớp SUCK_ONE_MS + suckAt() trong clock.tsx (dây rút ngắn cùng nhịp trong canvas). translate / scale là thuộc tính
+   riêng nên cộng dồn với transform xoay ngược của .sec. */
+.secSuck {
+  animation: suck 320ms cubic-bezier(0.55, 0, 1, 0.45) both;
 }
-@keyframes fadeOut {
+@keyframes suck {
   to {
-    opacity: 0;
+    translate: var(--sx) var(--sy);
+    scale: 0;
+    opacity: 0.4;
   }
 }
-
 .sec,
 .secLive {
   position: absolute;
@@ -99,6 +103,10 @@
     opacity: 0;
   }
 }
+/* 00 của phút mới: chờ đợt hút xong (SUCK_MS) mới hiện. */
+.secLate {
+  animation-delay: 700ms;
+}
 
 .time {
   fill: var(--clock-ink);
@@ -114,8 +122,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .secLive,
-  .clockFade {
+  .secLive {
     animation: none;
+  }
+  .secSuck {
+    display: none;
   }
 }
