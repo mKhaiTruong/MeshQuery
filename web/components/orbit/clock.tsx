@@ -67,16 +67,16 @@ const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
 const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
-// Dây như dây đàn khi chuột chạm (Khuê 2026-12-22, số chỉnh ở design/labs/clock-lab.html v9): mỗi sợi = tổng vài MODE
+// Dây như dây đàn khi chuột chạm (Khuê 2026-12-22, số CHỐT bằng design/labs/clock-lab.html v9): mỗi sợi = tổng vài MODE
 // sin(kπu) (2 đầu ghim), mỗi mode 1 lò xo tắt dần, tần số k × gốc. Chuột = ngón tay tròn bán kính PLUCK_R: chạm → lực
 // chia cho các mode (mode 1 nhiều nhất) → CẢ sợi cong, luôn mượt. Đẩy lệch quá PLUCK_AMP → tuột, bật về, rung như gảy.
 // Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
-const PLUCK_R = 10; // bán kính ngón tay
+const PLUCK_R = 13; // bán kính ngón tay
 const PLUCK_AMP = 25; // kéo lệch tối đa trước khi dây tuột
 const PLUCK_GRIP = 0.02; // độ bám: lực đẩy / độ lọt vào ngón tay
-const PLUCK_SPEED = 0.08; // tần số gốc (rad / bước con)
-const PLUCK_DAMP = 0.08; // tỉ số tắt dần mỗi mode (1 = về êm)
-const PLUCK_MODES = 3; // số mode: 1 = chỉ 1 vòm; nhiều = thêm gợn
+const PLUCK_SPEED = 0.125; // tần số gốc (rad / bước con)
+const PLUCK_DAMP = 0.25; // tỉ số tắt dần mỗi mode (1 = về êm)
+const PLUCK_MODES = 6; // số mode: 1 = chỉ 1 vòm; nhiều = thêm gợn
 const PLUCK_SUB = 2; // bước con mỗi frame
 /** MODE_SIN[j * PLUCK_MODES + k] = sin((k + 1) π u_j) tại điểm mẫu j. */
 const MODE_SIN = Float32Array.from({ length: (SEG + 1) * PLUCK_MODES }, (_, n) =>

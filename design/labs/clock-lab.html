@@ -167,17 +167,17 @@ const S = SHIP.shared;
 const K_MAX = 6;
 const SPEC = [
   ["Ngón tay (chuột)"],
-  ["r", "Bán kính", 3, 60, 1, 10, "ngón tay to cỡ này (đơn vị viewBox, ~1px); dây chạm vòng này thì bị đẩy"],
+  ["r", "Bán kính", 3, 60, 1, 13, "ngón tay to cỡ này (đơn vị viewBox, ~1px); dây chạm vòng này thì bị đẩy"],
   ["amp", "Kéo tối đa", 2, 80, 1, 25, "dây bị đẩy lệch quá chừng này thì tuột khỏi ngón tay và bật về (gảy)"],
   ["grip", "Độ bám", 0.002, 0.1, 0.001, 0.02, "ngón tay đẩy dây mạnh cỡ nào: nhỏ = dây trượt qua ngón tay; lớn = bám chặt, kéo theo chuột"],
   ["show", "Hiện ngón tay", 0, 1, 1, 0, "vẽ vòng tròn bán kính quanh chuột (chỉ để chỉnh, không ship)"],
   ["Sóng"],
-  ["speed", "Tốc độ dao động", 0.02, 0.3, 0.005, 0.08, "nhịp rung của cả sợi: nhỏ = lượn chậm, lớn = rung nhanh (dây căng)"],
-  ["damp", "Tắt dần", 0.01, 1, 0.01, 0.08, "nhỏ = rung lâu như dây đàn; 1 = về êm, không nảy"],
-  ["modes", "Độ gợn", 1, 6, 1, 3, "1 = cả dây chỉ cong 1 vòm; nhiều hơn = thêm gợn sóng nhỏ chạy dọc dây"],
+  ["speed", "Tốc độ dao động", 0.02, 0.3, 0.005, 0.125, "nhịp rung của cả sợi: nhỏ = lượn chậm, lớn = rung nhanh (dây căng)"],
+  ["damp", "Tắt dần", 0.01, 1, 0.01, 0.25, "nhỏ = rung lâu như dây đàn; 1 = về êm, không nảy"],
+  ["modes", "Độ gợn", 1, 6, 1, 6, "1 = cả dây chỉ cong 1 vòm; nhiều hơn = thêm gợn sóng nhỏ chạy dọc dây"],
 ];
 const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
-const KEY = "clock-lab-v9b-string";
+const KEY = "clock-lab-v9c-string"; // mặc định = số chốt 2026-12-22
 let D = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
 
 const controls = document.getElementById("controls");
