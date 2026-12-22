@@ -36,7 +36,7 @@
   --page: #000000;
   --clock-bg: #0a0908; /* Khuê 2026-12-22: đen hơn (cũ #15120f) */
   --clock-ink: #f4efe9;
-  --sec-ink: #7f7972;
+  --sec-ink: #d2d5da; /* trắng bạc (Khuê 2026-12-22; cũ #7f7972) */
   --sec-accent: #d0907a;
   --chat-bg: #1b1b1b;
   --chat-bubble: #2a2a2a;

@@ -87,7 +87,7 @@
   position: absolute;
   color: var(--sec-ink);
   font-family: var(--font-mono);
-  font-size: calc(100cqw * 10 / 456);
+  font-size: calc(100cqw * 10 / 456 + 2px); /* Khuê 2026-12-22: to hơn 2px */
   line-height: 1;
   white-space: nowrap;
   transform: translate(-50%, -50%) rotate(calc(var(--turn, 0deg) * -1));
