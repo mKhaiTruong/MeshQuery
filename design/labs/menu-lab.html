@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<!--
+  Menu lab: bản tách riêng của web/components/orbit/menu.tsx + menu.module.css (menu-div = "kênh TV" ở khung phải
+  /manager), không cần Next. Mở thẳng file này bằng trình duyệt. Vặn thanh trượt → "Copy config" → port về menu.module.css
+  / menu.tsx. Sân khấu giữ đúng tỉ lệ app: clock-div (giả) 40% | menu-div 60%; bấm menu = OPEN (clock-div co thành cột
+  220px, menu mờ đi lộ chat giả bên dưới), bấm cột trái = về lại. Menu ghim bề rộng lúc đóng như app (xem menu.module.css).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Menu lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 12px;
+    background: #e4e2dc;
+    font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  /* ───── Panel: nằm đè đúng chỗ clock-div (khung giả) → menu rộng y như app. OPEN thì panel mờ đi để xem trọn hiệu
+     ứng, đóng lại thì hiện lại. ───── */
+  .panel {
+    position: fixed;
+    z-index: 5;
+    left: 12px;
+    top: 12px;
+    width: calc((100vw - 24px) * 0.4 - 6px);
+    height: calc(100vh - 24px);
+    overflow-y: auto;
+    padding: 28px 32px;
+    border-radius: 40px;
+    background: #1b1b1b;
+    color: #ededed;
+    font-size: 13px;
+    transition: opacity 300ms ease;
+  }
+  body:has(.stage[data-open="true"]) .panel { opacity: 0; pointer-events: none; }
+  .panel h1 { font-size: 15px; margin: 0 0 4px; }
+  .panel p.hint { margin: 0 0 10px; color: #8a8a8a; line-height: 1.4; }
+  .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin: 18px 0 6px; }
+  .row { display: grid; grid-template-columns: 118px 1fr 48px; align-items: center; gap: 10px; margin: 6px 0; }
+  .row output { font-family: var(--font-mono); text-align: right; }
+  .row input[type="range"] { width: 100%; }
+  .row small { grid-column: 1 / -1; color: #8a8a8a; margin-top: -4px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  button.ui { font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid #444; background: #2a2a2a; color: #ededed; cursor: pointer; }
+  button.ui:hover { background: #333; }
+  pre { background: #2a2a2a; padding: 10px; border-radius: 10px; font-size: 11px; white-space: pre-wrap; display: none; }
+
+  /* ───── Sân khấu: giống bố cục /manager ───── */
+  .stage {
+    display: flex;
+    gap: 12px;
+    height: calc(100vh - 24px);
+    --radius: 40px;
+    --open-ease: cubic-bezier(0.65, 0, 0.35, 1);
+    --open-ms: 750ms;
+  }
+  .clockCol {
+    flex: 0 0 calc(40% - 6px);
+    border-radius: var(--radius);
+    background: #fcf8f5;
+    color: #8a847e;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    transition: flex-basis var(--open-ms) var(--open-ease);
+    cursor: default;
+  }
+  .stage[data-open="true"] .clockCol { flex-basis: 220px; cursor: pointer; }
+  .chatFrame {
+    position: relative;
+    flex: 1 1 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #f4f4f4;
+    color: #141414;
+  }
+  .chatFake {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 40px;
+  }
+  .chatFake .bar {
+    height: 56px;
+    border-radius: 28px;
+    background: #eaeaea;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    color: #aaa;
+  }
+
+  /* ───── menu-div (chép từ menu.module.css; số đổi được = biến CSS do panel ghi) ───── */
+  .menu {
+    --menu-ink: #f4efe9;
+    --slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --wheel-ease: cubic-bezier(0.65, 0, 0.35, 1);
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: var(--menu-w, 100%);
+    z-index: 2;
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    background: #111;
+    color: var(--menu-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: opacity var(--hide-ms) ease, visibility 0s 0s;
+  }
+  .menu[aria-disabled="true"] { cursor: default; }
+  .menu[data-hidden="true"] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--hide-ms) ease var(--hide-delay), visibility 0s calc(var(--hide-ms) + var(--hide-delay));
+  }
+  .menu[data-hidden="true"] .tv,
+  .menu[data-hidden="true"] .wheel,
+  .menu[data-hidden="true"] .no,
+  .menu[data-hidden="true"] .tag { opacity: 0; }
+  .menu[data-hidden="true"] .grain { animation-play-state: paused; }
+
+  .zoom { position: absolute; inset: 0; transition: transform var(--zoom-ms) var(--slide-ease); will-change: transform; }
+  .menu[data-browsing="true"] .zoom { transform: scale(var(--browse-scale)); }
+  .reel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--reel-gap);
+    transform: translateY(calc(var(--sel) * (-100% - var(--reel-gap))));
+    transition: transform var(--slide-ms) var(--slide-ease);
+  }
+  .slide {
+    flex: 0 0 100%;
+    border-radius: var(--slide-radius);
+    background-position: center;
+    background-size: cover;
+    opacity: var(--dim);
+    transition: opacity var(--zoom-ms) ease;
+    will-change: opacity;
+  }
+  .slide[data-on="true"], .menu[data-browsing="false"] .slide { opacity: 1; }
+
+  .tv {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / var(--vignette)) 100%),
+      repeating-linear-gradient(to bottom, rgb(0 0 0 / var(--scan)) 0 1px, transparent 1px 3px),
+      rgb(0 0 0 / var(--darken));
+    transition: opacity var(--tv-ms) ease;
+  }
+  .grain {
+    position: absolute;
+    inset: -80px;
+    background-image: var(--grain);
+    opacity: var(--grain-a);
+    will-change: transform;
+    animation: grain var(--grain-s) steps(1) infinite;
+  }
+  @keyframes grain {
+    0% { transform: translate(0, 0); }
+    20% { transform: translate(-53px, 31px); }
+    40% { transform: translate(37px, -61px); }
+    60% { transform: translate(-19px, -43px); }
+    80% { transform: translate(67px, 47px); }
+  }
+
+  .no, .tag {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    opacity: 0.8;
+    transition: opacity var(--tv-ms) ease;
+  }
+  .no { left: 40px; }
+  .tag { right: 40px; }
+  .wheel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 64px 1fr;
+    align-items: center;
+    column-gap: 24px;
+    text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+    transition: opacity var(--tv-ms) ease;
+  }
+  .col { position: relative; height: 0; }
+  .item {
+    position: absolute;
+    top: 0;
+    display: block;
+    font-size: var(--font-px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transform: translateY(calc(-50% + var(--off) * var(--item-step))) scale(var(--item-scale));
+    opacity: var(--item-a);
+    transition: transform var(--wheel-ms) var(--wheel-ease), opacity var(--wheel-ms) ease;
+  }
+  .item[data-on="true"] { transform: translateY(-50%) scale(1); opacity: 1; }
+  .left .item { right: 0; transform-origin: 100% 50%; }
+  .right .item { left: 0; transform-origin: 0 50%; }
+  .ruler {
+    position: relative;
+    height: calc(var(--item-step) * 1.5);
+    mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  }
+  .rulerTrack {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% - 20 * var(--tick-gap));
+    transform: translateY(calc(var(--sel) * -1 * var(--item-step)));
+    transition: transform var(--wheel-ms) var(--wheel-ease);
+  }
+  .tick { position: relative; display: block; height: var(--tick-gap); }
+  .tick::before {
+    content: "";
+    position: absolute;
+    top: -0.75px;
+    left: 50%;
+    width: var(--tick-w);
+    height: 1.5px;
+    background: currentColor;
+    opacity: 0.55;
+    transform: translateX(-50%);
+  }
+  .needle { position: absolute; top: calc(50% - 0.75px); left: 0; right: 0; height: 1.5px; background: currentColor; }
+</style>
+</head>
+<body>
+  <aside class="panel">
+    <h1>Menu lab</h1>
+    <p class="hint">Cuộn / ↑↓ trên menu để đổi kênh. Bấm kênh Chat = OPEN (panel ẩn đi để xem trọn), bấm cột kem bên trái = về lại. Vặn xong → "Copy config" gửi Claude.</p>
+    <div id="controls"></div>
+    <div class="btns">
+      <button class="ui" id="browse">Giữ dạng lướt</button>
+      <button class="ui" id="reset">Reset</button>
+      <button class="ui" id="copy">Copy config</button>
+    </div>
+    <pre id="out"></pre>
+  </aside>
+
+  <div class="stage" id="stage" data-open="false">
+    <div class="clockCol" id="clockCol">clock-div (giả)</div>
+    <section class="chatFrame" id="chatFrame">
+      <div class="chatFake"><div class="bar">Ask about spend, revenue, ROAS…</div></div>
+      <button type="button" class="menu" id="menu" data-hidden="false" data-browsing="false">
+        <span class="zoom" aria-hidden="true"><span class="reel" id="reel"></span></span>
+        <span class="tv" aria-hidden="true"><span class="grain"></span></span>
+        <span class="no" id="no"></span>
+        <span class="tag" id="tag"></span>
+        <span class="wheel" aria-hidden="true">
+          <span class="col left" id="colL"></span>
+          <span class="ruler"><span class="rulerTrack" id="track"></span><span class="needle"></span></span>
+          <span class="col right" id="colR"></span>
+        </span>
+      </button>
+    </section>
+  </div>
+
+<script>
+// ---- Thông số: [key, nhãn, min, max, step, mặc định (= app hiện tại), gợi ý, đơn vị CSS] ----
+const SPEC = [
+  ["Lướt (cuộn → thu nhỏ thành thẻ)"],
+  ["browseScale", "Thu nhỏ còn", 0.4, 1, 0.01, 0.7, "cỡ thẻ lúc đang lướt (1 = không thu)", ""],
+  ["reelGap", "Khe giữa thẻ", 0, 320, 5, 140, "px giữa 2 banner", "px"],
+  ["zoomMs", "Thu / phóng (ms)", 100, 1500, 10, 550, "thời gian thu nhỏ lúc bắt đầu cuộn, phóng lại lúc ngừng", "ms"],
+  ["settleMs", "Ngừng bao lâu", 100, 1500, 10, 450, "ms ngừng cuộn thì thẻ giữa phóng to kín khung", ""],
+  ["slideMs", "Trượt kênh (ms)", 200, 2500, 20, 1100, "dải banner trượt sang kênh mới", "ms"],
+  ["dim", "Thẻ phụ mờ", 0, 1, 0.01, 0.55, "opacity thẻ không chọn lúc lướt", ""],
+  ["slideRadius", "Bo góc thẻ", 0, 60, 1, 28, "px", "px"],
+  ["Wheel chữ + thước"],
+  ["wheelMs", "Wheel trượt (ms)", 100, 1500, 10, 600, "chữ + thước vạch trượt cùng nhịp", "ms"],
+  ["itemStep", "Khoảng cách mục", 30, 120, 1, 60, "px giữa 2 dòng chữ (thước trượt đúng bằng chừng này)", "px"],
+  ["fontPx", "Cỡ chữ", 16, 48, 1, 28, "px của tên kênh đang chọn", "px"],
+  ["itemScale", "Mục phụ cỡ", 0.3, 1, 0.01, 0.62, "tỉ lệ cỡ chữ mục không chọn", ""],
+  ["itemA", "Mục phụ mờ", 0, 1, 0.01, 0.55, "opacity mục không chọn", ""],
+  ["tickGap", "Vạch cách", 4, 20, 1, 10, "px giữa 2 vạch thước", "px"],
+  ["tickW", "Vạch dài", 8, 60, 1, 26, "px", "px"],
+  ["Lớp TV"],
+  ["darken", "Tối ảnh", 0, 0.8, 0.01, 0.28, "lớp đen phủ đều", ""],
+  ["vignette", "Viền tối", 0, 1, 0.01, 0.45, "tối dần ra 4 góc", ""],
+  ["scan", "Vạch quét", 0, 0.5, 0.01, 0.12, "độ đậm vạch ngang", ""],
+  ["grainA", "Hạt nhiễu", 0, 0.4, 0.01, 0.1, "opacity lớp hạt", ""],
+  ["grainS", "Nhịp nhiễu (s)", 0.1, 2, 0.05, 0.5, "1 vòng 5 bước nhảy", "s"],
+  ["Mở (bấm kênh Chat)"],
+  ["tvMs", "Chữ + TV tan (ms)", 0, 1000, 10, 250, "chữ, thước, lớp TV mờ đi trước", "ms"],
+  ["hideMs", "Menu mờ (ms)", 0, 1500, 10, 500, "cả menu mờ đi để lộ chat", "ms"],
+  ["hideDelay", "Mờ trễ (ms)", 0, 800, 10, 150, "chờ chừng này mới bắt đầu mờ cả menu", "ms"],
+  ["Cuộn chuột / touchpad"],
+  ["wheelStep", "Ngưỡng cuộn", 5, 200, 5, 40, "cộng dồn deltaY tới chừng này mới đổi 1 kênh", ""],
+  ["wheelLock", "Khoá sau đổi (ms)", 0, 1500, 10, 700, "nghỉ sau mỗi lần đổi, khỏi trượt nhiều kênh 1 lúc", ""],
+];
+const CSS_VAR = {
+  browseScale: "--browse-scale", reelGap: "--reel-gap", zoomMs: "--zoom-ms", slideMs: "--slide-ms", dim: "--dim",
+  slideRadius: "--slide-radius", wheelMs: "--wheel-ms", itemStep: "--item-step", fontPx: "--font-px", itemScale: "--item-scale",
+  itemA: "--item-a", tickGap: "--tick-gap", tickW: "--tick-w", darken: "--darken", vignette: "--vignette", scan: "--scan",
+  grainA: "--grain-a", grainS: "--grain-s", tvMs: "--tv-ms", hideMs: "--hide-ms", hideDelay: "--hide-delay",
+};
+const UNIT = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[7]]));
+const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
+const KEY = "menu-lab-v1";
+let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+
+const menu = document.getElementById("menu");
+const applyVars = () => {
+  for (const [k, v] of Object.entries(CSS_VAR)) menu.style.setProperty(v, `${P[k]}${UNIT[k] || ""}`);
+};
+
+const controls = document.getElementById("controls");
+function buildControls() {
+  controls.innerHTML = "";
+  for (const r of SPEC) {
+    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; controls.append(h); continue; }
+    const [key, label, min, max, step, , note] = r;
+    const row = document.createElement("label");
+    row.className = "row";
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
+    const input = row.querySelector("input");
+    const out = row.querySelector("output");
+    input.value = P[key];
+    out.textContent = P[key];
+    input.addEventListener("input", () => {
+      P[key] = parseFloat(input.value);
+      out.textContent = P[key];
+      localStorage.setItem(KEY, JSON.stringify(P));
+      applyVars();
+    });
+    controls.append(row);
+  }
+}
+buildControls();
+applyVars();
+document.getElementById("reset").onclick = () => { P = { ...DEFAULTS }; localStorage.removeItem(KEY); buildControls(); applyVars(); };
+document.getElementById("copy").onclick = () => {
+  const txt = JSON.stringify(P);
+  navigator.clipboard?.writeText(txt).catch(() => {});
+  const out = document.getElementById("out");
+  out.textContent = txt;
+  out.style.display = "block";
+};
+
+// ---- Kênh (chép từ menu.tsx) ----
+const IMG = "../../web/public/manager/";
+const CHANNELS = [
+  { id: "chat", no: "01", kicker: "Ask your data", name: "Chat", tag: "LIVE", image: IMG + "channel-chat.jpg" },
+  { id: "result", no: "02", kicker: "Diagrams", name: "Result", tag: "SOON", image: IMG + "channel-result.jpg" },
+];
+const TICKS = 41;
+const reel = document.getElementById("reel");
+const slides = CHANNELS.map((c) => { const sp = document.createElement("span"); sp.className = "slide"; sp.style.backgroundImage = `url(${c.image})`; reel.append(sp); return sp; });
+const mkItems = (col, field) => CHANNELS.map((c) => { const sp = document.createElement("span"); sp.className = "item"; sp.textContent = c[field]; col.append(sp); return sp; });
+const itemsL = mkItems(document.getElementById("colL"), "kicker");
+const itemsR = mkItems(document.getElementById("colR"), "name");
+const track = document.getElementById("track");
+for (let i = 0; i < TICKS; i++) { const t = document.createElement("span"); t.className = "tick"; track.append(t); }
+
+let sel = 0;
+function render() {
+  menu.style.setProperty("--sel", sel);
+  slides.forEach((s, i) => (s.dataset.on = i === sel));
+  [itemsL, itemsR].forEach((arr) => arr.forEach((it, i) => { it.dataset.on = i === sel; it.style.setProperty("--off", i - sel); }));
+  document.getElementById("no").textContent = CHANNELS[sel].no;
+  document.getElementById("tag").textContent = CHANNELS[sel].tag;
+  menu.setAttribute("aria-disabled", CHANNELS[sel].id !== "chat");
+}
+render();
+
+// Grain: ô nhiễu 160×160 vẽ 1 lần
+(() => {
+  const n = 160, c = document.createElement("canvas");
+  c.width = c.height = n;
+  const ctx = c.getContext("2d"), img = ctx.createImageData(n, n);
+  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  ctx.putImageData(img, 0, 0);
+  menu.style.setProperty("--grain", `url(${c.toDataURL("image/png")})`);
+})();
+
+// ---- Lướt + đổi kênh ----
+let holdBrowse = false, settleTimer = 0, acc = 0, lockUntil = 0;
+const setBrowsing = (b) => (menu.dataset.browsing = b || holdBrowse);
+const browse = () => {
+  setBrowsing(true);
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => setBrowsing(false), P.settleMs);
+};
+const step = (d) => { sel = Math.min(CHANNELS.length - 1, Math.max(0, sel + d)); render(); };
+menu.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  browse();
+  const now = performance.now();
+  if (now < lockUntil) return;
+  acc += e.deltaY;
+  if (Math.abs(acc) < P.wheelStep) return;
+  step(Math.sign(acc));
+  acc = 0;
+  lockUntil = now + P.wheelLock;
+}, { passive: false });
+menu.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); browse(); step(e.key === "ArrowDown" ? 1 : -1); }
+});
+document.getElementById("browse").onclick = (e) => {
+  holdBrowse = !holdBrowse;
+  e.target.textContent = holdBrowse ? "Thả dạng lướt" : "Giữ dạng lướt";
+  setBrowsing(holdBrowse);
+};
+
+// ---- OPEN / đóng (giống ManagerOrbit: khung phải nở, cột trái co 220px, menu mờ) ----
+const stage = document.getElementById("stage");
+const chatFrame = document.getElementById("chatFrame");
+// Bề rộng khung phải lúc ĐÓNG = 60% sân khấu trừ nửa khe (như calc trong menu.module.css); sân khấu không đổi cỡ khi mở.
+const pinWidth = () => menu.style.setProperty("--menu-w", `${stage.clientWidth * 0.6 - 6}px`);
+new ResizeObserver(pinWidth).observe(stage);
+menu.addEventListener("click", () => {
+  if (CHANNELS[sel].id !== "chat") return;
+  stage.dataset.open = "true";
+  menu.dataset.hidden = "true";
+});
+document.getElementById("clockCol").addEventListener("click", () => {
+  if (stage.dataset.open !== "true") return;
+  stage.dataset.open = "false";
+  menu.dataset.hidden = "false";
+});
+</script>
+</body>
+</html>
