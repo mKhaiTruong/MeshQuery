@@ -1,9 +1,8 @@
 <!DOCTYPE html>
 <!--
-  Clock lab v5 (2026-12-22): bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next). Mở thẳng file.
-  Chỉ còn 3 nhóm núm: ĐẬM NHẠT của dây, ĐẬM NHẠT của vệt sáng (2 nhóm này lưu RIÊNG cho theme tối / sáng), BIÊN ĐỘ dao
-  động (dùng chung). Mọi thông số khác (chu kỳ 3s, lệch pha, hướng, độ dài khúc sáng 0.6, chạy 1.4s tâm → số…) cố định
-  = số đang ship trong clock.tsx (đã chốt ở lab v4). Ưng → "Copy config" gửi Claude → port về clock.tsx + clock.module.css.
+  Clock lab v8 (2026-12-22): bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next). Mở thẳng file.
+  Chỉ còn núm cho hiệu ứng DÂY NÉ CHUỘT (rê chuột vào bó dây để thử). Mọi thông số khác cố định = số đang ship (SHIP bên
+  dưới, đã chốt ở lab v5–v7). Ưng → "Copy config" gửi Claude → port về DODGE_* trong clock.tsx.
 -->
 <html lang="en">
 <head>
@@ -122,8 +121,8 @@
   </section>
 
   <aside class="panel">
-    <h1>Clock lab</h1>
-    <p class="hint">Đậm nhạt dây + vệt sáng, biên độ lắc. Nhóm có nhãn <b id="themeTag"></b> lưu riêng theo theme: bấm Invert để chỉnh theme kia. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy.</p>
+    <h1>Clock lab · né chuột</h1>
+    <p class="hint">Rê chuột vào bó dây để thử né. Vặn xong → "Copy config" gửi Claude. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy (dừng hình vẫn né được).</p>
     <div id="controls"></div>
     <div class="btns">
       <button id="invert">Invert</button>
@@ -151,96 +150,125 @@ const LIGHT_COLORS = {
   light: [["cam", "#c27a3a"], ["mực", "#1a0f0a"], ["kem", "#fffaf0"]],
 };
 
-// ---- Núm: [key, nhãn, min, max, step, mặc định tối, mặc định sáng | null = dùng chung, ghi chú] ----
-const SPEC = [
-  ["theme", "Đậm nhạt dây"],
-  ["strA", "Độ đậm", 0, 1, 0.01, 0.2, 0.16, "opacity nét dây (ship: tối 0.2, sáng 0.16)"],
-  ["strW", "Bề dày", 0.1, 2, 0.05, 0.5, 0.4, "đơn vị viewBox 456 (ship: tối 0.5, sáng 0.4)"],
-  ["strHub", "Dọc dây", -1, 1, 0.05, -0.5, 0, "< 0 = nhạt dần ra đầu số; > 0 = nhạt dần về tâm (tâm 60 sợi chụm lại, dễ thành cục đen)"],
-  ["ageFade", "Dây cũ nhạt", 0, 1, 0.05, 0, 0, "0 = mọi sợi như nhau; 1 = sợi giây 00 gần tắt hẳn ở giây 59 (sợi mới đậm nhất)"],
-  ["rStrA", "Từng sợi khác nhau", 0, 1, 0.05, 0, 0, "0 = đều; 1 = có sợi gần vô hình (cố định theo giây)"],
-  ["theme", "Vệt sáng"],
-  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.6, 0.18, "alpha lõi ở giữa vệt (ship: tối 0.6, sáng 0.18)"],
-  ["lightW", "Bề dày lõi", 0.1, 3, 0.05, 0.5, 1, "ship: tối 0.5, sáng 1 (lớp cam)"],
-  ["lightC", "Màu", 0, 3, 1, 0, 0, "tối: trắng (ship) / bạc / cam / gạch · sáng: cam (ship) / mực / kem"],
-  ["glowA", "Quầng", 0, 0.6, 0.01, 0, 0, "lớp mờ rộng bao ngoài lõi; 0 = tắt (đang ship)"],
-  ["glowW", "Bề rộng quầng", 1, 10, 0.1, 1, 3.2, ""],
-  ["feather", "Mép mềm", 0, 1, 0.05, 1, 1, "0 = khúc sáng cắt gọn, sáng đều; 1 = sáng dần lên rồi tắt dần (vòm cos)"],
-  ["dim", "Dây tối dưới vệt", 0, 1, 0.05, 0, 0, "chỗ vệt đi qua thì nét dây nhạt đi → vệt nổi hơn mà không cần sáng hơn"],
-  ["shared", "Biên độ dao động"],
-  ["amp", "Biên độ", 0, 0.4, 0.005, 0.2, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.2)"],
-  ["rAmp", "Lệch biên độ", 0, 1, 0.05, 0.5, null, "0 = mọi sợi lắc như nhau; 1 = có sợi gần đứng yên (đang ship 0.5)"],
-  ["ampAge", "Dây cũ lắc ít", 0, 1, 0.05, 0, null, "0 = như nhau; 1 = sợi mới lắc đủ biên độ, sợi cũ nhất gần đứng yên"],
-  ["ampBreath", "Biên độ thở", 0, 1, 0.05, 0.5, null, "biên độ phồng / xẹp chậm theo nhịp dưới; 0 = đều"],
-  ["breathS", "Nhịp thở (s)", 1, 30, 0.5, 2, null, "chỉ có tác dụng khi Biên độ thở > 0"],
-  ["throw", "Quăng dây mới", 0, 0.8, 0.01, 0.4, null, "dây vừa mọc võng to rồi dịu trong ~2.5s (đang ship 0.4); 0 = tắt"],
-];
-const THEMED = SPEC.filter((r) => r.length > 2 && r[6] !== null).map((r) => r[0]);
-const SHARED = SPEC.filter((r) => r.length > 2 && r[6] === null).map((r) => r[0]);
-const defaults = () => ({
-  dark: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[5]])),
-  light: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[6]])),
-  shared: Object.fromEntries(SPEC.filter((r) => SHARED.includes(r[0])).map((r) => [r[0], r[5]])),
-});
-const KEY = "clock-lab-v7"; // v7: mặc định = số ship 2026-12-22 chiều (trắng, nhạt ra đầu số, biên độ thở)
-let CFG = (() => {
-  const d = defaults(), saved = JSON.parse(localStorage.getItem(KEY) || "{}");
-  return { dark: { ...d.dark, ...saved.dark }, light: { ...d.light, ...saved.light }, shared: { ...d.shared, ...saved.shared } };
-})();
+// ---- Số đang ship (đã chốt ở lab v5–v7, không còn núm) ----
+const SHIP = {
+  dark: { strA: 0.2, strW: 0.5, strHub: -0.5, ageFade: 0, rStrA: 0, lightA: 0.6, lightW: 0.5, lightC: 0, glowA: 0, glowW: 1, feather: 1, dim: 0 },
+  light: { strA: 0.16, strW: 0.4, strHub: 0, ageFade: 0, rStrA: 0, lightA: 0.18, lightW: 1, lightC: 0, glowA: 0, glowW: 3.2, feather: 1, dim: 0 },
+  shared: { amp: 0.2, rAmp: 0.5, ampAge: 0, ampBreath: 0.5, breathS: 2, throw: 0.4 },
+};
 const themeKey = () => (document.body.dataset.inverted === "true" ? "dark" : "light");
-let T = CFG.dark, S = CFG.shared; // T = núm của theme đang xem, S = dùng chung
+let T = SHIP.dark;
+const S = SHIP.shared;
+
+// ---- Núm: dây né chuột (lab v8, 2026-12-22). [key, nhãn, min, max, step, mặc định = đang ship, ghi chú] ----
+const SPEC = [
+  ["Vùng chạm"],
+  ["r", "Bán kính", 5, 80, 1, 30, "chuột cách dây dưới chừng này (đơn vị viewBox, ~1px) thì dây mới né"],
+  ["p", "Độ gắt", 0.3, 4, 0.1, 1, "1 = né giảm đều theo khoảng cách; > 1 = chỉ dây sát chuột mới né mạnh; < 1 = cả vùng né gần đều"],
+  ["show", "Hiện vùng chạm", 0, 1, 1, 0, "vẽ vòng tròn bán kính quanh chuột (chỉ để chỉnh, không ship)"],
+  ["Độ né"],
+  ["amp", "Độ né", 0, 50, 0.5, 16, "dây dời xa nhất chừng này khi chuột chạm đúng dây"],
+  ["w", "Bề rộng khúc võng", 0.05, 0.6, 0.01, 0.2, "tỉ lệ độ dài dây: nhỏ = gập gọn quanh chuột; lớn = cả thân dây cong theo"],
+  ["Chuyển động"],
+  ["kIn", "Tốc độ né", 0.02, 0.5, 0.01, 0.18, "chuột tới → dây dạt ra nhanh hay chậm"],
+  ["kOut", "Tốc độ trôi về", 0.01, 0.5, 0.01, 0.18, "chuột đi → dây về chỗ cũ nhanh hay chậm"],
+  ["bounce", "Nảy", 0, 0.9, 0.05, 0, "0 = về êm; > 0 = rung qua lại vài nhịp như dây đàn rồi mới yên"],
+];
+const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
+const KEY = "clock-lab-v8-dodge";
+let D = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
 
 const controls = document.getElementById("controls");
-const fmt = (key, v) => (key === "lightC" ? (LIGHT_COLORS[themeKey()][v] ?? LIGHT_COLORS[themeKey()][0])[0] : v);
 function buildControls() {
-  T = CFG[themeKey()];
-  S = CFG.shared;
-  const tName = themeKey() === "dark" ? "theme tối" : "theme sáng";
-  document.getElementById("themeTag").textContent = tName;
   controls.innerHTML = "";
   for (const r of SPEC) {
-    if (r.length === 2) {
-      const h = document.createElement("h2");
-      h.innerHTML = r[0] === "theme" ? `${r[1]} <em>· ${tName}</em>` : `${r[1]} <em>· chung</em>`;
-      controls.append(h);
-      continue;
-    }
-    const [key, label, min, max, step, , , note] = r;
-    const bag = THEMED.includes(key) ? T : S;
+    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; controls.append(h); continue; }
+    const [key, label, min, max, step, , note] = r;
     const row = document.createElement("label");
     row.className = "row";
-    const hi = key === "lightC" ? LIGHT_COLORS[themeKey()].length - 1 : max;
-    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${hi}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
     const input = row.querySelector("input"), out = row.querySelector("output");
-    input.value = bag[key];
-    out.textContent = fmt(key, bag[key]);
+    input.value = D[key];
+    out.textContent = D[key];
     input.addEventListener("input", () => {
-      bag[key] = parseFloat(input.value);
-      out.textContent = fmt(key, bag[key]);
-      localStorage.setItem(KEY, JSON.stringify(CFG));
+      D[key] = parseFloat(input.value);
+      out.textContent = D[key];
+      localStorage.setItem(KEY, JSON.stringify(D));
     });
     controls.append(row);
   }
 }
-document.getElementById("reset").onclick = () => { CFG = defaults(); localStorage.removeItem(KEY); buildControls(); };
+document.getElementById("reset").onclick = () => { D = { ...DEFAULTS }; localStorage.removeItem(KEY); buildControls(); };
 document.getElementById("copy").onclick = () => {
-  const named = (t) => ({ ...CFG[t], lightC: (LIGHT_COLORS[t][CFG[t].lightC] ?? LIGHT_COLORS[t][0])[1] });
-  const txt = JSON.stringify({ dark: named("dark"), light: named("light"), shared: CFG.shared });
+  const { show, ...cfg } = D;
+  const txt = JSON.stringify(cfg);
   navigator.clipboard?.writeText(txt).catch(() => {});
   const out = document.getElementById("out");
   out.textContent = txt;
   out.style.display = "block";
 };
-// Theme: mặc định tối, nhớ lựa chọn. Đổi theme → panel hiện núm của theme đó.
 document.body.dataset.inverted = localStorage.getItem("clock-lab-theme") ?? "true";
 const invert = () => {
   document.body.dataset.inverted = document.body.dataset.inverted === "true" ? "false" : "true";
   localStorage.setItem("clock-lab-theme", document.body.dataset.inverted);
+  T = SHIP[themeKey()];
   readColors();
-  buildControls();
 };
 document.getElementById("invert").onclick = invert;
+T = SHIP[themeKey()];
 buildControls();
+
+// ---- Né chuột (giống clock.tsx applyDodge): lò xo mỗi sợi [độ né, u tâm khúc võng, phía ±1, vận tốc] ----
+let mx = 1e9, my = 1e9;
+const dodge = new Float32Array(N * 4);
+const raw = new Float32Array((SEG + 1) * 2);
+document.querySelector(".frame").addEventListener("pointermove", (e) => {
+  const r = document.getElementById("cv").getBoundingClientRect();
+  mx = ((e.clientX - r.left) / r.width) * VIEW - VIEW / 2;
+  my = ((e.clientY - r.top) / r.height) * VIEW - VIEW / 2;
+});
+document.querySelector(".frame").addEventListener("pointerleave", () => { mx = my = 1e9; });
+/** Lò xo rời rạc: k = tốc độ (né / trôi về), nảy = bớt giảm chấn (0 = vừa đủ không vọt quá). */
+function springStep(k, target) {
+  const kk = target > 0 ? D.kIn : D.kOut;
+  const a = dodge[k], v = dodge[k + 3];
+  const nv = v * (1 - 2 * kk * (1 - D.bounce)) + (target - a) * kk * kk;
+  dodge[k + 3] = nv;
+  dodge[k] = a + nv;
+}
+function applyDodge(count) {
+  for (let i = 0; i < count; i++) {
+    const base = i * (SEG + 1) * 2, k = i * 4;
+    let best = Infinity, bj = 0;
+    if (mx < 1e8) {
+      for (let j = 0; j <= SEG; j++) {
+        const dx = pts[base + 2 * j] - mx, dy = pts[base + 2 * j + 1] - my, d2 = dx * dx + dy * dy;
+        if (d2 < best) { best = d2; bj = j; }
+      }
+    }
+    const d = Math.sqrt(best);
+    let target = 0;
+    if (d < D.r) {
+      target = D.amp * Math.pow(1 - d / D.r, D.p);
+      const j0 = Math.min(bj, SEG - 1);
+      const tx = pts[base + 2 * j0 + 2] - pts[base + 2 * j0], ty = pts[base + 2 * j0 + 3] - pts[base + 2 * j0 + 1];
+      const side = (pts[base + 2 * bj] - mx) * -ty + (pts[base + 2 * bj + 1] - my) * tx;
+      if (d > 1.5 || dodge[k + 2] === 0) dodge[k + 2] = side >= 0 ? 1 : -1;
+      dodge[k + 1] = bj / SEG;
+    }
+    springStep(k, target);
+    if (Math.abs(dodge[k]) < 0.02 && Math.abs(dodge[k + 3]) < 0.02) { dodge[k] = dodge[k + 3] = 0; continue; }
+    const u0 = dodge[k + 1], amt = dodge[k] * dodge[k + 2];
+    raw.set(pts.subarray(base, base + (SEG + 1) * 2));
+    for (let j = 1; j < SEG; j++) {
+      const u = j / SEG;
+      const tx = raw[2 * j + 2] - raw[2 * j - 2], ty = raw[2 * j + 3] - raw[2 * j - 1], tl = Math.hypot(tx, ty) || 1;
+      const g = amt * Math.exp(-(((u - u0) / D.w) ** 2)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 6);
+      pts[base + 2 * j] += (-ty / tl) * g;
+      pts[base + 2 * j + 1] += (tx / tl) * g;
+    }
+  }
+}
 
 // ---- Vòng số (giống clock.tsx) ----
 const START_DEG = 180; // giây 00 ở hướng 9 giờ, chạy ngược chiều kim; vòng xoay giữ số mới nhất luôn ở đó
@@ -447,7 +475,17 @@ function draw() {
     const len = i < sec ? 1 : easeOut(Math.min(1, (ms % 1000) / DRAW_MS));
     if (len > 0) cur.push([i, len, ageOf(i)]);
   }
+  applyDodge(sec + 1);
   drawStrings(cur, 1, t, true);
+  if (D.show && mx < 1e8) {
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.arc(mx, my, D.r, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   // Vệt sáng: quầng (nếu bật) rồi lõi. Khúc cùng mức gom 1 lần stroke.
   for (const b of buckets) b.length = 0;

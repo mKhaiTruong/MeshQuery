@@ -69,10 +69,14 @@ const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 // Né chuột (Khuê 2026-12-22): chuột tới gần dây → khúc dây gần chuột võng sang phía kia (chuông Gauss quanh điểm gần
 // nhất, 2 đầu vẫn ghim), rồi trôi về khi chuột đi. Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
+// Số chỉnh ở design/labs/clock-lab.html v8 (mục né chuột).
 const DODGE_R = 30; // chuột trong bán kính này mới đẩy (Khuê: né xa hơn, cũ 22)
+const DODGE_P = 1; // độ gắt: né = AMP × (1 - d/R)^P
 const DODGE_AMP = 16; // độ né tối đa (cũ 8)
 const DODGE_W = 0.2; // bề rộng khúc võng, tỉ lệ độ dài dây
-const DODGE_EASE = 0.18; // mỗi frame tiến chừng này phần tới độ né đích → né / trôi về mượt
+const DODGE_K_IN = 0.18; // tốc độ né (lò xo)
+const DODGE_K_OUT = 0.18; // tốc độ trôi về
+const DODGE_BOUNCE = 0; // nảy: 0 = về êm; > 0 = rung qua lại vài nhịp như dây đàn
 const HIDE_MS = 300; // = transition opacity của .strings / .ring khi compact (clock.module.css)
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -264,10 +268,10 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
       scale = w / VIEW;
     };
 
-    // Né chuột: toạ độ chuột (viewBox, xa tít = không có) + mỗi sợi [độ né hiện tại, u tâm khúc võng, phía ±1].
+    // Né chuột: toạ độ chuột (viewBox, xa tít = không có) + lò xo mỗi sợi.
     let mx = 1e9;
     let my = 1e9;
-    const dodge = new Float32Array(N * 3);
+    const dodge = new Float32Array(N * 4); // [độ né, u tâm khúc võng, phía ±1, vận tốc]
     const raw = new Float32Array((SEG + 1) * 2); // bản sao 1 sợi CHƯA né: pháp tuyến tính trên đây, không trên điểm đã dời
     const stack = cv.parentElement;
     const onMove = (e: PointerEvent) => {
@@ -284,7 +288,7 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
     const applyDodge = (count: number) => {
       for (let i = 0; i < count; i++) {
         const base = i * (SEG + 1) * 2;
-        const k = i * 3;
+        const k = i * 4;
         let best = Infinity;
         let bj = 0;
         if (mx < 1e8) {
@@ -301,7 +305,7 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
         const d = Math.sqrt(best);
         let target = 0;
         if (d < DODGE_R) {
-          target = DODGE_AMP * (1 - d / DODGE_R);
+          target = DODGE_AMP * Math.pow(1 - d / DODGE_R, DODGE_P);
           const j0 = Math.min(bj, SEG - 1);
           const tx = pts[base + 2 * j0 + 2] - pts[base + 2 * j0];
           const ty = pts[base + 2 * j0 + 3] - pts[base + 2 * j0 + 1];
@@ -309,8 +313,16 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
           if (d > 1.5 || dodge[k + 2] === 0) dodge[k + 2] = side >= 0 ? 1 : -1;
           dodge[k + 1] = bj / SEG;
         }
-        dodge[k] += (target - dodge[k]) * DODGE_EASE;
-        if (dodge[k] < 0.02) continue;
+        // Lò xo rời rạc: kk = tốc độ (né / trôi về), giảm chấn 1 - 2kk(1 - nảy) → nảy 0 = vừa đủ không vọt quá.
+        const kk = target > 0 ? DODGE_K_IN : DODGE_K_OUT;
+        const vel = dodge[k + 3] * (1 - 2 * kk * (1 - DODGE_BOUNCE)) + (target - dodge[k]) * kk * kk;
+        dodge[k + 3] = vel;
+        dodge[k] += vel;
+        if (Math.abs(dodge[k]) < 0.02 && Math.abs(vel) < 0.02) {
+          dodge[k] = 0;
+          dodge[k + 3] = 0;
+          continue;
+        }
         const u0 = dodge[k + 1];
         const amt = dodge[k] * dodge[k + 2];
         raw.set(pts.subarray(base, base + (SEG + 1) * 2));
