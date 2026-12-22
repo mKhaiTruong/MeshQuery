@@ -52,10 +52,12 @@
     background: var(--page);
     font-family: system-ui, sans-serif;
   }
+  body { align-items: flex-start; }
   .frame {
-    position: relative;
+    position: sticky; /* panel dài hơn màn hình thì chỉ panel cuộn, đồng hồ đứng yên giữa màn */
+    top: 12px;
     flex: 0 0 40%;
-    min-height: calc(100vh - 24px);
+    height: calc(100vh - 24px);
     border-radius: 40px;
     background: var(--clock-bg);
     color: var(--clock-ink);
@@ -117,10 +119,15 @@
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   button { font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
   button:hover { background: #eaeaea; }
+  body[data-inverted="true"] .panel { background: #1b1b1b; color: #ededed; }
+  body[data-inverted="true"] .panel p.hint, body[data-inverted="true"] .row small { color: #8a8a8a; }
+  body[data-inverted="true"] button { background: #2a2a2a; color: #ededed; border-color: #444; }
+  body[data-inverted="true"] button:hover { background: #333; }
+  body[data-inverted="true"] pre { background: #2a2a2a; }
   pre { background: #eaeaea; padding: 10px; border-radius: 10px; font-size: 11px; white-space: pre-wrap; display: none; }
 </style>
 </head>
-<body>
+<body data-inverted="true">
   <section class="frame">
     <div class="stack">
       <canvas id="cv"></canvas>
@@ -166,16 +173,22 @@ const SPEC = [
   ["Dáng tĩnh + dây mới"],
   ["bend", "Cong tĩnh", 0, 0.3, 0.005, 0.04, "độ cong cố định khác nhau từng sợi (app: 0.17); 0 = dây thẳng"],
   ["throw", "Quăng dây mới", 0, 0.6, 0.01, 0.4, "dây vừa mọc võng to rồi dịu (app: 0.4); 0 = tắt"],
+  ["Dây"],
+  ["strA", "Độ đậm dây", 0, 1, 0.01, 0.16, "opacity nét xám của dây (app: 0.28)"],
+  ["strW", "Bề dày dây", 0.2, 2, 0.05, 0.4, "đơn vị viewBox 456 (app: 0.6)"],
   ["Ánh sáng chạy"],
   ["light", "Bật", 0, 1, 1, 1, ""],
-  ["segLen", "Độ dài khúc sáng", 0.05, 0.6, 0.01, 0.2, "tỉ lệ độ dài dây (0.2 = 1/5 dây)"],
-  ["travel", "Thời gian chạy (s)", 0.5, 8, 0.1, 2.4, "khúc sáng đi từ đầu số về tâm trong chừng này"],
+  ["dir", "Hướng chạy", 0, 1, 1, 1, "0 = từ số vào tâm; 1 = từ tâm ra số"],
+  ["lightK", "Cường độ sáng", 0, 2, 0.05, 0.2, "nhân độ sáng mọi lớp (thân + lõi + quầng); 1 = như CSS hiện tại"],
+  ["glowK", "Quầng sáng", 0, 3, 0.05, 0, "nhân riêng lớp quầng mờ bao ngoài; 0 = tắt quầng"],
+  ["segLen", "Độ dài khúc sáng", 0.05, 0.6, 0.01, 0.6, "tỉ lệ độ dài dây (0.2 = 1/5 dây)"],
+  ["travel", "Thời gian chạy (s)", 0.5, 8, 0.1, 1.4, "khúc sáng chạy hết 1 dây trong chừng này"],
   ["gap", "Nghỉ (s)", 0, 6, 0.1, 0, "chờ bao lâu rồi mới chạy lượt tiếp; 0 = chạy liền"],
-  ["feather", "Mép mềm", 0, 1, 0.05, 0.6, "0 = mép cắt gọn; 1 = sáng dần lên rồi tắt dần (như cos)"],
-  ["rLight", "Lệch pha từng sợi", 0, 1, 0.05, 0, "0 = 60 sợi chạy cùng lúc (vòng sáng co về tâm); 1 = mỗi sợi 1 lúc"],
+  ["feather", "Mép mềm", 0, 1, 0.05, 1, "0 = mép cắt gọn; 1 = sáng dần lên rồi tắt dần (như cos)"],
+  ["rLight", "Lệch pha từng sợi", 0, 1, 0.05, 0.1, "0 = 60 sợi chạy cùng lúc (vòng sáng co về tâm); 1 = mỗi sợi 1 lúc"],
 ];
 const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
-const KEY = "clock-lab-v3";
+const KEY = "clock-lab-v4";
 let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
 
 const controls = document.getElementById("controls");
@@ -210,7 +223,13 @@ document.getElementById("copy").onclick = () => {
   out.textContent = txt;
   out.style.display = "block";
 };
-const invert = () => { document.body.dataset.inverted = document.body.dataset.inverted === "true" ? "false" : "true"; readColors(); };
+// Theme: mặc định tối (dễ chỉnh ánh sáng hơn), nhớ lựa chọn trong localStorage.
+document.body.dataset.inverted = localStorage.getItem("clock-lab-theme") ?? "true";
+const invert = () => {
+  document.body.dataset.inverted = document.body.dataset.inverted === "true" ? "false" : "true";
+  localStorage.setItem("clock-lab-theme", document.body.dataset.inverted);
+  readColors();
+};
 document.getElementById("invert").onclick = invert;
 
 // ---- Vòng số (giống clock.tsx) ----
@@ -327,7 +346,7 @@ function readColors() {
   const v = (name, d) => cs.getPropertyValue(name).trim() || d;
   ink = v("--clock-ink", ink);
   layers = ["glow", "body", "light"]
-    .map((k) => ({ color: v(`--string-${k}`, "#fff"), width: parseFloat(v(`--string-${k}-width`, "1")), alpha: parseFloat(v(`--string-${k}-alpha`, "0")) }))
+    .map((k) => ({ key: k, color: v(`--string-${k}`, "#fff"), width: parseFloat(v(`--string-${k}-width`, "1")), alpha: parseFloat(v(`--string-${k}-alpha`, "0")) }))
     .filter((l) => l.alpha > 0);
 }
 function resize() {
@@ -346,7 +365,8 @@ function lightCenter(t) {
   const cycle = P.travel + P.gap;
   const k = ((t % cycle) + cycle) % cycle;
   if (k >= P.travel) return null;
-  return -L / 2 + (k / P.travel) * (1 + L);
+  const c = -L / 2 + (k / P.travel) * (1 + L);
+  return P.dir ? 1 - c : c; // dir = 1: chạy từ tâm (u = 1) ra đầu số (u = 0)
 }
 /** Độ sáng 0..1 tại u khi tâm khúc ở c: lõi phẳng rộng (1 - feather) × L, 2 mép hạ theo nửa cos. */
 function lightAt(u, c) {
@@ -399,14 +419,14 @@ function draw(perfNow) {
   for (let i = 0; i < count; i++) sample(i, nowMs, fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, rc, rs, pts);
 
   ctx.strokeStyle = ink;
-  ctx.lineWidth = STRING_W;
+  ctx.lineWidth = P.strW;
   if (fading) {
-    ctx.globalAlpha = STRING_A * (1 - easeOut(ms / FADE_MS));
+    ctx.globalAlpha = P.strA * (1 - easeOut(ms / FADE_MS));
     ctx.beginPath();
     for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
     ctx.stroke();
   }
-  ctx.globalAlpha = STRING_A;
+  ctx.globalAlpha = P.strA;
   ctx.beginPath();
   for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
   const p = easeOut(Math.min(1, (ms % 1000) / DRAW_MS));
@@ -426,7 +446,9 @@ function draw(perfNow) {
     for (let n = 0; n < runs.length; n += 3) buckets[runs[n + 2]].push(i, runs[n], runs[n + 1]);
   }
   ctx.lineCap = "butt";
-  for (const { color, width, alpha } of layers) {
+  for (const { key, color, width, alpha: a0 } of layers) {
+    const alpha = Math.min(1, a0 * P.lightK * (key === "glow" ? P.glowK : 1));
+    if (alpha <= 0) continue;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     for (let q = 0; q < LEVELS; q++) {

@@ -7,10 +7,11 @@
  * bezier bậc 3, 2 đầu ghim, thân võng qua lại theo cos như quả lắc. Mỗi sợi 1 kiểu riêng (hash cố định theo giây):
  * pha, hướng lắc (nghiêng tới ±90° so với trục ngang màn hình), biên độ, chu kỳ → cả bó không đánh cùng 1 phía.
  * Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
- * Ánh sáng chạy (Khuê 2026-12-22, thay cho ánh sáng thở): 1 khúc sáng dài LIGHT_LEN (1/5 dây) chạy từ đầu số (u = 0)
- * về tâm (u = 1) trong LIGHT_TRAVEL_S giây, nghỉ LIGHT_GAP_S rồi lặp lại; ngoài khúc chỉ còn màu xám của dây. Tâm khúc
- * đi từ -L/2 tới 1 + L/2 → khúc vào từ ngoài đầu số và ra hẳn quá tâm, lặp lại không giật. Mép khúc mềm theo nửa cos
- * (LIGHT_FEATHER). RAND_LIGHT = lệch pha từng sợi (0 = 60 sợi cùng lúc → vòng sáng co dần về tâm).
+ * Ánh sáng chạy (Khuê 2026-12-22, thay cho ánh sáng thở; số chốt trong lab, theme tối): 1 khúc sáng dài LIGHT_LEN
+ * chạy từ TÂM (u = 1) ra đầu số (u = 0) trong LIGHT_TRAVEL_S giây, nghỉ LIGHT_GAP_S rồi lặp lại; ngoài khúc chỉ còn màu
+ * xám của dây. Tâm khúc đi từ 1 + L/2 tới -L/2 → khúc vào từ quá tâm và ra hẳn ngoài đầu số, lặp lại không giật. Mép
+ * khúc mềm theo nửa cos (LIGHT_FEATHER = 1: cả khúc là 1 vòm). RAND_LIGHT = lệch pha từng sợi. Độ sáng = alpha của
+ * từng lớp trong clock.module.css × LIGHT_K (× GLOW_K riêng cho lớp quầng).
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -29,8 +30,8 @@ const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới d
 const pad = (n: number) => String(n).padStart(2, "0");
 
 const SEG = 32; // số đoạn lấy mẫu 1 sợi dây
-const STRING_W = 0.6; // bề dày dây, đơn vị viewBox
-const STRING_A = 0.28;
+const STRING_W = 0.4; // bề dày dây, đơn vị viewBox (lab: strW)
+const STRING_A = 0.16; // opacity nét xám của dây (lab: strA)
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
 // Quả lắc (giá trị chốt từ lab). Đổi số → thử ở design/labs/clock-lab.html trước.
@@ -46,11 +47,14 @@ const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
 const LIGHT_SEG = 64; // số khúc tính độ sáng trên 1 dây (mịn hơn điểm mẫu hình dáng)
 // Ánh sáng chạy (giá trị chốt từ design/labs/clock-lab.html, mục "Ánh sáng chạy").
-const LIGHT_LEN = 0.2; // độ dài khúc sáng, tỉ lệ độ dài dây
-const LIGHT_TRAVEL_S = 2.4; // khúc sáng đi từ đầu số về tâm trong chừng này
+// Ánh sáng chạy (giá trị chốt từ design/labs/clock-lab.html, 2026-12-22).
+const LIGHT_LEN = 0.6; // độ dài khúc sáng, tỉ lệ độ dài dây
+const LIGHT_TRAVEL_S = 1.4; // khúc sáng chạy hết 1 dây trong chừng này
 const LIGHT_GAP_S = 0; // nghỉ giữa 2 lượt
-const LIGHT_FEATHER = 0.6; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
-const RAND_LIGHT = 0; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
+const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
+const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
+const LIGHT_K = 0.2; // nhân alpha mọi lớp sáng (CSS) → khúc sáng nhẹ
+const GLOW_K = 0; // nhân riêng lớp quầng: 0 = bỏ quầng
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
@@ -161,7 +165,7 @@ function tracePart(ctx: Ctx, p: Float32Array, i: number, a: number, b: number) {
 function lightCenter(t: number) {
   const k = ((t % LIGHT_CYCLE_S) + LIGHT_CYCLE_S) % LIGHT_CYCLE_S;
   if (k >= LIGHT_TRAVEL_S) return null;
-  return -LIGHT_LEN / 2 + (k / LIGHT_TRAVEL_S) * (1 + LIGHT_LEN);
+  return 1 + LIGHT_LEN / 2 - (k / LIGHT_TRAVEL_S) * (1 + LIGHT_LEN); // từ tâm (u = 1) ra đầu số (u = 0)
 }
 
 /** Độ sáng 0..1 tại u khi tâm khúc ở c: lõi phẳng rộng (1 - LIGHT_FEATHER) × LIGHT_LEN, 2 mép hạ theo nửa cos. */
@@ -223,7 +227,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
         .map((k) => ({
           color: v(`--string-${k}`, "#ffffff"),
           width: parseFloat(v(`--string-${k}-width`, "1")),
-          alpha: parseFloat(v(`--string-${k}-alpha`, "0")),
+          alpha: Math.min(1, parseFloat(v(`--string-${k}-alpha`, "0")) * LIGHT_K * (k === "glow" ? GLOW_K : 1)),
         }))
         .filter((l) => l.alpha > 0);
     };
