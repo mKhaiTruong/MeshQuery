@@ -34,11 +34,7 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Bấm card → chữ câu tóm tắt tắt NGAY (không fade), cả trên card gốc lẫn bìa đang bay (Khuê 2026-12-22). */
-.sleeve[data-out="true"] .headline,
-.recordCover .headline {
-  visibility: hidden;
-}
+
 
 .face {
   display: flex;
@@ -92,7 +88,7 @@
 }
 .sleeve:hover .more,
 .sleeve:focus-visible .more,
-.recordCover .more {
+.record:not([data-phase="closing"]) .recordCover .more {
   grid-template-rows: 1fr;
   opacity: 1;
 }
@@ -130,6 +126,31 @@
 }
 .record[data-phase="open"] .recordCover {
   opacity: 0;
+}
+/* Chữ ở đáy bìa (câu tóm tắt + "Bars · Open chart") (Khuê 2026-12-22):
+   bấm → tắt ngay lúc card vừa nhấc (chìm xuống + nhoè); đóng → card gần về chỗ thì chữ trồi lại (dòng meta không về). */
+.record[data-phase="opening"] .recordCover .foot {
+  animation: footOut 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.record[data-phase="open"] .recordCover .foot {
+  opacity: 0;
+}
+.record[data-phase="closing"] .recordCover .foot {
+  animation: footIn 340ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; /* 380 + 340 < CLOSE_MS 750 */
+}
+@keyframes footOut {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+}
+@keyframes footIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
 }
 .recordBody {
   position: absolute;
@@ -229,5 +250,8 @@
   .recordBody,
   .scrim {
     transition: none;
+  }
+  .recordCover .foot {
+    animation: none !important;
   }
 }
