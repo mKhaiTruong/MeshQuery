@@ -83,8 +83,36 @@
 
 .item {
   position: relative; /* neo nút xoá góc phải */
+  display: grid;
+  grid-template-rows: 1fr;
   padding: 20px 0;
   border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent);
+  transition:
+    grid-template-rows 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms ease;
+}
+.body {
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    opacity 360ms ease,
+    filter 360ms ease;
+}
+/* Đã xoá (hoặc đang chờ "restore?"): dòng co về 0 tại chỗ, các dòng dưới trượt lên; khôi phục = nở lại, đẩy chúng
+   xuống. Mờ / nhoè đặt ở .body vì li đang giữ animation .rise (animation thắng transition opacity). */
+.item[data-gone="true"] {
+  grid-template-rows: 0fr;
+  padding-block: 0;
+  border-top-color: transparent;
+  pointer-events: none;
+}
+.item[data-gone="true"] .body {
+  opacity: 0;
+  filter: blur(4px);
+}
+.item[data-gone="true"] .remove {
+  opacity: 0;
 }
 
 /* ───────── Xoá ticket (History): "\" mảnh bên phải → bấm → "remove?" trồi lên từ dưới ───────── */
@@ -97,8 +125,9 @@
   flex-direction: row-reverse; /* "\" sát mép phải, "remove?" mọc ra bên trái nó */
   align-items: center;
   gap: 12px;
+  transition: opacity 200ms ease;
 }
-.remove + .question {
+.remove + .body .question {
   padding-right: 130px; /* chừa chỗ cho "remove?  \" */
 }
 .slash {
@@ -228,6 +257,70 @@
     opacity: 1;
     transform: none;
     filter: none;
+  }
+}
+
+/* Xoá nhanh: "restore?" trồi từ đáy history-div lên, vạch dưới co dần trong 5s (= UNDO_MS trong panels.tsx). */
+.undo {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  z-index: 4;
+  padding: 12px 26px 14px;
+  border-radius: 999px;
+  background: var(--chat-bubble);
+  color: var(--chat-ink);
+  transform: translate(-50%, 180%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease,
+    visibility 0s 420ms;
+}
+.undo[data-show="true"] {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease,
+    visibility 0s;
+}
+.undoBtn {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  perspective: 300px;
+}
+.undoBtn:focus-visible {
+  outline: 1px solid var(--chat-ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.undoBar {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 6px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.5;
+  transform-origin: left;
+  animation: undoBar 5000ms linear forwards;
+}
+@keyframes undoBar {
+  to {
+    transform: scaleX(0);
   }
 }
 

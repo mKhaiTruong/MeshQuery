@@ -4,7 +4,7 @@
  * 1 dòng) và Result = result-div (báo cáo đã published). Kết quả từng câu còn hiện thẳng trong chat-div (ManagerOrbit).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
@@ -25,11 +25,63 @@ const STATUS_TEXT: Record<TicketStatus, string> = {
   failed: "Error",
 };
 
+const QUICK_MS = 2000; // bấm "\" lần 2 trong chừng này = xoá nhanh; chậm hơn = tắt "remove?"
+const UNDO_MS = 5000; // xoá nhanh: "restore?" ở lại chừng này rồi mới xoá thật
+
 export function Panel({ view }: { view: PanelView }) {
   const { data, isLoading } = useTickets();
+  // Xoá (Khuê 2026-12-22): dòng bị xoá co lại tại chỗ (hidden). Xoá nhanh → chờ UNDO_MS, "restore?" trồi từ đáy lên;
+  // khôi phục = dòng nở lại, đẩy các dòng dưới xuống. Rời panel lúc còn chờ → xoá thật luôn.
+  const del = useDeleteTicket();
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const undoRef = useRef<{ id: string; timer: number } | null>(null);
+  const setGone = (id: string, gone: boolean) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      if (gone) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const commit = (id: string) => del.mutate(id, { onError: () => setGone(id, false) });
+  const flushUndo = () => {
+    const u = undoRef.current;
+    if (!u) return;
+    window.clearTimeout(u.timer);
+    undoRef.current = null;
+    commit(u.id);
+  };
+  const removeNow = (id: string) => {
+    setGone(id, true);
+    commit(id);
+  };
+  const removeQuick = (id: string) => {
+    flushUndo(); // đang chờ 1 dòng khác → dòng đó xoá thật luôn, chỉ khôi phục được dòng mới nhất
+    setGone(id, true);
+    setUndoId(id);
+    const timer = window.setTimeout(() => {
+      undoRef.current = null;
+      setUndoId(null);
+      commit(id);
+    }, UNDO_MS);
+    undoRef.current = { id, timer };
+  };
+  const restore = () => {
+    const u = undoRef.current;
+    if (!u) return;
+    window.clearTimeout(u.timer);
+    undoRef.current = null;
+    setUndoId(null);
+    setGone(u.id, false);
+  };
+  const flushRef = useRef(flushUndo);
+  flushRef.current = flushUndo;
+  useEffect(() => () => flushRef.current(), []);
+
   const all = [...(data ?? [])].sort((a, b) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at));
   const rows = view === "history" ? all : all.filter((v) => v.ticket.status === "published");
   return (
+    <>
     <div className={s.panel}>
       <h2 className={`${s.title} ${s.rise}`} style={rise(0)}>
         {PANEL_TITLE[view]} <span className={s.count}>{isLoading ? "…" : rows.length}</span>
@@ -41,13 +93,23 @@ export function Panel({ view }: { view: PanelView }) {
       )}
       <ol className={s.list}>
         {rows.map((v, i) => (
-          <li key={v.ticket.ticket_id} className={`${s.item} ${s.rise}`} style={rise(i + 1)}>
-            {view === "history" && <HistoryRow v={v} />}
+          <li key={v.ticket.ticket_id} className={`${s.item} ${s.rise}`} style={rise(i + 1)} data-gone={hidden.has(v.ticket.ticket_id)}>
+            {view === "history" && (
+              <HistoryRow v={v} onRemove={() => removeNow(v.ticket.ticket_id)} onQuick={() => removeQuick(v.ticket.ticket_id)} />
+            )}
             {view === "result" && <ResultRow v={v} />}
           </li>
         ))}
       </ol>
     </div>
+    {/* Xoá nhanh: "restore?" trồi lên từ đáy history-div, vạch dưới chạy hết trong UNDO_MS. */}
+    <div className={s.undo} data-show={undoId !== null} aria-live="polite">
+      <button type="button" className={`${s.undoBtn} ${s.roll}`} tabIndex={undoId ? 0 : -1} onClick={restore}>
+        <RollText text="restore?" />
+      </button>
+      {undoId && <span key={undoId} className={s.undoBar} />}
+    </div>
+    </>
   );
 }
 
@@ -68,20 +130,22 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-const DISARM_MS = 4000; // bấm dấu gạch chéo ngược rồi bỏ đó → tự thu "remove?" lại
-
-/** Xoá ticket: bấm dấu gạch chéo ngược → "remove?" trồi từ dưới lên → bấm "remove?" mới xoá (Khuê chốt: không dùng dấu X, không popup). */
-function RemoveTicket({ v }: { v: TicketView }) {
-  const del = useDeleteTicket();
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const id = window.setTimeout(() => setArmed(false), DISARM_MS);
-    return () => window.clearTimeout(id);
-  }, [armed]);
+/** Xoá ticket (Khuê chốt: không dùng dấu X, không popup): bấm "\" → "remove?" trồi lên, bấm "remove?" = xoá.
+ *  Bấm "\" lần 2 trong QUICK_MS = xoá nhanh (có "restore?"); sau QUICK_MS = tắt "remove?". Rời chuột không tắt. */
+function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: () => void }) {
+  const [armedAt, setArmedAt] = useState<number | null>(null);
+  const armed = armedAt !== null;
+  const onSlash = () => {
+    const now = performance.now();
+    if (armedAt === null) setArmedAt(now);
+    else {
+      setArmedAt(null);
+      if (now - armedAt < QUICK_MS) onQuick();
+    }
+  };
   return (
-    <span className={s.remove} data-armed={armed} onMouseLeave={() => setArmed(false)}>
-      <button type="button" className={s.slash} aria-label="Remove this question" aria-expanded={armed} onClick={() => setArmed(true)}>
+    <span className={s.remove} data-armed={armed}>
+      <button type="button" className={s.slash} aria-label="Remove this question" aria-expanded={armed} onClick={onSlash}>
         {"\\"}
       </button>
       <span className={s.confirmBox}>
@@ -90,8 +154,10 @@ function RemoveTicket({ v }: { v: TicketView }) {
           className={`${s.confirm} ${s.roll}`}
           aria-label="Confirm remove"
           tabIndex={armed ? 0 : -1}
-          disabled={del.isPending}
-          onClick={() => del.mutate(v.ticket.ticket_id)}
+          onClick={() => {
+            setArmedAt(null);
+            onRemove();
+          }}
         >
           <RollText text="remove?" />
         </button>
@@ -100,15 +166,17 @@ function RemoveTicket({ v }: { v: TicketView }) {
   );
 }
 
-function HistoryRow({ v }: { v: TicketView }) {
+function HistoryRow({ v, onRemove, onQuick }: { v: TicketView; onRemove: () => void; onQuick: () => void }) {
   return (
     <>
-      <RemoveTicket v={v} />
-      <p className={s.question}>{v.ticket.question}</p>
-      <p className={s.meta}>
-        <When iso={v.ticket.created_at} />
-        <span data-status={v.ticket.status}>{STATUS_TEXT[v.ticket.status]}</span>
-      </p>
+      <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
+      <div className={s.body}>
+        <p className={s.question}>{v.ticket.question}</p>
+        <p className={s.meta}>
+          <When iso={v.ticket.created_at} />
+          <span data-status={v.ticket.status}>{STATUS_TEXT[v.ticket.status]}</span>
+        </p>
+      </div>
     </>
   );
 }
