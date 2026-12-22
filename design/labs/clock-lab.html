@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<!--
+  Clock lab: bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next) để chỉnh chuyển động dây
+  bằng thanh trượt. Mở thẳng file này bằng trình duyệt. Ưng số nào → "Copy config" → port về clock.tsx.
+  Khác bản app: dây KHÔNG còn uốn lượn C ↔ S (2 điểm điều khiển lệch pha); thay bằng quả lắc: cả thân dây võng
+  qua trái rồi qua phải đều đặn (sin), 2 đầu vẫn ghim. Chu kỳ 2s = mỗi giây đánh sang 1 phía (tick-tock).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Clock lab</title>
+<style>
+  :root {
+    --page: #e4e2dc;
+    --clock-bg: #fcf8f5;
+    --clock-ink: #1a0f0a;
+    --sec-ink: #8a847e;
+    --sec-accent: #a0604c;
+    --string-glow: #e0a463;
+    --string-glow-width: 3.2;
+    --string-glow-alpha: 0.22;
+    --string-body: #c27a3a;
+    --string-body-width: 1;
+    --string-body-alpha: 0.9;
+    --string-light: #fffaf0;
+    --string-light-width: 0.4;
+    --string-light-alpha: 0.9;
+    --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --clock-w: min(calc((40vw - 16px) * 0.96), 84vh);
+  }
+  body[data-inverted="true"] {
+    --page: #050505;
+    --clock-bg: #15120f;
+    --clock-ink: #f4efe9;
+    --sec-ink: #7f7972;
+    --sec-accent: #d0907a;
+    --string-glow: #ffffff;
+    --string-glow-alpha: 0.18;
+    --string-body-alpha: 0;
+    --string-light: #ffffff;
+    --string-light-width: 0.9;
+    --string-light-alpha: 0.9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    background: var(--page);
+    font-family: system-ui, sans-serif;
+  }
+  .frame {
+    position: relative;
+    flex: 0 0 40%;
+    min-height: calc(100vh - 24px);
+    border-radius: 40px;
+    background: var(--clock-bg);
+    color: var(--clock-ink);
+  }
+  .stack {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--clock-w);
+    transform: translate(-50%, -50%);
+    container-type: inline-size;
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ring { position: relative; width: 100%; aspect-ratio: 1; transform: rotate(var(--turn, 0deg)); will-change: transform; }
+  .layer { position: absolute; inset: 0; }
+  .fade { animation: fadeOut 0.6s ease-out forwards; }
+  @keyframes fadeOut { to { opacity: 0; } }
+  .sec {
+    position: absolute;
+    color: var(--sec-ink);
+    font-family: var(--font-mono);
+    font-size: calc(100cqw * 10 / 456);
+    line-height: 1;
+    white-space: nowrap;
+    transform: translate(-50%, -50%) rotate(calc(var(--turn, 0deg) * -1));
+    will-change: transform;
+  }
+  .sec.off { visibility: hidden; }
+  .sec.live { color: var(--sec-accent); animation: fadeIn 0.4s ease both; }
+  @keyframes fadeIn { from { opacity: 0; } }
+  svg.time { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  svg.time text {
+    fill: var(--clock-ink);
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .panel {
+    flex: 1;
+    max-width: 420px;
+    padding: 20px 24px;
+    border-radius: 24px;
+    background: #f4f4f4;
+    color: #141414;
+    font-size: 13px;
+    align-self: flex-start;
+  }
+  .panel h1 { font-size: 15px; margin: 0 0 4px; }
+  .panel p.hint { margin: 0 0 14px; color: #777; line-height: 1.4; }
+  .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin: 18px 0 6px; }
+  .row { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 10px; margin: 6px 0; }
+  .row output { font-family: var(--font-mono); text-align: right; }
+  .row input[type="range"] { width: 100%; }
+  .row small { grid-column: 1 / -1; color: #999; margin-top: -4px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+  button:hover { background: #eaeaea; }
+  pre { background: #eaeaea; padding: 10px; border-radius: 10px; font-size: 11px; white-space: pre-wrap; display: none; }
+</style>
+</head>
+<body>
+  <section class="frame">
+    <div class="stack">
+      <canvas id="cv"></canvas>
+      <div class="ring" id="ring"></div>
+      <svg class="time" viewBox="-228 -228 456 456"><text id="hhmm" x="0" y="0"></text></svg>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h1>Clock lab</h1>
+    <p class="hint">Chỉ đồng hồ, không Next. Vặn thử → "Copy config" gửi Claude. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy.</p>
+    <div id="controls"></div>
+    <div class="btns">
+      <button id="invert">Invert</button>
+      <button id="reset">Reset</button>
+      <button id="copy">Copy config</button>
+    </div>
+    <pre id="out"></pre>
+  </aside>
+
+<script>
+const N = 60, R = 205, VIEW = 456, HUB = { x: 0, y: 10 }, SEG = 32, TAU = Math.PI * 2;
+const STRING_W = 0.6, STRING_A = 0.28, DRAW_MS = 700, FADE_MS = 600, SETTLE_S = 2.5;
+const LEVELS = 24, LIGHT_SEG = 64, TURN_MS = 600, MIN_FRAME_MS = 12;
+const pad = (n) => String(n).padStart(2, "0");
+const hash = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+const easeOut = (x) => 1 - (1 - x) * (1 - x);
+const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+
+// ---- Thông số chỉnh được (lưu localStorage) ----
+const SPEC = [
+  ["Quả lắc"],
+  ["amp", "Biên độ", 0, 0.3, 0.005, 0.05, "độ võng tối đa, tỉ lệ độ dài dây (bản app cũ: lượn 0.14)"],
+  ["period", "Chu kỳ (s)", 0.5, 8, 0.1, 2, "trái → phải → trái. 2s = mỗi giây đánh 1 phía, khớp nhịp giây"],
+  ["lag", "Lệch pha", 0, 1, 0.01, 0, "0 = 60 sợi đánh cùng lúc; > 0 = nhịp lan dần quanh vòng"],
+  ["shape", "Dáng võng", 0, 1, 0.05, 1, "1 = võng chữ C (cả thân); 0 = chỉ nửa gần số lắc"],
+  ["mode", "Hướng lắc", 0, 1, 1, 1, "0 = ngang thân mỗi dây; 1 = cùng sang trái / phải màn hình"],
+  ["Ngẫu nhiên (mỗi sợi 1 kiểu, cố định)"],
+  ["rPhase", "Pha", 0, 1, 0.05, 1, "0 = cùng lúc; 1 = mỗi sợi bắt đầu ở 1 điểm bất kỳ của nhịp"],
+  ["rDir", "Hướng", 0, 1, 0.05, 0.5, "chỉ hướng lắc = 1: 0 = cùng ngang; 1 = nghiêng tới ±90°"],
+  ["rAmp", "Biên độ", 0, 1, 0.05, 0.4, "0 = mọi sợi như nhau; 1 = có sợi gần đứng yên"],
+  ["rPeriod", "Chu kỳ", 0, 1, 0.05, 0.2, "0 = cùng nhịp (tick-tock); > 0 = nhịp lệch nhau, lúc khớp lúc vênh"],
+  ["Dáng tĩnh + dây mới"],
+  ["bend", "Cong tĩnh", 0, 0.3, 0.005, 0.04, "độ cong cố định khác nhau từng sợi (app: 0.17); 0 = dây thẳng"],
+  ["throw", "Quăng dây mới", 0, 0.6, 0.01, 0.3, "dây vừa mọc võng to rồi dịu (app: 0.4); 0 = tắt"],
+  ["Ánh sáng thở"],
+  ["light", "Bật", 0, 1, 1, 1, ""],
+  ["breath", "Nhịp thở (s)", 1, 10, 0.1, 6, ""],
+  ["sharp", "Độ gắt", 1, 6, 0.1, 4, "lớn = khúc sáng ngắn, khúc xám dài"],
+];
+const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
+const KEY = "clock-lab-v2";
+let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+
+const controls = document.getElementById("controls");
+const inputs = {};
+function buildControls() {
+  controls.innerHTML = "";
+  for (const r of SPEC) {
+    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; controls.append(h); continue; }
+    const [key, label, min, max, step, , note] = r;
+    const row = document.createElement("label");
+    row.className = "row";
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
+    const input = row.querySelector("input");
+    const out = row.querySelector("output");
+    input.value = P[key];
+    out.textContent = P[key];
+    input.addEventListener("input", () => {
+      P[key] = parseFloat(input.value);
+      out.textContent = P[key];
+      localStorage.setItem(KEY, JSON.stringify(P));
+    });
+    inputs[key] = input;
+    controls.append(row);
+  }
+}
+buildControls();
+document.getElementById("reset").onclick = () => { P = { ...DEFAULTS }; localStorage.removeItem(KEY); buildControls(); };
+document.getElementById("copy").onclick = () => {
+  const txt = JSON.stringify(P);
+  navigator.clipboard?.writeText(txt).catch(() => {});
+  const out = document.getElementById("out");
+  out.textContent = txt;
+  out.style.display = "block";
+};
+const invert = () => { document.body.dataset.inverted = document.body.dataset.inverted === "true" ? "false" : "true"; readColors(); };
+document.getElementById("invert").onclick = invert;
+
+// ---- Vòng số (giống clock.tsx) ----
+const START_DEG = 180; // giây 00 ở hướng 9 giờ (180°), chạy ngược chiều kim; vòng xoay giữ số mới nhất luôn ở đó
+const ORBIT = Array.from({ length: N }, (_, i) => {
+  const a = ((START_DEG + 6 * i) * Math.PI) / 180;
+  const at = (r) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
+  const from = at(R - 16);
+  return { label: at(R), fx: from.x, fy: from.y, bendUnit: Math.sin(i * 2.39), throwDir: hash(i, 5) < 0.5 ? -1 : 1 };
+});
+const ring = document.getElementById("ring");
+const mkLabel = (i, cls) => {
+  const sp = document.createElement("span");
+  sp.className = cls;
+  sp.style.left = `${(50 + (ORBIT[i].label.x / VIEW) * 100).toFixed(2)}%`;
+  sp.style.top = `${(50 + (ORBIT[i].label.y / VIEW) * 100).toFixed(2)}%`;
+  sp.textContent = pad(i);
+  return sp;
+};
+const labels = ORBIT.map((_, i) => { const sp = mkLabel(i, "sec off"); ring.append(sp); return sp; });
+let lastSec = -1;
+function updateLabels(d) {
+  const sec = d.getSeconds();
+  if (sec === lastSec) return;
+  if (lastSec > sec) {
+    const layer = document.createElement("div");
+    layer.className = "layer fade";
+    ORBIT.forEach((_, i) => layer.append(mkLabel(i, "sec")));
+    ring.append(layer);
+    setTimeout(() => layer.remove(), 700);
+  }
+  lastSec = sec;
+  labels.forEach((sp, i) => (sp.className = i < sec ? "sec" : i === sec ? "sec live" : "sec off"));
+  document.getElementById("hhmm").innerHTML = `${pad(d.getHours())}<tspan dx="6" font-weight="600">:</tspan><tspan dx="6">${pad(d.getMinutes())}</tspan>`;
+}
+
+function orbitTurn(nowMs) {
+  const sec = Math.floor(nowMs / 1000) % 60;
+  const f = easeInOut(Math.min(1, (nowMs % 1000) / TURN_MS));
+  return 6 * (sec - 1 + f);
+}
+
+// ---- Dây: quả lắc ----
+/** Độ võng quả lắc của sợi i lúc nowMs: cos theo giờ máy → chu kỳ 2s thì biên ở đúng mép mỗi giây (tick-tock).
+ *  Mỗi sợi có biên độ / chu kỳ / pha riêng (hash cố định theo i, tải lại trang vẫn y vậy). */
+function pendulum(i, nowMs) {
+  const amp = P.amp * (1 - P.rAmp * hash(i, 6));
+  const period = P.period * (1 + P.rPeriod * (hash(i, 7) - 0.5));
+  const phase = TAU * (P.lag * (i / N) + P.rPhase * hash(i, 8));
+  return amp * Math.cos((TAU * nowMs) / 1000 / period - phase);
+}
+
+function sample(i, nowMs, age, rc, rs, out) {
+  const o = ORBIT[i];
+  const fx = o.fx * rc - o.fy * rs;
+  const fy = o.fx * rs + o.fy * rc;
+  const dx = HUB.x - fx;
+  const dy = HUB.y - fy;
+  const sw = pendulum(i, nowMs);
+  let b1 = o.bendUnit * P.bend;
+  let b2 = b1;
+  let ox = 0; // mode 1: dời điểm điều khiển theo 1 hướng màn hình (ngang, nghiêng ngẫu nhiên tới ±90° theo rDir)
+  let oy = 0;
+  if (P.mode < 0.5) {
+    b1 += sw;
+    b2 += sw * P.shape;
+  } else {
+    const th = (hash(i, 9) - 0.5) * Math.PI * P.rDir;
+    const len = sw * Math.hypot(dx, dy);
+    ox = len * Math.cos(th);
+    oy = len * Math.sin(th);
+  }
+  if (age < SETTLE_S && P.throw > 0) {
+    const k = P.throw * o.throwDir * Math.exp(-1.8 * age) * Math.cos(3.2 * age);
+    b1 += k;
+    b2 += k * 0.8;
+  }
+  const c1x = fx + dx / 3 - dy * b1 + ox;
+  const c1y = fy + dy / 3 + dx * b1 + oy;
+  const c2x = fx + (2 * dx) / 3 - dy * b2 + ox * P.shape;
+  const c2y = fy + (2 * dy) / 3 + dx * b2 + oy * P.shape;
+  const base = i * (SEG + 1) * 2;
+  for (let j = 0; j <= SEG; j++) {
+    const u = j / SEG, v = 1 - u;
+    out[base + 2 * j] = v * v * v * fx + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * HUB.x;
+    out[base + 2 * j + 1] = v * v * v * fy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * HUB.y;
+  }
+}
+
+function tracePart(ctx, p, i, a, b) {
+  const base = i * (SEG + 1) * 2;
+  const at = (f) => {
+    const j = Math.min(Math.floor(f), SEG - 1);
+    const r = f - j;
+    const k = base + 2 * j;
+    return [p[k] + (p[k + 2] - p[k]) * r, p[k + 1] + (p[k + 3] - p[k + 1]) * r];
+  };
+  const fa = a * SEG, fb = b * SEG;
+  const [x0, y0] = at(fa);
+  ctx.moveTo(x0, y0);
+  for (let j = Math.floor(fa) + 1; j < fb; j++) ctx.lineTo(p[base + 2 * j], p[base + 2 * j + 1]);
+  const [x1, y1] = at(fb);
+  ctx.lineTo(x1, y1);
+}
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const pts = new Float32Array(N * (SEG + 1) * 2);
+const startMinute = Math.floor(Date.now() / 60000);
+const buckets = Array.from({ length: LEVELS }, () => []);
+let scale = 1, ink = "#1a0f0a", layers = [];
+function readColors() {
+  const cs = getComputedStyle(cv);
+  const v = (name, d) => cs.getPropertyValue(name).trim() || d;
+  ink = v("--clock-ink", ink);
+  layers = ["glow", "body", "light"]
+    .map((k) => ({ color: v(`--string-${k}`, "#fff"), width: parseFloat(v(`--string-${k}-width`, "1")), alpha: parseFloat(v(`--string-${k}-alpha`, "0")) }))
+    .filter((l) => l.alpha > 0);
+}
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(cv.clientWidth * dpr);
+  if (!w) return;
+  if (cv.width !== w) cv.width = cv.height = w;
+  scale = w / VIEW;
+}
+
+let paused = false, pauseAt = 0, offset = 0; // space = dừng hình để soi
+const clockNow = () => (paused ? pauseAt : Date.now() - offset);
+
+function draw(perfNow) {
+  const nowMs = clockNow();
+  const d = new Date(nowMs);
+  updateLabels(d);
+  const t = nowMs / 1000;
+  const ms = nowMs % 60000;
+  const sec = Math.floor(ms / 1000);
+  const fading = Math.floor(nowMs / 60000) > startMinute && ms < FADE_MS;
+  const W = cv.width;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, W);
+  ctx.setTransform(scale, 0, 0, scale, W / 2, W / 2);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const deg = orbitTurn(nowMs);
+  const rad = (deg * Math.PI) / 180, rc = Math.cos(rad), rs = Math.sin(rad);
+  ring.style.setProperty("--turn", `${deg.toFixed(2)}deg`);
+  const count = fading ? N : sec + 1;
+  for (let i = 0; i < count; i++) sample(i, nowMs, fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, rc, rs, pts);
+
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = STRING_W;
+  if (fading) {
+    ctx.globalAlpha = STRING_A * (1 - easeOut(ms / FADE_MS));
+    ctx.beginPath();
+    for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = STRING_A;
+  ctx.beginPath();
+  for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
+  const p = easeOut(Math.min(1, (ms % 1000) / DRAW_MS));
+  if (p > 0) tracePart(ctx, pts, sec, 0, p);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  if (!P.light) return;
+
+  for (const b of buckets) b.length = 0;
+  const pulse = Math.cos((TAU * t) / P.breath);
+  let runStart = 0, runLevel = -1;
+  const flush = (end) => { if (runLevel >= 0) for (let i = 0; i < sec; i++) buckets[runLevel].push(i, runStart / LIGHT_SEG, end / LIGHT_SEG); };
+  for (let j = 0; j < LIGHT_SEG; j++) {
+    const u = (j + 0.5) / LIGHT_SEG;
+    const ends = Math.min(1, u * 16) * Math.min(1, (1 - u) * 16);
+    const level = Math.round((0.5 + 0.5 * Math.cos(TAU * u) * pulse) ** P.sharp * ends * LEVELS) - 1;
+    if (level === runLevel) continue;
+    flush(j);
+    runStart = j;
+    runLevel = level;
+  }
+  flush(LIGHT_SEG);
+  ctx.lineCap = "butt";
+  for (const { color, width, alpha } of layers) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    for (let q = 0; q < LEVELS; q++) {
+      const list = buckets[q];
+      if (!list.length) continue;
+      ctx.globalAlpha = (alpha * (q + 1)) / LEVELS;
+      ctx.beginPath();
+      for (let n = 0; n < list.length; n += 3) tracePart(ctx, pts, list[n], list[n + 1], list[n + 2]);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+readColors();
+resize();
+new ResizeObserver(resize).observe(cv);
+let last = 0;
+const frame = (now) => {
+  requestAnimationFrame(frame);
+  if (now - last < MIN_FRAME_MS) return;
+  last = now;
+  draw(now);
+};
+requestAnimationFrame(frame);
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.key !== " ") return;
+  if (e.key === "i") invert();
+  if (e.key === " ") {
+    e.preventDefault();
+    if (paused) { offset = Date.now() - pauseAt; paused = false; }
+    else { pauseAt = clockNow(); paused = true; }
+  }
+});
+</script>
+</body>
+</html>

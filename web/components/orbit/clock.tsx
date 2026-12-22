@@ -1,11 +1,12 @@
 "use client";
 /**
- * Đồng hồ quỹ đạo của clock-div (/manager). Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây (ngược chiều kim),
- * mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
+ * Đồng hồ quỹ đạo của clock-div (/manager). Giữa: giờ HH : MM. Quanh: 00 → 59 hiện dần theo từng giây (ngược chiều kim,
+ * 00 ở hướng 9 giờ như ảnh ref), mỗi số kéo 1 sợi dây về tâm; sang phút mới bắt đầu lại.
  *
- * Dây theo video ref của Khuê (design/refs/Screen Recording 2026-12-21 214120.mp4): mỗi sợi là 1 đường cong mềm
- * (bezier bậc 3), 2 điểm điều khiển đung đưa chậm, lệch pha → thân dây uốn C rồi S rồi duỗi, biên độ lớn; 2 đầu
- * ghim chặt. Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
+ * Dây = quả lắc (Khuê chốt 2026-12-22 bằng design/labs/clock-lab.html, mọi hằng số dưới đây lấy từ lab): mỗi sợi là
+ * bezier bậc 3, 2 đầu ghim, thân võng qua lại theo cos như quả lắc. Mỗi sợi 1 kiểu riêng (hash cố định theo giây):
+ * pha, hướng lắc (nghiêng tới ±90° so với trục ngang màn hình), biên độ, chu kỳ → cả bó không đánh cùng 1 phía.
+ * Dây mới quăng ra với 1 vòng võng to rồi dịu dần (dao động tắt dần ~2.5s).
  * Ánh sáng thở (Khuê: "dựa vào quy luật sin-cos", chia dây 3 khúc s1 s2 s3): sóng đứng dọc dây,
  * sáng(u, t) = ((1 + cos(2πu) · cos(ωt)) / 2) ^ LIGHT_SHARP, u = 0 ở đầu số → 1 ở tâm. Lúc cos(ωt) = 1: s1 + s3
  * sáng, s2 tối; nửa nhịp sau: s2 sáng, s1 + s3 tối; chuyển qua lại mượt. Mũ > 1 → khúc sáng ngắn và nổi, khúc tối
@@ -32,13 +33,20 @@ const STRING_W = 0.6; // bề dày dây, đơn vị viewBox
 const STRING_A = 0.28;
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
-const SWING = 0.14; // biên độ đung đưa của mỗi điểm điều khiển (tỉ lệ độ dài dây)
+// Quả lắc (giá trị chốt từ lab). Đổi số → thử ở design/labs/clock-lab.html trước.
+const PEND_AMP = 0.1; // độ võng tối đa, tỉ lệ độ dài dây
+const PEND_PERIOD_S = 3; // trái → phải → trái
+const PEND_LAG = 1; // lệch pha lan dần quanh vòng (1 = cả vòng 1 chu kỳ)
+const RAND_AMP = 0.4; // sợi lắc ít nhất còn 60% biên độ
+const RAND_PERIOD = 0.2; // chu kỳ từng sợi ±10%
+const RAND_DIR = 1; // hướng lắc nghiêng tới ±90°
+const BEND = 0.04; // độ cong tĩnh khác nhau từng sợi
 const THROW = 0.4; // dây mới: độ võng ban đầu (tỉ lệ độ dài dây), tắt dần
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
 const LIGHT_SEG = 64; // số khúc tính độ sáng trên 1 dây (mịn hơn điểm mẫu hình dáng)
-const LIGHT_SHARP = 3; // mũ độ sáng: càng lớn khúc sáng càng ngắn, khúc tối (xám) càng dài
-const BREATH_S = 4; // 1 nhịp thở (hít vào + thở ra)
+const LIGHT_SHARP = 5; // mũ độ sáng: càng lớn khúc sáng càng ngắn, khúc tối (xám) càng dài
+const BREATH_S = 2.4; // 1 nhịp thở (hít vào + thở ra)
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -49,24 +57,27 @@ const hash = (i: number, k: number) => {
   return v - Math.floor(v);
 };
 
-/** Giây i: 00 ở hướng ~1 giờ, chạy NGƯỢC chiều kim đồng hồ (05 ở đỉnh, 20 bên trái). Toạ độ SVG (y hướng xuống). */
+/** Giây i: 00 ở hướng 9 giờ (180°), chạy NGƯỢC chiều kim đồng hồ. Toạ độ SVG (y hướng xuống). */
+const START_DEG = 180;
 const ORBIT = Array.from({ length: N }, (_, i) => {
-  const a = ((60 + 6 * i) * Math.PI) / 180;
+  const a = ((START_DEG + 6 * i) * Math.PI) / 180;
   const at = (r: number) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
   const label = at(R);
   const from = at(R - 16);
   // Dây cong: điểm điều khiển lệch vuông góc khỏi dây cung, độ cong khác nhau từng giây (cố định; tính ở sample()).
-  const bend = Math.sin(i * 2.39) * 0.17;
+  const bend = Math.sin(i * 2.39) * BEND;
+  // Quả lắc riêng của sợi i (hash cố định → tải lại trang vẫn y vậy).
+  const dir = (hash(i, 9) - 0.5) * Math.PI * RAND_DIR;
   return {
     label,
     fx: from.x,
     fy: from.y,
     bend,
-    // 2 điểm điều khiển, mỗi điểm 1 nhịp riêng (chu kỳ 5–9s) → lúc cùng phía (C), lúc ngược phía (S).
-    w1: TAU / (5 + 4 * hash(i, 1)),
-    ph1: TAU * hash(i, 2),
-    w2: TAU / (5 + 4 * hash(i, 3)),
-    ph2: TAU * hash(i, 4),
+    amp: PEND_AMP * (1 - RAND_AMP * hash(i, 6)),
+    w: TAU / (PEND_PERIOD_S * 1000 * (1 + RAND_PERIOD * (hash(i, 7) - 0.5))), // rad / ms
+    ph: TAU * (PEND_LAG * (i / N) + hash(i, 8)),
+    dirX: Math.cos(dir),
+    dirY: Math.sin(dir),
     throwDir: hash(i, 5) < 0.5 ? -1 : 1,
   };
 });
@@ -75,7 +86,7 @@ type Ctx = CanvasRenderingContext2D;
 
 /**
  * Góc xoay vòng số (độ, theo chiều kim): mỗi giây +6° (1/60 vòng), xoay trong TURN_MS đầu giây.
- * Số mọc NGƯỢC chiều kim, vòng xoay THEO chiều kim → số giây mới nhất luôn hiện đúng 1 chỗ (hướng ~1 giờ).
+ * Số mọc NGƯỢC chiều kim, vòng xoay THEO chiều kim → số giây mới nhất luôn hiện đúng 1 chỗ (hướng 9 giờ).
  * Tính thuần từ đồng hồ máy → canvas (đầu dây) và lớp số (CSS transform) luôn khớp nhau.
  */
 function orbitTurn(nowMs: number, motion: boolean) {
@@ -85,8 +96,9 @@ function orbitTurn(nowMs: number, motion: boolean) {
 }
 
 /** Lấy mẫu sợi i vào out (SEG+1 điểm), bezier bậc 3 từ đầu số tới tâm. Đầu số xoay theo vòng (rc, rs = cos / sin
- *  góc), đầu tâm đứng yên. age = số giây từ khi sợi mọc (dây mới võng to rồi dịu). motion = false → cong tĩnh. */
-function sample(i: number, t: number, age: number, motion: boolean, rc: number, rs: number, out: Float32Array) {
+ *  góc), đầu tâm đứng yên. nowMs = giờ máy (quả lắc), age = số giây từ khi sợi mọc (dây mới võng to rồi dịu).
+ *  motion = false → cong tĩnh. */
+function sample(i: number, nowMs: number, age: number, motion: boolean, rc: number, rs: number, out: Float32Array) {
   const o = ORBIT[i];
   const fx = o.fx * rc - o.fy * rs;
   const fy = o.fx * rs + o.fy * rc;
@@ -95,19 +107,23 @@ function sample(i: number, t: number, age: number, motion: boolean, rc: number, 
   // Lệch theo pháp tuyến (-dy, dx), tính theo tỉ lệ độ dài dây → dây dài lượn rộng, dây ngắn lượn hẹp.
   let b1 = o.bend;
   let b2 = o.bend;
+  // Quả lắc: cả 2 điểm điều khiển dời cùng 1 vector (hướng riêng của sợi × độ dài dây) → thân võng chữ C qua lại.
+  let ox = 0;
+  let oy = 0;
   if (motion) {
-    b1 += SWING * Math.sin(o.w1 * t + o.ph1);
-    b2 += SWING * Math.sin(o.w2 * t + o.ph2);
+    const sw = o.amp * Math.cos(o.w * nowMs - o.ph) * Math.hypot(dx, dy);
+    ox = sw * o.dirX;
+    oy = sw * o.dirY;
     if (age < SETTLE_S) {
       const k = THROW * o.throwDir * Math.exp(-1.8 * age) * Math.cos(3.2 * age);
       b1 += k;
       b2 += k * 0.8;
     }
   }
-  const c1x = fx + dx / 3 - dy * b1;
-  const c1y = fy + dy / 3 + dx * b1;
-  const c2x = fx + (2 * dx) / 3 - dy * b2;
-  const c2y = fy + (2 * dy) / 3 + dx * b2;
+  const c1x = fx + dx / 3 - dy * b1 + ox;
+  const c1y = fy + dy / 3 + dx * b1 + oy;
+  const c2x = fx + (2 * dx) / 3 - dy * b2 + ox;
+  const c2y = fy + (2 * dy) / 3 + dx * b2 + oy;
   const base = i * (SEG + 1) * 2;
   for (let j = 0; j <= SEG; j++) {
     const u = j / SEG;
@@ -196,7 +212,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       const turn = `${deg.toFixed(2)}deg`;
       if (ring.current && ring.current.style.getPropertyValue("--turn") !== turn) ring.current.style.setProperty("--turn", turn);
       const count = fading ? N : sec + 1;
-      for (let i = 0; i < count; i++) sample(i, t, fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
+      for (let i = 0; i < count; i++) sample(i, Date.now(), fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
 
       ctx.strokeStyle = ink;
       ctx.lineWidth = STRING_W;
