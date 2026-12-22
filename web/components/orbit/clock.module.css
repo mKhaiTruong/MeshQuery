@@ -10,6 +10,7 @@
      Nền kem: thân cam hổ phách + lõi kem mảnh, nhẹ. */
   --string-ink-width: 0.4;
   --string-ink-alpha: 0.16;
+  --string-ink-taper: 0; /* < 0 = nhạt dần ra đầu số, > 0 = nhạt dần về tâm */
   --string-glow: #e0a463;
   --string-glow-width: 3.2;
   --string-glow-alpha: 0;
@@ -20,15 +21,17 @@
   --string-light-width: 0.4;
   --string-light-alpha: 0.18;
 }
-/* Nền tối: dây mảnh hơn, vệt sáng 1 lõi màu BẠC (như tóc bạc: xám ánh lạnh), không thân, không quầng. */
+/* Nền tối (lab v5, 2026-12-22): dây đậm hơn, nhạt dần ra đầu số (đậm ở tâm); vệt sáng 1 lõi trắng mảnh, sáng rõ;
+   không thân, không quầng. */
 :global([data-inverted="true"]) .clockStack {
-  --string-ink-width: 0.2;
-  --string-ink-alpha: 0.15;
+  --string-ink-width: 0.5;
+  --string-ink-alpha: 0.2;
+  --string-ink-taper: -0.5;
   --string-glow-alpha: 0;
   --string-body-alpha: 0;
-  --string-light: #c4c9d0;
-  --string-light-width: 0.9;
-  --string-light-alpha: 0.2;
+  --string-light: #ffffff;
+  --string-light-width: 0.5;
+  --string-light-alpha: 0.6;
 }
 .strings {
   position: absolute;

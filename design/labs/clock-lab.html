@@ -17,11 +17,11 @@
     --sec-ink: #8a847e;
     --sec-accent: #a0604c;
     --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
-    --clock-w: min(calc((40vw - 16px) * 0.96), 84vh);
+    --clock-w: min(calc((40vw - 16px) * 0.86), 76vh);
   }
   body[data-inverted="true"] {
-    --page: #050505;
-    --clock-bg: #15120f;
+    --page: #000000;
+    --clock-bg: #0a0908;
     --clock-ink: #f4efe9;
     --sec-ink: #7f7972;
     --sec-accent: #d0907a;
@@ -147,32 +147,32 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // Màu vệt sáng chọn được, theo theme.
 const LIGHT_COLORS = {
-  dark: [["bạc", "#c4c9d0"], ["trắng", "#ffffff"], ["cam", "#e0a463"], ["gạch", "#d0907a"]],
+  dark: [["trắng", "#ffffff"], ["bạc", "#c4c9d0"], ["cam", "#e0a463"], ["gạch", "#d0907a"]],
   light: [["cam", "#c27a3a"], ["mực", "#1a0f0a"], ["kem", "#fffaf0"]],
 };
 
 // ---- Núm: [key, nhãn, min, max, step, mặc định tối, mặc định sáng | null = dùng chung, ghi chú] ----
 const SPEC = [
   ["theme", "Đậm nhạt dây"],
-  ["strA", "Độ đậm", 0, 1, 0.01, 0.15, 0.16, "opacity nét dây (ship: tối 0.15, sáng 0.16)"],
-  ["strW", "Bề dày", 0.1, 2, 0.05, 0.2, 0.4, "đơn vị viewBox 456 (ship: tối 0.2, sáng 0.4)"],
-  ["strHub", "Dọc dây", -1, 1, 0.05, 0, 0, "< 0 = nhạt dần ra đầu số; > 0 = nhạt dần về tâm (tâm 60 sợi chụm lại, dễ thành cục đen)"],
+  ["strA", "Độ đậm", 0, 1, 0.01, 0.2, 0.16, "opacity nét dây (ship: tối 0.2, sáng 0.16)"],
+  ["strW", "Bề dày", 0.1, 2, 0.05, 0.5, 0.4, "đơn vị viewBox 456 (ship: tối 0.5, sáng 0.4)"],
+  ["strHub", "Dọc dây", -1, 1, 0.05, -0.5, 0, "< 0 = nhạt dần ra đầu số; > 0 = nhạt dần về tâm (tâm 60 sợi chụm lại, dễ thành cục đen)"],
   ["ageFade", "Dây cũ nhạt", 0, 1, 0.05, 0, 0, "0 = mọi sợi như nhau; 1 = sợi giây 00 gần tắt hẳn ở giây 59 (sợi mới đậm nhất)"],
   ["rStrA", "Từng sợi khác nhau", 0, 1, 0.05, 0, 0, "0 = đều; 1 = có sợi gần vô hình (cố định theo giây)"],
   ["theme", "Vệt sáng"],
-  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.2, 0.18, "alpha lõi ở giữa vệt (ship: tối 0.2, sáng 0.18)"],
-  ["lightW", "Bề dày lõi", 0.1, 3, 0.05, 0.9, 1, "tối 0.9, sáng 1 (= lớp cam đang ship)"],
-  ["lightC", "Màu", 0, 3, 1, 0, 0, "tối: bạc (ship) / trắng / cam / gạch · sáng: cam (ship) / mực / kem"],
+  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.6, 0.18, "alpha lõi ở giữa vệt (ship: tối 0.6, sáng 0.18)"],
+  ["lightW", "Bề dày lõi", 0.1, 3, 0.05, 0.5, 1, "ship: tối 0.5, sáng 1 (lớp cam)"],
+  ["lightC", "Màu", 0, 3, 1, 0, 0, "tối: trắng (ship) / bạc / cam / gạch · sáng: cam (ship) / mực / kem"],
   ["glowA", "Quầng", 0, 0.6, 0.01, 0, 0, "lớp mờ rộng bao ngoài lõi; 0 = tắt (đang ship)"],
   ["glowW", "Bề rộng quầng", 1, 10, 0.1, 1, 3.2, ""],
   ["feather", "Mép mềm", 0, 1, 0.05, 1, 1, "0 = khúc sáng cắt gọn, sáng đều; 1 = sáng dần lên rồi tắt dần (vòm cos)"],
   ["dim", "Dây tối dưới vệt", 0, 1, 0.05, 0, 0, "chỗ vệt đi qua thì nét dây nhạt đi → vệt nổi hơn mà không cần sáng hơn"],
   ["shared", "Biên độ dao động"],
-  ["amp", "Biên độ", 0, 0.4, 0.005, 0.125, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.125)"],
-  ["rAmp", "Lệch biên độ", 0, 1, 0.05, 0.4, null, "0 = mọi sợi lắc như nhau; 1 = có sợi gần đứng yên (đang ship 0.4)"],
+  ["amp", "Biên độ", 0, 0.4, 0.005, 0.2, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.2)"],
+  ["rAmp", "Lệch biên độ", 0, 1, 0.05, 0.5, null, "0 = mọi sợi lắc như nhau; 1 = có sợi gần đứng yên (đang ship 0.5)"],
   ["ampAge", "Dây cũ lắc ít", 0, 1, 0.05, 0, null, "0 = như nhau; 1 = sợi mới lắc đủ biên độ, sợi cũ nhất gần đứng yên"],
-  ["ampBreath", "Biên độ thở", 0, 1, 0.05, 0, null, "biên độ phồng / xẹp chậm theo nhịp dưới; 0 = đều"],
-  ["breathS", "Nhịp thở (s)", 2, 30, 0.5, 12, null, "chỉ có tác dụng khi Biên độ thở > 0"],
+  ["ampBreath", "Biên độ thở", 0, 1, 0.05, 0.5, null, "biên độ phồng / xẹp chậm theo nhịp dưới; 0 = đều"],
+  ["breathS", "Nhịp thở (s)", 1, 30, 0.5, 2, null, "chỉ có tác dụng khi Biên độ thở > 0"],
   ["throw", "Quăng dây mới", 0, 0.8, 0.01, 0.4, null, "dây vừa mọc võng to rồi dịu trong ~2.5s (đang ship 0.4); 0 = tắt"],
 ];
 const THEMED = SPEC.filter((r) => r.length > 2 && r[6] !== null).map((r) => r[0]);
@@ -182,7 +182,7 @@ const defaults = () => ({
   light: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[6]])),
   shared: Object.fromEntries(SPEC.filter((r) => SHARED.includes(r[0])).map((r) => [r[0], r[5]])),
 });
-const KEY = "clock-lab-v6"; // v6: mặc định = số ship sau lab v5 (bạc)
+const KEY = "clock-lab-v7"; // v7: mặc định = số ship 2026-12-22 chiều (trắng, nhạt ra đầu số, biên độ thở)
 let CFG = (() => {
   const d = defaults(), saved = JSON.parse(localStorage.getItem(KEY) || "{}");
   return { dark: { ...d.dark, ...saved.dark }, light: { ...d.light, ...saved.light }, shared: { ...d.shared, ...saved.shared } };

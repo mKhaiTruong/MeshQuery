@@ -33,13 +33,17 @@ const SEG = 32; // số đoạn lấy mẫu 1 sợi dây
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
 // Quả lắc (giá trị chốt từ lab). Đổi số → thử ở design/labs/clock-lab.html trước.
-const PEND_AMP = 0.125; // độ võng tối đa, tỉ lệ độ dài dây
+const PEND_AMP = 0.2; // độ võng tối đa, tỉ lệ độ dài dây
 const PEND_PERIOD_S = 3; // trái → phải → trái
 const PEND_LAG = 1; // lệch pha lan dần quanh vòng (1 = cả vòng 1 chu kỳ)
-const RAND_AMP = 0.4; // sợi lắc ít nhất còn 60% biên độ
+const RAND_AMP = 0.5; // sợi lắc ít nhất còn 50% biên độ
 const RAND_PERIOD = 0.2; // chu kỳ từng sợi ±10%
 const RAND_DIR = 1; // hướng lắc nghiêng tới ±90°
 const BEND = 0.04; // độ cong tĩnh khác nhau từng sợi
+// Biên độ thở (lab v5): biên độ cả bó phồng / xẹp theo nhịp AMP_BREATH_S, lúc xẹp nhất còn (1 - AMP_BREATH).
+const AMP_BREATH = 0.5;
+const AMP_BREATH_S = 2;
+const STR_PIECES = 12; // dây nhạt dần dọc thân (--string-ink-taper ≠ 0): chia 12 khúc, mỗi khúc 1 lần stroke
 const THROW = 0.4; // dây mới: độ võng ban đầu (tỉ lệ độ dài dây), tắt dần
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
@@ -116,7 +120,8 @@ function sample(i: number, nowMs: number, age: number, motion: boolean, rc: numb
   let ox = 0;
   let oy = 0;
   if (motion) {
-    const sw = o.amp * Math.cos(o.w * nowMs - o.ph) * Math.hypot(dx, dy);
+    const breath = 1 - AMP_BREATH * (0.5 - 0.5 * Math.cos((TAU * nowMs) / 1000 / AMP_BREATH_S));
+    const sw = o.amp * breath * Math.cos(o.w * nowMs - o.ph) * Math.hypot(dx, dy);
     ox = sw * o.dirX;
     oy = sw * o.dirY;
     if (age < SETTLE_S) {
@@ -210,6 +215,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
     let ink = "#1a0f0a";
     let strW = 0.4; // nét dây: bề dày / opacity theo theme (--string-ink-*)
     let strA = 0.16;
+    let strTaper = 0; // < 0 = nhạt dần ra đầu số, > 0 = nhạt dần về tâm (--string-ink-taper)
 
     // Màu từ biến CSS (đổi theo Invert Color): đọc lại khi <main data-inverted> đổi, không đọc mỗi frame.
     const buckets: number[][] = Array.from({ length: LEVELS }, () => []); // [i, a, b, …] theo mức sáng
@@ -222,6 +228,7 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       ink = v("--clock-ink", ink);
       strW = parseFloat(v("--string-ink-width", String(strW)));
       strA = parseFloat(v("--string-ink-alpha", String(strA)));
+      strTaper = parseFloat(v("--string-ink-taper", "0"));
       layers = ["glow", "body", "light"]
         .map((k) => ({
           color: v(`--string-${k}`, "#ffffff"),
@@ -261,21 +268,38 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       const count = fading ? N : sec + 1;
       for (let i = 0; i < count; i++) sample(i, Date.now(), fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
 
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = strW;
-      if (fading) {
-        ctx.globalAlpha = strA * (1 - easeOut(ms / FADE_MS));
-        ctx.beginPath();
-        for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
-        ctx.stroke();
-      }
-      // Dây đã xong + dây của giây hiện tại (đang kéo về tâm), chung 1 lần stroke.
-      ctx.globalAlpha = strA;
-      ctx.beginPath();
-      for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
-      const p = motion ? easeOut(Math.min(1, (ms % 1000) / DRAW_MS)) : 1;
-      if (p > 0) tracePart(ctx, pts, sec, 0, p);
-      ctx.stroke();
+      // Nét dây. taper = 0 → 1 path, 1 lần stroke. taper ≠ 0 → chia STR_PIECES khúc; độ nhạt chỉ phụ thuộc vị trí dọc
+      // dây (mọi sợi như nhau) → khúc k của mọi sợi chung 1 lần stroke (12 lần / lớp). full = số sợi đã mọc xong,
+      // partial = độ dài đã kéo của sợi kế tiếp (0 = không có).
+      const strokeStrings = (full: number, partial: number, mul: number) => {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = strW;
+        if (strTaper === 0) {
+          ctx.lineCap = "round";
+          ctx.globalAlpha = strA * mul;
+          ctx.beginPath();
+          for (let i = 0; i < full; i++) tracePart(ctx, pts, i, 0, 1);
+          if (partial > 0) tracePart(ctx, pts, full, 0, partial);
+          ctx.stroke();
+          return;
+        }
+        ctx.lineCap = "butt";
+        for (let k = 0; k < STR_PIECES; k++) {
+          const a = k / STR_PIECES;
+          const b = (k + 1) / STR_PIECES;
+          const u = (a + b) / 2;
+          const g = strTaper >= 0 ? 1 - strTaper * u : 1 + strTaper * (1 - u);
+          if (g <= 0) continue;
+          ctx.globalAlpha = strA * mul * g;
+          ctx.beginPath();
+          for (let i = 0; i < full; i++) tracePart(ctx, pts, i, a, b);
+          if (partial > a) tracePart(ctx, pts, full, a, Math.min(b, partial));
+          ctx.stroke();
+        }
+      };
+      if (fading) strokeStrings(N, 0, 1 - easeOut(ms / FADE_MS));
+      // Dây đã xong + dây của giây hiện tại (đang kéo về tâm).
+      strokeStrings(sec, motion ? easeOut(Math.min(1, (ms % 1000) / DRAW_MS)) : 1, 1);
       if (!motion) {
         ctx.globalAlpha = 1;
         return;
