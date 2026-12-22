@@ -173,24 +173,18 @@
 .reply[data-status="failed"] {
   color: var(--chat-error);
 }
-/* Báo cáo đã xong: nút nhỏ chữ nghiêng sau tóm tắt (cùng giọng nút Invert Color) → mở result-div. */
-.toResult {
-  margin-left: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 1rem;
-  font-style: italic;
-  white-space: nowrap;
-  opacity: 0.6;
+/* Báo cáo đã xong: cả lời trả lời bấm được → hạ màn sang ticket đó. */
+.reply[data-open="true"] {
   cursor: pointer;
+  border-radius: 12px;
   transition: opacity 200ms ease;
 }
-.toResult:hover,
-.toResult:focus-visible {
-  opacity: 1;
+.reply[data-open="true"]:hover {
+  opacity: 0.75;
+}
+.reply[data-open="true"]:focus-visible {
+  outline: 1px solid var(--chat-ink);
+  outline-offset: 6px;
 }
 
 .mark {

@@ -1,20 +1,18 @@
 "use client";
 /**
- * Nội dung các lớp mở từ cột trái khi OPEN (gọn lại 2026-12-22, bỏ tab Gates): History (mọi câu đã hỏi + đang ở bước nào,
- * 1 dòng) và Result = result-div (báo cáo đã published). Kết quả từng câu còn hiện thẳng trong chat-div (ManagerOrbit).
+ * Nội dung chat-div ngoài Chat (gọn lại 2026-12-22, Khuê: chuẩn chỉ chỉ cần Chat + History):
+ * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
+ *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
+ * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang TicketFocus chỉ còn ticket đó (nội dung: để sau).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import s from "./panels.module.css";
 
-export type PanelView = "history" | "result";
-
-export const PANEL_TITLE: Record<PanelView, string> = { history: "History", result: "Result" };
-
-/** Trạng thái 1 dòng ngắn (Gate 1 / Gate 2 = Analyst đang duyệt plan / báo cáo). */
+/** Nhãn trạng thái ngắn. */
 const STATUS_TEXT: Record<TicketStatus, string> = {
   needs_clarification: "Waiting for you",
   unsupported: "Out of scope",
@@ -24,11 +22,19 @@ const STATUS_TEXT: Record<TicketStatus, string> = {
   rejected: "Sent back",
   failed: "Error",
 };
+/** Bước trên đường Sent → Gate 1 → Gate 2 → Ready (chỉ ticket đang đi / đã tới đích; dừng giữa đường thì ghi lý do). */
+const STEP: Partial<Record<TicketStatus, number>> = { awaiting_plan_approval: 1, awaiting_report_review: 2, published: 3 };
+const STEPS = ["Sent", "Gate 1", "Gate 2", "Ready"];
 
 const QUICK_MS = 2000; // bấm "\" lần 2 trong chừng này = xoá nhanh; chậm hơn = tắt "remove?"
 const UNDO_MS = 5000; // xoá nhanh: "restore?" ở lại chừng này rồi mới xoá thật
 
-export function Panel({ view }: { view: PanelView }) {
+const byNewest = (a: TicketView, b: TicketView) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at);
+/** Câu đang chờ Manager trả lời lên đầu, còn lại mới nhất trước. */
+const order = (a: TicketView, b: TicketView) =>
+  Number(b.ticket.status === "needs_clarification") - Number(a.ticket.status === "needs_clarification") || byNewest(a, b);
+
+export function History({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isLoading } = useTickets();
   // Xoá (Khuê 2026-12-22): dòng bị xoá co lại tại chỗ (hidden). Xoá nhanh → chờ UNDO_MS, "restore?" trồi từ đáy lên;
   // khôi phục = dòng nở lại, đẩy các dòng dưới xuống. Rời panel lúc còn chờ → xoá thật luôn.
@@ -78,45 +84,57 @@ export function Panel({ view }: { view: PanelView }) {
   flushRef.current = flushUndo;
   useEffect(() => () => flushRef.current(), []);
 
-  const all = [...(data ?? [])].sort((a, b) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at));
-  const rows = view === "history" ? all : all.filter((v) => v.ticket.status === "published");
+  const rows = [...(data ?? [])].sort(order);
   return (
     <>
-    <div className={s.panel}>
-      <h2 className={`${s.title} ${s.rise}`} style={rise(0)}>
-        {PANEL_TITLE[view]} <span className={s.count}>{isLoading ? "…" : rows.length}</span>
-      </h2>
-      {!isLoading && rows.length === 0 && (
-        <p className={`${s.empty} ${s.rise}`} style={rise(1)}>
-          {EMPTY[view]}
-        </p>
-      )}
-      <ol className={s.list}>
-        {rows.map((v, i) => (
-          <li key={v.ticket.ticket_id} className={`${s.item} ${s.rise}`} style={rise(i + 1)} data-gone={hidden.has(v.ticket.ticket_id)}>
-            {view === "history" && (
-              <HistoryRow v={v} onRemove={() => removeNow(v.ticket.ticket_id)} onQuick={() => removeQuick(v.ticket.ticket_id)} />
-            )}
-            {view === "result" && <ResultRow v={v} />}
-          </li>
-        ))}
-      </ol>
-    </div>
-    {/* Xoá nhanh: "restore?" trồi lên từ đáy history-div, vạch dưới chạy hết trong UNDO_MS. */}
-    <div className={s.undo} data-show={undoId !== null} aria-live="polite">
-      <button type="button" className={`${s.undoBtn} ${s.roll}`} tabIndex={undoId ? 0 : -1} onClick={restore}>
-        <RollText text="restore?" />
-      </button>
-      {undoId && <span key={undoId} className={s.undoBar} />}
-    </div>
+      <div className={s.panel}>
+        <h2 className={`${s.title} ${s.rise}`} style={rise(0)}>
+          History <span className={s.count}>{isLoading ? "…" : rows.length}</span>
+        </h2>
+        {!isLoading && rows.length === 0 && (
+          <p className={`${s.empty} ${s.rise}`} style={rise(1)}>
+            No questions yet.
+          </p>
+        )}
+        <ol className={s.list}>
+          {rows.map((v, i) => {
+            const id = v.ticket.ticket_id;
+            return (
+              <li key={id} className={`${s.item} ${s.rise}`} style={rise(i + 1)} data-gone={hidden.has(id)} data-status={v.ticket.status}>
+                <HistoryRow v={v} onOpen={() => onOpen(id)} onRemove={() => removeNow(id)} onQuick={() => removeQuick(id)} />
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {/* Xoá nhanh: "restore?" trồi lên từ đáy history-div, vạch dưới chạy hết trong UNDO_MS. */}
+      <div className={s.undo} data-show={undoId !== null} aria-live="polite">
+        <button type="button" className={`${s.undoBtn} ${s.roll}`} tabIndex={undoId ? 0 : -1} onClick={restore}>
+          <RollText text="restore?" />
+        </button>
+        {undoId && <span key={undoId} className={s.undoBar} />}
+      </div>
     </>
   );
 }
 
-const EMPTY: Record<PanelView, string> = {
-  history: "No questions yet.",
-  result: "No reports yet."
-};
+/** Ticket đã Ready, mở sau màn lụa: chỉ còn ticket đó. Nội dung "ticket hoàn hảo": Khuê thiết kế sau. */
+export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
+  const { data } = useTickets();
+  const v = data?.find((x) => x.ticket.ticket_id === id);
+  return (
+    <div className={s.panel}>
+      <button type="button" className={`${s.back} ${s.roll} ${s.rise}`} style={rise(0)} onClick={onBack}>
+        <RollText text="← History" />
+      </button>
+      {v && (
+        <h2 className={`${s.focusTitle} ${s.rise}`} style={rise(1)}>
+          {v.ticket.question}
+        </h2>
+      )}
+    </div>
+  );
+}
 
 const rise = (i: number) => ({ "--i": Math.min(i, 12) }) as CSSProperties; // tối đa 12 nhịp, danh sách dài không phải chờ lâu
 
@@ -166,32 +184,51 @@ function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: ()
   );
 }
 
-function HistoryRow({ v, onRemove, onQuick }: { v: TicketView; onRemove: () => void; onQuick: () => void }) {
+function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: () => void; onRemove: () => void; onQuick: () => void }) {
+  const t = v.ticket;
+  const ready = t.status === "published";
+  const step = STEP[t.status];
+  const reason =
+    t.status === "rejected"
+      ? t.feedback
+      : t.status === "needs_clarification" || t.status === "unsupported" || t.status === "failed"
+        ? v.error?.message
+        : null;
+  // Chỉ ticket Ready mới mở được (hạ màn); dòng khác đã nói đủ ở đây.
+  const open = ready
+    ? {
+        role: "button",
+        tabIndex: 0,
+        onClick: onOpen,
+        onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()),
+      }
+    : {};
   return (
     <>
       <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
-      <div className={s.body}>
-        <p className={s.question}>{v.ticket.question}</p>
-        <p className={s.meta}>
-          <When iso={v.ticket.created_at} />
-          <span data-status={v.ticket.status}>{STATUS_TEXT[v.ticket.status]}</span>
-        </p>
+      <div className={s.body} data-open={ready} {...open}>
+        <p className={s.question}>{t.question}</p>
+        <div className={s.meta}>
+          <When iso={t.created_at} />
+          {step !== undefined && <Track step={step} />}
+          <span className={s.status} data-status={t.status}>
+            {STATUS_TEXT[t.status]}
+          </span>
+          {reason && <span className={s.reason}>{reason}</span>}
+        </div>
       </div>
     </>
   );
 }
 
-/** result-div: chỉ câu hỏi + tóm tắt + ngày. Cách trình bày (diagram…) brainstorm sau. */
-function ResultRow({ v }: { v: TicketView }) {
-  const r = v.published_report;
+/** 4 chấm Sent → Gate 1 → Gate 2 → Ready: đã qua = đặc, đang ở = đặc + vòng sáng, chưa tới = rỗng. */
+function Track({ step }: { step: number }) {
   return (
-    <>
-      <p className={s.question}>{v.ticket.question}</p>
-      {r?.summary_text && <p className={s.summary}>{r.summary_text}</p>}
-      <p className={s.meta}>
-        <When iso={r?.published_at ?? v.ticket.updated_at} />
-      </p>
-    </>
+    <ol className={s.track} aria-label={`Now at: ${STEPS[step]}`}>
+      {STEPS.map((label, i) => (
+        <li key={label} title={label} data-step={i < step || step === 3 ? "done" : i === step ? "now" : "todo"} />
+      ))}
+    </ol>
   );
 }
 

@@ -14,7 +14,7 @@ import { ApiRequestError } from "@/lib/api-error";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
-import { NavButton, Panel, PANEL_TITLE, type PanelView } from "./panels";
+import { History, NavButton, TicketFocus } from "./panels";
 import { MenuDiv, type Channel } from "./menu";
 import { OrbitClock } from "./clock";
 import s from "./orbit.module.css";
@@ -46,9 +46,11 @@ export function ManagerOrbit() {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("chat");
   const openChannel = useCallback((c: Channel) => {
-    setView(c); // kênh Chat → chat-div, kênh Result → result-div
+    if (c !== "chat") return; // kênh Result: giữ chỗ cho nội dung sau
+    setView("chat");
     setOpen(true);
   }, []);
+  const openTicket = useCallback((id: string) => setView(`ticket:${id}`), []);
   const close = () => setOpen(false);
 
   // Chat đã dựng sẵn nên không dùng autoFocus: mở ra mới đưa con trỏ vào ô hỏi.
@@ -84,7 +86,7 @@ export function ManagerOrbit() {
         </div>
         <nav className={s.navList} aria-label="Sections" inert={!open}>
           {VIEWS.map((v) => (
-            <NavButton key={v} active={view === v} onClick={() => setView(v)} label={v === "chat" ? "Chat" : PANEL_TITLE[v]} />
+            <NavButton key={v} active={navOf(view) === v} onClick={() => setView(v)} label={v === "chat" ? "Chat" : "History"} />
           ))}
         </nav>
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
@@ -95,7 +97,15 @@ export function ManagerOrbit() {
         {/* Chat dựng sẵn ngay từ đầu (nằm dưới menu, inert khi đóng): click chỉ còn đổi CSS, không phải dựng React lúc chuyển
             (trace: lần mở đầu tiên có frame 67ms vì dựng chat). display: contents → wrapper không ảnh hưởng bố cục. */}
         <div style={{ display: "contents" }} inert={!open}>
-          <SilkStack view={view} home="chat" reduced={reduced} render={(v) => (v === "chat" ? <Chat onResult={() => setView("result")} /> : <Panel view={v} />)} />
+          <SilkStack view={view} home="chat" reduced={reduced} render={(v) =>
+              v === "chat" ? (
+                <Chat onOpen={openTicket} />
+              ) : v === "history" ? (
+                <History onOpen={openTicket} />
+              ) : (
+                <TicketFocus id={v.slice("ticket:".length)} onBack={() => setView("history")} />
+              )
+            } />
         </div>
         {/* menu-div luôn nằm trên, OPEN thì mờ đi (click là mở ngay, lớp TV tan trong lúc mở). */}
         <MenuDiv hidden={open} onPick={openChannel} />
@@ -104,15 +114,17 @@ export function ManagerOrbit() {
   );
 }
 
-type View = "chat" | PanelView;
+// ticket:<id> = 1 ticket Ready mở sau màn lụa (từ History hoặc từ câu trả lời trong chat); nav vẫn sáng ở History.
+type View = "chat" | "history" | `ticket:${string}`;
+const navOf = (v: View) => (v.startsWith("ticket:") ? "history" : v);
 const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
-const VIEWS: View[] = ["chat", "history", "result"];
+const VIEWS = ["chat", "history"] as const;
 
 /* ───────────── Chat tối giản ───────────── */
 
 type Turn = { question: string; view?: TicketView; error?: unknown };
 
-function Chat({ onResult }: { onResult: () => void }) {
+function Chat({ onOpen }: { onOpen: (id: string) => void }) {
   const create = useCreateTicket({ toast: false }); // câu trả lời đã nằm trong khung chat
   const [text, setText] = useState("");
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -154,7 +166,7 @@ function Chat({ onResult }: { onResult: () => void }) {
                 <span className={s.shimmer}>Đang đọc câu hỏi…</span>
               </p>
             ) : turn.view ? (
-              <LiveReply key={turn.view.ticket.ticket_id} initial={turn.view} onResult={onResult} />
+              <LiveReply key={turn.view.ticket.ticket_id} initial={turn.view} onOpen={onOpen} />
             ) : (
               <p className={s.reply} data-error>
                 <Mark />
@@ -195,22 +207,25 @@ function Mark() {
 
 /** Lời trả lời của lượt cuối, tự cập nhật khi Analyst duyệt (useTicket poll tới khi ticket xong): kết quả Gate 1 /
  *  Gate 2 / báo cáo về thẳng chat-div, chỗ đã hỏi (Khuê 2026-12-22: chuẩn nghiệp vụ, khỏi đi tìm ở tab khác).
- *  Báo cáo xong → tóm tắt + nút mở result-div. */
-function LiveReply({ initial, onResult }: { initial: TicketView; onResult: () => void }) {
-  const { data } = useTicket(initial.ticket.ticket_id);
+ *  Báo cáo xong → tóm tắt; bấm vào = hạ màn sang ticket đó (như bấm dòng Ready ở History). */
+function LiveReply({ initial, onOpen }: { initial: TicketView; onOpen: (id: string) => void }) {
+  const id = initial.ticket.ticket_id;
+  const { data } = useTicket(id);
   const v = data ?? initial;
-  const report = v.ticket.status === "published" ? v.published_report : null;
+  const ready = v.ticket.status === "published";
+  const open = () => onOpen(id);
   return (
-    <p className={s.reply} data-status={v.ticket.status}>
+    <p
+      className={s.reply}
+      data-status={v.ticket.status}
+      data-open={ready}
+      role={ready ? "button" : undefined}
+      tabIndex={ready ? 0 : undefined}
+      onClick={ready ? open : undefined}
+      onKeyDown={ready ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open()) : undefined}
+    >
       <Mark />
-      <span>
-        {replyText(v)}
-        {report && (
-          <button type="button" className={s.toResult} onClick={onResult}>
-            Result →
-          </button>
-        )}
-      </span>
+      <span>{replyText(v)}</span>
     </p>
   );
 }
