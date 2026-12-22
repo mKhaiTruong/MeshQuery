@@ -4,27 +4,31 @@
 .clockStack {
   position: relative;
   container-type: inline-size; /* cqw cho cỡ chữ số giây */
-  /* Dây thở (độ sáng lên xuống chạy dọc dây): 3 lớp nét quầng / thân / lõi (canvas đọc qua getComputedStyle, đọc lại
-     khi Invert Color; width theo đơn vị viewBox 456, alpha = mức sáng tối đa, 0 = bỏ lớp). Nền kem: thân vàng hổ phách
-     + lõi trắng mảnh (như sợi tóc bắt nắng), quầng vàng nhạt bao ngoài; tất cả để nhẹ, không thành vệt đậm. */
+  /* Màu / độ đậm dây + vệt sáng theo theme (canvas đọc qua getComputedStyle, đọc lại khi Invert Color). Width theo đơn
+     vị viewBox 456; alpha = mức cuối cùng (không nhân thêm gì trong clock.tsx), 0 = bỏ lớp. Số chốt bằng
+     design/labs/clock-lab.html v5 (2026-12-22). Dây = nét --clock-ink. Vệt sáng = 3 lớp quầng / thân / lõi.
+     Nền kem: thân cam hổ phách + lõi kem mảnh, nhẹ. */
+  --string-ink-width: 0.4;
+  --string-ink-alpha: 0.16;
   --string-glow: #e0a463;
   --string-glow-width: 3.2;
-  --string-glow-alpha: 0.22;
+  --string-glow-alpha: 0;
   --string-body: #c27a3a;
   --string-body-width: 1;
-  --string-body-alpha: 0.9;
+  --string-body-alpha: 0.18;
   --string-light: #fffaf0;
   --string-light-width: 0.4;
-  --string-light-alpha: 0.9;
+  --string-light-alpha: 0.18;
 }
-/* Nền tối: trắng đúng như Khuê tả, không cần thân màu. */
+/* Nền tối: dây mảnh hơn, vệt sáng 1 lõi màu BẠC (như tóc bạc: xám ánh lạnh), không thân, không quầng. */
 :global([data-inverted="true"]) .clockStack {
-  --string-glow: #ffffff;
-  --string-glow-alpha: 0.18;
+  --string-ink-width: 0.2;
+  --string-ink-alpha: 0.15;
+  --string-glow-alpha: 0;
   --string-body-alpha: 0;
-  --string-light: #ffffff;
+  --string-light: #c4c9d0;
   --string-light-width: 0.9;
-  --string-light-alpha: 0.9;
+  --string-light-alpha: 0.2;
 }
 .strings {
   position: absolute;

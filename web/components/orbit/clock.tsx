@@ -11,7 +11,7 @@
  * chạy từ TÂM (u = 1) ra đầu số (u = 0) trong LIGHT_TRAVEL_S giây, nghỉ LIGHT_GAP_S rồi lặp lại; ngoài khúc chỉ còn màu
  * xám của dây. Tâm khúc đi từ 1 + L/2 tới -L/2 → khúc vào từ quá tâm và ra hẳn ngoài đầu số, lặp lại không giật. Mép
  * khúc mềm theo nửa cos (LIGHT_FEATHER = 1: cả khúc là 1 vòm). RAND_LIGHT = lệch pha từng sợi. Độ sáng = alpha của
- * từng lớp trong clock.module.css × LIGHT_K (× GLOW_K riêng cho lớp quầng).
+ * từng lớp trong clock.module.css (độ đậm / bề dày dây cũng ở đó, riêng theo theme; chốt ở lab v5).
  * Hiệu năng (trace 2026-12-21): animate stroke của 60 path SVG = vẽ lại cả SVG mỗi frame → giật nhất trang. Nên dây
  * vẽ bằng 1 <canvas> + 1 vòng rAF: mỗi frame 1 lần xoá + gom nét theo độ sáng (≤ ~26 lần stroke, không shadowBlur),
  * chặn ở ~60fps (chuyển động chậm, màn 120Hz không cần vẽ mỗi 8ms). Chữ số + giờ vẫn là SVG, chỉ đổi mỗi giây.
@@ -30,12 +30,10 @@ const HUB = { x: 0, y: 10 }; // nơi mọi sợi dây hội tụ: ngay dưới d
 const pad = (n: number) => String(n).padStart(2, "0");
 
 const SEG = 32; // số đoạn lấy mẫu 1 sợi dây
-const STRING_W = 0.4; // bề dày dây, đơn vị viewBox (lab: strW)
-const STRING_A = 0.16; // opacity nét xám của dây (lab: strA)
 const DRAW_MS = 700; // dây của giây mới kéo từ số về tâm
 const FADE_MS = 600; // sang phút mới: dây cũ mờ đi
 // Quả lắc (giá trị chốt từ lab). Đổi số → thử ở design/labs/clock-lab.html trước.
-const PEND_AMP = 0.1; // độ võng tối đa, tỉ lệ độ dài dây
+const PEND_AMP = 0.125; // độ võng tối đa, tỉ lệ độ dài dây
 const PEND_PERIOD_S = 3; // trái → phải → trái
 const PEND_LAG = 1; // lệch pha lan dần quanh vòng (1 = cả vòng 1 chu kỳ)
 const RAND_AMP = 0.4; // sợi lắc ít nhất còn 60% biên độ
@@ -46,15 +44,12 @@ const THROW = 0.4; // dây mới: độ võng ban đầu (tỉ lệ độ dài d
 const SETTLE_S = 2.5; // sau chừng này giây dây mới coi như đã dịu
 const LEVELS = 24; // lượng tử hoá độ sáng → gom mọi khúc cùng mức vào 1 lần stroke (nhiều mức = chuyển sáng mượt)
 const LIGHT_SEG = 64; // số khúc tính độ sáng trên 1 dây (mịn hơn điểm mẫu hình dáng)
-// Ánh sáng chạy (giá trị chốt từ design/labs/clock-lab.html, mục "Ánh sáng chạy").
 // Ánh sáng chạy (giá trị chốt từ design/labs/clock-lab.html, 2026-12-22).
 const LIGHT_LEN = 0.6; // độ dài khúc sáng, tỉ lệ độ dài dây
 const LIGHT_TRAVEL_S = 1.4; // khúc sáng chạy hết 1 dây trong chừng này
 const LIGHT_GAP_S = 0; // nghỉ giữa 2 lượt
 const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
 const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
-const LIGHT_K = 0.2; // nhân alpha mọi lớp sáng (CSS) → khúc sáng nhẹ
-const GLOW_K = 0; // nhân riêng lớp quầng: 0 = bỏ quầng
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
@@ -213,6 +208,8 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
     const startMinute = Math.floor(Date.now() / 60000); // phút đầu tiên không có dây cũ để mờ
     let scale = 1;
     let ink = "#1a0f0a";
+    let strW = 0.4; // nét dây: bề dày / opacity theo theme (--string-ink-*)
+    let strA = 0.16;
 
     // Màu từ biến CSS (đổi theo Invert Color): đọc lại khi <main data-inverted> đổi, không đọc mỗi frame.
     const buckets: number[][] = Array.from({ length: LEVELS }, () => []); // [i, a, b, …] theo mức sáng
@@ -223,11 +220,13 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       const cs = getComputedStyle(cv);
       const v = (name: string, dflt: string) => cs.getPropertyValue(name).trim() || dflt;
       ink = v("--clock-ink", ink);
+      strW = parseFloat(v("--string-ink-width", String(strW)));
+      strA = parseFloat(v("--string-ink-alpha", String(strA)));
       layers = ["glow", "body", "light"]
         .map((k) => ({
           color: v(`--string-${k}`, "#ffffff"),
           width: parseFloat(v(`--string-${k}-width`, "1")),
-          alpha: Math.min(1, parseFloat(v(`--string-${k}-alpha`, "0")) * LIGHT_K * (k === "glow" ? GLOW_K : 1)),
+          alpha: Math.min(1, parseFloat(v(`--string-${k}-alpha`, "0"))),
         }))
         .filter((l) => l.alpha > 0);
     };
@@ -263,15 +262,15 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       for (let i = 0; i < count; i++) sample(i, Date.now(), fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
 
       ctx.strokeStyle = ink;
-      ctx.lineWidth = STRING_W;
+      ctx.lineWidth = strW;
       if (fading) {
-        ctx.globalAlpha = STRING_A * (1 - easeOut(ms / FADE_MS));
+        ctx.globalAlpha = strA * (1 - easeOut(ms / FADE_MS));
         ctx.beginPath();
         for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
         ctx.stroke();
       }
       // Dây đã xong + dây của giây hiện tại (đang kéo về tâm), chung 1 lần stroke.
-      ctx.globalAlpha = STRING_A;
+      ctx.globalAlpha = strA;
       ctx.beginPath();
       for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
       const p = motion ? easeOut(Math.min(1, (ms % 1000) / DRAW_MS)) : 1;

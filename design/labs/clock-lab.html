@@ -147,28 +147,28 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // Màu vệt sáng chọn được, theo theme.
 const LIGHT_COLORS = {
-  dark: [["trắng", "#ffffff"], ["cam", "#e0a463"], ["gạch", "#d0907a"]],
+  dark: [["bạc", "#c4c9d0"], ["trắng", "#ffffff"], ["cam", "#e0a463"], ["gạch", "#d0907a"]],
   light: [["cam", "#c27a3a"], ["mực", "#1a0f0a"], ["kem", "#fffaf0"]],
 };
 
 // ---- Núm: [key, nhãn, min, max, step, mặc định tối, mặc định sáng | null = dùng chung, ghi chú] ----
 const SPEC = [
   ["theme", "Đậm nhạt dây"],
-  ["strA", "Độ đậm", 0, 1, 0.01, 0.16, 0.16, "opacity nét dây (đang ship 0.16)"],
-  ["strW", "Bề dày", 0.1, 2, 0.05, 0.4, 0.4, "đơn vị viewBox 456 (đang ship 0.4)"],
+  ["strA", "Độ đậm", 0, 1, 0.01, 0.15, 0.16, "opacity nét dây (ship: tối 0.15, sáng 0.16)"],
+  ["strW", "Bề dày", 0.1, 2, 0.05, 0.2, 0.4, "đơn vị viewBox 456 (ship: tối 0.2, sáng 0.4)"],
   ["strHub", "Dọc dây", -1, 1, 0.05, 0, 0, "< 0 = nhạt dần ra đầu số; > 0 = nhạt dần về tâm (tâm 60 sợi chụm lại, dễ thành cục đen)"],
   ["ageFade", "Dây cũ nhạt", 0, 1, 0.05, 0, 0, "0 = mọi sợi như nhau; 1 = sợi giây 00 gần tắt hẳn ở giây 59 (sợi mới đậm nhất)"],
   ["rStrA", "Từng sợi khác nhau", 0, 1, 0.05, 0, 0, "0 = đều; 1 = có sợi gần vô hình (cố định theo giây)"],
   ["theme", "Vệt sáng"],
-  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.18, 0.18, "alpha lõi ở giữa vệt (đang ship 0.9 × LIGHT_K 0.2 = 0.18)"],
+  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.2, 0.18, "alpha lõi ở giữa vệt (ship: tối 0.2, sáng 0.18)"],
   ["lightW", "Bề dày lõi", 0.1, 3, 0.05, 0.9, 1, "tối 0.9, sáng 1 (= lớp cam đang ship)"],
-  ["lightC", "Màu", 0, 2, 1, 0, 0, ""],
+  ["lightC", "Màu", 0, 3, 1, 0, 0, "tối: bạc (ship) / trắng / cam / gạch · sáng: cam (ship) / mực / kem"],
   ["glowA", "Quầng", 0, 0.6, 0.01, 0, 0, "lớp mờ rộng bao ngoài lõi; 0 = tắt (đang ship)"],
-  ["glowW", "Bề rộng quầng", 1, 10, 0.1, 3.2, 3.2, ""],
+  ["glowW", "Bề rộng quầng", 1, 10, 0.1, 1, 3.2, ""],
   ["feather", "Mép mềm", 0, 1, 0.05, 1, 1, "0 = khúc sáng cắt gọn, sáng đều; 1 = sáng dần lên rồi tắt dần (vòm cos)"],
   ["dim", "Dây tối dưới vệt", 0, 1, 0.05, 0, 0, "chỗ vệt đi qua thì nét dây nhạt đi → vệt nổi hơn mà không cần sáng hơn"],
   ["shared", "Biên độ dao động"],
-  ["amp", "Biên độ", 0, 0.4, 0.005, 0.1, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.1)"],
+  ["amp", "Biên độ", 0, 0.4, 0.005, 0.125, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.125)"],
   ["rAmp", "Lệch biên độ", 0, 1, 0.05, 0.4, null, "0 = mọi sợi lắc như nhau; 1 = có sợi gần đứng yên (đang ship 0.4)"],
   ["ampAge", "Dây cũ lắc ít", 0, 1, 0.05, 0, null, "0 = như nhau; 1 = sợi mới lắc đủ biên độ, sợi cũ nhất gần đứng yên"],
   ["ampBreath", "Biên độ thở", 0, 1, 0.05, 0, null, "biên độ phồng / xẹp chậm theo nhịp dưới; 0 = đều"],
@@ -182,7 +182,7 @@ const defaults = () => ({
   light: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[6]])),
   shared: Object.fromEntries(SPEC.filter((r) => SHARED.includes(r[0])).map((r) => [r[0], r[5]])),
 });
-const KEY = "clock-lab-v5";
+const KEY = "clock-lab-v6"; // v6: mặc định = số ship sau lab v5 (bạc)
 let CFG = (() => {
   const d = defaults(), saved = JSON.parse(localStorage.getItem(KEY) || "{}");
   return { dark: { ...d.dark, ...saved.dark }, light: { ...d.light, ...saved.light }, shared: { ...d.shared, ...saved.shared } };
@@ -191,7 +191,7 @@ const themeKey = () => (document.body.dataset.inverted === "true" ? "dark" : "li
 let T = CFG.dark, S = CFG.shared; // T = núm của theme đang xem, S = dùng chung
 
 const controls = document.getElementById("controls");
-const fmt = (key, v) => (key === "lightC" ? LIGHT_COLORS[themeKey()][v][0] : v);
+const fmt = (key, v) => (key === "lightC" ? (LIGHT_COLORS[themeKey()][v] ?? LIGHT_COLORS[themeKey()][0])[0] : v);
 function buildControls() {
   T = CFG[themeKey()];
   S = CFG.shared;
@@ -209,7 +209,8 @@ function buildControls() {
     const bag = THEMED.includes(key) ? T : S;
     const row = document.createElement("label");
     row.className = "row";
-    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
+    const hi = key === "lightC" ? LIGHT_COLORS[themeKey()].length - 1 : max;
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${hi}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
     const input = row.querySelector("input"), out = row.querySelector("output");
     input.value = bag[key];
     out.textContent = fmt(key, bag[key]);
@@ -223,7 +224,7 @@ function buildControls() {
 }
 document.getElementById("reset").onclick = () => { CFG = defaults(); localStorage.removeItem(KEY); buildControls(); };
 document.getElementById("copy").onclick = () => {
-  const named = (t) => ({ ...CFG[t], lightC: LIGHT_COLORS[t][CFG[t].lightC][1] });
+  const named = (t) => ({ ...CFG[t], lightC: (LIGHT_COLORS[t][CFG[t].lightC] ?? LIGHT_COLORS[t][0])[1] });
   const txt = JSON.stringify({ dark: named("dark"), light: named("light"), shared: CFG.shared });
   navigator.clipboard?.writeText(txt).catch(() => {});
   const out = document.getElementById("out");
@@ -457,7 +458,7 @@ function draw() {
     if (c !== lastC) { runs = lightRuns(c); lastC = c; }
     for (let n = 0; n < runs.length; n += 3) buckets[runs[n + 2]].push(i, runs[n], runs[n + 1]);
   }
-  const color = LIGHT_COLORS[themeKey()][T.lightC][1];
+  const color = (LIGHT_COLORS[themeKey()][T.lightC] ?? LIGHT_COLORS[themeKey()][0])[1];
   ctx.lineCap = "butt";
   ctx.strokeStyle = color;
   for (const [alpha, width] of [[T.glowA, T.glowW], [T.lightA, T.lightW]]) {
