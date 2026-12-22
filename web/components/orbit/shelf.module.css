@@ -132,8 +132,8 @@
   display: flex;
   flex-direction: column;
   justify-content: safe center; /* nội dung giữa đĩa; dài quá thì cuộn từ đầu */
-  gap: 22px;
-  padding: 44px 52px;
+  gap: 16px;
+  padding: 36px 52px;
   overflow-y: auto;
   scrollbar-width: none;
   opacity: 0;
@@ -153,38 +153,58 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent);
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
-/* Thẻ số (đĩa 01) + chân đĩa. */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+/* Dải số (card 01): không khung, vạch mảnh ngăn giữa. */
+.statsBox {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
-.card {
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: var(--chat-bubble);
+  padding: 0 24px;
+  border-left: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent);
 }
-.card[data-attention="true"] {
-  outline: 1.5px solid var(--chat-ink);
+.stat:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
-.cardLabel {
-  font-size: 0.75rem;
+.stat dt {
+  font-size: 0.72rem;
   color: var(--chat-muted);
 }
-.cardValue {
-  font-size: 1.5rem;
+.stat dd {
+  font-size: 1.4rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
+.stat dd small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--chat-muted);
+}
+.stat[data-attention="true"] dt {
+  color: var(--chat-ink);
+}
+.flag {
+  font-size: 0.85rem;
+  color: var(--chat-muted);
+}
+
 .meta {
   display: flex;
   flex-direction: column;

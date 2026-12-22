@@ -154,8 +154,8 @@ export function Shelf({ report }: { report: PublishedReport }) {
                 <span className={s.recordNo}>
                   {pad(openedAt + 1)} / {pad(charts.length)}
                 </span>
-                {openedAt === 0 && cards.length > 0 && <Cards cards={cards} />}
-                <MiniChart chart={opened} height={Math.max(200, Math.round(to.height * (openedAt === 0 && cards.length ? 0.36 : 0.5)))} />
+                {openedAt === 0 && cards.length > 0 && <Stats cards={cards} />}
+                <MiniChart chart={opened} height={Math.max(200, Math.round(to.height * (openedAt === 0 && cards.length ? 0.4 : 0.5)))} />
                 <Related id={opened.id} first={openedAt === 0} sentences={sentences} links={links} />
                 <Meta report={report} />
               </div>
@@ -208,24 +208,33 @@ function Related({ id, first, sentences, links }: { id: string; first: boolean; 
   );
 }
 
-/** Thẻ số của cả báo cáo (đĩa 01). */
-function Cards({ cards }: { cards: DashCard[] }) {
+/** Số của cả báo cáo (card 01): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối); ghi chú của ô
+ *  "Cần chú ý" thành 1 dòng ⚑ dưới dải. */
+function Stats({ cards }: { cards: DashCard[] }) {
+  const notes = cards.filter((c) => c.attention && c.note);
   return (
-    <ul className={s.cards}>
-      {cards.map((c) => (
-        <li key={c.label} className={s.card} data-attention={!!c.attention}>
-          <span className={s.cardLabel}>{c.label}</span>
-          <span className={s.cardValue}>{format(c.value, c.unit, c.signed)}</span>
-          {c.delta ? (
-            <span className={s.cardLabel}>
-              {format(c.delta.value, c.delta.unit, true)} vs {c.delta.base}
-            </span>
-          ) : (
-            c.note && <span className={s.cardLabel}>{c.note}</span>
-          )}
-        </li>
+    <div className={s.statsBox}>
+      <dl className={s.stats}>
+        {cards.map((c) => (
+          <div key={c.label} className={s.stat} data-attention={!!c.attention}>
+            <dt>{c.label}</dt>
+            <dd>
+              {format(c.value, c.unit, c.signed)}
+              {c.delta && (
+                <small>
+                  {format(c.delta.value, c.delta.unit, true)} vs {c.delta.base}
+                </small>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {notes.map((c) => (
+        <p key={c.label} className={s.flag}>
+          ⚑ {c.note}
+        </p>
       ))}
-    </ul>
+    </div>
   );
 }
 
