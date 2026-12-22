@@ -69,9 +69,9 @@ const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
 // Né chuột (Khuê 2026-12-22): chuột tới gần dây → khúc dây gần chuột võng sang phía kia (chuông Gauss quanh điểm gần
 // nhất, 2 đầu vẫn ghim), rồi trôi về khi chuột đi. Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
-const DODGE_R = 22; // chuột trong bán kính này mới đẩy
-const DODGE_AMP = 8; // độ né tối đa
-const DODGE_W = 0.16; // bề rộng khúc võng, tỉ lệ độ dài dây
+const DODGE_R = 30; // chuột trong bán kính này mới đẩy (Khuê: né xa hơn, cũ 22)
+const DODGE_AMP = 16; // độ né tối đa (cũ 8)
+const DODGE_W = 0.2; // bề rộng khúc võng, tỉ lệ độ dài dây
 const DODGE_EASE = 0.18; // mỗi frame tiến chừng này phần tới độ né đích → né / trôi về mượt
 const HIDE_MS = 300; // = transition opacity của .strings / .ring khi compact (clock.module.css)
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
@@ -268,6 +268,7 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
     let mx = 1e9;
     let my = 1e9;
     const dodge = new Float32Array(N * 3);
+    const raw = new Float32Array((SEG + 1) * 2); // bản sao 1 sợi CHƯA né: pháp tuyến tính trên đây, không trên điểm đã dời
     const stack = cv.parentElement;
     const onMove = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
@@ -312,11 +313,11 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
         if (dodge[k] < 0.02) continue;
         const u0 = dodge[k + 1];
         const amt = dodge[k] * dodge[k + 2];
+        raw.set(pts.subarray(base, base + (SEG + 1) * 2));
         for (let j = 1; j < SEG; j++) {
           const u = j / SEG;
-          const jj = Math.min(j, SEG - 1);
-          const tx = pts[base + 2 * jj + 2] - pts[base + 2 * jj - 2];
-          const ty = pts[base + 2 * jj + 3] - pts[base + 2 * jj - 1];
+          const tx = raw[2 * j + 2] - raw[2 * j - 2];
+          const ty = raw[2 * j + 3] - raw[2 * j - 1];
           const tl = Math.hypot(tx, ty) || 1;
           const g = amt * Math.exp(-(((u - u0) / DODGE_W) ** 2)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 6);
           pts[base + 2 * j] += (-ty / tl) * g;
