@@ -1,13 +1,15 @@
 "use client";
 /**
- * Kệ đĩa của t9 (Khuê 2026-12-22, ảnh ref design/refs/Screenshot 2026-12-22 142440.png): t9 chỉ có header + kệ, mỗi
- * biểu đồ của báo cáo là 1 bìa đĩa vuông dựng trên tấm ván. Bìa = CHÍNH biểu đồ đó (MiniChart vẽ ở cỡ cố định COVER_PX rồi
- * thu nhỏ bằng transform cho vừa bìa, như artwork). Bấm 1 đĩa → đĩa nhấc lên khỏi kệ rồi từ từ phóng lên phủ ~RECORD_COVER
- * chat-div (bìa phóng theo); phần chat-div còn lộ ra là nền mờ, bấm vào (hoặc Esc) → đĩa về kệ.
- * Mọi thông tin nằm TRONG đĩa (Khuê: bên ngoài chỉ header + kệ): đĩa mở = biểu đồ đọc được + các câu của lời tóm tắt nói
- * về nó + chân đĩa (ngày duyệt · người duyệt · nguồn). Đĩa 01 thêm thẻ số + các câu không nhắc biểu đồ nào.
+ * Các card của t9 (Khuê 2026-12-22): t9 bên ngoài chỉ có header + các card, mỗi biểu đồ của báo cáo là 1 card dọc kiểu
+ * Mobbin (ref design/refs/Screenshot 2026-12-22 144531.png): icon kiểu biểu đồ + số góc trên, câu tóm tắt chính của biểu đồ
+ * to ở đáy, hover → card xám đi + lộ dòng "Bars · Open chart →". (Bản kệ đĩa trước đó: ref 142440, bỏ vì chỉnh kệ tốn công.)
+ * Bấm 1 card → card nhấc lên rồi từ từ phóng phủ ~RECORD_COVER chat-div; phần chat-div còn lộ ra là nền mờ, bấm vào
+ * (hoặc Esc) → card về chỗ. Mọi thông tin nằm TRONG card (Khuê: bên ngoài chỉ header + card): card mở = biểu đồ đọc được
+ * + các câu của lời tóm tắt nói về nó + chân (ngày duyệt · người duyệt · nguồn). Card 01 thêm thẻ số + các câu không nhắc
+ * biểu đồ nào.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, type LucideIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { DashCard, DashChart } from "@/lib/dashboard-rules";
 import { format } from "@/components/report/dashboardFormat";
@@ -20,14 +22,12 @@ import { MiniChart } from "./charts";
 import { useReportParts } from "./report";
 import s from "./shelf.module.css";
 
-const PER_SHELF = 3; // số đĩa mỗi tầng kệ
 const RECORD_COVER = 0.78; // đĩa mở chiếm chừng này bề rộng / cao chat-div (phần còn lại = nền bấm để thoát)
 const OPEN_MS = 1100; // nhấc lên + phóng ra
 const CLOSE_MS = 750; // về kệ
 const LIFT_AT = 0.28; // phần đầu của OPEN_MS: chỉ nhấc thẳng lên khỏi kệ
 const LIFT_PX = 34; // nhấc cao chừng này trước khi phóng
 const EASE = "cubic-bezier(0.65, 0, 0.25, 1)";
-const COVER_PX = 460; // bìa: biểu đồ vẽ ở khung vuông cỡ này rồi thu nhỏ cho vừa
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
@@ -107,40 +107,32 @@ export function Shelf({ report }: { report: PublishedReport }) {
     };
   }, [open, close]);
 
-  const rows: DashChart[][] = [];
-  for (let i = 0; i < charts.length; i += PER_SHELF) rows.push(charts.slice(i, i + PER_SHELF));
   const opened = open ? charts.find((c) => c.id === open.id) : undefined;
   const openedAt = opened ? charts.indexOf(opened) : -1;
   const to = open ? target(open.frame) : null;
+  // Tiêu đề card = câu đầu tiên của lời tóm tắt nói về biểu đồ đó; không có → tên biểu đồ.
+  const headline = (c: DashChart) => {
+    const i = links.findIndex((l) => l.some((x) => x.chartId === c.id));
+    return i >= 0 ? formatSummaryMoney(sentences[i]) : c.title;
+  };
 
   return (
-    <div ref={box} className={s.shelves}>
-      {rows.map((row, r) => (
-        <div key={r} className={s.tier}>
-          <div className={s.sleeves}>
-            {row.map((c) => {
-              const i = charts.indexOf(c);
-              return (
-                <button
-                  key={c.id}
-                  ref={(el) => {
-                    if (el) sleeves.current.set(c.id, el);
-                    else sleeves.current.delete(c.id);
-                  }}
-                  type="button"
-                  className={s.sleeve}
-                  data-tone={tone(i)}
-                  data-out={open?.id === c.id}
-                  aria-label={`Open chart ${i + 1}: ${c.title}`}
-                  onClick={() => pick(c.id)}
-                >
-                  <Cover chart={c} index={i} />
-                </button>
-              );
-            })}
-          </div>
-          <div className={s.plank} aria-hidden />
-        </div>
+    <div ref={box} className={s.grid}>
+      {charts.map((c, i) => (
+        <button
+          key={c.id}
+          ref={(el) => {
+            if (el) sleeves.current.set(c.id, el);
+            else sleeves.current.delete(c.id);
+          }}
+          type="button"
+          className={s.sleeve}
+          data-out={open?.id === c.id}
+          aria-label={`Open chart ${i + 1}: ${c.title}`}
+          onClick={() => pick(c.id)}
+        >
+          <Face chart={c} index={i} headline={headline(c)} />
+        </button>
       ))}
       {open &&
         opened &&
@@ -154,9 +146,9 @@ export function Shelf({ report }: { report: PublishedReport }) {
               onClick={close}
               aria-hidden
             />
-            <div ref={record} className={s.record} data-phase={open.phase} data-tone={tone(openedAt)} role="dialog" aria-modal aria-label={opened.title}>
+            <div ref={record} className={s.record} data-phase={open.phase} role="dialog" aria-modal aria-label={opened.title}>
               <div className={s.recordCover} aria-hidden>
-                <Cover chart={opened} index={openedAt} />
+                <Face chart={opened} index={openedAt} headline={headline(opened)} />
               </div>
               <div className={s.recordBody}>
                 <span className={s.recordNo}>
@@ -175,34 +167,29 @@ export function Shelf({ report }: { report: PublishedReport }) {
   );
 }
 
-/** Bìa: số thứ tự góc trên + chính biểu đồ (thu nhỏ). */
-function Cover({ chart, index }: { chart: DashChart; index: number }) {
-  return (
-    <span className={s.cover}>
-      <span className={s.coverNo}>{pad(index + 1)}</span>
-      <ScaledChart chart={chart} />
-    </span>
-  );
-}
+const KIND: Record<DashChart["kind"], { icon: LucideIcon; label: string }> = {
+  hbar: { icon: ChartBarBig, label: "Bars" },
+  column: { icon: ChartColumnBig, label: "Columns" },
+  line: { icon: ChartLine, label: "Trend" },
+  donut: { icon: ChartPie, label: "Share" },
+};
 
-/** MiniChart vẽ ở khung COVER_PX × COVER_PX rồi thu nhỏ (transform) cho vừa ô chứa: đo ô bằng ResizeObserver nên dùng
- *  được cả cho bìa trên kệ lẫn bìa đang bay (ô đổi cỡ mỗi frame → tỉ lệ theo cạnh ngắn, căn giữa). */
-function ScaledChart({ chart }: { chart: DashChart }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [k, setK] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const fit = () => setK(Math.min(el.clientWidth, el.clientHeight) / COVER_PX);
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+/** Mặt card: icon kiểu biểu đồ + số (như logo) góc trên; câu chính ở đáy; dòng meta chỉ lộ khi hover. */
+function Face({ chart, index, headline }: { chart: DashChart; index: number; headline: string }) {
+  const { icon: Icon, label } = KIND[chart.kind];
   return (
-    <span ref={ref} className={s.coverArt} aria-hidden>
-      <span className={s.coverChart} style={{ width: COVER_PX, height: COVER_PX, transform: `translate(-50%, -50%) scale(${k})` }}>
-        <MiniChart chart={chart} />
+    <span className={s.face}>
+      <span className={s.logo}>
+        <Icon size={30} strokeWidth={2.2} />
+        <span>{pad(index + 1)}</span>
+      </span>
+      <span className={s.foot}>
+        <span className={s.headline}>{headline}</span>
+        <span className={s.more}>
+          <span>
+            {label} · Open chart <ArrowRight size={16} strokeWidth={2} />
+          </span>
+        </span>
       </span>
     </span>
   );
@@ -269,5 +256,3 @@ function target(f: Rect): Rect {
 
 const rectStyle = (r: Rect): CSSProperties => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 const pad = (n: number) => String(n).padStart(2, "0");
-/** Bìa xen kẽ mực / giấy cho giống 1 dãy bìa album. */
-const tone = (i: number) => (i % 2 === 0 ? "ink" : "paper");

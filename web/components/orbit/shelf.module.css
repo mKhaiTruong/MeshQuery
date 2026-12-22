@@ -1,63 +1,30 @@
-/* Kệ đĩa của t9 (shelf.tsx). Màu từ biến của .root (orbit.module.css): đĩa + nền mờ portal vào <main> nên vẫn có biến. */
+/* Card của t9 (shelf.tsx, ref design/refs/Screenshot 2026-12-22 144531.png). Màu từ biến của .root (orbit.module.css):
+   card mở + nền mờ portal vào <main> nên vẫn có biến. */
 
-.shelves {
-  --ink0: var(--chat-ink);
-  --bg0: var(--chat-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
-  padding-top: 18px;
-}
-
-.tier {
-  position: relative;
-}
-.sleeves {
-  position: relative;
-  z-index: 1;
+.grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4%;
-  padding: 0 4%;
-  margin-bottom: -6px; /* đĩa ngồi lún vào mép ván */
+  gap: 22px;
+  padding-top: 8px;
 }
 
-/* Tấm ván: mặt trên sáng, mép trước dày, bóng đổ xuống tường. */
-.plank {
-  position: relative;
-  height: 14px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--chat-bg) 60%, white) 0 40%,
-    color-mix(in srgb, var(--chat-ink) 12%, var(--chat-bg)) 40% 100%
-  );
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--chat-ink) 14%, transparent),
-    0 18px 26px -12px color-mix(in srgb, var(--chat-ink) 45%, transparent);
-}
-
-/* Bìa đĩa vuông. Hover / câu đang đọc nói tới → nhô lên khỏi kệ. Đang mở → để lại chỗ trống trên kệ. */
+/* Card dọc bo tròn lớn, trắng trên nền xám nhạt; hover → xám đi + lộ dòng meta. Đang mở → để lại chỗ trống. */
 .sleeve {
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 5;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 30px;
+  background: var(--chat-card);
+  color: var(--chat-ink);
+  text-align: left;
   cursor: pointer;
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--chat-ink) 18%, transparent),
-    0 10px 18px -12px color-mix(in srgb, var(--chat-ink) 45%, transparent);
   transition:
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 420ms ease,
+    background-color 260ms ease,
     opacity 200ms ease;
 }
 .sleeve:hover,
 .sleeve:focus-visible {
-  transform: translateY(-10px);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, var(--chat-ink) 18%, transparent),
-    0 22px 26px -14px color-mix(in srgb, var(--chat-ink) 50%, transparent);
+  background: var(--chat-bubble);
 }
 .sleeve:focus-visible {
   outline: 1.5px solid var(--chat-ink);
@@ -68,55 +35,64 @@
   pointer-events: none;
 }
 
-.sleeve[data-tone="ink"],
-.record[data-tone="ink"] .recordCover {
-  /* bìa mực: biểu đồ bên trong vẽ ngược màu (MiniChart chỉ dùng --chat-*) */
-  --chat-ink: var(--bg0);
-  --chat-bg: var(--ink0);
-  --chat-off: color-mix(in srgb, var(--bg0) 22%, transparent);
-  background: var(--ink0);
-  color: var(--bg0);
-}
-.sleeve[data-tone="paper"],
-.record[data-tone="paper"] .recordCover {
-  background: color-mix(in srgb, var(--chat-bg) 55%, white);
-  color: var(--chat-ink);
-}
-
-.cover {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  text-align: left;
-}
-.coverNo {
-  position: absolute;
-  top: 7%;
-  left: 8%;
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.12em;
-  opacity: 0.6;
-}
-.coverArt {
-  position: absolute;
-  inset: 14% 7% 6%;
-  overflow: hidden;
-}
-/* Biểu đồ thật ở cỡ COVER_PX, thu nhỏ quanh tâm ô (shelf.tsx ScaledChart); không bấm vào trong được. */
-.coverChart {
-  position: absolute;
-  left: 50%;
-  top: 50%;
+.face {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  transform-origin: 50% 50%;
-  pointer-events: none;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 11% 11% 10%;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.foot {
+  display: flex;
+  flex-direction: column;
+}
+.headline {
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Dòng meta: gập (0fr) → hover mở ra (1fr), đẩy câu chính lên. */
+.more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+}
+.more > span {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 14px;
+  font-size: 0.95rem;
+  color: var(--chat-muted);
+}
+.sleeve:hover .more,
+.sleeve:focus-visible .more,
+.recordCover .more {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
-/* ── đĩa đã mở + nền mờ (fixed, đúng khung chat-div) ── */
+/* ── card đã mở + nền mờ (fixed, đúng khung chat-div) ── */
 .scrim {
   position: fixed;
   z-index: 40;
@@ -131,14 +107,12 @@
 }
 
 .record {
-  --ink0: var(--chat-ink); /* đĩa bay nằm ngoài .shelves (portal) → tự bắt lại màu gốc cho bìa mực */
-  --bg0: var(--chat-bg);
   position: fixed;
   z-index: 41;
   overflow: hidden;
-  border-radius: 6px;
-  outline: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent); /* theme tối: đĩa không chìm vào nền */
-  background: var(--chat-bg);
+  border-radius: 30px;
+  outline: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent); /* theme tối: card không chìm vào nền */
+  background: var(--chat-card);
   color: var(--chat-ink);
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45);
 }
@@ -146,6 +120,7 @@
 .recordCover {
   position: absolute;
   inset: 0;
+  background: var(--chat-bubble);
   transition: opacity 380ms ease;
 }
 .record[data-phase="open"] .recordCover {
