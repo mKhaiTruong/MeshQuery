@@ -29,7 +29,7 @@
   text-decoration-color: color-mix(in srgb, var(--chat-ink) 35%, transparent);
 }
 
-/* chat: 1 khung biểu đồ + hàng số nhỏ để đổi biểu đồ. */
+/* 1 khung biểu đồ + hàng số nhỏ để đổi biểu đồ. */
 .stage {
   display: flex;
   flex-direction: column;
@@ -59,52 +59,4 @@
 .tab[aria-selected="true"] {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-/* full (t9): thẻ số + kệ đĩa (shelf.tsx) + nguồn. */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 22px;
-  border-radius: 20px;
-  background: var(--chat-bubble);
-}
-.card[data-attention="true"] {
-  outline: 1.5px solid var(--chat-ink);
-}
-.cardLabel {
-  font-size: 0.78rem;
-  color: var(--chat-muted);
-}
-.cardValue {
-  font-size: 1.75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.cardNote {
-  font-size: 0.78rem;
-  color: var(--chat-muted);
-}
-
-.sources {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 0.8rem;
-  color: var(--chat-muted);
-}
-.sources > div {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 14px;
-}
-.sources dt {
-  color: var(--chat-ink);
 }

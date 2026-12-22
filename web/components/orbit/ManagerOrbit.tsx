@@ -221,7 +221,7 @@ function LiveReply({ initial }: { initial: TicketView }) {
       <div className={s.reply} data-status="published">
         <Mark />
         <div className={s.readyBody}>
-          <ReportView report={report} mode="chat" />
+          <ReportView report={report} />
         </div>
       </div>
     );

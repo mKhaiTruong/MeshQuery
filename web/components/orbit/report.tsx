@@ -1,59 +1,40 @@
 "use client";
 /**
- * Báo cáo Ready ở tông chat-div (Khuê 2026-12-22: bỏ nút nghe của màn báo cáo cũ; biểu đồ nằm ngay trong chat).
- * - `chat`: lời tóm tắt + 1 khung biểu đồ (nhiều biểu đồ → hàng tên nhỏ để đổi), nằm trong câu trả lời của chat-div.
- * - `full` (t9 = trang 1 ticket Ready): thẻ số + lời tóm tắt + kệ đĩa (mỗi biểu đồ 1 đĩa, shelf.tsx) + nguồn.
- * Rê chuột lên 1 câu → biểu đồ câu đó nói tới hiện ra (chat) / sáng lên (full), điểm câu nhắc tới đậm, còn lại mờ.
+ * Báo cáo Ready trong câu trả lời của chat-div (Khuê 2026-12-22: bỏ nút nghe của màn báo cáo cũ; biểu đồ nằm ngay trong chat):
+ * lời tóm tắt + 1 khung biểu đồ (nhiều biểu đồ → hàng số nhỏ 01 02 03 để đổi).
+ * Rê chuột lên 1 câu → biểu đồ câu đó nói tới hiện ra, điểm câu nhắc tới đậm, còn lại mờ.
  * Nối câu ↔ biểu đồ: `linkSentences` (lib/sentence-charts.ts, tất định, trước đây chạy theo giọng đọc).
+ * Trang t9 (1 ticket Ready mở từ History) là kệ đĩa: shelf.tsx.
  */
 import { Fragment, useMemo, useState } from "react";
 import type { PublishedReport } from "@/lib/contract";
-import { buildDashboard, type DashCard } from "@/lib/dashboard-rules";
+import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, type SentenceLink } from "@/lib/sentence-charts";
 import { splitSentences } from "@/hooks/useReportReader";
 import { formatSummaryMoney } from "@/lib/format";
-import { format } from "@/components/report/dashboardFormat";
-import { domainLabel } from "@/lib/copy";
 import { MiniChart } from "./charts";
-import { Shelf } from "./shelf";
 import s from "./report.module.css";
 
-export function ReportView({
-  report,
-  mode,
-}: {
-  report: PublishedReport;
-  mode: "chat" | "full";
-}) {
-  const { cards, charts } = useMemo(
-    () => buildDashboard(report, report.chart_choice?.id),
-    [report],
-  );
-  const sentences = useMemo(
-    () => splitSentences(report.summary_text),
-    [report.summary_text],
-  );
-  const breaks = useMemo(
-    () => lineBreaks(report.summary_text, sentences),
-    [report.summary_text, sentences],
-  );
-  const links = useMemo(
-    () => linkSentences(sentences, charts),
-    [sentences, charts],
-  );
+/** Biểu đồ + câu + câu ↔ biểu đồ của 1 báo cáo (dùng chung chat-div và kệ t9). */
+export function useReportParts(report: PublishedReport) {
+  const { cards, charts } = useMemo(() => buildDashboard(report, report.chart_choice?.id), [report]);
+  const sentences = useMemo(() => splitSentences(report.summary_text), [report.summary_text]);
+  const links = useMemo(() => linkSentences(sentences, charts), [sentences, charts]);
+  return { cards, charts, sentences, links };
+}
+
+export function ReportView({ report }: { report: PublishedReport }) {
+  const { charts, sentences, links } = useReportParts(report);
+  const breaks = useMemo(() => lineBreaks(report.summary_text, sentences), [report.summary_text, sentences]);
   const [hover, setHover] = useState<number | null>(null);
   const [pick, setPick] = useState(0);
   const focus: SentenceLink[] = hover === null ? [] : (links[hover] ?? []);
-  const linkFor = (id: string) => focus.find((l) => l.chartId === id) ?? null;
 
-  // chat: câu đang rê nói tới biểu đồ nào thì tạm hiện biểu đồ đó; rời câu → về biểu đồ đã chọn.
-  const shownId =
-    mode === "chat" ? (focus[0]?.chartId ?? charts[pick]?.id) : null;
-  const shown = charts.find((c) => c.id === shownId);
+  // Câu đang rê nói tới biểu đồ nào thì tạm hiện biểu đồ đó; rời câu → về biểu đồ đã chọn.
+  const shown = charts.find((c) => c.id === (focus[0]?.chartId ?? charts[pick]?.id));
 
   return (
-    <div className={s.report} data-mode={mode}>
-      {mode === "full" && cards.length > 0 && <Cards cards={cards} />}
+    <div className={s.report}>
       <p className={s.summary} onMouseLeave={() => setHover(null)}>
         {sentences.map((t, i) => (
           <Fragment key={i}>
@@ -70,7 +51,7 @@ export function ReportView({
           </Fragment>
         ))}
       </p>
-      {mode === "chat" && shown && (
+      {shown && (
         <div className={s.stage}>
           {charts.length > 1 && (
             <div className={s.tabs} role="tablist" aria-label="Charts">
@@ -81,24 +62,15 @@ export function ReportView({
                   role="tab"
                   aria-selected={c.id === shown.id}
                   className={s.tab}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPick(i);
-                  }}
+                  onClick={() => setPick(i)}
                 >
                   {String(i + 1).padStart(2, "0")}
                 </button>
               ))}
             </div>
           )}
-          <MiniChart key={shown.id} chart={shown} focus={linkFor(shown.id)} />
+          <MiniChart key={shown.id} chart={shown} focus={focus.find((l) => l.chartId === shown.id) ?? null} />
         </div>
-      )}
-      {mode === "full" && (
-        <>
-          <Shelf charts={charts} sentences={sentences} links={links} lifted={new Set(focus.map((l) => l.chartId))} />
-          <Sources report={report} />
-        </>
       )}
     </div>
   );
@@ -113,40 +85,4 @@ function lineBreaks(text: string, sentences: readonly string[]): boolean[] {
     if (at >= 0) from = at + x.length;
     return brk;
   });
-}
-
-function Cards({ cards }: { cards: DashCard[] }) {
-  return (
-    <ul className={s.cards}>
-      {cards.map((c) => (
-        <li key={c.label} className={s.card} data-attention={!!c.attention}>
-          <span className={s.cardLabel}>{c.label}</span>
-          <span className={s.cardValue}>
-            {format(c.value, c.unit, c.signed)}
-          </span>
-          {c.delta ? (
-            <span className={s.cardNote}>
-              {format(c.delta.value, c.delta.unit, true)} vs {c.delta.base}
-            </span>
-          ) : (
-            c.note && <span className={s.cardNote}>{c.note}</span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Sources({ report }: { report: PublishedReport }) {
-  if (!report.sources.length) return null;
-  return (
-    <dl className={s.sources}>
-      {report.sources.map((x) => (
-        <div key={x.domain}>
-          <dt>{domainLabel(x.domain)}</dt>
-          <dd>{x.metric_definition}</dd>
-        </div>
-      ))}
-    </dl>
-  );
 }

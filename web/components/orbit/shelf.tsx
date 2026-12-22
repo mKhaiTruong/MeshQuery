@@ -1,18 +1,23 @@
 "use client";
 /**
- * Kệ đĩa của t9 (Khuê 2026-12-22, ảnh ref design/refs/Screenshot 2026-12-22 142440.png): mỗi biểu đồ của báo cáo là 1
- * bìa đĩa vuông dựng trên tấm ván (bìa = phần vạch của biểu đồ, không chữ: CoverArt). Bấm 1 đĩa → đĩa nhấc lên khỏi kệ
- * rồi từ từ phóng lên phủ ~RECORD_COVER chat-div; phần chat-div còn lộ ra là nền mờ, bấm vào (hoặc Esc) → đĩa về kệ.
- * Đĩa đã mở = biểu đồ đầy đủ + các câu trong lời tóm tắt nói về nó.
- * `lifted`: biểu đồ câu đang hover trong lời tóm tắt nói tới → đĩa đó nhô lên.
+ * Kệ đĩa của t9 (Khuê 2026-12-22, ảnh ref design/refs/Screenshot 2026-12-22 142440.png): t9 chỉ có header + kệ, mỗi
+ * biểu đồ của báo cáo là 1 bìa đĩa vuông dựng trên tấm ván. Bìa = CHÍNH biểu đồ đó (MiniChart vẽ ở cỡ cố định COVER_PX rồi
+ * thu nhỏ bằng transform cho vừa bìa, như artwork). Bấm 1 đĩa → đĩa nhấc lên khỏi kệ rồi từ từ phóng lên phủ ~RECORD_COVER
+ * chat-div (bìa phóng theo); phần chat-div còn lộ ra là nền mờ, bấm vào (hoặc Esc) → đĩa về kệ.
+ * Mọi thông tin nằm TRONG đĩa (Khuê: bên ngoài chỉ header + kệ): đĩa mở = biểu đồ đọc được + các câu của lời tóm tắt nói
+ * về nó + chân đĩa (ngày duyệt · người duyệt · nguồn). Đĩa 01 thêm thẻ số + các câu không nhắc biểu đồ nào.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import type { DashChart } from "@/lib/dashboard-rules";
+import type { DashCard, DashChart } from "@/lib/dashboard-rules";
+import { format } from "@/components/report/dashboardFormat";
+import { domainLabel } from "@/lib/copy";
+import type { PublishedReport } from "@/lib/contract";
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { formatSummaryMoney } from "@/lib/format";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { CoverArt, MiniChart } from "./charts";
+import { MiniChart } from "./charts";
+import { useReportParts } from "./report";
 import s from "./shelf.module.css";
 
 const PER_SHELF = 3; // số đĩa mỗi tầng kệ
@@ -22,21 +27,13 @@ const CLOSE_MS = 750; // về kệ
 const LIFT_AT = 0.28; // phần đầu của OPEN_MS: chỉ nhấc thẳng lên khỏi kệ
 const LIFT_PX = 34; // nhấc cao chừng này trước khi phóng
 const EASE = "cubic-bezier(0.65, 0, 0.25, 1)";
+const COVER_PX = 460; // bìa: biểu đồ vẽ ở khung vuông cỡ này rồi thu nhỏ cho vừa
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
 
-export function Shelf({
-  charts,
-  sentences,
-  links,
-  lifted,
-}: {
-  charts: DashChart[];
-  sentences: readonly string[];
-  links: readonly SentenceLink[][];
-  lifted: ReadonlySet<string>;
-}) {
+export function Shelf({ report }: { report: PublishedReport }) {
+  const { cards, charts, sentences, links } = useReportParts(report);
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const sleeves = useRef(new Map<string, HTMLButtonElement>());
@@ -133,7 +130,6 @@ export function Shelf({
                   type="button"
                   className={s.sleeve}
                   data-tone={tone(i)}
-                  data-lift={lifted.has(c.id)}
                   data-out={open?.id === c.id}
                   aria-label={`Open chart ${i + 1}: ${c.title}`}
                   onClick={() => pick(c.id)}
@@ -166,8 +162,10 @@ export function Shelf({
                 <span className={s.recordNo}>
                   {pad(openedAt + 1)} / {pad(charts.length)}
                 </span>
-                <MiniChart chart={opened} height={Math.max(220, Math.round(to.height * 0.5))} />
-                <Related id={opened.id} sentences={sentences} links={links} />
+                {openedAt === 0 && cards.length > 0 && <Cards cards={cards} />}
+                <MiniChart chart={opened} height={Math.max(200, Math.round(to.height * (openedAt === 0 && cards.length ? 0.36 : 0.5)))} />
+                <Related id={opened.id} first={openedAt === 0} sentences={sentences} links={links} />
+                <Meta report={report} />
               </div>
             </div>
           </>,
@@ -177,22 +175,42 @@ export function Shelf({
   );
 }
 
-/** Bìa: số thứ tự góc trên, vạch biểu đồ ở giữa, tên dưới. */
+/** Bìa: số thứ tự góc trên + chính biểu đồ (thu nhỏ). */
 function Cover({ chart, index }: { chart: DashChart; index: number }) {
   return (
     <span className={s.cover}>
       <span className={s.coverNo}>{pad(index + 1)}</span>
-      <span className={s.coverArt}>
-        <CoverArt chart={chart} />
+      <ScaledChart chart={chart} />
+    </span>
+  );
+}
+
+/** MiniChart vẽ ở khung COVER_PX × COVER_PX rồi thu nhỏ (transform) cho vừa ô chứa: đo ô bằng ResizeObserver nên dùng
+ *  được cả cho bìa trên kệ lẫn bìa đang bay (ô đổi cỡ mỗi frame → tỉ lệ theo cạnh ngắn, căn giữa). */
+function ScaledChart({ chart }: { chart: DashChart }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [k, setK] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => setK(Math.min(el.clientWidth, el.clientHeight) / COVER_PX);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <span ref={ref} className={s.coverArt} aria-hidden>
+      <span className={s.coverChart} style={{ width: COVER_PX, height: COVER_PX, transform: `translate(-50%, -50%) scale(${k})` }}>
+        <MiniChart chart={chart} />
       </span>
-      <span className={s.coverTitle}>{chart.title}</span>
     </span>
   );
 }
 
 /** Các câu của lời tóm tắt nói về biểu đồ này (linkSentences). */
-function Related({ id, sentences, links }: { id: string; sentences: readonly string[]; links: readonly SentenceLink[][] }) {
-  const said = sentences.filter((_, i) => links[i]?.some((l) => l.chartId === id));
+function Related({ id, first, sentences, links }: { id: string; first: boolean; sentences: readonly string[]; links: readonly SentenceLink[][] }) {
+  const said = sentences.filter((_, i) => links[i]?.some((l) => l.chartId === id) || (first && !links[i]?.length));
   if (!said.length) return null;
   return (
     <ul className={s.related}>
@@ -200,6 +218,45 @@ function Related({ id, sentences, links }: { id: string; sentences: readonly str
         <li key={i}>{formatSummaryMoney(t)}</li>
       ))}
     </ul>
+  );
+}
+
+/** Thẻ số của cả báo cáo (đĩa 01). */
+function Cards({ cards }: { cards: DashCard[] }) {
+  return (
+    <ul className={s.cards}>
+      {cards.map((c) => (
+        <li key={c.label} className={s.card} data-attention={!!c.attention}>
+          <span className={s.cardLabel}>{c.label}</span>
+          <span className={s.cardValue}>{format(c.value, c.unit, c.signed)}</span>
+          {c.delta ? (
+            <span className={s.cardLabel}>
+              {format(c.delta.value, c.delta.unit, true)} vs {c.delta.base}
+            </span>
+          ) : (
+            c.note && <span className={s.cardLabel}>{c.note}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Chân đĩa: ngày duyệt · người duyệt, nguồn số liệu mỗi domain. */
+function Meta({ report }: { report: PublishedReport }) {
+  const d = new Date(report.published_at);
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  return (
+    <footer className={s.meta}>
+      <span>
+        {p2(d.getHours())}:{p2(d.getMinutes())} · {p2(d.getDate())}/{p2(d.getMonth() + 1)}/{d.getFullYear()} · approved by {report.approved_by}
+      </span>
+      {report.sources.map((x) => (
+        <span key={x.domain}>
+          <b>{domainLabel(x.domain)}</b> {x.metric_definition}
+        </span>
+      ))}
+    </footer>
   );
 }
 

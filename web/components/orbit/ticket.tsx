@@ -1,11 +1,11 @@
 "use client";
 /**
- * Trang 1 ticket Ready (mở từ dòng Ready ở History, sau màn lụa): thẻ số + lời tóm tắt + mọi biểu đồ + nguồn
- * (report.tsx, mode "full"). result-div (kho "perfect ticket" ở kênh Result của menu-div) làm riêng sau (Khuê 2026-12-22).
+ * t9 = trang 1 ticket Ready (mở từ dòng Ready ở History, sau màn lụa): CHỈ header (câu hỏi) + kệ đĩa (shelf.tsx);
+ * mọi số liệu / lời / metadata nằm trong đĩa (Khuê 2026-12-22). result-div (kho "perfect ticket" ở kênh Result của menu-div) làm riêng sau (Khuê 2026-12-22).
  */
 import { useTickets } from "@/hooks/tickets";
-import { ReportView } from "./report";
-import { RollText, When, rise } from "./panels";
+import { Shelf } from "./shelf";
+import { RollText, rise } from "./panels";
 import p from "./panels.module.css";
 import s from "./ticket.module.css";
 
@@ -24,13 +24,8 @@ export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) 
           <h2 className={`${p.focusTitle} ${p.rise}`} style={rise(1)}>
             {v.ticket.question}
           </h2>
-          {report && (
-            <p className={`${s.stamp} ${p.rise}`} style={rise(2)}>
-              <When iso={report.published_at} /> · approved by {report.approved_by}
-            </p>
-          )}
-          <div className={`${s.body} ${p.rise}`} style={rise(3)}>
-            {report ? <ReportView report={report} mode="full" /> : <p className={p.empty}>This report is not ready yet.</p>}
+          <div className={`${s.body} ${p.rise}`} style={rise(2)}>
+            {report ? <Shelf report={report} /> : <p className={p.empty}>This report is not ready yet.</p>}
           </div>
         </>
       )}
