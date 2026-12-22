@@ -1,0 +1,11 @@
+/* Trang 1 ticket Ready (ticket.tsx). Khung panel, tiêu đề dùng chung panels.module.css. */
+
+.stamp {
+  margin-top: 10px;
+  font-size: 0.875rem;
+  color: var(--chat-muted);
+}
+
+.body {
+  margin-top: 36px;
+}

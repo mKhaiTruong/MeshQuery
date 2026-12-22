@@ -3,7 +3,7 @@
  * Nội dung chat-div ngoài Chat (gọn lại 2026-12-22, Khuê: chuẩn chỉ chỉ cần Chat + History):
  * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
  *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
- * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó ở result-div (result.tsx).
+ * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";

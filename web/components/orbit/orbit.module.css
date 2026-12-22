@@ -183,7 +183,7 @@
 .reply[data-status="failed"] {
   color: var(--chat-error);
 }
-/* Báo cáo đã xong: lời tóm tắt + biểu đồ (report.tsx) chiếm hết bề rộng, "Result →" mở ticket ở result-div. */
+/* Báo cáo đã xong: lời tóm tắt + biểu đồ (report.tsx) chiếm hết bề rộng. */
 .reply[data-status="published"] {
   max-width: 100%;
   width: 100%;
@@ -195,19 +195,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 18px;
-}
-.toResult {
-  display: inline-flex;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--chat-ink);
-  font: inherit;
-  font-size: 0.95rem;
-  font-style: italic;
-  line-height: 1.2;
-  cursor: pointer;
-  perspective: 300px;
 }
 
 .mark {
