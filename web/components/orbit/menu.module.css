@@ -31,6 +31,17 @@
   border-radius: var(--radius);
 }
 
+/* Ghim bề rộng menu = bề rộng khung phải lúc ĐÓNG (60% trừ khe, xem .clockFrame trong orbit.module.css), neo phải.
+   Lý do (trace 2026-12-22): để inset 0 thì lúc OPEN / đóng khung co giãn 750ms, menu giãn theo → layer ảnh (.zoom,
+   .slide, .grain) đổi cỡ và raster lại mỗi frame. Đo 4 vòng @2x: frame tệ nhất mở 67 → 29ms, đóng 94 → 19ms (gần
+   bằng bỏ hẳn menu). Lúc khung rộng hơn (đang mở), phần trái lộ ra là chat bên dưới, menu đang mờ đi nên không thấy. */
+@media (min-width: 821px) {
+  .menu {
+    left: auto;
+    width: calc((100vw - 2 * var(--gap)) * 0.6 - var(--gap) / 2);
+  }
+}
+
 /* Đã OPEN: lớp TV tan trước (nhanh), rồi cả menu mờ đi để lộ chat bên dưới. */
 .menu[data-hidden="true"] {
   opacity: 0;
