@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Clock lab v8 (2026-12-22): bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next). Mở thẳng file.
-  Chỉ còn núm cho hiệu ứng DÂY NÉ CHUỘT (rê chuột vào bó dây để thử). Mọi thông số khác cố định = số đang ship (SHIP bên
+  v9: chỉ còn núm cho DÂY NHƯ DÂY ĐÀN khi chuột chạm (rê / quét chuột qua bó dây để thử). Mọi thông số khác cố định = số đang ship (SHIP bên
   dưới, đã chốt ở lab v5–v7). Ưng → "Copy config" gửi Claude → port về DODGE_* trong clock.tsx.
 -->
 <html lang="en">
@@ -121,8 +121,8 @@
   </section>
 
   <aside class="panel">
-    <h1>Clock lab · né chuột</h1>
-    <p class="hint">Rê chuột vào bó dây để thử né. Vặn xong → "Copy config" gửi Claude. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy (dừng hình vẫn né được).</p>
+    <h1>Clock lab · dây đàn</h1>
+    <p class="hint">Quét chuột qua bó dây: dây bị đẩy cả sợi, đẩy quá thì tuột và rung như gảy đàn. Vặn xong → "Copy config" gửi Claude. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy (dừng hình vẫn né được).</p>
     <div id="controls"></div>
     <div class="btns">
       <button id="invert">Invert</button>
@@ -160,22 +160,24 @@ const themeKey = () => (document.body.dataset.inverted === "true" ? "dark" : "li
 let T = SHIP.dark;
 const S = SHIP.shared;
 
-// ---- Núm: dây né chuột (lab v8, 2026-12-22). [key, nhãn, min, max, step, mặc định = đang ship, ghi chú] ----
+// ---- Núm: dây như dây đàn (lab v9, 2026-12-22). [key, nhãn, min, max, step, mặc định = đang ship, ghi chú] ----
+// Mỗi sợi = tổng vài MODE của dây đàn: sin(kπu), k = 1..modes, 2 đầu ghim; mỗi mode là 1 lò xo tắt dần, tần số k × gốc.
+// Chuột = ngón tay tròn bán kính r: chạm dây → lực chia cho các mode (mode 1 nhiều nhất) → CẢ sợi cong, luôn mượt.
+// Đẩy quá "Kéo tối đa" → dây tuột khỏi ngón tay, bật về và rung như vừa gảy.
+const K_MAX = 6;
 const SPEC = [
-  ["Vùng chạm"],
-  ["r", "Bán kính", 5, 80, 1, 30, "chuột cách dây dưới chừng này (đơn vị viewBox, ~1px) thì dây mới né"],
-  ["p", "Độ gắt", 0.3, 4, 0.1, 1, "1 = né giảm đều theo khoảng cách; > 1 = chỉ dây sát chuột mới né mạnh; < 1 = cả vùng né gần đều"],
-  ["show", "Hiện vùng chạm", 0, 1, 1, 0, "vẽ vòng tròn bán kính quanh chuột (chỉ để chỉnh, không ship)"],
-  ["Độ né"],
-  ["amp", "Độ né", 0, 50, 0.5, 16, "dây dời xa nhất chừng này khi chuột chạm đúng dây"],
-  ["w", "Bề rộng khúc võng", 0.05, 0.6, 0.01, 0.2, "tỉ lệ độ dài dây: nhỏ = gập gọn quanh chuột; lớn = cả thân dây cong theo"],
-  ["Chuyển động"],
-  ["kIn", "Tốc độ né", 0.02, 0.5, 0.01, 0.18, "chuột tới → dây dạt ra nhanh hay chậm"],
-  ["kOut", "Tốc độ trôi về", 0.01, 0.5, 0.01, 0.18, "chuột đi → dây về chỗ cũ nhanh hay chậm"],
-  ["bounce", "Nảy", 0, 0.9, 0.05, 0, "0 = về êm; > 0 = rung qua lại vài nhịp như dây đàn rồi mới yên"],
+  ["Ngón tay (chuột)"],
+  ["r", "Bán kính", 3, 60, 1, 10, "ngón tay to cỡ này (đơn vị viewBox, ~1px); dây chạm vòng này thì bị đẩy"],
+  ["amp", "Kéo tối đa", 2, 80, 1, 25, "dây bị đẩy lệch quá chừng này thì tuột khỏi ngón tay và bật về (gảy)"],
+  ["grip", "Độ bám", 0.002, 0.1, 0.001, 0.02, "ngón tay đẩy dây mạnh cỡ nào: nhỏ = dây trượt qua ngón tay; lớn = bám chặt, kéo theo chuột"],
+  ["show", "Hiện ngón tay", 0, 1, 1, 0, "vẽ vòng tròn bán kính quanh chuột (chỉ để chỉnh, không ship)"],
+  ["Sóng"],
+  ["speed", "Tốc độ dao động", 0.02, 0.3, 0.005, 0.08, "nhịp rung của cả sợi: nhỏ = lượn chậm, lớn = rung nhanh (dây căng)"],
+  ["damp", "Tắt dần", 0.01, 1, 0.01, 0.08, "nhỏ = rung lâu như dây đàn; 1 = về êm, không nảy"],
+  ["modes", "Độ gợn", 1, 6, 1, 3, "1 = cả dây chỉ cong 1 vòm; nhiều hơn = thêm gợn sóng nhỏ chạy dọc dây"],
 ];
 const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
-const KEY = "clock-lab-v8-dodge";
+const KEY = "clock-lab-v9b-string";
 let D = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
 
 const controls = document.getElementById("controls");
@@ -218,55 +220,72 @@ document.getElementById("invert").onclick = invert;
 T = SHIP[themeKey()];
 buildControls();
 
-// ---- Né chuột (giống clock.tsx applyDodge): lò xo mỗi sợi [độ né, u tâm khúc võng, phía ±1, vận tốc] ----
+// ---- Dây đàn (giống clock.tsx): Q / QV = biên độ / vận tốc của từng mode mỗi sợi ----
+const SUB = 2; // bước con mỗi frame
 let mx = 1e9, my = 1e9;
-const dodge = new Float32Array(N * 4);
-const raw = new Float32Array((SEG + 1) * 2);
+const Q = new Float32Array(N * K_MAX), QV = new Float32Array(N * K_MAX);
+const side = new Int8Array(N), slipped = new Uint8Array(N), live = new Uint8Array(N);
+const raw = new Float32Array((SEG + 1) * 2), nx = new Float32Array(SEG + 1), ny = new Float32Array(SEG + 1), yy = new Float32Array(SEG + 1);
+// SIN[j * K_MAX + k] = sin((k + 1) π u_j)
+const SIN = new Float32Array((SEG + 1) * K_MAX);
+for (let j = 0; j <= SEG; j++) for (let k = 0; k < K_MAX; k++) SIN[j * K_MAX + k] = Math.sin((k + 1) * Math.PI * (j / SEG));
 document.querySelector(".frame").addEventListener("pointermove", (e) => {
   const r = document.getElementById("cv").getBoundingClientRect();
   mx = ((e.clientX - r.left) / r.width) * VIEW - VIEW / 2;
   my = ((e.clientY - r.top) / r.height) * VIEW - VIEW / 2;
 });
 document.querySelector(".frame").addEventListener("pointerleave", () => { mx = my = 1e9; });
-/** Lò xo rời rạc: k = tốc độ (né / trôi về), nảy = bớt giảm chấn (0 = vừa đủ không vọt quá). */
-function springStep(k, target) {
-  const kk = target > 0 ? D.kIn : D.kOut;
-  const a = dodge[k], v = dodge[k + 3];
-  const nv = v * (1 - 2 * kk * (1 - D.bounce)) + (target - a) * kk * kk;
-  dodge[k + 3] = nv;
-  dodge[k] = a + nv;
-}
 function applyDodge(count) {
+  const K = D.modes;
   for (let i = 0; i < count; i++) {
-    const base = i * (SEG + 1) * 2, k = i * 4;
-    let best = Infinity, bj = 0;
-    if (mx < 1e8) {
-      for (let j = 0; j <= SEG; j++) {
-        const dx = pts[base + 2 * j] - mx, dy = pts[base + 2 * j + 1] - my, d2 = dx * dx + dy * dy;
-        if (d2 < best) { best = d2; bj = j; }
+    const base = i * (SEG + 1) * 2, q0 = i * K_MAX;
+    let best = Infinity;
+    if (mx < 1e8) for (let j = 0; j <= SEG; j++) { const dx = pts[base + 2 * j] - mx, dy = pts[base + 2 * j + 1] - my; best = Math.min(best, dx * dx + dy * dy); }
+    const near = Math.sqrt(best) < D.r + D.amp;
+    if (!near) { side[i] = 0; slipped[i] = 0; }
+    if (!near && !live[i]) continue;
+    raw.set(pts.subarray(base, base + (SEG + 1) * 2));
+    for (let j = 0; j <= SEG; j++) {
+      const a = Math.max(0, j - 1), b = Math.min(SEG, j + 1);
+      const tx = raw[2 * b] - raw[2 * a], ty = raw[2 * b + 1] - raw[2 * a + 1], tl = Math.hypot(tx, ty) || 1;
+      nx[j] = -ty / tl; ny[j] = tx / tl;
+    }
+    const shape = () => { for (let j = 0; j <= SEG; j++) { let y = 0; for (let k = 0; k < K; k++) y += Q[q0 + k] * SIN[j * K_MAX + k]; yy[j] = y; } };
+    for (let sub = 0; sub < SUB; sub++) {
+      // lực ngón tay: điểm dây (đã lệch) lọt sâu nhất vào vòng tròn → đẩy ra theo pháp tuyến, chia cho các mode
+      let F = 0, jc = -1;
+      if (near && !slipped[i]) {
+        shape();
+        let pen = 0;
+        for (let j = 1; j < SEG; j++) {
+          const px = raw[2 * j] + nx[j] * yy[j], py = raw[2 * j + 1] + ny[j] * yy[j];
+          const d = Math.hypot(px - mx, py - my);
+          if (D.r - d > pen) { pen = D.r - d; jc = j; }
+        }
+        if (jc >= 0) {
+          const px = raw[2 * jc] + nx[jc] * yy[jc], py = raw[2 * jc + 1] + ny[jc] * yy[jc];
+          if (side[i] === 0) side[i] = (px - mx) * nx[jc] + (py - my) * ny[jc] >= 0 ? 1 : -1;
+          F = D.grip * pen * side[i];
+          if (Math.abs(yy[jc]) > D.amp) { slipped[i] = 1; F = 0; } // tuột khỏi ngón tay → bật về, rung
+        }
+      }
+      for (let k = 0; k < K; k++) {
+        const w = D.speed * (k + 1);
+        const f = jc >= 0 ? (F * SIN[jc * K_MAX + k]) / (k + 1) : 0;
+        const acc = -w * w * Q[q0 + k] - 2 * D.damp * w * QV[q0 + k] + f;
+        QV[q0 + k] += acc;
+        Q[q0 + k] += QV[q0 + k];
       }
     }
-    const d = Math.sqrt(best);
-    let target = 0;
-    if (d < D.r) {
-      target = D.amp * Math.pow(1 - d / D.r, D.p);
-      const j0 = Math.min(bj, SEG - 1);
-      const tx = pts[base + 2 * j0 + 2] - pts[base + 2 * j0], ty = pts[base + 2 * j0 + 3] - pts[base + 2 * j0 + 1];
-      const side = (pts[base + 2 * bj] - mx) * -ty + (pts[base + 2 * bj + 1] - my) * tx;
-      if (d > 1.5 || dodge[k + 2] === 0) dodge[k + 2] = side >= 0 ? 1 : -1;
-      dodge[k + 1] = bj / SEG;
-    }
-    springStep(k, target);
-    if (Math.abs(dodge[k]) < 0.02 && Math.abs(dodge[k + 3]) < 0.02) { dodge[k] = dodge[k + 3] = 0; continue; }
-    const u0 = dodge[k + 1], amt = dodge[k] * dodge[k + 2];
-    raw.set(pts.subarray(base, base + (SEG + 1) * 2));
+    shape();
+    let energy = 0;
+    for (let k = 0; k < K; k++) energy = Math.max(energy, Math.abs(Q[q0 + k]) + Math.abs(QV[q0 + k]));
     for (let j = 1; j < SEG; j++) {
-      const u = j / SEG;
-      const tx = raw[2 * j + 2] - raw[2 * j - 2], ty = raw[2 * j + 3] - raw[2 * j - 1], tl = Math.hypot(tx, ty) || 1;
-      const g = amt * Math.exp(-(((u - u0) / D.w) ** 2)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 6);
-      pts[base + 2 * j] += (-ty / tl) * g;
-      pts[base + 2 * j + 1] += (tx / tl) * g;
+      pts[base + 2 * j] += nx[j] * yy[j];
+      pts[base + 2 * j + 1] += ny[j] * yy[j];
     }
+    live[i] = energy > 0.01 ? 1 : 0;
+    if (!live[i]) { Q.fill(0, q0, q0 + K_MAX); QV.fill(0, q0, q0 + K_MAX); }
   }
 }
 

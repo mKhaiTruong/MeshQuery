@@ -67,16 +67,21 @@ const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
 const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
-// Né chuột (Khuê 2026-12-22): chuột tới gần dây → khúc dây gần chuột võng sang phía kia (chuông Gauss quanh điểm gần
-// nhất, 2 đầu vẫn ghim), rồi trôi về khi chuột đi. Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
-// Số chỉnh ở design/labs/clock-lab.html v8 (mục né chuột).
-const DODGE_R = 30; // chuột trong bán kính này mới đẩy (Khuê: né xa hơn, cũ 22)
-const DODGE_P = 1; // độ gắt: né = AMP × (1 - d/R)^P
-const DODGE_AMP = 16; // độ né tối đa (cũ 8)
-const DODGE_W = 0.2; // bề rộng khúc võng, tỉ lệ độ dài dây
-const DODGE_K_IN = 0.18; // tốc độ né (lò xo)
-const DODGE_K_OUT = 0.18; // tốc độ trôi về
-const DODGE_BOUNCE = 0; // nảy: 0 = về êm; > 0 = rung qua lại vài nhịp như dây đàn
+// Dây như dây đàn khi chuột chạm (Khuê 2026-12-22, số chỉnh ở design/labs/clock-lab.html v9): mỗi sợi = tổng vài MODE
+// sin(kπu) (2 đầu ghim), mỗi mode 1 lò xo tắt dần, tần số k × gốc. Chuột = ngón tay tròn bán kính PLUCK_R: chạm → lực
+// chia cho các mode (mode 1 nhiều nhất) → CẢ sợi cong, luôn mượt. Đẩy lệch quá PLUCK_AMP → tuột, bật về, rung như gảy.
+// Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
+const PLUCK_R = 10; // bán kính ngón tay
+const PLUCK_AMP = 25; // kéo lệch tối đa trước khi dây tuột
+const PLUCK_GRIP = 0.02; // độ bám: lực đẩy / độ lọt vào ngón tay
+const PLUCK_SPEED = 0.08; // tần số gốc (rad / bước con)
+const PLUCK_DAMP = 0.08; // tỉ số tắt dần mỗi mode (1 = về êm)
+const PLUCK_MODES = 3; // số mode: 1 = chỉ 1 vòm; nhiều = thêm gợn
+const PLUCK_SUB = 2; // bước con mỗi frame
+/** MODE_SIN[j * PLUCK_MODES + k] = sin((k + 1) π u_j) tại điểm mẫu j. */
+const MODE_SIN = Float32Array.from({ length: (SEG + 1) * PLUCK_MODES }, (_, n) =>
+  Math.sin((Math.floor(n % PLUCK_MODES) + 1) * Math.PI * (Math.floor(n / PLUCK_MODES) / SEG)),
+);
 const HIDE_MS = 300; // = transition opacity của .strings / .ring khi compact (clock.module.css)
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -268,11 +273,18 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
       scale = w / VIEW;
     };
 
-    // Né chuột: toạ độ chuột (viewBox, xa tít = không có) + lò xo mỗi sợi.
+    // Dây đàn: toạ độ chuột (viewBox, xa tít = không có) + biên độ / vận tốc từng mode mỗi sợi.
     let mx = 1e9;
     let my = 1e9;
-    const dodge = new Float32Array(N * 4); // [độ né, u tâm khúc võng, phía ±1, vận tốc]
-    const raw = new Float32Array((SEG + 1) * 2); // bản sao 1 sợi CHƯA né: pháp tuyến tính trên đây, không trên điểm đã dời
+    const modeQ = new Float32Array(N * PLUCK_MODES);
+    const modeV = new Float32Array(N * PLUCK_MODES);
+    const side = new Int8Array(N); // phía ngón tay đẩy (±1), 0 = chưa chạm
+    const slipped = new Uint8Array(N); // đã tuột khỏi ngón tay → chờ chuột đi xa mới bắt lại
+    const live = new Uint8Array(N); // còn đang rung
+    const raw = new Float32Array((SEG + 1) * 2); // bản sao 1 sợi CHƯA lệch: pháp tuyến tính trên đây
+    const nrmX = new Float32Array(SEG + 1);
+    const nrmY = new Float32Array(SEG + 1);
+    const yy = new Float32Array(SEG + 1); // độ lệch theo pháp tuyến tại từng điểm
     const stack = cv.parentElement;
     const onMove = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
@@ -283,57 +295,85 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
       mx = 1e9;
       my = 1e9;
     };
-    /** Đẩy dây khỏi chuột. Khoảng cách đo trên dây CHƯA né (vừa lấy mẫu) → không tự dao động. Phía né = phía của chuột
-     *  so với dây, giữ nguyên khi chuột nằm sát trên dây → chuột cắt ngang dây không làm dây giật qua bên kia. */
+    /** Dây đàn: cập nhật các mode của sợi i (ngón tay chạm thì thêm lực) rồi cộng độ lệch vào điểm mẫu. */
     const applyDodge = (count: number) => {
       for (let i = 0; i < count; i++) {
         const base = i * (SEG + 1) * 2;
-        const k = i * 4;
+        const q0 = i * PLUCK_MODES;
         let best = Infinity;
-        let bj = 0;
         if (mx < 1e8) {
           for (let j = 0; j <= SEG; j++) {
             const ddx = pts[base + 2 * j] - mx;
             const ddy = pts[base + 2 * j + 1] - my;
-            const d2 = ddx * ddx + ddy * ddy;
-            if (d2 < best) {
-              best = d2;
-              bj = j;
-            }
+            best = Math.min(best, ddx * ddx + ddy * ddy);
           }
         }
-        const d = Math.sqrt(best);
-        let target = 0;
-        if (d < DODGE_R) {
-          target = DODGE_AMP * Math.pow(1 - d / DODGE_R, DODGE_P);
-          const j0 = Math.min(bj, SEG - 1);
-          const tx = pts[base + 2 * j0 + 2] - pts[base + 2 * j0];
-          const ty = pts[base + 2 * j0 + 3] - pts[base + 2 * j0 + 1];
-          const side = (pts[base + 2 * bj] - mx) * -ty + (pts[base + 2 * bj + 1] - my) * tx;
-          if (d > 1.5 || dodge[k + 2] === 0) dodge[k + 2] = side >= 0 ? 1 : -1;
-          dodge[k + 1] = bj / SEG;
+        const near = Math.sqrt(best) < PLUCK_R + PLUCK_AMP;
+        if (!near) {
+          side[i] = 0;
+          slipped[i] = 0;
+          if (!live[i]) continue; // sợi im, chuột ở xa: không tốn gì
         }
-        // Lò xo rời rạc: kk = tốc độ (né / trôi về), giảm chấn 1 - 2kk(1 - nảy) → nảy 0 = vừa đủ không vọt quá.
-        const kk = target > 0 ? DODGE_K_IN : DODGE_K_OUT;
-        const vel = dodge[k + 3] * (1 - 2 * kk * (1 - DODGE_BOUNCE)) + (target - dodge[k]) * kk * kk;
-        dodge[k + 3] = vel;
-        dodge[k] += vel;
-        if (Math.abs(dodge[k]) < 0.02 && Math.abs(vel) < 0.02) {
-          dodge[k] = 0;
-          dodge[k + 3] = 0;
-          continue;
-        }
-        const u0 = dodge[k + 1];
-        const amt = dodge[k] * dodge[k + 2];
         raw.set(pts.subarray(base, base + (SEG + 1) * 2));
-        for (let j = 1; j < SEG; j++) {
-          const u = j / SEG;
-          const tx = raw[2 * j + 2] - raw[2 * j - 2];
-          const ty = raw[2 * j + 3] - raw[2 * j - 1];
+        for (let j = 0; j <= SEG; j++) {
+          const a = Math.max(0, j - 1);
+          const b = Math.min(SEG, j + 1);
+          const tx = raw[2 * b] - raw[2 * a];
+          const ty = raw[2 * b + 1] - raw[2 * a + 1];
           const tl = Math.hypot(tx, ty) || 1;
-          const g = amt * Math.exp(-(((u - u0) / DODGE_W) ** 2)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 6);
-          pts[base + 2 * j] += (-ty / tl) * g;
-          pts[base + 2 * j + 1] += (tx / tl) * g;
+          nrmX[j] = -ty / tl;
+          nrmY[j] = tx / tl;
+        }
+        const shape = () => {
+          for (let j = 0; j <= SEG; j++) {
+            let y = 0;
+            for (let k = 0; k < PLUCK_MODES; k++) y += modeQ[q0 + k] * MODE_SIN[j * PLUCK_MODES + k];
+            yy[j] = y;
+          }
+        };
+        for (let sub = 0; sub < PLUCK_SUB; sub++) {
+          // Lực ngón tay: điểm dây (đã lệch) lọt sâu nhất vào vòng tròn → đẩy ra theo pháp tuyến, chia cho các mode.
+          let force = 0;
+          let jc = -1;
+          if (near && !slipped[i]) {
+            shape();
+            let pen = 0;
+            for (let j = 1; j < SEG; j++) {
+              const d = Math.hypot(raw[2 * j] + nrmX[j] * yy[j] - mx, raw[2 * j + 1] + nrmY[j] * yy[j] - my);
+              if (PLUCK_R - d > pen) {
+                pen = PLUCK_R - d;
+                jc = j;
+              }
+            }
+            if (jc >= 0) {
+              const px = raw[2 * jc] + nrmX[jc] * yy[jc];
+              const py = raw[2 * jc + 1] + nrmY[jc] * yy[jc];
+              if (side[i] === 0) side[i] = (px - mx) * nrmX[jc] + (py - my) * nrmY[jc] >= 0 ? 1 : -1;
+              force = PLUCK_GRIP * pen * side[i];
+              if (Math.abs(yy[jc]) > PLUCK_AMP) {
+                slipped[i] = 1; // tuột khỏi ngón tay → bật về, rung
+                force = 0;
+              }
+            }
+          }
+          for (let k = 0; k < PLUCK_MODES; k++) {
+            const w = PLUCK_SPEED * (k + 1);
+            const f = jc >= 0 ? (force * MODE_SIN[jc * PLUCK_MODES + k]) / (k + 1) : 0;
+            modeV[q0 + k] += -w * w * modeQ[q0 + k] - 2 * PLUCK_DAMP * w * modeV[q0 + k] + f;
+            modeQ[q0 + k] += modeV[q0 + k];
+          }
+        }
+        shape();
+        let energy = 0;
+        for (let k = 0; k < PLUCK_MODES; k++) energy = Math.max(energy, Math.abs(modeQ[q0 + k]) + Math.abs(modeV[q0 + k]));
+        for (let j = 1; j < SEG; j++) {
+          pts[base + 2 * j] += nrmX[j] * yy[j];
+          pts[base + 2 * j + 1] += nrmY[j] * yy[j];
+        }
+        live[i] = energy > 0.01 ? 1 : 0;
+        if (!live[i]) {
+          modeQ.fill(0, q0, q0 + PLUCK_MODES);
+          modeV.fill(0, q0, q0 + PLUCK_MODES);
         }
       }
     };
