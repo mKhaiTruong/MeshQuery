@@ -40,6 +40,15 @@
   height: 100%;
   pointer-events: none;
 }
+/* Đồng hồ thu nhỏ khi OPEN (data-compact): chỉ còn HH : MM, dây + vòng số mờ đi (300ms = HIDE_MS trong clock.tsx). */
+.strings,
+.ring {
+  transition: opacity 300ms ease;
+}
+.clockStack[data-compact="true"] .strings,
+.clockStack[data-compact="true"] .ring {
+  opacity: 0;
+}
 
 /* Vòng số giây: khung vuông giữ chỗ cho cả khối, xoay quanh tâm theo --turn (canvas ghi mỗi frame).
    Từng số xoay ngược --turn → luôn đứng thẳng. Cỡ chữ theo bề rộng khối (cqw) = 10 đơn vị viewBox 456. */

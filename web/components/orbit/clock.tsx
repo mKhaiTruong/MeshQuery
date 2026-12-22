@@ -67,6 +67,7 @@ const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
 const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
+const HIDE_MS = 300; // = transition opacity của .strings / .ring khi compact (clock.module.css)
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
 
@@ -213,7 +214,7 @@ const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
 const easeInOut = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 
 /** Lớp dây: canvas tự chạy theo Date.now() (không cần React re-render mỗi frame). */
-function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivElement | null> }) {
+function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolean; ring: RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -376,7 +377,10 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
     let raf = 0;
     let timer = 0;
     let last = 0;
+    // compact (đồng hồ thu nhỏ khi OPEN): dây + số mờ đi bằng CSS trong HIDE_MS, vẽ nốt chừng đó rồi ngừng hẳn.
+    let stopAt = Infinity;
     const frame = (now: number) => {
+      if (now > stopAt) return;
       raf = requestAnimationFrame(frame);
       if (now - last < MIN_FRAME_MS) return;
       last = now;
@@ -389,6 +393,13 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
     };
     const start = () => {
       if (document.hidden) return;
+      if (compact) {
+        if (motion) {
+          stopAt = performance.now() + HIDE_MS;
+          raf = requestAnimationFrame(frame);
+        }
+        return;
+      }
       if (motion) raf = requestAnimationFrame(frame);
       else tick();
     };
@@ -405,11 +416,12 @@ function Strings({ reduced, ring }: { reduced: boolean; ring: RefObject<HTMLDivE
       mo.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [reduced]);
+  }, [reduced, compact]);
   return <canvas ref={ref} className={s.strings} aria-hidden />;
 }
 
-export function OrbitClock() {
+/** compact = đồng hồ đang thu nhỏ ở đầu cột OPEN: chỉ còn HH : MM (Khuê 2026-12-22), dây + số giây mờ đi. */
+export function OrbitClock({ compact = false }: { compact?: boolean }) {
   const reduced = useReducedMotion();
   const ring = useRef<HTMLDivElement>(null);
   // null lúc SSR / trước mount: giờ server ≠ giờ máy → chỉ vẽ sau khi mount, tránh lệch hydrate.
@@ -443,8 +455,8 @@ export function OrbitClock() {
     </span>
   );
   return (
-    <div className={s.clockStack}>
-      <Strings reduced={reduced} ring={ring} />
+    <div className={s.clockStack} data-compact={compact}>
+      <Strings reduced={reduced} compact={compact} ring={ring} />
       {/* Vòng số: 3 lớp SVG (tĩnh / số mới / phai) cùng xoay 6° mỗi giây (Strings ghi transform). Giờ ở giữa không xoay. */}
       <div ref={ring} className={s.ring} aria-hidden>
         {ORBIT.map((_, i) => (i < sec ? label(i, s.sec) : null))}

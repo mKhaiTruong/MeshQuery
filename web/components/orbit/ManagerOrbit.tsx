@@ -80,7 +80,7 @@ export function ManagerOrbit() {
           onClick={open ? close : undefined}
           onKeyDown={open ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), close()) : undefined}
         >
-          <OrbitClock />
+          <OrbitClock compact={open} />
         </div>
         <nav className={s.navList} aria-label="Sections" inert={!open}>
           {VIEWS.map((v) => (
