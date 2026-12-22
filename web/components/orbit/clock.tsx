@@ -67,6 +67,12 @@ const LIGHT_FEATHER = 1; // 0 = mép cắt gọn; 1 = cả khúc là 1 vòm cos
 const RAND_LIGHT = 0.1; // lệch pha từng sợi: 0 = cùng lúc; 1 = mỗi sợi 1 lúc bất kỳ trong nhịp
 const LIGHT_CYCLE_S = LIGHT_TRAVEL_S + LIGHT_GAP_S;
 const TURN_MS = 600; // mỗi giây vòng số xoay 6° theo chiều kim trong chừng này
+// Né chuột (Khuê 2026-12-22): chuột tới gần dây → khúc dây gần chuột võng sang phía kia (chuông Gauss quanh điểm gần
+// nhất, 2 đầu vẫn ghim), rồi trôi về khi chuột đi. Đơn vị viewBox 456 (~1px ở cỡ đồng hồ hiện tại).
+const DODGE_R = 22; // chuột trong bán kính này mới đẩy
+const DODGE_AMP = 8; // độ né tối đa
+const DODGE_W = 0.16; // bề rộng khúc võng, tỉ lệ độ dài dây
+const DODGE_EASE = 0.18; // mỗi frame tiến chừng này phần tới độ né đích → né / trôi về mượt
 const HIDE_MS = 300; // = transition opacity của .strings / .ring khi compact (clock.module.css)
 const MIN_FRAME_MS = 12; // 120Hz → vẽ mỗi frame thứ 2; 60Hz → mọi frame
 const TAU = Math.PI * 2;
@@ -258,6 +264,67 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
       scale = w / VIEW;
     };
 
+    // Né chuột: toạ độ chuột (viewBox, xa tít = không có) + mỗi sợi [độ né hiện tại, u tâm khúc võng, phía ±1].
+    let mx = 1e9;
+    let my = 1e9;
+    const dodge = new Float32Array(N * 3);
+    const stack = cv.parentElement;
+    const onMove = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect();
+      mx = ((e.clientX - r.left) / r.width) * VIEW - VIEW / 2;
+      my = ((e.clientY - r.top) / r.height) * VIEW - VIEW / 2;
+    };
+    const onLeave = () => {
+      mx = 1e9;
+      my = 1e9;
+    };
+    /** Đẩy dây khỏi chuột. Khoảng cách đo trên dây CHƯA né (vừa lấy mẫu) → không tự dao động. Phía né = phía của chuột
+     *  so với dây, giữ nguyên khi chuột nằm sát trên dây → chuột cắt ngang dây không làm dây giật qua bên kia. */
+    const applyDodge = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const base = i * (SEG + 1) * 2;
+        const k = i * 3;
+        let best = Infinity;
+        let bj = 0;
+        if (mx < 1e8) {
+          for (let j = 0; j <= SEG; j++) {
+            const ddx = pts[base + 2 * j] - mx;
+            const ddy = pts[base + 2 * j + 1] - my;
+            const d2 = ddx * ddx + ddy * ddy;
+            if (d2 < best) {
+              best = d2;
+              bj = j;
+            }
+          }
+        }
+        const d = Math.sqrt(best);
+        let target = 0;
+        if (d < DODGE_R) {
+          target = DODGE_AMP * (1 - d / DODGE_R);
+          const j0 = Math.min(bj, SEG - 1);
+          const tx = pts[base + 2 * j0 + 2] - pts[base + 2 * j0];
+          const ty = pts[base + 2 * j0 + 3] - pts[base + 2 * j0 + 1];
+          const side = (pts[base + 2 * bj] - mx) * -ty + (pts[base + 2 * bj + 1] - my) * tx;
+          if (d > 1.5 || dodge[k + 2] === 0) dodge[k + 2] = side >= 0 ? 1 : -1;
+          dodge[k + 1] = bj / SEG;
+        }
+        dodge[k] += (target - dodge[k]) * DODGE_EASE;
+        if (dodge[k] < 0.02) continue;
+        const u0 = dodge[k + 1];
+        const amt = dodge[k] * dodge[k + 2];
+        for (let j = 1; j < SEG; j++) {
+          const u = j / SEG;
+          const jj = Math.min(j, SEG - 1);
+          const tx = pts[base + 2 * jj + 2] - pts[base + 2 * jj - 2];
+          const ty = pts[base + 2 * jj + 3] - pts[base + 2 * jj - 1];
+          const tl = Math.hypot(tx, ty) || 1;
+          const g = amt * Math.exp(-(((u - u0) / DODGE_W) ** 2)) * Math.min(1, u * 6) * Math.min(1, (1 - u) * 6);
+          pts[base + 2 * j] += (-ty / tl) * g;
+          pts[base + 2 * j + 1] += (tx / tl) * g;
+        }
+      }
+    };
+
     const draw = (now: number) => {
       const t = now / 1000;
       const ms = Date.now() % 60000;
@@ -279,6 +346,7 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
       if (ring.current && ring.current.style.getPropertyValue("--turn") !== turn) ring.current.style.setProperty("--turn", turn);
       const count = sucking ? N : sec + 1;
       for (let i = 0; i < count; i++) sample(i, Date.now(), sucking ? SETTLE_S : (ms - i * 1000) / 1000, motion, rc, rs, pts);
+      if (motion && !compact) applyDodge(count);
 
       // Nét dây. taper = 0 → 1 path, 1 lần stroke. taper ≠ 0 → chia STR_PIECES khúc; độ nhạt chỉ phụ thuộc vị trí dọc
       // dây (mọi sợi như nhau) → khúc k của mọi sợi chung 1 lần stroke (12 lần / lớp). full = số sợi đã mọc xong,
@@ -379,6 +447,10 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
     let last = 0;
     // compact (đồng hồ thu nhỏ khi OPEN): dây + số mờ đi bằng CSS trong HIDE_MS, vẽ nốt chừng đó rồi ngừng hẳn.
     let stopAt = Infinity;
+    if (motion && !compact && stack) {
+      stack.addEventListener("pointermove", onMove);
+      stack.addEventListener("pointerleave", onLeave);
+    }
     const frame = (now: number) => {
       if (now > stopAt) return;
       raf = requestAnimationFrame(frame);
@@ -412,6 +484,8 @@ function Strings({ reduced, compact, ring }: { reduced: boolean; compact: boolea
     start();
     return () => {
       stop();
+      stack?.removeEventListener("pointermove", onMove);
+      stack?.removeEventListener("pointerleave", onLeave);
       ro.disconnect();
       mo.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
