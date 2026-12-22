@@ -2,7 +2,7 @@
 /**
  * Báo cáo Ready ở tông chat-div (Khuê 2026-12-22: bỏ nút nghe của màn báo cáo cũ; biểu đồ nằm ngay trong chat).
  * - `chat`: lời tóm tắt + 1 khung biểu đồ (nhiều biểu đồ → hàng tên nhỏ để đổi), nằm trong câu trả lời của chat-div.
- * - `full`: thẻ số + lời tóm tắt + mọi biểu đồ + nguồn (trang 1 ticket trong result-div).
+ * - `full` (t9 = trang 1 ticket Ready): thẻ số + lời tóm tắt + kệ đĩa (mỗi biểu đồ 1 đĩa, shelf.tsx) + nguồn.
  * Rê chuột lên 1 câu → biểu đồ câu đó nói tới hiện ra (chat) / sáng lên (full), điểm câu nhắc tới đậm, còn lại mờ.
  * Nối câu ↔ biểu đồ: `linkSentences` (lib/sentence-charts.ts, tất định, trước đây chạy theo giọng đọc).
  */
@@ -15,6 +15,7 @@ import { formatSummaryMoney } from "@/lib/format";
 import { format } from "@/components/report/dashboardFormat";
 import { domainLabel } from "@/lib/copy";
 import { MiniChart } from "./charts";
+import { Shelf } from "./shelf";
 import s from "./report.module.css";
 
 export function ReportView({
@@ -95,18 +96,7 @@ export function ReportView({
       )}
       {mode === "full" && (
         <>
-          <div className={s.charts}>
-            {charts.map((c) => (
-              <div
-                key={c.id}
-                className={s.panel}
-                data-lit={!!linkFor(c.id)}
-                data-dim={focus.length > 0 && !linkFor(c.id)}
-              >
-                <MiniChart chart={c} focus={linkFor(c.id)} />
-              </div>
-            ))}
-          </div>
+          <Shelf charts={charts} sentences={sentences} links={links} lifted={new Set(focus.map((l) => l.chartId))} />
           <Sources report={report} />
         </>
       )}

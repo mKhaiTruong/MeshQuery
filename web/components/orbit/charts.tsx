@@ -26,9 +26,12 @@ const ink = (i: number) =>
 export function MiniChart({
   chart,
   focus,
+  height = H0,
 }: {
   chart: DashChart;
   focus?: SentenceLink | null;
+  /** Chiều cao (px) của biểu đồ cột / đường. */
+  height?: number;
 }) {
   const lit = useLit(chart, focus);
   return (
@@ -38,13 +41,13 @@ export function MiniChart({
         {chart.note && <span className={s.note}>{chart.note}</span>}
       </figcaption>
       {chart.kind === "donut" ? (
-        <Donut chart={chart} lit={lit} />
+        <Donut chart={chart} lit={lit} size={height === H0 ? 150 : Math.min(300, Math.round(height * 0.75))} />
       ) : chart.kind === "line" ? (
-        <Lines chart={chart} lit={lit} />
+        <Lines chart={chart} lit={lit} H={height} />
       ) : chart.kind === "hbar" ? (
         <HBars chart={chart} lit={lit} />
       ) : (
-        <Columns chart={chart} lit={lit} />
+        <Columns chart={chart} lit={lit} H={height} />
       )}
       {"series" in chart && chart.series.length > 1 && (
         <Legend series={chart.series} lit={lit} />
@@ -155,7 +158,7 @@ function HBars({ chart, lit }: { chart: BarChart; lit: Lit }) {
 
 /* ───────────── cột ───────────── */
 
-const H = 220;
+const H0 = 220; // chiều cao mặc định (chat); đĩa đã mở ở kệ t9 truyền cao hơn
 const W0 = 640; // bề rộng tạm trước lần đo đầu
 
 /** SVG vẽ đúng số px của khung (không scale theo viewBox → chữ luôn 11px, chiều cao luôn H). */
@@ -175,7 +178,7 @@ function useWidth() {
 }
 const PAD = { top: 22, right: 8, bottom: 30, left: 8 };
 
-function Columns({ chart, lit }: { chart: BarChart; lit: Lit }) {
+function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
   const [ref, W] = useWidth();
   const keys = chart.series.map((x) => x.key);
   const scale = chart.unit === "VND" ? axisScale(chart.data, keys) : undefined;
@@ -266,9 +269,11 @@ function Columns({ chart, lit }: { chart: BarChart; lit: Lit }) {
 function Lines({
   chart,
   lit,
+  H,
 }: {
   chart: Extract<DashChart, { kind: "line" }>;
   lit: Lit;
+  H: number;
 }) {
   const [ref, W] = useWidth();
   const keys = chart.series.map((x) => x.key);
@@ -360,9 +365,11 @@ function Lines({
 function Donut({
   chart,
   lit,
+  size,
 }: {
   chart: Extract<DashChart, { kind: "donut" }>;
   lit: Lit;
+  size: number;
 }) {
   const total = chart.data.reduce((a, d) => a + Math.max(0, d.value), 0) || 1;
   const R = 62;
@@ -372,6 +379,7 @@ function Donut({
     <div className={s.donutWrap}>
       <svg
         className={s.donut}
+        style={{ width: size, height: size }}
         viewBox="0 0 160 160"
         role="img"
         aria-label={chart.title}
@@ -412,6 +420,86 @@ function Donut({
         ))}
       </ul>
     </div>
+  );
+}
+
+/* ───────────── bìa đĩa (kệ t9) ───────────── */
+
+/**
+ * Bìa đĩa: chỉ phần "vạch" của biểu đồ, không chữ, không trục, vẽ trong ô 100×100 (SVG co theo bìa vuông).
+ * Màu = currentColor (bìa quyết định nền / mực), chuỗi phụ nhạt dần.
+ */
+export function CoverArt({ chart }: { chart: DashChart }) {
+  const op = (i: number) => [1, 0.45, 0.7, 0.25][i % 4];
+  if (chart.kind === "donut") {
+    const total = chart.data.reduce((a, d) => a + Math.max(0, d.value), 0) || 1;
+    const R = 28;
+    const C = 2 * Math.PI * R;
+    let acc = 0;
+    return (
+      <svg viewBox="0 0 100 100" className={s.cover} aria-hidden>
+        <g transform="rotate(-90 50 50)">
+          {chart.data.map((d, i) => {
+            const len = (Math.max(0, d.value) / total) * C;
+            const el = (
+              <circle key={d.name} cx={50} cy={50} r={R} fill="none" stroke="currentColor" strokeOpacity={op(i)} strokeWidth={14}
+                strokeDasharray={`${Math.max(0, len - 1.5)} ${C}`} strokeDashoffset={-acc} />
+            );
+            acc += len;
+            return el;
+          })}
+        </g>
+      </svg>
+    );
+  }
+  const keys = chart.series.map((x) => x.key);
+  const vals = chart.data.flatMap((d) => keys.map((k) => num(d[k]))).filter((v): v is number => v !== null);
+  const max = Math.max(0, ...vals);
+  const min = Math.min(0, ...vals);
+  if (chart.kind === "line") {
+    const lo = Math.min(...vals);
+    const span = max - lo || 1;
+    const x = (i: number) => 14 + (chart.data.length > 1 ? (i / (chart.data.length - 1)) * 72 : 36);
+    const y = (v: number) => 78 - ((v - lo) / span) * 56;
+    return (
+      <svg viewBox="0 0 100 100" className={s.cover} aria-hidden>
+        {chart.series.map((sr, si) => (
+          <polyline key={sr.key} fill="none" stroke="currentColor" strokeOpacity={op(si)} strokeWidth={si === 0 ? 3 : 2}
+            strokeLinejoin="round" strokeLinecap="round"
+            points={chart.data.map((d, i) => [i, num(d[sr.key])] as const).filter((p) => p[1] !== null).map(([i, v]) => `${x(i)},${y(v!)}`).join(" ")} />
+        ))}
+      </svg>
+    );
+  }
+  const span = max - min || 1;
+  const n = chart.data.length * keys.length;
+  if (chart.kind === "hbar") {
+    const step = 64 / Math.max(1, n);
+    return (
+      <svg viewBox="0 0 100 100" className={s.cover} aria-hidden>
+        {chart.data.flatMap((d, ci) =>
+          keys.map((k, si) => {
+            const v = num(d[k]) ?? 0;
+            const w = (Math.abs(v) / span) * 72;
+            const x0 = 14 + ((Math.min(v, 0) - min) / span) * 72;
+            return <rect key={`${ci}${k}`} x={x0} y={18 + (ci * keys.length + si) * step} width={Math.max(0.8, w)} height={step * 0.62} rx={1} fill="currentColor" fillOpacity={op(si)} />;
+          }),
+        )}
+      </svg>
+    );
+  }
+  const step = 72 / Math.max(1, n);
+  return (
+    <svg viewBox="0 0 100 100" className={s.cover} aria-hidden>
+      {chart.data.flatMap((d, ci) =>
+        keys.map((k, si) => {
+          const v = num(d[k]) ?? 0;
+          const h = (Math.abs(v) / span) * 56;
+          const base = 78 - ((0 - min) / span) * 56;
+          return <rect key={`${ci}${k}`} x={14 + (ci * keys.length + si) * step} y={v >= 0 ? base - h : base} width={step * 0.7} height={Math.max(0.8, h)} rx={1} fill="currentColor" fillOpacity={op(si)} />;
+        }),
+      )}
+    </svg>
   );
 }
 
