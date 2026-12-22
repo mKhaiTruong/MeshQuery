@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Clock lab: bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next) để chỉnh chuyển động dây
-  bằng thanh trượt. Mở thẳng file này bằng trình duyệt. Ưng số nào → "Copy config" → port về clock.tsx.
-  Dây = quả lắc: cả thân dây võng qua trái rồi qua phải đều đặn (cos), 2 đầu vẫn ghim, mỗi sợi 1 nhịp riêng.
-  Ánh sáng = 1 khúc sáng dài segLen (tỉ lệ dây) chạy từ đầu số (u = 0) về tâm (u = 1) trong travel giây, nghỉ gap giây
-  rồi lặp lại. Khúc sáng vào từ ngoài đầu số và ra quá tâm → lúc lặp không bị giật.
+  Clock lab v5 (2026-12-22): bản tách riêng của web/components/orbit/clock.tsx (chỉ đồng hồ, không Next). Mở thẳng file.
+  Chỉ còn 3 nhóm núm: ĐẬM NHẠT của dây, ĐẬM NHẠT của vệt sáng (2 nhóm này lưu RIÊNG cho theme tối / sáng), BIÊN ĐỘ dao
+  động (dùng chung). Mọi thông số khác (chu kỳ 3s, lệch pha, hướng, độ dài khúc sáng 0.6, chạy 1.4s tâm → số…) cố định
+  = số đang ship trong clock.tsx (đã chốt ở lab v4). Ưng → "Copy config" gửi Claude → port về clock.tsx + clock.module.css.
 -->
 <html lang="en">
 <head>
@@ -17,15 +16,6 @@
     --clock-ink: #1a0f0a;
     --sec-ink: #8a847e;
     --sec-accent: #a0604c;
-    --string-glow: #e0a463;
-    --string-glow-width: 3.2;
-    --string-glow-alpha: 0.22;
-    --string-body: #c27a3a;
-    --string-body-width: 1;
-    --string-body-alpha: 0.9;
-    --string-light: #fffaf0;
-    --string-light-width: 0.4;
-    --string-light-alpha: 0.9;
     --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
     --clock-w: min(calc((40vw - 16px) * 0.96), 84vh);
   }
@@ -35,12 +25,6 @@
     --clock-ink: #f4efe9;
     --sec-ink: #7f7972;
     --sec-accent: #d0907a;
-    --string-glow: #ffffff;
-    --string-glow-alpha: 0.18;
-    --string-body-alpha: 0;
-    --string-light: #ffffff;
-    --string-light-width: 0.9;
-    --string-light-alpha: 0.9;
   }
   * { box-sizing: border-box; }
   body {
@@ -111,6 +95,7 @@
   }
   .panel h1 { font-size: 15px; margin: 0 0 4px; }
   .panel p.hint { margin: 0 0 14px; color: #777; line-height: 1.4; }
+  .panel h2 em { font-style: normal; color: #c27a3a; text-transform: none; letter-spacing: 0; }
   .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin: 18px 0 6px; }
   .row { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 10px; margin: 6px 0; }
   .row output { font-family: var(--font-mono); text-align: right; }
@@ -138,7 +123,7 @@
 
   <aside class="panel">
     <h1>Clock lab</h1>
-    <p class="hint">Chỉ đồng hồ, không Next. Vặn thử → "Copy config" gửi Claude. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy.</p>
+    <p class="hint">Đậm nhạt dây + vệt sáng, biên độ lắc. Nhóm có nhãn <b id="themeTag"></b> lưu riêng theo theme: bấm Invert để chỉnh theme kia. Phím <b>i</b> = Invert, <b>space</b> = dừng / chạy.</p>
     <div id="controls"></div>
     <div class="btns">
       <button id="invert">Invert</button>
@@ -150,95 +135,125 @@
 
 <script>
 const N = 60, R = 205, VIEW = 456, HUB = { x: 0, y: 10 }, SEG = 32, TAU = Math.PI * 2;
-const STRING_W = 0.6, STRING_A = 0.28, DRAW_MS = 700, FADE_MS = 600, SETTLE_S = 2.5;
-const LEVELS = 24, LIGHT_SEG = 64, TURN_MS = 600, MIN_FRAME_MS = 12;
+const DRAW_MS = 700, FADE_MS = 600, SETTLE_S = 2.5;
+const LEVELS = 24, LIGHT_SEG = 64, STR_PIECES = 12, TURN_MS = 600, MIN_FRAME_MS = 12;
+// Cố định = clock.tsx (chốt ở lab v4), không còn núm.
+const FIX = { period: 3, lag: 1, rPhase: 1, rDir: 1, rPeriod: 0.2, bend: 0.04, segLen: 0.6, travel: 1.4, gap: 0, rLight: 0.1 };
 const pad = (n) => String(n).padStart(2, "0");
 const hash = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 const easeOut = (x) => 1 - (1 - x) * (1 - x);
 const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-// ---- Thông số chỉnh được (lưu localStorage) ----
+// Màu vệt sáng chọn được, theo theme.
+const LIGHT_COLORS = {
+  dark: [["trắng", "#ffffff"], ["cam", "#e0a463"], ["gạch", "#d0907a"]],
+  light: [["cam", "#c27a3a"], ["mực", "#1a0f0a"], ["kem", "#fffaf0"]],
+};
+
+// ---- Núm: [key, nhãn, min, max, step, mặc định tối, mặc định sáng | null = dùng chung, ghi chú] ----
 const SPEC = [
-  ["Quả lắc"],
-  ["amp", "Biên độ", 0, 0.3, 0.005, 0.1, "độ võng tối đa, tỉ lệ độ dài dây (bản app cũ: lượn 0.14)"],
-  ["period", "Chu kỳ (s)", 0.5, 8, 0.1, 3, "trái → phải → trái. 2s = mỗi giây đánh 1 phía, khớp nhịp giây"],
-  ["lag", "Lệch pha", 0, 1, 0.01, 1, "0 = 60 sợi đánh cùng lúc; > 0 = nhịp lan dần quanh vòng"],
-  ["shape", "Dáng võng", 0, 1, 0.05, 1, "1 = võng chữ C (cả thân); 0 = chỉ nửa gần số lắc"],
-  ["mode", "Hướng lắc", 0, 1, 1, 1, "0 = ngang thân mỗi dây; 1 = cùng sang trái / phải màn hình"],
-  ["Ngẫu nhiên (mỗi sợi 1 kiểu, cố định)"],
-  ["rPhase", "Pha", 0, 1, 0.05, 1, "0 = cùng lúc; 1 = mỗi sợi bắt đầu ở 1 điểm bất kỳ của nhịp"],
-  ["rDir", "Hướng", 0, 1, 0.05, 1, "chỉ hướng lắc = 1: 0 = cùng ngang; 1 = nghiêng tới ±90°"],
-  ["rAmp", "Biên độ", 0, 1, 0.05, 0.4, "0 = mọi sợi như nhau; 1 = có sợi gần đứng yên"],
-  ["rPeriod", "Chu kỳ", 0, 1, 0.05, 0.2, "0 = cùng nhịp (tick-tock); > 0 = nhịp lệch nhau, lúc khớp lúc vênh"],
-  ["Dáng tĩnh + dây mới"],
-  ["bend", "Cong tĩnh", 0, 0.3, 0.005, 0.04, "độ cong cố định khác nhau từng sợi (app: 0.17); 0 = dây thẳng"],
-  ["throw", "Quăng dây mới", 0, 0.6, 0.01, 0.4, "dây vừa mọc võng to rồi dịu (app: 0.4); 0 = tắt"],
-  ["Dây"],
-  ["strA", "Độ đậm dây", 0, 1, 0.01, 0.16, "opacity nét xám của dây (app: 0.28)"],
-  ["strW", "Bề dày dây", 0.2, 2, 0.05, 0.4, "đơn vị viewBox 456 (app: 0.6)"],
-  ["Ánh sáng chạy"],
-  ["light", "Bật", 0, 1, 1, 1, ""],
-  ["dir", "Hướng chạy", 0, 1, 1, 1, "0 = từ số vào tâm; 1 = từ tâm ra số"],
-  ["lightK", "Cường độ sáng", 0, 2, 0.05, 0.2, "nhân độ sáng mọi lớp (thân + lõi + quầng); 1 = như CSS hiện tại"],
-  ["glowK", "Quầng sáng", 0, 3, 0.05, 0, "nhân riêng lớp quầng mờ bao ngoài; 0 = tắt quầng"],
-  ["segLen", "Độ dài khúc sáng", 0.05, 0.6, 0.01, 0.6, "tỉ lệ độ dài dây (0.2 = 1/5 dây)"],
-  ["travel", "Thời gian chạy (s)", 0.5, 8, 0.1, 1.4, "khúc sáng chạy hết 1 dây trong chừng này"],
-  ["gap", "Nghỉ (s)", 0, 6, 0.1, 0, "chờ bao lâu rồi mới chạy lượt tiếp; 0 = chạy liền"],
-  ["feather", "Mép mềm", 0, 1, 0.05, 1, "0 = mép cắt gọn; 1 = sáng dần lên rồi tắt dần (như cos)"],
-  ["rLight", "Lệch pha từng sợi", 0, 1, 0.05, 0.1, "0 = 60 sợi chạy cùng lúc (vòng sáng co về tâm); 1 = mỗi sợi 1 lúc"],
+  ["theme", "Đậm nhạt dây"],
+  ["strA", "Độ đậm", 0, 1, 0.01, 0.16, 0.16, "opacity nét dây (đang ship 0.16)"],
+  ["strW", "Bề dày", 0.1, 2, 0.05, 0.4, 0.4, "đơn vị viewBox 456 (đang ship 0.4)"],
+  ["strHub", "Dọc dây", -1, 1, 0.05, 0, 0, "< 0 = nhạt dần ra đầu số; > 0 = nhạt dần về tâm (tâm 60 sợi chụm lại, dễ thành cục đen)"],
+  ["ageFade", "Dây cũ nhạt", 0, 1, 0.05, 0, 0, "0 = mọi sợi như nhau; 1 = sợi giây 00 gần tắt hẳn ở giây 59 (sợi mới đậm nhất)"],
+  ["rStrA", "Từng sợi khác nhau", 0, 1, 0.05, 0, 0, "0 = đều; 1 = có sợi gần vô hình (cố định theo giây)"],
+  ["theme", "Vệt sáng"],
+  ["lightA", "Độ sáng lõi", 0, 1, 0.01, 0.18, 0.18, "alpha lõi ở giữa vệt (đang ship 0.9 × LIGHT_K 0.2 = 0.18)"],
+  ["lightW", "Bề dày lõi", 0.1, 3, 0.05, 0.9, 1, "tối 0.9, sáng 1 (= lớp cam đang ship)"],
+  ["lightC", "Màu", 0, 2, 1, 0, 0, ""],
+  ["glowA", "Quầng", 0, 0.6, 0.01, 0, 0, "lớp mờ rộng bao ngoài lõi; 0 = tắt (đang ship)"],
+  ["glowW", "Bề rộng quầng", 1, 10, 0.1, 3.2, 3.2, ""],
+  ["feather", "Mép mềm", 0, 1, 0.05, 1, 1, "0 = khúc sáng cắt gọn, sáng đều; 1 = sáng dần lên rồi tắt dần (vòm cos)"],
+  ["dim", "Dây tối dưới vệt", 0, 1, 0.05, 0, 0, "chỗ vệt đi qua thì nét dây nhạt đi → vệt nổi hơn mà không cần sáng hơn"],
+  ["shared", "Biên độ dao động"],
+  ["amp", "Biên độ", 0, 0.4, 0.005, 0.1, null, "độ võng tối đa, tỉ lệ độ dài dây (đang ship 0.1)"],
+  ["rAmp", "Lệch biên độ", 0, 1, 0.05, 0.4, null, "0 = mọi sợi lắc như nhau; 1 = có sợi gần đứng yên (đang ship 0.4)"],
+  ["ampAge", "Dây cũ lắc ít", 0, 1, 0.05, 0, null, "0 = như nhau; 1 = sợi mới lắc đủ biên độ, sợi cũ nhất gần đứng yên"],
+  ["ampBreath", "Biên độ thở", 0, 1, 0.05, 0, null, "biên độ phồng / xẹp chậm theo nhịp dưới; 0 = đều"],
+  ["breathS", "Nhịp thở (s)", 2, 30, 0.5, 12, null, "chỉ có tác dụng khi Biên độ thở > 0"],
+  ["throw", "Quăng dây mới", 0, 0.8, 0.01, 0.4, null, "dây vừa mọc võng to rồi dịu trong ~2.5s (đang ship 0.4); 0 = tắt"],
 ];
-const DEFAULTS = Object.fromEntries(SPEC.filter((r) => r.length > 1).map((r) => [r[0], r[5]]));
-const KEY = "clock-lab-v4";
-let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+const THEMED = SPEC.filter((r) => r.length > 2 && r[6] !== null).map((r) => r[0]);
+const SHARED = SPEC.filter((r) => r.length > 2 && r[6] === null).map((r) => r[0]);
+const defaults = () => ({
+  dark: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[5]])),
+  light: Object.fromEntries(SPEC.filter((r) => THEMED.includes(r[0])).map((r) => [r[0], r[6]])),
+  shared: Object.fromEntries(SPEC.filter((r) => SHARED.includes(r[0])).map((r) => [r[0], r[5]])),
+});
+const KEY = "clock-lab-v5";
+let CFG = (() => {
+  const d = defaults(), saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+  return { dark: { ...d.dark, ...saved.dark }, light: { ...d.light, ...saved.light }, shared: { ...d.shared, ...saved.shared } };
+})();
+const themeKey = () => (document.body.dataset.inverted === "true" ? "dark" : "light");
+let T = CFG.dark, S = CFG.shared; // T = núm của theme đang xem, S = dùng chung
 
 const controls = document.getElementById("controls");
-const inputs = {};
+const fmt = (key, v) => (key === "lightC" ? LIGHT_COLORS[themeKey()][v][0] : v);
 function buildControls() {
+  T = CFG[themeKey()];
+  S = CFG.shared;
+  const tName = themeKey() === "dark" ? "theme tối" : "theme sáng";
+  document.getElementById("themeTag").textContent = tName;
   controls.innerHTML = "";
   for (const r of SPEC) {
-    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; controls.append(h); continue; }
-    const [key, label, min, max, step, , note] = r;
+    if (r.length === 2) {
+      const h = document.createElement("h2");
+      h.innerHTML = r[0] === "theme" ? `${r[1]} <em>· ${tName}</em>` : `${r[1]} <em>· chung</em>`;
+      controls.append(h);
+      continue;
+    }
+    const [key, label, min, max, step, , , note] = r;
+    const bag = THEMED.includes(key) ? T : S;
     const row = document.createElement("label");
     row.className = "row";
     row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>${note ? `<small>${note}</small>` : ""}`;
-    const input = row.querySelector("input");
-    const out = row.querySelector("output");
-    input.value = P[key];
-    out.textContent = P[key];
+    const input = row.querySelector("input"), out = row.querySelector("output");
+    input.value = bag[key];
+    out.textContent = fmt(key, bag[key]);
     input.addEventListener("input", () => {
-      P[key] = parseFloat(input.value);
-      out.textContent = P[key];
-      localStorage.setItem(KEY, JSON.stringify(P));
+      bag[key] = parseFloat(input.value);
+      out.textContent = fmt(key, bag[key]);
+      localStorage.setItem(KEY, JSON.stringify(CFG));
     });
-    inputs[key] = input;
     controls.append(row);
   }
 }
-buildControls();
-document.getElementById("reset").onclick = () => { P = { ...DEFAULTS }; localStorage.removeItem(KEY); buildControls(); };
+document.getElementById("reset").onclick = () => { CFG = defaults(); localStorage.removeItem(KEY); buildControls(); };
 document.getElementById("copy").onclick = () => {
-  const txt = JSON.stringify(P);
+  const named = (t) => ({ ...CFG[t], lightC: LIGHT_COLORS[t][CFG[t].lightC][1] });
+  const txt = JSON.stringify({ dark: named("dark"), light: named("light"), shared: CFG.shared });
   navigator.clipboard?.writeText(txt).catch(() => {});
   const out = document.getElementById("out");
   out.textContent = txt;
   out.style.display = "block";
 };
-// Theme: mặc định tối (dễ chỉnh ánh sáng hơn), nhớ lựa chọn trong localStorage.
+// Theme: mặc định tối, nhớ lựa chọn. Đổi theme → panel hiện núm của theme đó.
 document.body.dataset.inverted = localStorage.getItem("clock-lab-theme") ?? "true";
 const invert = () => {
   document.body.dataset.inverted = document.body.dataset.inverted === "true" ? "false" : "true";
   localStorage.setItem("clock-lab-theme", document.body.dataset.inverted);
   readColors();
+  buildControls();
 };
 document.getElementById("invert").onclick = invert;
+buildControls();
 
 // ---- Vòng số (giống clock.tsx) ----
-const START_DEG = 180; // giây 00 ở hướng 9 giờ (180°), chạy ngược chiều kim; vòng xoay giữ số mới nhất luôn ở đó
+const START_DEG = 180; // giây 00 ở hướng 9 giờ, chạy ngược chiều kim; vòng xoay giữ số mới nhất luôn ở đó
 const ORBIT = Array.from({ length: N }, (_, i) => {
   const a = ((START_DEG + 6 * i) * Math.PI) / 180;
   const at = (r) => ({ x: r * Math.cos(a), y: -r * Math.sin(a) });
   const from = at(R - 16);
-  return { label: at(R), fx: from.x, fy: from.y, bendUnit: Math.sin(i * 2.39), throwDir: hash(i, 5) < 0.5 ? -1 : 1 };
+  const dir = (hash(i, 9) - 0.5) * Math.PI * FIX.rDir;
+  return {
+    label: at(R), fx: from.x, fy: from.y, bend: Math.sin(i * 2.39) * FIX.bend,
+    w: TAU / (FIX.period * 1000 * (1 + FIX.rPeriod * (hash(i, 7) - 0.5))),
+    ph: TAU * (FIX.lag * (i / N) + FIX.rPhase * hash(i, 8)),
+    dirX: Math.cos(dir), dirY: Math.sin(dir), throwDir: hash(i, 5) < 0.5 ? -1 : 1,
+  };
 });
 const ring = document.getElementById("ring");
 const mkLabel = (i, cls) => {
@@ -265,52 +280,32 @@ function updateLabels(d) {
   labels.forEach((sp, i) => (sp.className = i < sec ? "sec" : i === sec ? "sec live" : "sec off"));
   document.getElementById("hhmm").innerHTML = `${pad(d.getHours())}<tspan dx="6" font-weight="600">:</tspan><tspan dx="6">${pad(d.getMinutes())}</tspan>`;
 }
-
 function orbitTurn(nowMs) {
   const sec = Math.floor(nowMs / 1000) % 60;
-  const f = easeInOut(Math.min(1, (nowMs % 1000) / TURN_MS));
-  return 6 * (sec - 1 + f);
+  return 6 * (sec - 1 + easeInOut(Math.min(1, (nowMs % 1000) / TURN_MS)));
 }
 
-// ---- Dây: quả lắc ----
-/** Độ võng quả lắc của sợi i lúc nowMs: cos theo giờ máy → chu kỳ 2s thì biên ở đúng mép mỗi giây (tick-tock).
- *  Mỗi sợi có biên độ / chu kỳ / pha riêng (hash cố định theo i, tải lại trang vẫn y vậy). */
-function pendulum(i, nowMs) {
-  const amp = P.amp * (1 - P.rAmp * hash(i, 6));
-  const period = P.period * (1 + P.rPeriod * (hash(i, 7) - 0.5));
-  const phase = TAU * (P.lag * (i / N) + P.rPhase * hash(i, 8));
-  return amp * Math.cos((TAU * nowMs) / 1000 / period - phase);
+// ---- Dây: quả lắc (giống clock.tsx) + núm biên độ ----
+function ampMul(i, age, nowMs) {
+  const a = 1 - S.rAmp * hash(i, 6);
+  const old = 1 - S.ampAge * clamp01(age / 59);
+  const breath = 1 - S.ampBreath * (0.5 - 0.5 * Math.cos((TAU * nowMs) / 1000 / S.breathS));
+  return a * old * breath;
 }
-
 function sample(i, nowMs, age, rc, rs, out) {
   const o = ORBIT[i];
-  const fx = o.fx * rc - o.fy * rs;
-  const fy = o.fx * rs + o.fy * rc;
-  const dx = HUB.x - fx;
-  const dy = HUB.y - fy;
-  const sw = pendulum(i, nowMs);
-  let b1 = o.bendUnit * P.bend;
-  let b2 = b1;
-  let ox = 0; // mode 1: dời điểm điều khiển theo 1 hướng màn hình (ngang, nghiêng ngẫu nhiên tới ±90° theo rDir)
-  let oy = 0;
-  if (P.mode < 0.5) {
-    b1 += sw;
-    b2 += sw * P.shape;
-  } else {
-    const th = (hash(i, 9) - 0.5) * Math.PI * P.rDir;
-    const len = sw * Math.hypot(dx, dy);
-    ox = len * Math.cos(th);
-    oy = len * Math.sin(th);
-  }
-  if (age < SETTLE_S && P.throw > 0) {
-    const k = P.throw * o.throwDir * Math.exp(-1.8 * age) * Math.cos(3.2 * age);
+  const fx = o.fx * rc - o.fy * rs, fy = o.fx * rs + o.fy * rc;
+  const dx = HUB.x - fx, dy = HUB.y - fy;
+  let b1 = o.bend, b2 = o.bend;
+  const sw = S.amp * ampMul(i, age, nowMs) * Math.cos(o.w * nowMs - o.ph) * Math.hypot(dx, dy);
+  const ox = sw * o.dirX, oy = sw * o.dirY;
+  if (age < SETTLE_S && S.throw > 0) {
+    const k = S.throw * o.throwDir * Math.exp(-1.8 * age) * Math.cos(3.2 * age);
     b1 += k;
     b2 += k * 0.8;
   }
-  const c1x = fx + dx / 3 - dy * b1 + ox;
-  const c1y = fy + dy / 3 + dx * b1 + oy;
-  const c2x = fx + (2 * dx) / 3 - dy * b2 + ox * P.shape;
-  const c2y = fy + (2 * dy) / 3 + dx * b2 + oy * P.shape;
+  const c1x = fx + dx / 3 - dy * b1 + ox, c1y = fy + dy / 3 + dx * b1 + oy;
+  const c2x = fx + (2 * dx) / 3 - dy * b2 + ox, c2y = fy + (2 * dy) / 3 + dx * b2 + oy;
   const base = i * (SEG + 1) * 2;
   for (let j = 0; j <= SEG; j++) {
     const u = j / SEG, v = 1 - u;
@@ -318,13 +313,10 @@ function sample(i, nowMs, age, rc, rs, out) {
     out[base + 2 * j + 1] = v * v * v * fy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * HUB.y;
   }
 }
-
 function tracePart(ctx, p, i, a, b) {
   const base = i * (SEG + 1) * 2;
   const at = (f) => {
-    const j = Math.min(Math.floor(f), SEG - 1);
-    const r = f - j;
-    const k = base + 2 * j;
+    const j = Math.min(Math.floor(f), SEG - 1), r = f - j, k = base + 2 * j;
     return [p[k] + (p[k + 2] - p[k]) * r, p[k + 1] + (p[k + 3] - p[k + 1]) * r];
   };
   const fa = a * SEG, fb = b * SEG;
@@ -340,44 +332,30 @@ const ctx = cv.getContext("2d");
 const pts = new Float32Array(N * (SEG + 1) * 2);
 const startMinute = Math.floor(Date.now() / 60000);
 const buckets = Array.from({ length: LEVELS }, () => []);
-let scale = 1, ink = "#1a0f0a", layers = [];
-function readColors() {
-  const cs = getComputedStyle(cv);
-  const v = (name, d) => cs.getPropertyValue(name).trim() || d;
-  ink = v("--clock-ink", ink);
-  layers = ["glow", "body", "light"]
-    .map((k) => ({ key: k, color: v(`--string-${k}`, "#fff"), width: parseFloat(v(`--string-${k}-width`, "1")), alpha: parseFloat(v(`--string-${k}-alpha`, "0")) }))
-    .filter((l) => l.alpha > 0);
-}
+const strBuckets = Array.from({ length: LEVELS }, () => []);
+let scale = 1, ink = "#1a0f0a";
+function readColors() { ink = getComputedStyle(cv).getPropertyValue("--clock-ink").trim() || ink; }
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.round(cv.clientWidth * dpr);
+  const w = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
   if (!w) return;
   if (cv.width !== w) cv.width = cv.height = w;
   scale = w / VIEW;
 }
 
-// ---- Ánh sáng chạy ----
-/** Tâm khúc sáng (u, 0 = đầu số, 1 = tâm) lúc t giây; null = đang nghỉ. Tâm đi từ -L/2 tới 1 + L/2: khúc vào từ ngoài
- *  đầu số và ra hẳn quá tâm, nên lúc lặp lại không bị giật. */
+// ---- Ánh sáng chạy: tâm → số (giống clock.tsx) ----
 function lightCenter(t) {
-  const L = P.segLen;
-  const cycle = P.travel + P.gap;
+  const L = FIX.segLen, cycle = FIX.travel + FIX.gap;
   const k = ((t % cycle) + cycle) % cycle;
-  if (k >= P.travel) return null;
-  const c = -L / 2 + (k / P.travel) * (1 + L);
-  return P.dir ? 1 - c : c; // dir = 1: chạy từ tâm (u = 1) ra đầu số (u = 0)
+  if (k >= FIX.travel) return null;
+  return 1 + L / 2 - (k / FIX.travel) * (1 + L);
 }
-/** Độ sáng 0..1 tại u khi tâm khúc ở c: lõi phẳng rộng (1 - feather) × L, 2 mép hạ theo nửa cos. */
 function lightAt(u, c) {
-  const d = Math.abs(u - c) / (P.segLen / 2);
+  const d = Math.abs(u - c) / (FIX.segLen / 2);
   if (d >= 1) return 0;
-  const core = 1 - P.feather;
+  const core = 1 - T.feather;
   if (d <= core) return 1;
-  return 0.5 + 0.5 * Math.cos((Math.PI * (d - core)) / P.feather);
+  return 0.5 + 0.5 * Math.cos((Math.PI * (d - core)) / T.feather);
 }
-/** Các đoạn [a, b, mức] liền nhau cùng mức sáng trên 1 dây. Sát 2 đầu (nhất là tâm, nơi 60 sợi hội tụ) mờ đi 1 đoạn
- *  ngắn để sáng không dồn thành đốm. */
 function lightRuns(c) {
   const out = [];
   let runStart = 0, runLevel = -1;
@@ -394,62 +372,96 @@ function lightRuns(c) {
   flush(LIGHT_SEG);
   return out;
 }
+const lightCOf = (i, t) => lightCenter(t + FIX.rLight * hash(i, 10) * (FIX.travel + FIX.gap));
+
+/** Độ đậm 0..1 (nhân strA) của khúc quanh u trên sợi i: từng sợi × tuổi × dọc dây × chỗ vệt đi qua. */
+function strLevel(i, age, u, c) {
+  let f = (1 - T.rStrA * hash(i, 11)) * (1 - T.ageFade * clamp01(age / 59));
+  f *= T.strHub >= 0 ? 1 - T.strHub * u : 1 + T.strHub * (1 - u);
+  if (T.dim > 0 && c !== null) f *= 1 - T.dim * lightAt(u, c);
+  return f;
+}
+const plainStrings = () => T.strHub === 0 && T.rStrA === 0 && T.ageFade === 0 && T.dim === 0;
+
+/** Vẽ dây [i, độ dài đã mọc, tuổi]: nhanh = 1 path; có núm đậm nhạt → chia khúc, gom theo mức, mỗi mức 1 lần stroke. */
+function drawStrings(list, mul, t, withLight) {
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = T.strW;
+  if (plainStrings()) {
+    ctx.lineCap = "round";
+    ctx.globalAlpha = T.strA * mul;
+    ctx.beginPath();
+    for (const [i, len] of list) tracePart(ctx, pts, i, 0, len);
+    ctx.stroke();
+    return;
+  }
+  for (const b of strBuckets) b.length = 0;
+  for (const [i, len, age] of list) {
+    const c = withLight && len === 1 ? lightCOf(i, t) : null;
+    for (let k = 0; k < STR_PIECES; k++) {
+      const a = k / STR_PIECES;
+      if (a >= len) break;
+      const b = Math.min(len, (k + 1) / STR_PIECES);
+      const q = Math.round(strLevel(i, age, (a + b) / 2, c) * LEVELS) - 1;
+      if (q >= 0) strBuckets[Math.min(q, LEVELS - 1)].push(i, a, b);
+    }
+  }
+  ctx.lineCap = "butt";
+  for (let q = 0; q < LEVELS; q++) {
+    const l = strBuckets[q];
+    if (!l.length) continue;
+    ctx.globalAlpha = (T.strA * mul * (q + 1)) / LEVELS;
+    ctx.beginPath();
+    for (let n = 0; n < l.length; n += 3) tracePart(ctx, pts, l[n], l[n + 1], l[n + 2]);
+    ctx.stroke();
+  }
+}
 
 let paused = false, pauseAt = 0, offset = 0; // space = dừng hình để soi
 const clockNow = () => (paused ? pauseAt : Date.now() - offset);
 
-function draw(perfNow) {
+function draw() {
   const nowMs = clockNow();
-  const d = new Date(nowMs);
-  updateLabels(d);
-  const t = nowMs / 1000;
-  const ms = nowMs % 60000;
-  const sec = Math.floor(ms / 1000);
+  updateLabels(new Date(nowMs));
+  const t = nowMs / 1000, ms = nowMs % 60000, sec = Math.floor(ms / 1000);
   const fading = Math.floor(nowMs / 60000) > startMinute && ms < FADE_MS;
   const W = cv.width;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, W);
   ctx.setTransform(scale, 0, 0, scale, W / 2, W / 2);
-  ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const deg = orbitTurn(nowMs);
   const rad = (deg * Math.PI) / 180, rc = Math.cos(rad), rs = Math.sin(rad);
   ring.style.setProperty("--turn", `${deg.toFixed(2)}deg`);
-  const count = fading ? N : sec + 1;
-  for (let i = 0; i < count; i++) sample(i, nowMs, fading && i > 0 ? SETTLE_S : (ms - i * 1000) / 1000, rc, rs, pts);
+  const ageOf = (i) => (ms - i * 1000) / 1000;
 
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = P.strW;
   if (fading) {
-    ctx.globalAlpha = P.strA * (1 - easeOut(ms / FADE_MS));
-    ctx.beginPath();
-    for (let i = 0; i < N; i++) tracePart(ctx, pts, i, 0, 1);
-    ctx.stroke();
+    const old = [];
+    for (let i = 0; i < N; i++) { sample(i, nowMs, 60, rc, rs, pts); old.push([i, 1, 60]); }
+    drawStrings(old, 1 - easeOut(ms / FADE_MS), t, false);
   }
-  ctx.globalAlpha = P.strA;
-  ctx.beginPath();
-  for (let i = 0; i < sec; i++) tracePart(ctx, pts, i, 0, 1);
-  const p = easeOut(Math.min(1, (ms % 1000) / DRAW_MS));
-  if (p > 0) tracePart(ctx, pts, sec, 0, p);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  if (!P.light) return;
+  const cur = [];
+  for (let i = 0; i <= sec; i++) {
+    sample(i, nowMs, ageOf(i), rc, rs, pts);
+    const len = i < sec ? 1 : easeOut(Math.min(1, (ms % 1000) / DRAW_MS));
+    if (len > 0) cur.push([i, len, ageOf(i)]);
+  }
+  drawStrings(cur, 1, t, true);
 
-  // Khúc sáng chạy: mỗi sợi 1 vị trí tâm khúc c (cùng c khi rLight = 0 → tính 1 lần). Khúc cùng mức gom 1 lần stroke.
+  // Vệt sáng: quầng (nếu bật) rồi lõi. Khúc cùng mức gom 1 lần stroke.
   for (const b of buckets) b.length = 0;
-  const cycle = P.travel + P.gap;
   let runs = null, lastC = NaN;
   for (let i = 0; i < sec; i++) {
-    const c = lightCenter(t + P.rLight * hash(i, 10) * cycle);
+    const c = lightCOf(i, t);
     if (c === null) continue;
     if (c !== lastC) { runs = lightRuns(c); lastC = c; }
     for (let n = 0; n < runs.length; n += 3) buckets[runs[n + 2]].push(i, runs[n], runs[n + 1]);
   }
+  const color = LIGHT_COLORS[themeKey()][T.lightC][1];
   ctx.lineCap = "butt";
-  for (const { key, color, width, alpha: a0 } of layers) {
-    const alpha = Math.min(1, a0 * P.lightK * (key === "glow" ? P.glowK : 1));
+  ctx.strokeStyle = color;
+  for (const [alpha, width] of [[T.glowA, T.glowW], [T.lightA, T.lightW]]) {
     if (alpha <= 0) continue;
-    ctx.strokeStyle = color;
     ctx.lineWidth = width;
     for (let q = 0; q < LEVELS; q++) {
       const list = buckets[q];
@@ -471,7 +483,7 @@ const frame = (now) => {
   requestAnimationFrame(frame);
   if (now - last < MIN_FRAME_MS) return;
   last = now;
-  draw(now);
+  draw();
 };
 requestAnimationFrame(frame);
 
