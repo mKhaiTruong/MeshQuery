@@ -1,4 +1,4 @@
-import type { ApiError } from "./contract";
+import type { ApiError, TicketView } from "./contract";
 
 /**
  * Câu app hỏi lại + các nút trả lời, tách từ `Error` của ticket needs_clarification.
@@ -20,6 +20,10 @@ const BY_CHIPS: [RegExp, string][] = [
   [/roas/i, "Bạn muốn xem loại ROAS nào?"],
   [/chi phí|doanh thu/i, "Bạn muốn xem chỉ số nào?"],
 ];
+
+/** Những gì Manager đã trả lời, theo thứ tự. Bấm Yes được lưu là "Xác nhận: Ý bạn là: X?" → chỉ lấy X. */
+export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>
+  (view.clarifications ?? []).map((x) => x.replace(/^Xác nhận: (?:Ý bạn là: )?(.*?)\??$/s, "$1").trim()).filter(Boolean);
 
 export function askBack(error: ApiError | null | undefined): { ask: string | undefined; chips: string[] } {
   const all = error?.suggestions ?? [];

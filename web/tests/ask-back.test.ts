@@ -1,7 +1,7 @@
 /** App hỏi lại: câu hỏi phải nói rõ thiếu gì, và nút bấm phải là câu trả lời (mỗi lần bấm tốn 1 trong 3 lượt). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askBack } from "../lib/ask-back";
+import { answersOf, askBack } from "../lib/ask-back";
 
 const GENERIC = "Cần làm rõ yêu cầu phân tích.";
 const err = (suggestions: string[], message = GENERIC) => ({ code: "needs_clarification" as const, message, suggestions });
@@ -41,4 +41,10 @@ test("backend đã hỏi rõ thì giữ nguyên câu của backend", () => {
   const e = { ...err(["Cung cấp kỳ chính, kèm năm."], proposal.interpretation), proposal } as Parameters<typeof askBack>[0];
   assert.deepEqual(askBack(e), { ask: proposal.interpretation, chips: [] });
   assert.deepEqual(askBack(null), { ask: undefined, chips: [] });
+});
+
+test("câu đã trả lời: bấm Yes thì hiện điều đã xác nhận, câu tự gõ giữ nguyên", () => {
+  const said = ["dạo này?", "Tháng 10/2026", "Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026?", " "];
+  assert.deepEqual(answersOf({ clarifications: said }), ["dạo này?", "Tháng 10/2026", "ROAS đối soát tháng 10/2026"]);
+  assert.deepEqual(answersOf({}), []);
 });

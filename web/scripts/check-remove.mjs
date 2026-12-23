@@ -1,5 +1,5 @@
 // Kiểm xoá ticket ở History bằng CHUỘT THẬT (CDP), không phải element.click(): click bằng code vẫn chạy khi nút bị lớp khác
-// che, nên từng để lọt lỗi "bấm \\ không ăn" (2026-12-23). Cần `npm run dev` (mock). Sai → exit 1.
+// che, nên từng để lọt lỗi "bấm nút xoá không ăn" (2026-12-23). Cần `npm run dev` (mock). Sai → exit 1.
 // Usage: node scripts/check-remove.mjs [dark]
 import { spawn } from "node:child_process";
 import { closeEdge, newProfile } from "./edge-profile.mjs";
@@ -27,8 +27,13 @@ const armed = (st) => ev(`${row(st)}?.querySelector('[data-armed]').dataset.arme
 const slash = (st) => `${row(st)}.querySelector('button')`;
 
 // Bấm vào dòng vẫn mở được (nút xoá không được chiếm chỗ của ticket).
-await mouse(`${row("failed")}.querySelector('p')`); await sleep(500);
-check("bấm dòng Unsupported → mở lý do", (await ev(`${row("failed")}.querySelector('[role=button]').getAttribute("aria-expanded")`)) === "true");
+// Mọi trạng thái đều hạ màn sang trang ticket, rồi "← History" quay về.
+for (const st of ["failed", "awaiting_plan_approval", "published"]) {
+  const q = await ev(`${row(st)}.querySelector('p').textContent`);
+  await mouse(`${row(st)}.querySelector('p')`); await sleep(2200);
+  check(`bấm dòng ${st} → mở trang ticket`, (await ev(`document.querySelector('h2[class*=focusTitle]')?.textContent`)) === q);
+  await mouse(`[...document.querySelectorAll('button')].find((b) => /panels_back/.test(b.className))`); await sleep(2200);
+}
 
 // Xoá nhanh ("\" 2 lần) rồi restore.
 const n0 = await count();

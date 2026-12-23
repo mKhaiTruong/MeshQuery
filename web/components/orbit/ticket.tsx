@@ -6,7 +6,7 @@
  */
 import { useTickets } from "@/hooks/tickets";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
-import { askBack } from "@/lib/ask-back";
+import { answersOf, askBack } from "@/lib/ask-back";
 import type { TicketView } from "@/lib/contract";
 import { Answer } from "./answer";
 import { Shelf } from "./shelf";
@@ -14,7 +14,7 @@ import { RollText, STOPPED, rise, stoppedWhy } from "./panels";
 import p from "./panels.module.css";
 import s from "./ticket.module.css";
 
-/** 1 ticket Ready hoặc Waiting for you, mở sau màn lụa từ History. */
+/** 1 ticket ở bất kỳ trạng thái nào, mở sau màn lụa từ History. */
 export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
   const { data } = useTickets();
   const v = data?.find((x) => x.ticket.ticket_id === id);
@@ -48,9 +48,9 @@ function Pending({ v }: { v: TicketView }) {
   const { status } = v.ticket;
   const asking = status === "needs_clarification";
   const stopped = STOPPED[status];
-  const said = v.clarifications ?? [];
+  const said = answersOf(v);
   const lead = asking
-    ? said.length >= MAX_CLARIFICATIONS
+    ? (v.clarifications?.length ?? 0) >= MAX_CLARIFICATIONS
       ? "This never reached the Analyst. It was still missing:"
       : v.error?.proposal
         ? "Not with the Analyst yet. Is this what you meant?"

@@ -236,6 +236,16 @@
   overflow: hidden;
 }
 
+/* Manager đã trả lời gì khi app hỏi lại: 1 dòng ngay dưới câu hỏi, cắt "…" nếu dài. */
+.said {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chat-ink) 65%, transparent);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -277,7 +287,7 @@
 
 /* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, nằm bên trái nút "\" và bị 2 mép dòng cắt ngang. "remove?"
    mọc ra đè lên mặt trống nên có nền riêng. Cỡ: Khuê chọn ở design/labs/history-lab.html. ── */
-.item[data-status="published"] .question {
+.item[data-status="published"] :is(.question, .said) {
   padding-right: calc(var(--drum-px) + var(--drum-right) + 24px);
 }
 .item[data-status="published"] .confirm {
@@ -304,8 +314,7 @@
   opacity: 0;
 }
 
-/* ── Waiting for you: hover → chữ nhún lần lượt như đang gọi, câu hỏi lại gõ ra từng chữ kèm con trỏ. Đang mở
-   chỗ trả lời thì thôi. ── */
+/* ── Waiting for you: hover → chữ nhún lần lượt như đang gọi, câu hỏi lại gõ ra từng chữ kèm con trỏ. ── */
 .hop {
   display: inline-block;
   white-space: pre;
@@ -389,7 +398,7 @@
   box-shadow: inset 2px 0 0 var(--st);
   padding-left: 18px;
 }
-/* Bấm được: Ready → hạ màn sang ticket đó; Waiting for you → mở chỗ trả lời; Unsupported → mở lý do. */
+/* Bấm vào dòng → hạ màn sang trang ticket đó. */
 .head[role="button"] {
   cursor: pointer;
   border-radius: 8px;
@@ -407,39 +416,6 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 5px;
 }
-.why {
-  max-width: 44rem;
-  font-size: 1rem;
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--chat-ink) 65%, transparent);
-}
-.why strong {
-  font-weight: 600;
-  color: var(--chat-ink);
-}
-/* Lý do dừng (Unsupported): nở ra ngay dưới dòng. */
-.answerBox {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms ease;
-}
-.answerBox[data-show="true"] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-.answerBox > div {
-  min-height: 0;
-  overflow: hidden;
-  margin: 0 -4px;
-  padding: 0 4px; /* chỗ cho viền focus */
-}
-.answerBox > div > * {
-  padding: 18px 0 4px;
-}
-
 /* TicketFocus: 1 ticket sau màn lụa (nội dung "ticket hoàn hảo" để sau). */
 .back {
   display: inline-flex;
@@ -605,9 +581,6 @@
 @media (prefers-reduced-motion: reduce) {
   .item[data-status="needs_clarification"] .head:hover :is(.hop, .key) {
     animation: none;
-  }
-  .answerBox {
-    transition: none;
   }
   .rise {
     animation: none;
