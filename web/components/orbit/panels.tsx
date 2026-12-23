@@ -4,7 +4,7 @@
  * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
  *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
  * - "Waiting for you": bấm → mở chỗ trả lời ngay tại dòng (answer.tsx).
- * - Ticket đã Ready: viền trống đồng (dongson.ts); bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
+ * - Ticket đã Ready: mặt trống đồng (dongson.ts); bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -12,7 +12,7 @@ import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { Answer } from "./answer";
-import { EDGE, drumFace } from "./dongson";
+import { drumFace } from "./dongson";
 import s from "./panels.module.css";
 
 /** Nhãn trạng thái ngắn. */
@@ -196,7 +196,7 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   };
   return (
     <>
-      {ready && <DrumFrame />}
+      {ready && <DrumFace />}
       <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
       <div className={s.body}>
         <div className={s.head} {...button}>
@@ -222,17 +222,11 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   );
 }
 
-/** Dấu riêng của ticket Ready: viền trống đồng ở 2 mép dòng + mặt trống bị 2 mép cắt ngang. Chỉ là hình, không hiệu ứng. */
-const DRUM_PX = 220;
-const DRUM = { "--edge": EDGE.image, "--drum": drumFace(DRUM_PX), "--drum-px": `${DRUM_PX}px` } as CSSProperties;
-function DrumFrame() {
-  return (
-    <span className={s.dongson} style={DRUM} aria-hidden>
-      <i />
-      <i />
-      <span />
-    </span>
-  );
+/** Dấu riêng của ticket Ready: mặt trống đồng bên phải, bị 2 mép dòng cắt ngang. Chỉ là hình, không hiệu ứng. */
+const DRUM_PX = 200; // = --drum-px trong panels.module.css
+const DRUM = { "--drum": drumFace(DRUM_PX) } as CSSProperties;
+function DrumFace() {
+  return <span className={s.dongson} style={DRUM} aria-hidden />;
 }
 
 /** Tách từng chữ để chạy animation lệch pha (`--i`); trình đọc màn hình vẫn nghe nguyên câu. */

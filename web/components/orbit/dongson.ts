@@ -1,6 +1,6 @@
 /**
  * Hoạ tiết trống đồng Đông Sơn, vẽ tĩnh, chỉ dành cho ticket Ready ở History (Khuê 2026-12-23: "hình vẽ trống đồng Việt Nam
- * nằm gần border ticket, no effect"). Tự vẽ theo bố cục mặt trống: mặt trời 14 tia ở giữa, vành vòng tròn chấm giữa, vành
+ * nằm gần border ticket, no effect"; chọn kiểu chỉ có mặt trống). Tự vẽ theo bố cục mặt trống: mặt trời 14 tia ở giữa, vành vòng tròn chấm giữa, vành
  * chim Lạc bay ngược chiều kim đồng hồ, vành răng cưa. Xuất ra ảnh SVG làm mask → màu lấy từ CSS (--st).
  * Bản thử các cách đặt: design/labs/history-lab.html (chép nguyên các hàm dưới đây).
  */
@@ -29,15 +29,3 @@ export function drumFace(size: number): string {
   const studs = around(48, (a) => dot(86.5 * Math.cos(a), 86.5 * Math.sin(a), 1.4));
   return image(size, size, "-100 -100 200 200", sun + eyes + birds + studs + teeth + rings + ring(0, 0, 99.2, 1.4));
 }
-
-/** Dải viền lặp ngang (1 nhịp `unit` × `height`): răng cưa sát mép, dưới là vòng tròn chấm giữa nối nhau bằng tiếp tuyến. */
-export const EDGE = {
-  unit: 24,
-  height: 15,
-  image: image(
-    24,
-    15,
-    "0 0 24 15",
-    `<path d='M0 0h6L3 4.6ZM6 0h6L9 4.6ZM12 0h6l-3 4.6ZM18 0h6l-3 4.6Z'/>${[4, 16].map((x) => ring(x, 10.4, 3, 1) + dot(x, 10.4, 1.1)).join("")}<path d='M6.6 12.4 13.4 8.4M18.6 12.4 25.4 8.4M-5.4 12.4 1.4 8.4' stroke='#000' stroke-width='1' fill='none'/>`,
-  ),
-};

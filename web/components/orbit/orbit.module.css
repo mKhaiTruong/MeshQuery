@@ -24,11 +24,11 @@
   --c-green: #097e40;
   /* Trạng thái ở History (panels.module.css): Khuê chọn bằng design/labs/history-lab.html 2026-12-23 */
   --st-ready: var(--c-green);
-  --st-gate: #47627f; /* thép: đang ở Gate 1 / 2 */
-  --st-waiting: #a8452a; /* đất nung */
-  --st-back: #5b2fc9; /* tím than */
-  --st-scope: #aaaaaa;
-  --st-error: #a10d18; /* máu */
+  --st-gate: #aaaaaa; /* xám: đang ở Gate 1 / 2 */
+  --st-waiting: #c8560a; /* cam */
+  --st-back: #e5111c; /* đỏ */
+  --st-scope: #8a14cc; /* tím độc */
+  --st-error: #7a1f14; /* gạch */
   --shim-base: #aaaaaa;
   --shim-peak: #6e6e6e;
   --radius: 40px;
@@ -63,11 +63,11 @@
   --c-red: #ea3a30;
   --c-yellow: #ffc83e; /* sáng hẳn: vàng sẫm trên nền tối ra nâu, người mù màu lẫn với đỏ (ΔE 5.7) */
   --c-green: #18c268;
-  --st-gate: #93b1cf;
-  --st-waiting: #f08a68;
-  --st-back: #a08bff;
-  --st-scope: #6f6f6f;
-  --st-error: #e0333f;
+  --st-gate: #6f6f6f;
+  --st-waiting: #ff9a3d;
+  --st-back: #ff5a50;
+  --st-scope: #c45cff;
+  --st-error: #f0a090;
   --shim-base: #5f5f5f;
   --shim-peak: #c8c8c8;
 }

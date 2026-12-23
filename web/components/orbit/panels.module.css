@@ -230,12 +230,13 @@
   font-size: 0.9375rem;
   color: var(--chat-muted);
 }
-/* Màu trạng thái (Khuê chọn 2026-12-23, bỏ aura vì trông không chuyên nghiệp). Ready có thêm dải viền trống đồng (.dongson). */
+/* Màu trạng thái (Khuê chọn 2026-12-23, bỏ aura vì trông không chuyên nghiệp). Ready có thêm mặt trống đồng (.dongson). */
 .item {
   --st: var(--st-gate);
 }
 .item[data-status="published"] {
   --st: var(--st-ready);
+  --drum-px: 200px; /* = DRUM_PX trong panels.tsx */
 }
 .item[data-status="needs_clarification"] {
   --st: var(--st-waiting);
@@ -256,54 +257,22 @@
   font-weight: 600;
 }
 
-/* ── Ready: hoạ tiết trống đồng (dongson.ts), vẽ tĩnh. Viền chạy sát 2 mép dòng, mặt trống nằm giữa 2 viền bên phải, chừa
-   chỗ cho "remove? \". ── */
-.item[data-status="published"]:not([data-gone="true"]) {
-  padding-block: 30px;
-}
+/* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, sát mép phải và bị 2 mép dòng cắt ngang. "remove? \" lùi sang trái mặt
+   trống. Cỡ + chỗ đặt: Khuê chọn ở design/labs/history-lab.html. ── */
 .item[data-status="published"] .question {
-  padding-right: 370px;
+  padding-right: calc(var(--drum-px) + 142px);
 }
 .item[data-status="published"] .remove {
-  top: 28px;
+  right: calc(var(--drum-px) + 12px);
 }
 .dongson {
   position: absolute;
-  inset: 0;
-  color: var(--st);
+  inset: 0 0 0 auto;
+  width: var(--drum-px);
+  background: var(--st);
+  mask: var(--drum) center / var(--drum-px) no-repeat;
   pointer-events: none;
   transition: opacity 240ms ease;
-}
-.dongson > i {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 15px;
-  background: currentColor;
-  mask: var(--edge) 0 0 repeat-x;
-}
-.dongson > i + i {
-  inset: auto 0 0;
-  transform: scaleY(-1);
-}
-.dongson > span {
-  position: absolute;
-  inset: 16px 120px 16px auto;
-  width: var(--drum-px);
-  background: currentColor;
-  mask: var(--drum) center / var(--drum-px) no-repeat;
-}
-/* 2 ticket Ready liền nhau: dùng chung viền của dòng trên, không để 2 viền chồng nhau. */
-.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"]:not([data-gone="true"]) {
-  padding-top: 22px;
-}
-.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .remove {
-  top: 20px;
-}
-.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .dongson > i:first-child {
-  display: none;
-}
-.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .dongson > span {
-  top: 1px;
 }
 .item[data-gone="true"] .dongson {
   opacity: 0;
@@ -325,11 +294,11 @@
     transform: none;
   }
   14% {
-    transform: translateY(-5px);
+    transform: translateY(-2px);
   }
 }
 .head[aria-expanded="false"]:hover .key {
-  animation: key 34ms step-end calc(250ms + var(--i) * 34ms) backwards;
+  animation: key 30ms step-end calc(250ms + var(--i) * 30ms) backwards;
 }
 /* Trước lượt = ẩn (backwards); tới lượt = hiện, con trỏ đứng ngay sau chữ đó. */
 @keyframes key {

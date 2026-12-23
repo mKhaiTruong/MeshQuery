@@ -115,8 +115,8 @@ const PALETTE = [
 const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { light: x[1], dark: x[2] }; };
 const st = (name, bold = true, dots = false) => ({ ...p(name), bold, dots });
 const APP = {
-  states: { ready: st("Lá", true, true), wait: st("Thép", false), you: st("Đất nung"), back: st("Tím than"), scope: st("Xám"), error: st("Máu") },
-  fx: { art: "Viền + mặt trống", drum: 220, right: 120, hopH: 5, hopMs: 1500, keyMs: 34 },
+  states: { ready: st("Lá", true, true), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Tím độc"), error: st("Gạch") },
+  fx: { art: "Chỉ mặt trống", drum: 200, right: 0, hopH: 2, hopMs: 1500, keyMs: 30 },
 };
 const SETS = {
   "Bản app": () => APP.states,
@@ -130,7 +130,7 @@ const SLIDERS = {
 };
 const FLAGS = { bold: "Chữ đậm", dots: "Tô chấm Sent → Ready theo màu này" };
 
-// Hoạ tiết: chép từ web/components/orbit/dongson.ts (thêm FLOCK = dải chim Lạc, chỉ có ở lab).
+// Hoạ tiết: chép từ web/components/orbit/dongson.ts (EDGE = dải viền, FLOCK = dải chim Lạc: chỉ có ở lab).
 const TAU = Math.PI * 2;
 const r2 = (n) => Math.round(n * 100) / 100;
 const polar = (r, a) => `${r2(r * Math.cos(a))} ${r2(r * Math.sin(a))}`;
@@ -186,7 +186,7 @@ const ARTS = {
   "Không": () => [20, ""],
 };
 
-const KEY = "history-lab-v3"; // đổi mặc định theo app → tăng số
+const KEY = "history-lab-v4"; // đổi mặc định theo app → tăng số
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
 let S = fresh();
@@ -208,7 +208,7 @@ const button = (html, on, click, cls = "chip") => {
 const letters = (text, cls) => [...text].map((ch, i) => `<span class="${cls}" style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
 function drawRows() {
   const [pad, art] = ARTS[S.fx.art](S.fx);
-  const clear = art.includes("center/") ? S.fx.drum + S.fx.right + 30 : 130;
+  const clear = art.includes("center/") ? S.fx.drum + S.fx.right + (S.fx.right < 130 ? 142 : 30) : 130;
   $("list").replaceChildren(...TICKETS.map((t) => {
     const c = S.states[t.key], li = document.createElement("li");
     li.className = "item";
