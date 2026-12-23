@@ -18,6 +18,7 @@ from src.agents.planner_channels import (
     _mentioned_channels,
     _negated,
     _read_channel_chip,
+    _unverified_include_matches,
     _validate_channel_scope,
     channel_filter_issue,
     read_channel_scope,
@@ -67,6 +68,7 @@ from src.agents.planner_periods import (
     period_coverage_issue,
     resolve_periods,
     resolve_trend_range,
+    ticket_periods,
 )
 from src.agents.query_registry import (
     EXCLUSION_CHANNELS,
@@ -97,7 +99,7 @@ _ROAS_GAP_CHOICES = (
 )
 
 
-_CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaign|chiến dịch)\b")
+_CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaigns?|camps?|chiến dịch)\b")
 
 
 def _explicit_roas_gap(ticket: PlannerTicket) -> PlannerAnalysis | None:
@@ -459,6 +461,11 @@ def _validate_analysis(
         if scope := read_channel_scope(ticket.question):
             channels = normalize_channels(sorted(scope[0]))
             excluded = normalize_channels(sorted(scope[1]))
+        elif len(named := _mentioned_channels(ticket.question)) == 1 and _unverified_include_matches(ticket.question, named, None):
+            # "ROAS báo cáo Google": LLM lúc điền channels, lúc để trống (AR12 N09 N27). Câu nêu đúng 1 kênh, không phủ
+            # định / so sánh kênh: LLM điền kênh đó thì code vẫn nhận → để trống cũng đọc y như vậy, khỏi hỏi lại.
+            logger.info("channel_scope_filled channel=%s", *named)
+            channels = sorted(named)
     # Manager đã bấm chip kênh (#127), kể cả ở lượt làm rõ trước: chip mới nhất là phạm vi đã chốt → thay cách hiểu
     # của LLM, bỏ qua guard kênh
     # (kể cả "tru gg ra" / "không chỉ…" trong câu gốc, vốn làm guard luôn hỏi lại).
@@ -584,7 +591,11 @@ def _validate_analysis(
             suggestions.append("Xác nhận lại các mốc thời gian và năm cần phân tích.")
     else:
         if target is None:
-            suggestions.append("Cung cấp kỳ chính, kèm năm.")
+            # Thiếu mỗi tháng / năm → chip tháng bấm được; kỳ khác ("quý 3", "đầu năm 2026") vẫn hỏi bằng lời.
+            named = ticket_periods(ticket, comparing)[1]
+            by_month = grain == "month" and capability.periods == 1 and all(kind == "tháng" for kind, _ in named)
+            chips = _period_chips(ticket, result.domains) if by_month else []
+            suggestions.extend(chips or ["Cung cấp kỳ chính, kèm năm."])
         if comparing and base is None:
             suggestions.append("Cung cấp kỳ đối chiếu, kèm năm.")
     # Giới hạn #12: kỳ đã chốt mà có tháng ngoài dữ liệu seed → hỏi lại trước Gate 1, không dựng plan ra bảng rỗng.
@@ -667,6 +678,9 @@ def _relocate_misplaced_fields(content: str) -> str:
                     filters[name] = value
         else:
             data.update(misplaced)  # unexpected filters shape: keep the original error
+    ranking = data.get("ranking")
+    if isinstance(ranking, dict) and None in (ranking.get("limit"), ranking.get("direction")):
+        del data["ranking"]  # LLM chưa rõ số lượng / chiều: code tự đọc lại từ câu (extract_ranking) hoặc hỏi
     if "metric_scope" in data and data.get("intent") != PlannerIntent.QUERY_METRIC:
         del data["metric_scope"]
     _fill_metric_domains(data)

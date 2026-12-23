@@ -131,6 +131,25 @@ class Planner(Protocol):
         ...
 
 
+_OPERATOR_TEXT = {"gt": "trên", "gte": "từ", "lt": "dưới", "lte": "tối đa", "eq": "bằng"}
+
+
+def _proposal_subject(candidate: PlannerAnalysis, label: str) -> str:
+    """Nói đủ thứ sẽ tính trong câu "Ý bạn là: …", không chỉ tên chỉ số.
+
+    Xếp hạng → "chiến dịch có chi phí quảng cáo cao nhất" / "top 3 chiến dịch có …"; lọc → "các chiến dịch có
+    chi phí quảng cáo trên 5.000.000đ"; query_metric theo campaign → "chi phí quảng cáo từng chiến dịch".
+    """
+    if ranking := candidate.ranking:
+        count = "" if ranking.limit == 1 else f"top {ranking.limit} "
+        return f"{count}chiến dịch có {label} {'thấp' if ranking.direction == 'asc' else 'cao'} nhất"
+    if threshold := candidate.threshold:
+        money = threshold.unit == "VND"
+        value = f"{threshold.value:,.0f}đ".replace(",", ".") if money else str(threshold.value).replace(".", ",")
+        return f"các chiến dịch có {label} {_OPERATOR_TEXT[threshold.operator]} {value}"
+    return f"{label} từng chiến dịch" if candidate.metric_scope == "campaign" else label
+
+
 def _without_proposal(error: Error | None) -> Error | None:
     """Bỏ `proposal` khỏi lỗi hỏi lại; `message` (đang là câu đề xuất) về câu hỏi lại chung."""
     if error is None or error.proposal is None:
@@ -294,7 +313,9 @@ class LlmPlanner:
             channels=params.channels, exclude_channels=params.exclude_channels,
         )
         # UC03 đoán năm (HO1 K08) có 2 metric → nhãn "ROAS báo cáo và ROAS đối soát"; slots.metric giữ metric đầu.
-        label = " và ".join(metric_display_name(metric, knowledge_scope) for metric in candidate.metrics)
+        label = _proposal_subject(
+            candidate, " và ".join(metric_display_name(metric, knowledge_scope) for metric in candidate.metrics),
+        )
         interpretation = render_interpretation(slots, label)
         error = refused.error.model_copy(update={
             "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),

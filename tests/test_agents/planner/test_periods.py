@@ -450,8 +450,8 @@ async def test_out_of_range_two_digit_year_asks_back(question):
     )
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.filters.period_start is None
-    assert "Cung cấp kỳ chính, kèm năm." in run.analysis.suggestions
+    assert run.analysis.proposed is None  # nhiều năm có tháng 3 → không đoán năm
+    assert run.analysis.suggestions and all(chip.startswith("Tháng 3/") for chip in run.analysis.suggestions)
     assert "năm 99" in client.ainvoke.await_args_list[0].args[0][-1].content  # ngoài khoảng: LLM thấy nguyên văn
 
 

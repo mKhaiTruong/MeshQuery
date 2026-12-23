@@ -536,9 +536,10 @@ def _single_metric_output(metric, domains, start, end, **channel_filters):
 @pytest.mark.parametrize(
     ("question", "metric", "start", "end"),
     [
-        pytest.param("T10/26 spend gg bn v?", "ad_spend", "2026-10-01", "2026-11-01", id="H08"),
-        pytest.param("Google ấy, T8/26 dt quy gán dc mấy củ r?", "attributed_revenue", "2026-08-01", "2026-09-01",
-                     id="J07"),
+        # H08 / J07 gốc chỉ nhắc 1 kênh → giờ code tự điền kênh (test_channels_llm); 2 kênh thì vẫn hỏi lại.
+        pytest.param("T10/26 spend gg với fb bn v?", "ad_spend", "2026-10-01", "2026-11-01", id="H08_2_kenh"),
+        pytest.param("Google, Facebook ấy, T8/26 dt quy gán dc mấy củ r?", "attributed_revenue", "2026-08-01",
+                     "2026-09-01", id="J07_2_kenh"),
     ],
 )
 async def test_candidate_that_drops_mentioned_channel_gets_no_proposal(question, metric, start, end, caplog):

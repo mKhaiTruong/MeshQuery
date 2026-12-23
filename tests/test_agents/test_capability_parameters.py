@@ -43,8 +43,9 @@ def test_ranking_happy_paths(text, limit, direction):
         "top 3 chiến dịch, top 5 chiến dịch cao nhất",  # two limits
         "3 chiến dịch và 5 chiến dịch cao nhất",  # two bare limits
         "top3 chiến dịch cao nhất",  # keyword glued to the number
-        "Tháng 10/2026 chiến dịch nào chi phí cao nhất",  # month/year is not a campaign count
-        "Chiến dịch nào chi phí cao nhất tháng 10/2026",  # direction without any limit
+        "Những chiến dịch nào chi phí cao nhất tháng 10/2026",  # plural without a count: how many?
+        "Top 3 chiến dịch chi ít nhất",  # "top" (desc) conflicts with "ít nhất" (asc)
+        "Chiến dịch nào chi ít nhất 5 triệu",  # "ít nhất 5" is a threshold, not a direction
     ],
 )
 def test_ranking_rejects_conflicting_or_missing_limits(text):
@@ -61,8 +62,9 @@ def test_ranking_rejects_conflicting_or_missing_limits(text):
     ],
 )
 def test_ranking_ignores_period_number_before_campaign(text):
-    # A period number ("tháng 10", "tuần 3", "quý 2") followed by "chiến dịch" is not a top-N limit.
-    assert extract_ranking(text) is None
+    # A period number ("tháng 10", "tuần 3", "quý 2") followed by "chiến dịch" is not a top-N limit:
+    # the singular "chiến dịch nào … nhất" gives 1 (human ladder Q03).
+    assert extract_ranking(text).limit == 1
 
 
 def test_ranking_period_number_does_not_hide_real_limit():
@@ -82,8 +84,8 @@ def test_ranking_period_number_does_not_hide_real_limit():
     ],
 )
 def test_ranking_ignores_date_and_period_numbers(text):
-    # Fix 3: numbers that belong to a date or period are never a top-N limit.
-    assert extract_ranking(text) is None
+    # Fix 3: numbers that belong to a date or period are never a top-N limit; the singular question means top 1.
+    assert extract_ranking(text) == RankingParameters(limit=1, direction="desc")
 
 
 @pytest.mark.parametrize(
@@ -94,8 +96,21 @@ def test_ranking_ignores_date_and_period_numbers(text):
     ],
 )
 def test_ranking_ignores_set_size(text):
-    # Fix 4: "trong/giữa <n> chiến dịch" is the size of the compared set, not top-N.
-    assert extract_ranking(text) is None
+    # Fix 4: "trong/giữa <n> chiến dịch" is the size of the compared set, not top-N; "chiến dịch nào" asks for one.
+    assert extract_ranking(text).limit == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "direction"),
+    [
+        ("campaign nào chi nhiều nhất?", "desc"),
+        ("Tháng 10/2026 chiến dịch nào chi phí cao nhất", "desc"),
+        ("chiến dịch nào tiêu nhiều tiền quảng cáo nhất?", "desc"),
+        ("chiến dịch quảng cáo nào chi ít nhất tháng 10/2026", "asc"),
+    ],
+)
+def test_ranking_singular_question_is_top_one(text, direction):
+    assert extract_ranking(text) == RankingParameters(limit=1, direction=direction)
 
 
 def test_ranking_accepts_nfd_input():

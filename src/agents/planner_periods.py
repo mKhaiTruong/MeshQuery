@@ -220,8 +220,35 @@ def ticket_periods(
         if (match["t_month"] and match["t_year"])
         or (match["kind"] and match["kind"].casefold() == "tháng" and match["year"])
     }
-    partial =[(kind, number) for kind, number in partial if not (kind == "tháng" and number in clarified)]
+    partial = [(kind, number) for kind, number in partial if not (kind == "tháng" and number in clarified)]
     return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
+
+
+def replace_uncovered_period(question: str) -> str:
+    """Put the period a Manager re-picked in place of the one the data does not hold.
+
+    "ROAS báo cáo tháng 5/2026" → app: "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ…" → "tháng 9/2026".
+    Joined as is, the two months read as a comparison and the Manager gets three more questions. The answer
+    replaces the old month: "ROAS báo cáo tháng 9/2026\\ntháng 9/2026".
+
+    Only when an answer line names exactly one period, the lines before it name exactly one, that one is not
+    fully covered by any domain, and no line compares anything. Everything else is returned unchanged.
+    """
+    lines = question.split("\n")
+    for index in range(1, len(lines)):
+        before, answer = "\n".join(lines[:index]), lines[index]
+        old, new = list(PERIOD_TOKEN.finditer(before)), list(PERIOD_TOKEN.finditer(answer))
+        if len(old) != 1 or len(new) != 1 or re.search(rf"(?<!\w)(?:{COMPARE_WORDS})(?!\w)", f"{before}\n{answer}", re.IGNORECASE):
+            continue
+        try:
+            windows, partial, _, _ = ticket_periods(PlannerTicket(question=old[0][0]), comparing=False)
+        except (ValueError, OverflowError):
+            continue
+        if partial or len(windows) != 1 or any(item.covers(*windows[0]) for item in data_coverage().values()):
+            continue
+        logger.info("planner_uncovered_period_replaced")
+        lines[:index] = (before[:old[0].start()] + new[0][0] + before[old[0].end():]).split("\n")
+    return "\n".join(lines)
 
 
 def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:

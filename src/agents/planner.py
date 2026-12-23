@@ -101,6 +101,7 @@ from src.agents.planner_channels import unavailable_channels as unavailable_chan
 from src.agents.planner_code_decides import (
     SLOT_INSTRUCTION,
     code_decides_enabled,
+    missing_period_chips,
     missing_year_proposal,
     overrule_clarification,
     repair_slots,
@@ -226,6 +227,7 @@ from src.agents.planner_periods import asks_cumulative_range as asks_cumulative_
 from src.agents.planner_periods import explicit_low_ratio as explicit_low_ratio
 from src.agents.planner_periods import explicit_period_roles as explicit_period_roles
 from src.agents.planner_periods import period_coverage_issue as period_coverage_issue
+from src.agents.planner_periods import replace_uncovered_period as replace_uncovered_period
 from src.agents.planner_periods import resolve_periods as resolve_periods
 from src.agents.planner_periods import resolve_trend_range as resolve_trend_range
 from src.agents.planner_periods import ticket_periods as ticket_periods
@@ -506,7 +508,8 @@ async def analyze_ticket(
         # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
         # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
         question = resolve_this_year(question, as_of_date().year)
-        ticket = ticket.model_copy(update={"question": _expand_short_years(question)})
+        # Kỳ ngoài dữ liệu + dòng trả lời chọn kỳ khác → thay kỳ cũ, không để LLM đọc thành so sánh 2 kỳ.
+        ticket = ticket.model_copy(update={"question": replace_uncovered_period(_expand_short_years(question))})
         step.output(ticket.question)
     # Few-shot chạy song song với guard / junk gate / business context; _system_prompt chỉ chờ phần ngân sách còn lại.
     few_shot = _start_example_search(ticket.question, retriever)
@@ -569,6 +572,8 @@ async def analyze_ticket(
             return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
         if code_decides and (proposed := missing_year_proposal(raw, result, ticket, knowledge_scope)):
             return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
+        if code_decides and (chips := missing_period_chips(raw, result, ticket, knowledge_scope)):
+            return chips  # chỉ thiếu kỳ → chip tháng thay câu "Vui lòng cung cấp kỳ…" của LLM
         return result
 
     async def classify() -> PlannerRun:

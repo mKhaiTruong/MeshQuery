@@ -142,11 +142,19 @@ class ThresholdParameters(BaseModel):
     unit: Literal["VND", "ratio"]
 
 
+# "chiến dịch nào chi nhiều nhất": số ít + so sánh nhất = top 1. "những / các chiến dịch nào" là số nhiều → vẫn hỏi số lượng.
+_ONE_CAMPAIGN = re.compile(r"(?<!những )(?<!các )(?<!mấy )\b(?:chiến dịch|campaign|camp)(?: quảng cáo)? nào\b")
+# "nhiều / ít … nhất" ("tiêu nhiều tiền quảng cáo nhất"); "ít nhất 5 triệu" là ngưỡng, không phải chiều xếp.
+_MOST = re.compile(r"\b(?:top|cao nhất|lớn nhất|giảm dần|nhiều(?: \w+){0,3} nhất)\b")
+_LEAST = re.compile(r"\b(?:bottom|thấp nhất|nhỏ nhất|tăng dần|ít(?: \w+){0,3} nhất(?! \d))\b")
+
+
 def extract_ranking(question: str) -> RankingParameters | None:
     """Extract a top-N campaign ranking from a Ticket question.
 
-    Accepts "top/bottom/xếp hạng <n>" or a bare "<n> chiến dịch|campaign", plus exactly
-    one direction phrase. Anything ambiguous returns None so the Planner asks back.
+    Accepts "top/bottom/xếp hạng <n>", a bare "<n> chiến dịch|campaign" or the singular
+    "chiến dịch nào … nhất" (limit 1), plus exactly one direction phrase. Anything
+    ambiguous returns None so the Planner asks back.
 
     Args:
         question: Raw Ticket question, in any Unicode normalisation form.
@@ -158,8 +166,9 @@ def extract_ranking(question: str) -> RankingParameters | None:
     """
     question = normalize_text(question)
     limits = RANK_LIMIT.findall(question)
-    ascending = bool(re.search(r"\b(?:bottom|thấp nhất|tăng dần)\b", question))
-    descending = bool(re.search(r"\b(?:top|cao nhất|giảm dần)\b", question))
+    if not limits and _ONE_CAMPAIGN.search(question):
+        limits = ["1"]
+    ascending, descending = bool(_LEAST.search(question)), bool(_MOST.search(question))
     if len(limits) != 1 or not 1 <= int(limits[0]) <= 100 or ascending == descending:
         return None
     return RankingParameters(limit=int(limits[0]), direction="asc" if ascending else "desc")

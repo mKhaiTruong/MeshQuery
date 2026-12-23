@@ -9,13 +9,14 @@ On by default (live @5bc5be7: HO1 97 -> 98/106, K02 K04 K36 up; AR12 107/107). `
 """
 
 import logging
+import re
 from datetime import date
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
 from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
-from src.agents.planner_periods import _covered_months, ticket_periods
+from src.agents.planner_periods import _covered_months, _period_chips, ticket_periods
 from src.agents.planner_validation import _validate_analysis
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
 from src.flags import flag
@@ -141,12 +142,13 @@ def missing_year_proposal(
     "so ROAS báo cáo và ROAS đối soát t11 của các kênh, trừ tiktok": the LLM reads every slot but the
     year is missing. When the data holds that month in exactly one year, code re-validates the LLM's
     slots as if the Manager had clicked that month's chip ("Tháng 11/2026"); READY → the ask-back
-    carries it as proposal (one click [Đúng]). Two covered years, a full period, a later turn or a
-    proposal already attached → None (keep the plain ask-back).
+    carries it as proposal (one click [Đúng]). Two covered years, a full period or a proposal already
+    attached → None (keep the plain ask-back). Later turns count too: "doanh thu tháng 10 bao nhiêu" →
+    chip "Dùng doanh thu đối soát." → "Ý bạn là: … tháng 10/2026?" instead of asking for the period again.
     """
     if (
         validated.status != PlannerStatus.NEEDS_CLARIFICATION or validated.proposed is not None
-        or "\n" in ticket.question or raw.intent is None or not raw.metrics or raw.filters is None
+        or raw.intent is None or not raw.metrics or raw.filters is None
         or any(metric not in METRIC_REGISTRY for metric in raw.metrics)
     ):
         return None
@@ -154,7 +156,7 @@ def missing_year_proposal(
         periods, partial, date_range, _ = ticket_periods(ticket, comparing=False)
     except (ValueError, OverflowError):
         return None
-    if periods or date_range or len(partial) != 1 or partial[0][0] != "tháng":
+    if periods or date_range or len(set(partial)) != 1 or partial[0][0] != "tháng":
         return None
     month = partial[0][1]
     raw = _roas_pair_reading(raw, ticket.question)
@@ -176,3 +178,41 @@ def missing_year_proposal(
         return None
     logger.info("planner_year_proposal intent=%s month=%s", decided.intent, start.isoformat())
     return validated.with_proposal(decided)
+
+
+def missing_period_chips(
+    raw: PlannerAnalysis,
+    validated: PlannerAnalysis,
+    ticket: PlannerTicket,
+    knowledge_scope: RetrievalScope | None,
+) -> PlannerAnalysis | None:
+    """Swap the LLM's own "Vui lòng cung cấp kỳ…" for month chips when the period is the only gap.
+
+    "campaign nào chi nhiều nhất?": the LLM reads rank_metric + ad_spend, only the period is missing. Code
+    re-validates those slots as if the newest covered month had been picked; READY → nothing else is
+    missing → chips "Tháng 11/2026", … (query_metric already gets them from ``_missing_slot_clarification``).
+    A question that names any period or talks in weeks keeps the LLM's wording.
+    """
+    if (
+        validated.status != PlannerStatus.NEEDS_CLARIFICATION or validated.proposed is not None
+        or validated.suggestions != raw.suggestions or raw.intent is None or not raw.metrics
+        or any(metric not in METRIC_REGISTRY for metric in raw.metrics)
+        or re.search(r"\btuần\b", ticket.question, re.IGNORECASE)
+    ):
+        return None
+    try:
+        if any(ticket_periods(ticket, comparing=False)[:3]):
+            return None
+        domains = {str(domain) for metric in raw.metrics for domain in METRIC_REGISTRY[metric].domains}
+        chips = _period_chips(ticket, domains)
+        if not chips:
+            return None
+        clicked = PlannerTicket(question=f"{ticket.question}\n{chips[0]}")
+        candidate = raw.model_copy(update={"status": PlannerStatus.READY, "suggestions": []})
+        decided = _validate_analysis(candidate, clicked, knowledge_scope=knowledge_scope)
+    except (ValueError, OverflowError):
+        return None
+    if decided.status != PlannerStatus.READY:
+        return None
+    logger.info("planner_period_chips intent=%s", decided.intent)
+    return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)

@@ -175,12 +175,18 @@ _AMBIGUOUS_TT_SUGGESTION = (
 )
 _ROAS_GAP_LABEL = re.compile(r"(?:(?:phân\s+tích|đối\s+soát|kiểm\s+tra)\s+)?roas\s+gap", re.IGNORECASE)
 _QUERY_METRIC_COMPATIBILITY_LABELS = {
-    "ad_spend": r"ad[_ ]spend|chi phí quảng cáo|chi tiêu quảng cáo",
+    "ad_spend": (
+        r"ad[_ ]spend|chi phí quảng cáo|chi tiêu quảng cáo"
+        # "campaign nào chi nhiều nhất", "tiêu nhiều tiền quảng cáo nhất"; "chi ít nhất 5 triệu" là ngưỡng.
+        r"|(?:chi|tiêu|chi tiêu)(?: tiền)? (?:nhiều|ít)(?: tiền)?(?: quảng cáo)? nhất(?! \d)"
+    ),
     "attributed_revenue": r"attributed[_ ]revenue|doanh thu quy gán|doanh thu do nền tảng (?:báo cáo|quy gán)",
-    "reconciled_revenue": r"reconciled[_ ]revenue|doanh thu đối soát|doanh thu sau đối soát",
+    "reconciled_revenue": r"reconciled[_ ]revenue|doanh thu đối soát|doanh thu sau đối soát|doanh thu thuần",
     "reported_roas": r"reported[_ ]roas|roas báo cáo|roas nền tảng",
     # "ROAS thực tế (sau đối soát)" (#130 I1): cụm dài đứng trước để span phủ cả "sau đối soát".
-    "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát|roas thực tế sau đối soát|roas thực tế",
+    "reconciled_roas": r"reconciled[_ ]roas|roas đối soát|roas sau đối soát|roas thực tế sau đối soát|roas thực tế"
+    # "roas thật" = đối soát; "roas thật sự / thật cao …" chỉ là nhấn mạnh.
+    r"|roas thật(?! (?:sự|ra|là|cao|thấp|tốt|tệ))",
 }
 _METRIC_REQUEST_WORDS = frozenset(
     "cho tôi mình biết xin hỏi xem giúp vui lòng tổng số là bao nhiêu trong vào kỳ có "

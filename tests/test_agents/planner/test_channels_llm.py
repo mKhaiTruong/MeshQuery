@@ -57,8 +57,11 @@ async def test_include_only_channels_matching_question_are_ready(question, metri
 @pytest.mark.parametrize(
     ("question", "metric", "domains", "channels", "quote"),
     [
-        pytest.param(H03_QUESTION, "reconciled_roas", ["marketing", "sales"], None, "ROAS đối soát",
-                     id="H03_llm_bo_trong_kenh"),
+        # Bỏ trống mà câu nhắc 2 kênh: không tự điền (1 kênh thì điền, xem test_blank_channel_is_filled…).
+        pytest.param(J15_QUESTION, "ad_spend", ["marketing"], None, "ngân sách quảng cáo",
+                     id="J15_llm_bo_trong_kenh"),
+        pytest.param("Chi phí quảng cáo tháng 10/2026 ngoài Google", "ad_spend", ["marketing"], None,
+                     "chi phí quảng cáo", id="ngoai_google_bo_trong"),
         pytest.param(J15_QUESTION, "ad_spend", ["marketing"], ["Facebook"], "ngân sách quảng cáo",
                      id="J15_llm_thieu_kenh"),
         pytest.param("Chi phí quảng cáo Facebook không tính Google tháng 10/2026", "ad_spend", ["marketing"],
@@ -83,6 +86,23 @@ async def test_unverified_channels_that_do_not_match_still_ask_back(question, me
 
     assert run.analysis.status == "needs_clarification"
     assert is_channel_ask_back(run.analysis.suggestions)
+
+
+@pytest.mark.parametrize(
+    ("question", "metric", "domains", "quote"),
+    [
+        pytest.param(H03_QUESTION, "reconciled_roas", ["marketing", "sales"], "ROAS đối soát", id="H03"),
+        pytest.param("ROAS báo cáo Google tháng 10/2026", "reported_roas", ["marketing"], "ROAS báo cáo", id="N27"),
+        pytest.param("T10/26 spend gg bn v?", "ad_spend", ["marketing"], "spend", id="H08"),
+        pytest.param("Google ấy, T8/26 dt quy gán dc mấy củ r?", "attributed_revenue", ["marketing"], "dt quy gán", id="J07"),
+    ],
+)
+async def test_blank_channel_is_filled_when_question_names_exactly_one(question, metric, domains, quote):
+    """LLM bỏ trống channels nhưng câu nêu đúng 1 kênh, không phủ định → code điền (AR12 N09 N27), không hỏi lại."""
+    run = await channel_run(question, metric, domains, None, quote)
+
+    assert run.analysis.status == "ready", run.analysis.suggestions
+    assert run.analysis.filters.channels == ["google"]
 
 
 def test_unverified_include_rejects_extra_channel():
