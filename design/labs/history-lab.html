@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<!--
+  History lab: các dòng ticket ở History của /manager (web/components/orbit/panels.tsx + panels.module.css), tách riêng, không
+  cần Next. Mở thẳng file này. Bấm 1 dòng (hoặc 1 nút trạng thái) → chọn màu ở bảng màu, bật / tắt aura → "Copy config" →
+  port về --st-* / --aura ở orbit.module.css và .item::before ở panels.module.css. Mặc định = số đang ship.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>History lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body { --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; margin: 0; height: 100vh; padding: 12px; display: flex; gap: 12px; background: #e4e2dc; font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif; }
+  body[data-dark="true"] { background: #000; }
+
+  /* ───── Khung History (chép từ panels.module.css) ───── */
+  .chat { --chat-bg: #f4f4f4; --chat-ink: #141414; --chat-muted: #aaa; flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; border-radius: 40px; padding: 56px 8% 48px; background: var(--chat-bg); color: var(--chat-ink); }
+  body[data-dark="true"] .chat { --chat-bg: #1b1b1b; --chat-ink: #ededed; --chat-muted: #6f6f6f; }
+  .title { margin: 0 0 28px; font-size: 2.25rem; font-style: italic; font-weight: 600; letter-spacing: -0.01em; }
+  .list, .track { list-style: none; margin: 0; padding: 0; }
+  .item { position: relative; padding: 20px 0; border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent); cursor: pointer; }
+  .item[data-key="you"] { padding-left: 18px; box-shadow: inset 2px 0 0 var(--st); }
+  .item[data-aura="true"]::before {
+    content: ""; position: absolute; pointer-events: none;
+    top: calc(-1 * var(--up)); bottom: calc(-1 * var(--down)); left: calc(-1 * var(--left)); width: min(var(--w), 85%);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--st) var(--aura), transparent), color-mix(in srgb, var(--st) calc(var(--aura) * 0.55), transparent) 45%, transparent);
+  }
+  .body { position: relative; }
+  .question { margin: 0; font-size: 1.25rem; line-height: 1.5; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 8px; font-size: 0.9375rem; color: var(--chat-muted); }
+  .when { font-family: var(--font-mono); font-size: 0.875rem; }
+  .status { white-space: nowrap; color: var(--st); }
+  .item[data-bold="true"] .status { font-weight: 600; }
+  .reason { flex: 1 1 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--chat-ink) 55%, transparent); }
+  .track { --dot: var(--chat-ink); display: flex; align-items: center; gap: 14px; }
+  .item[data-dots="true"] .track { --dot: var(--st); }
+  .track li { width: 7px; height: 7px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--chat-ink) 40%, transparent); }
+  .track li[data-step="done"], .track li[data-step="now"] { background: var(--dot); border-color: var(--dot); }
+  .track li[data-step="now"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 18%, transparent); }
+  .item[data-on="true"]::after { content: "◂ đang chỉnh"; position: absolute; right: 0; top: 26px; font-size: 12px; color: var(--chat-muted); }
+
+  /* ───── Panel ───── */
+  .panel { flex: 0 0 372px; overflow-y: auto; scrollbar-width: none; padding: 24px; border-radius: 40px; background: #1b1b1b; color: #ededed; font-size: 13px; }
+  body[data-dark="true"] .panel { background: #111; }
+  .panel h1 { margin: 0 0 4px; font-size: 15px; }
+  .panel h2 { margin: 20px 0 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #999; }
+  .hint { margin: 0; color: #999; line-height: 1.45; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .panel button { font: inherit; color: inherit; cursor: pointer; }
+  .chip { display: flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid #444; border-radius: 999px; background: #2a2a2a; }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; }
+  .chip[aria-pressed="true"] { border-color: #ededed; background: #3a3a3a; }
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 6px; }
+  .sw { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: 10px !important; color: #aaa !important; }
+  .sw i { width: 100%; height: 30px; border-radius: 9px; }
+  .sw[aria-pressed="true"] { color: #fff !important; }
+  .sw[aria-pressed="true"] i { outline: 2px solid #fff; outline-offset: 2px; }
+  .panel button:focus-visible, .panel input:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+  .own { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .own input { width: 44px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .own code { font-family: var(--font-mono); }
+  .own span { margin-left: auto; color: #999; }
+  .own span[data-low="true"] { color: #ffb35c; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 7px 0; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 104px 1fr 48px; align-items: center; gap: 10px; margin: 7px 0; }
+  .row input { width: 100%; }
+  .row output { font-family: var(--font-mono); text-align: right; }
+  pre { margin: 12px 0 0; padding: 10px; border-radius: 10px; background: #2a2a2a; font-size: 11px; white-space: pre-wrap; user-select: all; }
+</style>
+</head>
+<body>
+<main class="chat"><h1 class="title">History</h1><ol class="list" id="list"></ol></main>
+<aside class="panel">
+  <h1>History lab</h1>
+  <p class="hint">Bấm 1 ticket bên trái rồi chọn màu. Lab tự nhớ, mở lại vẫn còn.</p>
+  <div class="chips" style="margin-top:14px">
+    <button class="chip" id="theme"></button><button class="chip" id="copy">Copy config</button><button class="chip" id="reset">Về bản app</button>
+  </div>
+  <pre id="out" hidden></pre>
+  <h2>Thử nhanh cả bộ</h2><div class="chips" id="sets"></div>
+  <h2>Đang chỉnh</h2><div class="chips" id="states"></div>
+  <h2 id="palTitle"></h2><div class="swatches" id="pal"></div>
+  <label class="own"><input type="color" id="own" /> Tự chọn <code id="hex"></code><span id="contrast"></span></label>
+  <h2>Kiểu của trạng thái này</h2><div id="flags"></div>
+  <h2>Aura (chung mọi trạng thái)</h2><div id="sliders"></div>
+</aside>
+<script>
+const $ = (id) => document.getElementById(id);
+const STATES = { ready: "Ready", wait: "Waiting (Gate 1 / 2)", you: "Waiting for you", back: "Sent back", scope: "Out of scope", error: "Error" };
+const TICKETS = [
+  { key: "you", q: "ROAS dạo này thế nào?", when: "09:05 · 11/21", label: "Waiting for you", why: "Bạn muốn xem kỳ nào?" },
+  { key: "wait", q: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?", when: "09:12 · 11/21", label: "Gate 1 · plan", step: 1 },
+  { key: "wait", q: "ROAS tháng 10 so với tháng 9 theo campaign", when: "08:55 · 11/21", label: "Gate 2 · report", step: 2 },
+  { key: "ready", q: "Tháng 9, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?", when: "16:40 · 11/20", label: "Ready", step: 3 },
+  { key: "back", q: "ROAS tháng 8 kênh Google", when: "10:02 · 11/20", label: "Sent back", why: "Campaign Google chưa gắn UTM đủ, số chưa đáng tin." },
+  { key: "scope", q: "Xóa các đơn bị hủy tháng 9", when: "09:30 · 11/20", label: "Out of scope", why: "Hệ thống chỉ hỗ trợ câu hỏi đọc dữ liệu, không ghi hay xóa." },
+  { key: "error", q: "ROAS tháng 10 kênh Google [demo] grain", when: "08:40 · 11/21", label: "Error", why: "Có lỗi khi chạy câu này, thử lại sau." },
+];
+// Mỗi ô = [tên, màu theme sáng, màu theme tối]: chọn 1 lần, đúng cho cả 2 theme.
+const PALETTE = [
+  ["Lá", "#097e40", "#18c268"], ["Ngọc", "#00806b", "#1fd1b2"], ["Neon", "#1f8a00", "#5dff3b"], ["Rêu", "#5a7012", "#b4cf4a"], ["Bạc hà", "#2f8f6b", "#8ff0c4"], ["Thông", "#0f5132", "#4fa67a"],
+  ["Cam", "#c8560a", "#ff9a3d"], ["Hổ phách", "#a86400", "#ffc83e"], ["Đất nung", "#a8452a", "#f08a68"], ["Đào", "#c4573f", "#ffb199"], ["Mật", "#8a6100", "#e8b84a"], ["Nâu", "#7a4a24", "#c99a70"],
+  ["Đỏ", "#e5111c", "#ff5a50"], ["Máu", "#a10d18", "#e0333f"], ["Hồng", "#d01865", "#ff6aa8"], ["Rượu", "#7a1f3a", "#d0708f"], ["San hô", "#d23c2e", "#ff8475"], ["Gạch", "#7a1f14", "#f0a090"],
+  ["Tím độc", "#8a14cc", "#c45cff"], ["Tím than", "#5b2fc9", "#a08bff"], ["Mận", "#7d1a86", "#e07bea"], ["Dương", "#1560e6", "#4c8dff"], ["Thép", "#47627f", "#93b1cf"], ["Xám", "#aaaaaa", "#6f6f6f"],
+];
+const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { light: x[1], dark: x[2] }; };
+const st = (name, aura = false, bold = false, dots = false) => ({ ...p(name), aura, bold, dots });
+const APP = {
+  states: { ready: st("Lá", true, true), wait: st("Xám"), you: st("Cam"), back: st("Đỏ", true, true), scope: st("Tím độc"), error: st("Xám") },
+  aura: { light: 24, dark: 34, w: 760, up: 10, down: 22, left: 80 },
+};
+const SETS = {
+  "Bản app": () => APP.states,
+  "Aura hết": () => ({ ready: st("Lá", true, true, true), wait: st("Xám"), you: st("Cam", true, true), back: st("Đỏ", true, true), scope: st("Tím độc", true, true), error: st("Gạch", true, true) }),
+  "Neon": () => ({ ready: st("Neon", true, true, true), wait: st("Thép"), you: st("Hổ phách", false, true), back: st("Hồng", true, true), scope: st("Tím độc", true, true), error: st("Đỏ", false, true) }),
+  "Trầm": () => ({ ready: st("Thông", true, true), wait: st("Thép"), you: st("Đất nung"), back: st("Rượu", true, true), scope: st("Mận"), error: st("Nâu") }),
+};
+const SLIDERS = [
+  ["str", "Độ đậm", 0, 70, "%"], ["w", "Bề rộng", 200, 1100, "px"], ["up", "Lan lên", -20, 60, "px"], ["down", "Lan xuống", -20, 60, "px"], ["left", "Lệch trái", -200, 200, "px"],
+];
+const FLAGS = { aura: "Aura", bold: "Chữ đậm", dots: "Tô chấm Sent → Ready theo màu này" };
+
+const KEY = "history-lab-v1"; // đổi mặc định theo app → tăng số
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
+let S = fresh();
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+const mode = () => (S.dark ? "dark" : "light");
+const auraKey = (k) => (k === "str" ? mode() : k); // độ đậm riêng từng theme
+
+/** Độ tương phản chữ / nền (WCAG): chữ cỡ này nên ≥ 4,5. */
+function contrast(a, b) {
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+const button = (html, on, click, cls = "chip") => {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: cls, innerHTML: html, onclick: () => { click(); draw(); } });
+  b.setAttribute("aria-pressed", on);
+  return b;
+};
+
+function drawRows() {
+  $("list").replaceChildren(...TICKETS.map((t) => {
+    const c = S.states[t.key], li = document.createElement("li");
+    li.className = "item";
+    Object.assign(li.dataset, { key: t.key, aura: c.aura, bold: c.bold, dots: c.dots, on: t.key === S.sel });
+    for (const [k, v] of Object.entries({ "--st": c[mode()], "--aura": `${S.aura[mode()]}%`, "--w": `${S.aura.w}px`, "--up": `${S.aura.up}px`, "--down": `${S.aura.down}px`, "--left": `${S.aura.left}px` })) li.style.setProperty(k, v);
+    const track = t.step ? `<ol class="track">${[0, 1, 2, 3].map((i) => `<li data-step="${i < t.step || t.step === 3 ? "done" : i === t.step ? "now" : "todo"}"></li>`).join("")}</ol>` : "";
+    li.innerHTML = `<div class="body"><p class="question">${t.q}</p><div class="meta"><time class="when">${t.when}</time>${track}<span class="status">${t.label}</span>${t.why ? `<span class="reason">${t.why}</span>` : ""}</div></div>`;
+    li.onclick = () => { S.sel = t.key; draw(); };
+    return li;
+  }));
+  localStorage.setItem(KEY, JSON.stringify(S));
+}
+
+function draw() {
+  const c = S.states[S.sel], m = mode();
+  document.body.dataset.dark = S.dark;
+  $("sets").replaceChildren(...Object.entries(SETS).map(([n, f]) => button(n, JSON.stringify(f()) === JSON.stringify(S.states), () => { S.states = clone(f()); })));
+  $("states").replaceChildren(...Object.entries(STATES).map(([k, n]) => button(`<i style="background:${S.states[k][m]}"></i>${n}`, k === S.sel, () => { S.sel = k; })));
+  $("palTitle").textContent = `Bảng màu · ${STATES[S.sel]}`;
+  $("pal").replaceChildren(...PALETTE.map(([n, light, dark]) => button(`<i style="background:${S.dark ? dark : light}"></i>${n}`, c.light === light && c.dark === dark, () => Object.assign(c, { light, dark }), "sw")));
+  $("own").value = c[m];
+  readout();
+  $("flags").replaceChildren(...Object.entries(FLAGS).filter(([k]) => k !== "dots" || ["ready", "wait"].includes(S.sel)).map(([k, n]) => {
+    const l = document.createElement("label");
+    l.className = "check";
+    l.innerHTML = `<input type="checkbox" ${c[k] ? "checked" : ""}/> ${n}`;
+    l.firstChild.onchange = (e) => { c[k] = e.target.checked; draw(); };
+    return l;
+  }));
+  $("sliders").replaceChildren(...SLIDERS.map(([k, n, min, max, unit]) => {
+    const l = document.createElement("label"), key = auraKey(k);
+    l.className = "row";
+    l.innerHTML = `${n}<input type="range" min="${min}" max="${max}" value="${S.aura[key]}"/><output>${S.aura[key]}${unit}</output>`;
+    l.querySelector("input").oninput = (e) => { S.aura[key] = +e.target.value; l.querySelector("output").textContent = e.target.value + unit; drawRows(); };
+    return l;
+  }));
+  $("theme").textContent = S.dark ? "Xem theme sáng" : "Xem theme tối";
+  $("out").hidden = true;
+  drawRows();
+}
+function readout() {
+  const hex = S.states[S.sel][mode()], r = contrast(hex, S.dark ? "#1b1b1b" : "#f4f4f4");
+  $("hex").textContent = hex;
+  $("contrast").textContent = r < 3 ? `mờ, khó đọc (${r.toFixed(1)})` : r < 4.5 ? `tạm đọc được (${r.toFixed(1)})` : `dễ đọc (${r.toFixed(1)})`;
+  $("contrast").dataset.low = r < 3;
+}
+
+$("own").oninput = (e) => { S.states[S.sel][mode()] = e.target.value; readout(); drawRows(); }; // chỉ theme đang xem
+$("own").onchange = draw;
+$("theme").onclick = () => { S.dark = !S.dark; draw(); };
+$("reset").onclick = () => { S = { ...fresh(), sel: S.sel, dark: S.dark }; draw(); };
+$("copy").onclick = () => {
+  const changed = {};
+  for (const [k, o] of Object.entries(APP.states)) for (const f in o) if (o[f] !== S.states[k][f]) changed[`${k}.${f}`] = `${o[f]} → ${S.states[k][f]}`;
+  for (const f in APP.aura) if (APP.aura[f] !== S.aura[f]) changed[`aura.${f}`] = `${APP.aura[f]} → ${S.aura[f]}`;
+  $("out").textContent = JSON.stringify({ changed, states: S.states, aura: S.aura });
+  $("out").hidden = false;
+  navigator.clipboard?.writeText($("out").textContent).then(() => { $("copy").textContent = "Đã copy ✓"; setTimeout(() => ($("copy").textContent = "Copy config"), 1400); }).catch(() => {});
+};
+draw();
+</script>
+</body>
+</html>
