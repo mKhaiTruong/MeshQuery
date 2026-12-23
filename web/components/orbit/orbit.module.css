@@ -23,7 +23,7 @@
   --c-yellow: #f2a600;
   --c-green: #097e40;
   /* Trạng thái ở History (panels.module.css): Khuê chọn bằng design/labs/history-lab.html 2026-12-23 */
-  --st-ready: var(--c-green);
+  --st-ready: #bf4a32; /* đỏ đồng: như drum lúc hover, đỏ hơn 1 chút */
   --st-waiting: #c8560a; /* cam */
   --st-unsupported: #e5111c;
   --st-error: #7a1f14; /* lỗi khi gửi câu trả lời */
@@ -61,6 +61,7 @@
   --c-red: #ea3a30;
   --c-yellow: #ffc83e; /* sáng hẳn: vàng sẫm trên nền tối ra nâu, người mù màu lẫn với đỏ (ΔE 5.7) */
   --c-green: #18c268;
+  --st-ready: #dd6a50;
   --st-waiting: #ff9a3d;
   --st-unsupported: #ff5a50;
   --st-error: #f0a090;

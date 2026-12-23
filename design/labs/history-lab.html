@@ -115,11 +115,12 @@ const PALETTE = [
   ["Cam", "#c8560a", "#ff9a3d"], ["Hổ phách", "#a86400", "#ffc83e"], ["Đất nung", "#a8452a", "#f08a68"], ["Đào", "#c4573f", "#ffb199"], ["Mật", "#8a6100", "#e8b84a"], ["Nâu", "#7a4a24", "#c99a70"],
   ["Đỏ", "#e5111c", "#ff5a50"], ["Máu", "#a10d18", "#e0333f"], ["Hồng", "#d01865", "#ff6aa8"], ["Rượu", "#7a1f3a", "#d0708f"], ["San hô", "#d23c2e", "#ff8475"], ["Gạch", "#7a1f14", "#f0a090"],
   ["Tím độc", "#8a14cc", "#c45cff"], ["Tím than", "#5b2fc9", "#a08bff"], ["Mận", "#7d1a86", "#e07bea"], ["Dương", "#1560e6", "#4c8dff"], ["Thép", "#47627f", "#93b1cf"], ["Xám", "#aaaaaa", "#6f6f6f"],
+  ["Đỏ đồng", "#bf4a32", "#dd6a50"],
 ];
 const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { light: x[1], dark: x[2] }; };
 const st = (name, bold = true, dots = false) => ({ ...p(name), bold, dots });
 const APP = {
-  states: { ready: st("Lá"), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Đỏ"), error: st("Đỏ") },
+  states: { ready: st("Đỏ đồng"), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Đỏ"), error: st("Đỏ") },
   fx: { art: "Chỉ mặt trống", drum: 200, right: 36, hopH: 2, hopMs: 1500, keyMs: 30 },
 };
 const SETS = {
@@ -190,7 +191,7 @@ const ARTS = {
   "Không": () => [20, ""],
 };
 
-const KEY = "history-lab-v6"; // đổi mặc định theo app → tăng số
+const KEY = "history-lab-v7"; // đổi mặc định theo app → tăng số
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
 let S = fresh();

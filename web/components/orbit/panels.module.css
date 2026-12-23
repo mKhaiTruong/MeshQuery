@@ -131,7 +131,16 @@
   flex-direction: row-reverse; /* "\" sát mép phải, "remove?" mọc ra bên trái nó */
   align-items: center;
   gap: 12px;
+  z-index: 1; /* .body cũng có position: thiếu dòng này thì .body che nút, bấm "\" lại trúng ticket */
+  pointer-events: none; /* chỉ 2 nút nhận chuột, chỗ trống quanh nút vẫn là của ticket */
   transition: opacity 200ms ease;
+}
+.remove > * {
+  pointer-events: auto;
+}
+.remove:not([data-armed="true"]) .confirmBox,
+.item[data-gone="true"] .remove > * {
+  pointer-events: none;
 }
 .remove + .body .question {
   padding-right: 130px; /* chừa chỗ cho "remove?  \" */
