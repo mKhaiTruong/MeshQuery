@@ -73,7 +73,7 @@
 
 /* ── cột ── */
 .cols {
-  flex: 0 1 210px;
+  flex: 0 1 170px;
   min-height: 0;
   display: flex;
   justify-content: space-between;
@@ -174,7 +174,7 @@
 }
 
 /* Màn thấp: chỉ campaign đang được nói tới còn tên. */
-@container (height < 230px) {
+@container (height < 215px) {
   .rows {
     --names: var(--lit);
   }

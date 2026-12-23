@@ -92,6 +92,11 @@ async function job(j) {
   await toHistory();
   await until(`document.querySelectorAll('[data-status="published"] [role=button]').length > 0`);
   await sleep(1300);
+  if (j.key === "uc03" || j.key === "uc03dark") { // màu trạng thái, chụp cả cuối danh sách
+    await shot("history");
+    await ev(`document.querySelector("li[data-status]:last-child").scrollIntoView({ block: "end" })`);
+    await shot("history-end");
+  }
   const q = await ev(`window.__mqMock ? JSON.parse(localStorage.getItem("meshquery_mock_store_v1")).tickets.find((t) => t.ticket.ticket_id === ${JSON.stringify(id)})?.ticket.question : null`);
   await ev(`[...document.querySelectorAll('[data-status="published"] [role=button]')].find((e) => e.textContent.includes(${JSON.stringify(q ?? "")}))?.click()`);
   await until(`!!document.querySelector('[aria-label="Open overview"]')`);

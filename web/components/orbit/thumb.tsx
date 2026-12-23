@@ -15,7 +15,7 @@ type BarChart = Extract<DashChart, { kind: "hbar" | "column" }>;
 type LineChart = Extract<DashChart, { kind: "line" }>;
 type DonutChart = Extract<DashChart, { kind: "donut" }>;
 
-const MAX_ROWS = 5; // campaign trên mặt card; đông hơn thì mặt card ghi "5/10 campaign"
+const MAX_ROWS = 4; // campaign trên mặt card; đông hơn thì mặt card ghi "4/10 campaign"
 
 export const bare = (name: string) => name.replace(/^⚑\s*/, "");
 /** Campaign Overview nói tới + mọi campaign bị ⚑ trên các biểu đồ. */

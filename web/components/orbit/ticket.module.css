@@ -16,5 +16,7 @@
   min-height: 376px;
   max-height: 700px;
   margin-top: auto; /* màn rất cao: chạm mức cao nhất thì vẫn bám đáy */
-  padding-top: 56px;
+  /* Khuê 2026-12-23: card thấp lại 1 chút. Đáy giữ nguyên, chỉ xa câu hỏi thêm: ~+50px ở màn cao 900, màn thấp (≤ 760) thì
+     không bớt vì card đã chật. */
+  padding-top: clamp(56px, 56px + (100vh - 760px) * 0.37, 112px);
 }

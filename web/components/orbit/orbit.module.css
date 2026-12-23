@@ -22,6 +22,12 @@
   --c-red: #e5111c;
   --c-yellow: #f2a600;
   --c-green: #097e40;
+  /* Trạng thái ở History (panels.module.css, Khuê 2026-12-23) */
+  --st-ready: var(--c-green);
+  --st-waiting: #c8560a; /* cam */
+  --st-scope: #8a14cc; /* tím độc */
+  --st-back: var(--c-red);
+  --aura: 24%; /* độ đậm vầng sáng */
   --shim-base: #aaaaaa;
   --shim-peak: #6e6e6e;
   --radius: 40px;
@@ -56,6 +62,10 @@
   --c-red: #ea3a30;
   --c-yellow: #ffc83e; /* sáng hẳn: vàng sẫm trên nền tối ra nâu, người mù màu lẫn với đỏ (ΔE 5.7) */
   --c-green: #18c268;
+  --st-waiting: #ff9a3d;
+  --st-scope: #c45cff;
+  --st-back: #ff5a50;
+  --aura: 34%;
   --shim-base: #5f5f5f;
   --shim-peak: #c8c8c8;
 }

@@ -93,6 +93,7 @@
     border-color 300ms ease;
 }
 .body {
+  position: relative; /* nằm trên aura */
   min-height: 0;
   overflow: hidden;
   transition:
@@ -229,12 +230,44 @@
   font-size: 0.9375rem;
   color: var(--chat-muted);
 }
-.meta [data-status="needs_clarification"],
-.meta [data-status="rejected"] {
-  color: var(--chat-error);
+/* Màu trạng thái (Khuê 2026-12-23): Ready xanh lá, Waiting cam, Out of scope tím độc, Sent back đỏ. */
+.item[data-status="published"] {
+  --st: var(--st-ready);
 }
-.meta [data-status="published"] {
-  color: var(--chat-ink);
+.item[data-status="needs_clarification"] {
+  --st: var(--st-waiting);
+}
+.item[data-status="unsupported"] {
+  --st: var(--st-scope);
+}
+.item[data-status="rejected"] {
+  --st: var(--st-back);
+}
+.status {
+  color: var(--st, inherit);
+}
+.status[data-status="published"],
+.status[data-status="rejected"] {
+  font-weight: 600;
+}
+/* Aura, chỉ Ready và Sent back: vầng sáng quanh chữ trạng thái, tan hết trước mép nên không lộ khung. */
+.item[data-status="published"]::before,
+.item[data-status="rejected"]::before {
+  content: "";
+  position: absolute;
+  inset: -10px auto -22px -80px;
+  width: min(760px, 85%);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--st) var(--aura), transparent),
+    color-mix(in srgb, var(--st) calc(var(--aura) * 0.55), transparent) 45%,
+    transparent
+  );
+  pointer-events: none;
+  transition: opacity 360ms ease;
+}
+.item[data-gone="true"]::before {
+  opacity: 0;
 }
 
 .when {
@@ -285,7 +318,7 @@
 
 /* Đang chờ Manager trả lời: luôn nổi lên đầu (panels.tsx), có vạch nhấn bên trái. */
 .item[data-status="needs_clarification"] {
-  box-shadow: inset 2px 0 0 var(--chat-error);
+  box-shadow: inset 2px 0 0 var(--st);
   padding-left: 18px;
 }
 /* Ticket Ready: cả dòng bấm được → hạ màn sang ticket đó. */
