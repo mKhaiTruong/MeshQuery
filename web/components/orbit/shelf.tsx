@@ -9,8 +9,9 @@
  * biểu đồ nào.
  * Từ 2026-12-22 (Khuê: card 01 "vẫn ngộn"): số của CẢ báo cáo + ngày / người duyệt / nguồn tách ra 1 card Tổng quan rộng
  * ~44% hàng, 3 card biểu đồ nhỏ đứng sau (mặt card = tên biểu đồ). Card biểu đồ mở = chỉ biểu đồ + các câu nói về nó.
+ * Card Tổng quan mở (2026-12-23) = câu trả lời chữ to ở trên (`leadOf`), dải số ở giữa, ai duyệt + nguồn ở đáy.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { DashCard, DashChart } from "@/lib/dashboard-rules";
@@ -21,7 +22,7 @@ import type { SentenceLink } from "@/lib/sentence-charts";
 import { formatSummaryMoney } from "@/lib/format";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MiniChart } from "./charts";
-import { useReportParts } from "./report";
+import { lineBreaks, useReportParts } from "./report";
 import s from "./shelf.module.css";
 
 const RECORD_COVER = 0.78; // đĩa mở chiếm chừng này bề rộng / cao chat-div (phần còn lại = nền bấm để thoát)
@@ -30,6 +31,7 @@ const CLOSE_MS = 750; // về kệ
 const LIFT_AT = 0.28; // phần đầu của OPEN_MS: chỉ nhấc thẳng lên khỏi kệ
 const LIFT_PX = 34; // nhấc cao chừng này trước khi phóng
 const EASE = "cubic-bezier(0.65, 0, 0.25, 1)";
+const LEAD_MAX = 220; // ký tự: lời tóm tắt ngắn hơn thì card Tổng quan hiện cả lời, dài hơn thì chỉ câu trả lời (leadOf)
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
@@ -119,7 +121,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
   };
 
   return (
-    <div ref={box} className={s.grid}>
+    <div ref={box} className={s.grid} style={{ "--minis": charts.length } as CSSProperties}>
       <button
         ref={keep(OVERVIEW)}
         type="button"
@@ -169,7 +171,10 @@ export function Shelf({ report }: { report: PublishedReport }) {
                 </div>
               ) : (
                 <div className={`${s.recordBody} ${s.overviewBody}`}>
-                  <span className={s.recordNo}>OVERVIEW</span>
+                  <div>
+                    <span className={s.recordNo}>OVERVIEW</span>
+                    <Lead text={report.summary_text} sentences={sentences} />
+                  </div>
                   {cards.length > 0 && <Stats cards={cards} />}
                   <Meta report={report} />
                 </div>
@@ -199,7 +204,7 @@ function Face({ chart, index }: { chart: DashChart; index: number }) {
         <span>{pad(index + 1)}</span>
       </span>
       <span className={s.foot}>
-        <span className={s.headline}>{chart.title}</span>
+        <span className={s.headline}>{keepPeriod(chart.title)}</span>
         <span className={s.more}>
           <span>
             {label} · Open chart <ArrowRight size={16} strokeWidth={2} />
@@ -220,7 +225,7 @@ function OverviewFace({ cards, report }: { cards: DashCard[]; report: PublishedR
         <span>Overview</span>
       </span>
       {cards.length > 0 && (
-        <span className={s.grid3}>
+        <span className={s.grid3} data-few={cards.length <= 4}>
           {cards.map((c) => (
             <span key={c.label} className={s.cell} data-attention={!!c.attention}>
               <span>{c.label}</span>
@@ -241,6 +246,31 @@ function OverviewFace({ cards, report }: { cards: DashCard[]; report: PublishedR
       </span>
     </span>
   );
+}
+
+/** Câu trả lời của báo cáo (card Tổng quan mở): Manager hỏi gì thì thấy đáp án ngay ở đây, khỏi phải mở card 01. */
+function Lead({ text, sentences }: { text: string; sentences: string[] }) {
+  const lead = leadOf(sentences);
+  const breaks = lineBreaks(text, sentences);
+  if (!lead.length) return null;
+  return (
+    <p className={s.lead}>
+      {lead.map((t, i) => (
+        <Fragment key={i}>
+          {breaks[i] && <br />}
+          {formatSummaryMoney(t)}{" "}
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+/** Lời ngắn (≤ LEAD_MAX) → cả lời. Lời dài → câu đầu (câu kết luận); lời dạng danh sách ("…:" rồi "- Tổng: …") → dòng mở
+ *  đầu + mục đầu. Giữ nguyên chữ Analyst đã duyệt, chỉ bỏ gạch đầu dòng. */
+function leadOf(sentences: readonly string[]): string[] {
+  const whole = sentences.join(" ").length <= LEAD_MAX;
+  const n = whole ? sentences.length : sentences[0].endsWith(":") ? 2 : 1;
+  return sentences.slice(0, n).map((t) => t.replace(/^-\s+/, ""));
 }
 
 /** Các câu của lời tóm tắt nói về biểu đồ này (linkSentences). */
@@ -313,3 +343,6 @@ function target(f: Rect): Rect {
 
 const rectStyle = (r: Rect): CSSProperties => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 const pad = (n: number) => String(n).padStart(2, "0");
+/** Kỳ "2026-10" trong tên biểu đồ không bị bẻ đôi ở dấu gạch khi card hẹp. */
+const keepPeriod = (t: string) =>
+  t.split(/(\d{4}-\d{2})/).map((x, i) => (i % 2 ? <span key={i} className={s.period}>{x}</span> : x));

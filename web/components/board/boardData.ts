@@ -127,7 +127,7 @@ export const TICKETS: Ticket[] = [
   {
     id: "seed-0001",
     lane: "gate2",
-    question: "Tháng 9, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
+    question: "Tháng 10, campaign nào nền tảng báo ROAS cao nhưng đối soát lại thấp?",
     manager: "mgr_01",
     domain: "Marketing × Sales",
     priority: "normal",

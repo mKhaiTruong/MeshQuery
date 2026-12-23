@@ -77,7 +77,7 @@ export function ReportView({ report }: { report: PublishedReport }) {
 }
 
 /** Câu i bắt đầu dòng mới trong lời gốc (danh sách "- Tổng: …" của báo cáo xu hướng) → true: giữ xuống dòng. */
-function lineBreaks(text: string, sentences: readonly string[]): boolean[] {
+export function lineBreaks(text: string, sentences: readonly string[]): boolean[] {
   let from = 0;
   return sentences.map((x, i) => {
     const at = text.indexOf(x, from);

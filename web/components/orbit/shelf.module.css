@@ -3,7 +3,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 44fr) repeat(3, minmax(0, 18.67fr)); /* Tổng quan ~44% + 3 card biểu đồ nhỏ */
+  /* Card biểu đồ luôn cùng cỡ (18.67% hàng), Tổng quan lấp phần còn lại: 3 biểu đồ → ~44%, 2 biểu đồ → ~63%. */
+  grid-template-columns: minmax(0, 1fr) repeat(var(--minis), calc((100% - 48px) * 0.1867));
   gap: 16px;
   padding-top: 88px; /* Khuê 2026-12-22: 3 card thấp hẳn xuống, tách khỏi header */
 }
@@ -67,6 +68,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.period {
+  white-space: nowrap;
+}
 /* Dòng meta: gập (0fr) → hover mở ra (1fr), đẩy câu chính lên. */
 .more {
   display: grid;
@@ -97,7 +101,10 @@
 .grid3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 20px;
+  gap: 18px 12px; /* khe hẹp để nhãn "Doanh thu đối soát" không bị cắt */
+}
+.grid3[data-few="true"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* ít số thì nhãn dài hơn ("Thay đổi so với kỳ trước") */
 }
 .cell {
   display: flex;
@@ -282,9 +289,19 @@
 .stat[data-attention="true"] dt {
   color: var(--chat-ink);
 }
-/* Card Tổng quan mở: card to mà ít chữ → số to hơn, thoáng hơn. */
+/* Card Tổng quan mở: câu trả lời trên cùng, dải số giữa, ai duyệt + nguồn sát đáy. */
 .overviewBody {
+  justify-content: space-between; /* dài quá thì tự về đầu + cuộn */
   gap: 28px;
+  padding-block: 44px;
+}
+.lead {
+  margin-top: 18px;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
 }
 .overviewBody .stat dd {
   font-size: 2.2rem;
