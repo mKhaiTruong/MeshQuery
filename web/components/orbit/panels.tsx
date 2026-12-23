@@ -2,9 +2,9 @@
 /**
  * Nội dung chat-div ngoài Chat (gọn lại 2026-12-22, Khuê: chuẩn chỉ chỉ cần Chat + History):
  * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
- *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
- * - "Waiting for you": bấm → mở chỗ trả lời ngay tại dòng (answer.tsx). "Unsupported": bấm → mở lý do.
- * - Ticket đã Ready: mặt trống đồng (dongson.ts); bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
+ *   (Waiting for you / Unsupported). "Waiting for you" luôn nổi lên đầu.
+ * - "Waiting for you" và Ready (mặt trống đồng, dongson.ts): bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó
+ *   (ticket.tsx). "Unsupported": bấm → mở lý do ngay tại dòng.
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -12,7 +12,6 @@ import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { askBack } from "@/lib/ask-back";
-import { Answer } from "./answer";
 import { drumFace } from "./dongson";
 import s from "./panels.module.css";
 
@@ -27,11 +26,13 @@ const STATUS_TEXT: Record<TicketStatus, string> = {
   failed: "Unsupported",
 };
 /** 3 kiểu dừng dùng chung nhãn "Unsupported" (Khuê 2026-12-23); bấm vào dòng mới nói là kiểu nào, vì sao. */
-const STOPPED: Partial<Record<TicketStatus, { what: string; why: string }>> = {
+export const STOPPED: Partial<Record<TicketStatus, { what: string; why: string }>> = {
   unsupported: { what: "Out of scope.", why: "MeshQuery can’t answer this from the marketing and sales data it has." },
   rejected: { what: "Sent back by the Analyst.", why: "No reason was given." },
   failed: { what: "Something went wrong.", why: "The data didn’t come through. The Analyst can still fix this and run it again." },
 };
+export const stoppedWhy = ({ ticket: t, error }: TicketView) =>
+  (t.status === "rejected" ? t.feedback : error?.message) || STOPPED[t.status]?.why;
 /** Bước trên đường Sent → Gate 1 → Gate 2 → Ready (chỉ ticket đang đi / đã tới đích; dừng giữa đường thì ghi lý do). */
 const STEP: Partial<Record<TicketStatus, number>> = { awaiting_plan_approval: 1, awaiting_report_review: 2, published: 3 };
 const STEPS = ["Sent", "Gate 1", "Gate 2", "Ready"];
@@ -188,15 +189,14 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   const answerId = useId();
   const step = STEP[t.status];
   const question = asking ? askBack(v.error).ask : null;
-  // Ready → hạ màn sang ticket; Waiting for you → mở / đóng chỗ trả lời; dừng giữa đường → mở / đóng lý do.
-  const folds = asking || !!stopped;
-  const act = ready ? onOpen : folds ? () => setExpanded((x) => !x) : null;
+  // Ready / Waiting for you → hạ màn sang trang ticket; dừng giữa đường → mở / đóng lý do.
+  const act = ready || asking ? onOpen : stopped ? () => setExpanded((x) => !x) : null;
   const button = act && {
     role: "button",
     tabIndex: 0,
     onClick: act,
     onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), act()),
-    ...(folds && { "aria-expanded": expanded, "aria-controls": answerId }),
+    ...(stopped && { "aria-expanded": expanded, "aria-controls": answerId }),
   };
   return (
     <>
@@ -218,16 +218,12 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
             )}
           </div>
         </div>
-        {folds && (
+        {stopped && (
           <div id={answerId} className={s.answerBox} data-show={expanded} inert={!expanded}>
             <div>
-              {stopped ? (
-                <p className={s.why}>
-                  <strong>{stopped.what}</strong> {(t.status === "rejected" ? t.feedback : v.error?.message) || stopped.why}
-                </p>
-              ) : (
-                <Answer view={v} />
-              )}
+              <p className={s.why}>
+                <strong>{stopped.what}</strong> {stoppedWhy(v)}
+              </p>
             </div>
           </div>
         )}

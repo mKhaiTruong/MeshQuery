@@ -20,3 +20,35 @@
      không bớt vì card đã chật. */
   padding-top: clamp(56px, 56px + (100vh - 760px) * 0.37, 112px);
 }
+
+/* Ticket chưa có báo cáo (Waiting for you): câu app hỏi là chữ to nhất. Khoảng cách trên cố định, không canh giữa:
+   trả lời xong khối dài ra mà câu hỏi vẫn đứng yên. */
+.pending {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 820px;
+  margin-top: clamp(48px, 20vh, 220px);
+  padding-bottom: 32px;
+}
+.lead {
+  font-size: 1.0625rem;
+  color: color-mix(in srgb, var(--chat-ink) 60%, transparent);
+}
+.main {
+  margin: 10px 0 30px;
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.said {
+  margin-top: 36px;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--chat-ink) 60%, transparent);
+}
+.said li {
+  color: var(--chat-ink);
+}

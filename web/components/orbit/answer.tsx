@@ -1,6 +1,6 @@
 "use client";
 /**
- * Trả lời khi app hỏi lại (ticket "Waiting for you"), dùng ở History (mở ngay tại dòng) và trong chat (dưới câu hỏi lại).
+ * Trả lời khi app hỏi lại (ticket "Waiting for you"), dùng ở trang ticket (ticket.tsx, mở từ History) và trong chat (dưới câu hỏi lại).
  * Bấm 1 gợi ý, hoặc tự gõ. App đề xuất cách hiểu ("Ý bạn là…?") → có thêm nút Yes. Câu app hỏi do nơi gọi hiện.
  * Trả lời xong: useClarify ghi ticket mới vào cache → nơi gọi tự đổi trạng thái; vẫn chưa rõ → app hỏi tiếp, gợi ý mới.
  */

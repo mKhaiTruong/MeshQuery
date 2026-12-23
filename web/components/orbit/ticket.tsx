@@ -1,15 +1,20 @@
 "use client";
 /**
+ * Trang 1 ticket, mở từ History sau màn lụa. Chưa Ready → vì sao chưa đi tiếp + chỗ trả lời (`Pending`).
  * t9 = trang 1 ticket Ready (mở từ dòng Ready ở History, sau màn lụa): CHỈ header (câu hỏi) + kệ đĩa (shelf.tsx);
  * mọi số liệu / lời / metadata nằm trong đĩa (Khuê 2026-12-22). result-div (kho "perfect ticket" ở kênh Result của menu-div) làm riêng sau (Khuê 2026-12-22).
  */
 import { useTickets } from "@/hooks/tickets";
+import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
+import { askBack } from "@/lib/ask-back";
+import type { TicketView } from "@/lib/contract";
+import { Answer } from "./answer";
 import { Shelf } from "./shelf";
-import { RollText, rise } from "./panels";
+import { RollText, STOPPED, rise, stoppedWhy } from "./panels";
 import p from "./panels.module.css";
 import s from "./ticket.module.css";
 
-/** 1 ticket Ready, mở sau màn lụa từ History. */
+/** 1 ticket Ready hoặc Waiting for you, mở sau màn lụa từ History. */
 export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
   const { data } = useTickets();
   const v = data?.find((x) => x.ticket.ticket_id === id);
@@ -24,10 +29,54 @@ export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) 
           <h2 className={`${p.focusTitle} ${p.rise}`} style={rise(1)}>
             {v.ticket.question}
           </h2>
-          <div className={`${s.body} ${p.rise}`} style={rise(2)}>
-            {report ? <Shelf report={report} /> : <p className={p.empty}>This report is not ready yet.</p>}
-          </div>
+          {report ? (
+            <div className={`${s.body} ${p.rise}`} style={rise(2)}>
+              <Shelf report={report} />
+            </div>
+          ) : (
+            <Pending v={v} />
+          )}
         </>
+      )}
+    </div>
+  );
+}
+
+/** Ticket chưa có báo cáo: 1 dòng nói vì sao, câu app hỏi chữ to, chỗ trả lời. Trả lời xong ở lại trang: app hỏi tiếp hoặc
+ *  báo ticket đã sang Analyst. */
+function Pending({ v }: { v: TicketView }) {
+  const { status } = v.ticket;
+  const asking = status === "needs_clarification";
+  const stopped = STOPPED[status];
+  const said = v.clarifications ?? [];
+  const lead = asking
+    ? said.length >= MAX_CLARIFICATIONS
+      ? "This never reached the Analyst. It was still missing:"
+      : v.error?.proposal
+        ? "Not with the Analyst yet. Is this what you meant?"
+        : "Not with the Analyst yet. One thing is missing:"
+    : (stopped?.what ?? "Nothing to do for now.");
+  const main = asking
+    ? (askBack(v.error).ask ?? "Mình cần thêm thông tin cho câu này.")
+    : stopped
+      ? stoppedWhy(v)
+      : status === "awaiting_report_review"
+        ? "The Analyst is checking the report."
+        : "The Analyst is checking the plan.";
+  return (
+    <div className={`${s.pending} ${p.rise}`} style={rise(2)} aria-live="polite">
+      <p className={s.lead}>{lead}</p>
+      <p className={s.main}>{main}</p>
+      {asking && <Answer view={v} />}
+      {said.length > 0 && (
+        <div className={s.said}>
+          <p>You said</p>
+          <ul>
+            {said.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

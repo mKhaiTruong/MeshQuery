@@ -112,7 +112,7 @@ export function ManagerOrbit() {
   );
 }
 
-// ticket:<id> = 1 ticket Ready mở sau màn lụa từ History; nav vẫn sáng ở History.
+// ticket:<id> = 1 ticket Ready / Waiting for you mở sau màn lụa từ History; nav vẫn sáng ở History.
 type View = "chat" | "history" | `ticket:${string}`;
 const navOf = (v: View) => (v.startsWith("ticket:") ? "history" : v);
 const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
