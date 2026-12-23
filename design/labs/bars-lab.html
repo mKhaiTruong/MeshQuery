@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<!--
+  Bars lab: bản tách riêng của 2 biểu đồ thanh trong web/components/orbit/charts.tsx (HBars = thanh ngang, Columns = cột),
+  không cần Next. Mở thẳng file này bằng trình duyệt. Vặn thanh trượt → "Copy config" → port về charts.tsx +
+  charts.module.css. Card đúng cỡ card t9 đã mở (shelf.tsx: 78% chat-div); số liệu = buildDashboard chạy trên mock.
+  Mặc định của mọi núm = bản đang ship: vừa mở lên phải giống hệt app.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Bars lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  ul { list-style: none; }
+  /* Màu chép từ .root (orbit.module.css) */
+  body {
+    --page: #e4e2dc; --chat-bg: #f4f4f4; --chat-bubble: #eaeaea; --chat-card: #ffffff;
+    --chat-ink: #141414; --chat-muted: #aaaaaa; --chat-off: #dcdcdc;
+    --panel: #ffffff; --panel-ink: #1f1f1d; --panel-soft: #8a8a86; --panel-btn: #f1f0ec; --panel-line: #dddbd4;
+    height: 100vh; overflow: hidden; background: var(--page); line-height: 1.5;
+    font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  }
+  body[data-dark="true"] {
+    --page: #000; --chat-bg: #1b1b1b; --chat-bubble: #2a2a2a; --chat-card: #232323;
+    --chat-ink: #ededed; --chat-muted: #6f6f6f; --chat-off: #333333;
+    --panel: #1b1b1b; --panel-ink: #ededed; --panel-soft: #8a8a8a; --panel-btn: #2a2a2a; --panel-line: #3a3a3a;
+  }
+
+  /* ───── Panel ───── */
+  .panel {
+    position: fixed; left: 12px; top: 12px; bottom: 12px; width: 340px; display: flex; flex-direction: column; overflow: hidden;
+    border-radius: 28px; background: var(--panel); color: var(--panel-ink); font-size: 12.5px;
+  }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 22px; scrollbar-width: thin; scrollbar-color: var(--panel-line) transparent; }
+  .panel h1 { font-size: 15px; }
+  .panel h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--panel-soft); margin: 18px 0 4px; }
+  .hint { color: var(--panel-soft); line-height: 1.45; margin: 4px 0 12px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  button { font: inherit; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--panel-line); background: var(--panel-btn); color: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--panel-ink); border-color: var(--panel-ink); color: var(--panel); }
+  .tabs button { flex: 1; font-weight: 600; padding: 8px 10px; }
+  .row { display: grid; grid-template-columns: 1fr auto 14px; align-items: baseline; gap: 0 8px; margin: 9px 0; }
+  .row b, .pick b { font-weight: 500; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row input { grid-column: 1 / -1; width: 100%; accent-color: var(--panel-ink); }
+  .row small, .pick small { color: var(--panel-soft); font-size: 11px; line-height: 1.35; }
+  .row .undo { padding: 0; border: 0; background: none; visibility: hidden; }
+  .row[data-changed="true"] :is(output, b), .pick[data-changed="true"] b { font-weight: 700; }
+  .row[data-changed="true"] .undo { visibility: visible; }
+  .pick { margin: 8px 0; }
+  .bar { flex: none; padding: 12px 22px 18px; display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--panel-line); }
+  pre { width: 100%; max-height: 150px; overflow: auto; padding: 10px; border-radius: 10px; background: var(--panel-btn); font-size: 10.5px; white-space: pre-wrap; user-select: all; }
+  pre:empty { display: none; }
+
+  /* ───── Sân khấu: nền chat-div + lớp mờ như app, card t9 đã mở ở giữa ───── */
+  .stage {
+    position: fixed; left: 364px; right: 12px; top: 12px; bottom: 12px; display: grid; place-items: center;
+    border-radius: 40px; overflow: hidden; background: var(--chat-bg); color: var(--chat-ink);
+    --frame-w: calc(100vw - 256px); /* chat-div thật = cửa sổ trừ lề, cột đồng hồ 220px, khe */
+  }
+  .stage[data-ctx="t9"]::before { content: ""; position: absolute; inset: 0; background: rgb(10 10 10 / 0.3); }
+  .card {
+    position: relative; width: calc(var(--frame-w) * 0.78); height: calc((100vh - 24px) * 0.78); border-radius: 26px;
+    background: var(--chat-card); outline: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent);
+    box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45); overflow: hidden;
+  }
+  .body { will-change: opacity; /* layer riêng → chữ khử răng cưa kiểu xám, y như card trong app */ position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; padding: 36px 52px; overflow-y: auto; scrollbar-width: none; }
+  .no { font-size: 0.75rem; letter-spacing: 0.14em; color: var(--chat-muted); font-variant-numeric: tabular-nums; }
+  .related { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent); font-size: 0.95rem; }
+  .chatBlock { width: calc(var(--frame-w) * 0.84 - 44px); padding: 26px 30px 24px; border-radius: 24px; background: var(--chat-bubble); }
+
+  /* ───── Biểu đồ (chép từ charts.module.css; số đổi được = biến do panel ghi) ───── */
+  .chart { display: flex; flex-direction: column; gap: var(--blockGap); min-width: 0; }
+  .title { font-size: var(--titlePx); font-weight: 600; letter-spacing: 0.01em; }
+  .plot { width: var(--chartW); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.78rem; color: var(--chat-muted); }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .legend i { width: 14px; height: 3px; border-radius: 2px; }
+
+  .hbars { display: flex; flex-direction: column; gap: var(--rowGap); }
+  .hrow { display: grid; grid-template-columns: minmax(90px, var(--labelW)) 1fr auto; align-items: center; gap: var(--colGap); font-size: var(--labelPx); transition: opacity 260ms ease; }
+  .hlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .htrack { position: relative; display: flex; flex-direction: column; gap: var(--seriesGap); }
+  .hbar { position: relative; display: block; height: var(--barH); }
+  .hbar::before { content: ""; position: absolute; inset: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--chat-ink) var(--trackA), transparent); }
+  .hbar > i { position: absolute; top: 0; bottom: 0; border-radius: var(--radius); }
+  .href { position: absolute; top: calc(-1 * var(--refOver)); bottom: calc(-1 * var(--refOver)); border-left: var(--refW) dashed color-mix(in srgb, var(--chat-ink) var(--refInk), var(--chat-muted)); }
+  .hvalue { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; font-size: var(--valuePx); font-weight: var(--valueW); line-height: 1.2; }
+  .refNote { font-size: 0.75rem; color: var(--chat-muted); }
+  /* Số thẳng hàng với thanh của nó */
+  .hbars[data-value="1"] .hvalue { gap: var(--seriesGap); }
+  .hbars[data-value="1"] .hvalue > span { height: var(--barH); line-height: var(--barH); }
+  /* Số sát đầu thanh: cột phải chỉ còn là chỗ trống cho số của thanh dài nhất */
+  .hbars[data-value="2"] .hvalue { width: calc(var(--valuePx) * 3.6); }
+  .tip { position: absolute; top: 50%; transform: translateY(-50%); padding-left: 8px; font-style: normal; font-size: var(--valuePx); font-weight: var(--valueW); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  .val { fill: var(--chat-ink); font-size: var(--valPx); font-weight: var(--valW); font-variant-numeric: tabular-nums; }
+  .cat { fill: color-mix(in srgb, var(--chat-ink) var(--catInk), var(--chat-muted)); font-size: var(--catPx); }
+  .grp { transition: opacity 260ms ease; }
+
+  /* Rê chuột: hàng / nhóm khác mờ còn hoverDim (1 = không đổi, như app) */
+  .hbars:has(.hrow:hover) .hrow:not(:hover), svg:has(.grp:hover) .grp:not(:hover) { opacity: var(--hoverDim) !important; }
+  .hrow:hover { opacity: 1 !important; }
+
+  /* Mọc ra lúc mở: chỉ khi .anim (bấm ↻, đổi biểu đồ / dữ liệu, vặn núm chuyển động) */
+  .anim .grow { animation: var(--dir) var(--growMs) var(--ease) var(--late) both; }
+  .anim .num { animation: show calc(var(--growMs) * 0.5) ease calc(var(--late) + var(--growMs) * 0.5) both; }
+  svg .grow { transform-box: fill-box; }
+  @keyframes growX { from { transform: scaleX(0); } }
+  @keyframes growY { from { transform: scaleY(0); } }
+  @keyframes show { from { opacity: 0; } }
+</style>
+</head>
+<body>
+  <aside class="panel">
+    <div class="scroll">
+    <h1>Bars lab</h1>
+    <p class="hint">Mở lên = đúng bản app đang ship. Núm đã vặn thì in đậm, ↺ = trả về. Phím <b>1 2</b> đổi biểu đồ, <b>i</b> Invert, <b>r</b> chạy lại hiệu ứng.</p>
+    <div class="seg tabs" id="tabs"></div>
+    <div class="seg" id="datasets"></div>
+    <div class="seg" id="views"></div>
+    <div id="controls"></div>
+    </div>
+    <div class="bar">
+      <button id="copy">Copy config</button>
+      <button id="compare">Giữ: xem bản app</button>
+      <button id="reset">Reset biểu đồ này</button>
+      <pre id="out"></pre>
+    </div>
+  </aside>
+  <main class="stage" id="stage"></main>
+
+<script>
+// ---- Núm: [khoá, nhãn, min, max, bước, mặc định (= app hiện tại), gợi ý, đơn vị CSS]; [tên nhóm]; pick = nút chọn ----
+const MOTION = [
+  ["Lúc mở card (app hiện tại: không có)"],
+  ["growMs", "Mọc ra (ms)", 0, 2000, 20, 0, "0 = hiện luôn; số hiện khi thanh mọc được nửa đường", "ms"],
+  ["stagger", "Lệch nhau (ms)", 0, 300, 5, 0, "campaign sau mọc trễ hơn campaign trước chừng này", ""],
+  ["bounce", "Nảy", 0, 1, 0.05, 0, "mọc quá đà rồi lùi lại", ""],
+  ["Rê chuột (app hiện tại: không đổi)"],
+  ["hoverDim", "Campaign khác mờ", 0.05, 1, 0.01, 1, "1 = không mờ", ""],
+];
+const SPEC = {
+  hbar: [
+    ["Thanh"],
+    ["barH", "Độ dày", 2, 40, 1, 9, "px mỗi thanh", "px"],
+    ["seriesGap", "Khe trong cặp", 0, 16, 0.5, 3, "px giữa 2 thanh của cùng campaign", "px"],
+    ["rowGap", "Khe campaign", 0, 60, 1, 10, "px giữa các campaign", "px"],
+    ["radius", "Bo góc", 0, 20, 0.5, 2, "px; ≥ nửa độ dày = đầu tròn hẳn", "px"],
+    ["len", "Thanh dài nhất", 30, 100, 1, 100, "% chỗ trống mà thanh dài nhất chiếm", ""],
+    ["trackA", "Rãnh nền", 0, 20, 1, 0, "% mực của rãnh mờ sau thanh (0 = không có)", "%"],
+    ["Đậm nhạt"],
+    ["ink1", "Chuỗi 1", 10, 100, 1, 100, "% mực (Reported)", ""],
+    ["ink2", "Chuỗi 2", 5, 100, 1, 42, "% mực (Reconciled)", ""],
+    ["rest", "Không có ⚑", 0.1, 1, 0.01, 1, "độ rõ của campaign không bị đánh cờ; giảm = ⚑ nổi lên", ""],
+    ["Số"],
+    { key: "valueAt", label: "Chỗ đặt số", options: ["Cột phải", "Thẳng thanh", "Sát đầu thanh"], def: 0, note: "Cột phải = app: 2 số giãn đều nên lệch khỏi 2 thanh" },
+    { key: "unitAt", label: "Đơn vị tiền", options: ["Trên mỗi số", "Gom lên tiêu đề"], def: 0, note: "gom lên thì số ngắn lại, đỡ đè nhau" },
+    ["valuePx", "Cỡ số", 9, 28, 0.2, 12.8, "px", "px"],
+    ["valueW", "Độ đậm số", 400, 700, 100, 400, "", ""],
+    ["Tên campaign"],
+    ["labelPx", "Cỡ tên", 9, 24, 0.2, 13.6, "px", "px"],
+    ["labelW", "Cột tên rộng", 10, 45, 1, 26, "% bề rộng biểu đồ", "%"],
+    ["colGap", "Khe tên · thanh · số", 4, 48, 1, 14, "px", "px"],
+    ["Đường trung vị"],
+    ["refW", "Nét", 0, 4, 0.5, 1, "px (0 = ẩn)", "px"],
+    ["refOver", "Nhô ra", 0, 30, 1, 4, "px mỗi đầu; ≥ nửa khe campaign = 1 đường liền suốt", "px"],
+    ["refInk", "Đậm", 0, 100, 1, 0, "0 = xám, 100 = màu mực", "%"],
+    ["Khung"],
+    ["chartW", "Biểu đồ rộng", 40, 100, 1, 100, "% card", "%"],
+    ["titlePx", "Cỡ tiêu đề", 12, 30, 0.2, 15.2, "px", "px"],
+    ["blockGap", "Khe tiêu đề", 4, 48, 1, 14, "px: tiêu đề ↔ biểu đồ ↔ chú thích", "px"],
+    ...MOTION,
+  ],
+  column: [
+    ["Cột"],
+    ["hPct", "Biểu đồ cao", 25, 75, 1, 50, "% chiều cao card (trong chat luôn 220px)", ""],
+    ["chartW", "Biểu đồ rộng", 30, 100, 1, 100, "% card; giảm = các campaign xích lại gần nhau", "%"],
+    ["barMax", "Rộng tối đa", 6, 120, 1, 44, "px mỗi cột (tính cả khe)", ""],
+    ["groupPct", "Nhóm chiếm", 0.2, 1, 0.01, 0.62, "phần chỗ mỗi campaign dành cho cột; chỉ ăn khi cột chưa chạm rộng tối đa", ""],
+    ["seriesGap", "Khe trong cặp", 0, 24, 1, 2, "px giữa 2 cột của cùng campaign", ""],
+    ["radius", "Bo góc", 0, 30, 0.5, 2, "px", ""],
+    { key: "topOnly", label: "Bo ở", options: ["4 góc", "Chỉ đầu trên"], def: 0, note: "" },
+    ["trackA", "Rãnh nền", 0, 20, 1, 0, "% mực của rãnh mờ cao hết biểu đồ (0 = không có)", ""],
+    ["Đậm nhạt"],
+    ["ink1", "Chuỗi 1", 10, 100, 1, 100, "% mực (Chi phí)", ""],
+    ["ink2", "Chuỗi 2", 5, 100, 1, 42, "% mực (Doanh thu)", ""],
+    ["Số trên cột"],
+    { key: "unitAt", label: "Đơn vị tiền", options: ["Trên mỗi số", "Gom lên tiêu đề"], def: 0, note: "gom lên thì số ngắn lại, đỡ đè nhau" },
+    ["valPx", "Cỡ số", 8, 28, 0.5, 11, "px", "px"],
+    ["valW", "Độ đậm số", 400, 700, 100, 400, "", ""],
+    ["valGap", "Cách đầu cột", 0, 20, 1, 6, "px", ""],
+    ["Tên campaign + trục"],
+    ["catPx", "Cỡ tên", 8, 24, 0.5, 11, "px", "px"],
+    ["catInk", "Tên đậm", 0, 100, 1, 0, "0 = xám như app, 100 = màu mực", "%"],
+    ["axisW", "Trục đáy", 0, 4, 0.5, 1, "px (0 = ẩn)", ""],
+    ["gridN", "Vạch ngang", 0, 6, 1, 0, "số vạch mờ phía sau (0 = không có)", ""],
+    ["Khung"],
+    ["titlePx", "Cỡ tiêu đề", 12, 30, 0.2, 15.2, "px", "px"],
+    ["blockGap", "Khe tiêu đề", 4, 48, 1, 14, "px: tiêu đề ↔ biểu đồ ↔ chú thích", "px"],
+    ...MOTION,
+  ],
+};
+const TABS = { hbar: "1 · Thanh ngang", column: "2 · Cột" };
+const isPick = (r) => !Array.isArray(r);
+const knobs = (t) => SPEC[t].filter((r) => isPick(r) || r.length > 1).map((r) => (isPick(r) ? { key: r.key, def: r.def, unit: "" } : { key: r[0], def: r[5], unit: r[7] }));
+const DEF = Object.fromEntries(Object.keys(SPEC).map((t) => [t, Object.fromEntries(knobs(t).map((k) => [k.key, k.def]))]));
+
+// ---- Dữ liệu: buildDashboard trên mock (2026-12-23), trừ bộ "10 campaign" là số giả để thử lúc đông ----
+const ROAS2 = [["reported", "Reported ROAS (nền tảng báo)"], ["reconciled", "Reconciled ROAS (đối soát)"]];
+const MONEY2 = [["spend", "Chi phí"], ["revenue", "Doanh thu đối soát"]];
+const TEN = ["TikTok Awareness", "FB Q4 Retarget", "FB Prospecting", "Google Search Brand", "Google Display", "TikTok Spark Ads", "FB Lookalike 1%", "Zalo OA Tết", "Google Shopping", "FB Catalog Sales"];
+const VS = ["Reconciled ROAS tháng 10/2026 so với tháng 9/2026: FB Q4 Retarget tăng 0,5 (4,0 → 4,5); TikTok Awareness mới chạy tháng 10 nên không có số tháng 9."];
+const DATA = {
+  hbar: [
+    { tab: "2 thanh + trung vị", no: "01 / 03", title: "Reported và Reconciled ROAS theo campaign — 2026-10", unit: "ratio", series: ROAS2, ref: { value: 5.5, label: "Trung vị Reported ROAS" },
+      rows: [["⚑ TikTok Awareness", 6.5, 2.6], ["FB Q4 Retarget", 6, 4.5], ["FB Prospecting", 5, 0], ["Google Search Brand", 3.5, 3.1]],
+      said: ["Tháng 10/2026 có 1 campaign Reported ROAS cao nhưng Reconciled ROAS thấp: TikTok Awareness — nền tảng báo ROAS 6,5 nhưng đối soát với Net Sales chỉ còn 2,6 (dưới 0,7 × 6,5 = 4,55).", "\"Cao\" là từ trung vị 5,5 của 4 campaign có chi tiêu trở lên.", "FB Prospecting có Reconciled ROAS 0 (chưa có đơn) nhưng Reported ROAS 5,0 dưới trung vị nên không bị đánh cờ."] },
+    { tab: "1 thanh", no: "01 / 02", title: "Chi phí quảng cáo theo campaign — 2026-10", unit: "VND", series: [["value", "Chi phí quảng cáo"]],
+      rows: [["Google Search Brand", 4e8], ["FB Q4 Retarget", 3e8], ["FB Prospecting", 2e8], ["TikTok Awareness", 1e8]],
+      said: ["Chi phí quảng cáo kỳ 2026-10 trên tập chiến dịch Marketing theo kế hoạch.", "Giá trị tổng hợp là 1.000.000.000 VND."] },
+    { tab: "Tăng / giảm", no: "02 / 03", title: "Chênh lệch Reconciled ROAS", unit: "ratio", signed: true, series: [["diff", "2026-10 so với 2026-09"]],
+      rows: [["FB Q4 Retarget", 0.5], ["Google Search Brand", -0.2], ["FB Prospecting", -1.2]], said: VS },
+    { tab: "10 campaign (số giả)", no: "01 / 03", title: "Reported và Reconciled ROAS theo campaign — 2026-10", unit: "ratio", series: ROAS2, ref: { value: 4.6, label: "Trung vị Reported ROAS" },
+      rows: TEN.map((n, i) => [(i === 0 || i === 4 ? "⚑ " : "") + n, 6.5 - i * 0.45, [2.6, 4.5, 0, 3.1, 1.4, 3.6, 2.9, 3.2, 2.7, 1.9][i]]), said: [] },
+  ],
+  column: [
+    { tab: "2 cột", no: "02 / 03", title: "Chi phí và doanh thu đối soát — 2026-10", unit: "VND", series: MONEY2,
+      rows: [["Google Search Brand", 4e8, 1.24e9], ["FB Q4 Retarget", 3e8, 1.35e9], ["FB Prospecting", 2e8, 0], ["TikTok Awareness", 1e8, 2.6e8]], said: [] },
+    { tab: "So 2 kỳ (có kỳ trống)", no: "01 / 03", title: "Reconciled ROAS theo campaign — 2026-09 và 2026-10", unit: "ratio", series: [["base", "2026-09"], ["target", "2026-10"]],
+      rows: [["FB Q4 Retarget", 4, 4.5], ["Google Search Brand", 3.3, 3.1], ["TikTok Awareness", null, 2.6], ["FB Prospecting", 1.2, 0]], said: VS },
+    { tab: "1 cột", no: "02 / 03", title: "Tổng chi phí quảng cáo mỗi kỳ", unit: "VND", series: [["value", "Chi phí quảng cáo"]],
+      rows: [["2026-08", 6.3e8], ["2026-09", 7.3e8], ["2026-10", 1e9]], said: [] },
+    { tab: "10 campaign (số giả)", no: "02 / 03", title: "Chi phí và doanh thu đối soát — 2026-10", unit: "VND", series: MONEY2,
+      rows: TEN.map((n, i) => [n, 4.2e8 - i * 3.6e7, [2.6e8, 1.35e9, 0, 1.24e9, 4.1e8, 6.2e8, 5e8, 3.4e8, 2.8e8, 1.2e8][i]]), said: [] },
+  ],
+};
+
+// ---- Trạng thái (nhớ trong localStorage) ----
+const KEY = "bars-lab-v1";
+const S = Object.assign({ tab: "hbar", data: { hbar: 0, column: 0 }, ctx: "t9", dark: false, P: { hbar: {}, column: {} } }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const now = (t) => ({ ...DEF[t], ...S.P[t] });
+let showApp = false; // đang giữ nút "xem bản app"
+const $ = (id) => document.getElementById(id);
+
+// ---- Định dạng số (chép từ dashboardFormat.tsx + lib/format.ts) ----
+const nf = (min, max) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: min, maximumFractionDigits: max });
+const [NF_ROAS, NF_TY, NF_TR] = [nf(1, 2), nf(0, 2), nf(0, 1)];
+function fmt(v, d, scale, bare = false) { // bare: bỏ đơn vị tiền (đã gom lên tiêu đề)
+  if (v === null) return "—";
+  const n = d.signed ? Math.abs(v) : v;
+  const t = d.unit === "VND" ? (scale === "ty" ? NF_TY.format(n / 1e9) + (bare ? "" : "\u00a0tỷ") : NF_TR.format(n / 1e6) + (bare ? "" : "\u00a0tr")) : n === 0 ? "0" : NF_ROAS.format(n);
+  return d.signed && v !== 0 ? (v > 0 ? "+" : "−") + t : t;
+}
+const scaleOf = (d) => (Math.max(...d.rows.flatMap((r) => r.slice(1).map((v) => Math.abs(v ?? 0)))) >= 1e9 ? "ty" : "tr");
+const ink = (pct) => `color-mix(in srgb, var(--chat-ink) ${pct}%, transparent)`;
+const inks = (p) => [ink(p.ink1), ink(p.ink2)];
+const clip = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+
+// ---- Thanh ngang (HBars) ----
+function drawHBars(p, d) {
+  const all = d.rows.flatMap((r) => r.slice(1).filter((v) => v !== null));
+  const max = Math.max(0, ...all, d.ref?.value ?? 0), min = Math.min(0, ...all), span = max - min || 1;
+  const at = (v) => ((v - min) / span) * p.len;
+  const zero = at(0), scale = scaleOf(d), color = inks(p), flagged = d.rows.some((r) => r[0].startsWith("⚑"));
+  const rows = d.rows.map(([name, ...vals], ri) => {
+    const bars = vals.map((v, i) => {
+      if (v === null) return `<span class="hbar"></span>`;
+      const left = Math.min(at(v), zero), w = Math.abs(at(v) - zero);
+      // Số sát đầu thanh: thanh âm thì đặt bên kia trục 0 (bên trái đã sát cột tên).
+      const tip = p.valueAt === 2 ? `<em class="tip num" style="left:${v < 0 ? zero : left + w}%">${fmt(v, d, scale, p.unitAt)}</em>` : "";
+      return `<span class="hbar"><i class="grow" style="left:${left}%;width:${w}%;background:${color[i]};transform-origin:${v < 0 ? "100%" : "0"} 50%"></i>${tip}</span>`;
+    });
+    const nums = p.valueAt === 2 ? "" : vals.map((v) => `<span class="num">${fmt(v, d, scale, p.unitAt)}</span>`).join("");
+    const op = flagged && !name.startsWith("⚑") ? p.rest : 1;
+    return `<div class="hrow" style="opacity:${op};--late:${ri * p.stagger}ms"><span class="hlabel">${name}</span><span class="htrack">${bars.join("")}${d.ref ? `<span class="href" style="left:${at(d.ref.value)}%"></span>` : ""}</span><span class="hvalue">${nums}</span></div>`;
+  });
+  const note = d.ref ? `<p class="refNote">┆ ${d.ref.label}: ${fmt(d.ref.value, d)}</p>` : "";
+  return `<div class="hbars" data-value="${p.valueAt}" style="--dir:growX">${rows.join("")}${note}</div>`;
+}
+
+// ---- Cột (Columns) ----
+function drawColumns(p, d, W, H) {
+  const pad = { top: Math.max(22, p.valPx + p.valGap + 5), right: 8, bottom: Math.max(30, p.catPx + 19), left: 8 };
+  const n = d.series.length, all = d.rows.flatMap((r) => r.slice(1).map((v) => v ?? 0));
+  const max = Math.max(0, ...all), min = Math.min(0, ...all), span = max - min || 1, innerH = H - pad.top - pad.bottom;
+  const y = (v) => pad.top + ((max - v) / span) * innerH;
+  const band = (W - pad.left - pad.right) / d.rows.length, barW = Math.min(p.barMax, (band * p.groupPct) / n);
+  const scale = scaleOf(d), color = inks(p);
+  const shape = (x, top, w, h, fill, cls = "", extra = "") => {
+    const r = Math.min(p.radius, w / 2, h);
+    return p.topOnly
+      ? `<path class="${cls}" style="${extra}" fill="${fill}" d="M${x},${top + h}V${top + r}q0,${-r} ${r},${-r}H${x + w - r}q${r},0 ${r},${r}V${top + h}Z"/>`
+      : `<rect class="${cls}" style="${extra}" fill="${fill}" x="${x}" y="${top}" width="${w}" height="${h}" rx="${p.radius}"/>`;
+  };
+  const grid = Array.from({ length: p.gridN }, (_, i) => { const gy = y((max * (i + 1)) / p.gridN); return `<line x1="${pad.left}" x2="${W - pad.right}" y1="${gy}" y2="${gy}" stroke="var(--chat-off)" stroke-width="1" opacity="0.7"/>`; }).join("");
+  const groups = d.rows.map(([name, ...vals], ci) => {
+    const x0 = pad.left + ci * band + (band - barW * n) / 2;
+    const bars = vals.map((v, i) => {
+      if (v === null) return "";
+      const top = Math.min(y(v), y(0)), x = x0 + i * barW + p.seriesGap / 2, w = Math.max(1, barW - p.seriesGap);
+      const track = p.trackA ? shape(x, pad.top, w, y(0) - pad.top, ink(p.trackA)) : "";
+      return `${track}${shape(x, top, w, Math.max(1, Math.abs(y(v) - y(0))), color[i], "grow", "transform-origin:50% 100%")}<text class="val num" x="${x0 + i * barW + barW / 2}" y="${top - p.valGap}" text-anchor="middle">${fmt(v, d, scale, p.unitAt)}</text>`;
+    });
+    const cat = clip(name, Math.max(6, Math.floor(band / (7 * (p.catPx / 11)))));
+    return `<g class="grp" style="--late:${ci * p.stagger}ms"><rect x="${pad.left + ci * band}" y="0" width="${band}" height="${H}" fill="transparent"/>${bars.join("")}<text class="cat" x="${pad.left + ci * band + band / 2}" y="${H - 8}" text-anchor="middle">${cat}</text></g>`;
+  });
+  return `<svg height="${H}" viewBox="0 0 ${W} ${H}" style="--dir:growY">${grid}<line x1="${pad.left}" x2="${W - pad.right}" y1="${y(0)}" y2="${y(0)}" stroke="var(--chat-off)" stroke-width="${p.axisW}"/>${groups.join("")}</svg>`;
+}
+
+// ---- Dựng sân khấu ----
+function render(animate = false) {
+  const t = S.tab, p = showApp ? DEF[t] : now(t), d = DATA[t][S.data[t]], stage = $("stage");
+  document.body.dataset.dark = S.dark;
+  stage.dataset.ctx = S.ctx;
+  const legend = d.series.length > 1 ? `<ul class="legend">${d.series.map((s, i) => `<li><i style="background:${inks(p)[i]}"></i>${s[1]}</li>`).join("")}</ul>` : "";
+  const unit = p.unitAt && d.unit === "VND" ? ` (${scaleOf(d) === "ty" ? "tỷ" : "triệu"} đồng)` : "";
+  const chart = `<figure class="chart"><figcaption class="title">${d.title}${unit}</figcaption><div class="plot"></div>${legend}</figure>`;
+  stage.innerHTML = S.ctx === "t9"
+    ? `<div class="card"><div class="body"><span class="no">${d.no}</span>${chart}${d.said.length ? `<ul class="related">${d.said.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}</div></div>`
+    : `<div class="chatBlock">${chart}</div>`;
+  const fig = stage.querySelector(".chart"), plot = stage.querySelector(".plot");
+  for (const k of knobs(t)) fig.style.setProperty(`--${k.key}`, p[k.key] + k.unit);
+  fig.style.setProperty("--ease", `cubic-bezier(0.22, ${1 + p.bounce * 0.9}, 0.36, 1)`);
+  const cardH = stage.querySelector(".card")?.offsetHeight;
+  const H = cardH ? Math.max(220, Math.round((cardH * (p.hPct ?? 50)) / 100)) : 220;
+  plot.innerHTML = t === "hbar" ? drawHBars(p, d) : drawColumns(p, d, Math.max(240, Math.round(plot.clientWidth)), H);
+  fig.classList.toggle("anim", animate && p.growMs > 0);
+}
+
+// ---- Panel ----
+const button = (text, pressed, onClick) => {
+  const b = document.createElement("button");
+  b.textContent = text;
+  if (pressed !== null) b.setAttribute("aria-pressed", pressed);
+  b.onclick = onClick;
+  return b;
+};
+const setKnob = (key, v) => {
+  if (v === DEF[S.tab][key]) delete S.P[S.tab][key];
+  else S.P[S.tab][key] = v;
+  save();
+  render(["growMs", "stagger", "bounce"].includes(key));
+};
+function buildControls() {
+  const p = now(S.tab), box = $("controls");
+  box.replaceChildren(...SPEC[S.tab].map((r) => {
+    if (isPick(r)) {
+      const w = document.createElement("div");
+      w.className = "pick";
+      w.dataset.changed = p[r.key] !== r.def;
+      const seg = document.createElement("div");
+      seg.className = "seg";
+      seg.append(...r.options.map((o, i) => button(o, p[r.key] === i, () => { setKnob(r.key, i); buildControls(); })));
+      w.innerHTML = `<b>${r.label}</b> <small>${r.note}</small>`;
+      w.append(seg);
+      return w;
+    }
+    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; return h; }
+    const [key, label, min, max, step, def, note] = r, row = document.createElement("label");
+    row.className = "row";
+    row.innerHTML = `<span><b>${label}</b> <small>${note}</small></span><output></output><button class="undo" title="Trả về ${def}">↺</button><input type="range" min="${min}" max="${max}" step="${step}" value="${p[key]}">`;
+    const input = row.querySelector("input"), out = row.querySelector("output");
+    const mark = () => { out.textContent = now(S.tab)[key]; row.dataset.changed = now(S.tab)[key] !== def; };
+    input.oninput = () => { setKnob(key, parseFloat(input.value)); mark(); };
+    row.querySelector(".undo").onclick = (e) => { e.preventDefault(); input.value = def; setKnob(key, def); mark(); };
+    mark();
+    return row;
+  }));
+}
+function buildPanel() {
+  $("tabs").replaceChildren(...Object.entries(TABS).map(([t, name]) => button(name, S.tab === t, () => go({ tab: t }))));
+  $("datasets").replaceChildren(...DATA[S.tab].map((d, i) => button(d.tab, S.data[S.tab] === i, () => go({ data: { ...S.data, [S.tab]: i } }))));
+  $("views").replaceChildren(
+    button("Card t9", S.ctx === "t9", () => go({ ctx: "t9" })), button("Trong chat", S.ctx === "chat", () => go({ ctx: "chat" })),
+    button("Invert", S.dark, () => go({ dark: !S.dark })), button("↻", null, () => render(true)));
+  buildControls();
+}
+function go(patch) { Object.assign(S, patch); save(); buildPanel(); render(true); }
+
+// Copy: cả 2 biểu đồ + danh sách núm đã đổi (cũ → mới) để port cho nhanh.
+$("copy").onclick = () => {
+  const changed = Object.fromEntries(Object.entries(S.P).flatMap(([t, o]) => Object.entries(o).map(([k, v]) => [`${t}.${k}`, `${DEF[t][k]} → ${v}`])));
+  const txt = JSON.stringify({ changed, hbar: now("hbar"), column: now("column") });
+  $("out").textContent = txt;
+  navigator.clipboard?.writeText(txt).then(() => { $("copy").textContent = "Đã copy ✓"; setTimeout(() => ($("copy").textContent = "Copy config"), 1400); }).catch(() => {});
+};
+$("reset").onclick = () => { S.P[S.tab] = {}; save(); buildControls(); render(true); };
+const hold = (on) => { if (showApp !== on) { showApp = on; render(); } };
+$("compare").onpointerdown = () => hold(true);
+for (const e of ["pointerup", "pointercancel", "blur"]) window.addEventListener(e, () => hold(false));
+window.addEventListener("keydown", (e) => {
+  if (e.key === "1" || e.key === "2") go({ tab: Object.keys(TABS)[e.key - 1] });
+  if (e.key === "i") go({ dark: !S.dark });
+  if (e.key === "r") render(true);
+});
+window.addEventListener("resize", () => render());
+buildPanel();
+render(true);
+document.fonts?.ready.then(() => render());
+</script>
+</body>
+</html>
