@@ -22,12 +22,14 @@
   .title { margin: 0 0 28px; font-size: 2.25rem; font-style: italic; font-weight: 600; letter-spacing: -0.01em; }
   .list, .track { list-style: none; margin: 0; padding: 0; }
   .item { position: relative; padding: 20px 0; border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent); cursor: pointer; }
-  .item[data-key="you"] { padding-left: 18px; box-shadow: inset 2px 0 0 var(--st); }
+  .item[data-key="you"] { padding-left: 18px; box-shadow: inset 2px 0 0 var(--now); }
+  .item { --now: var(--chat-ink); }
+  .item:hover, .item[data-on="true"] { --now: var(--st); } /* app: nghỉ đen trắng, hover mới có màu; ở lab dòng đang chỉnh luôn hiện màu */
   /* Ready: hoạ tiết trống đồng, tĩnh. Waiting for you: chữ nhún + câu hỏi lại gõ ra từng chữ. */
   .item + .item { margin-top: 10px; }
   .item[data-key="ready"] { padding-block: var(--pad); }
   .item[data-key="ready"] .question { padding-right: var(--clear); }
-  .dongson { position: absolute; inset: 0; color: var(--st); pointer-events: none; }
+  .dongson { position: absolute; inset: 0; color: var(--chat-ink); pointer-events: none; }
   .dongson > * { position: absolute; background: currentColor; }
   .body { position: relative; }
   .hop { display: inline-block; white-space: pre; }
@@ -38,11 +40,11 @@
   .question { margin: 0; font-size: 1.25rem; line-height: 1.5; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 8px; font-size: 0.9375rem; color: var(--chat-muted); }
   .when { font-family: var(--font-mono); font-size: 0.875rem; }
-  .status { white-space: nowrap; color: var(--st); }
+  .status { white-space: nowrap; color: var(--now); transition: color 180ms ease; }
   .item[data-bold="true"] .status { font-weight: 600; }
   .reason { flex: 1 1 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--chat-ink) 55%, transparent); }
   .track { --dot: var(--chat-ink); display: flex; align-items: center; gap: 14px; }
-  .item[data-dots="true"] .track { --dot: var(--st); }
+  .item[data-dots="true"] .track { --dot: var(--now); }
   .track li { width: 7px; height: 7px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--chat-ink) 40%, transparent); }
   .track li[data-step="done"], .track li[data-step="now"] { background: var(--dot); border-color: var(--dot); }
   .track li[data-step="now"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 18%, transparent); }
@@ -81,7 +83,7 @@
 <main class="chat"><h1 class="title">History</h1><ol class="list" id="list"></ol></main>
 <aside class="panel">
   <h1>History lab</h1>
-  <p class="hint">Bấm 1 ticket bên trái rồi chọn màu. Lab tự nhớ, mở lại vẫn còn.</p>
+  <p class="hint">Bấm 1 ticket bên trái rồi chọn màu (app chỉ hiện màu khi hover). Lab tự nhớ, mở lại vẫn còn.</p>
   <div class="chips" style="margin-top:14px">
     <button class="chip" id="theme"></button><button class="chip" id="copy">Copy config</button><button class="chip" id="reset">Về bản app</button>
   </div>
@@ -102,9 +104,9 @@ const TICKETS = [
   { key: "wait", q: "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?", when: "09:12 · 11/21", label: "Gate 1 · plan", step: 1 },
   { key: "wait", q: "ROAS tháng 10 so với tháng 9 theo campaign", when: "08:55 · 11/21", label: "Gate 2 · report", step: 2 },
   { key: "ready", q: "Tháng 9, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?", when: "16:40 · 11/20", label: "Ready", step: 3 },
-  { key: "back", q: "ROAS tháng 8 kênh Google", when: "10:02 · 11/20", label: "Sent back", why: "Campaign Google chưa gắn UTM đủ, số chưa đáng tin." },
-  { key: "scope", q: "Xóa các đơn bị hủy tháng 9", when: "09:30 · 11/20", label: "Out of scope", why: "Hệ thống chỉ hỗ trợ câu hỏi đọc dữ liệu, không ghi hay xóa." },
-  { key: "error", q: "ROAS tháng 10 kênh Google [demo] grain", when: "08:40 · 11/21", label: "Error", why: "Có lỗi khi chạy câu này, thử lại sau." },
+  { key: "back", q: "ROAS tháng 8 kênh Google", when: "10:02 · 11/20", label: "Unsupported", why: "Campaign Google chưa gắn UTM đủ, số chưa đáng tin." },
+  { key: "scope", q: "Xóa các đơn bị hủy tháng 9", when: "09:30 · 11/20", label: "Unsupported", why: "Hệ thống chỉ hỗ trợ câu hỏi đọc dữ liệu, không ghi hay xóa." },
+  { key: "error", q: "ROAS tháng 10 kênh Google [demo] grain", when: "08:40 · 11/21", label: "Unsupported", why: "Có lỗi khi chạy câu này, thử lại sau." },
 ];
 // Mỗi ô = [tên, màu theme sáng, màu theme tối]: chọn 1 lần, đúng cho cả 2 theme.
 const PALETTE = [
@@ -116,7 +118,7 @@ const PALETTE = [
 const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { light: x[1], dark: x[2] }; };
 const st = (name, bold = true, dots = false) => ({ ...p(name), bold, dots });
 const APP = {
-  states: { ready: st("Lá", true, true), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Tím độc"), error: st("Gạch") },
+  states: { ready: st("Lá"), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Đỏ"), error: st("Đỏ") },
   fx: { art: "Chỉ mặt trống", drum: 200, right: 36, hopH: 2, hopMs: 1500, keyMs: 30 },
 };
 const SETS = {
@@ -187,7 +189,7 @@ const ARTS = {
   "Không": () => [20, ""],
 };
 
-const KEY = "history-lab-v5"; // đổi mặc định theo app → tăng số
+const KEY = "history-lab-v6"; // đổi mặc định theo app → tăng số
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
 let S = fresh();

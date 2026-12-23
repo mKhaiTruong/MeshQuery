@@ -175,6 +175,11 @@ class PostgresTicketRepository:
                 },
             )
 
+    def delete(self, ticket_id: str) -> None:
+        """Xoá hẳn dòng của ticket; không có thì thôi."""
+        with self._engine.begin() as connection:
+            connection.execute(text(f"DELETE FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id})
+
 
 class PostgresLLMUsageStore:
     """`LLMUsageStore` trên Postgres: 1 dòng / ngày, nhiều instance và restart dùng chung bộ đếm.

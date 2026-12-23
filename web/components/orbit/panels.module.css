@@ -235,32 +235,35 @@
   font-size: 0.9375rem;
   color: var(--chat-muted);
 }
-/* Màu trạng thái (Khuê chọn 2026-12-23, bỏ aura vì trông không chuyên nghiệp). Ready có thêm mặt trống đồng (.dongson). */
+/* Lúc nghỉ mọi thứ đen trắng; chữ trạng thái chỉ có màu khi hover (Khuê 2026-12-23: để màu sẵn "nhìn cheap").
+   --hue = màu của trạng thái, --st = màu đang hiện. Gate 1 / 2 không có màu riêng. */
 .item {
-  --st: var(--st-gate);
+  --hue: var(--chat-ink);
+  --st: var(--chat-ink);
 }
 .item[data-status="published"] {
-  --st: var(--st-ready);
+  --hue: var(--st-ready);
   --drum-px: 200px; /* = DRUM_PX trong panels.tsx */
   --drum-right: 36px; /* chừa cột "\" */
 }
 .item[data-status="needs_clarification"] {
-  --st: var(--st-waiting);
+  --hue: var(--st-waiting);
 }
-.item[data-status="unsupported"] {
-  --st: var(--st-scope);
+.item:is([data-status="unsupported"], [data-status="rejected"], [data-status="failed"]) {
+  --hue: var(--st-unsupported);
 }
-.item[data-status="rejected"] {
-  --st: var(--st-back);
-}
-.item[data-status="failed"] {
-  --st: var(--st-error);
+.item:hover,
+.item:has(:focus-visible) {
+  --st: var(--hue);
 }
 .status {
   color: var(--st);
-}
-.status:is([data-status="published"], [data-status="needs_clarification"], [data-status="rejected"], [data-status="unsupported"], [data-status="failed"]) {
   font-weight: 600;
+  transition: color 180ms ease;
+}
+.status:is([data-status="awaiting_plan_approval"], [data-status="awaiting_report_review"]) {
+  color: inherit;
+  font-weight: inherit;
 }
 
 /* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, nằm bên trái nút "\" và bị 2 mép dòng cắt ngang. "remove?"
@@ -277,7 +280,7 @@
   position: absolute;
   inset: 0 var(--drum-right) 0 auto;
   width: var(--drum-px);
-  background: var(--st);
+  background: var(--chat-ink);
   mask: var(--drum) center / var(--drum-px) no-repeat;
   pointer-events: none;
   transition: opacity 240ms ease;
@@ -330,7 +333,7 @@
 .status {
   white-space: nowrap;
 }
-/* Lý do dừng (Sent back / Out of scope / Waiting for you / Error): 1 dòng, cắt "…" nếu dài. */
+/* Câu app hỏi lại (Waiting for you): 1 dòng, cắt "…" nếu dài. */
 .reason {
   flex: 1 1 240px;
   min-width: 0;
@@ -349,9 +352,6 @@
   list-style: none;
   padding: 0;
   margin: 0;
-}
-.item[data-status="published"] .track {
-  --dot: var(--st);
 }
 .track li {
   width: 7px;
@@ -374,7 +374,7 @@
   box-shadow: inset 2px 0 0 var(--st);
   padding-left: 18px;
 }
-/* Bấm được: Ready → hạ màn sang ticket đó; Waiting for you → mở chỗ trả lời. */
+/* Bấm được: Ready → hạ màn sang ticket đó; Waiting for you → mở chỗ trả lời; Unsupported → mở lý do. */
 .head[role="button"] {
   cursor: pointer;
   border-radius: 8px;
@@ -395,7 +395,17 @@
 .head[aria-expanded="true"] .reason {
   white-space: normal; /* đang trả lời thì phải đọc được cả câu hỏi lại */
 }
-/* Chỗ trả lời: nở ra ngay dưới dòng. */
+.why {
+  max-width: 44rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--chat-ink) 65%, transparent);
+}
+.why strong {
+  font-weight: 600;
+  color: var(--chat-ink);
+}
+/* Chỗ trả lời / lý do: nở ra ngay dưới dòng. */
 .answerBox {
   display: grid;
   grid-template-rows: 0fr;

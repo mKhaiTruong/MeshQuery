@@ -347,6 +347,20 @@ class TicketService(TicketInsightsMixin):
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
 
+    async def delete(self, ticket_id: str, viewer: Viewer) -> None:
+        """Xoá hẳn 1 ticket (mọi trạng thái), cả khỏi hàng đợi của Analyst; không khôi phục được.
+
+        Chạy trong lock của ticket: Planner / Gate đang xử lý thì chờ xong mới xoá, nên lượt `save` cuối của nó
+        không làm ticket sống lại. Thao tác xếp hàng sau lượt xoá nhận `TicketNotFoundError`.
+
+        Raises:
+            TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
+        """
+        async with self._locks[ticket_id]:
+            status = self.get(ticket_id, viewer).ticket.status
+            self.store.delete(ticket_id)
+            logger.info("ticket deleted id=%s by=%s status=%s", ticket_id, viewer.user_id, status)
+
     def _confirm_proposal(self, record: TicketRecord) -> None:
         """Đưa plan đề xuất đã lưu vào Gate 1 như 1 kết quả READY (không gọi Planner / LLM).
 

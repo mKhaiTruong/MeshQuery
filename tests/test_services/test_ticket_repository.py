@@ -175,6 +175,15 @@ async def test_list_skips_unreadable_row_but_get_still_raises(caplog):
     with pytest.raises(ValidationError):
         repo.get("t_old")
 
+
+def test_delete_binds_ticket_id_in_its_own_transaction():
+    engine = MagicMock()
+    PostgresTicketRepository(engine=engine, table="tickets_x").delete("t_1'; DROP TABLE tickets_x; --")
+    statement, params = engine.begin.return_value.__enter__.return_value.execute.call_args.args
+    assert str(statement) == "DELETE FROM tickets_x WHERE ticket_id = :ticket_id"
+    assert params == {"ticket_id": "t_1'; DROP TABLE tickets_x; --"}
+
+
 # ----- Postgres thật (skip khi không có DB) -----
 
 
@@ -224,6 +233,10 @@ async def test_postgres_save_get_list_and_survive_restart(pg_engine, pg_table):
             text(f"SELECT status FROM {pg_table} WHERE ticket_id = :id"), {"id": second.ticket.ticket_id}
         ).scalar_one()
     assert status == "rejected"
+
+    repo.delete(first.ticket.ticket_id)
+    repo.delete("khong-co")  # không có thì thôi
+    assert restarted.list_newest_first() == [second]
 
 
 # ----- LLM daily budget trên Postgres thật (skip khi không có DB) -----

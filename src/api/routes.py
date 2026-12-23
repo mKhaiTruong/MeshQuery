@@ -446,6 +446,20 @@ async def get_ticket(ticket_id: str, user: AnyUser, service: Service) -> TicketV
         return _error_response(exc, ticket_id)
 
 
+@router.delete("/tickets/{ticket_id}", status_code=204, response_model=None)
+async def delete_ticket(ticket_id: str, user: Manager, service: Service) -> Response:
+    """Manager xoá hẳn 1 ticket của mình, ở mọi trạng thái; không khôi phục được.
+
+    Returns:
+        `204` rỗng; `404` nếu không tồn tại (kể cả đã xoá) hoặc là ticket của Manager khác; `403` khi là Analyst.
+    """
+    try:
+        await service.delete(ticket_id, user)
+    except _HANDLED_ERRORS as exc:
+        return _error_response(exc, ticket_id)
+    return Response(status_code=204)
+
+
 @router.post("/tickets/{ticket_id}/clarification", response_model=TicketView)
 async def clarify_ticket(
     ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service

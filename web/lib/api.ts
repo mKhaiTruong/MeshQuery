@@ -65,6 +65,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     const body: unknown = await res.json().catch(() => null);
     throw new ApiRequestError(res.status, toApiError(res.status, body));
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -80,10 +81,10 @@ export const httpApi: TicketApi = {
   planDecision: (id, b) => call(`/api/v1/tickets/${id}/plan/decision`, post(b)),
   reportDecision: (id, b) => call(`/api/v1/tickets/${id}/report/decision`, post(b)),
   getInsightEvidence: (id) => call(`/api/v1/tickets/${id}/report/insights/evidence`),
-  // Backend chưa có DELETE /tickets/{id} (Khuê chốt 2026-12-21: làm UI + mock trước) → báo rõ thay vì gọi 405.
-  deleteTicket: async () => {
-    throw new ApiRequestError(501, { code: "not_implemented", message: "Backend chưa hỗ trợ xoá ticket." });
-  },
+  deleteTicket: (id) =>
+    call<void>(`/api/v1/tickets/${id}`, { method: "DELETE" }).catch((e: unknown) => {
+      if (!(e instanceof ApiRequestError && e.status === 404)) throw e; // đã xoá ở tab khác: coi như xong
+    }),
   health: () => call("/api/health"),
 };
 

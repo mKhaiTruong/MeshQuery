@@ -43,7 +43,7 @@ class TicketRecord:
 
 
 class TicketRepository(Protocol):
-    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 3 method này.
+    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 4 method này.
 
     Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
     → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
@@ -61,6 +61,10 @@ class TicketRepository(Protocol):
         """Ghi record (tạo mới hoặc ghi đè theo `ticket.ticket_id`)."""
         ...
 
+    def delete(self, ticket_id: str) -> None:
+        """Xoá hẳn record; không có thì thôi (không raise)."""
+        ...
+
 
 class InMemoryTicketRepository(dict[str, TicketRecord]):
     """Repository trong RAM (restart server là mất), dùng cho demo và test.
@@ -76,6 +80,10 @@ class InMemoryTicketRepository(dict[str, TicketRecord]):
     def save(self, record: TicketRecord) -> None:
         """Ghi record theo `ticket.ticket_id`."""
         self[record.ticket.ticket_id] = record
+
+    def delete(self, ticket_id: str) -> None:
+        """Xoá record khỏi RAM."""
+        self.pop(ticket_id, None)
 
 
 def _with(ticket: Ticket, **update) -> Ticket:

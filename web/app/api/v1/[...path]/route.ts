@@ -8,4 +8,4 @@ async function handler(req: NextRequest, { params }: { params: Promise<{ path: s
   return proxy(req, `/api/v1/${path.join("/")}`);
 }
 
-export { handler as GET, handler as POST };
+export { handler as GET, handler as POST, handler as DELETE };
