@@ -314,14 +314,14 @@ def _rank_connector():
             "Top 2 chiến dịch theo chi phí quảng cáo tháng 10/2026",
             {"status": "ready", "intent": "rank_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
             {"metric": "ad_spend", "limit": 2, "direction": "desc"},
-            "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\n1. FB A (fb_1): 300 VND\n2. TT C (tt_1): 200 VND",
+            "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\n1. FB A: 300 VND\n2. TT C: 200 VND",
         ),
         (
             "Bottom 2 chiến dịch theo Reconciled ROAS tháng 10/2026",
             {"status": "ready", "intent": "rank_metric", "metrics": ["reconciled_roas"], "domains": ["marketing", "sales"]},
             {"metric": "reconciled_roas", "limit": 2, "direction": "asc"},
             # gg_1 không có Sales → 0 / 100 = 0.00; tt_1 = 50 / 200 = 0.25; fb_1 = 600 / 300 = 2.00 bị cắt.
-            "Reconciled ROAS kỳ 2026-10, 2 chiến dịch thấp nhất:\n1. GG B (gg_1): 0.00 lần\n2. TT C (tt_1): 0.25 lần",
+            "Reconciled ROAS kỳ 2026-10, 2 chiến dịch thấp nhất:\n1. GG B: 0.00 lần\n2. TT C: 0.25 lần",
         ),
     ],
     ids=["ad_spend_top2", "reconciled_roas_bottom2"],
@@ -367,7 +367,7 @@ async def test_rank_metric_runtime_end_to_end_with_real_registry(question, analy
     assert record.published_report.summary_text == edited
     assert record.published_report.metric_table == table
     assert [row.campaign_id for row in record.published_report.metric_table.rows] == [
-        line.split("(")[1].split(")")[0] for line in summary.split("\n")[1:]
+        {"FB A": "fb_1", "GG B": "gg_1", "TT C": "tt_1"}[line[3:].split(":")[0]] for line in summary.split("\n")[1:]
     ]
 
 
@@ -379,7 +379,7 @@ async def test_rank_metric_runtime_end_to_end_with_real_registry(question, analy
             {"status": "ready", "intent": "filter_metric", "metrics": ["ad_spend"], "domains": ["marketing"]},
             {"metric": "ad_spend", "operator": "gte", "value": "150", "unit": "VND"},
             "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 150 VND trở lên:\n"
-            "- FB A (fb_1): 300 VND\n- TT C (tt_1): 200 VND",
+            "- FB A: 300 VND\n- TT C: 200 VND",
         ),
         (
             "Chiến dịch nào có Reconciled ROAS < 2,5 lần tháng 10/2026?",
@@ -387,7 +387,7 @@ async def test_rank_metric_runtime_end_to_end_with_real_registry(question, analy
             {"metric": "reconciled_roas", "operator": "lt", "value": "2.5", "unit": "ratio"},
             # fb_1 = 600 / 300 = 2.00; tt_1 = 50 / 200 = 0.25; gg_1 không có Sales → 0.00. Sắp giảm dần.
             "Reconciled ROAS kỳ 2026-10, 3 chiến dịch có giá trị nhỏ hơn 2.5 lần:\n"
-            "- FB A (fb_1): 2.00 lần\n- TT C (tt_1): 0.25 lần\n- GG B (gg_1): 0.00 lần",
+            "- FB A: 2.00 lần\n- TT C: 0.25 lần\n- GG B: 0.00 lần",
         ),
     ],
     ids=["ad_spend_gte_150", "reconciled_roas_lt_2_5"],
@@ -478,8 +478,8 @@ TREND_CONNECTOR_DATA = (
             {"status": "ready", "intent": "trend_analysis", "metrics": ["ad_spend"], "domains": ["marketing"]},
             "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
             "- Tổng: 100 → 200 → 90 VND\n"
-            "- FB A (fb_1): 100 → 120 → – VND\n"
-            "- GG B (gg_1): – → 80 → 90 VND",
+            "- FB A: 100 → 120 VND → không chạy\n"
+            "- GG B: không chạy → 80 → 90 VND",
         ),
         (
             "Cho tôi chuỗi Reconciled ROAS từ tháng 8 đến tháng 10/2026.",
@@ -487,8 +487,8 @@ TREND_CONNECTOR_DATA = (
             # 09: fb_1 240 / 120 = 2.00, gg_1 không có Sales → 0.00, tổng 240 / 200 = 1.20; 10: gg_1 45 / 90 = 0.50.
             "Reconciled ROAS các kỳ 2026-08 → 2026-09 → 2026-10:\n"
             "- Tổng: 2.50 → 1.20 → 0.50 lần\n"
-            "- FB A (fb_1): 2.50 → 2.00 → – lần\n"
-            "- GG B (gg_1): – → 0.00 → 0.50 lần",
+            "- FB A: 2.50 → 2.00 lần → không chi tiền\n"
+            "- GG B: không chi tiền → 0.00 → 0.50 lần",
         ),
     ],
     ids=["ad_spend_3_months", "reconciled_roas_3_months"],
@@ -527,8 +527,9 @@ async def test_trend_analysis_runtime_end_to_end_with_real_registry(question, an
     assert draft.evidence.metric_table is None
     assert draft.evidence.checks.number == "pass"
 
-    # Gate 2: điền số vào chỗ "–" → 422, ticket giữ nguyên
-    wrong = summary.replace("→ – VND", "→ 0 VND").replace("→ – lần", "→ 0.00 lần")
+    # Gate 2: điền số vào chỗ "không chạy" / "không chi tiền" → 422, ticket giữ nguyên
+    wrong = summary.replace("VND → không chạy", "→ 0 VND").replace("lần → không chi tiền", "→ 0.00 lần")
+    assert wrong != summary
     with pytest.raises(InvalidTicketRequestError, match="does not match"):
         await service.decide_report(ticket_id, ReportDecision(action="approve", revision=1, edited_summary=wrong), ANA)
     assert service.get(ticket_id, ANA).ticket.status == "awaiting_report_review"

@@ -231,8 +231,12 @@ export function runPlan(plan: QueryPlan, draft: DraftReport): DraftReport {
     const rows = campaigns.map(({ campaign_id, campaign_name, channel }) => ({ campaign_id, campaign_name, channel, values: periods.map((p) => valueAt(campaign_id, p)) }));
     const totals = periods.map(total);
     evidence.trend_table = { metric, unit, periods, rows, totals };
-    const series = (values: (string | null)[]) => `${values.map((v) => v ?? "–").join(" → ")} ${UNIT_LABELS[unit]}`;
-    text = [`${METRIC_LABELS[metric]} các kỳ ${periods.join(" → ")}:`, `- Tổng: ${series(totals)}`, ...rows.map((r) => `- ${r.campaign_name} (${r.campaign_id}): ${series(r.values)}`)].join("\n");
+    const missing = unit === "ratio" ? "không chi tiền" : metric === "reconciled_revenue" ? "không có số liệu" : "không chạy"; // = trend_report.py
+    const series = (values: (string | null)[]) => {
+      const last = values.findLastIndex((v) => v !== null);
+      return values.map((v, i) => (v === null ? missing : i === last ? `${v} ${UNIT_LABELS[unit]}` : v)).join(" → ");
+    };
+    text = [`${METRIC_LABELS[metric]} các kỳ ${periods.join(" → ")}:`, `- Tổng: ${series(totals)}`, ...rows.map((r) => `- ${r.campaign_name}: ${series(r.values)}`)].join("\n");
   } else {
     evidence.rows = raw;
     text = only500k ? text500k(raw, periods[0]) : "";
@@ -303,7 +307,7 @@ function compareText(items: Comparison[], rows: EvidenceRow[]): string {
 function metricText(op: Extract<Operation, { op: "query_metric" | "rank_metric" | "filter_metric" }>, period: string, unit: MetricUnit, rows: MetricRow[]): string {
   const head = `${METRIC_LABELS[op.args.metric]} kỳ ${period}`;
   const u = UNIT_LABELS[unit];
-  const line = (r: MetricRow) => `${r.campaign_name} (${r.campaign_id}): ${r.value} ${u}`;
+  const line = (r: MetricRow) => `${r.campaign_name}: ${r.value} ${u}`;
   if (op.op === "query_metric") {
     return `${head} trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là ${rows.reduce((sum, r) => sum + Number(r.value), 0)} ${u}.`;
   }

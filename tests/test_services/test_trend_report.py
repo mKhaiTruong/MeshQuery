@@ -153,13 +153,13 @@ def test_trend_table_rejects_rows_of_wrong_width():
 # ----- render / validate -----
 
 
-def test_render_lists_series_in_period_order_with_dash_for_missing():
+def test_render_lists_series_in_period_order_and_says_why_a_value_is_missing():
     text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), SPEND))
     assert text == (
         "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
         "- Tổng: 100 → 200 → 90 VND\n"
-        "- FB A mới (fb_1): 100 → 120 → – VND\n"
-        "- GG B (gg_1): – → 80 → 90 VND"
+        "- FB A mới: 100 → 120 VND → không chạy\n"
+        "- GG B: không chạy → 80 → 90 VND"
     )
     # Chỉ liệt kê số, không nhận xét xu hướng.
     assert not any(word in text.lower() for word in ("tăng", "giảm", "xu hướng"))
@@ -177,8 +177,8 @@ def test_validate_accepts_exact_render_and_rejects_changed_value_or_dash():
     assert validate_trend_summary(f"\n{text}\n", table).passed
     wrong = validate_trend_summary(text.replace("120", "130"), table)
     assert (wrong.passed, wrong.code) == (False, "unsupported_claim")
-    # Điền số vào chỗ "–" (bịa giá trị cho kỳ không có dữ liệu) cũng bị chặn.
-    assert not validate_trend_summary(text.replace("120 → – VND", "120 → 0 VND"), table).passed
+    # Điền số vào chỗ "không chạy" (bịa giá trị cho kỳ không có dữ liệu) cũng bị chặn.
+    assert not validate_trend_summary(text.replace("120 VND → không chạy", "120 → 0 VND"), table).passed
 
 
 # ----- so sánh 2 kỳ trên 1 nguồn = xu hướng 2 kỳ -----

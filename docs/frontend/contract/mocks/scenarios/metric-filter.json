@@ -46,7 +46,7 @@
     "draft_ref": "uc03-happy",
     "draft_patch": {
       "report_id": "rp_metric_filter",
-      "summary_text": "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 250000000 VND trở lên:\n- Google Search Brand (gg_2031): 400000000 VND\n- FB Q4 Retarget (fb_1024): 300000000 VND",
+      "summary_text": "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 250000000 VND trở lên:\n- Google Search Brand: 400000000 VND\n- FB Q4 Retarget: 300000000 VND",
       "checks": {
         "grain": "pass",
         "number": "pass"

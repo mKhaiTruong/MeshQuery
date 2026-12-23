@@ -369,7 +369,7 @@ Manager ──POST /tickets──▶ Ticket
 - `rows`: mọi campaign xuất hiện ở **ít nhất 1 kỳ**, sắp theo `campaign_id`; kỳ campaign không có dòng (ở nguồn nền: Marketing khi metric dùng Marketing, ngược lại Sales) → `null`; ROAS có `ad_spend = 0` → `null`
 - `totals[i]`: metric trên các campaign của kỳ đó (metric thô = tổng; ROAS = Σ doanh thu / Σ `ad_spend`, làm tròn 2 chữ số); kỳ không có campaign hoặc ROAS có Σ spend = 0 → `null`
 - `campaign_name`, `channel`: từ kết quả Marketing, lấy kỳ mới nhất có tên; metric chỉ Sales → `null`
-- Số là **chuỗi Decimal** trong JSON như `MetricTable.value`; `summary_text` hiện `null` thành `–`, vd `"100 → 120 → – VND"`; tiền ≥ 1000 trong `summary_text` có dấu ngăn nghìn theo rule format số ở mục `Operation` (✅ B chốt 02/12), vd `"1.200.000 → 980.500 → – VND"`
+- Số là **chuỗi Decimal** trong JSON như `MetricTable.value`; `summary_text` hiện `null` thành chữ: ROAS → `không chi tiền`, chi phí / doanh thu quy gán → `không chạy`, doanh thu đối soát → `không có số liệu`; đơn vị đứng sau số cuối, vd `"100 → 120 VND → không chạy"`; tên campaign không kèm mã, trừ khi trùng tên; tiền ≥ 1000 trong `summary_text` có dấu ngăn nghìn theo rule format số ở mục `Operation` (✅ B chốt 02/12), vd `"1.200.000 → 980.500 VND → không chạy"`
 
 ### `DraftReport` (chờ Gate 2)
 

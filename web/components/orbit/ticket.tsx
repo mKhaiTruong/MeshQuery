@@ -4,10 +4,12 @@
  * t9 = trang 1 ticket Ready (mở từ dòng Ready ở History, sau màn lụa): CHỈ header (câu hỏi) + kệ đĩa (shelf.tsx);
  * mọi số liệu / lời / metadata nằm trong đĩa (Khuê 2026-12-22). result-div (kho "perfect ticket" ở kênh Result của menu-div) làm riêng sau (Khuê 2026-12-22).
  */
+import { useMemo } from "react";
 import { useTickets } from "@/hooks/tickets";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
 import { answersOf, askBack } from "@/lib/ask-back";
 import type { TicketView } from "@/lib/contract";
+import { withoutIds } from "@/lib/format";
 import { Answer } from "./answer";
 import { Shelf } from "./shelf";
 import { RollText, STOPPED, rise, stoppedWhy } from "./panels";
@@ -18,7 +20,8 @@ import s from "./ticket.module.css";
 export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
   const { data } = useTickets();
   const v = data?.find((x) => x.ticket.ticket_id === id);
-  const report = v?.published_report;
+  const raw = v?.published_report;
+  const report = useMemo(() => raw && withoutIds(raw), [raw]);
   return (
     <div className={`${p.panel} ${s.page}`}>
       <button type="button" className={`${p.back} ${p.roll} ${p.rise}`} style={rise(0)} onClick={onBack}>

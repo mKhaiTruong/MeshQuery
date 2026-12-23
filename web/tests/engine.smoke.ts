@@ -350,8 +350,8 @@ for (const [question, scenario, op] of INT02) {
       const displaySummary = formatSummaryMoney(pub.summary_text);
       ok(
         displaySummary.includes("630.000.000 → 730.000.000 → 1.000.000.000 VND") &&
-          displaySummary.includes("FB Q4 Retarget (fb_1024): 250.000.000 → 280.000.000 → 300.000.000 VND"),
-        "trend: phân cách mọi số tiền trong chuỗi, giữ mã campaign",
+          displaySummary.includes("FB Q4 Retarget: 250.000.000 → 280.000.000 → 300.000.000 VND"),
+        "trend: phân cách mọi số tiền trong chuỗi, không kèm mã campaign",
       );
       ok(take?.after.includes(formatMoneyFull(730_000_000)) && take.after.includes("2026-09"), "trend: so kỳ có số liền trước");
       const { trend_table: table } = pub;
@@ -377,6 +377,7 @@ ok(
     formatSummaryMoney("850.000 ₫ và 1234567.50 VND") === "850.000 ₫ và 1.234.567,50 VND" &&
     formatSummaryMoney("2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1234 → – → -54321 VND") ===
       "2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1.234 → – → -54.321 VND" &&
+    formatSummaryMoney("1234 → không chạy → 5678 VND → không chạy") === "1.234 → không chạy → 5.678 VND → không chạy" &&
     reportReaderSentences(rawMoneySummary, null).sentences[1] === "Chi phí là 1000000000 VND." &&
     toSpeech("Chi phí là 1000000000 VND.") === toSpeech("Chi phí là 1.000.000.000 VND."),
   "lời diễn giải: phân cách hàng nghìn, giữ kỳ, ROAS và văn bản gốc của bộ đọc",

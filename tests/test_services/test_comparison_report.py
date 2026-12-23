@@ -36,8 +36,8 @@ def test_two_source_comparison_gets_a_summary_the_analyst_can_approve():
     assert draft.summary_text == (
         "Reconciled ROAS các kỳ 2026-10 → 2026-11:\n"
         "- Tổng: 2.75 → 2.50 lần\n"
-        "- FB A (fb_1): 2.00 → – lần\n"
-        "- GG B (gg_1): 3.00 → 2.50 lần"
+        "- FB A: 2.00 lần → không chi tiền\n"
+        "- GG B: 3.00 → 2.50 lần"
     )
     assert draft.evidence.checks.number == "pass"
     assert len(draft.evidence.comparisons) == 2 and len(draft.evidence.rows) == 4  # bảng đối soát vẫn nguyên

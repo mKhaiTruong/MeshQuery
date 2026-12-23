@@ -62,7 +62,7 @@
     "draft_ref": "uc03-happy",
     "draft_patch": {
       "report_id": "rp_metric_rank",
-      "summary_text": "Reconciled ROAS kỳ 2026-10, 3 chiến dịch cao nhất:\n1. FB Q4 Retarget (fb_1024): 4.50 lần\n2. Google Search Brand (gg_2031): 3.10 lần\n3. TikTok Awareness (tt_3007): 2.60 lần",
+      "summary_text": "Reconciled ROAS kỳ 2026-10, 3 chiến dịch cao nhất:\n1. FB Q4 Retarget: 4.50 lần\n2. Google Search Brand: 3.10 lần\n3. TikTok Awareness: 2.60 lần",
       "checks": {
         "grain": "pass",
         "number": "pass"

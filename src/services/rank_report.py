@@ -7,6 +7,8 @@ Like the query_metric writer, every number in the text comes from the ranked tab
 so the only valid edit is the exact rendered text.
 """
 
+from collections import Counter
+from collections.abc import Sequence
 from typing import Literal
 
 from src.models.schemas import MetricRow, MetricTable, TrendRow
@@ -18,9 +20,18 @@ _DIRECTION_LABELS = {"desc": "cao nhất", "asc": "thấp nhất"}
 UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
 
 
-def campaign_label(row: MetricRow | TrendRow) -> str:
-    """Return the campaign label: name with id when Marketing gave a name, otherwise the id."""
-    return f"{row.campaign_name} ({row.campaign_id})" if row.campaign_name else row.campaign_id
+def campaign_labels(rows: Sequence[MetricRow | TrendRow]) -> list[str]:
+    """Return one label per row: the campaign name, the id when Marketing gave no name.
+
+    A name shared by several rows keeps its id ("Sale (fb_1)"), so no two lines look the same.
+    """
+    names = Counter(row.campaign_name for row in rows)
+    return [
+        row.campaign_id if not row.campaign_name
+        else row.campaign_name if names[row.campaign_name] == 1
+        else f"{row.campaign_name} ({row.campaign_id})"
+        for row in rows
+    ]
 
 
 def render_rank_summary(table: MetricTable, *, limit: int, direction: RankDirection) -> str:
@@ -35,14 +46,17 @@ def render_rank_summary(table: MetricTable, *, limit: int, direction: RankDirect
         One header line and one numbered line per campaign, plus a note when
         fewer than `limit` campaigns have a value. Example:
         "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\\n"
-        "1. GG Search (gg_2031): 200 VND\\n2. FB Q4 (fb_1024): 1.200.100 VND"
+        "1. GG Search: 200 VND\\n2. FB Q4: 1.200.100 VND"
     """
     label = METRIC_LABELS[table.metric]
     if not table.rows:
         return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị để xếp hạng."
     unit = UNIT_LABELS[table.unit]
     lines = [f"{label} kỳ {table.period}, {limit} chiến dịch {_DIRECTION_LABELS[direction]}:"]
-    lines += [f"{rank}. {campaign_label(row)}: {format_value(row.value, unit)} {unit}" for rank, row in enumerate(table.rows, 1)]
+    lines += [
+        f"{rank}. {name}: {format_value(row.value, unit)} {unit}"
+        for rank, (name, row) in enumerate(zip(campaign_labels(table.rows), table.rows), 1)
+    ]
     if len(table.rows) < limit:
         lines.append(f"Chỉ {len(table.rows)} chiến dịch có giá trị để xếp hạng.")
     return "\n".join(lines)

@@ -252,6 +252,7 @@ def summary_claims(summary, case):
         expected = {row["campaign_id"]: [row["reported_roas"], row["reconciled_roas"]]
                     for row in facts["rows"] if row["flagged"]}
     unit = (metric or trend or {}).get("unit", "ratio")
+    ids = {row["campaign_name"]: row["campaign_id"] for row in (metric or trend or {}).get("rows", []) if row.get("campaign_name")}
     hits = total = 0
     seen = set()
     lines = summary.splitlines()
@@ -281,12 +282,13 @@ def summary_claims(summary, case):
             continue
         label, values = line.split(":", 1)
         match = re.search(r"\(([^()]+)\)$", label)
-        key = match[1] if match else re.sub(r"^(?:- |\d+\. )", "", label)
+        name = re.sub(r"^(?:- |\d+\. )", "", label)
+        key = match[1] if match else ids.get(name, name)
         total += 1
         if key in expected and key not in seen:
             observed = numeric_text(values, unit)
             want = [value for value in expected[key] if value is not None]
-            hits += compare(want, observed) and values.count("–") == expected[key].count(None)
+            hits += compare(want, observed) and values.count("không c") == expected[key].count(None)  # không chạy / chi tiền / có số liệu
             seen.add(key)
     if case["intent"] == "query_metric":
         if op["scope"] == "total":

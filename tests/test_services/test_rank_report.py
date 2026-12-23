@@ -85,8 +85,8 @@ def test_render_lists_ranked_campaigns_with_unit():
     _, text = _render("ad_spend", 2, "desc")
     assert text == (
         "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\n"
-        "1. FB A (fb_1): 300 VND\n"
-        "2. TT C (tt_1): 200 VND"
+        "1. FB A: 300 VND\n"
+        "2. TT C: 200 VND"
     )
 
 
@@ -94,9 +94,9 @@ def test_render_roas_notes_fewer_campaigns_than_limit():
     _, text = _render("reported_roas", 5, "asc")
     assert text == (
         "Reported ROAS kỳ 2026-10, 5 chiến dịch thấp nhất:\n"
-        "1. TT C (tt_1): 0.50 lần\n"
-        "2. FB A (fb_1): 3.00 lần\n"
-        "3. GG B (gg_1): 3.00 lần\n"
+        "1. TT C: 0.50 lần\n"
+        "2. FB A: 3.00 lần\n"
+        "3. GG B: 3.00 lần\n"
         "Chỉ 3 chiến dịch có giá trị để xếp hạng."
     )
 

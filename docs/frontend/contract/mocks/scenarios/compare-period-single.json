@@ -26,7 +26,7 @@
     "draft_ref": "uc03-happy",
     "draft_patch": {
       "report_id": "rp_compare_single",
-      "summary_text": "Chi phí quảng cáo các kỳ 2026-09 → 2026-10:\n- Tổng: 730000000 → 1000000000 VND\n- FB Q4 Retarget (fb_1024): 280000000 → 300000000 VND\n- FB Prospecting (fb_1031): 60000000 → 200000000 VND\n- Google Search Brand (gg_2031): 390000000 → 400000000 VND\n- TikTok Awareness (tt_3007): – → 100000000 VND",
+      "summary_text": "Chi phí quảng cáo các kỳ 2026-09 → 2026-10:\n- Tổng: 730000000 → 1000000000 VND\n- FB Q4 Retarget: 280000000 → 300000000 VND\n- FB Prospecting: 60000000 → 200000000 VND\n- Google Search Brand: 390000000 → 400000000 VND\n- TikTok Awareness: không chạy → 100000000 VND",
       "checks": { "grain": "pass", "number": "pass" },
       "rows": [],
       "trend_table": {"metric": "ad_spend", "unit": "VND", "periods": ["2026-09", "2026-10"], "rows": [{"campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget", "channel": "facebook", "values": ["280000000", "300000000"]}, {"campaign_id": "fb_1031", "campaign_name": "FB Prospecting", "channel": "facebook", "values": ["60000000", "200000000"]}, {"campaign_id": "gg_2031", "campaign_name": "Google Search Brand", "channel": "google", "values": ["390000000", "400000000"]}, {"campaign_id": "tt_3007", "campaign_name": "TikTok Awareness", "channel": "tiktok", "values": [null, "100000000"]}], "totals": ["730000000", "1000000000"]},

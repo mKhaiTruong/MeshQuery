@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from src.models.schemas import MetricTable
 from src.services.metric_report import METRIC_LABELS, format_value
-from src.services.rank_report import UNIT_LABELS, campaign_label
+from src.services.rank_report import UNIT_LABELS, campaign_labels
 from src.services.report_grounding import GroundingResult
 
 # {v} = ngưỡng kèm đơn vị, vd "150 VND" / "2.5 lần".
@@ -35,7 +35,7 @@ def render_filter_summary(table: MetricTable, *, operator: str, threshold: Decim
     Returns:
         A header with the condition and match count, then one line per campaign.
         Example: "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 150 VND trở lên:\\n"
-        "- FB A (fb_1): 300 VND\\n- TT C (tt_1): 200 VND"
+        "- FB A: 300 VND\\n- TT C: 200 VND"
     """
     label = METRIC_LABELS[table.metric]
     unit = UNIT_LABELS[table.unit]
@@ -43,7 +43,9 @@ def render_filter_summary(table: MetricTable, *, operator: str, threshold: Decim
     if not table.rows:
         return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị {condition}."
     lines = [f"{label} kỳ {table.period}, {len(table.rows)} chiến dịch có giá trị {condition}:"]
-    lines += [f"- {campaign_label(row)}: {format_value(row.value, unit)} {unit}" for row in table.rows]
+    lines += [
+        f"- {name}: {format_value(row.value, unit)} {unit}" for name, row in zip(campaign_labels(table.rows), table.rows)
+    ]
     return "\n".join(lines)
 
 

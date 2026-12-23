@@ -85,8 +85,8 @@ def test_render_lists_matching_campaigns_with_condition():
     _, text = _render("ad_spend", "gte", "150", "VND")
     assert text == (
         "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch có giá trị từ 150 VND trở lên:\n"
-        "- FB A (fb_1): 300 VND\n"
-        "- TT C (tt_1): 200 VND"
+        "- FB A: 300 VND\n"
+        "- TT C: 200 VND"
     )
 
 

@@ -1,3 +1,5 @@
+import type { PublishedReport } from "./contract";
+
 const nf1 = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const nfInt = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 const nfRoas = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -40,10 +42,21 @@ export function formatMoneyFull(n: number | null | undefined, currency = "VND"):
   return `${nfInt.format(n)} ${currency === "VND" ? "₫" : currency}`;
 }
 
+/** "TikTok Awareness (tt_awareness): …" → "TikTok Awareness: …" cho Manager đọc; 2 campaign trùng tên thì giữ mã.
+ *  Báo cáo đánh cờ ROAS còn mã trong lời gốc vì Gate 2 dò từng dòng theo mã. */
+export function withoutIds<R extends Pick<PublishedReport, "summary_text" | "rows" | "metric_table" | "trend_table">>(report: R): R {
+  const idsOf = new Map<string, Set<string>>();
+  for (const x of [...report.rows, ...(report.metric_table?.rows ?? []), ...(report.trend_table?.rows ?? [])])
+    if (x.campaign_name) idsOf.set(x.campaign_name, (idsOf.get(x.campaign_name) ?? new Set()).add(x.campaign_id));
+  let text = report.summary_text;
+  for (const [name, ids] of idsOf) if (ids.size === 1) text = text.replaceAll(`${name} (${[...ids][0]})`, name);
+  return text === report.summary_text ? report : { ...report, summary_text: text };
+}
+
 /** Nhóm số tiền trong lời diễn giải, kể cả chuỗi xu hướng chỉ ghi đơn vị ở cuối dòng. */
 export function formatSummaryMoney(text: string): string {
   return text.replace(
-    /(?<![\p{L}\p{N}_.,/])(\d{4,})(?:[.,](\d+))?(?=(?:[\t \u00a0]*→[\t \u00a0]*(?:[+−-]?\d+(?:[.,]\d+)*|[–—]))*[\t \u00a0]*(?:VND|đồng|đ|₫)(?![\p{L}\p{N}_]))/giu,
+    /(?<![\p{L}\p{N}_.,/])(\d{4,})(?:[.,](\d+))?(?=(?:[\t \u00a0]*→[\t \u00a0]*(?:[+−-]?\d+(?:[.,]\d+)*|[–—]|không [\p{L} ]+?))*[\t \u00a0]*(?:VND|đồng|đ|₫)(?![\p{L}\p{N}_]))/giu,
     (_, integer: string, fraction?: string) => `${integer.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${fraction ? `,${fraction}` : ""}`,
   );
 }

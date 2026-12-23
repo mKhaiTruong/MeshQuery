@@ -11,7 +11,7 @@ import type { PublishedReport } from "@/lib/contract";
 import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, type SentenceLink } from "@/lib/sentence-charts";
 import { splitSentences } from "@/hooks/useReportReader";
-import { formatSummaryMoney } from "@/lib/format";
+import { formatSummaryMoney, withoutIds } from "@/lib/format";
 import { MiniChart } from "./charts";
 import s from "./report.module.css";
 
@@ -23,7 +23,8 @@ export function useReportParts(report: PublishedReport) {
   return { cards, charts, scope, sentences, links };
 }
 
-export function ReportView({ report }: { report: PublishedReport }) {
+export function ReportView({ report: raw }: { report: PublishedReport }) {
+  const report = useMemo(() => withoutIds(raw), [raw]);
   const { charts, sentences, links } = useReportParts(report);
   const breaks = useMemo(() => lineBreaks(report.summary_text, sentences), [report.summary_text, sentences]);
   const [hover, setHover] = useState<number | null>(null);
