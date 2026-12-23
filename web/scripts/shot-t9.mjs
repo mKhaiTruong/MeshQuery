@@ -42,6 +42,7 @@ const JOBS = [
   { key: "spend", ask: "Xếp hạng top 3 campaign theo Reconciled ROAS tháng 9", patch: spendRank },
   { key: "text", ask: "Chi phí quảng cáo tháng 11 so với tháng 10" }, // báo cáo chỉ có chữ
   { key: "ten", ask: null, id: "seed-0001", patch: tenCampaigns }, // thử lúc đông
+  { key: "tenlow", ask: null, id: "seed-0001", patch: tenCampaigns, h: 740 },
 ];
 const ONLY = process.argv[6]?.split(",");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -102,6 +103,9 @@ async function job(j) {
   // Card có chiều cao cố định theo màn → nội dung mặt card có thể dài hơn card.
   const over = await ev(`[...document.querySelectorAll('[aria-label^="Open "]')].filter((e) => { const f = e.firstElementChild; return f.scrollHeight > f.clientHeight + 1 || f.scrollWidth > f.clientWidth + 1; }).map((e) => e.getAttribute("aria-label").slice(0, 14))`);
   if (over.length) logs.push(`${j.key}: mặt card TRÀN ${over.join(", ")}`);
+  // Hình thu nhỏ có khung cố định: tràn thì đè lên icon / tên chứ không làm mặt card dài ra.
+  const spill = await ev(`[...document.querySelectorAll('[class*="thumb_thumb"]')].filter((e) => { const b = e.getBoundingClientRect(); return [...e.querySelectorAll("*")].some((x) => { const r = x.getBoundingClientRect(); return r.height > 0 && !x.closest("svg") && (r.top < b.top - 7 || r.bottom > b.bottom + 1 || r.right > b.right + 1); }); }).map((e) => e.closest("button").getAttribute("aria-label").slice(0, 14))`);
+  if (spill.length) logs.push(`${j.key}: hình thu nhỏ TRÀN ${spill.join(", ")}`);
   // Mở lần lượt Overview + từng biểu đồ, mỗi card 1 ảnh.
   const open = async (label, name) => {
     await ev(`document.querySelector('[aria-label^="${label}"]').click()`);

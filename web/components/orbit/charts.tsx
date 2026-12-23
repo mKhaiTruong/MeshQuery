@@ -127,7 +127,7 @@ const late = (i: number) => ({ "--i": i }) as CSSProperties;
 /* ───────────── thanh ngang ───────────── */
 
 const HBAR = { bar: 25, pair: 2, row: 25 }; // px: dày 1 thanh, khe 2 thanh cùng campaign, khe giữa 2 campaign
-export const REST = 0.5; // có campaign ⚑ thì các campaign khác nhạt còn chừng này
+const REST = 0.5; // có campaign ⚑ thì các campaign khác nhạt còn chừng này
 
 function HBars({ chart, lit, room }: { chart: BarChart; lit: Lit; room: number }) {
   const keys = chart.series.map((x) => x.key);

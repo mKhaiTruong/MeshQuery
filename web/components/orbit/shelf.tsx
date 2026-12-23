@@ -21,7 +21,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MiniChart } from "./charts";
 import { OverviewFace, OverviewInside } from "./overview";
 import { useReportParts } from "./report";
-import { Thumb } from "./thumb";
+import { Thumb, facePoints, starsOf } from "./thumb";
 import s from "./shelf.module.css";
 
 const RECORD_COVER = 0.78; // đĩa mở chiếm chừng này bề rộng / cao chat-div (phần còn lại = nền bấm để thoát)
@@ -42,6 +42,7 @@ const OVERVIEW = "__overview"; // id của card Tổng quan (không trùng id bi
 export function Shelf({ report }: { report: PublishedReport }) {
   const { cards, charts, scope, sentences } = useReportParts(report);
   const answer = useMemo(() => reportAnswer(report), [report]);
+  const stars = useMemo(() => starsOf(charts, answer?.name), [charts, answer]);
   const overview = { report, cards, charts, scope, sentences, answer };
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
@@ -146,7 +147,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
           aria-label={`Open chart ${i + 1}: ${c.title}`}
           onClick={() => pick(c.id)}
         >
-          <Face chart={c} index={i} />
+          <Face chart={c} index={i} stars={stars} />
         </button>
       ))}
       {open &&
@@ -163,7 +164,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
             />
             <div ref={record} className={s.record} data-phase={open.phase} role="dialog" aria-modal aria-label={opened?.title ?? "Overview"}>
               <div className={s.recordCover} aria-hidden>
-                {opened ? <Face chart={opened} index={openedAt} /> : <OverviewFace {...overview} />}
+                {opened ? <Face chart={opened} index={openedAt} stars={stars} /> : <OverviewFace {...overview} />}
               </div>
               {opened ? (
                 <div className={`${s.recordBody} ${s.chartBody}`}>
@@ -192,19 +193,21 @@ const KIND: Record<DashChart["kind"], { icon: LucideIcon; label: string }> = {
 
 /** Mặt card biểu đồ: icon kiểu biểu đồ + số (như logo) góc trên; biểu đồ thu nhỏ; tên biểu đồ + tháng ở đáy; dòng meta chỉ
  *  lộ khi hover. */
-function Face({ chart, index }: { chart: DashChart; index: number }) {
+function Face({ chart, index, stars }: { chart: DashChart; index: number; stars: Set<string> }) {
   const { icon: Icon, label } = KIND[chart.kind];
   const { main, period } = splitTitle(chart.title);
+  const shown = chart.kind === "hbar" || chart.kind === "column" ? facePoints(chart, stars).length : chart.data.length;
+  const under = [period && scopeText({ periods: period.split(" và ") }), shown < chart.data.length && `${shown}/${chart.data.length} campaign`].filter(Boolean).join(" · ");
   return (
     <span className={`${s.face} ${s.chartFace}`}>
       <span className={s.logo}>
         <Icon size={22} strokeWidth={2.2} />
         <span>{pad(index + 1)}</span>
       </span>
-      <Thumb chart={chart} />
+      <Thumb chart={chart} stars={stars} />
       <span className={s.foot}>
         <span className={s.headline}>{main}</span>
-        {period && <span className={s.when}>{scopeText({ periods: period.split(" và ") })}</span>}
+        {under && <span className={s.when}>{under}</span>}
         <span className={s.more}>
           <span>
             {label} · Open chart <ArrowRight size={16} strokeWidth={2} />

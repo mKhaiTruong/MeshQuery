@@ -42,6 +42,10 @@
 .chartFace {
   padding: 24px 20px 22px; /* px (không %): bìa đang bay giữ y lề của card nhỏ */
 }
+.chartFace .foot {
+  min-height: 3.9rem; /* tên 2 dòng + tháng: tên ngắn thì chân hình 2 card vẫn ngang nhau */
+  justify-content: flex-end;
+}
 .chartFace .logo {
   font-size: 1.15rem;
 }
