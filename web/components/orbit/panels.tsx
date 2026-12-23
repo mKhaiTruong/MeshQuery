@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
+import { WEAVE } from "./weave";
 import s from "./panels.module.css";
 
 /** Nhãn trạng thái ngắn. */
@@ -169,6 +170,7 @@ function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: ()
 function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: () => void; onRemove: () => void; onQuick: () => void }) {
   const t = v.ticket;
   const ready = t.status === "published";
+  const asking = t.status === "needs_clarification";
   const step = STEP[t.status];
   const reason =
     t.status === "rejected"
@@ -194,11 +196,37 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
           <When iso={t.created_at} />
           {step !== undefined && <Track step={step} />}
           <span className={s.status} data-status={t.status}>
-            {STATUS_TEXT[t.status]}
+            {asking ? <Letters text={STATUS_TEXT[t.status]} className={s.hop} /> : STATUS_TEXT[t.status]}
           </span>
-          {reason && <span className={s.reason}>{reason}</span>}
+          {ready && <Weave />}
+          {reason && <span className={s.reason}>{asking ? <Letters text={reason} className={s.key} /> : reason}</span>}
         </div>
       </div>
+    </>
+  );
+}
+
+/** Dấu riêng của ticket Ready: dải thổ cẩm, hover thì dệt dài ra (panels.module.css `.weave`). */
+function Weave() {
+  return (
+    <span className={s.weave} style={{ "--weave": WEAVE.image, "--unit": `${WEAVE.unit}px`, "--rest": `${WEAVE.rest}px` } as CSSProperties} aria-hidden>
+      <span />
+    </span>
+  );
+}
+
+/** Tách từng chữ để chạy animation lệch pha (`--i`); trình đọc màn hình vẫn nghe nguyên câu. */
+function Letters({ text, className }: { text: string; className: string }) {
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {[...text.normalize("NFC")].map((c, i) => (
+          <span key={i} className={className} style={{ "--i": i } as CSSProperties}>
+            {c === " " ? "\u00a0" : c}
+          </span>
+        ))}
+      </span>
     </>
   );
 }

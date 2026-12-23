@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
   History lab: các dòng ticket ở History của /manager (web/components/orbit/panels.tsx + panels.module.css), tách riêng, không
-  cần Next. Mở thẳng file này. Bấm 1 dòng (hoặc 1 nút trạng thái) → chọn màu ở bảng màu, bật / tắt aura → "Copy config" →
-  port về --st-* / --aura ở orbit.module.css và .item::before ở panels.module.css. Mặc định = số đang ship.
+  cần Next. Mở thẳng file này. Bấm 1 dòng (hoặc 1 nút trạng thái) → chọn màu; rê chuột vào Ready / Waiting for you → xem
+  hiệu ứng → "Copy config" → port về --st-* ở orbit.module.css, weave.ts, .weave / .hop / .key ở panels.module.css. Mặc định =
+  số đang ship.
 -->
 <html lang="vi">
 <head>
@@ -22,12 +23,15 @@
   .list, .track { list-style: none; margin: 0; padding: 0; }
   .item { position: relative; padding: 20px 0; border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent); cursor: pointer; }
   .item[data-key="you"] { padding-left: 18px; box-shadow: inset 2px 0 0 var(--st); }
-  .item[data-aura="true"]::before {
-    content: ""; position: absolute; pointer-events: none;
-    top: calc(-1 * var(--up)); bottom: calc(-1 * var(--down)); left: calc(-1 * var(--left)); width: min(var(--w), 85%);
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--st) var(--aura), transparent), color-mix(in srgb, var(--st) calc(var(--aura) * 0.55), transparent) 45%, transparent);
-  }
-  .body { position: relative; }
+  /* Ready: dải thổ cẩm. Waiting for you: chữ nhún + câu hỏi lại gõ ra từng chữ. */
+  .weave { flex: 1 1 var(--rest); min-width: 0; height: var(--h); }
+  .weave > span { display: block; width: 100%; width: round(down, 100%, var(--unit)); min-width: min(100%, var(--rest)); height: 100%; background: var(--st); -webkit-mask: var(--weave) 0 0 repeat-x; mask: var(--weave) 0 0 repeat-x; clip-path: inset(0 calc(100% - var(--rest)) 0 0); transition: clip-path 450ms steps(24); }
+  .item:hover .weave > span { clip-path: inset(0); transition: clip-path var(--weave-ms) steps(60); }
+  .hop { display: inline-block; }
+  .item[data-key="you"]:hover .hop { animation: hop var(--hop-ms) cubic-bezier(0.3, 0, 0.3, 1) calc(var(--i) * 45ms) infinite; }
+  @keyframes hop { 0%, 32%, 100% { transform: none; } 14% { transform: translateY(calc(-1 * var(--hop-h))); } }
+  .item[data-key="you"]:hover .key { animation: key var(--key-ms) step-end calc(250ms + var(--i) * var(--key-ms)) backwards; }
+  @keyframes key { 0% { opacity: 0; } 1% { opacity: 1; box-shadow: 2px 0 0 var(--st); } }
   .question { margin: 0; font-size: 1.25rem; line-height: 1.5; }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 8px; font-size: 0.9375rem; color: var(--chat-muted); }
   .when { font-family: var(--font-mono); font-size: 0.875rem; }
@@ -39,7 +43,7 @@
   .track li { width: 7px; height: 7px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--chat-ink) 40%, transparent); }
   .track li[data-step="done"], .track li[data-step="now"] { background: var(--dot); border-color: var(--dot); }
   .track li[data-step="now"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 18%, transparent); }
-  .item[data-on="true"]::after { content: "◂ đang chỉnh"; position: absolute; right: 0; top: 26px; font-size: 12px; color: var(--chat-muted); }
+  .item[data-on="true"]::after { content: "◂ đang chỉnh"; position: absolute; right: 0; top: 26px; font-size: 12px; color: var(--chat-muted); pointer-events: none; }
 
   /* ───── Panel ───── */
   .panel { flex: 0 0 372px; overflow-y: auto; scrollbar-width: none; padding: 24px; border-radius: 40px; background: #1b1b1b; color: #ededed; font-size: 13px; }
@@ -64,10 +68,10 @@
   .own span { margin-left: auto; color: #999; }
   .own span[data-low="true"] { color: #ffb35c; }
   .check { display: flex; align-items: center; gap: 8px; margin: 7px 0; cursor: pointer; }
-  .row { display: grid; grid-template-columns: 104px 1fr 48px; align-items: center; gap: 10px; margin: 7px 0; }
+  .row { display: grid; grid-template-columns: 112px 1fr 56px; align-items: center; gap: 10px; margin: 7px 0; }
   .row input { width: 100%; }
   .row output { font-family: var(--font-mono); text-align: right; }
-  pre { margin: 12px 0 0; padding: 10px; border-radius: 10px; background: #2a2a2a; font-size: 11px; white-space: pre-wrap; user-select: all; }
+  pre { margin: 12px 0 0; padding: 10px; border-radius: 10px; background: #2a2a2a; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 </style>
 </head>
 <body>
@@ -84,7 +88,8 @@
   <h2 id="palTitle"></h2><div class="swatches" id="pal"></div>
   <label class="own"><input type="color" id="own" /> Tự chọn <code id="hex"></code><span id="contrast"></span></label>
   <h2>Kiểu của trạng thái này</h2><div id="flags"></div>
-  <h2>Aura (chung mọi trạng thái)</h2><div id="sliders"></div>
+  <h2>Ready · dải thổ cẩm (rê chuột để dệt)</h2><div class="chips" id="motifs"></div><div id="s-ready"></div>
+  <h2>Waiting for you · khi rê chuột</h2><div id="s-you"></div>
 </aside>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -106,29 +111,51 @@ const PALETTE = [
   ["Tím độc", "#8a14cc", "#c45cff"], ["Tím than", "#5b2fc9", "#a08bff"], ["Mận", "#7d1a86", "#e07bea"], ["Dương", "#1560e6", "#4c8dff"], ["Thép", "#47627f", "#93b1cf"], ["Xám", "#aaaaaa", "#6f6f6f"],
 ];
 const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { light: x[1], dark: x[2] }; };
-const st = (name, aura = false, bold = false, dots = false) => ({ ...p(name), aura, bold, dots });
+const st = (name, bold = true, dots = false) => ({ ...p(name), bold, dots });
 const APP = {
-  states: { ready: st("Lá", true, true), wait: st("Xám"), you: st("Cam"), back: st("Đỏ", true, true), scope: st("Tím độc"), error: st("Xám") },
-  aura: { light: 24, dark: 34, w: 760, up: 10, down: 22, left: 80 },
+  states: { ready: st("Lá", true, true), wait: st("Thép", false), you: st("Đất nung"), back: st("Tím than"), scope: st("Xám"), error: st("Máu") },
+  fx: { motifs: "Người · thoi · sao", stitch: 2, rest: 5, weaveMs: 1100, hopH: 5, hopMs: 1500, keyMs: 34 },
 };
 const SETS = {
   "Bản app": () => APP.states,
-  "Aura hết": () => ({ ready: st("Lá", true, true, true), wait: st("Xám"), you: st("Cam", true, true), back: st("Đỏ", true, true), scope: st("Tím độc", true, true), error: st("Gạch", true, true) }),
-  "Neon": () => ({ ready: st("Neon", true, true, true), wait: st("Thép"), you: st("Hổ phách", false, true), back: st("Hồng", true, true), scope: st("Tím độc", true, true), error: st("Đỏ", false, true) }),
-  "Trầm": () => ({ ready: st("Thông", true, true), wait: st("Thép"), you: st("Đất nung"), back: st("Rượu", true, true), scope: st("Mận"), error: st("Nâu") }),
+  "Đỏ cam": () => ({ ready: st("Lá", true, true), wait: st("Xám", false), you: st("Cam"), back: st("Đỏ"), scope: st("Tím độc"), error: st("Gạch") }),
+  "Neon": () => ({ ready: st("Neon", true, true), wait: st("Thép", false), you: st("Hổ phách"), back: st("Hồng"), scope: st("Tím độc"), error: st("Đỏ") }),
+  "Trầm": () => ({ ready: st("Thông", true, true), wait: st("Thép", false), you: st("Đất nung"), back: st("Rượu"), scope: st("Mận"), error: st("Nâu") }),
 };
-const SLIDERS = [
-  ["str", "Độ đậm", 0, 70, "%"], ["w", "Bề rộng", 200, 1100, "px"], ["up", "Lan lên", -20, 60, "px"], ["down", "Lan xuống", -20, 60, "px"], ["left", "Lệch trái", -200, 200, "px"],
-];
-const FLAGS = { aura: "Aura", bold: "Chữ đậm", dots: "Tô chấm Sent → Ready theo màu này" };
+const SLIDERS = {
+  ready: [["stitch", "Cỡ mũi thêu", 1, 4, "px"], ["rest", "Số hoạ tiết sẵn", 0, 16, ""], ["weaveMs", "Dệt trong", 300, 3000, "ms"]],
+  you: [["hopH", "Chữ nhún cao", 0, 12, "px"], ["hopMs", "Nhịp nhún", 700, 3000, "ms"], ["keyMs", "Gõ 1 chữ", 10, 120, "ms"]],
+};
+const FLAGS = { bold: "Chữ đậm", dots: "Tô chấm Sent → Ready theo màu này" };
 
-const KEY = "history-lab-v1"; // đổi mặc định theo app → tăng số
+// Hoạ tiết: chép từ web/components/orbit/weave.ts (# = 1 mũi thêu).
+const ART = {
+  DIAMOND: ["....#....", "...###...", "..##.##..", ".##.#.##.", "##.###.##", ".##.#.##.", "..##.##..", "...###...", "....#...."],
+  PERSON: ["#..###..#", "#..###..#", "##..#..##", ".#######.", "...###...", "...###...", "..#####..", ".##...##.", "##.....##"],
+  STAR: ["..#...#..", ".###.###.", "####.####", ".###.###.", "....#....", ".###.###.", "####.####", ".###.###.", "..#...#.."],
+  PEAKS: ["#...#", "##.##", ".###.", "..#..", ".....", "..#..", ".###.", "##.##", "#...#"],
+};
+const MOTIFS = {
+  "Người · thoi · sao": ["DIAMOND", "PEAKS", "PERSON", "PEAKS", "STAR", "PEAKS", "PERSON", "PEAKS"],
+  "Thoi · đỉnh": ["DIAMOND", "PEAKS"],
+  "Sao · thoi": ["STAR", "DIAMOND"],
+  "Người nắm tay": ["PERSON"],
+};
+function weave({ motifs, stitch, rest }) {
+  const seq = MOTIFS[motifs], size = (m) => ART[m][0].length + 2;
+  let x = 0, d = "", shown = -2;
+  for (const m of seq) { ART[m].forEach((row, y) => [...row].forEach((c, i) => { if (c === "#") d += `M${x + i} ${y}h1v1h-1z`; })); x += size(m); }
+  for (let i = 0; i < rest; i++) shown += size(seq[i % seq.length]);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${x * stitch}' height='${9 * stitch}' viewBox='0 0 ${x} 9' shape-rendering='crispEdges'><path d='${d}'/></svg>`;
+  return { "--weave": `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, "--unit": `${x * stitch}px`, "--rest": `${Math.max(0, shown) * stitch}px`, "--h": `${9 * stitch}px` };
+}
+
+const KEY = "history-lab-v2"; // đổi mặc định theo app → tăng số
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
 let S = fresh();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 const mode = () => (S.dark ? "dark" : "light");
-const auraKey = (k) => (k === "str" ? mode() : k); // độ đậm riêng từng theme
 
 /** Độ tương phản chữ / nền (WCAG): chữ cỡ này nên ≥ 4,5. */
 function contrast(a, b) {
@@ -142,14 +169,16 @@ const button = (html, on, click, cls = "chip") => {
   return b;
 };
 
+const letters = (text, cls) => [...text].map((ch, i) => `<span class="${cls}" style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
 function drawRows() {
+  const band = weave(S.fx);
   $("list").replaceChildren(...TICKETS.map((t) => {
     const c = S.states[t.key], li = document.createElement("li");
     li.className = "item";
-    Object.assign(li.dataset, { key: t.key, aura: c.aura, bold: c.bold, dots: c.dots, on: t.key === S.sel });
-    for (const [k, v] of Object.entries({ "--st": c[mode()], "--aura": `${S.aura[mode()]}%`, "--w": `${S.aura.w}px`, "--up": `${S.aura.up}px`, "--down": `${S.aura.down}px`, "--left": `${S.aura.left}px` })) li.style.setProperty(k, v);
+    Object.assign(li.dataset, { key: t.key, bold: c.bold, dots: c.dots, on: t.key === S.sel });
+    for (const [k, v] of Object.entries({ "--st": c[mode()], ...band, "--weave-ms": `${S.fx.weaveMs}ms`, "--hop-h": `${S.fx.hopH}px`, "--hop-ms": `${S.fx.hopMs}ms`, "--key-ms": `${S.fx.keyMs}ms` })) li.style.setProperty(k, v);
     const track = t.step ? `<ol class="track">${[0, 1, 2, 3].map((i) => `<li data-step="${i < t.step || t.step === 3 ? "done" : i === t.step ? "now" : "todo"}"></li>`).join("")}</ol>` : "";
-    li.innerHTML = `<div class="body"><p class="question">${t.q}</p><div class="meta"><time class="when">${t.when}</time>${track}<span class="status">${t.label}</span>${t.why ? `<span class="reason">${t.why}</span>` : ""}</div></div>`;
+    li.innerHTML = `<div class="body"><p class="question">${t.q}</p><div class="meta"><time class="when">${t.when}</time>${track}<span class="status">${t.key === "you" ? letters(t.label, "hop") : t.label}</span>${t.key === "ready" ? `<span class="weave"><span></span></span>` : ""}${t.why ? `<span class="reason">${t.key === "you" ? letters(t.why, "key") : t.why}</span>` : ""}</div></div>`;
     li.onclick = () => { S.sel = t.key; draw(); };
     return li;
   }));
@@ -172,11 +201,12 @@ function draw() {
     l.firstChild.onchange = (e) => { c[k] = e.target.checked; draw(); };
     return l;
   }));
-  $("sliders").replaceChildren(...SLIDERS.map(([k, n, min, max, unit]) => {
-    const l = document.createElement("label"), key = auraKey(k);
+  $("motifs").replaceChildren(...Object.keys(MOTIFS).map((n) => button(n, S.fx.motifs === n, () => { S.fx.motifs = n; })));
+  for (const [id, list] of Object.entries(SLIDERS)) $(`s-${id}`).replaceChildren(...list.map(([k, n, min, max, unit]) => {
+    const l = document.createElement("label");
     l.className = "row";
-    l.innerHTML = `${n}<input type="range" min="${min}" max="${max}" value="${S.aura[key]}"/><output>${S.aura[key]}${unit}</output>`;
-    l.querySelector("input").oninput = (e) => { S.aura[key] = +e.target.value; l.querySelector("output").textContent = e.target.value + unit; drawRows(); };
+    l.innerHTML = `${n}<input type="range" min="${min}" max="${max}" value="${S.fx[k]}"/><output>${S.fx[k]}${unit}</output>`;
+    l.querySelector("input").oninput = (e) => { S.fx[k] = +e.target.value; l.querySelector("output").textContent = e.target.value + unit; drawRows(); };
     return l;
   }));
   $("theme").textContent = S.dark ? "Xem theme sáng" : "Xem theme tối";
@@ -197,8 +227,8 @@ $("reset").onclick = () => { S = { ...fresh(), sel: S.sel, dark: S.dark }; draw(
 $("copy").onclick = () => {
   const changed = {};
   for (const [k, o] of Object.entries(APP.states)) for (const f in o) if (o[f] !== S.states[k][f]) changed[`${k}.${f}`] = `${o[f]} → ${S.states[k][f]}`;
-  for (const f in APP.aura) if (APP.aura[f] !== S.aura[f]) changed[`aura.${f}`] = `${APP.aura[f]} → ${S.aura[f]}`;
-  $("out").textContent = JSON.stringify({ changed, states: S.states, aura: S.aura });
+  for (const f in APP.fx) if (APP.fx[f] !== S.fx[f]) changed[`fx.${f}`] = `${APP.fx[f]} → ${S.fx[f]}`;
+  $("out").textContent = JSON.stringify({ changed, states: S.states, fx: S.fx });
   $("out").hidden = false;
   navigator.clipboard?.writeText($("out").textContent).then(() => { $("copy").textContent = "Đã copy ✓"; setTimeout(() => ($("copy").textContent = "Copy config"), 1400); }).catch(() => {});
 };
