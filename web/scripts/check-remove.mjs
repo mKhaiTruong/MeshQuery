@@ -42,13 +42,29 @@ check("bấm \\ 2 lần → dòng biến mất", (await count()) === n0 - 1);
 const undo = await mouse(`[...document.querySelectorAll('button')].find((b) => /undoBtn/.test(b.className))`); await sleep(900);
 check("bấm restore? → dòng quay lại", undo["trúng"] && (await count()) === n0, undo["trúng"] ? "" : `bị che bởi ${undo["đè"]}`);
 
+// Bấm đúp TẠI CHỖ: "\" trượt đi, "remove?" mọc lên dưới con trỏ → vẫn phải khôi phục được.
+{
+  const p = await mouse(slash("published")); await sleep(450);
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+  await sleep(700);
+  const gone = await count();
+  await mouse(`[...document.querySelectorAll('button')].find((b) => /undoBtn/.test(b.className))`); await sleep(900);
+  check("bấm đúp tại chỗ → xoá, restore? lấy lại được", gone === n0 - 1 && (await count()) === n0);
+}
+
 // Xoá thường ("\" → "remove?") trên từng loại ticket.
 for (const st of ["needs_clarification", "awaiting_plan_approval", "failed", "published"]) {
+  const late = st === "published"; // quá 2 giây = xoá luôn, không còn "restore?"
+  if (late) await sleep(5000); // "restore?" của dòng xoá trước tắt hẳn
   const n = await count(), a = await mouse(slash(st)); await sleep(600);
   check(`${st}: bấm \\ → hiện remove?`, a["trúng"] && (await armed(st)) === "true", a["trúng"] ? "" : `bị che bởi ${a["đè"]}`);
   if (!a["trúng"]) continue;
+  const side = JSON.parse(await ev(`(() => { const [s, c] = [...${row(st)}.querySelectorAll('button')].map((b) => b.getBoundingClientRect()), d = ${row(st)}.querySelector('[class*=dongson]')?.getBoundingClientRect(); return JSON.stringify([d?.right ?? 0, s.left, s.right, c.left]); })()`));
+  check(`${st}: thứ tự trống · \\ · remove? không đè nhau`, side[0] <= side[1] && side[2] <= side[3], side.map(Math.round).join(" "));
+  if (late) await sleep(1800);
   const b = await mouse(`${row(st)}.querySelectorAll('button')[1]`); await sleep(900);
-  check(`${st}: bấm remove? → mất dòng`, b["trúng"] && (await count()) === n - 1);
+  const undoable = await ev(`document.querySelector('[class*=undo][data-show]').dataset.show === "true"`);
+  check(`${st}: bấm remove? → mất dòng, ${late ? "không còn" : "có"} restore?`, b["trúng"] && (await count()) === n - 1 && undoable === !late);
 }
 await closeEdge(edge, P, () => send("Browser.close"));
 process.exit(bad ? 1 : 0);

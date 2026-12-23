@@ -38,10 +38,10 @@ export const stoppedWhy = ({ ticket: t, error }: TicketView) =>
 const STEP: Partial<Record<TicketStatus, number>> = { awaiting_plan_approval: 1, awaiting_report_review: 2, published: 3 };
 const STEPS = ["Sent", "Gate 1", "Gate 2", "Ready"];
 
-const QUICK_MS = 2000; // bấm "\" lần 2 trong chừng này = xoá nhanh; chậm hơn = tắt "remove?"
+const QUICK_MS = 2000; // bấm lần 2 trong chừng này = xoá nhanh (có "restore?"); chậm hơn: "\" = tắt, "remove?" = xoá luôn
 const UNDO_MS = 5000; // xoá nhanh: "restore?" ở lại chừng này rồi mới xoá thật
 
-const UNLOCK_MS = 460; // bấm dòng Ready: mặt trống vặn 1 nấc như mở khoá rồi mới hạ màn (vặn xong ở .drumFace: 620ms)
+const SPIN_UP_MS = 500; // bấm dòng Ready: mặt trống quay nhanh dần chừng này rồi mới hạ màn, quay tiếp tới khi màn che hết (= spinUp)
 
 const byNewest = (a: TicketView, b: TicketView) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at);
 const waiting = (v: TicketView) => v.ticket.status === "needs_clarification";
@@ -147,22 +147,20 @@ export function When({ iso }: { iso: string }) {
   );
 }
 
-/** Xoá ticket (Khuê chốt: không dùng dấu X, không popup): bấm "\" → "remove?" trồi lên, bấm "remove?" = xoá.
- *  Bấm "\" lần 2 trong QUICK_MS = xoá nhanh (có "restore?"); sau QUICK_MS = tắt "remove?". Rời chuột không tắt. */
+/** Xoá ticket (Khuê chốt: không dùng dấu X, không popup): bấm "\" → "\" và mặt trống trượt sang trái, "remove?" trồi lên
+ *  bên phải "\", tức là ngay dưới con trỏ. Vì vậy bấm lần 2 trong QUICK_MS, trúng nút nào cũng là xoá nhanh (có
+ *  "restore?"): bấm đúp không bao giờ mất hẳn ticket. Sau QUICK_MS: "\" = tắt, "remove?" = xoá. Rời chuột không tắt. */
 function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: () => void }) {
   const [armedAt, setArmedAt] = useState<number | null>(null);
   const armed = armedAt !== null;
-  const onSlash = () => {
-    const now = performance.now();
-    if (armedAt === null) setArmedAt(now);
-    else {
-      setArmedAt(null);
-      if (now - armedAt < QUICK_MS) onQuick();
-    }
+  const second = (late?: () => void) => {
+    setArmedAt(null);
+    if (performance.now() - armedAt! < QUICK_MS) onQuick();
+    else late?.();
   };
   return (
     <span className={s.remove} data-armed={armed}>
-      <button type="button" className={s.slash} aria-label="Remove this question" aria-expanded={armed} onClick={onSlash}>
+      <button type="button" className={s.slash} aria-label="Remove this question" aria-expanded={armed} onClick={() => (armed ? second() : setArmedAt(performance.now()))}>
         {"\\"}
       </button>
       <span className={s.confirmBox}>
@@ -171,10 +169,7 @@ function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: ()
           className={`${s.confirm} ${s.roll}`}
           aria-label="Confirm remove"
           tabIndex={armed ? 0 : -1}
-          onClick={() => {
-            setArmedAt(null);
-            onRemove();
-          }}
+          onClick={() => armed && second(onRemove)}
         >
           <RollText text="remove?" />
         </button>
@@ -191,19 +186,19 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   const question = asking ? askBack(v.error).ask : null;
   const said = answersOf(v).join(" · ");
   const reduced = useReducedMotion();
-  const [unlocking, setUnlocking] = useState(false);
+  const [spinning, setSpinning] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const open = () => {
     if (!ready || reduced) return onOpen();
-    if (unlocking) return;
-    setUnlocking(true);
-    timer.current = window.setTimeout(onOpen, UNLOCK_MS);
+    if (spinning) return;
+    setSpinning(true);
+    timer.current = window.setTimeout(onOpen, SPIN_UP_MS);
   };
   const onKeyDown = (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open());
   return (
     <>
-      {ready && <DrumFace unlocking={unlocking} />}
+      {ready && <DrumFace spinning={spinning} />}
       <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
       <div className={s.body}>
         <div className={s.head} role="button" tabIndex={0} onClick={open} onKeyDown={onKeyDown}>
@@ -233,12 +228,12 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   );
 }
 
-/** Dấu riêng của ticket Ready: mặt trống đồng bên phải, bị 2 mép dòng cắt ngang. Đứng yên, chỉ vặn 1 nấc khi mở ticket. */
+/** Dấu riêng của ticket Ready: mặt trống đồng bên phải, bị 2 mép dòng cắt ngang. Đứng yên, chỉ quay khi mở ticket. */
 const DRUM_PX = 200; // = --drum-px trong panels.module.css
 const DRUM = { "--drum": drumFace(DRUM_PX) } as CSSProperties;
-function DrumFace({ unlocking }: { unlocking: boolean }) {
+function DrumFace({ spinning }: { spinning: boolean }) {
   return (
-    <span className={s.dongson} data-unlocking={unlocking} aria-hidden>
+    <span className={s.dongson} data-spinning={spinning} aria-hidden>
       <span className={s.drumFace} style={DRUM} />
     </span>
   );

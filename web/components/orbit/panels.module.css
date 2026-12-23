@@ -121,16 +121,15 @@
   opacity: 0;
 }
 
-/* ───────── Xoá ticket (History): "\" mảnh bên phải → bấm → "remove?" trồi lên từ dưới ───────── */
+/* ───────── Xoá ticket (History): "\" mảnh bên phải → bấm → "\" (và mặt trống) trượt sang trái --room, nhường chỗ cho
+   "remove?" trồi lên ở sát mép phải ───────── */
 
 .remove {
   position: absolute;
   top: 18px;
   right: 0;
   display: flex;
-  flex-direction: row-reverse; /* "\" sát mép phải, "remove?" mọc ra bên trái nó */
   align-items: center;
-  gap: 12px;
   z-index: 1; /* .body cũng có position: thiếu dòng này thì .body che nút, bấm "\" lại trúng ticket */
   pointer-events: none; /* chỉ 2 nút nhận chuột, chỗ trống quanh nút vẫn là của ticket */
   transition: opacity 200ms ease;
@@ -158,6 +157,7 @@
   opacity: 0.25;
   transition:
     opacity 200ms ease,
+    translate var(--slide),
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .item:hover .slash,
@@ -172,6 +172,10 @@
 .remove[data-armed="true"] .slash {
   transform: rotate(12deg);
 }
+.remove[data-armed="true"] .slash,
+.item:has(.remove[data-armed="true"]) .dongson {
+  translate: calc(var(--room) * -1);
+}
 .slash:focus-visible,
 .confirm:focus-visible {
   outline: 1px solid var(--chat-ink);
@@ -181,7 +185,8 @@
 
 /* Khung cắt: "remove?" nằm dưới mép, bấm "\" thì trượt lên. */
 .confirmBox {
-  display: block;
+  position: absolute;
+  right: 0;
   overflow: hidden;
   padding: 4px 2px;
 }
@@ -211,9 +216,9 @@
   opacity: 1;
   visibility: visible;
   transition:
-    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 250ms ease,
-    visibility 0s;
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1) 120ms,
+    opacity 250ms ease 120ms,
+    visibility 0s; /* chờ "\" dọn chỗ rồi mới trồi lên */
 }
 .confirm:disabled {
   cursor: progress;
@@ -257,6 +262,8 @@
 /* Lúc nghỉ mọi thứ đen trắng; chữ trạng thái chỉ có màu khi hover (Khuê 2026-12-23: để màu sẵn "nhìn cheap").
    --hue = màu của trạng thái, --st = màu đang hiện. Gate 1 / 2 không có màu riêng. */
 .item {
+  --room: 82px; /* chỗ cho "remove?" */
+  --slide: 460ms cubic-bezier(0.22, 1, 0.36, 1);
   --hue: var(--chat-ink);
   --st: var(--chat-ink);
 }
@@ -285,15 +292,10 @@
   font-weight: inherit;
 }
 
-/* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, nằm bên trái nút "\" và bị 2 mép dòng cắt ngang. "remove?"
-   mọc ra đè lên mặt trống nên có nền riêng. Cỡ: Khuê chọn ở design/labs/history-lab.html. ── */
+/* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, nằm bên trái nút "\" và bị 2 mép dòng cắt ngang; chữ chừa sẵn
+   --room để mặt trống trượt sang trái không đè lên. Cỡ: Khuê chọn ở design/labs/history-lab.html. ── */
 .item[data-status="published"] :is(.question, .said) {
-  padding-right: calc(var(--drum-px) + var(--drum-right) + 24px);
-}
-.item[data-status="published"] .confirm {
-  padding: 7px 12px;
-  border-radius: 14px;
-  background: var(--chat-bg);
+  padding-right: calc(var(--drum-px) + var(--drum-right) + var(--room));
 }
 .dongson {
   position: absolute;
@@ -301,7 +303,9 @@
   width: var(--drum-px);
   overflow: hidden; /* khung đứng yên cắt theo 2 mép dòng, mặt trống tròn xoay bên trong */
   pointer-events: none;
-  transition: opacity 240ms ease;
+  transition:
+    opacity 240ms ease,
+    translate var(--slide);
 }
 .drumFace {
   position: absolute;
@@ -313,25 +317,25 @@
   mask: var(--drum) center / var(--drum-px) no-repeat;
   transition: background-color 180ms ease;
 }
-/* Mở ticket = vặn khoá: lấy đà ngược 1 chút, vặn 1 nấc 45° (= 1 con chim Lạc), quá đà rồi khớp lại. */
-.dongson[data-unlocking="true"] .drumFace {
-  animation: unlock 620ms both;
+/* Mở ticket: quay nhanh dần rồi quay đều tới khi màn che hết (Khuê 2026-12-23: "like a sharingan"). Quay ngược chiều kim
+   = chim Lạc bay tới. spinUp là đường t² nên vận tốc cuối đúng bằng vận tốc của spin: không khựng ở chỗ nối.
+   1 vòng / giây: nhanh hơn thì ở màn 120 Hz vành răng cưa trông như đứng yên. */
+.dongson[data-spinning="true"] .drumFace {
+  animation:
+    spinUp 500ms cubic-bezier(0.3333, 0, 0.6667, 0.3333) both,
+    spin 1000ms linear 500ms infinite;
 }
-@keyframes unlock {
-  0% {
-    transform: rotate(0);
-    animation-timing-function: ease-out;
+@keyframes spinUp {
+  to {
+    transform: rotate(-90deg);
   }
-  20% {
-    transform: rotate(-7deg);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+}
+@keyframes spin {
+  from {
+    transform: rotate(-90deg);
   }
-  76% {
-    transform: rotate(49deg);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: rotate(45deg);
+  to {
+    transform: rotate(-450deg);
   }
 }
 .item:hover .drumFace,
