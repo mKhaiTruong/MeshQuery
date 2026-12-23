@@ -283,7 +283,13 @@
   background: var(--chat-ink);
   mask: var(--drum) center / var(--drum-px) no-repeat;
   pointer-events: none;
-  transition: opacity 240ms ease;
+  transition:
+    opacity 240ms ease,
+    background-color 180ms ease;
+}
+.item:hover .dongson,
+.item:has(:focus-visible) .dongson {
+  background: #c87556; /* màu đồng (Khuê chọn), dùng cho cả 2 theme */
 }
 .item[data-gone="true"] .dongson {
   opacity: 0;

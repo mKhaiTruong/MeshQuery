@@ -29,7 +29,8 @@
   .item + .item { margin-top: 10px; }
   .item[data-key="ready"] { padding-block: var(--pad); }
   .item[data-key="ready"] .question { padding-right: var(--clear); }
-  .dongson { position: absolute; inset: 0; color: var(--chat-ink); pointer-events: none; }
+  .dongson { position: absolute; inset: 0; color: var(--chat-ink); pointer-events: none; transition: color 180ms ease; }
+  .item:hover .dongson { color: #c87556; }
   .dongson > * { position: absolute; background: currentColor; }
   .body { position: relative; }
   .hop { display: inline-block; white-space: pre; }
