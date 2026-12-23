@@ -1,0 +1,121 @@
+/**
+ * Kế hoạch (QueryPlan) → các thẻ trên bàn Analyst: app hiểu câu hỏi thế nào, viết bằng lời thường (tiếng Anh như phần còn
+ * lại của UI mới). Hàm thuần. `fixes` = câu góp ý mẫu cho đúng thẻ đó, là những câu Planner đọc được
+ * (backend `plan_revision.py`) nên giữ tiếng Việt.
+ */
+import type { DomainId, FilterOperator, MetricUnit, PreparedQuery, QueryPlan } from "./contract";
+import { decimalNumber, formatMetricValue, metricOperation } from "./metric";
+
+export interface PlanCard {
+  key: "metric" | "period" | "channels" | "rule";
+  label: string;
+  value: string;
+  hint?: string;
+  fixes: string[];
+}
+export interface SourceCard {
+  domain: DomainId;
+  label: string;
+  queries: PreparedQuery[];
+  value: string;
+  hint: string;
+}
+
+const METRIC: Record<string, { name: string; how: string }> = {
+  ad_spend: { name: "Ad spend", how: "What the ads cost" },
+  attributed_revenue: { name: "Attributed revenue", how: "Revenue the ad platforms claim" },
+  reconciled_revenue: { name: "Reconciled revenue", how: "Real sales after discounts and refunds" },
+  reported_roas: { name: "Reported ROAS", how: "Platform revenue ÷ ad spend" },
+  reconciled_roas: { name: "Reconciled ROAS", how: "Real sales ÷ ad spend" },
+};
+const metricName = (m: string) => METRIC[m]?.name ?? m;
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-10" → "October 2026" · "2026-W43" → "Week 43, 2026" · dạng khác giữ nguyên. */
+export function sayPeriod(p: string, short = false): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(p);
+  if (m && MONTHS[Number(m[2]) - 1]) return `${MONTHS[Number(m[2]) - 1].slice(0, short ? 3 : undefined)} ${m[1]}`;
+  const w = /^(\d{4})-W(\d{1,2})$/.exec(p);
+  return w ? `Week ${Number(w[2])}, ${w[1]}` : p;
+}
+/** Kỳ đầu → kỳ cuối, cùng năm thì năm viết 1 lần: "Aug – Nov 2026". */
+function saySpan(periods: string[]): string {
+  const [a, b] = [periods[0], periods[periods.length - 1]].map((p) => sayPeriod(p, true));
+  return a.slice(-4) === b.slice(-4) && !a.startsWith("Week") ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`;
+}
+
+const CHANNEL: Record<string, string> = { facebook: "Facebook", google: "Google", tiktok: "TikTok" };
+const channels = (xs: string[]) => xs.map((x) => CHANNEL[x] ?? x).join(", ");
+
+const OPERATOR: Record<FilterOperator, string> = { gt: "Over", gte: "At least", lt: "Under", lte: "At most", eq: "Exactly" };
+const amount = (v: string, unit: MetricUnit) => (unit === "VND" ? formatMetricValue(v, unit) : `${decimalNumber(v)}×`);
+
+export function planCards(plan: QueryPlan): PlanCard[] {
+  const { params } = plan;
+  const last = metricOperation(plan.operations);
+  const compare = plan.operations.find((o) => o.op === "compare_period");
+  const flags = plan.operations.some((o) => o.op === "flag_roas_gap");
+  const periods = [...new Set(plan.queries.map((q) => q.period))].sort();
+  const unit = params.grain === "week" ? "weeks" : "months";
+
+  const names = flags ? ["reported_roas", "reconciled_roas"] : last ? [last.args.metric] : (compare?.args.metrics ?? plan.metrics);
+  const scope = last?.op === "query_metric" && last.args.scope === "total" ? "One total" : "For each campaign";
+  const metric: PlanCard = {
+    key: "metric",
+    label: "Number",
+    value: names.map(metricName).join(" vs "),
+    hint: names.length === 1 && METRIC[names[0]] ? `${METRIC[names[0]].how}. ${scope}.` : `${scope}.`,
+    fixes: [],
+  };
+
+  const period: PlanCard = compare
+    ? { key: "period", label: "Period", value: sayPeriod(compare.args.target), hint: `Against ${sayPeriod(compare.args.base)}.`, fixes: [] }
+    : periods.length > 1
+      ? { key: "period", label: "Period", value: saySpan(periods), hint: `${periods.length} ${unit}, ${last?.op === "trend_analysis" ? "one by one" : "added up"}.`, fixes: [] }
+      : { key: "period", label: "Period", value: sayPeriod(periods[0] ?? params.period_start), hint: undefined, fixes: ["Đổi kỳ sang tháng 9/2026"] };
+
+  const only = params.channels?.length ? params.channels : null;
+  const except = params.exclude_channels?.length ? params.exclude_channels : null;
+  const channel: PlanCard = {
+    key: "channels",
+    label: "Channels",
+    value: only ? channels(only) : except ? `All but ${channels(except)}` : "All channels",
+    hint: only && except ? `Without ${channels(except)}.` : undefined,
+    fixes: ["Chỉ lấy TikTok", except?.includes("facebook") ? "Không loại Facebook nữa" : "Loại thêm Facebook"],
+  };
+
+  const rule = ruleCard(plan, last, flags);
+  return [metric, period, channel, ...(rule ? [rule] : [])];
+}
+
+function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, flags: boolean): PlanCard | null {
+  if (flags) {
+    const ratio = plan.params.low_ratio ?? 0.7;
+    return { key: "rule", label: "Flag when", value: `Reconciled < ${ratio} × reported`, hint: "Only campaigns at or above the median reported ROAS.", fixes: ["Ngưỡng 80%"] };
+  }
+  if (last?.op === "rank_metric")
+    return { key: "rule", label: "Keep", value: `Top ${last.args.limit}`, hint: last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: ["Lấy top 5"] };
+  if (last?.op === "filter_metric")
+    return {
+      key: "rule",
+      label: "Keep",
+      value: `${OPERATOR[last.args.operator]} ${amount(last.args.value, last.args.unit)}`,
+      fixes: last.args.unit === "VND" ? ["Ngưỡng 300 triệu"] : [],
+    };
+  return null;
+}
+
+/** Mỗi nguồn dữ liệu 1 thẻ; SQL của từng kỳ xem trong thẻ. */
+export function sourceCards(plan: QueryPlan): SourceCard[] {
+  return [...new Set(plan.queries.map((q) => q.domain))].map((domain) => {
+    const queries = plan.queries.filter((q) => q.domain === domain).sort((a, b) => a.period.localeCompare(b.period));
+    const periods = queries.map((q) => q.period);
+    return {
+      domain,
+      label: domain === "marketing" ? "Marketing" : "Sales",
+      queries,
+      value: queries.length === 1 ? "1 query" : `${queries.length} queries`,
+      hint: periods.length > 2 ? saySpan(periods) : periods.map((p) => sayPeriod(p, true)).join(", "),
+    };
+  });
+}

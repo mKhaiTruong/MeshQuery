@@ -58,7 +58,7 @@ export function usePlanDecision(id: string) {
   });
 }
 
-export function useReportDecision(id: string) {
+export function useReportDecision(id: string, { toast: notify = true }: { toast?: boolean } = {}) {
   const apply = useApply();
   const qc = useQueryClient();
   const { user } = useDemoUser();
@@ -69,6 +69,7 @@ export function useReportDecision(id: string) {
       // hoặc chuyển sang A1, callback của mutate() trong component có thể không chạy nữa.
       const prev = qc.getQueryData<TicketView>(keys.ticket(user?.id, id))?.draft_report;
       apply(v, true);
+      if (!notify) return;
       if (b.action === "approve") toast("Đã gửi Manager", "success");
       if (b.action === "revise") {
         // Duyệt nhận định giữ ticket ở Gate 2, kể cả khi tạo lại nhận định.

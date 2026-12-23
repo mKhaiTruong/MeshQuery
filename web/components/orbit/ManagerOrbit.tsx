@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { waveSwap } from "./wave";
+import { useClockFit, useInvert } from "./shell";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
 import { TicketFocus } from "./ticket";
@@ -14,19 +14,9 @@ import { MenuDiv, type Channel } from "./menu";
 import { OrbitClock } from "./clock";
 import s from "./orbit.module.css";
 
-const INVERT_KEY = "mq.manager.inverted";
-
 export function ManagerOrbit() {
-  // Invert Color: bảng màu tối cho cả 2 khung; nhớ trong localStorage (đọc sau mount → khỏi lệch hydrate).
-  // Đổi màu = làn sóng từ góc trái dưới (chỗ nút) lên phải trên (wave.ts).
   const reduced = useReducedMotion();
-  const [inverted, setInverted] = useState(false);
-  useEffect(() => setInverted(localStorage.getItem(INVERT_KEY) === "1"), []);
-  const toggleInvert = () => {
-    const next = !inverted;
-    localStorage.setItem(INVERT_KEY, next ? "1" : "0");
-    waveSwap(() => setInverted(next), reduced);
-  };
+  const [inverted, toggleInvert] = useInvert();
 
   // Trang đầu: bên phải là menu-div (kênh TV, menu.tsx). Bấm kênh Chat → OPEN: khung phải phóng to thành chat-div,
   // clock-div thu thành cột hẹp: đồng hồ nhỏ lên đầu cột, dưới là các nút mở thông tin.
@@ -48,16 +38,7 @@ export function ManagerOrbit() {
     if (open && view === "chat") chatRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [open, view]);
 
-  // Đồng hồ thu nhỏ khi OPEN bằng transform (không đổi layout, xem .clockWrap): tỉ lệ = bề rộng cột OPEN / bề rộng thật.
-  const clockRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = clockRef.current;
-    if (!el) return;
-    const fit = () => el.style.setProperty("--clock-open-scale", (OPEN_CLOCK_PX / el.offsetWidth).toFixed(4));
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
+  const clockRef = useClockFit();
 
   return (
     <main className={s.root} data-inverted={inverted} data-open={open}>
@@ -106,6 +87,5 @@ export function ManagerOrbit() {
 // ticket:<id> = trang 1 ticket, mở sau màn lụa từ History; nav vẫn sáng ở History.
 type View = "chat" | "history" | `ticket:${string}`;
 const navOf = (v: View) => (v.startsWith("ticket:") ? "history" : v);
-const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
 const VIEWS = ["chat", "history"] as const;
 const LABEL = { chat: "Chat", history: "History" } as const;

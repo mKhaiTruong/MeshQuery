@@ -53,7 +53,7 @@ export function OverviewFace({ report, cards, charts, scope, sentences, answer }
           <Strip cards={restCards(cards, answer)} of={answer.rest} />
         ) : (
           <span className={o.byline}>
-            Approved by {report.approved_by} · {day(d)}
+            {report.approved_by ? `Approved by ${report.approved_by} · ${day(d)}` : DRAFT}
           </span>
         )}
         <span className={s.more}>
@@ -301,7 +301,7 @@ function Meta({ report }: { report: PublishedReport }) {
   return (
     <footer className={o.meta}>
       <span>
-        {pad(d.getHours())}:{pad(d.getMinutes())} · {day(d)} · approved by {report.approved_by}
+        {report.approved_by ? `${pad(d.getHours())}:${pad(d.getMinutes())} · ${day(d)} · approved by ${report.approved_by}` : DRAFT}
       </span>
       {report.sources.map((x) => (
         <span key={x.domain}>
@@ -312,5 +312,6 @@ function Meta({ report }: { report: PublishedReport }) {
   );
 }
 
+const DRAFT = "Draft · not sent yet"; // bản Analyst đang xem ở Gate 2 (chưa có người duyệt)
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (d: Date) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
