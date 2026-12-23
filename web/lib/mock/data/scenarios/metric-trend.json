@@ -69,7 +69,7 @@
     "draft_patch": {
       "report_id": "rp_metric_trend",
       "chart_choice": { "id": "trend_total:line", "kind": "line", "intent": "change_over_time", "source": "llm" },
-      "summary_text": "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n- Tổng: 630000000 → 730000000 → 1000000000 VND\n- FB Q4 Retarget (fb_1024): 250000000 → 280000000 → 300000000 VND\n- FB Prospecting (fb_1031): – → – → 200000000 VND\n- Google Search Brand (gg_2031): 380000000 → 390000000 → 400000000 VND\n- TikTok Awareness (tt_3007): – → 60000000 → 100000000 VND",
+      "summary_text": "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n- Tổng: 630000000 → 730000000 → 1000000000 VND\n- FB Q4 Retarget (fb_1024): 250000000 → 280000000 → 300000000 VND\n- FB Prospecting (fb_1031): – → 60000000 → 200000000 VND\n- Google Search Brand (gg_2031): 380000000 → 390000000 → 400000000 VND\n- TikTok Awareness (tt_3007): – → – → 100000000 VND",
       "checks": {
         "grain": "pass",
         "number": "pass"
@@ -129,7 +129,15 @@
               "FB Q4 Retarget",
               "facebook",
               280000000,
-              1680000000
+              1540000000
+            ],
+            [
+              "2026-09",
+              "fb_1031",
+              "FB Prospecting",
+              "facebook",
+              60000000,
+              360000000
             ],
             [
               "2026-09",
@@ -138,14 +146,6 @@
               "google",
               390000000,
               1365000000
-            ],
-            [
-              "2026-09",
-              "tt_3007",
-              "TikTok Awareness",
-              "tiktok",
-              60000000,
-              390000000
             ]
           ]
         },
@@ -223,7 +223,7 @@
             "channel": "facebook",
             "values": [
               null,
-              null,
+              "60000000",
               "200000000"
             ]
           },
@@ -243,7 +243,7 @@
             "channel": "tiktok",
             "values": [
               null,
-              "60000000",
+              null,
               "100000000"
             ]
           }

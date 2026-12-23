@@ -1,6 +1,10 @@
 import type { ApiError, DraftReport, EvidenceRow, Operation, PreparedQuery, QueryPlan, SourceRef } from "../contract";
 import { normalizeVi } from "../format";
 import { type InsightCatalog } from "./insights";
+import { monthsIn, runPlan } from "./run-plan";
+import { sha256Hex } from "./sha256";
+import months from "./data/campaign-months.json";
+import seeds from "./data/seed-tickets.json";
 import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
 import compare from "./data/scenarios/compare-period.json";
@@ -95,13 +99,21 @@ export function sc(id: string): Scenario {
   return s;
 }
 
-export function pickScenario(question: string): string {
-  const q = normalizeVi(question);
-  for (const s of ORDERED) {
-    if (s.match.some((m) => q.includes(normalizeVi(m)))) return s.id;
-  }
-  return DEFAULT_SCENARIO;
+/** Từ khóa viết "tháng 10" khớp mọi tháng: "tháng 9 so với tháng 8" cũng là so sánh kỳ. */
+const keyOf = (text: string) => normalizeVi(text).replace(/thang 0?\d{1,2}( ?\/ ?20\d\d)?/g, "thang #");
+/** Kịch bản hỏi lại "kỳ nào?": bỏ qua khi câu đã nêu tháng. */
+const ASKS_PERIOD = new Set([clarify.id, clarifyMissingPeriod.id]);
+
+/** Kịch bản khớp từ khóa của câu; null = không khớp gì. */
+export function matchScenario(question: string): string | null {
+  const q = keyOf(question);
+  const asked = monthsIn(question).length;
+  const hit = ORDERED.find((s) => !(asked && ASKS_PERIOD.has(s.id)) && s.match.some((m) => q.includes(keyOf(m))));
+  // Câu ROAS nêu 2 tháng = so sánh 2 tháng.
+  if (asked === 2 && (!hit || hit.id === DEFAULT_SCENARIO)) return compare.id;
+  return hit?.id ?? null;
 }
+export const pickScenario = (question: string): string => matchScenario(question) ?? DEFAULT_SCENARIO;
 
 export function buildPlan(id: string): QueryPlan {
   const s = sc(id);
@@ -189,4 +201,10 @@ export function buildSources(id: string): SourceRef[] {
   return s.sources ? clone(s.sources) : buildSources(s.sources_ref ?? DEFAULT_SCENARIO);
 }
 
-/* ───────────── Store ───────────── */
+/**
+ * Dấu vân tay của mock: bảng số + seed + báo cáo mẫu của mọi kịch bản. Sửa số, công thức hay câu chữ → mã đổi →
+ * engine tính lại các ticket đang lưu trong trình duyệt (nếu không, ticket cũ giữ số cũ mãi).
+ */
+export const MOCK_VERSION = sha256Hex(
+  JSON.stringify([months.rows, seeds, ORDERED.filter((s) => s.execution?.outcome === "ok").map((s) => runPlan(buildPlan(s.id), buildDraft(s.id)))]),
+).slice(0, 12);

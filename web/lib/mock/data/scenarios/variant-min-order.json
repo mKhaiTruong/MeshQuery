@@ -31,7 +31,28 @@
         "gg_2031": { "reconciled_revenue": 1000000000, "reconciled_roas": 2.5 },
         "tt_3007": { "reconciled_revenue": 190000000, "reconciled_roas": 1.9 }
       },
-      "drop_flags": true
+      "drop_flags": true,
+      "domain_results": [
+        {
+          "query_id": "q_mkt_1", "domain": "marketing", "status": "ok", "elapsed_ms": 120,
+          "columns": ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
+          "rows": [
+            ["2026-10", "fb_1024", "FB Q4 Retarget", "facebook", 300000000, 1800000000],
+            ["2026-10", "gg_2031", "Google Search Brand", "google", 400000000, 1400000000],
+            ["2026-10", "fb_1031", "FB Prospecting", "facebook", 200000000, 1000000000],
+            ["2026-10", "tt_3007", "TikTok Awareness", "tiktok", 100000000, 650000000]
+          ]
+        },
+        {
+          "query_id": "q_sales_1", "domain": "sales", "status": "ok", "elapsed_ms": 340,
+          "columns": ["period", "campaign_id", "reconciled_revenue"],
+          "rows": [
+            ["2026-10", "fb_1024", 1110000000],
+            ["2026-10", "gg_2031", 1000000000],
+            ["2026-10", "tt_3007", 190000000]
+          ]
+        }
+      ]
     }
   },
   "sources_ref": "uc03-happy"

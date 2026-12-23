@@ -9,7 +9,8 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 |---|---|
 | `users.json` | 3 user giả lập (contract mục 1 › User mock): **mgr_01** (Manager), **ana_all** (Analyst, Marketing + Sales), **ana_mkt** (Analyst, chỉ Marketing) |
 | `seed-tickets.json` | 8 ticket có sẵn, đủ mọi `Ticket.status`, để mở app là thấy hàng đợi và danh sách M1 |
-| `scenarios/*.json` | 20 kịch bản (bảng dưới) |
+| `campaign-months.json` | **Bảng số duy nhất**: campaign × tháng 08–11/2026 (chi phí, doanh thu nền tảng báo, doanh thu đối soát, doanh thu đối soát của đơn từ 500k). Mọi báo cáo tính từ bảng này |
+| `scenarios/*.json` | 20 kịch bản (bảng dưới): plan mẫu + lời / checks / lỗi. Số trong đó là bản **tháng 10/2026**, `web/tests/mock-months.test.ts` kiểm là khớp bảng số |
 
 ## Kịch bản
 
@@ -17,8 +18,8 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 |---|---|---|---|---|
 | `uc03-happy` | "reported roas cao", "uc03" (**mặc định** nếu không khớp gì) | `awaiting_plan_approval`, plan `awaiting_approval` (2 Mẫu) | `awaiting_report_review` → Gate 2 approve → `published` | M1 → A1 → A2 → M2 |
 | `variant-min-order` | "500k", "tro len" | plan `awaiting_variant_approval` (`q_sales_1` Biến thể) | như trên, không có cờ | A1 (MVP3) |
-| `compare-period` | "so voi thang 9" | plan `awaiting_approval`, 4 query Mẫu + `compare_period` | Draft có `comparisons` | A1, A2, M2 |
-| `clarify` | "dao nay", "the nao" | `needs_clarification` + 2 chip | — | M1 |
+| `compare-period` | "so voi thang 9", hoặc câu ROAS nêu đúng 2 tháng | plan `awaiting_approval`, 4 query Mẫu + `compare_period` | Draft có `comparisons` | A1, A2, M2 |
+| `clarify` | "dao nay", "the nao" và câu **chưa nêu tháng** | `needs_clarification` + 2 chip | — | M1 |
 | `clarify-missing-period` | "roas bao cao bao nhieu" ("ROAS báo cáo bao nhiêu?") | `needs_clarification` thiếu kỳ (#133), message "Cần làm rõ yêu cầu phân tích.", `proposal = null`, 3 chip chỉ mang giá trị kỳ ("Tháng 11/2026"…), chip → `uc03-happy` | — | M1 |
 | `clarify-missing-metric` | "thang 10/2026 the nao" ("Tháng 10/2026 thế nào?") | `needs_clarification` thiếu chỉ số (#133), message "Cần làm rõ yêu cầu phân tích.", `proposal = null`, 5 chip "Dùng …." ; chi phí → `metric-query`, còn lại → `uc03-happy` | — | M1 |
 | `unsupported` | "bat dong san", "ton kho" | `unsupported` | — | M1 |
@@ -33,6 +34,8 @@ Số liệu là placeholder của contract mục 6.1, **chờ C chốt seed**. K
 | `metric-rank` | "top 3", "xep hang" | plan 2 domain, op `rank_metric` (top 3 Reconciled ROAS, desc) | Draft `rows = []` + `metric_table` theo hạng; lời khóa sửa | A1, A2, M2 |
 | `metric-filter` | "loc chien dich", "chien dich co chi phi" | plan Marketing, op `filter_metric` (`ad_spend` ≥ 250.000.000 VND) | Draft `rows = []` + `metric_table` giảm dần; lời khóa sửa | A1, A2, M2 |
 | `metric-query` | "tong chi phi quang cao", "chi phi quang cao thang" | plan Marketing, op `query_metric` (`ad_spend`, scope `total`) | Draft `rows = []` + `metric_table` theo `campaign_id`; lời khóa sửa | A1, A2, M2 |
+
+Từ khóa có "thang 10" khớp mọi tháng: "tháng 9 so với tháng 8" cũng vào `compare-period`.
 
 `compare-period-single` đứng trước `metric-*` khi so khớp (câu "chi phí quảng cáo tháng 10 so với tháng 9" chứa từ khóa của `metric-query`). 4 kịch bản `metric-*` (INT-02, PR #62–#66) đứng trước `variant-min-order` khi so khớp (câu lọc ngưỡng hay có "trở lên"). 2 kịch bản thiếu slot (#133) đứng sau `clarify-proposal`, trước `clarify` (câu "tháng 10/2026 thế nào" chứa "the nao"). Gate 2 trả `422 invalid_request` nếu `edited_summary` khác bản render của `query_metric`, `rank_metric`, `filter_metric` hoặc `trend_analysis`.
 
@@ -111,9 +114,10 @@ interface DraftPatch {
 3. **`POST /tickets`** (manager): validate `question` 1–2000 ký tự (sai → `422`). Chọn kịch bản: từ khóa `[demo] …` → khớp `match` → mặc định `uc03-happy`.
    Dựng plan (áp `plan_ref` + `plan_patch`), tạo `Ticket` với status:
    `plan` → `awaiting_plan_approval` · `needs_clarification` → `needs_clarification` · `unsupported` → `unsupported`. Gắn `error` khi có.
+   **Tháng trong câu** (`web/lib/mock/run-plan.ts`): plan mẫu là tháng 10/2026. Câu nêu tháng khác ("tháng 9", "T9", "09/2026", "quý 3") → plan, SQL, số và lời đều là tháng đó, số lấy từ `campaign-months.json`. Không nêu tháng → tháng 10. Tháng ngoài 08–11/2026, hoặc báo cáo 1 kỳ mà câu nêu nhiều tháng → `needs_clarification`, không bao giờ trả số của tháng khác.
    Trễ giả `NEXT_PUBLIC_MOCK_LATENCY_MS` (mặc định 800 ms) để thấy spinner.
 4. **`POST /tickets/{id}/clarification`** (manager): ticket không ở `needs_clarification` → `409`; `choice` rỗng / > 2000 ký tự / có ký tự ẩn → `422`. `choice` là chip trong `error.suggestions` **hoặc** câu Manager tự gõ.
-   Hợp lệ → chạy lại bước 3: chip → kịch bản `next_by_choice[choice]`; câu tự gõ → chọn kịch bản theo `match` như bước 3 (vd "dạo này" → lại `needs_clarification` với chip mới).
+   Hợp lệ → chạy lại bước 3: chip → kịch bản `next_by_choice[choice]`; câu tự gõ → chọn kịch bản theo `match` như bước 3 (vd "dạo này" → lại `needs_clarification` với chip mới). Tháng đã nêu ở câu trước vẫn được nhớ; câu mới nêu tháng khác thì lấy tháng mới.
 5. **RBAC** ở `GET /plan`, `POST /plan/decision`, `POST /report/decision`: `denied = plan.domains − user.domains`.
    Khác rỗng → `403` + `ApiError{code: "forbidden", message: "Bạn chưa được cấp quyền domain …", denied_domains}`, **không đổi** ticket, ghi `audit[]` (mảng trong bộ nhớ).
    `GET /tickets`, `GET /tickets/{id}` với analyst thiếu quyền: vẫn trả `ticket`, nhưng `plan = draft_report = null`.
@@ -125,7 +129,7 @@ interface DraftPatch {
      - có từ ngoài phạm vi (`xóa`, `delete`, `update`, `thời tiết`, `lương`…) → `422` `Error{code: "unsupported", message, suggestions}`;
      - dưới 3 từ và không có chữ số → `422` `Error{code: "needs_clarification", message, suggestions}`;
      - hai trường hợp trên: ticket + plan **không đổi**; `suggestions` = 4 câu mẫu (plan UC03 thêm `low_ratio = 0.8`).
-     - còn lại: plan cũ `superseded`, plan mới = plan của `revise_to` (hoặc plan hiện tại) với `revision + 1`, ticket về `awaiting_plan_approval`, xóa `error` + draft.
+     - còn lại: plan cũ `superseded`, plan mới = plan của `revise_to` (hoặc plan hiện tại) với `revision + 1`, ticket về `awaiting_plan_approval`, xóa `error` + draft. Góp ý nêu tháng → plan mới chạy tháng đó; tháng ngoài vùng dữ liệu → `422`, ticket + plan không đổi.
    - `reject` (cần `feedback`): ticket `rejected`, `ticket.feedback = feedback`, plan `rejected`.
 7. **`POST /report/decision`**: ticket không ở `awaiting_report_review` → `409`; `revision` ≠ `evidence.plan_revision` → `409`.
    - `approve`: `summary_text` cuối = `edited_summary ?? draft.summary_text`; rỗng → `422`. Tạo `PublishedReport` (copy `rows`, `comparisons`, `thresholds`, `sources`, `approved_by = X-User`, `published_at = now`), ticket `published`.
@@ -138,10 +142,10 @@ interface DraftPatch {
    - `reject`: như Gate 1.
 8. **Quyền xem** (contract mục 5): trả cho `manager` chỉ `ticket`, `published_report`, `error` (không có `plan`, `draft_report`).
 9. **Seed:** khởi động thì dựng 8 ticket từ `seed-tickets.json` bằng cách chạy đồng bộ (không trễ) kịch bản tới `final_status`.
-10. **Lưu trữ:** `Map<ticket_id, MockTicket>` ở module scope. Reload trang là mất, seed dựng lại (giống `SessionStore` in-memory).
-11. **Giới hạn đã biết:** số liệu không đổi theo kỳ / kênh trong câu hỏi; Revise Gate 1 không thật sự áp góp ý (chỉ tăng revision và thêm "Đã áp dụng góp ý: …" vào `summary`); Revise Gate 2 chỉ đổi lời theo từ khóa, số giữ nguyên. Backend `PLANNER_LLM=stub` khác mock: bỏ qua feedback, revise 2 cổng luôn `200` (Gate 2 giữ nguyên `report_id` + lời, chỉ tăng `revision`).
+10. **Lưu trữ:** `localStorage` khóa `meshquery_mock_store_v1` = `{version, tickets, audit}`, dùng chung giữa các tab. `version` là dấu vân tay của bảng số + seed + báo cáo mẫu: sửa một trong ba thì lần tải trang sau, ticket trong trình duyệt được tính lại từ câu hỏi. Ticket có số không đổi thì giữ nguyên (lời Analyst đã sửa, nhận định đã duyệt). Làm lại từ đầu: nút reset ở Dev Panel.
+11. **Giới hạn đã biết:** chỉ đọc **tháng** trong câu hỏi; kênh, chỉ số, tuần nêu trong câu bị bỏ qua, "tháng này" / "tháng trước" đứng một mình → tháng 10; Revise Gate 1 chỉ áp góp ý về tháng (góp ý khác: tăng revision và thêm "Đã áp dụng góp ý: …" vào `summary`); Revise Gate 2 chỉ đổi lời theo từ khóa, số giữ nguyên. Backend `PLANNER_LLM=stub` khác mock: bỏ qua feedback, revise 2 cổng luôn `200` (Gate 2 giữ nguyên `report_id` + lời, chỉ tăng `revision`).
 
-12. **Business Insights** (issue #146, backend PR #153; logic mock ở `web/lib/mock/insights.ts`). Ticket `uc03-happy` mới nhận fixture `uc03-insights` sau Gate 1. Mock bỏ key `business_insights` khi kịch bản thiếu fixture phù hợp hoặc Dev Panel đang giả lập hết lượt AI. Các ticket đã có trong trình duyệt vẫn dùng bản nháp đã lưu.
+12. **Business Insights** (issue #146, backend PR #153; logic mock ở `web/lib/mock/insights.ts`). Ticket `uc03-happy` **của tháng 10/2026** nhận fixture `uc03-insights` sau Gate 1 (nhận định mẫu chỉ viết cho tháng 10). Mock bỏ key `business_insights` khi kịch bản thiếu fixture phù hợp hoặc Dev Panel đang giả lập hết lượt AI. Các ticket đã có trong trình duyệt vẫn dùng bản nháp đã lưu, tới khi dữ liệu mock đổi (mục 10).
     - **Dữ liệu:** 4 nhận định (`report_revision = 1`, `content_hash` = sha256 thật của JSON `{claim_refs, next_analysis, text}` sort khóa, không khoảng trắng, giữ Unicode):
 
       | # | `verdict` | `review_status` | Nội dung (rút gọn) | Claim |
@@ -162,4 +166,4 @@ interface DraftPatch {
     - **Revise trình bày thường** (không `insight_review`) trên draft có insight: như mục 7, đồng thời gắn insight sang revision mới (xóa mọi xác minh).
     - **Approve:** `edited_summary` đi qua bước kiểm tra lời diễn giải theo loại báo cáo. Chỉ xuất bản nhận định đã xác minh đúng snapshot và có verdict hợp lệ, gồm `{insight_id, text, next_analysis, claim_refs, operands}`. Nếu không có nhận định đủ điều kiện thì vẫn duyệt báo cáo và bỏ key `business_insights`.
     - **Quyền xem:** Manager thấy `published_report.business_insights`; Analyst thiếu domain thấy `business_insights = null`.
-    - **Lưu trữ:** draft / report nằm trong `localStorage` (`meshquery_mock_store_v1`). Để thử luồng, tạo ticket UC03 bằng câu hỏi về campaign có Reported ROAS cao và Reconciled ROAS thấp, duyệt Gate 1, rồi mở tab Nhận định ở Gate 2.
+    - **Lưu trữ:** draft / report nằm trong `localStorage` (`meshquery_mock_store_v1`). Để thử luồng, tạo ticket UC03 bằng câu hỏi về campaign có Reported ROAS cao và Reconciled ROAS thấp **trong tháng 10**, duyệt Gate 1, rồi mở tab Nhận định ở Gate 2.

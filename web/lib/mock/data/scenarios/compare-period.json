@@ -19,7 +19,7 @@
     "draft_ref": "uc03-happy",
     "draft_patch": {
       "report_id": "rp_compare",
-      "summary_text": "Reconciled ROAS tháng 10/2026 so với tháng 9/2026: FB Q4 Retarget tăng 0,5 (4,0 → 4,5); TikTok Awareness mới chạy tháng 10 nên không có số tháng 9.",
+      "summary_text": "Reconciled ROAS tháng 10/2026 so với tháng 9/2026: FB Prospecting giảm 1,2 (1,2 → 0); FB Q4 Retarget tăng 0,5 (4,0 → 4,5); Google Search Brand giảm 0,2 (3,3 → 3,1); TikTok Awareness không chạy tháng 9 nên không so được.",
       "comparisons": [
         { "campaign_id": "fb_1024", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 4.0, "target_value": 4.5, "diff": 0.5 },
         { "campaign_id": "gg_2031", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 3.3, "target_value": 3.1, "diff": -0.2 },

@@ -51,9 +51,9 @@
           "elapsed_ms": 115,
           "columns": ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"],
           "rows": [
-            ["2026-09", "fb_1024", "FB Q4 Retarget", "facebook", 280000000, 1680000000],
+            ["2026-09", "fb_1024", "FB Q4 Retarget", "facebook", 280000000, 1540000000],
             ["2026-09", "gg_2031", "Google Search Brand", "google", 390000000, 1365000000],
-            ["2026-09", "fb_1031", "FB Prospecting", "facebook", 60000000, 300000000]
+            ["2026-09", "fb_1031", "FB Prospecting", "facebook", 60000000, 360000000]
           ]
         }
       ]

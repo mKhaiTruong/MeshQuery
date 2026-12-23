@@ -2,7 +2,7 @@
   {
     "ticket_id": "seed-0001",
     "created_by": "mgr_01",
-    "question": "Tháng 10, campaign nào nền tảng báo ROAS cao nhưng đối soát lại thấp?",
+    "question": "Tháng 9, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?",
     "scenario": "uc03-happy",
     "final_status": "published",
     "priority": "normal",

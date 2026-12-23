@@ -13,7 +13,8 @@ import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
 import clarify from "./data/scenarios/clarify.json";
 import unsupported from "./data/scenarios/unsupported.json";
-import { DEFAULT_SCENARIO, insightScenario, clone, sc, pickScenario, buildDraft, buildPlan, buildSources } from "./scenarios";
+import { DEFAULT_SCENARIO, MOCK_VERSION, insightScenario, clone, sc, matchScenario, pickScenario, buildDraft, buildPlan, buildSources } from "./scenarios";
+import { askInMonth, inMonth, monthsIn, periodsOf, planFor, runPlan } from "./run-plan";
 export { SCENARIO_IDS, pickScenario } from "./scenarios";
 
 interface MockTicket {
@@ -25,6 +26,8 @@ interface MockTicket {
   error: ApiError | null;
   /** Câu Manager đã gửi ở /clarification, theo thứ tự. Optional: store cũ trong localStorage chưa có field này. */
   clarifications?: string[];
+  /** Góp ý Revise đổi plan, theo thứ tự (vd "Đổi kỳ sang 2026-09"). Optional như trên. */
+  revisions?: string[];
 }
 
 export interface AuditEntry {
@@ -62,19 +65,27 @@ function setStatus(mt: MockTicket, status: TicketStatus) {
   mt.ticket.updated_at = now();
 }
 
-/** Chạy Planner của kịch bản → gắn plan / error, đặt Ticket.status. */
+/** Câu mới nhất có nêu tháng: góp ý Revise → câu làm rõ → câu hỏi gốc. Rỗng = chưa ai nêu tháng. */
+const monthText = (mt: MockTicket) =>
+  [mt.ticket.question, ...(mt.clarifications ?? []), ...(mt.revisions ?? [])].findLast((t) => monthsIn(t).length) ?? "";
+
+/** Chạy Planner của kịch bản cho tháng trong câu → gắn plan / error, đặt Ticket.status. */
 function runPlanner(mt: MockTicket, scenarioId: string, revision = 1) {
-  const s = sc(scenarioId);
+  const { outcome, error } = sc(scenarioId).planner;
+  const text = monthText(mt);
   mt.scenario = scenarioId;
   mt.draft = null;
-  mt.error = s.planner.error ? clone(s.planner.error) : null;
-  if (s.planner.outcome === "plan") {
-    mt.plan = { ...buildPlan(scenarioId), revision };
-    setStatus(mt, "awaiting_plan_approval");
-  } else {
-    mt.plan = null;
-    setStatus(mt, s.planner.outcome);
+  mt.plan = null;
+  mt.error = error ? askInMonth(error, monthsIn(text)[0]) : null;
+  if (outcome !== "plan") return setStatus(mt, outcome);
+  const run = planFor(buildPlan(scenarioId), text);
+  if ("error" in run) {
+    mt.error = run.error;
+    return setStatus(mt, "needs_clarification");
   }
+  const note = mt.revisions?.at(-1);
+  mt.plan = { ...run.plan, revision, summary: run.plan.summary + (note ? ` (Đã áp dụng góp ý: "${note}")` : "") };
+  setStatus(mt, "awaiting_plan_approval");
 }
 
 /** Gate 1 approve → chạy execution của kịch bản. */
@@ -83,14 +94,14 @@ function runExecution(mt: MockTicket, generateInsights = true) {
   const plan = mt.plan!;
   plan.status = "approved";
   if (!ex || ex.outcome === "ok") {
-    const draft = buildDraft(ex ? mt.scenario : DEFAULT_SCENARIO);
-    draft.evidence.plan_revision = plan.revision;
+    const draft = runPlan(plan, buildDraft(ex ? mt.scenario : DEFAULT_SCENARIO));
     draft.revision = 1; // draft mới sau Gate 1 approve; Gate 2 revise trình bày lại → + 1
     const scenario = insightScenario(mt.scenario);
     const insights = scenario.execution?.draft_patch?.business_insights as MockInsights | undefined;
-    // Claim mẫu của UC03 áp dụng cho tập campaign đầy đủ, gồm cả Facebook và TikTok.
+    // Claim mẫu của UC03 là số tháng 10/2026, áp dụng cho tập campaign đầy đủ, gồm cả Facebook và TikTok.
     const { channels, exclude_channels } = plan.params;
-    if (generateInsights && !llmExhausted && insights && scenario.insight_evidence && !channels?.length && !exclude_channels?.length) {
+    const sample = periodsOf(plan).join() === "2026-10" && !channels?.length && !exclude_channels?.length;
+    if (generateInsights && !llmExhausted && insights && scenario.insight_evidence && sample) {
       draft.business_insights = bindInsights(insights, draft.report_id, draft.revision, scenario.insight_evidence);
     }
     mt.draft = draft;
@@ -137,8 +148,10 @@ function revise(mt: MockTicket, feedback: string, gate: 1 | 2) {
   if (feedback.split(/\s+/).filter(Boolean).length < 3 && !/\d/.test(feedback))
     err(422, "needs_clarification", "Góp ý chưa đủ rõ để sửa kế hoạch. Hãy nêu kỳ, kênh hoặc chỉ số cần đổi.", extra);
   const next = sc(mt.scenario).revise_to ?? mt.scenario;
+  const run = planFor(buildPlan(next), feedback);
+  if ("error" in run) err(422, "needs_clarification", run.error.message, { suggestions: run.error.suggestions });
+  mt.revisions = [...(mt.revisions ?? []), feedback];
   runPlanner(mt, next, old.revision + 1);
-  if (mt.plan) mt.plan.summary = `${mt.plan.summary} (Đã áp dụng góp ý: "${feedback}")`;
 }
 
 /** Mock "trình bày lại": đổi lời theo từ khóa, số liệu (evidence) giữ nguyên. */
@@ -198,7 +211,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
 /* ── Business Insights (issue #146) — mô phỏng `_review_insights` / `_publish_insights` / `insight_evidence` của backend ── */
 
 const draftInsights = (d: DraftReport) => (d.business_insights ?? null) as MockInsights | null;
-const planPeriods = (mt: MockTicket) => [...new Set((mt.plan?.queries ?? []).map((q) => q.period))].sort();
+const planPeriods = (mt: MockTicket) => (mt.plan ? periodsOf(mt.plan).sort() : []);
 
 /** `_insight_catalog`: catalog của kịch bản phải khớp bản nháp. */
 function insightCatalog(mt: MockTicket, d: DraftReport): InsightCatalog {
@@ -344,7 +357,7 @@ let lastRaw: string | null = null;
 function persist() {
   if (typeof window === "undefined") return;
   try {
-    lastRaw = JSON.stringify({ tickets: [...store.values()], audit });
+    lastRaw = JSON.stringify({ version: MOCK_VERSION, tickets: [...store.values()], audit });
     localStorage.setItem(LS_KEY, lastRaw);
   } catch {}
 }
@@ -355,13 +368,45 @@ function sync() {
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw || raw === lastRaw) return;
-    const data = JSON.parse(raw) as { tickets: MockTicket[]; audit: AuditEntry[] };
+    const data = JSON.parse(raw) as { version?: string; tickets: MockTicket[]; audit: AuditEntry[] };
+    const stale = data.version !== MOCK_VERSION;
     store.clear();
-    for (const mt of data.tickets) store.set(mt.ticket.ticket_id, mt);
+    for (const mt of data.tickets) store.set(mt.ticket.ticket_id, stale ? refresh(mt) : mt);
     audit.length = 0;
     audit.push(...data.audit);
     lastRaw = raw;
+    if (stale) persist();
   } catch {}
+}
+
+/** Ticket lưu từ bản mock trước: tính lại theo câu hỏi. Số không đổi → giữ nguyên bản cũ (lời đã sửa, nhận định đã duyệt). */
+function refresh(old: MockTicket): MockTicket {
+  const numbers = ({ ticket, plan, draft, published }: MockTicket) => {
+    const e = published ?? draft?.evidence;
+    return JSON.stringify([ticket.status, plan?.params, e?.rows, e?.comparisons, e?.thresholds, e?.metric_table, e?.trend_table]);
+  };
+  try {
+    const next = clone(old);
+    replay(next, old.ticket.status, old.published?.approved_by);
+    return numbers(next) === numbers(old) ? old : next;
+  } catch {
+    return old; // kịch bản đã bị bỏ
+  }
+}
+
+/** Chạy ticket từ câu hỏi tới trạng thái `to`; giờ giấc ghi trong ticket giữ nguyên. */
+function replay(mt: MockTicket, to: TicketStatus, approvedBy = "ana_all") {
+  const { updated_at, feedback } = mt.ticket;
+  const publishedAt = mt.published?.published_at ?? updated_at;
+  mt.published = null;
+  runPlanner(mt, mt.scenario, mt.plan?.revision);
+  if (mt.plan && ["awaiting_report_review", "failed", "published"].includes(to)) runExecution(mt, false);
+  if (mt.draft && to === "published") {
+    publish(mt, { id: approvedBy, role: "analyst", label: "", domains: [] }, mt.draft.summary_text ?? "");
+    mt.published!.published_at = publishedAt;
+  }
+  if (to === "rejected") reject(mt, feedback ?? "");
+  mt.ticket.updated_at = updated_at;
 }
 
 export function resetStore() {
@@ -381,7 +426,7 @@ function seedStore() {
         status: "awaiting_plan_approval",
         priority: s.priority ?? "normal",
         assigned_analyst: null,
-        feedback: null,
+        feedback: s.feedback ?? null,
         created_at: s.created_at,
         updated_at: s.created_at,
       },
@@ -391,16 +436,7 @@ function seedStore() {
       published: null,
       error: null,
     };
-    runPlanner(mt, s.scenario);
-    if (s.final_status === "awaiting_report_review" || s.final_status === "failed" || s.final_status === "published") {
-      runExecution(mt, false);
-    }
-    if (s.final_status === "published") {
-      publish(mt, { id: s.approved_by ?? "ana_all", role: "analyst", label: "", domains: [] }, mt.draft!.summary_text ?? "");
-      mt.published!.published_at = s.created_at;
-    }
-    if (s.final_status === "rejected") reject(mt, s.feedback ?? "");
-    mt.ticket.updated_at = s.created_at;
+    replay(mt, s.final_status, s.approved_by);
     store.set(s.ticket_id, mt);
   }
 }
@@ -505,6 +541,7 @@ function confirmProposal(user: DemoUser, mt: MockTicket): TicketView {
   const joined = [mt.ticket.question, ...(mt.clarifications ?? []), line].join("\n");
   if (joined.length > QUESTION_MAX) err(422, "invalid_request", "Câu hỏi sau khi ghép các lượt làm rõ quá dài, hãy tạo ticket mới với câu hỏi gọn hơn.");
   const target = sc(mt.scenario).planner.confirm_to ?? DEFAULT_SCENARIO;
+  mt.clarifications = [...(mt.clarifications ?? []), line]; // trước runPlanner: tháng lấy từ câu vừa xác nhận
   runPlanner(mt, target);
   // Vá params theo slot (mock: chỉ kênh; số liệu draft vẫn của kịch bản đích).
   if (mt.plan) {
@@ -512,7 +549,6 @@ function confirmProposal(user: DemoUser, mt: MockTicket): TicketView {
     mt.plan.params = { ...mt.plan.params, channels, exclude_channels };
     mt.plan.summary = `${mt.plan.summary} (Theo đề xuất đã xác nhận: ${proposal.interpretation.replace(/^Ý bạn là:\s*/, "").replace(/\?$/, "")})`;
   }
-  mt.clarifications = [...(mt.clarifications ?? []), line];
   audit.push({ at: now(), user: user.id, ticket_id: mt.ticket.ticket_id, action: "clarify_confirm", detail: proposal.interpretation });
   return viewFor(user, mt);
 }
@@ -589,9 +625,13 @@ const rawEngine = {
     spendLlmCall();
     // Chip → kịch bản `next_by_choice`; câu tự gõ → chọn kịch bản theo từ khóa như POST /tickets
     // (vẫn mơ hồ, vd "dạo này" → lại needs_clarification với chip mới; không khớp → mặc định).
-    const next = sc(mt.scenario).planner.next_by_choice?.[choice] ?? pickScenario(choice);
-    runPlanner(mt, next);
+    // Ticket bị hỏi lại chỉ vì tháng → trả lời "Tháng 9/2026" vẫn chạy đúng loại báo cáo đã hỏi.
+    const { outcome, next_by_choice = {} } = sc(mt.scenario).planner;
+    const period = monthsIn(monthText(mt))[0];
+    const chip = Object.keys(next_by_choice).find((k) => k === choice || (period && inMonth(k, period) === choice));
+    const next = (chip && next_by_choice[chip]) || matchScenario(choice) || (outcome === "plan" ? mt.scenario : DEFAULT_SCENARIO);
     mt.clarifications = [...(mt.clarifications ?? []), choice];
+    runPlanner(mt, next);
     dropProposalOnLastRound(mt);
     return viewFor(user, mt);
   },

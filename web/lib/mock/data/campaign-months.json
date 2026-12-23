@@ -1,0 +1,18 @@
+{
+  "note": "Bảng số duy nhất của mock: campaign × tháng. Mọi báo cáo tính từ đây theo tháng trong câu hỏi (web/lib/mock/run-plan.ts), nên hỏi tháng nào ra đúng tháng đó và hai báo cáo không nói khác nhau về cùng một tháng. Không có dòng = campaign không chạy tháng đó. reconciled_500k = Net Sales chỉ tính đơn từ 500.000đ (variant-min-order).",
+  "columns": ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue", "reconciled_revenue", "reconciled_500k"],
+  "rows": [
+    ["2026-08", "fb_1024", "FB Q4 Retarget", "facebook", 250000000, 1500000000, 1125000000, 950000000],
+    ["2026-08", "gg_2031", "Google Search Brand", "google", 380000000, 1330000000, 1216000000, 988000000],
+    ["2026-09", "fb_1024", "FB Q4 Retarget", "facebook", 280000000, 1540000000, 1120000000, 924000000],
+    ["2026-09", "gg_2031", "Google Search Brand", "google", 390000000, 1365000000, 1287000000, 1053000000],
+    ["2026-09", "fb_1031", "FB Prospecting", "facebook", 60000000, 360000000, 72000000, 54000000],
+    ["2026-10", "fb_1024", "FB Q4 Retarget", "facebook", 300000000, 1800000000, 1350000000, 1110000000],
+    ["2026-10", "gg_2031", "Google Search Brand", "google", 400000000, 1400000000, 1240000000, 1000000000],
+    ["2026-10", "fb_1031", "FB Prospecting", "facebook", 200000000, 1000000000, 0, 0],
+    ["2026-10", "tt_3007", "TikTok Awareness", "tiktok", 100000000, 650000000, 260000000, 190000000],
+    ["2026-11", "fb_1024", "FB Q4 Retarget", "facebook", 320000000, 1760000000, 1440000000, 1184000000],
+    ["2026-11", "gg_2031", "Google Search Brand", "google", 410000000, 1435000000, 1312000000, 1066000000],
+    ["2026-11", "tt_3007", "TikTok Awareness", "tiktok", 150000000, 900000000, 330000000, 240000000]
+  ]
+}
