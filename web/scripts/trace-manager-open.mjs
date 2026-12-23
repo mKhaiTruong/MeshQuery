@@ -1,9 +1,7 @@
 // Đo menu-div → chat-div (OPEN) và chat → menu (CLOSE) trên /manager bằng CDP (Edge headless, 1440x900 @2x).
 // Cần dev server chạy ở :3000. Usage: node web/scripts/trace-manager-open.mjs --rounds 5 --label before [--css "<CSS chèn vào để tắt 1 nghi phạm>"]
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { closeEdge, newProfile } from "./edge-profile.mjs";
 
 const arg = (k, d) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -15,8 +13,9 @@ const URL = arg("url", "http://localhost:3000/manager");
 const PORT = 9333 + Math.floor(Math.random() * 500);
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 
+const PROFILE = newProfile();
 const edge = spawn(EDGE, [
-  "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "edge-"))}`,
+  "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
   "--window-size=1440,900", "--force-device-scale-factor=2", "--no-first-run", "--disable-extensions", "about:blank",
 ]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,6 +90,5 @@ const keys = ["paint", "raster", "layout", "layers", "commit", "maxTask", "p95",
 console.log(`\n== ${LABEL} (${ROUNDS} vòng, 1440x900 @2x, ms; long = số frame > 25ms) ==`);
 console.log(["dir", ...keys].map((k) => k.padStart(8)).join(""));
 for (const dir of ["open", "close"]) console.log([dir, ...keys.map((k) => avg(rows[dir], k).toFixed(1))].map((v) => String(v).padStart(8)).join(""));
-ws.close();
-edge.kill();
+await closeEdge(edge, PROFILE, () => send("Browser.close"));
 process.exit(0);

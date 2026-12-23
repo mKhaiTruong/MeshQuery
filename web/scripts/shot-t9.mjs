@@ -3,9 +3,9 @@
 // trạng thái cuối, khỏi chờ card bay. In ra nhãn nào bị cắt "…" và card nào nội dung cao hơn khung.
 // Cần `npm run dev` đang chạy (mock). Usage: node scripts/shot-t9.mjs <thư mục ảnh> [tiền tố] [rộng] [cao]
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { closeEdge, newProfile } from "./edge-profile.mjs";
 const OUT = process.argv[2];
 if (!OUT) { console.error("Thiếu thư mục ảnh: node scripts/shot-t9.mjs <thư mục ảnh> [tiền tố] [rộng] [cao]"); process.exit(1); }
 const NAME = process.argv[3] ?? "t9";
@@ -23,8 +23,9 @@ const JOBS = [
   { key: "ten", ask: null, id: "seed-0001", rows: 10 }, // nhân dòng số liệu lên 10 campaign: thử lúc đông
 ];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PROFILE = newProfile();
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", `--remote-debugging-port=${PORT}`,
-  `--user-data-dir=${mkdtempSync(join(tmpdir(), "edge-"))}`, "--no-first-run", "--disable-extensions", "about:blank"]);
+  `--user-data-dir=${PROFILE}`, "--no-first-run", "--disable-extensions", "about:blank"]);
 let info;
 for (let i = 0; i < 50 && !info; i++) { try { info = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); } catch {} if (!info) await sleep(150); }
 const ws = new WebSocket(info.webSocketDebuggerUrl);
@@ -96,4 +97,5 @@ async function job(j) {
 const t0 = Date.now();
 await Promise.all(JOBS.map((j) => job(j).catch((e) => logs.push(`${j.key}: ${e.message}`))));
 console.log(logs.join("\n") || "no errors", `· ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-ws.close(); edge.kill(); process.exit(0);
+await closeEdge(edge, PROFILE, () => call("Browser.close"));
+process.exit(0);
