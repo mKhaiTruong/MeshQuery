@@ -60,21 +60,6 @@ const PALETTE: Record<string, string> = {
   "var(--color-series-reconciled)": DASH.navy,
   "var(--color-primary)": DASH.navy,
 };
-/** Kỳ viết bằng chữ: "2026-10" → "tháng 10/2026" · "2026-W40" → "tuần 40/2026". Dạng khác giữ nguyên. */
-function periodWords(p: string): { kind: "month" | "week" | "raw"; text: string } {
-  const m = /^(\d{4})-(\d{2})$/.exec(p);
-  if (m) return { kind: "month", text: `${Number(m[2])}/${m[1]}` };
-  const w = /^(\d{4})-W(\d{1,2})$/.exec(p);
-  if (w) return { kind: "week", text: `${Number(w[2])}/${w[1]}` };
-  return { kind: "raw", text: p };
-}
-/** Kỳ trong tiêu đề rule: 1 kỳ hoặc "kỳ gốc và kỳ so" (so sánh) → "tháng 9/2026 – 10/2026". */
-export function periodTitle(period: string): string {
-  const parts = period.split(" và ").map(periodWords);
-  const word = (k: string) => (k === "month" ? "tháng " : k === "week" ? "tuần " : "");
-  if (parts.length === 2 && parts[0].kind === parts[1].kind && parts[0].kind !== "raw") return `${word(parts[0].kind)}${parts[0].text} – ${parts[1].text}`;
-  return parts.map((x) => word(x.kind) + x.text).join(" – ");
-}
 
 export const recolor = (c: string) => c.replace(/var\(--color-[a-z-]+\)/g, (m) => PALETTE[m] ?? m);
 /**

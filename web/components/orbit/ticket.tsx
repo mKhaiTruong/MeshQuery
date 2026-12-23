@@ -15,7 +15,7 @@ export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) 
   const v = data?.find((x) => x.ticket.ticket_id === id);
   const report = v?.published_report;
   return (
-    <div className={p.panel}>
+    <div className={`${p.panel} ${s.page}`}>
       <button type="button" className={`${p.back} ${p.roll} ${p.rise}`} style={rise(0)} onClick={onBack}>
         <RollText text="← History" />
       </button>

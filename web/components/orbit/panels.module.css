@@ -51,7 +51,7 @@
   width: 100%;
   overflow-y: auto;
   scrollbar-width: none; /* cuộn vẫn được, chỉ ẩn thanh cuộn mặc định của trình duyệt */
-  padding: 104px 8% 48px;
+  padding: 104px 8% var(--panel-bottom, 48px);
   color: var(--chat-ink);
 }
 

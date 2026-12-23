@@ -17,10 +17,10 @@ import s from "./report.module.css";
 
 /** Biểu đồ + câu + câu ↔ biểu đồ của 1 báo cáo (dùng chung chat-div và kệ t9). */
 export function useReportParts(report: PublishedReport) {
-  const { cards, charts } = useMemo(() => buildDashboard(report, report.chart_choice?.id), [report]);
+  const { cards, charts, scope } = useMemo(() => buildDashboard(report, report.chart_choice?.id), [report]);
   const sentences = useMemo(() => splitSentences(report.summary_text), [report.summary_text]);
   const links = useMemo(() => linkSentences(sentences, charts), [sentences, charts]);
-  return { cards, charts, sentences, links };
+  return { cards, charts, scope, sentences, links };
 }
 
 export function ReportView({ report }: { report: PublishedReport }) {

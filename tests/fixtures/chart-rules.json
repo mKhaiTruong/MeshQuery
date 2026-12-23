@@ -89,5 +89,104 @@
     "cards": 0,
     "selected_id": "comparison:kpi",
     "primary_id": "comparison_by_campaign:column_grouped"
+  },
+  {
+    "name": "roas_comparison_explains_the_change_with_spend_and_revenue",
+    "report": {
+      "rows": [
+        {"period": "2026-09", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook", "ad_spend": 200, "attributed_revenue": 800, "reconciled_revenue": 600, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"},
+        {"period": "2026-09", "campaign_id": "c2", "campaign_name": "Campaign 2", "channel": "facebook", "ad_spend": 100, "attributed_revenue": 400, "reconciled_revenue": 300, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook", "ad_spend": 400, "attributed_revenue": 1600, "reconciled_revenue": 800, "reported_roas": 4.0, "reconciled_roas": 2.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c2", "campaign_name": "Campaign 2", "channel": "facebook", "ad_spend": 100, "attributed_revenue": 500, "reconciled_revenue": 400, "reported_roas": 5.0, "reconciled_roas": 4.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c3", "campaign_name": "Campaign 3", "channel": "google", "ad_spend": 50, "attributed_revenue": 200, "reconciled_revenue": 150, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"}
+      ],
+      "comparisons": [
+        {"campaign_id": "c1", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 3, "target_value": 2, "diff": -1},
+        {"campaign_id": "c2", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 3, "target_value": 4, "diff": 1},
+        {"campaign_id": "c3", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": null, "target_value": 3, "diff": null}
+      ]
+    },
+    "visual_ids": ["comparison_by_campaign:column_grouped", "comparison_drivers:diverging_bar", "comparison_diff:diverging_bar", "ad_spend_by_channel:donut", "ad_spend_by_channel:hbar"],
+    "default_ids": ["comparison_by_campaign:column_grouped", "comparison_drivers:diverging_bar"],
+    "kpi_ids": ["comparison:kpi"],
+    "cards": 4,
+    "selected_id": "comparison_diff:diverging_bar",
+    "primary_id": "comparison_diff:diverging_bar"
+  },
+  {
+    "name": "roas_comparison_with_one_shared_campaign_has_nothing_to_explain",
+    "report": {
+      "rows": [
+        {"period": "2026-09", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook", "ad_spend": 200, "attributed_revenue": 800, "reconciled_revenue": 600, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook", "ad_spend": 400, "attributed_revenue": 1600, "reconciled_revenue": 800, "reported_roas": 4.0, "reconciled_roas": 2.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c2", "campaign_name": "Campaign 2", "channel": "google", "ad_spend": 50, "attributed_revenue": 200, "reconciled_revenue": 150, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"}
+      ],
+      "comparisons": [
+        {"campaign_id": "c1", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": 3, "target_value": 2, "diff": -1},
+        {"campaign_id": "c2", "metric": "reconciled_roas", "base_period": "2026-09", "target_period": "2026-10", "base_value": null, "target_value": 3, "diff": null}
+      ]
+    },
+    "visual_ids": ["comparison_by_campaign:column_grouped"],
+    "default_ids": ["comparison_by_campaign:column_grouped"],
+    "kpi_ids": ["comparison:kpi"],
+    "cards": 4,
+    "selected_id": "comparison_drivers:diverging_bar",
+    "primary_id": "comparison_by_campaign:column_grouped"
+  },
+  {
+    "name": "roas_rows_show_two_charts_and_keep_channels_on_request",
+    "report": {
+      "rows": [
+        {"period": "2026-10", "campaign_id": "c1", "campaign_name": "Campaign 1", "channel": "facebook", "ad_spend": 200, "attributed_revenue": 800, "reconciled_revenue": 600, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c2", "campaign_name": "Campaign 2", "channel": "facebook", "ad_spend": 100, "attributed_revenue": 400, "reconciled_revenue": 300, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"},
+        {"period": "2026-10", "campaign_id": "c3", "campaign_name": "Campaign 3", "channel": "google", "ad_spend": 50, "attributed_revenue": 200, "reconciled_revenue": 150, "reported_roas": 4.0, "reconciled_roas": 3.0, "currency": "VND"}
+      ]
+    },
+    "visual_ids": ["roas_by_campaign:hbar_grouped", "spend_revenue_by_campaign:column_grouped", "ad_spend_by_channel:donut", "ad_spend_by_channel:hbar"],
+    "default_ids": ["roas_by_campaign:hbar_grouped", "spend_revenue_by_campaign:column_grouped"],
+    "kpi_ids": ["roas:kpi"],
+    "cards": 4,
+    "selected_id": "ad_spend_by_channel:donut",
+    "primary_id": "ad_spend_by_channel:donut"
+  },
+  {
+    "name": "whole_metric_table_adds_the_channel_share",
+    "report": {
+      "rows": [],
+      "metric_table": {
+        "metric": "ad_spend", "period": "2026-10", "unit": "VND",
+        "rows": [
+          {"campaign_id": "c1", "channel": "facebook", "value": 200},
+          {"campaign_id": "c2", "channel": "facebook", "value": 100},
+          {"campaign_id": "c3", "channel": "google", "value": 400}
+        ]
+      }
+    },
+    "visual_ids": ["metric_by_campaign:hbar", "ad_spend_by_channel:donut", "ad_spend_by_channel:hbar"],
+    "default_ids": ["metric_by_campaign:hbar", "ad_spend_by_channel:donut"],
+    "kpi_ids": ["metric:kpi"],
+    "cards": 4,
+    "selected_id": "metric_by_campaign:hbar",
+    "primary_id": "metric_by_campaign:hbar"
+  },
+  {
+    "name": "ranked_metric_table_is_partial_so_no_channel_share_by_default",
+    "report": {
+      "rows": [],
+      "metric_table": {
+        "metric": "ad_spend", "period": "2026-10", "unit": "VND",
+        "rows": [
+          {"campaign_id": "c3", "channel": "google", "value": 400},
+          {"campaign_id": "c1", "channel": "facebook", "value": 200},
+          {"campaign_id": "c2", "channel": "facebook", "value": 100}
+        ]
+      }
+    },
+    "visual_ids": ["metric_by_campaign:hbar", "ad_spend_by_channel:donut", "ad_spend_by_channel:hbar"],
+    "default_ids": ["metric_by_campaign:hbar"],
+    "kpi_ids": ["metric:kpi"],
+    "cards": 4,
+    "selected_id": "ad_spend_by_channel:donut",
+    "primary_id": "ad_spend_by_channel:donut"
   }
 ]

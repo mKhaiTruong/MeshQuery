@@ -29,6 +29,8 @@ DONUT_MAX_SLICES = 5
 HISTOGRAM_MIN_VALUES = 6
 HISTOGRAM_MAX_BINS = 6
 ADDITIVE_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
+# ROAS = revenue / spend, so a change in ROAS is explained by the change of these two amounts.
+ROAS_METRICS = frozenset({"reported_roas", "reconciled_roas"})
 
 _LABELS = {
     "ad_spend": "Chi phí quảng cáo",
@@ -204,6 +206,14 @@ def allowed_charts(report: EvidenceBundle | PublishedReport | DraftReport) -> li
                     "comparison_by_campaign:column_grouped", "column_grouped", ("comparison", "change_over_time"),
                     f"{_LABELS.get(metric, metric)} theo campaign qua hai kỳ", len(items),
                 ))
+                # A campaign with rows in only one period has no change to draw: missing is not zero.
+                known = {(row.period, row.campaign_id) for row in data.rows}
+                both = [c for c in items if {(c.base_period, c.campaign_id), (c.target_period, c.campaign_id)} <= known]
+                if metric in ROAS_METRICS and len(both) >= MIN_CATEGORIES:
+                    charts.append(_option(
+                        "comparison_drivers:diverging_bar", "diverging_bar", ("comparison",),
+                        f"Vì sao {_LABELS[metric]} đổi: chi phí và doanh thu tăng giảm bao nhiêu", len(both),
+                    ))
                 diffs = [c for c in items if _number(c.diff) is not None]
                 if len(diffs) >= MIN_CATEGORIES:
                     charts.append(_option(

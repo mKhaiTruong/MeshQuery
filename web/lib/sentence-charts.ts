@@ -49,13 +49,13 @@ export const CHART_CUES: readonly {
   {
     group: "money",
     words: ["chi phí", "chi tiêu", "spend", "doanh thu", "Net Sales"],
-    charts: ["spend_revenue_by_campaign", "metric_by_campaign", "trend_latest_by_campaign"],
+    charts: ["spend_revenue_by_campaign", "comparison_drivers", "metric_by_campaign", "trend_latest_by_campaign"],
     channelOnly: ["*_by_channel"],
   },
   // Kênh.
   { words: ["kênh"], charts: ["*_by_channel"] },
   // So sánh 2 kỳ.
-  { words: ["so với", "tăng", "giảm", "chênh", "thay đổi"], charts: ["comparison_by_campaign", "comparison_diff"] },
+  { words: ["so với", "tăng", "giảm", "chênh", "thay đổi"], charts: ["comparison_by_campaign", "comparison_drivers", "comparison_diff"] },
   // Xu hướng nhiều kỳ (≥ 3 kỳ được nhắc tới cũng tính, xem PERIODS_FOR_TREND).
   { words: ["xu hướng", "qua các tháng", "theo tháng", "mỗi kỳ", "các kỳ"], charts: ["trend_by_campaign", "trend_total"] },
   // Tổng các campaign mỗi kỳ (chỉ có ở dashboard xu hướng).

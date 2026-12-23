@@ -17,6 +17,7 @@ import {
 import type { DashChart, DashPoint, DashSeries } from "@/lib/dashboard-rules";
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { axisScale, format } from "@/components/report/dashboardFormat";
+import { sayName, sayPeriods } from "@/lib/period-text";
 import s from "./charts.module.css";
 
 /* ───────────── màu (mã màu + kết quả kiểm mù màu: --c-* ở orbit.module.css) ───────────── */
@@ -65,7 +66,7 @@ export function MiniChart({
   return (
     <figure className={s.chart} data-focused={lit.any}>
       <figcaption className={s.caption}>
-        <span className={s.title}>{chart.title}</span>
+        <span className={s.title}>{sayPeriods(chart.title)}</span>
         {chart.note && <span className={s.note}>{chart.note}</span>}
       </figcaption>
       {chart.kind === "donut" ? (
@@ -168,7 +169,7 @@ function HBars({ chart, lit, room }: { chart: BarChart; lit: Lit; room: number }
                     style={{
                       left: `${left}%`,
                       width: `${right - left}%`,
-                      background: chart.diverging && down ? RED : seriesColor(chart.series, i),
+                      background: chart.diverging && down && keys.length === 1 ? RED : seriesColor(chart.series, i), // 2 chuỗi: màu nói chuỗi nào, hướng nói tăng / giảm
                       transformOrigin: down ? "right" : "left",
                     }}
                   />
@@ -244,7 +245,7 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
   const top0 = PAD.top + (crowded ? 20 : 0);
   const innerH = H - top0 - PAD.bottom;
   const y = (v: number) => top0 + ((max - v) / span) * innerH;
-  const catPx = fitText(band - 14, Math.max(...chart.data.map((d) => d.name.length)), CAT_EM);
+  const catPx = fitText(band - 14, Math.max(...chart.data.map((d) => sayName(d.name).length)), CAT_EM);
   return (
     <svg
       ref={ref}
@@ -309,7 +310,7 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
               textAnchor="middle"
             >
               <title>{d.name}</title>
-              {clip(d.name, Math.max(6, Math.floor((band - 4) / (catPx * CAT_EM))))}
+              {clip(sayName(d.name), Math.max(6, Math.floor((band - 4) / (catPx * CAT_EM))))}
             </text>
           </g>
         );
@@ -406,7 +407,7 @@ function Lines({
           textAnchor="middle"
           style={dim(lit.point(d.name))}
         >
-          {d.name}
+          {sayName(d.name)}
         </text>
       ))}
       {chart.series.map((sr, si) => {
@@ -523,7 +524,7 @@ function Legend({ series, lit, line }: { series: DashSeries[]; lit: Lit; line: b
       {series.map((sr, i) => (
         <li key={sr.key} className={s.fade} style={dim(lit.series(sr.key))}>
           <i style={{ color: seriesColor(series, i) }} data-dashed={dashed(sr, i)} />
-          {sr.name}
+          {sayName(sr.name)}
         </li>
       ))}
     </ul>

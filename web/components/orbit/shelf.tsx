@@ -8,16 +8,19 @@
  * Từ 2026-12-22 (Khuê: card 01 "vẫn ngộn"): số của CẢ báo cáo + ngày / người duyệt / nguồn tách ra 1 card Tổng quan rộng
  * ~44% hàng, 3 card biểu đồ nhỏ đứng sau (mặt card = tên biểu đồ).
  * Từ 2026-12-23 (Khuê: ném lời qua Tổng quan): chữ ở Tổng quan, hình ở card biểu đồ. Tổng quan mở = câu trả lời chữ to +
- * các câu còn lại, dải số ở giữa, ai duyệt + nguồn ở đáy; card biểu đồ mở = chỉ biểu đồ.
+ * các câu còn lại, dải số ở giữa, ai duyệt + nguồn ở đáy; card biểu đồ mở = chỉ biểu đồ. Số nào cũng đi kèm "của tháng nào,
+ * mấy campaign" (Khuê: "Chi phí 1 tỉ… chi phí cho cái gì?").
+ * Tối đa 2 card biểu đồ (lib/dashboard-rules.ts): 01 trả lời câu hỏi, 02 cho biết vì sao / bao nhiêu tiền.
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { createPortal } from "react-dom";
-import type { DashCard, DashChart } from "@/lib/dashboard-rules";
-import { format } from "@/components/report/dashboardFormat";
+import type { DashCard, DashChart, DashScope } from "@/lib/dashboard-rules";
+import { format, splitTitle } from "@/components/report/dashboardFormat";
 import { domainLabel } from "@/lib/copy";
 import type { PublishedReport } from "@/lib/contract";
 import { formatSummaryMoney } from "@/lib/format";
+import { sayPeriods, scopeText } from "@/lib/period-text";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MiniChart } from "./charts";
 import { lineBreaks, useReportParts } from "./report";
@@ -37,7 +40,7 @@ type Phase = "opening" | "open" | "closing";
 const OVERVIEW = "__overview"; // id của card Tổng quan (không trùng id biểu đồ)
 
 export function Shelf({ report }: { report: PublishedReport }) {
-  const { cards, charts, sentences } = useReportParts(report);
+  const { cards, charts, scope, sentences } = useReportParts(report);
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const sleeves = useRef(new Map<string, HTMLButtonElement>());
@@ -129,7 +132,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
         aria-label="Open overview"
         onClick={() => pick(OVERVIEW)}
       >
-        <OverviewFace cards={cards} report={report} />
+        <OverviewFace cards={cards} scope={scope} report={report} />
       </button>
       {charts.map((c, i) => (
         <button
@@ -158,7 +161,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
             />
             <div ref={record} className={s.record} data-phase={open.phase} role="dialog" aria-modal aria-label={opened?.title ?? "Overview"}>
               <div className={s.recordCover} aria-hidden>
-                {opened ? <Face chart={opened} index={openedAt} /> : <OverviewFace cards={cards} report={report} />}
+                {opened ? <Face chart={opened} index={openedAt} /> : <OverviewFace cards={cards} scope={scope} report={report} />}
               </div>
               {opened ? (
                 <div className={s.recordBody}>
@@ -173,7 +176,7 @@ export function Shelf({ report }: { report: PublishedReport }) {
                     <span className={s.recordNo}>OVERVIEW</span>
                     <Summary text={report.summary_text} sentences={sentences} />
                   </div>
-                  {cards.length > 0 && <Stats cards={cards} />}
+                  {cards.length > 0 && <Stats cards={cards} scope={scope} />}
                   <Meta report={report} />
                 </div>
               )}
@@ -192,9 +195,10 @@ const KIND: Record<DashChart["kind"], { icon: LucideIcon; label: string }> = {
   donut: { icon: ChartPie, label: "Share" },
 };
 
-/** Mặt card biểu đồ (nhỏ): icon kiểu biểu đồ + số (như logo) góc trên; tên biểu đồ ở đáy; dòng meta chỉ lộ khi hover. */
+/** Mặt card biểu đồ (nhỏ): icon kiểu biểu đồ + số (như logo) góc trên; tên biểu đồ + tháng ở đáy; dòng meta chỉ lộ khi hover. */
 function Face({ chart, index }: { chart: DashChart; index: number }) {
   const { icon: Icon, label } = KIND[chart.kind];
+  const { main, period } = splitTitle(chart.title);
   return (
     <span className={s.face}>
       <span className={s.logo}>
@@ -202,7 +206,8 @@ function Face({ chart, index }: { chart: DashChart; index: number }) {
         <span>{pad(index + 1)}</span>
       </span>
       <span className={s.foot}>
-        <span className={s.headline}>{keepPeriod(chart.title)}</span>
+        <span className={s.headline}>{main}</span>
+        {period && <span className={s.when}>{scopeText({ periods: period.split(" và ") })}</span>}
         <span className={s.more}>
           <span>
             {label} · Open chart <ArrowRight size={16} strokeWidth={2} />
@@ -213,20 +218,21 @@ function Face({ chart, index }: { chart: DashChart; index: number }) {
   );
 }
 
-/** Mặt card Tổng quan: logo "Overview", lưới số của cả báo cáo, đáy = ai duyệt lúc nào. */
-function OverviewFace({ cards, report }: { cards: DashCard[]; report: PublishedReport }) {
+/** Mặt card Tổng quan: logo "Overview" + số của tháng nào, mấy campaign; lưới số của cả báo cáo; đáy = ai duyệt lúc nào. */
+function OverviewFace({ cards, scope, report }: { cards: DashCard[]; scope: DashScope | null; report: PublishedReport }) {
   const d = new Date(report.published_at);
   return (
     <span className={`${s.face} ${s.overviewFace}`}>
       <span className={s.logo}>
         <LayoutDashboard size={26} strokeWidth={2.2} />
         <span>Overview</span>
+        {scope && <span className={s.scope}>{scopeText(scope)}</span>}
       </span>
       {cards.length > 0 && (
         <span className={s.grid3} data-few={cards.length <= 4}>
           {cards.map((c) => (
             <span key={c.label} className={s.cell} data-attention={!!c.attention}>
-              <span>{c.label}</span>
+              <span>{sayPeriods(c.label)}</span>
               <b>{format(c.value, c.unit, c.signed)}</b>
             </span>
           ))}
@@ -281,22 +287,26 @@ function leadCount(sentences: readonly string[]): number {
   return sentences[0].endsWith(":") ? 2 : 1;
 }
 
-/** Số của cả báo cáo (card Tổng quan mở ra): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối); ghi chú của ô
- *  "Cần chú ý" thành 1 dòng ⚑ dưới dải. */
-function Stats({ cards }: { cards: DashCard[] }) {
+/** Số của cả báo cáo (card Tổng quan mở ra): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối), trên dải là số của
+ *  tháng nào, mấy campaign; ghi chú của ô "Campaign cần chú ý" thành 1 dòng ⚑ dưới dải. */
+function Stats({ cards, scope }: { cards: DashCard[]; scope: DashScope | null }) {
   const notes = cards.filter((c) => c.attention && c.note);
   return (
     <div className={s.statsBox}>
+      {scope && <p className={s.scope}>{scopeText(scope)}</p>}
       <dl className={s.stats}>
         {cards.map((c) => (
           <div key={c.label} className={s.stat} data-attention={!!c.attention}>
-            <dt>{c.label}</dt>
+            <dt>{sayPeriods(c.label)}</dt>
             <dd>
               {format(c.value, c.unit, c.signed)}
-              {c.delta && (
+              {c.delta ? (
                 <small>
-                  {format(c.delta.value, c.delta.unit, true)} vs {c.delta.base}
+                  {format(c.delta.value, c.delta.unit, true)}
+                  {c.delta.base !== scope?.base && ` vs ${sayPeriods(c.delta.base)}`}
                 </small>
+              ) : (
+                c.note && c.unit !== "count" && <small>{sayPeriods(c.note)}</small> // "Cao nhất" là của campaign nào / kỳ nào
               )}
             </dd>
           </div>
@@ -338,6 +348,3 @@ function target(f: Rect): Rect {
 
 const rectStyle = (r: Rect): CSSProperties => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 const pad = (n: number) => String(n).padStart(2, "0");
-/** Kỳ "2026-10" trong tên biểu đồ không bị bẻ đôi ở dấu gạch khi card hẹp. */
-const keepPeriod = (t: string) =>
-  t.split(/(\d{4}-\d{2})/).map((x, i) => (i % 2 ? <span key={i} className={s.period}>{x}</span> : x));

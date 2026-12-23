@@ -1,11 +1,11 @@
 import type { PublishedReport } from "./contract";
-import { isAdditive } from "./dashboard-rules";
+import { isAdditive, mainPeriod } from "./dashboard-rules";
 import { formatMoneyFull, formatRoas } from "./format";
 import { decimalNumber, metricLabel } from "./metric";
 
 export type QuickTake = { before: string; value: string; after: string };
 
-export function reportQuickTake(report: Pick<PublishedReport, "rows" | "metric_table" | "trend_table">): QuickTake | null {
+export function reportQuickTake(report: Pick<PublishedReport, "rows" | "comparisons" | "metric_table" | "trend_table">): QuickTake | null {
   const trend = report.trend_table;
   if (trend) {
     const totals = trend.totals.map(decimalNumber);
@@ -41,10 +41,11 @@ export function reportQuickTake(report: Pick<PublishedReport, "rows" | "metric_t
     return { before: `${label} cao nhất trong bảng là `, value, after: ` ở ${top.row.campaign_name ?? top.row.campaign_id}.` };
   }
 
+  const period = mainPeriod(report);
   let take: PublishedReport["rows"][number] | undefined;
   let gap = -Infinity;
   for (const row of report.rows) {
-    if (!row.flagged || row.reported_roas === null || row.reconciled_roas === null) continue;
+    if (row.period !== period || !row.flagged || row.reported_roas === null || row.reconciled_roas === null) continue;
     const difference = row.reported_roas - row.reconciled_roas;
     if (difference > gap) [take, gap] = [row, difference];
   }

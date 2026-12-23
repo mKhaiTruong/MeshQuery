@@ -3,10 +3,9 @@
 
 .grid {
   display: grid;
-  /* Card biểu đồ luôn cùng cỡ (18.67% hàng), Tổng quan lấp phần còn lại: 3 biểu đồ → ~44%, 2 biểu đồ → ~63%. */
+  /* Card biểu đồ luôn cùng cỡ (18.67% hàng), Tổng quan lấp phần còn lại: 2 biểu đồ → ~63%, 1 biểu đồ → ~81%. */
   grid-template-columns: minmax(0, 1fr) repeat(var(--minis), calc((100% - 48px) * 0.1867));
   gap: 16px;
-  padding-top: 88px; /* Khuê 2026-12-22: 3 card thấp hẳn xuống, tách khỏi header */
 }
 
 /* Card dọc bo tròn lớn, trắng trên nền xám nhạt; hover → xám đi + lộ dòng meta. Đang mở → để lại chỗ trống. */
@@ -54,6 +53,18 @@
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
+/* Số của tháng nào, mấy campaign: cuối hàng "Overview" (mặt card), trên dải số (card mở). */
+.scope {
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--chat-muted);
+}
+.logo > .scope {
+  margin-left: auto;
+  padding-left: 16px;
+  text-align: right;
+}
 .foot {
   display: flex;
   flex-direction: column;
@@ -68,8 +79,10 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.period {
-  white-space: nowrap;
+.when {
+  margin-top: 5px;
+  font-size: 0.8rem;
+  color: var(--chat-muted);
 }
 /* Dòng meta: gập (0fr) → hover mở ra (1fr), đẩy câu chính lên. */
 .more {
@@ -243,27 +256,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Dải số (card 01): không khung, vạch mảnh ngăn giữa. */
+/* Dải số (card Tổng quan mở): không khung, vạch mảnh ngăn giữa. Cả dải lùi trái đúng 1 lề + vạch rồi cắt phần thừa → ô đầu
+   của MỌI dòng (kể cả khi card hẹp, dải xuống dòng) thẳng lề chữ và không có vạch. */
 .statsBox {
+  --stat-gap: 25px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  overflow-x: clip;
 }
 .stats {
   display: flex;
   flex-wrap: wrap;
   row-gap: 12px;
+  margin-left: calc(-1px - var(--stat-gap));
 }
 .stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 24px;
+  padding: 0 var(--stat-gap);
   border-left: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent);
-}
-.stat:first-child {
-  padding-left: 0;
-  border-left: 0;
 }
 .stat dt {
   font-size: 0.72rem;
@@ -313,12 +326,6 @@
 }
 .overviewBody .stat dt {
   font-size: 0.8rem;
-}
-.overviewBody .stat {
-  padding: 0 32px;
-}
-.overviewBody .stat:first-child {
-  padding-left: 0;
 }
 .flag {
   font-size: 0.85rem;

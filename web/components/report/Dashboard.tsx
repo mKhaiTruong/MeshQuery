@@ -7,8 +7,10 @@ import { CHART_TYPE, type DashCard, type DashChart, type DashUnit } from "@/lib/
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { cn } from "@/lib/cn";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { format, axisScale, tooltipText, LIFT, CARD, DASH, periodTitle, recolor, seriesColor, splitTitle, keepPeriods, valueParts, CountUp } from "./dashboardFormat";
-export { DASH, LIFT, periodTitle } from "./dashboardFormat";
+import { format, axisScale, tooltipText, LIFT, CARD, DASH, recolor, seriesColor, splitTitle, keepPeriods, valueParts, CountUp } from "./dashboardFormat";
+import { periodTitle } from "@/lib/period-text";
+export { DASH, LIFT } from "./dashboardFormat";
+export { periodTitle } from "@/lib/period-text";
 /* Vẽ dashboard kết quả của Manager. Chọn thẻ / biểu đồ nào: lib/dashboard-rules.ts. */
 
 const TONES = {
@@ -40,7 +42,7 @@ function cardLook(c: DashCard, i: number): { Icon: ComponentType<LucideProps>; t
   const l = c.label;
   const turn = ROTATION[i % ROTATION.length];
   if (c.attention) return { Icon: Flag, tone: "red" };
-  if (l === "Chi phí") return { Icon: Database, tone: "blue" };
+  if (l.startsWith("Chi phí")) return { Icon: Database, tone: "blue" };
   if (l.startsWith("Doanh thu")) return { Icon: OutlineBars, tone: "green" };
   if (l === "Reported ROAS") return { Icon: Target, tone: "violet" };
   if (l === "Reconciled ROAS") return { Icon: Layers, tone: "orange" };
@@ -115,7 +117,7 @@ const PANEL = { min: 280, max: 620, fitMin: 200 };
 const maxHeight = (c: DashChart) => (c.kind === "hbar" ? c.data.length * (c.series.length > 1 ? 110 : 64) + 90 : PANEL.max);
 
 /**
- * Lưới biểu đồ: 1 cột → 2 cột → 3 biểu đồ cùng một hàng. Khung cao theo nội dung, giãn vào chỗ trống còn lại của màn.
+ * Lưới biểu đồ: 1 cột → 2 cột. Khung cao theo nội dung, giãn vào chỗ trống còn lại của màn.
  * Khung rộng, hoặc khung lẻ một mình trên hàng → hết bề ngang.
  *
  * `focus` ("Nghe báo cáo": biểu đồ của câu đang đọc, xem lib/sentence-charts). Rỗng / không có → y như thường.
@@ -128,14 +130,13 @@ export function DashboardCharts({ charts, focus, fit }: { charts: DashChart[]; f
   const wide = charts.map((c) => columnsWidth(c) > 340);
   const rest = wide.filter((w) => !w).length;
   const firstNarrow = wide.indexOf(false);
-  const oneRow = charts.length === 3 && rest === 3;
   const max = Math.max(PANEL.min, ...charts.map(maxHeight));
   return (
     <div className={cn("@container flex min-w-0 grow flex-col", fit ? "min-h-0 shrink" : "shrink-0")}>
       <div
         // fit: vùng chứa cuộn (overflow) cắt mọi thứ tràn ra ngoài → chừa đệm cho viền focus + bóng, khung không phóng to.
-        className={cn("grid grow grid-flow-dense gap-3 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", fit && "dash-fit min-h-0 p-1", oneRow && "@min-[960px]:[grid-template-columns:var(--cols)]")}
-        style={{ "--cols": charts.map((c) => `minmax(0, ${c.kind === "donut" ? 0.75 : 1}fr)`).join(" "), "--panel-min": `${fit ? PANEL.fitMin : PANEL.min}px`, "--panel-max": `${max}px`, ...(fit ? { "--plot-min": "110px" } : {}) } as CSSProperties}
+        className={cn("grid grow grid-flow-dense gap-3 @min-[620px]:auto-rows-fr @min-[620px]:grid-cols-2", fit && "dash-fit min-h-0 p-1")}
+        style={{ "--panel-min": `${fit ? PANEL.fitMin : PANEL.min}px`, "--panel-max": `${max}px`, ...(fit ? { "--plot-min": "110px" } : {}) } as CSSProperties}
       >
         {charts.map((c, i) => (
           <Panel
@@ -143,7 +144,7 @@ export function DashboardCharts({ charts, focus, fit }: { charts: DashChart[]; f
             chart={c}
             focus={focusOf(c, focus)}
             fit={fit}
-            className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2", oneRow && "@min-[960px]:col-span-1")}
+            className={cn((wide[i] || (rest % 2 === 1 && i === firstNarrow)) && "@min-[620px]:col-span-2")}
           />
         ))}
       </div>
@@ -479,7 +480,7 @@ function HBars({ chart, onWidth }: { chart: BarsChart; onWidth?(w: number): void
           <Bar key={s.key} className={seriesClass(k)} dataKey={s.key} name={s.name} fill={s.color} radius={[0, 4, 4, 0]} maxBarSize={36} minPointSize={zeroMark} isAnimationActive={still}>
             {/* Class cố định theo vị trí điểm (CSS focus chọn theo class); diverging thêm màu theo dấu như trước. */}
             {chart.data.map((d, i) =>
-              chart.diverging ? (
+              chart.diverging && !many ? (
                 <Cell key={d.name} className={cellClass(i, k)} fill={Number(d[s.key]) < 0 ? DASH.orange : DASH.navy} />
               ) : (
                 <Cell key={d.name} className={cellClass(i, k)} />

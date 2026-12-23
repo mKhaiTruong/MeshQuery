@@ -1,6 +1,7 @@
 /**
  * Quy tắc dashboard kết quả của Manager: report → thẻ số + biểu đồ. Hàm thuần, không vẽ, không định dạng.
- * Biểu đồ đầu tiên là biểu đồ chính. Giá trị null không vẽ và không coi là 0.
+ * Tối đa 2 biểu đồ (docs/chart-rules.md mục 9): biểu đồ 1 trả lời câu hỏi, biểu đồ 2 cho biết vì sao / bao nhiêu tiền;
+ * không vẽ lại cùng số liệu bằng hình khác. Giá trị null không vẽ và không coi là 0.
  */
 import type { Comparison, EvidenceRow, MetricName, MetricTable, MetricUnit, PublishedReport, TrendTable } from "./contract";
 import { groupByPeriod, sortRows } from "./evidence";
@@ -23,7 +24,7 @@ export interface DashCard {
   note?: string;
   /** So với kỳ cũ. `good`: thay đổi này tốt / xấu / không phán xét (chi phí). */
   delta?: { value: number; unit: DashUnit; base: string; good: boolean | null };
-  /** Thẻ "Cần chú ý". */
+  /** Thẻ "Campaign cần chú ý". */
   attention?: boolean;
 }
 
@@ -43,9 +44,21 @@ export type DashChart = { id: string; title: string; note?: string; unit: DashUn
   | { kind: "donut"; data: { name: string; value: number }[]; color: string }
 );
 
+/** Các thẻ số nói về cái gì: chỉ số (bảng 1 chỉ số), kỳ nào, bao nhiêu campaign. */
+export interface DashScope {
+  metric?: string;
+  /** 1 kỳ, hoặc [kỳ đầu, kỳ cuối] của xu hướng. */
+  periods: string[];
+  /** So sánh: kỳ gốc. */
+  base?: string;
+  /** Bỏ trống khi đã có thẻ "Số campaign". */
+  campaigns?: number;
+}
+
 export interface Dashboard {
   cards: DashCard[];
   charts: DashChart[];
+  scope: DashScope | null;
 }
 
 /*
@@ -111,14 +124,13 @@ type Item = { name: string; channel?: string | null; value: number };
  * Biểu đồ của một nhánh dữ liệu. `charts`: dashboard mặc định (biểu đồ chính trước). `extra`: cũng hợp lệ theo
  * docs/chart-rules.md mục 8 nhưng không hiện mặc định — chỉ hiện khi backend chọn (chart_choice).
  */
-interface Built {
-  cards: DashCard[];
-  charts: DashChart[];
+interface Built extends Dashboard {
   extra: DashChart[];
 }
+const EMPTY: Built = { cards: [], charts: [], extra: [], scope: null };
 
-/** Số biểu đồ tối đa trên dashboard (bố cục 1 hàng). */
-const MAX_PANELS = 3;
+/** Số biểu đồ tối đa trên dashboard. */
+const MAX_PANELS = 2;
 
 /** Thanh ngang 1 chỉ số theo campaign. */
 function campaignBars(id: string, items: Item[], metric: string, title: string): DashChart | null {
@@ -222,11 +234,11 @@ function roasCards(rows: EvidenceRow[], baseRows: EvidenceRow[], base: string): 
   };
   const flagged = rows.filter((r) => r.flagged);
   return [
-    card("Chi phí", "spend", "VND", false),
+    card(metricLabel("ad_spend"), "spend", "VND", false),
     card("Doanh thu đối soát", "reconciled", "VND", true),
     card("Reported ROAS", "reportedRoas", "ratio", true),
     card("Reconciled ROAS", "reconciledRoas", "ratio", true),
-    ...(flagged.length ? [{ label: "Cần chú ý", value: flagged.length, unit: "count" as const, attention: true, note: flaggedNote(flagged) }] : []),
+    ...(flagged.length ? [{ label: "Campaign cần chú ý", value: flagged.length, unit: "count" as const, attention: true, note: flaggedNote(flagged) }] : []),
   ];
 }
 
@@ -239,6 +251,7 @@ function roasCharts(rows: EvidenceRow[], period: string, median?: number): Pick<
   const channel = channelCharts(spendItems(rows), "ad_spend", period);
   const roas = rows.map((r) => ({ name: r.campaign_name, channel: r.channel, value: r.reconciled_roas })).filter(notNull);
   return {
+    // Theo kênh = cộng lại chi phí đã có ở biểu đồ 2 → chỉ hiện khi được chọn.
     charts: present([
       pairs.length < MIN_CATEGORIES
         ? null
@@ -258,18 +271,48 @@ function roasCharts(rows: EvidenceRow[], period: string, median?: number): Pick<
       {
         id: "spend_revenue_by_campaign:column_grouped",
         kind: "column",
-        title: `Chi phí và doanh thu đối soát — ${period}`,
+        title: `${metricLabel("ad_spend")} và doanh thu đối soát — ${period}`,
         unit: "VND",
         note: limitNote(money.length),
         data: money.slice(0, LIMIT).map((r) => ({ name: r.campaign_name, spend: r.ad_spend, revenue: r.reconciled_revenue })),
         series: [
-          { key: "spend", name: "Chi phí", color: METRIC_COLOR.ad_spend },
-          { key: "revenue", name: "Doanh thu đối soát", color: METRIC_COLOR.reconciled_revenue },
+          { key: "spend", name: metricLabel("ad_spend"), color: METRIC_COLOR.ad_spend },
+          { key: "revenue", name: metricLabel("reconciled_revenue"), color: METRIC_COLOR.reconciled_revenue },
         ],
       },
-      channel[0] ?? null,
     ]),
-    extra: present([histogram("roas_distribution:histogram", roas, "reconciled_roas"), ...channel.slice(1)]),
+    extra: present([channel[0] ?? null, histogram("roas_distribution:histogram", roas, "reconciled_roas"), ...channel.slice(1)]),
+  };
+}
+
+/** ROAS = doanh thu / chi phí: doanh thu nào nằm trong ROAS nào. */
+const ROAS_REVENUE: Record<string, "attributed_revenue" | "reconciled_revenue"> = { reported_roas: "attributed_revenue", reconciled_roas: "reconciled_revenue" };
+
+/**
+ * Vì sao ROAS đổi: chi phí và doanh thu của từng campaign tăng / giảm bao nhiêu tiền giữa 2 kỳ. Cùng thứ tự campaign với
+ * biểu đồ so sánh. Campaign chỉ chạy 1 trong 2 kỳ → không vẽ (kỳ thiếu không phải 0), ghi ở chú thích.
+ */
+function roasDrivers(ids: string[], rows: EvidenceRow[], metric: string, base: string, target: string): DashChart | null {
+  const revenue = ROAS_REVENUE[metric];
+  if (!revenue) return null;
+  const at = (id: string, period: string) => rows.find((r) => r.campaign_id === id && r.period === period);
+  const pairs = ids.map((id) => [at(id, base), at(id, target)] as const);
+  const both = pairs.flatMap(([b, t]) => (b && t ? [{ name: t.campaign_name, spend: t.ad_spend - b.ad_spend, revenue: t[revenue] - b[revenue] }] : []));
+  if (both.length < MIN_CATEGORIES) return null;
+  const single = pairs.flatMap(([b, t]) => (b && t ? [] : ((b ?? t)?.campaign_name ?? [])));
+  return {
+    id: "comparison_drivers:diverging_bar",
+    kind: "hbar",
+    title: `Vì sao ${metricLabel(metric)} đổi — ${base} và ${target}`,
+    unit: "VND",
+    note: [limitNote(both.length), single.length ? `Không gồm ${single.join(", ")}: chỉ chạy 1 trong 2 kỳ` : null].filter(Boolean).join(" · ") || undefined,
+    diverging: true,
+    data: both.slice(0, LIMIT),
+    // Tên không mở đầu bằng tên chỉ số: insight-charts.ts nối "Chi phí quảng cáo …" vào cột giá trị, không phải cột thay đổi.
+    series: [
+      { key: "spend", name: `Thay đổi ${metricLabel("ad_spend").toLowerCase()}`, color: METRIC_COLOR.ad_spend },
+      { key: "revenue", name: `Thay đổi ${metricLabel(revenue).toLowerCase()}`, color: METRIC_COLOR[revenue] },
+    ],
   };
 }
 
@@ -287,36 +330,36 @@ function comparisonCharts(all: Comparison[], rows: EvidenceRow[], targetRows: Ev
   // Quá giới hạn → giữ các campaign thay đổi nhiều nhất.
   const biggest = new Set([...diffs].sort((a, b) => Math.abs(b.diff!) - Math.abs(a.diff!)).slice(0, LIMIT));
   const channel = channelCharts(spendItems(targetRows), "ad_spend", target);
-  return {
-    charts: present([
-      {
-        id: "comparison_by_campaign:column_grouped",
-        kind: "column",
-        title: `${metricLabel(metric)} theo campaign — ${base} và ${target}`,
-        unit: unitOf(metric),
-        note: limitNote(items.length),
-        data: items.slice(0, LIMIT).map((c) => ({ name: name(c), base: c.base_value, target: c.target_value })),
-        series: [
-          { key: "base", name: base, color: `color-mix(in srgb, ${colorOf(metric)} 45%, white)` },
-          { key: "target", name: target, color: colorOf(metric) },
-        ],
-      },
-      diffs.length < MIN_CATEGORIES
-        ? null
-        : {
-            id: "comparison_diff:diverging_bar",
-            kind: "hbar",
-            title: `Chênh lệch ${metricLabel(metric)}`,
-            unit: unitOf(metric),
-            note: limitNote(diffs.length),
-            diverging: true,
-            data: diffs.filter((c) => biggest.has(c)).map((c) => ({ name: name(c), diff: c.diff })),
-            series: [{ key: "diff", name: `${target} so với ${base}`, color: colorOf(metric) }],
-          },
-      channel[0] ?? null,
-    ]),
-    extra: channel.slice(1),
+  const byCampaign: DashChart = {
+    id: "comparison_by_campaign:column_grouped",
+    kind: "column",
+    title: `${metricLabel(metric)} theo campaign — ${base} và ${target}`,
+    unit: unitOf(metric),
+    note: limitNote(items.length),
+    data: items.slice(0, LIMIT).map((c) => ({ name: name(c), base: c.base_value, target: c.target_value })),
+    series: [
+      { key: "base", name: base, color: `color-mix(in srgb, ${colorOf(metric)} 45%, white)` },
+      { key: "target", name: target, color: colorOf(metric) },
+    ],
   };
+  const diff: DashChart | null =
+    diffs.length < MIN_CATEGORIES
+      ? null
+      : {
+          id: "comparison_diff:diverging_bar",
+          kind: "hbar",
+          title: `Chênh lệch ${metricLabel(metric)}`,
+          unit: unitOf(metric),
+          note: limitNote(diffs.length),
+          diverging: true,
+          data: diffs.filter((c) => biggest.has(c)).map((c) => ({ name: name(c), diff: c.diff })),
+          series: [{ key: "diff", name: `${target} so với ${base}`, color: colorOf(metric) }],
+        };
+  const drivers = roasDrivers(items.map((c) => c.campaign_id), rows, metric, base, target);
+  // Chênh lệch = hiệu 2 cột đã vẽ ở biểu đồ 1 → chỉ là mặc định khi không dựng được "vì sao đổi".
+  return drivers
+    ? { charts: [byCampaign, drivers], extra: present([diff, ...channel]) }
+    : { charts: present([byCampaign, diff]), extra: channel };
 }
 
 /* ───────────── metric_table ───────────── */
@@ -327,19 +370,24 @@ function ordered(items: Item[]): Item[] {
   return sorted(1) || sorted(-1) ? items : [...items].sort(byValue);
 }
 
+/** query_metric xếp theo campaign_id = đủ mọi campaign; xếp hạng / lọc xếp theo giá trị = chỉ một phần (docs/chart-rules.md 8.2). */
+const isWholeTable = (t: MetricTable) => t.rows.every((r, i) => i === 0 || t.rows[i - 1].campaign_id <= r.campaign_id);
+
 function metricDashboard(t: MetricTable): Built {
+  const scope: DashScope = { metric: t.metric, periods: [t.period] };
   const items = t.rows.map((r) => ({ name: campaignName(r), channel: r.channel, value: decimalNumber(r.value) })).filter(notNull);
   const missing = t.rows.length - items.length;
   const count: DashCard = { label: "Số campaign", value: t.rows.length, unit: "count", note: missing ? `${missing} campaign không tính được` : "trong bảng" };
-  if (items.length === 0) return { cards: t.rows.length ? [count] : [], charts: [], extra: [] };
+  if (items.length === 0) return { ...EMPTY, cards: t.rows.length ? [count] : [], scope };
   const sorted = [...items].sort(byValue);
   const [top, low] = [sorted[0], sorted[sorted.length - 1]];
-  if (items.length === 1) return { cards: [{ label: metricLabel(t.metric), value: top.value, unit: t.unit, note: top.name }, count], charts: [], extra: [] };
+  if (items.length === 1) return { cards: [{ label: metricLabel(t.metric), value: top.value, unit: t.unit, note: top.name }, count], charts: [], extra: [], scope };
   const channel = channelCharts(items, t.metric, t.period);
   const spread = histogram("metric_distribution:histogram", items, t.metric);
-  // Chỉ số cộng được: mặc định tỷ trọng theo kênh; không cộng được (ROAS): mặc định phân phối.
-  const [second, ...extra] = isAdditive(t.metric) ? [channel[0] ?? null, ...channel.slice(1), spread] : [spread];
+  // Tỷ trọng theo kênh chỉ đúng khi bảng có đủ campaign; bảng top N / đã lọc → chỉ hiện khi được chọn.
+  const second = isWholeTable(t) ? 1 : 0;
   return {
+    scope,
     cards: [
       // Bảng có thể chỉ là top N hoặc đã lọc → mọi thẻ chỉ nói về "trong bảng".
       { label: "Cao nhất trong bảng", value: top.value, unit: t.unit, note: top.name },
@@ -347,8 +395,8 @@ function metricDashboard(t: MetricTable): Built {
       count,
       ...(isAdditive(t.metric) ? [{ label: "Tổng trong bảng", value: sum(items.map((x) => x.value)), unit: t.unit, note: metricLabel(t.metric) }] : []),
     ],
-    charts: present([campaignBars("metric_by_campaign:hbar", ordered(items), t.metric, `${metricLabel(t.metric)} theo campaign — ${t.period}`), second]),
-    extra: present(extra),
+    charts: present([campaignBars("metric_by_campaign:hbar", ordered(items), t.metric, `${metricLabel(t.metric)} theo campaign — ${t.period}`), ...channel.slice(0, second)]),
+    extra: present([...channel.slice(second), spread]),
   };
 }
 
@@ -356,7 +404,7 @@ function metricDashboard(t: MetricTable): Built {
 
 function trendDashboard(t: TrendTable): Built {
   const last = t.periods.length - 1;
-  if (last < 0 || !t.rows.length) return { cards: [], charts: [], extra: [] };
+  if (last < 0 || !t.rows.length) return EMPTY;
   const label = metricLabel(t.metric);
   const totals = t.totals.map(decimalNumber);
   const [now, before] = [totals[last] ?? null, last > 0 ? (totals[last - 1] ?? null) : null];
@@ -369,7 +417,7 @@ function trendDashboard(t: TrendTable): Built {
       return { row, values, lastKnown: values.findLastIndex((value) => value !== null) };
     })
     .filter((series) => series.lastKnown !== -1);
-  if (!drawable.length && !knownTotals) return { cards: [], charts: [], extra: [] };
+  if (!drawable.length && !knownTotals) return EMPTY;
 
   const latest = t.rows
     .map((r) => ({ name: campaignName(r), channel: r.channel, value: decimalNumber(r.values[last]) }))
@@ -387,10 +435,12 @@ function trendDashboard(t: TrendTable): Built {
   const hasTotals = t.rows.length >= MIN_CATEGORIES;
   const channel = channelCharts(latest, t.metric, t.periods[last]);
   const byCampaign = campaignBars("trend_latest_by_campaign:hbar", latest, t.metric, `${label} — ${t.periods[last]}`);
-  // Chỉ số cộng được: mặc định tỷ trọng theo kênh; không cộng được: mặc định theo campaign ở kỳ mới nhất.
-  const [third, ...rest] = isAdditive(t.metric) ? [channel[0] ?? null, ...channel.slice(1), byCampaign] : [byCampaign];
+  // Không có line (< 3 kỳ) thì biểu đồ 2 là kỳ mới nhất: tỷ trọng theo kênh, hoặc theo campaign khi chỉ số không cộng được.
+  const [latestView, ...rest] = isAdditive(t.metric) ? [channel[0] ?? null, ...channel.slice(1), byCampaign] : [byCampaign];
+  const hasLines = t.periods.length >= LINE_MIN_POINTS && lines.length > 0;
 
   return {
+    scope: { metric: t.metric, periods: last > 0 ? [t.periods[0], t.periods[last]] : [t.periods[0]], campaigns: t.rows.length },
     cards: [
       { label: `Kỳ mới nhất (${t.periods[last]})`, value: now, unit: t.unit, note: label },
       ...(last > 0
@@ -410,7 +460,7 @@ function trendDashboard(t: TrendTable): Built {
     ],
     charts: present([
       // Line cần ≥ 3 kỳ; ít hơn thì cột tổng mỗi kỳ đã đủ.
-      t.periods.length < LINE_MIN_POINTS || !lines.length
+      !hasLines
         ? null
         : {
             id: "trend_by_campaign:line",
@@ -429,9 +479,10 @@ function trendDashboard(t: TrendTable): Built {
       last === 0 || !hasTotals || knownTotals < MIN_CATEGORIES
         ? null
         : { id: "trend_total:column", kind: "column", title: totalTitle, unit: t.unit, data: totalData, series: totalSeries },
-      third,
+      hasLines ? null : latestView,
     ]),
     extra: present([
+      hasLines ? latestView : null,
       t.periods.length < LINE_MIN_POINTS || !hasTotals || knownTotals < LINE_MIN_POINTS
         ? null
         : { id: "trend_total:line", kind: "line", title: totalTitle, unit: t.unit, data: totalData, series: totalSeries },
@@ -444,15 +495,20 @@ function trendDashboard(t: TrendTable): Built {
 
 type ReportData = Pick<PublishedReport, "rows" | "comparisons" | "thresholds" | "metric_table" | "trend_table">;
 
+/** Kỳ mà thẻ số, biểu đồ và câu kết luận nói về: kỳ đích khi so sánh (`rows` có dòng của cả 2 kỳ), không thì kỳ mới nhất. */
+export const mainPeriod = (r: Pick<PublishedReport, "rows" | "comparisons">): string | undefined =>
+  r.comparisons?.[0]?.target_period ?? groupByPeriod(r.rows)[0]?.[0];
+
 function build(r: ReportData): Built {
   if (r.trend_table) return trendDashboard(r.trend_table);
   if (r.metric_table) return metricDashboard(r.metric_table);
   const comparison = r.comparisons?.[0];
-  const period = comparison?.target_period ?? groupByPeriod(r.rows)[0]?.[0];
-  if (!period) return { cards: [], charts: [], extra: [] };
+  const period = mainPeriod(r);
+  if (!period) return EMPTY;
   const rows = r.rows.filter((x) => x.period === period);
   const baseRows = comparison ? r.rows.filter((x) => x.period === comparison.base_period) : [];
   return {
+    scope: rows.length ? { periods: [period], base: comparison?.base_period, campaigns: rows.length } : null,
     cards: rows.length ? roasCards(rows, baseRows, comparison?.base_period ?? "") : [],
     ...(comparison ? comparisonCharts(r.comparisons!, r.rows, rows) : roasCharts(rows, period, r.thresholds?.[period]?.reported_roas_median)),
   };
@@ -473,9 +529,8 @@ const subject = (id: string) => id.split(":")[0];
  * id lạ, `…:kpi`, `detail:table` hoặc không có → dashboard mặc định (thẻ số và bảng luôn có sẵn).
  */
 export function buildDashboard(r: ReportData, chartId?: string | null): Dashboard {
-  const { cards, charts, extra } = build(r);
+  const { cards, charts, extra, scope } = build(r);
   const picked = chartId ? [...charts, ...extra].find((c) => c.id === chartId) : undefined;
-  if (!picked) return { cards, charts };
-  const others = charts.filter((c) => subject(c.id) !== subject(picked.id));
-  return { cards, charts: [picked, ...others].slice(0, MAX_PANELS) };
+  const others = charts.filter((c) => !picked || subject(c.id) !== subject(picked.id));
+  return { cards, charts: [...(picked ? [picked] : []), ...others].slice(0, MAX_PANELS), scope };
 }

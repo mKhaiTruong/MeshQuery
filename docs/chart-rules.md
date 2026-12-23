@@ -163,6 +163,7 @@ Chỉ số dùng để vẽ: `reconciled_roas` nếu có, nếu không thì ch�
 |---|---|---|---|
 | `comparison:kpi` | kpi | single_value, comparison | Có dòng ở kỳ đích để dựng thẻ KPI |
 | `comparison_by_campaign:column_grouped` | column_grouped | comparison, change_over_time | ≥ 1 campaign có giá trị ở ít nhất 1 kỳ |
+| `comparison_drivers:diverging_bar` | diverging_bar | comparison | Chỉ số so sánh là ROAS **và** ≥ 2 campaign có dòng ở **cả 2 kỳ**. Thay đổi chi phí và thay đổi doanh thu của từng campaign (VND): ROAS = doanh thu / chi phí, nên đây là lý do ROAS đổi. Doanh thu theo đúng ROAS đang so: `reconciled_roas` → `reconciled_revenue`, `reported_roas` → `attributed_revenue`. Campaign chỉ có 1 kỳ không vẽ (kỳ thiếu không phải 0), ghi ở chú thích |
 | `comparison_diff:diverging_bar` | diverging_bar | deviation, ranking | ≥ 2 `diff` khác null; quá 10 → giữ 10 campaign đổi nhiều nhất (theo trị tuyệt đối) |
 | `ad_spend_by_channel:donut` / `:hbar` | donut / hbar | part_to_whole | Luật tỷ trọng theo kênh, trên `rows` của kỳ đích |
 
@@ -208,17 +209,19 @@ Mọi nhánh: thêm `detail:table` (`table`, `lookup`) ở cuối. Report không
 
 **Frontend xử lý** (`buildDashboard(report, chart_choice?.id)` trong [web/lib/dashboard-rules.ts](../web/lib/dashboard-rules.ts)):
 
-- `id` là một biểu đồ ở mục 8 → biểu đồ đó lên đầu, làm biểu đồ chính. Biểu đồ mặc định **cùng dữ liệu** (cùng phần trước dấu `:`, vd `ad_spend_by_channel:donut` khi chọn `ad_spend_by_channel:hbar`) bị thay; dashboard tối đa 3 biểu đồ.
+- `id` là một biểu đồ ở mục 8 → biểu đồ đó lên đầu, làm biểu đồ chính. Biểu đồ mặc định **cùng dữ liệu** (cùng phần trước dấu `:`, vd `ad_spend_by_channel:donut` khi chọn `ad_spend_by_channel:hbar`) bị thay; dashboard tối đa **2 biểu đồ**.
 - `…:kpi`, `detail:table`, `id` lạ, hoặc không có `chart_choice` → dashboard mặc định. Thẻ số và bảng chi tiết luôn có sẵn trên màn hình.
 
-Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phần danh sách mục 8:
+Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phần danh sách mục 8. Nguyên tắc: **biểu đồ 1 trả lời câu hỏi, biểu đồ 2 cho biết vì sao / bao nhiêu tiền**; không vẽ lại cùng số liệu bằng hình khác.
 
 | Dạng report | Mặc định | Chỉ hiện khi được chọn |
 |---|---|---|
-| `trend_table` | line theo campaign, cột tổng mỗi kỳ, rồi theo kênh (cộng được) hoặc thanh theo campaign kỳ mới nhất (không cộng được) | `trend_total:line`, thanh theo campaign kỳ mới nhất (cộng được), thanh theo kênh khi donut đang hiện |
-| `metric_table` | thanh theo campaign, rồi theo kênh (cộng được) hoặc histogram (không cộng được) | histogram (cộng được), thanh theo kênh khi donut đang hiện |
-| `comparisons` | cột nhóm 2 kỳ, thanh chênh lệch, theo kênh | thanh theo kênh khi donut đang hiện |
-| `rows` | thanh nhóm Reported / Reconciled ROAS, cột chi phí và doanh thu, theo kênh | `roas_distribution:histogram`, thanh theo kênh khi donut đang hiện |
+| `trend_table` | line theo campaign, cột tổng mỗi kỳ. Không có line (< 3 kỳ): cột tổng, rồi theo kênh (cộng được) hoặc thanh theo campaign kỳ mới nhất (không cộng được) | `trend_total:line`, kỳ mới nhất theo kênh / theo campaign khi đã có line |
+| `metric_table` | thanh theo campaign, rồi theo kênh nếu chỉ số cộng được **và** bảng có đủ campaign (`query_metric`, xếp theo `campaign_id`) | histogram; theo kênh của bảng xếp hạng / đã lọc (chỉ có một phần campaign → tỷ trọng dễ hiểu nhầm là của toàn bộ) |
+| `comparisons` | cột nhóm 2 kỳ, rồi `comparison_drivers` (so ROAS) hoặc thanh chênh lệch (chỉ số khác, hoặc < 2 campaign chạy cả 2 kỳ) | thanh chênh lệch khi đã có `comparison_drivers` (= hiệu 2 cột ở biểu đồ 1), theo kênh |
+| `rows` | thanh nhóm Reported / Reconciled ROAS, cột chi phí và doanh thu | theo kênh (= cộng lại chi phí ở biểu đồ 2), `roas_distribution:histogram` |
+
+Mỗi dashboard kèm `scope` (chỉ số, kỳ, số campaign) để màn hình ghi rõ thẻ số nói về cái gì, vd "Tháng 9/2026 · 3 campaign". Báo cáo so sánh có `rows` của cả 2 kỳ: thẻ số và câu kết luận lấy **kỳ đích** (`mainPeriod()`).
 
 ## 10. Ví dụ đầu vào → đầu ra
 
@@ -229,7 +232,8 @@ Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phầ
 | `trend_table` 4 kỳ, 7 campaign | `trend_by_campaign:line` (`truncated` = 1), `trend_total:line`, `trend_total:column`, `trend_latest_by_campaign:hbar` | change_over_time → line campaign |
 | `trend_table` 2 kỳ (ngoài contract, chỉ để kiểm luật) | `trend_total:column`, `trend_latest_by_campaign:hbar` — **không có line** | change_over_time → `trend_total:column` |
 | `rows` ROAS 1 kỳ, 7 campaign | `roas_by_campaign:hbar_grouped`, `spend_revenue_by_campaign:column_grouped`, `roas_distribution:histogram`, `ad_spend_by_channel:donut` / `:hbar` | ranking / deviation → hbar_grouped |
-| `comparisons` 3 campaign | `comparison_by_campaign:column_grouped`, `comparison_diff:diverging_bar`, `ad_spend_by_channel:…` | deviation / ranking → diverging_bar |
+| `comparisons` reconciled ROAS, 3 campaign chạy cả 2 kỳ | `comparison_by_campaign:column_grouped`, `comparison_drivers:diverging_bar`, `comparison_diff:diverging_bar`, `ad_spend_by_channel:…` | comparison → column_grouped; deviation / ranking → `comparison_diff` |
+| `comparisons` chi phí, 3 campaign | như trên, **không có** `comparison_drivers` | deviation / ranking → `comparison_diff` |
 
 ## 11. Tiêu chí chấp nhận cho backend
 
@@ -237,6 +241,7 @@ Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phầ
 - [ ] `trend_table` có < 3 kỳ không có `line`.
 - [ ] `trend_by_campaign:line` bỏ chuỗi toàn `null`; nếu > 6 campaign còn lại thì `truncated` = số campaign còn lại − 6.
 - [ ] Donut chỉ xuất hiện khi có 2–5 kênh, mọi kênh > 0.
+- [ ] `comparison_drivers` chỉ có khi so ROAS và ≥ 2 campaign có dòng ở cả 2 kỳ.
 - [ ] `check_choice` trả về rỗng / lỗi với id không có trong danh sách (ví dụ LLM chọn `reconciled_roas_by_channel:donut`).
 - [ ] LLM lỗi hoặc chọn sai → `chart_choice.source = "fallback"`, biểu đồ lấy từ `default_chart`.
 - [ ] Danh sách luôn kết thúc bằng `detail:table`; report rỗng → danh sách rỗng.
@@ -253,6 +258,7 @@ Chạy câu hỏi trên môi trường thử nghiệm với dữ liệu đủ đ
 | `filter_metric` | “Những campaign nào có Reconciled ROAS dưới 2 trong tháng 10/2026?” / “Chi phí của từng campaign có chi từ 250 triệu trở lên tháng 10/2026?” | Bảng tra cứu / thanh theo campaign thuộc tập đã lọc |
 | `trend_analysis` | “Tổng chi phí quảng cáo từng tháng từ tháng 8 đến tháng 10/2026 biến động thế nào?” / “Chi phí từng campaign thay đổi thế nào trong ba tháng đó?” | Line tổng / line theo campaign |
 | `compare_period` | “Chi phí từng campaign tháng 10/2026 so với tháng 9/2026 thế nào?” / “Campaign nào có chi phí tăng hoặc giảm nhiều nhất giữa hai tháng đó?” | Cột nhóm hai kỳ / thanh chênh lệch |
+| `compare_period` ROAS | “ROAS tháng 10 so với tháng 9 theo campaign?” / “Vì sao Reconciled ROAS tháng 10 giảm so với tháng 9?” | Cột nhóm hai kỳ / thay đổi chi phí và doanh thu |
 | UC03 | “Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?” / “Phân phối Reconciled ROAS giữa các campaign tháng 10/2026 như thế nào?” | Thanh nhóm hai ROAS / histogram khi đủ dữ liệu |
 
 Ghi lại tỷ lệ lựa chọn qua validator (mục tiêu ≥ 90%), tỷ lệ dùng fallback, độ phù hợp với câu hỏi của cả hai cách, số biểu đồ sai dữ liệu tới Gate 2 (mục tiêu 0) và thời gian tăng thêm mỗi báo cáo. Kiểm tra Analyst và Manager thấy cùng biểu đồ chính sau publish. Fixture chung ở `tests/fixtures/chart-rules.json` kiểm luật cứng và ca biên, còn bảng câu hỏi trên dùng cho lượt đánh giá LLM thật.

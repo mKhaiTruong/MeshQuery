@@ -1,5 +1,16 @@
 /* Trang 1 ticket Ready (ticket.tsx). Khung panel, tiêu đề dùng chung panels.module.css. */
 
+/* Hàng card nằm sát đáy chat-div ở mọi cỡ màn hình (Khuê 2026-12-23: "div của diagrams thấp hơn nữa"), chân card ngang ô nhập
+   của màn chat (.chat, orbit.module.css: đáy 5%). Màn thấp quá thì hàng card nằm ngay dưới câu hỏi và cuộn được. */
+.page {
+  --panel-bottom: 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start; /* nút "← History" không giãn hết hàng */
+}
 .body {
-  margin-top: 36px;
+  flex: none;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 36px;
 }

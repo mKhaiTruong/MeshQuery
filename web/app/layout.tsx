@@ -27,7 +27,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Đặt chế độ sáng/tối trước khi vẽ để không nháy màu (lib/theme.ts). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
+      {/* Tiện ích trình duyệt gắn thuộc tính riêng vào <body> trước khi React chạy (ColorZilla: cz-shortcut-listen) → cảnh báo
+          hydration dù app không sai. Chỉ bỏ qua thuộc tính của chính <body>, nội dung bên trong vẫn được kiểm. */}
+      <body suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

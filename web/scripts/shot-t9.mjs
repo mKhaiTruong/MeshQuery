@@ -1,6 +1,7 @@
 // Chụp t9 (/manager → History → 1 ticket Ready): mặt card + mọi card mở, cho nhiều loại báo cáo CÙNG LÚC (~15s).
 // 1 Edge headless (CDP), mỗi loại 1 browser context nên localStorage của mock tách riêng. Bật "giảm chuyển động" nên ảnh là
-// trạng thái cuối, khỏi chờ card bay. In ra nhãn nào bị cắt "…" và card nào nội dung cao hơn khung.
+// trạng thái cuối, khỏi chờ card bay. In ra nhãn nào bị cắt "…", card nào nội dung cao hơn khung, và hàng card cách câu hỏi /
+// cách đáy chat-div bao nhiêu px.
 // Cần `npm run dev` đang chạy (mock). Usage: node scripts/shot-t9.mjs <thư mục ảnh> [tiền tố] [rộng] [cao]
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -16,8 +17,9 @@ const JOBS = [
   { key: "uc03", ask: null, id: "seed-0001" },
   { key: "uc03dark", ask: null, id: "seed-0001", invert: true },
   { key: "compare", ask: null, id: "seed-0005" },
+  { key: "uc03mid", ask: null, id: "seed-0001", h: 800 }, // màn 2880×1800 ở 200% trừ thanh của trình duyệt
   { key: "uc03low", ask: null, id: "seed-0001", h: 740 },
-  { key: "rank", ask: "Xếp hạng top 3 campaign theo Reconciled ROAS tháng 10" },
+  { key: "rank", ask: "Xếp hạng top 3 campaign theo Reconciled ROAS tháng 9" },
   { key: "trend", ask: "Xu hướng chi phí quảng cáo 3 tháng gần nhất" },
   { key: "query", ask: "Tổng chi phí quảng cáo tháng 10/2026" },
   { key: "ten", ask: null, id: "seed-0001", rows: 10 }, // nhân dòng số liệu lên 10 campaign: thử lúc đông
@@ -65,7 +67,7 @@ async function job(j) {
   if (j.invert) await ev(`localStorage.setItem("mq.manager.inverted","1")`);
   if (j.rows) await ev(`(() => { const K = "meshquery_mock_store_v1", db = JSON.parse(localStorage.getItem(K));
     const r = db.tickets.find((t) => t.ticket.ticket_id === ${JSON.stringify(id)}).published, one = r.rows.filter((x) => x.period === r.rows[0].period);
-    const names = ["Google Display", "TikTok Spark Ads", "FB Lookalike 1%", "Zalo OA Tết", "Google Shopping", "FB Catalog Sales"];
+    const names = ["Google PMax", "Google Display", "TikTok Spark Ads", "FB Lookalike 1%", "Zalo OA Tết", "Google Shopping", "FB Catalog Sales"];
     names.slice(0, ${j.rows} - one.length).forEach((n, i) => r.rows.push({ ...one[i % one.length], campaign_id: "x" + i, campaign_name: n, flagged: false, ad_spend: 9e7 - i * 1e7, reconciled_revenue: 2.4e8 - i * 3e7 }));
     localStorage.setItem(K, JSON.stringify(db)); })()`);
   await load();
@@ -78,6 +80,7 @@ async function job(j) {
   await sleep(1500);
   await shot("face");
   const cut = await ev(`[...document.querySelectorAll('[aria-label="Open overview"] span')].filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent + " " + e.scrollWidth + ">" + e.clientWidth)`);
+  const gap = await ev(`(() => { const card = document.querySelector('[aria-label="Open overview"]'), box = card.closest("section").getBoundingClientRect(), r = card.getBoundingClientRect(), q = card.closest("section").querySelector("h2").getBoundingClientRect(); return [r.top - q.bottom, box.bottom - r.bottom].map(Math.round).join("/"); })()`);
   // Mở lần lượt Overview + từng biểu đồ, mỗi card 1 ảnh.
   const open = async (label, name) => {
     await ev(`document.querySelector('[aria-label^="${label}"]').click()`);
@@ -92,7 +95,7 @@ async function job(j) {
   const fits = [await open("Open overview", "open")];
   const n = await ev(`document.querySelectorAll('[aria-label^="Open chart"]').length`);
   for (let i = 1; i <= n; i++) fits.push(await open(`Open chart ${i}:`, `chart${i}`));
-  console.log(`${j.key}: ${st} · nhãn bị cắt: ${JSON.stringify(cut)} · ${fits.join(" · ")}`);
+  console.log(`${j.key}: ${st} · cách câu hỏi / đáy ${gap}px · nhãn bị cắt: ${JSON.stringify(cut)} · ${fits.join(" · ")}`);
 }
 const t0 = Date.now();
 await Promise.all(JOBS.map((j) => job(j).catch((e) => logs.push(`${j.key}: ${e.message}`))));
