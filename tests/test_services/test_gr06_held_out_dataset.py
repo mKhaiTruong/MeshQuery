@@ -47,10 +47,7 @@ def test_frozen_dataset_balance_and_separation():
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.id)
 async def test_same_held_out_report_replays_for_all_three_approaches(case):
     draft = replay_held_out(case)
-    if case.intent == "compare_period" and len(case.plan.domains) == 2:
-        assert draft.summary_text is None  # Existing develop baseline leaves it for Analyst.
-    else:
-        assert draft.summary_text
+    assert draft.summary_text
     assert validate_report_artifacts(case.plan, draft.evidence).passed
     catalog = build_verified_claim_catalog(case.plan, draft.evidence)
     baseline_input = await run_original(case.question, case.plan, draft)

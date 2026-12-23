@@ -57,7 +57,7 @@ function Pending({ v }: { v: TicketView }) {
         : "Not with the Analyst yet. One thing is missing:"
     : (stopped?.what ?? "Nothing to do for now.");
   const main = asking
-    ? (askBack(v.error).ask ?? "Mình cần thêm thông tin cho câu này.")
+    ? (askBack(v.error).ask ?? "One more detail is needed for this one.")
     : stopped
       ? stoppedWhy(v)
       : status === "awaiting_report_review"

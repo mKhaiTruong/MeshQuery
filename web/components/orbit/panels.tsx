@@ -12,7 +12,7 @@ import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { TicketStatus, TicketView } from "@/lib/contract";
-import { answersOf, askBack } from "@/lib/ask-back";
+import { answersOf, askBack, english } from "@/lib/ask-back";
 import { drumFace } from "./dongson";
 import s from "./panels.module.css";
 
@@ -33,7 +33,7 @@ export const STOPPED: Partial<Record<TicketStatus, { what: string; why: string }
   failed: { what: "Something went wrong.", why: "The data didn’t come through. The Analyst can still fix this and run it again." },
 };
 export const stoppedWhy = ({ ticket: t, error }: TicketView) =>
-  (t.status === "rejected" ? t.feedback : error?.message) || STOPPED[t.status]?.why;
+  (t.status === "rejected" ? t.feedback : english(error?.message)) || STOPPED[t.status]?.why || "";
 /** Bước trên đường Sent → Gate 1 → Gate 2 → Ready (chỉ ticket đang đi / đã tới đích; dừng giữa đường thì ghi lý do). */
 const STEP: Partial<Record<TicketStatus, number>> = { awaiting_plan_approval: 1, awaiting_report_review: 2, published: 3 };
 const STEPS = ["Sent", "Gate 1", "Gate 2", "Ready"];

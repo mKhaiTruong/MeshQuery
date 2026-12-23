@@ -121,6 +121,7 @@ LOCKED_SUMMARY_OPS = frozenset({
     OperationType.RANK_METRIC,
     OperationType.FILTER_METRIC,
     OperationType.TREND_ANALYSIS,
+    OperationType.COMPARE_PERIOD,
 })
 
 

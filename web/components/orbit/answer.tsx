@@ -31,7 +31,7 @@ export function Answer({ view }: { view: TicketView }) {
     clarify
       .mutateAsync(body)
       .then(() => setText(""))
-      .catch((e: unknown) => setError(e instanceof ApiRequestError ? e.message : "Không gửi được câu trả lời. Thử lại."))
+      .catch((e: unknown) => setError(e instanceof ApiRequestError ? e.message : "Your answer didn’t go through. Try again."))
       .finally(() => setPicked(null));
   };
   const onSubmit = (e: FormEvent) => {

@@ -82,3 +82,6 @@ export function metricOpText(o: Operation): string | null {
 export function isDeterministicReport(x: Pick<EvidenceBundle, "metric_table" | "trend_table"> | Pick<PublishedReport, "metric_table" | "trend_table">): boolean {
   return !!(x.metric_table || x.trend_table);
 }
+
+/** So sánh 2 kỳ thuần (không kèm đánh cờ → không có thresholds): lời cũng do code viết, backend chỉ nhận đúng bản đó. */
+export const isComparisonReport = (x: Pick<EvidenceBundle, "comparisons" | "thresholds">): boolean => !!x.comparisons && !x.thresholds;

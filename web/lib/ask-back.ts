@@ -15,11 +15,22 @@ const isPrompt = (x: string) => /\?\s*$|^(bạn|xin|hãy|vui lòng|cung cấp|ch
 
 /** Message chung chung mà chỉ có nút: đoán câu hỏi theo nội dung nút. */
 const BY_CHIPS: [RegExp, string][] = [
-  [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Bạn muốn xem kỳ nào?"],
-  [/kênh|^(chỉ lấy|không tính) /i, "Bạn muốn tính những kênh nào?"],
-  [/roas/i, "Bạn muốn xem loại ROAS nào?"],
-  [/chi phí|doanh thu/i, "Bạn muốn xem chỉ số nào?"],
+  [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Which period?"],
+  [/kênh|^(chỉ lấy|không tính) /i, "Which channels should count?"],
+  [/roas/i, "Which ROAS?"],
+  [/chi phí|doanh thu/i, "Which metric?"],
 ];
+
+/** Câu cố định của backend → tiếng Anh như phần còn lại của UI Manager (Khuê 2026-12-23). Câu do LLM viết theo đúng câu
+ *  hỏi thì giữ nguyên; nút cũng giữ nguyên vì bấm là gửi đúng chữ đó làm câu trả lời. */
+const ENGLISH: Record<string, string> = {
+  [GENERIC]: "Could you be more specific?",
+  "Cung cấp kỳ chính, kèm năm.": "Which period? Please include the year.",
+  "Bạn muốn xem kỳ nào?": "Which period?",
+  "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.": "MeshQuery can’t answer this from the marketing and sales data it has.",
+};
+export const english = (message: string | null | undefined): string | undefined =>
+  message ? (ENGLISH[message.trim()] ?? message.replace(/^Ý bạn là: /, "Did you mean: ")) : undefined;
 
 /** Những gì Manager đã trả lời, theo thứ tự. Bấm Yes được lưu là "Xác nhận: Ý bạn là: X?" → chỉ lấy X. */
 export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>
@@ -30,9 +41,9 @@ export function askBack(error: ApiError | null | undefined): { ask: string | und
   const chips = all.filter((x) => !isPrompt(x));
   const prompts = all.filter(isPrompt);
   const message = error?.message;
-  if (message !== GENERIC) return { ask: error?.proposal ? message : [message, ...prompts].filter(Boolean).join(" ") || undefined, chips };
-  if (prompts.length) return { ask: prompts.join(" "), chips };
+  if (message !== GENERIC) return { ask: error?.proposal ? english(message) : [message, ...prompts].map(english).filter(Boolean).join(" ") || undefined, chips };
+  if (prompts.length) return { ask: prompts.map(english).join(" "), chips };
   // "ROAS…" đứng cạnh "Chi phí…" là hỏi chỉ số, nên mọi nút phải khớp cùng 1 loại.
   const guess = BY_CHIPS.find(([re]) => chips.length > 0 && chips.every((x) => re.test(x)))?.[1];
-  return { ask: guess ?? (chips.some((x) => /chi phí|doanh thu|roas/i.test(x)) ? "Bạn muốn xem chỉ số nào?" : message), chips };
+  return { ask: guess ?? (chips.some((x) => /chi phí|doanh thu|roas/i.test(x)) ? "Which metric?" : english(message)), chips };
 }

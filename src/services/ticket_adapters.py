@@ -36,6 +36,7 @@ from src.models.schemas import (
     ProposalSlots,
     QueryPlan,
 )
+from src.services.comparison_report import is_comparison_report, validate_comparison_summary
 from src.services.executor import (
     DEV_MAX_ROWS_SCANNED,
     DevQueryValidator,
@@ -161,7 +162,7 @@ def _without_proposal(error: Error | None) -> Error | None:
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
     """Kiểm `edited_summary` ở Gate 2 theo loại plan.
 
-    query / rank / filter metric, trend_analysis, so sánh 2 kỳ trên 1 nguồn: lời phải đúng bản render tất định, dựng lại evidence từ
+    query / rank / filter metric, trend_analysis, so sánh 2 kỳ: lời phải đúng bản render tất định, dựng lại evidence từ
     `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
 
     Raises:
@@ -183,6 +184,8 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
             return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
         if last_op == OperationType.TREND_ANALYSIS:
             return validate_trend_summary(edited, build_trend_table(plan, results))
+        if is_comparison_report(plan):
+            return validate_comparison_summary(edited, plan, results)
     except MetricEvidenceError as exc:
         raise InvalidTicketRequestError(f"Không dựng lại được evidence của chỉ số: {exc}") from exc
     return validate_final_report_grounding(edited, draft, plan=plan)

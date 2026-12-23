@@ -15,6 +15,7 @@ import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
 import { askBack } from "@/lib/ask-back";
 import { Answer } from "./answer";
+import { stoppedWhy } from "./panels";
 import { ReportView } from "./report";
 import s from "./orbit.module.css";
 
@@ -149,7 +150,7 @@ function Reply({ turn }: { turn: Turn }) {
 /** Lời đang hiện: `k` đổi = lời khác hẳn → Morph chuyển cảnh. */
 function lineOf({ error }: Turn, v: TicketView | undefined): { k: string; status: string; body: ReactNode } {
   if (error) return { k: "error", status: "error", body: <Words text={errorText(error)} /> };
-  if (!v) return { k: "reading", status: "reading", body: <span className={s.shimmer}>Đang đọc câu hỏi…</span> };
+  if (!v) return { k: "reading", status: "reading", body: <span className={s.shimmer}>Reading your question…</span> };
   const { status } = v.ticket;
   if (status === "published" && v.published_report) return { k: status, status, body: <ReportView report={v.published_report} /> };
   const text = replyText(v);
@@ -214,25 +215,25 @@ function replyText(view: TicketView) {
   const t = view.ticket;
   switch (t.status) {
     case "needs_clarification":
-      return askBack(view.error).ask ?? "Mình cần thêm thông tin cho câu này.";
+      return askBack(view.error).ask ?? "One more detail is needed for this one.";
     case "unsupported":
-      return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
+      return stoppedWhy(view);
     case "failed":
-      return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
+      return stoppedWhy(view);
     case "awaiting_plan_approval":
-      return "Gate 1 · Analyst đang duyệt kế hoạch truy vấn.";
+      return "Gate 1 · The Analyst is checking the plan.";
     case "awaiting_report_review":
-      return "Gate 2 · Analyst đang duyệt báo cáo.";
+      return "Gate 2 · The Analyst is checking the report.";
     case "rejected":
-      return `Analyst trả câu này về${t.feedback ? `: ${t.feedback}` : "."}`;
+      return `Sent back by the Analyst${t.feedback ? `: ${t.feedback}` : "."}`;
     case "published":
-      return view.published_report?.summary_text ?? "Báo cáo đã xong.";
+      return view.published_report?.summary_text ?? "The report is ready.";
     default:
-      return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
+      return "Got it. The Analyst will check it and send you the report.";
   }
 }
 
 function errorText(err: unknown) {
   if (err instanceof ApiRequestError) return err.message;
-  return "Không gửi được câu hỏi. Thử lại.";
+  return "Your question didn’t go through. Try again.";
 }

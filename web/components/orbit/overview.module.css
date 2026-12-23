@@ -337,6 +337,28 @@
   color: color-mix(in srgb, var(--chat-ink) 72%, transparent);
 }
 
+/* Nhận định đã duyệt: 1 hàng dưới câu trả lời, mỗi nhận định 1 cột. */
+.insights {
+  display: grid;
+  gap: 8px;
+  padding-top: clamp(10px, 2.6cqb, 18px);
+  border-top: 1px solid color-mix(in srgb, var(--chat-ink) 14%, transparent);
+}
+.insights h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.insights ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 28px;
+  font-size: clamp(0.82rem, 1.62cqi, 1rem);
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chat-ink) 78%, transparent);
+  text-wrap: pretty;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

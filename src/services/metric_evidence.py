@@ -312,6 +312,39 @@ def build_trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -
     operation = metric_operation(plan)
     if operation is None or operation.op != OperationType.TREND_ANALYSIS:
         raise MetricEvidenceError("trend_analysis_operation_required")
+    return _trend_table(plan, domain_results, operation)
+
+
+def build_comparison_tables(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> list[TrendTable]:
+    """Build one two-period table (base, target) per metric of a compare_period plan.
+
+    Same numbers and rounding as a trend over the same two periods. Each metric only reads
+    the queries of its own domains, so Reported ROAS is not affected by Sales rows.
+
+    Raises:
+        MetricEvidenceError: The last operation is not compare_period, it names no metric,
+            or any case of build_trend_table.
+    """
+    last = plan.operations[-1] if plan.operations else None
+    if last is None or last.op != OperationType.COMPARE_PERIOD:
+        raise MetricEvidenceError("compare_period_operation_required")
+    metrics = last.args.get("metrics") or [name for name in plan.metrics if name in METRIC_REGISTRY]
+    if not metrics or any(metric not in METRIC_REGISTRY for metric in metrics):
+        raise MetricEvidenceError("unsupported_metric")
+    periods = sorted([last.args["base"], last.args["target"]])
+    tables = []
+    for metric in metrics:
+        queries = [query for query in plan.queries if query.domain in METRIC_REGISTRY[metric].domains]
+        ids = {query.query_id for query in queries}
+        operation = Operation(op=OperationType.TREND_ANALYSIS, args={"metric": metric, "periods": periods})
+        tables.append(_trend_table(
+            plan.model_copy(update={"queries": queries}), [item for item in domain_results if item.query_id in ids], operation,
+        ))
+    return tables
+
+
+def _trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult], operation: Operation) -> TrendTable:
+    """Build the table of one trend_analysis operation; see build_trend_table."""
     periods = operation.args.get("periods")
     query_periods = {query.period for query in plan.queries}
     if (

@@ -8,7 +8,7 @@
  */
 import { Fragment, useMemo, type CSSProperties } from "react";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
-import type { PublishedReport } from "@/lib/contract";
+import type { PublishedInsight, PublishedReport } from "@/lib/contract";
 import type { DashCard, DashChart, DashScope } from "@/lib/dashboard-rules";
 import { domainLabel } from "@/lib/copy";
 import { format } from "@/lib/dash-format";
@@ -33,6 +33,7 @@ export interface OverviewParts {
 /** Mặt card. Báo cáo không có số để trả lời → lưới số (không có cả số thì lời Analyst), ai duyệt lúc nào. */
 export function OverviewFace({ report, cards, charts, scope, sentences, answer }: OverviewParts) {
   const d = new Date(report.published_at);
+  const insights = report.business_insights?.length ?? 0;
   return (
     <span className={`${s.face} ${o.face}`}>
       <Head scope={scope} answer={answer} />
@@ -57,7 +58,7 @@ export function OverviewFace({ report, cards, charts, scope, sentences, answer }
         )}
         <span className={s.more}>
           <span>
-            Sources · Open overview <ArrowRight size={16} strokeWidth={2} />
+            {insights ? `${insights} insight${insights > 1 ? "s" : ""}` : "Sources"} · Open overview <ArrowRight size={16} strokeWidth={2} />
           </span>
         </span>
       </span>
@@ -110,8 +111,24 @@ export function OverviewInside({ report, cards, charts, scope, sentences, answer
           <Strip cards={cards} />
         </>
       )}
+      <Insights items={report.business_insights ?? []} />
       <Meta report={report} />
     </div>
+  );
+}
+
+/** Nhận định kinh doanh Analyst đã duyệt ở Gate 2 (backend chỉ trả nhận định đã xác minh). Không có → không vẽ gì. */
+function Insights({ items }: { items: PublishedInsight[] }) {
+  if (!items.length) return null;
+  return (
+    <section className={o.insights} aria-label="Insights">
+      <h3>{items.length > 1 ? "Insights" : "Insight"}</h3>
+      <ul>
+        {items.map((x) => (
+          <li key={x.insight_id}>{formatSummaryMoney(x.text)}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

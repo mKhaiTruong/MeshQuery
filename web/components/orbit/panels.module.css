@@ -319,23 +319,23 @@
 }
 /* Mở ticket: quay nhanh dần rồi quay đều tới khi màn che hết (Khuê 2026-12-23: "like a sharingan"). Quay ngược chiều kim
    = chim Lạc bay tới. spinUp là đường t² nên vận tốc cuối đúng bằng vận tốc của spin: không khựng ở chỗ nối.
-   1 vòng / giây: nhanh hơn thì ở màn 120 Hz vành răng cưa trông như đứng yên. */
+   Chỉnh tốc độ: đổi 1800ms và góc nối = 360° × 250 / 1800 (diện tích dưới đoạn tăng tốc 500ms). */
 .dongson[data-spinning="true"] .drumFace {
   animation:
     spinUp 500ms cubic-bezier(0.3333, 0, 0.6667, 0.3333) both,
-    spin 1000ms linear 500ms infinite;
+    spin 1800ms linear 500ms infinite;
 }
 @keyframes spinUp {
   to {
-    transform: rotate(-90deg);
+    transform: rotate(-50deg);
   }
 }
 @keyframes spin {
   from {
-    transform: rotate(-90deg);
+    transform: rotate(-50deg);
   }
   to {
-    transform: rotate(-450deg);
+    transform: rotate(-410deg);
   }
 }
 .item:hover .drumFace,

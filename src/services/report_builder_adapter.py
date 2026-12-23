@@ -15,6 +15,7 @@ from src.models.schemas import (
     SourceRef,
     TrendTable,
 )
+from src.services.comparison_report import is_comparison_report, render_comparison_summary
 from src.services.filter_report import render_filter_summary
 from src.services.metric_evidence import (
     MetricEvidenceError,
@@ -55,7 +56,7 @@ class ReportBuilderAdapter(ReportBuilder):
         A query / rank / filter metric or trend_analysis plan (or a single-source
         comparison, see metric_operation) is rendered directly from deterministic
         metric evidence without the UC03 generator. Other plans go to the fallback
-        builder or to UC03 reconciliation as before.
+        builder or to UC03 reconciliation as before; a comparison then gets its rendered text.
 
         Args:
             plan: The query plan that produced the results.
@@ -81,7 +82,8 @@ class ReportBuilderAdapter(ReportBuilder):
             set(plan.domains) != {Domain.MARKETING, Domain.SALES}
             or not any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
         ):
-            return self._fallback.build(plan, domain_results)
+            draft = self._fallback.build(plan, domain_results)
+            return _with_comparison_summary(draft, plan, domain_results) if is_comparison_report(plan) else draft
         evidence = self._build_evidence(plan, domain_results)
         return build_draft(plan, evidence)
 
@@ -137,6 +139,19 @@ class ReportBuilderAdapter(ReportBuilder):
             The source references supplied by the configured builder.
         """
         return self._source_builder.sources(plan)
+
+
+def _with_comparison_summary(draft: DraftReport, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
+    """Give a comparison draft its rendered text; a draft with a failed grain check stays without one."""
+    if draft.evidence.checks.grain != "pass":
+        return draft
+    try:
+        summary = render_comparison_summary(plan, domain_results)
+    except MetricEvidenceError as exc:
+        raise InvalidEvidenceError(str(exc)) from exc
+    checks = draft.evidence.checks.model_copy(update={"number": "pass"})
+    evidence = draft.evidence.model_copy(update={"checks": checks})
+    return draft.model_copy(update={"summary_text": summary, "evidence": evidence})
 
 
 def _deterministic_draft(
