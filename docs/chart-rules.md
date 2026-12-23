@@ -137,12 +137,13 @@ Mỗi phần tử: `{ id, kind, intents, title, truncated }`. `id` là khóa ổ
 |---|---|---|---|
 | `trend_latest:kpi` | kpi | single_value | Luôn có |
 | `trend_by_campaign:line` | line | change_over_time | ≥ 3 kỳ và ≥ 1 campaign có giá trị; `truncated` = số campaign có dữ liệu vượt giới hạn 6 |
+| `trend_by_campaign:column_grouped` | column_grouped | comparison, change_over_time | Đúng 2 kỳ và ≥ 2 campaign có giá trị (kỳ cũ cạnh kỳ mới) |
 | `trend_total:line` | line | change_over_time | ≥ 3 kỳ, ≥ 2 campaign, ≥ 3 tổng khác null (1 campaign thì trùng ý với line theo campaign) |
 | `trend_total:column` | column | change_over_time, comparison | ≥ 2 kỳ, ≥ 2 campaign, ≥ 2 tổng khác null |
 | `trend_latest_by_campaign:hbar` | hbar | ranking, comparison | ≥ 2 campaign có giá trị kỳ mới nhất |
 | `{metric}_by_channel:donut` / `:hbar` | donut / hbar | part_to_whole | Luật tỷ trọng theo kênh (mục 6), trên kỳ mới nhất |
 
-Contract quy định trend_analysis có 3–12 kỳ, nên không có biểu đồ riêng cho trend 2 kỳ: < 3 kỳ thì chỉ không có line.
+Bảng 2 kỳ đến từ câu so sánh 1 nguồn (`compare_period`, 1 chỉ số): không có line, thay bằng cột nhóm từng campaign ở 2 kỳ.
 
 ### 8.2. `metric_table` (query / rank / filter metric)
 
@@ -216,7 +217,7 @@ Dashboard mặc định (khi không có `chart_choice`) chỉ hiện một phầ
 
 | Dạng report | Mặc định | Chỉ hiện khi được chọn |
 |---|---|---|
-| `trend_table` | line theo campaign, cột tổng mỗi kỳ. Không có line (< 3 kỳ): cột tổng, rồi theo kênh (cộng được) hoặc thanh theo campaign kỳ mới nhất (không cộng được) | `trend_total:line`, kỳ mới nhất theo kênh / theo campaign khi đã có line |
+| `trend_table` | line theo campaign, cột tổng mỗi kỳ. 2 kỳ: `trend_by_campaign:column_grouped`, rồi theo kênh nếu cộng được; 2 cột tổng chỉ lặp lại số ở Overview nên chỉ hiện khi được chọn | `trend_total:line`, kỳ mới nhất theo kênh / theo campaign khi đã có line |
 | `metric_table` | thanh theo campaign, rồi theo kênh nếu chỉ số cộng được **và** bảng có đủ campaign (`query_metric`, xếp theo `campaign_id`) | histogram; theo kênh của bảng xếp hạng / đã lọc (chỉ có một phần campaign → tỷ trọng dễ hiểu nhầm là của toàn bộ) |
 | `comparisons` | cột nhóm 2 kỳ, rồi `comparison_drivers` (so ROAS) hoặc thanh chênh lệch (chỉ số khác, hoặc < 2 campaign chạy cả 2 kỳ) | thanh chênh lệch khi đã có `comparison_drivers` (= hiệu 2 cột ở biểu đồ 1), theo kênh |
 | `rows` | thanh nhóm Reported / Reconciled ROAS, cột chi phí và doanh thu | theo kênh (= cộng lại chi phí ở biểu đồ 2), `roas_distribution:histogram` |
@@ -230,7 +231,7 @@ Mỗi dashboard kèm `scope` (chỉ số, kỳ, số campaign) để màn hình 
 | `metric_table` chi phí, 7 campaign, 4 kênh | `metric_by_campaign:hbar`, `ad_spend_by_channel:donut`, `ad_spend_by_channel:hbar`, `metric_distribution:histogram` | ranking → hbar campaign; part_to_whole → donut |
 | `metric_table` reconciled ROAS, 7 campaign | `metric_by_campaign:hbar`, `metric_distribution:histogram` — **không có donut** | part_to_whole (không khớp) → hbar campaign |
 | `trend_table` 4 kỳ, 7 campaign | `trend_by_campaign:line` (`truncated` = 1), `trend_total:line`, `trend_total:column`, `trend_latest_by_campaign:hbar` | change_over_time → line campaign |
-| `trend_table` 2 kỳ (ngoài contract, chỉ để kiểm luật) | `trend_total:column`, `trend_latest_by_campaign:hbar` — **không có line** | change_over_time → `trend_total:column` |
+| `trend_table` 2 kỳ (so sánh 1 nguồn) | `trend_by_campaign:column_grouped`, `trend_total:column`, `trend_latest_by_campaign:hbar` — **không có line** | change_over_time / comparison → `trend_by_campaign:column_grouped` |
 | `rows` ROAS 1 kỳ, 7 campaign | `roas_by_campaign:hbar_grouped`, `spend_revenue_by_campaign:column_grouped`, `roas_distribution:histogram`, `ad_spend_by_channel:donut` / `:hbar` | ranking / deviation → hbar_grouped |
 | `comparisons` reconciled ROAS, 3 campaign chạy cả 2 kỳ | `comparison_by_campaign:column_grouped`, `comparison_drivers:diverging_bar`, `comparison_diff:diverging_bar`, `ad_spend_by_channel:…` | comparison → column_grouped; deviation / ranking → `comparison_diff` |
 | `comparisons` chi phí, 3 campaign | như trên, **không có** `comparison_drivers` | deviation / ranking → `comparison_diff` |

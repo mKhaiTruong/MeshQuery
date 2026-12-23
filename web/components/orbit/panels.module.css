@@ -299,15 +299,43 @@
   position: absolute;
   inset: 0 var(--drum-right) 0 auto;
   width: var(--drum-px);
+  overflow: hidden; /* khung đứng yên cắt theo 2 mép dòng, mặt trống tròn xoay bên trong */
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.drumFace {
+  position: absolute;
+  top: calc(50% - var(--drum-px) / 2);
+  left: 0;
+  width: var(--drum-px);
+  height: var(--drum-px);
   background: var(--chat-ink);
   mask: var(--drum) center / var(--drum-px) no-repeat;
-  pointer-events: none;
-  transition:
-    opacity 240ms ease,
-    background-color 180ms ease;
+  transition: background-color 180ms ease;
 }
-.item:hover .dongson,
-.item:has(:focus-visible) .dongson {
+/* Mở ticket = vặn khoá: lấy đà ngược 1 chút, vặn 1 nấc 45° (= 1 con chim Lạc), quá đà rồi khớp lại. */
+.dongson[data-unlocking="true"] .drumFace {
+  animation: unlock 620ms both;
+}
+@keyframes unlock {
+  0% {
+    transform: rotate(0);
+    animation-timing-function: ease-out;
+  }
+  20% {
+    transform: rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+  }
+  76% {
+    transform: rotate(49deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotate(45deg);
+  }
+}
+.item:hover .drumFace,
+.item:has(:focus-visible) .drumFace {
   background: #c87556; /* màu đồng (Khuê chọn), dùng cho cả 2 theme */
 }
 .item[data-gone="true"] .dongson {

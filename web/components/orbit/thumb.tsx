@@ -94,27 +94,36 @@ function Rows({ chart, stars }: { chart: BarChart; stars: Set<string> }) {
   );
 }
 
-/** Cột quá hẹp để ghi tên / số → tên + số của campaign đậm nằm ở chú thích màu bên dưới. */
+/** Card hẹp: không đủ chỗ ghi tên / số → tên + số của campaign đậm nằm ở chú thích màu bên dưới. Card rộng (báo cáo chỉ có
+ *  1 biểu đồ) mà không có campaign nào được nói riêng → tên dưới cột, số trên cột (thumb.module.css `.wide`). */
 function Cols({ chart, stars }: { chart: BarChart; stars: Set<string> }) {
   const data = facePoints(chart, stars);
   const at = rangeOf(data, chart.series);
   const lit = litIn(data, stars);
   const star = data.filter((d) => stars.has(bare(d.name)));
   const one = star.length === 1 ? star[0] : undefined;
+  const size = { "--n": data.length, "--k": chart.series.length } as CSSProperties;
   return (
     <>
-      <span className={s.cols} style={{ "--n": data.length, "--k": chart.series.length } as CSSProperties}>
+      <span className={s.cols} style={size}>
         {data.map((d) => (
           <span key={d.name} className={s.col} data-lit={lit(d)}>
             {chart.series.map((sr, k) => {
               const v = num(d[sr.key]);
               if (v === null) return null; // không chạy kỳ đó: không chừa lỗ trống
               const [from, to] = [at(v), at(0)].sort((a, b) => a - b);
-              return <i key={sr.key} style={{ bottom: `${from}%`, height: `${to - from}%`, background: seriesColor(chart.series, k) }} />;
+              return <i key={sr.key} style={{ bottom: `${from}%`, height: `${to - from}%`, background: seriesColor(chart.series, k) }}>{!one && <b className={s.wide}>{format(v, chart.unit)}</b>}</i>;
             })}
           </span>
         ))}
       </span>
+      {!one && (
+        <span className={`${s.feet} ${s.wide}`} style={size}>
+          {data.map((d) => (
+            <span key={d.name}>{bare(d.name)}</span>
+          ))}
+        </span>
+      )}
       {(chart.series.length > 1 || one) && (
         <Key
           title={one && bare(one.name)}

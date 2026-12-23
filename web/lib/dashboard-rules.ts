@@ -402,6 +402,24 @@ function metricDashboard(t: MetricTable): Built {
 
 /* ───────────── trend_table ───────────── */
 
+/** Cột nhóm kỳ cũ (nhạt) cạnh kỳ mới (đậm), campaign có số kỳ mới cao nhất trước; không chạy kỳ nào thì kỳ đó không có cột. */
+function twoPeriods(rows: { row: TrendTable["rows"][number]; values: (number | null)[] }[], t: TrendTable, label: string): DashChart {
+  const [base, target] = t.periods;
+  const items = [...rows].sort((a, b) => (b.values[1] ?? -Infinity) - (a.values[1] ?? -Infinity));
+  return {
+    id: "trend_by_campaign:column_grouped",
+    kind: "column",
+    title: `${label} theo campaign — ${base} và ${target}`,
+    unit: t.unit,
+    note: limitNote(items.length),
+    data: items.slice(0, LIMIT).map(({ row, values }) => ({ name: campaignName(row), base: values[0], target: values[1] })),
+    series: [
+      { key: "base", name: base, color: `color-mix(in srgb, ${colorOf(t.metric)} 45%, white)` },
+      { key: "target", name: target, color: colorOf(t.metric) },
+    ],
+  };
+}
+
 function trendDashboard(t: TrendTable): Built {
   const last = t.periods.length - 1;
   if (last < 0 || !t.rows.length) return EMPTY;
@@ -438,6 +456,15 @@ function trendDashboard(t: TrendTable): Built {
   // Không có line (< 3 kỳ) thì biểu đồ 2 là kỳ mới nhất: tỷ trọng theo kênh, hoặc theo campaign khi chỉ số không cộng được.
   const [latestView, ...rest] = isAdditive(t.metric) ? [channel[0] ?? null, ...channel.slice(1), byCampaign] : [byCampaign];
   const hasLines = t.periods.length >= LINE_MIN_POINTS && lines.length > 0;
+  // Đúng 2 kỳ = so sánh: từng campaign, kỳ cũ cạnh kỳ mới. 2 cột tổng chỉ lặp lại số ở Overview (Khuê 2026-12-23: "hơi off").
+  const pairs = t.periods.length === 2 && drawable.length >= MIN_CATEGORIES ? twoPeriods(drawable, t, label) : null;
+
+  const totalColumns: DashChart | null =
+    last === 0 || !hasTotals || knownTotals < MIN_CATEGORIES
+      ? null
+      : { id: "trend_total:column", kind: "column", title: totalTitle, unit: t.unit, data: totalData, series: totalSeries };
+  // Chỉ số không cộng được: "theo campaign kỳ mới nhất" = đúng nửa số cột của `pairs` → không vẽ lại.
+  const repeats = pairs !== null && !isAdditive(t.metric);
 
   return {
     scope: { metric: t.metric, periods: last > 0 ? [t.periods[0], t.periods[last]] : [t.periods[0]], campaigns: t.rows.length },
@@ -459,6 +486,7 @@ function trendDashboard(t: TrendTable): Built {
       ...(best !== null && last > 0 ? [{ label: "Kỳ cao nhất", value: totals[best], unit: t.unit, note: t.periods[best] }] : []),
     ],
     charts: present([
+      pairs,
       // Line cần ≥ 3 kỳ; ít hơn thì cột tổng mỗi kỳ đã đủ.
       !hasLines
         ? null
@@ -476,13 +504,12 @@ function trendDashboard(t: TrendTable): Built {
               dashed: k >= CAMPAIGN_COLORS.length,
             })),
           },
-      last === 0 || !hasTotals || knownTotals < MIN_CATEGORIES
-        ? null
-        : { id: "trend_total:column", kind: "column", title: totalTitle, unit: t.unit, data: totalData, series: totalSeries },
-      hasLines ? null : latestView,
+      pairs ? null : totalColumns,
+      hasLines || repeats ? null : latestView,
     ]),
     extra: present([
-      hasLines ? latestView : null,
+      pairs ? totalColumns : null,
+      hasLines || repeats ? latestView : null,
       t.periods.length < LINE_MIN_POINTS || !hasTotals || knownTotals < LINE_MIN_POINTS
         ? null
         : { id: "trend_total:line", kind: "line", title: totalTitle, unit: t.unit, data: totalData, series: totalSeries },

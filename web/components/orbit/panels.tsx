@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { answersOf, askBack } from "@/lib/ask-back";
 import { drumFace } from "./dongson";
@@ -39,6 +40,8 @@ const STEPS = ["Sent", "Gate 1", "Gate 2", "Ready"];
 
 const QUICK_MS = 2000; // bấm "\" lần 2 trong chừng này = xoá nhanh; chậm hơn = tắt "remove?"
 const UNDO_MS = 5000; // xoá nhanh: "restore?" ở lại chừng này rồi mới xoá thật
+
+const UNLOCK_MS = 460; // bấm dòng Ready: mặt trống vặn 1 nấc như mở khoá rồi mới hạ màn (vặn xong ở .drumFace: 620ms)
 
 const byNewest = (a: TicketView, b: TicketView) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at);
 const waiting = (v: TicketView) => v.ticket.status === "needs_clarification";
@@ -187,13 +190,23 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   const step = STEP[t.status];
   const question = asking ? askBack(v.error).ask : null;
   const said = answersOf(v).join(" · ");
-  const onKeyDown = (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen());
+  const reduced = useReducedMotion();
+  const [unlocking, setUnlocking] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const open = () => {
+    if (!ready || reduced) return onOpen();
+    if (unlocking) return;
+    setUnlocking(true);
+    timer.current = window.setTimeout(onOpen, UNLOCK_MS);
+  };
+  const onKeyDown = (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open());
   return (
     <>
-      {ready && <DrumFace />}
+      {ready && <DrumFace unlocking={unlocking} />}
       <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
       <div className={s.body}>
-        <div className={s.head} role="button" tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown}>
+        <div className={s.head} role="button" tabIndex={0} onClick={open} onKeyDown={onKeyDown}>
           <p className={s.question}>{t.question}</p>
           {said && (
             <p className={s.said}>
@@ -220,11 +233,15 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   );
 }
 
-/** Dấu riêng của ticket Ready: mặt trống đồng bên phải, bị 2 mép dòng cắt ngang. Chỉ là hình, không hiệu ứng. */
+/** Dấu riêng của ticket Ready: mặt trống đồng bên phải, bị 2 mép dòng cắt ngang. Đứng yên, chỉ vặn 1 nấc khi mở ticket. */
 const DRUM_PX = 200; // = --drum-px trong panels.module.css
 const DRUM = { "--drum": drumFace(DRUM_PX) } as CSSProperties;
-function DrumFace() {
-  return <span className={s.dongson} style={DRUM} aria-hidden />;
+function DrumFace({ unlocking }: { unlocking: boolean }) {
+  return (
+    <span className={s.dongson} data-unlocking={unlocking} aria-hidden>
+      <span className={s.drumFace} style={DRUM} />
+    </span>
+  );
 }
 
 /** Tách từng chữ để chạy animation lệch pha (`--i`); trình đọc màn hình vẫn nghe nguyên câu. */

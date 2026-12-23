@@ -95,7 +95,9 @@ SPEC_CASES = [
     ("trend_four", trend_report(), {
         "trend_by_campaign:line", "trend_total:line", "trend_total:column", "trend_latest_by_campaign:hbar",
     }),
-    ("trend_two", trend_report(periods=2), {"trend_total:column", "trend_latest_by_campaign:hbar"}),
+    ("trend_two", trend_report(periods=2), {
+        "trend_by_campaign:column_grouped", "trend_total:column", "trend_latest_by_campaign:hbar",
+    }),
     ("rows", roas_report(), {
         "roas_by_campaign:hbar_grouped", "spend_revenue_by_campaign:column_grouped", "roas_distribution:histogram",
         "ad_spend_by_channel:donut", "ad_spend_by_channel:hbar",
@@ -117,7 +119,7 @@ def test_spec_section_10(name, report, expected):
     (metric_report(), "part_to_whole", "ad_spend_by_channel:donut"),
     (metric_report(metric="reconciled_roas"), "part_to_whole", "metric_by_campaign:hbar"),
     (trend_report(), "change_over_time", "trend_by_campaign:line"),
-    (trend_report(periods=2), "change_over_time", "trend_total:column"),
+    (trend_report(periods=2), "change_over_time", "trend_by_campaign:column_grouped"),
     (roas_report(), "deviation", "roas_by_campaign:hbar_grouped"),
     (comparison_report(), "ranking", "comparison_diff:diverging_bar"),
     (metric_report(), "distribution", "metric_distribution:histogram"),

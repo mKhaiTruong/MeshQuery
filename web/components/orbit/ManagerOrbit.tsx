@@ -1,24 +1,15 @@
 "use client";
 /**
  * UI Manager v2 (prototype, route /manager): đồng hồ quỹ đạo TRÁI 40% + chat tối giản PHẢI 60%.
- * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Không lịch sử chat; chỉ hiện lượt hỏi gần nhất.
- * App hỏi lại → trả lời ngay dưới câu hỏi (answer.tsx); ô hỏi lớn ở đáy luôn là câu mới.
- * Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
+ * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Nội dung chat: chat.tsx.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowUp, Waypoints } from "lucide-react";
-import { useTicket } from "@/hooks/tickets";
-import { useCreateTicket } from "@/hooks/mutations";
-import { QUESTION_MAX, type TicketView } from "@/lib/contract";
-import { ApiRequestError } from "@/lib/api-error";
-import { askBack } from "@/lib/ask-back";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
 import { TicketFocus } from "./ticket";
-import { Answer } from "./answer";
-import { ReportView } from "./report";
+import { Chat } from "./chat";
 import { MenuDiv, type Channel } from "./menu";
 import { OrbitClock } from "./clock";
 import s from "./orbit.module.css";
@@ -118,150 +109,3 @@ const navOf = (v: View) => (v.startsWith("ticket:") ? "history" : v);
 const OPEN_CLOCK_PX = 0.96 * 220; // 96% của cột OPEN (orbit.module.css: flex-basis 220px)
 const VIEWS = ["chat", "history"] as const;
 const LABEL = { chat: "Chat", history: "History" } as const;
-
-/* ───────────── Chat tối giản ───────────── */
-
-type Turn = { question: string; view?: TicketView; error?: unknown };
-
-function Chat() {
-  const create = useCreateTicket({ toast: false }); // câu trả lời đã nằm trong khung chat
-  const [text, setText] = useState("");
-  const [turn, setTurn] = useState<Turn | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
-
-  // Ô hỏi tự cao theo nội dung (tối đa ~6 dòng, còn lại cuộn).
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }, [text]);
-
-  const send = (e?: FormEvent) => {
-    e?.preventDefault();
-    const question = text.trim();
-    if (!question || create.isPending) return;
-    setTurn({ question });
-    setText("");
-    // mutateAsync: promise luôn về (callback của mutate() có lúc không chạy).
-    create
-      .mutateAsync({ question })
-      .then((view) => setTurn({ question, view }))
-      .catch((error: unknown) => setTurn({ question, error }));
-  };
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
-  };
-
-  return (
-    <div className={s.chat}>
-      <div className={s.exchange} aria-live="polite">
-        {turn && (
-          <>
-            <p className={`${s.bubble} ${s.mine}`}>{turn.question}</p>
-            {create.isPending && !turn.view && !turn.error ? (
-              <p className={s.reply}>
-                <Mark />
-                <span className={s.shimmer}>Đang đọc câu hỏi…</span>
-              </p>
-            ) : turn.view ? (
-              <LiveReply key={turn.view.ticket.ticket_id} initial={turn.view} />
-            ) : (
-              <p className={s.reply} data-error>
-                <Mark />
-                <span>{errorText(turn.error)}</span>
-              </p>
-            )}
-          </>
-        )}
-      </div>
-      <form className={s.ask} onSubmit={send}>
-        <textarea
-          ref={box}
-          className={s.input}
-          rows={1}
-          value={text}
-          maxLength={QUESTION_MAX}
-          placeholder="Ask about spend, revenue, ROAS…"
-          aria-label="Question"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKey}
-        />
-        <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Send">
-          <ArrowUp size={22} strokeWidth={2.4} />
-        </button>
-      </form>
-    </div>
-  );
-}
-
-/** Dấu của app (cùng icon logo ở sidebar) đứng trước lời trả lời. */
-function Mark() {
-  return (
-    <span className={s.mark} aria-hidden>
-      <Waypoints size={15} strokeWidth={2.4} />
-    </span>
-  );
-}
-
-/** Lời trả lời của lượt cuối, tự cập nhật khi Analyst duyệt (useTicket poll tới khi ticket xong): kết quả Gate 1 /
- *  Gate 2 / báo cáo về thẳng chat-div, chỗ đã hỏi (Khuê 2026-12-22: chuẩn nghiệp vụ, khỏi đi tìm ở tab khác).
- *  Báo cáo xong → lời tóm tắt + biểu đồ ngay trong chat (report.tsx); bản đầy đủ mở từ History. */
-function LiveReply({ initial }: { initial: TicketView }) {
-  const id = initial.ticket.ticket_id;
-  const { data } = useTicket(id);
-  const v = data ?? initial;
-  const report = v.ticket.status === "published" ? v.published_report : null;
-  if (report)
-    return (
-      <div className={s.reply} data-status="published">
-        <Mark />
-        <div className={s.readyBody}>
-          <ReportView report={report} />
-        </div>
-      </div>
-    );
-  if (v.ticket.status === "needs_clarification")
-    return (
-      <div className={s.reply} data-status="needs_clarification">
-        <Mark />
-        <div className={s.readyBody}>
-          <p>{replyText(v)}</p>
-          <Answer view={v} />
-        </div>
-      </div>
-    );
-  return (
-    <p className={s.reply} data-status={v.ticket.status}>
-      <Mark />
-      <span>{replyText(v)}</span>
-    </p>
-  );
-}
-
-function replyText(view: TicketView) {
-  const t = view.ticket;
-  switch (t.status) {
-    case "needs_clarification":
-      return askBack(view.error).ask ?? "Mình cần thêm thông tin cho câu này.";
-    case "unsupported":
-      return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
-    case "failed":
-      return view.error?.message ?? "Không lấy được dữ liệu, thử lại sau.";
-    case "awaiting_plan_approval":
-      return "Gate 1 · Analyst đang duyệt kế hoạch truy vấn.";
-    case "awaiting_report_review":
-      return "Gate 2 · Analyst đang duyệt báo cáo.";
-    case "rejected":
-      return `Analyst trả câu này về${t.feedback ? `: ${t.feedback}` : "."}`;
-    case "published":
-      return view.published_report?.summary_text ?? "Báo cáo đã xong.";
-    default:
-      return "Đã nhận. Analyst sẽ kiểm tra rồi gửi báo cáo cho bạn.";
-  }
-}
-
-function errorText(err: unknown) {
-  if (err instanceof ApiRequestError) return err.message;
-  return "Không gửi được câu hỏi. Thử lại.";
-}

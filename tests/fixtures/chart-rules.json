@@ -1,5 +1,24 @@
 [
   {
+    "name": "two_periods_compare_each_campaign_not_the_totals",
+    "report": {
+      "rows": [],
+      "trend_table": {
+        "metric": "reported_roas", "unit": "ratio", "periods": ["2026-10", "2026-11"],
+        "totals": ["5", "5.26"],
+        "rows": [
+          { "campaign_id": "stopped", "values": ["5", null] },
+          { "campaign_id": "low", "values": ["3.5", "3.5"] },
+          { "campaign_id": "high", "values": ["6.5", "7"] }
+        ]
+      }
+    },
+    "visual_ids": ["trend_by_campaign:column_grouped", "trend_total:column", "trend_latest_by_campaign:hbar"],
+    "kpi_ids": ["trend_latest:kpi"],
+    "cards": 3,
+    "primary_id": "trend_by_campaign:column_grouped"
+  },
+  {
     "name": "sparse_trend_keeps_the_campaign_with_values",
     "report": {
       "rows": [],

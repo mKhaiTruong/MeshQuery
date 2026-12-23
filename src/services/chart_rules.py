@@ -160,16 +160,29 @@ def _trend_charts(table: TrendTable) -> list[AllowedChart]:
             "trend_by_campaign:line", "line", ("change_over_time",), f"{label} theo campaign",
             drawable_rows, limit=LINE_MAX_SERIES,
         ))
-    if len(table.periods) >= MIN_CATEGORIES and has_totals and known_totals >= MIN_CATEGORIES:
+    # Exactly two periods is a comparison: each campaign's old and new value side by side.
+    # Two total columns only repeat the headline number, so they are a fallback there.
+    pairs = len(table.periods) == 2 and drawable_rows >= MIN_CATEGORIES
+    if pairs:
         charts.append(_option(
-            "trend_total:column", "column", ("change_over_time", "comparison"), f"{label} chung mỗi kỳ",
+            "trend_by_campaign:column_grouped", "column_grouped", ("comparison", "change_over_time"),
+            f"{label} theo campaign qua hai kỳ", drawable_rows,
         ))
+    totals_option = [_option(
+        "trend_total:column", "column", () if pairs else ("change_over_time", "comparison"), f"{label} chung mỗi kỳ",
+    )] if len(table.periods) >= MIN_CATEGORIES and has_totals and known_totals >= MIN_CATEGORIES else []
+    if not pairs:
+        charts.extend(totals_option)
     channel = _channel_charts(latest, table.metric)
     by_campaign = [_option(
         "trend_latest_by_campaign:hbar", "hbar", ("ranking", "comparison"), f"{label} kỳ mới nhất", len(latest),
     )] if len(latest) >= MIN_CATEGORIES else []
     # Follow the FE's default charts, then its extra charts, so an unknown intent has the same fallback.
-    charts.extend(channel[:1] if table.metric in ADDITIVE_METRICS else by_campaign)
+    latest_view = channel[:1] if table.metric in ADDITIVE_METRICS else by_campaign
+    if pairs and table.metric not in ADDITIVE_METRICS:
+        charts.extend(totals_option + latest_view)  # both extra: the pairs already show these values
+    else:
+        charts.extend(latest_view + (totals_option if pairs else []))
     if enough_periods and has_totals and known_totals >= LINE_MIN_POINTS:
         charts.append(_option("trend_total:line", "line", ("change_over_time",), f"{label} chung mỗi kỳ"))
     if table.metric in ADDITIVE_METRICS:

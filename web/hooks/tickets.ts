@@ -23,12 +23,13 @@ export function useTickets() {
   });
 }
 
+/** `id` rỗng = chưa có ticket (câu đang gửi) → không gọi. */
 export function useTicket(id: string) {
   const { user } = useDemoUser();
   return useQuery({
     queryKey: keys.ticket(user?.id, id),
     queryFn: () => api.getTicket(id),
-    enabled: !!user,
+    enabled: !!user && !!id,
     refetchInterval: (q) => (q.state.data && FINAL.has(q.state.data.ticket.status) ? false : POLL),
   });
 }
