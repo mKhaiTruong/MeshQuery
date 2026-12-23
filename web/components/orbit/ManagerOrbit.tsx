@@ -2,7 +2,8 @@
 /**
  * UI Manager v2 (prototype, route /manager): đồng hồ quỹ đạo TRÁI 40% + chat tối giản PHẢI 60%.
  * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Không lịch sử chat; chỉ hiện lượt hỏi gần nhất.
- * Hỏi lại / chip / proposal, Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
+ * App hỏi lại → trả lời ngay dưới câu hỏi (answer.tsx); ô hỏi lớn ở đáy luôn là câu mới.
+ * Gate 1 / Gate 2, thông báo khi xong: CHƯA thiết kế (chờ Khuê), tạm hiện câu trả lời dạng chữ.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Waypoints } from "lucide-react";
@@ -16,6 +17,7 @@ import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
 import { TicketFocus } from "./ticket";
+import { Answer } from "./answer";
 import { ReportView } from "./report";
 import { MenuDiv, type Channel } from "./menu";
 import { OrbitClock } from "./clock";
@@ -222,6 +224,16 @@ function LiveReply({ initial }: { initial: TicketView }) {
         <Mark />
         <div className={s.readyBody}>
           <ReportView report={report} />
+        </div>
+      </div>
+    );
+  if (v.ticket.status === "needs_clarification")
+    return (
+      <div className={s.reply} data-status="needs_clarification">
+        <Mark />
+        <div className={s.readyBody}>
+          <p>{replyText(v)}</p>
+          <Answer view={v} />
         </div>
       </div>
     );

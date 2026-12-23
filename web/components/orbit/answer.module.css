@@ -1,0 +1,96 @@
+/* Trả lời câu app hỏi lại (answer.tsx). Màu từ biến của .root (orbit.module.css). */
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+.pill {
+  padding: 9px 18px;
+  border: 1px solid color-mix(in srgb, var(--chat-ink) 24%, transparent);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--chat-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.pill:hover:not(:disabled),
+.pill[data-main],
+.pill[data-picked="true"] {
+  border-color: var(--chat-ink);
+  background: var(--chat-ink);
+  color: var(--chat-bg);
+}
+.pill:disabled {
+  cursor: progress;
+}
+.pill:disabled:not([data-picked="true"]) {
+  opacity: 0.4;
+}
+.pill:focus-visible {
+  outline: 1.5px solid var(--chat-ink);
+  outline-offset: 2px;
+}
+
+.own {
+  flex: 1 1 220px;
+  max-width: 360px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 5px 0 18px;
+  border-radius: 22px;
+  background: var(--chat-bubble);
+}
+.own:focus-within {
+  outline: 1.5px solid color-mix(in srgb, var(--chat-ink) 35%, transparent);
+  outline-offset: 1px;
+}
+.own input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.own input::placeholder {
+  color: #8a8a8a;
+}
+.own button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chat-ink);
+  color: var(--chat-bg);
+  cursor: pointer;
+}
+.own button:disabled {
+  visibility: hidden;
+}
+
+.note {
+  font-size: 0.9375rem;
+  color: color-mix(in srgb, var(--chat-ink) 55%, transparent);
+}
+.note[data-error] {
+  color: var(--st-error);
+}

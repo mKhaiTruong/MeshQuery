@@ -8,12 +8,14 @@ import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { useDemoUser } from "./useDemoUser";
 import { keys } from "./tickets";
 
-/** Sau mỗi mutation: ghi TicketView server trả về vào cache + làm mới danh sách. */
+/** Sau mỗi mutation: ghi TicketView server trả về vào cache (cả dòng trong danh sách: chờ tải lại thì nút cũ còn bấm được)
+ *  + làm mới danh sách. */
 function useApply() {
   const qc = useQueryClient();
   const { user } = useDemoUser();
   return (view: TicketView, dropPlan = false) => {
     qc.setQueryData(keys.ticket(user?.id, view.ticket.ticket_id), view);
+    qc.setQueryData<TicketView[]>(keys.tickets(user?.id), (list) => list?.map((v) => (v.ticket.ticket_id === view.ticket.ticket_id ? view : v)));
     if (dropPlan) qc.removeQueries({ queryKey: keys.plan(user?.id, view.ticket.ticket_id) });
     qc.invalidateQueries({ queryKey: keys.tickets(user?.id) });
   };

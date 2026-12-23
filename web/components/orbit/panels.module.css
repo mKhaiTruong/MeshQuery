@@ -93,6 +93,7 @@
     border-color 300ms ease;
 }
 .body {
+  position: relative; /* nằm trên hoạ tiết trống đồng */
   min-height: 0;
   overflow: hidden;
   transition:
@@ -229,7 +230,7 @@
   font-size: 0.9375rem;
   color: var(--chat-muted);
 }
-/* Màu trạng thái (Khuê chọn 2026-12-23, bỏ aura vì trông không chuyên nghiệp). Ready có thêm dải thổ cẩm (.weave). */
+/* Màu trạng thái (Khuê chọn 2026-12-23, bỏ aura vì trông không chuyên nghiệp). Ready có thêm dải viền trống đồng (.dongson). */
 .item {
   --st: var(--st-gate);
 }
@@ -255,35 +256,66 @@
   font-weight: 600;
 }
 
-/* ── Ready: dải thổ cẩm (weave.ts). Nghỉ = vài hoạ tiết cạnh chữ Ready; hover = dệt tiếp sang phải tới hết dòng, nhích từng
-   mũi. ── */
-.weave {
-  flex: 1 1 var(--rest);
-  min-width: 0;
-  height: 18px;
+/* ── Ready: hoạ tiết trống đồng (dongson.ts), vẽ tĩnh. Viền chạy sát 2 mép dòng, mặt trống nằm giữa 2 viền bên phải, chừa
+   chỗ cho "remove? \". ── */
+.item[data-status="published"]:not([data-gone="true"]) {
+  padding-block: 30px;
 }
-.weave > span {
-  display: block;
-  width: 100%;
-  width: round(down, 100%, var(--unit)); /* dừng ở cuối 1 nhịp, không cắt đôi hoạ tiết */
-  min-width: min(100%, var(--rest));
-  height: 100%;
-  background: var(--st);
-  mask: var(--weave) 0 0 repeat-x;
-  clip-path: inset(0 calc(100% - var(--rest)) 0 0);
-  transition: clip-path 450ms steps(24);
+.item[data-status="published"] .question {
+  padding-right: 370px;
 }
-.body:hover .weave > span,
-.body:focus-visible .weave > span {
-  clip-path: inset(0);
-  transition: clip-path 1100ms steps(60);
+.item[data-status="published"] .remove {
+  top: 28px;
+}
+.dongson {
+  position: absolute;
+  inset: 0;
+  color: var(--st);
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.dongson > i {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 15px;
+  background: currentColor;
+  mask: var(--edge) 0 0 repeat-x;
+}
+.dongson > i + i {
+  inset: auto 0 0;
+  transform: scaleY(-1);
+}
+.dongson > span {
+  position: absolute;
+  inset: 16px 120px 16px auto;
+  width: var(--drum-px);
+  background: currentColor;
+  mask: var(--drum) center / var(--drum-px) no-repeat;
+}
+/* 2 ticket Ready liền nhau: dùng chung viền của dòng trên, không để 2 viền chồng nhau. */
+.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"]:not([data-gone="true"]) {
+  padding-top: 22px;
+}
+.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .remove {
+  top: 20px;
+}
+.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .dongson > i:first-child {
+  display: none;
+}
+.item[data-status="published"]:not([data-gone="true"]) + .item[data-status="published"] .dongson > span {
+  top: 1px;
+}
+.item[data-gone="true"] .dongson {
+  opacity: 0;
 }
 
-/* ── Waiting for you: hover → chữ nhún lần lượt như đang gọi, câu hỏi lại gõ ra từng chữ kèm con trỏ. ── */
+/* ── Waiting for you: hover → chữ nhún lần lượt như đang gọi, câu hỏi lại gõ ra từng chữ kèm con trỏ. Đang mở
+   chỗ trả lời thì thôi. ── */
 .hop {
   display: inline-block;
+  white-space: pre;
 }
-.item[data-status="needs_clarification"]:hover .hop {
+.head[aria-expanded="false"]:hover .hop {
   animation: hop 1500ms cubic-bezier(0.3, 0, 0.3, 1) calc(var(--i) * 45ms) infinite;
 }
 @keyframes hop {
@@ -296,7 +328,7 @@
     transform: translateY(-5px);
   }
 }
-.item[data-status="needs_clarification"]:hover .key {
+.head[aria-expanded="false"]:hover .key {
   animation: key 34ms step-end calc(250ms + var(--i) * 34ms) backwards;
 }
 /* Trước lượt = ẩn (backwards); tới lượt = hiện, con trỏ đứng ngay sau chữ đó. */
@@ -365,19 +397,48 @@
   box-shadow: inset 2px 0 0 var(--st);
   padding-left: 18px;
 }
-/* Ticket Ready: cả dòng bấm được → hạ màn sang ticket đó. */
-.body[data-open="true"] {
+/* Bấm được: Ready → hạ màn sang ticket đó; Waiting for you → mở chỗ trả lời. */
+.head[role="button"] {
   cursor: pointer;
   border-radius: 8px;
 }
-.body[data-open="true"]:hover .question {
+.head[role="button"]:hover .question {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
 }
-.body[data-open="true"]:focus-visible {
-  outline: 1px solid var(--chat-ink);
-  outline-offset: 4px;
+.head[role="button"]:focus-visible {
+  outline: none;
+}
+.head[role="button"]:focus-visible .question {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.head[aria-expanded="true"] .reason {
+  white-space: normal; /* đang trả lời thì phải đọc được cả câu hỏi lại */
+}
+/* Chỗ trả lời: nở ra ngay dưới dòng. */
+.answerBox {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+}
+.answerBox[data-show="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.answerBox > div {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 -4px;
+  padding: 0 4px; /* chỗ cho viền focus */
+}
+.answerBox > div > * {
+  padding: 18px 0 4px;
 }
 
 /* TicketFocus: 1 ticket sau màn lụa (nội dung "ticket hoàn hảo" để sau). */
@@ -543,13 +604,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .weave > span,
-  .body:hover .weave > span,
-  .body:focus-visible .weave > span {
-    transition: none;
-  }
-  .item[data-status="needs_clarification"]:hover :is(.hop, .key) {
+  .head[aria-expanded="false"]:hover :is(.hop, .key) {
     animation: none;
+  }
+  .answerBox {
+    transition: none;
   }
   .rise {
     animation: none;

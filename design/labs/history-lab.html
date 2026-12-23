@@ -2,7 +2,7 @@
 <!--
   History lab: các dòng ticket ở History của /manager (web/components/orbit/panels.tsx + panels.module.css), tách riêng, không
   cần Next. Mở thẳng file này. Bấm 1 dòng (hoặc 1 nút trạng thái) → chọn màu; rê chuột vào Ready / Waiting for you → xem
-  hiệu ứng → "Copy config" → port về --st-* ở orbit.module.css, weave.ts, .weave / .hop / .key ở panels.module.css. Mặc định =
+  hiệu ứng → "Copy config" → port về --st-* ở orbit.module.css, dongson.ts, .dongson / .hop / .key ở panels.module.css. Mặc định =
   số đang ship.
 -->
 <html lang="vi">
@@ -23,11 +23,13 @@
   .list, .track { list-style: none; margin: 0; padding: 0; }
   .item { position: relative; padding: 20px 0; border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent); cursor: pointer; }
   .item[data-key="you"] { padding-left: 18px; box-shadow: inset 2px 0 0 var(--st); }
-  /* Ready: dải thổ cẩm. Waiting for you: chữ nhún + câu hỏi lại gõ ra từng chữ. */
-  .weave { flex: 1 1 var(--rest); min-width: 0; height: var(--h); }
-  .weave > span { display: block; width: 100%; width: round(down, 100%, var(--unit)); min-width: min(100%, var(--rest)); height: 100%; background: var(--st); -webkit-mask: var(--weave) 0 0 repeat-x; mask: var(--weave) 0 0 repeat-x; clip-path: inset(0 calc(100% - var(--rest)) 0 0); transition: clip-path 450ms steps(24); }
-  .item:hover .weave > span { clip-path: inset(0); transition: clip-path var(--weave-ms) steps(60); }
-  .hop { display: inline-block; }
+  /* Ready: hoạ tiết trống đồng, tĩnh. Waiting for you: chữ nhún + câu hỏi lại gõ ra từng chữ. */
+  .item[data-key="ready"] { padding-block: var(--pad); }
+  .item[data-key="ready"] .question { padding-right: var(--clear); }
+  .dongson { position: absolute; inset: 0; color: var(--st); pointer-events: none; }
+  .dongson > * { position: absolute; background: currentColor; }
+  .body { position: relative; }
+  .hop { display: inline-block; white-space: pre; }
   .item[data-key="you"]:hover .hop { animation: hop var(--hop-ms) cubic-bezier(0.3, 0, 0.3, 1) calc(var(--i) * 45ms) infinite; }
   @keyframes hop { 0%, 32%, 100% { transform: none; } 14% { transform: translateY(calc(-1 * var(--hop-h))); } }
   .item[data-key="you"]:hover .key { animation: key var(--key-ms) step-end calc(250ms + var(--i) * var(--key-ms)) backwards; }
@@ -88,7 +90,7 @@
   <h2 id="palTitle"></h2><div class="swatches" id="pal"></div>
   <label class="own"><input type="color" id="own" /> Tự chọn <code id="hex"></code><span id="contrast"></span></label>
   <h2>Kiểu của trạng thái này</h2><div id="flags"></div>
-  <h2>Ready · dải thổ cẩm (rê chuột để dệt)</h2><div class="chips" id="motifs"></div><div id="s-ready"></div>
+  <h2>Ready · hoạ tiết trống đồng</h2><div class="chips" id="motifs"></div><div id="s-ready"></div>
   <h2>Waiting for you · khi rê chuột</h2><div id="s-you"></div>
 </aside>
 <script>
@@ -114,7 +116,7 @@ const p = (name) => { const x = PALETTE.find((c) => c[0] === name); return { lig
 const st = (name, bold = true, dots = false) => ({ ...p(name), bold, dots });
 const APP = {
   states: { ready: st("Lá", true, true), wait: st("Thép", false), you: st("Đất nung"), back: st("Tím than"), scope: st("Xám"), error: st("Máu") },
-  fx: { motifs: "Người · thoi · sao", stitch: 2, rest: 5, weaveMs: 1100, hopH: 5, hopMs: 1500, keyMs: 34 },
+  fx: { art: "Viền + mặt trống", drum: 220, right: 120, hopH: 5, hopMs: 1500, keyMs: 34 },
 };
 const SETS = {
   "Bản app": () => APP.states,
@@ -123,34 +125,68 @@ const SETS = {
   "Trầm": () => ({ ready: st("Thông", true, true), wait: st("Thép", false), you: st("Đất nung"), back: st("Rượu"), scope: st("Mận"), error: st("Nâu") }),
 };
 const SLIDERS = {
-  ready: [["stitch", "Cỡ mũi thêu", 1, 4, "px"], ["rest", "Số hoạ tiết sẵn", 0, 16, ""], ["weaveMs", "Dệt trong", 300, 3000, "ms"]],
+  ready: [["drum", "Cỡ mặt trống", 60, 420, "px"], ["right", "Cách mép phải", 0, 500, "px"]],
   you: [["hopH", "Chữ nhún cao", 0, 12, "px"], ["hopMs", "Nhịp nhún", 700, 3000, "ms"], ["keyMs", "Gõ 1 chữ", 10, 120, "ms"]],
 };
 const FLAGS = { bold: "Chữ đậm", dots: "Tô chấm Sent → Ready theo màu này" };
 
-// Hoạ tiết: chép từ web/components/orbit/weave.ts (# = 1 mũi thêu).
-const ART = {
-  DIAMOND: ["....#....", "...###...", "..##.##..", ".##.#.##.", "##.###.##", ".##.#.##.", "..##.##..", "...###...", "....#...."],
-  PERSON: ["#..###..#", "#..###..#", "##..#..##", ".#######.", "...###...", "...###...", "..#####..", ".##...##.", "##.....##"],
-  STAR: ["..#...#..", ".###.###.", "####.####", ".###.###.", "....#....", ".###.###.", "####.####", ".###.###.", "..#...#.."],
-  PEAKS: ["#...#", "##.##", ".###.", "..#..", ".....", "..#..", ".###.", "##.##", "#...#"],
-};
-const MOTIFS = {
-  "Người · thoi · sao": ["DIAMOND", "PEAKS", "PERSON", "PEAKS", "STAR", "PEAKS", "PERSON", "PEAKS"],
-  "Thoi · đỉnh": ["DIAMOND", "PEAKS"],
-  "Sao · thoi": ["STAR", "DIAMOND"],
-  "Người nắm tay": ["PERSON"],
-};
-function weave({ motifs, stitch, rest }) {
-  const seq = MOTIFS[motifs], size = (m) => ART[m][0].length + 2;
-  let x = 0, d = "", shown = -2;
-  for (const m of seq) { ART[m].forEach((row, y) => [...row].forEach((c, i) => { if (c === "#") d += `M${x + i} ${y}h1v1h-1z`; })); x += size(m); }
-  for (let i = 0; i < rest; i++) shown += size(seq[i % seq.length]);
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${x * stitch}' height='${9 * stitch}' viewBox='0 0 ${x} 9' shape-rendering='crispEdges'><path d='${d}'/></svg>`;
-  return { "--weave": `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, "--unit": `${x * stitch}px`, "--rest": `${Math.max(0, shown) * stitch}px`, "--h": `${9 * stitch}px` };
+// Hoạ tiết: chép từ web/components/orbit/dongson.ts (thêm FLOCK = dải chim Lạc, chỉ có ở lab).
+const TAU = Math.PI * 2;
+const r2 = (n) => Math.round(n * 100) / 100;
+const polar = (r, a) => `${r2(r * Math.cos(a))} ${r2(r * Math.sin(a))}`;
+const dot = (x, y, r) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}'/>`;
+const ring = (x, y, r, w) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}' fill='none' stroke='#000' stroke-width='${w}'/>`;
+const image = (w, h, box, body) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='${box}'>${body}</svg>`)}")`;
+
+/** Chim Lạc bay sang phải, khung 60 × 24: mỏ dài, mào hất ra sau, 2 cánh xoè, đuôi dài; các khe trắng là lông cánh / đuôi. */
+const BIRD =
+  "M60 12.4 47 9.6Q44 7 40 6.4L31 1.6 36.5 8.6 30 9.6 17 0 21.5 10 1 7.2 4 11.8 0 16 21.5 13.2 15 24 31 13.8 42 13Q46 13.4 47.4 12.4Z" +
+  "M42.6 9.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0ZM26 9.4 19.6 3.6 23 9.6ZM26 13.8 18.6 20.6 23 13.6ZM19 11.1 6 9.6 7 11.2ZM19 12.3 7 12.4 5.4 14Z";
+const bird = (transform) => `<path fill-rule='evenodd' transform='${transform}' d='${BIRD}'/>`;
+
+/** Mặt trống, đường kính `size` px. */
+function drumFace(size) {
+  const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU - TAU / 4)).join("");
+  const sun = `<path d='M${Array.from({ length: 28 }, (_, i) => polar(i % 2 ? 8.5 : 25, (i / 28) * TAU - TAU / 4)).join("L")}Z'/>`;
+  const teeth = around(56, (a) => `<path d='M${polar(92, a - 0.05)}L${polar(98.5, a)}L${polar(92, a + 0.05)}Z'/>`);
+  const birds = around(8, (a) => bird(`rotate(${r2((a * 360) / TAU - 90)}) translate(0 63) scale(.68) translate(-30 -12)`));
+  const eyes = around(26, (a) => ring(38 * Math.cos(a), 38 * Math.sin(a), 3, 1.3) + dot(38 * Math.cos(a), 38 * Math.sin(a), 1));
+  const rings = [28.5, 32.5, 43.5, 47, 79, 82.5, 90.5].map((r) => ring(0, 0, r, 1.2)).join("");
+  const studs = around(48, (a) => dot(86.5 * Math.cos(a), 86.5 * Math.sin(a), 1.4));
+  return image(size, size, "-100 -100 200 200", sun + eyes + birds + studs + teeth + rings + ring(0, 0, 99.2, 1.4));
 }
 
-const KEY = "history-lab-v2"; // đổi mặc định theo app → tăng số
+/** Dải viền lặp ngang (1 nhịp `unit` × `height`): răng cưa sát mép, dưới là vòng tròn chấm giữa nối nhau bằng tiếp tuyến. */
+const EDGE = {
+  unit: 24,
+  height: 15,
+  image: image(
+    24,
+    15,
+    "0 0 24 15",
+    `<path d='M0 0h6L3 4.6ZM6 0h6L9 4.6ZM12 0h6l-3 4.6ZM18 0h6l-3 4.6Z'/>${[4, 16].map((x) => ring(x, 10.4, 3, 1) + dot(x, 10.4, 1.1)).join("")}<path d='M6.6 12.4 13.4 8.4M18.6 12.4 25.4 8.4M-5.4 12.4 1.4 8.4' stroke='#000' stroke-width='1' fill='none'/>`,
+),
+};
+/** Dải chim Lạc bay nối đuôi, giữa 2 con có 1 vòng tròn chấm giữa. */
+const FLOCK = {
+  unit: 64,
+  height: 17,
+  image: image(64, 17, "0 0 64 17", bird("translate(2 1) scale(.62)") + ring(52, 8.6, 3.4, 1) + dot(52, 8.6, 1.2)),
+};
+
+const strip = (o, top) => `<i style='${top ? "top" : "bottom"}:0;left:0;right:0;height:${o.height}px;${top || o === FLOCK ? "" : "transform:scaleY(-1);"}-webkit-mask:${o.image.replaceAll('"', "&quot;").replaceAll("'", "&#39;")} repeat-x'></i>`;
+const face = (size, right, inset) => `<i style='top:${inset}px;bottom:${inset}px;right:${right}px;width:${size}px;-webkit-mask:${drumFace(size).replaceAll('"', "&quot;").replaceAll("'", "&#39;")} center/${size}px no-repeat'></i>`;
+// Mỗi cách đặt = [đệm trên dưới của dòng, hình].
+const ARTS = {
+  "Viền + mặt trống": (f) => [30, strip(EDGE, 1) + strip(EDGE, 0) + face(f.drum, f.right, 16)],
+  "Chỉ viền": () => [30, strip(EDGE, 1) + strip(EDGE, 0)],
+  "Chỉ mặt trống": (f) => [20, face(f.drum, f.right, 0)],
+  "Chim Lạc": () => [28, strip(FLOCK, 0)],
+  "Không": () => [20, ""],
+};
+
+const KEY = "history-lab-v3"; // đổi mặc định theo app → tăng số
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fresh = () => ({ ...clone(APP), sel: "ready", dark: false });
 let S = fresh();
@@ -171,14 +207,15 @@ const button = (html, on, click, cls = "chip") => {
 
 const letters = (text, cls) => [...text].map((ch, i) => `<span class="${cls}" style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
 function drawRows() {
-  const band = weave(S.fx);
+  const [pad, art] = ARTS[S.fx.art](S.fx);
+  const clear = art.includes("center/") ? S.fx.drum + S.fx.right + 30 : 130;
   $("list").replaceChildren(...TICKETS.map((t) => {
     const c = S.states[t.key], li = document.createElement("li");
     li.className = "item";
     Object.assign(li.dataset, { key: t.key, bold: c.bold, dots: c.dots, on: t.key === S.sel });
-    for (const [k, v] of Object.entries({ "--st": c[mode()], ...band, "--weave-ms": `${S.fx.weaveMs}ms`, "--hop-h": `${S.fx.hopH}px`, "--hop-ms": `${S.fx.hopMs}ms`, "--key-ms": `${S.fx.keyMs}ms` })) li.style.setProperty(k, v);
+    for (const [k, v] of Object.entries({ "--st": c[mode()], "--pad": `${pad}px`, "--clear": `${clear}px`, "--hop-h": `${S.fx.hopH}px`, "--hop-ms": `${S.fx.hopMs}ms`, "--key-ms": `${S.fx.keyMs}ms` })) li.style.setProperty(k, v);
     const track = t.step ? `<ol class="track">${[0, 1, 2, 3].map((i) => `<li data-step="${i < t.step || t.step === 3 ? "done" : i === t.step ? "now" : "todo"}"></li>`).join("")}</ol>` : "";
-    li.innerHTML = `<div class="body"><p class="question">${t.q}</p><div class="meta"><time class="when">${t.when}</time>${track}<span class="status">${t.key === "you" ? letters(t.label, "hop") : t.label}</span>${t.key === "ready" ? `<span class="weave"><span></span></span>` : ""}${t.why ? `<span class="reason">${t.key === "you" ? letters(t.why, "key") : t.why}</span>` : ""}</div></div>`;
+    li.innerHTML = `${t.key === "ready" ? `<span class="dongson">${art}</span>` : ""}<div class="body"><p class="question">${t.q}</p><div class="meta"><time class="when">${t.when}</time>${track}<span class="status">${t.key === "you" ? letters(t.label, "hop") : t.label}</span>${t.why ? `<span class="reason">${t.key === "you" ? letters(t.why, "key") : t.why}</span>` : ""}</div></div>`;
     li.onclick = () => { S.sel = t.key; draw(); };
     return li;
   }));
@@ -201,7 +238,7 @@ function draw() {
     l.firstChild.onchange = (e) => { c[k] = e.target.checked; draw(); };
     return l;
   }));
-  $("motifs").replaceChildren(...Object.keys(MOTIFS).map((n) => button(n, S.fx.motifs === n, () => { S.fx.motifs = n; })));
+  $("motifs").replaceChildren(...Object.keys(ARTS).map((n) => button(n, S.fx.art === n, () => { S.fx.art = n; })));
   for (const [id, list] of Object.entries(SLIDERS)) $(`s-${id}`).replaceChildren(...list.map(([k, n, min, max, unit]) => {
     const l = document.createElement("label");
     l.className = "row";

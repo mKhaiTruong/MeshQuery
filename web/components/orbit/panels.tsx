@@ -3,14 +3,16 @@
  * Nội dung chat-div ngoài Chat (gọn lại 2026-12-22, Khuê: chuẩn chỉ chỉ cần Chat + History):
  * - History: mọi câu đã hỏi, mỗi dòng nói rõ đang ở đâu (4 chấm Sent → Gate 1 → Gate 2 → Ready) hoặc vì sao dừng
  *   (Waiting for you / Sent back / Out of scope / Error + lý do 1 dòng). "Waiting for you" luôn nổi lên đầu.
- * - Ticket đã Ready: bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
+ * - "Waiting for you": bấm → mở chỗ trả lời ngay tại dòng (answer.tsx).
+ * - Ticket đã Ready: viền trống đồng (dongson.ts); bấm → "hạ màn" (màn lụa, silk.tsx) sang trang ticket đó (ticket.tsx).
  * Mỗi mục có `--i` → hiện dần lần lượt sau khi màn lụa đi qua (panels.module.css `.rise`). Dữ liệu: `useTickets` (mock mặc định).
  */
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
-import { WEAVE } from "./weave";
+import { Answer } from "./answer";
+import { EDGE, drumFace } from "./dongson";
 import s from "./panels.module.css";
 
 /** Nhãn trạng thái ngắn. */
@@ -31,9 +33,7 @@ const QUICK_MS = 2000; // bấm "\" lần 2 trong chừng này = xoá nhanh; ch�
 const UNDO_MS = 5000; // xoá nhanh: "restore?" ở lại chừng này rồi mới xoá thật
 
 const byNewest = (a: TicketView, b: TicketView) => Date.parse(b.ticket.created_at) - Date.parse(a.ticket.created_at);
-/** Câu đang chờ Manager trả lời lên đầu, còn lại mới nhất trước. */
-const order = (a: TicketView, b: TicketView) =>
-  Number(b.ticket.status === "needs_clarification") - Number(a.ticket.status === "needs_clarification") || byNewest(a, b);
+const waiting = (v: TicketView) => v.ticket.status === "needs_clarification";
 
 export function History({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isLoading } = useTickets();
@@ -85,7 +85,12 @@ export function History({ onOpen }: { onOpen: (id: string) => void }) {
   flushRef.current = flushUndo;
   useEffect(() => () => flushRef.current(), []);
 
-  const rows = [...(data ?? [])].sort(order);
+  // Câu đang chờ Manager trả lời lên đầu, còn lại mới nhất trước. Vừa trả lời xong thì dòng đứng yên tại chỗ tới khi rời
+  // History (nhảy xuống ngay lúc bấm thì mất dấu).
+  const onTop = useRef(new Set<string>());
+  data?.filter(waiting).forEach((v) => onTop.current.add(v.ticket.ticket_id));
+  const top = (v: TicketView) => Number(onTop.current.has(v.ticket.ticket_id));
+  const rows = [...(data ?? [])].sort((a, b) => top(b) - top(a) || byNewest(a, b));
   return (
     <>
       <div className={s.panel}>
@@ -170,7 +175,9 @@ function RemoveTicket({ onRemove, onQuick }: { onRemove: () => void; onQuick: ()
 function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: () => void; onRemove: () => void; onQuick: () => void }) {
   const t = v.ticket;
   const ready = t.status === "published";
-  const asking = t.status === "needs_clarification";
+  const asking = waiting(v);
+  const [answering, setAnswering] = useState(false);
+  const answerId = useId();
   const step = STEP[t.status];
   const reason =
     t.status === "rejected"
@@ -178,38 +185,51 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
       : t.status === "needs_clarification" || t.status === "unsupported" || t.status === "failed"
         ? v.error?.message
         : null;
-  // Chỉ ticket Ready mới mở được (hạ màn); dòng khác đã nói đủ ở đây.
-  const open = ready
-    ? {
-        role: "button",
-        tabIndex: 0,
-        onClick: onOpen,
-        onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()),
-      }
-    : {};
+  // Ready → hạ màn sang ticket; Waiting for you → mở / đóng chỗ trả lời; dòng khác đã nói đủ ở đây.
+  const act = ready ? onOpen : asking ? () => setAnswering((x) => !x) : null;
+  const button = act && {
+    role: "button",
+    tabIndex: 0,
+    onClick: act,
+    onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), act()),
+    ...(asking && { "aria-expanded": answering, "aria-controls": answerId }),
+  };
   return (
     <>
+      {ready && <DrumFrame />}
       <RemoveTicket onRemove={onRemove} onQuick={onQuick} />
-      <div className={s.body} data-open={ready} {...open}>
-        <p className={s.question}>{t.question}</p>
-        <div className={s.meta}>
-          <When iso={t.created_at} />
-          {step !== undefined && <Track step={step} />}
-          <span className={s.status} data-status={t.status}>
-            {asking ? <Letters text={STATUS_TEXT[t.status]} className={s.hop} /> : STATUS_TEXT[t.status]}
-          </span>
-          {ready && <Weave />}
-          {reason && <span className={s.reason}>{asking ? <Letters text={reason} className={s.key} /> : reason}</span>}
+      <div className={s.body}>
+        <div className={s.head} {...button}>
+          <p className={s.question}>{t.question}</p>
+          <div className={s.meta}>
+            <When iso={t.created_at} />
+            {step !== undefined && <Track step={step} />}
+            <span className={s.status} data-status={t.status}>
+              {asking ? <Letters text={STATUS_TEXT[t.status]} className={s.hop} /> : STATUS_TEXT[t.status]}
+            </span>
+            {reason && <span className={s.reason}>{asking ? <Letters text={reason} className={s.key} /> : reason}</span>}
+          </div>
         </div>
+        {asking && (
+          <div id={answerId} className={s.answerBox} data-show={answering} inert={!answering}>
+            <div>
+              <Answer view={v} />
+            </div>
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-/** Dấu riêng của ticket Ready: dải thổ cẩm, hover thì dệt dài ra (panels.module.css `.weave`). */
-function Weave() {
+/** Dấu riêng của ticket Ready: viền trống đồng ở 2 mép dòng + mặt trống bị 2 mép cắt ngang. Chỉ là hình, không hiệu ứng. */
+const DRUM_PX = 220;
+const DRUM = { "--edge": EDGE.image, "--drum": drumFace(DRUM_PX), "--drum-px": `${DRUM_PX}px` } as CSSProperties;
+function DrumFrame() {
   return (
-    <span className={s.weave} style={{ "--weave": WEAVE.image, "--unit": `${WEAVE.unit}px`, "--rest": `${WEAVE.rest}px` } as CSSProperties} aria-hidden>
+    <span className={s.dongson} style={DRUM} aria-hidden>
+      <i />
+      <i />
       <span />
     </span>
   );
@@ -223,7 +243,7 @@ function Letters({ text, className }: { text: string; className: string }) {
       <span aria-hidden>
         {[...text.normalize("NFC")].map((c, i) => (
           <span key={i} className={className} style={{ "--i": i } as CSSProperties}>
-            {c === " " ? "\u00a0" : c}
+            {c}
           </span>
         ))}
       </span>
