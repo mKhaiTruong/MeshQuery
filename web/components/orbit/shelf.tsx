@@ -4,12 +4,11 @@
  * Mobbin (ref design/refs/Screenshot 2026-12-22 144531.png): icon kiểu biểu đồ + số góc trên, câu tóm tắt chính của biểu đồ
  * to ở đáy, hover → card xám đi + lộ dòng "Bars · Open chart →". (Bản kệ đĩa trước đó: ref 142440, bỏ vì chỉnh kệ tốn công.)
  * Bấm 1 card → card nhấc lên rồi từ từ phóng phủ ~RECORD_COVER chat-div; phần chat-div còn lộ ra là nền mờ, bấm vào
- * (hoặc Esc) → card về chỗ. Mọi thông tin nằm TRONG card (Khuê: bên ngoài chỉ header + card): card mở = biểu đồ đọc được
- * + các câu của lời tóm tắt nói về nó + chân (ngày duyệt · người duyệt · nguồn). Card 01 thêm thẻ số + các câu không nhắc
- * biểu đồ nào.
+ * (hoặc Esc) → card về chỗ. Mọi thông tin nằm TRONG card (Khuê: bên ngoài chỉ header + card).
  * Từ 2026-12-22 (Khuê: card 01 "vẫn ngộn"): số của CẢ báo cáo + ngày / người duyệt / nguồn tách ra 1 card Tổng quan rộng
- * ~44% hàng, 3 card biểu đồ nhỏ đứng sau (mặt card = tên biểu đồ). Card biểu đồ mở = chỉ biểu đồ + các câu nói về nó.
- * Card Tổng quan mở (2026-12-23) = câu trả lời chữ to ở trên (`leadOf`), dải số ở giữa, ai duyệt + nguồn ở đáy.
+ * ~44% hàng, 3 card biểu đồ nhỏ đứng sau (mặt card = tên biểu đồ).
+ * Từ 2026-12-23 (Khuê: ném lời qua Tổng quan): chữ ở Tổng quan, hình ở card biểu đồ. Tổng quan mở = câu trả lời chữ to +
+ * các câu còn lại, dải số ở giữa, ai duyệt + nguồn ở đáy; card biểu đồ mở = chỉ biểu đồ.
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, LayoutDashboard, type LucideIcon } from "lucide-react";
@@ -18,7 +17,6 @@ import type { DashCard, DashChart } from "@/lib/dashboard-rules";
 import { format } from "@/components/report/dashboardFormat";
 import { domainLabel } from "@/lib/copy";
 import type { PublishedReport } from "@/lib/contract";
-import type { SentenceLink } from "@/lib/sentence-charts";
 import { formatSummaryMoney } from "@/lib/format";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MiniChart } from "./charts";
@@ -31,14 +29,15 @@ const CLOSE_MS = 750; // về kệ
 const LIFT_AT = 0.28; // phần đầu của OPEN_MS: chỉ nhấc thẳng lên khỏi kệ
 const LIFT_PX = 34; // nhấc cao chừng này trước khi phóng
 const EASE = "cubic-bezier(0.65, 0, 0.25, 1)";
-const LEAD_MAX = 220; // ký tự: lời tóm tắt ngắn hơn thì card Tổng quan hiện cả lời, dài hơn thì chỉ câu trả lời (leadOf)
+const CARD_FRAME = 106; // px trong card biểu đồ mở không thuộc biểu đồ: lề trên + dưới, dòng "01 / 03" (.recordBody)
+const LEAD_MAX = 220; // ký tự: lời tóm tắt ngắn hơn thì chữ to cả lời, dài hơn thì chỉ câu trả lời to (leadCount)
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
 const OVERVIEW = "__overview"; // id của card Tổng quan (không trùng id biểu đồ)
 
 export function Shelf({ report }: { report: PublishedReport }) {
-  const { cards, charts, sentences, links } = useReportParts(report);
+  const { cards, charts, sentences } = useReportParts(report);
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const sleeves = useRef(new Map<string, HTMLButtonElement>());
@@ -166,14 +165,13 @@ export function Shelf({ report }: { report: PublishedReport }) {
                   <span className={s.recordNo}>
                     {pad(openedAt + 1)} / {pad(charts.length)}
                   </span>
-                  <MiniChart chart={opened} height={Math.max(220, Math.round(to.height * 0.5))} />
-                  <Related id={opened.id} first={openedAt === 0} sentences={sentences} links={links} />
+                  <MiniChart chart={opened} room={to.height - CARD_FRAME} />
                 </div>
               ) : (
                 <div className={`${s.recordBody} ${s.overviewBody}`}>
                   <div>
                     <span className={s.recordNo}>OVERVIEW</span>
-                    <Lead text={report.summary_text} sentences={sentences} />
+                    <Summary text={report.summary_text} sentences={sentences} />
                   </div>
                   {cards.length > 0 && <Stats cards={cards} />}
                   <Meta report={report} />
@@ -248,42 +246,39 @@ function OverviewFace({ cards, report }: { cards: DashCard[]; report: PublishedR
   );
 }
 
-/** Câu trả lời của báo cáo (card Tổng quan mở): Manager hỏi gì thì thấy đáp án ngay ở đây, khỏi phải mở card 01. */
-function Lead({ text, sentences }: { text: string; sentences: string[] }) {
-  const lead = leadOf(sentences);
+/** Cả lời tóm tắt (card Tổng quan mở): câu trả lời chữ to, các câu giải thích còn lại nhỏ hơn ở dưới, mỗi câu 1 dòng.
+ *  Giữ nguyên chữ Analyst đã duyệt, chỉ bỏ gạch đầu dòng. */
+function Summary({ text, sentences }: { text: string; sentences: string[] }) {
+  if (!sentences.length) return null;
+  const n = leadCount(sentences);
   const breaks = lineBreaks(text, sentences);
-  if (!lead.length) return null;
+  const say = (t: string) => formatSummaryMoney(t.replace(/^-\s+/, ""));
   return (
-    <p className={s.lead}>
-      {lead.map((t, i) => (
-        <Fragment key={i}>
-          {breaks[i] && <br />}
-          {formatSummaryMoney(t)}{" "}
-        </Fragment>
-      ))}
-    </p>
+    <>
+      <p className={s.lead}>
+        {sentences.slice(0, n).map((t, i) => (
+          <Fragment key={i}>
+            {breaks[i] && <br />}
+            {say(t)}{" "}
+          </Fragment>
+        ))}
+      </p>
+      {n < sentences.length && (
+        <ul className={s.rest}>
+          {sentences.slice(n).map((t, i) => (
+            <li key={i}>{say(t)}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-/** Lời ngắn (≤ LEAD_MAX) → cả lời. Lời dài → câu đầu (câu kết luận); lời dạng danh sách ("…:" rồi "- Tổng: …") → dòng mở
- *  đầu + mục đầu. Giữ nguyên chữ Analyst đã duyệt, chỉ bỏ gạch đầu dòng. */
-function leadOf(sentences: readonly string[]): string[] {
-  const whole = sentences.join(" ").length <= LEAD_MAX;
-  const n = whole ? sentences.length : sentences[0].endsWith(":") ? 2 : 1;
-  return sentences.slice(0, n).map((t) => t.replace(/^-\s+/, ""));
-}
-
-/** Các câu của lời tóm tắt nói về biểu đồ này (linkSentences). */
-function Related({ id, first, sentences, links }: { id: string; first: boolean; sentences: readonly string[]; links: readonly SentenceLink[][] }) {
-  const said = sentences.filter((_, i) => links[i]?.some((l) => l.chartId === id) || (first && !links[i]?.length));
-  if (!said.length) return null;
-  return (
-    <ul className={s.related}>
-      {said.map((t, i) => (
-        <li key={i}>{formatSummaryMoney(t)}</li>
-      ))}
-    </ul>
-  );
+/** Mấy câu đầu là câu trả lời: lời ngắn (≤ LEAD_MAX) → cả lời; lời dài → câu đầu (câu kết luận); lời dạng danh sách
+ *  ("…:" rồi "- Tổng: …") → dòng mở đầu + mục đầu. */
+function leadCount(sentences: readonly string[]): number {
+  if (sentences.join(" ").length <= LEAD_MAX) return sentences.length;
+  return sentences[0].endsWith(":") ? 2 : 1;
 }
 
 /** Số của cả báo cáo (card Tổng quan mở ra): 1 dải số mảnh không khung (Khuê: 5 ô có nền làm card 01 rối); ghi chú của ô

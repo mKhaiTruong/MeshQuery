@@ -2,8 +2,9 @@
 /**
  * Biểu đồ tối giản cho chat-div / result-div (Khuê 2026-12-22: biểu đồ của báo cáo Ready nằm ngay trong chat).
  * Dữ liệu + luật chọn biểu đồ: `lib/dashboard-rules.ts` (dùng chung với màn báo cáo cũ). Ở đây chỉ vẽ lại theo tông
- * chat-div: 1 màu mực (`--chat-ink`) ở nhiều độ đậm, không màu cam / navy. Thanh ngang = HTML grid (chữ không bị co),
- * cột / đường / donut = SVG.
+ * chat-div: chữ + trục là mực, số liệu là màu cơ bản (Khuê 2026-12-23: nền trắng đen thì màu cơ bản mới nổi).
+ * Thanh ngang = HTML grid (chữ không bị co), cột / đường / donut = SVG.
+ * Thanh mập, cách xa nhau, số sát đầu thanh, mọc ra lúc mở: Khuê chốt bằng design/labs/bars-lab.html (2026-12-23).
  * `focus` (câu đang hover trong lời tóm tắt, `lib/sentence-charts.ts`): điểm / đường câu nhắc tới giữ đậm, còn lại mờ.
  */
 import {
@@ -18,22 +19,49 @@ import type { SentenceLink } from "@/lib/sentence-charts";
 import { axisScale, format } from "@/components/report/dashboardFormat";
 import s from "./charts.module.css";
 
-/** Độ đậm của từng chuỗi (theo thứ tự), dùng như màu: chuỗi chính đậm nhất. Từ chuỗi thứ 4 trở đi: nét đứt. */
-const INK = [100, 42, 70, 24, 55, 14];
-const ink = (i: number) =>
-  `color-mix(in srgb, var(--chat-ink) ${INK[i % INK.length]}%, transparent)`;
+/* ───────────── màu (mã màu + kết quả kiểm mù màu: --c-* ở orbit.module.css) ───────────── */
+
+const [BLUE, RED, YELLOW, GREEN, INK] = ["var(--c-blue)", "var(--c-red)", "var(--c-yellow)", "var(--c-green)", "var(--chat-ink)"];
+/** Campaign trên biểu đồ đường, theo thứ tự bảng (fb, fb, google, tiktok → khớp màu kênh ở donut). Đường thứ 6 = lặp lại, nét đứt. */
+const SLOTS = [BLUE, GREEN, YELLOW, RED, INK];
+
+/** Màu đi theo chỉ số, không theo thứ tự chuỗi (khoá = màu mà dashboard-rules gắn cho chỉ số đó). */
+const METRIC: Record<string, string> = {
+  "var(--color-series-reported)": RED, // Reported ROAS (nền tảng báo)
+  "var(--color-info)": RED, // doanh thu nền tảng báo
+  "var(--color-series-reconciled)": BLUE, // Reconciled ROAS (đối soát)
+  "var(--color-domain-sales)": BLUE, // doanh thu đối soát
+  "var(--color-domain-marketing)": YELLOW, // chi phí
+};
+/** 1 chuỗi = xanh dương. So 2 kỳ = cùng màu, kỳ cũ nhạt. */
+function seriesColor(series: DashSeries[], i: number): string {
+  const { key, color } = series[i];
+  if (key === "base") return `color-mix(in srgb, ${BLUE} 45%, transparent)`;
+  if (key === "target" || series.length === 1) return BLUE;
+  return METRIC[color] ?? SLOTS[i % SLOTS.length];
+}
+const dashed = (sr: DashSeries, i: number) => sr.dashed || i >= SLOTS.length;
+
+/** Kênh quen giữ 1 màu ở mọi ticket (không đổi theo hạng); kênh lạ lấy màu còn trống. Donut tối đa 5 phần = đủ màu. */
+const CHANNEL: Record<string, string> = { facebook: BLUE, google: YELLOW, tiktok: RED, email: GREEN, zalo: INK };
+function channelColors(names: string[]): string[] {
+  const known = names.map((n) => CHANNEL[n.toLowerCase()]);
+  const free = SLOTS.filter((c) => !known.includes(c));
+  return known.map((c) => c ?? free.shift() ?? INK);
+}
 
 export function MiniChart({
   chart,
   focus,
-  height = H0,
+  room,
 }: {
   chart: DashChart;
   focus?: SentenceLink | null;
-  /** Chiều cao (px) của biểu đồ cột / đường. */
-  height?: number;
+  /** Chiều cao (px) card t9 dành cho cả biểu đồ. Bỏ trống (chat) → cột / đường cao H0, thanh ngang tối đa 2 × H0. */
+  room?: number;
 }) {
   const lit = useLit(chart, focus);
+  const H = room ? Math.max(H0, Math.round(room * 0.6)) : H0;
   return (
     <figure className={s.chart} data-focused={lit.any}>
       <figcaption className={s.caption}>
@@ -41,16 +69,16 @@ export function MiniChart({
         {chart.note && <span className={s.note}>{chart.note}</span>}
       </figcaption>
       {chart.kind === "donut" ? (
-        <Donut chart={chart} lit={lit} size={height === H0 ? 150 : Math.min(300, Math.round(height * 0.75))} />
+        <Donut chart={chart} lit={lit} size={room ? Math.min(300, Math.round(H * 0.75)) : 150} />
       ) : chart.kind === "line" ? (
-        <Lines chart={chart} lit={lit} H={height} />
+        <Lines chart={chart} lit={lit} H={H} />
       ) : chart.kind === "hbar" ? (
-        <HBars chart={chart} lit={lit} />
+        <HBars chart={chart} lit={lit} room={room ? room - 150 : 2 * H0} /> // 150 = tiêu đề + trung vị + chú thích
       ) : (
-        <Columns chart={chart} lit={lit} H={height} />
+        <Columns chart={chart} lit={lit} H={H} />
       )}
       {"series" in chart && chart.series.length > 1 && (
-        <Legend series={chart.series} lit={lit} />
+        <Legend series={chart.series} lit={lit} line={chart.kind === "line"} />
       )}
     </figure>
   );
@@ -88,10 +116,15 @@ function useLit(chart: DashChart, focus?: SentenceLink | null): Lit {
 type BarChart = Extract<DashChart, { kind: "hbar" | "column" }>;
 
 const dim = (on: boolean) => ({ opacity: on ? 1 : 0.16 }) as CSSProperties;
+/** Campaign thứ i mọc trễ hơn campaign trước (nhịp ở .grow / .show, charts.module.css). */
+const late = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /* ───────────── thanh ngang ───────────── */
 
-function HBars({ chart, lit }: { chart: BarChart; lit: Lit }) {
+const HBAR = { bar: 25, pair: 2, row: 25 }; // px: dày 1 thanh, khe 2 thanh cùng campaign, khe giữa 2 campaign
+const REST = 0.5; // có campaign ⚑ thì các campaign khác nhạt còn chừng này
+
+function HBars({ chart, lit, room }: { chart: BarChart; lit: Lit; room: number }) {
   const keys = chart.series.map((x) => x.key);
   const scale = chart.unit === "VND" ? axisScale(chart.data, keys) : undefined;
   const values = chart.data.flatMap((d) =>
@@ -102,18 +135,28 @@ function HBars({ chart, lit }: { chart: BarChart; lit: Lit }) {
   const span = max - min || 1;
   const zero = (-min / span) * 100; // % từ trái: vị trí trục 0 (diverging: giữa)
   const at = (v: number) => ((v - min) / span) * 100;
+  // Đông campaign quá chỗ vẽ → thanh + khe co đều cho vừa.
+  const n = chart.data.length;
+  const natural = n * (keys.length * (HBAR.bar + HBAR.pair) - HBAR.pair) + (n - 1) * HBAR.row;
+  const k = Math.min(1, room / natural);
+  const px = { "--bar": `${HBAR.bar * k}px`, "--pair": `${HBAR.pair}px`, "--row": `${HBAR.row * k}px` } as CSSProperties;
+  const flagged = chart.data.some((d) => d.name.startsWith("⚑"));
   return (
-    <div className={s.hbars}>
-      {chart.data.map((d) => (
-        <div key={d.name} className={s.hrow} style={dim(lit.point(d.name))}>
+    <div className={s.hbars} style={px}>
+      {chart.data.map((d, ri) => (
+        <div
+          key={d.name}
+          className={s.hrow}
+          style={{ ...(lit.any || !flagged || d.name.startsWith("⚑") ? dim(lit.point(d.name)) : { opacity: REST }), ...late(ri) }}
+        >
           <span className={s.hlabel} title={d.name}>
             {d.name}
           </span>
           <span className={s.htrack}>
             {chart.series.map((sr, i) => {
               const v = num(d[sr.key]);
-              if (v === null) return <span key={sr.key} className={s.hbar} />;
-              const left = Math.min(at(v), zero);
+              const down = v !== null && v < 0;
+              const [left, right] = [at(v ?? 0), zero].sort((a, b) => a - b);
               return (
                 <span
                   key={sr.key}
@@ -121,12 +164,17 @@ function HBars({ chart, lit }: { chart: BarChart; lit: Lit }) {
                   style={dim(lit.series(sr.key))}
                 >
                   <i
+                    className={s.grow}
                     style={{
                       left: `${left}%`,
-                      width: `${Math.abs(at(v) - zero)}%`,
-                      background: ink(i),
+                      width: `${right - left}%`,
+                      background: chart.diverging && down ? RED : seriesColor(chart.series, i),
+                      transformOrigin: down ? "right" : "left",
                     }}
                   />
+                  <em className={s.tip} style={{ left: `${right}%` }}>
+                    {format(v, chart.unit, chart.diverging, scale)}
+                  </em>
                 </span>
               );
             })}
@@ -137,13 +185,6 @@ function HBars({ chart, lit }: { chart: BarChart; lit: Lit }) {
                 style={{ left: `${at(chart.reference.value)}%` }}
               />
             )}
-          </span>
-          <span className={s.hvalue}>
-            {chart.series.map((sr) => (
-              <span key={sr.key} style={dim(lit.series(sr.key))}>
-                {format(num(d[sr.key]), chart.unit, chart.diverging, scale)}
-              </span>
-            ))}
           </span>
         </div>
       ))}
@@ -176,7 +217,13 @@ function useWidth() {
   }, []);
   return [ref, w] as const;
 }
-const PAD = { top: 22, right: 8, bottom: 30, left: 8 };
+const PAD = { top: 26, right: 8, bottom: 34, left: 8 };
+/** Cột cùng gu thanh ngang: mập tối đa `bar` px, nhóm chiếm `group` chỗ của campaign, phần còn lại là khoảng cách. */
+const COL = { bar: 64, group: 0.66, pair: 2 };
+/** Cỡ chữ (px) để `chars` ký tự nằm vừa `width`, trong khoảng 11–15 (em = bề rộng trung bình 1 ký tự). */
+const fitText = (width: number, chars: number, em: number) => Math.max(11, Math.min(15, width / (chars * em)));
+const VAL_EM = 0.54; // số
+const CAT_EM = 0.56; // tên campaign
 
 function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
   const [ref, W] = useWidth();
@@ -186,10 +233,18 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
   const max = Math.max(0, ...values, chart.reference?.value ?? 0);
   const min = Math.min(0, ...values);
   const span = max - min || 1;
-  const innerH = H - PAD.top - PAD.bottom;
-  const y = (v: number) => PAD.top + ((max - v) / span) * innerH;
   const band = (W - PAD.left - PAD.right) / Math.max(1, chart.data.length);
-  const barW = Math.min(44, (band * 0.62) / keys.length);
+  const barW = Math.min(COL.bar, (band * COL.group) / keys.length);
+  // Chật quá, "0,38 tỷ" rộng hơn cột → mỗi cột chỉ ghi số, đơn vị ghi 1 lần ở góc trái trên.
+  const full = (v: number) => format(v, chart.unit, chart.diverging, scale);
+  const longest = Math.max(...values.map((v) => full(v).length));
+  const crowded = chart.unit === "VND" && longest * 11 * VAL_EM > barW;
+  const text = (v: number) => (crowded ? full(v).split(/\s/)[0] : full(v));
+  const valPx = fitText(barW, crowded ? longest - 3 : longest, VAL_EM);
+  const top0 = PAD.top + (crowded ? 20 : 0);
+  const innerH = H - top0 - PAD.bottom;
+  const y = (v: number) => top0 + ((max - v) / span) * innerH;
+  const catPx = fitText(band - 14, Math.max(...chart.data.map((d) => d.name.length)), CAT_EM);
   return (
     <svg
       ref={ref}
@@ -206,10 +261,15 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
         y2={y(0)}
         className={s.axis}
       />
+      {crowded && (
+        <text x={PAD.left} y={12} className={s.cat}>
+          Đơn vị: {scale === "ty" ? "tỷ đồng" : "triệu đồng"}
+        </text>
+      )}
       {chart.data.map((d, ci) => {
         const x0 = PAD.left + ci * band + (band - barW * keys.length) / 2;
         return (
-          <g key={d.name} style={dim(lit.point(d.name))} className={s.fade}>
+          <g key={d.name} style={{ ...dim(lit.point(d.name)), ...late(ci) }} className={s.fade}>
             {chart.series.map((sr, i) => {
               const v = num(d[sr.key]);
               if (v === null) return null;
@@ -221,20 +281,22 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
                   className={s.fade}
                 >
                   <rect
-                    x={x0 + i * barW + 1}
+                    x={x0 + i * barW + COL.pair / 2}
                     y={top}
-                    width={barW - 2}
+                    width={barW - COL.pair}
                     height={Math.max(1, Math.abs(y(v) - y(0)))}
                     rx={2}
-                    fill={ink(i)}
+                    fill={seriesColor(chart.series, i)}
+                    className={`${s.grow} ${s.up}`}
                   />
                   <text
                     x={x0 + i * barW + barW / 2}
-                    y={top - 6}
-                    className={s.val}
+                    y={top - 8}
+                    className={`${s.val} ${s.show}`}
+                    style={{ fontSize: valPx }}
                     textAnchor="middle"
                   >
-                    {format(v, chart.unit, chart.diverging, scale)}
+                    {text(v)}
                   </text>
                 </g>
               );
@@ -243,9 +305,11 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
               x={PAD.left + ci * band + band / 2}
               y={H - 8}
               className={s.cat}
+              style={{ fontSize: catPx }}
               textAnchor="middle"
             >
-              {clip(d.name, Math.max(6, Math.floor(band / 7)))}
+              <title>{d.name}</title>
+              {clip(d.name, Math.max(6, Math.floor((band - 4) / (catPx * CAT_EM))))}
             </text>
           </g>
         );
@@ -266,6 +330,21 @@ function Columns({ chart, lit, H }: { chart: BarChart; lit: Lit; H: number }) {
 
 /* ───────────── đường ───────────── */
 
+/** Nhãn cuối các đường cách nhau ít nhất `gap` px: đẩy dần xuống, chạm đáy thì dồn ngược lên. */
+function spread(ys: number[], gap: number, bottom: number): number[] {
+  const out = [...ys];
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  order.forEach((i, k) => {
+    if (k) out[i] = Math.max(out[i], out[order[k - 1]] + gap);
+  });
+  let limit = bottom;
+  for (const i of order.reverse()) {
+    out[i] = Math.min(out[i], limit);
+    limit = out[i] - gap;
+  }
+  return out;
+}
+
 function Lines({
   chart,
   lit,
@@ -281,9 +360,11 @@ function Lines({
   const values = chart.data.flatMap((d) =>
     keys.map((k) => num(d[k])).filter((v): v is number => v !== null),
   );
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const span = max - min || Math.abs(max) || 1;
+  // Từ 0 như cột và như màn báo cáo cũ: ở đây không có trục số, điểm thấp nhất mà nằm trên đáy thì trông như 0đ.
+  const max = Math.max(0, ...values);
+  const min = Math.min(0, ...values);
+  const span = max - min || 1;
+  const single = chart.series.length === 1; // 1 đường → đủ chỗ ghi số ở mọi điểm
   const right = 92; // chỗ cho nhãn số cuối mỗi đường
   const innerW = W - PAD.left - right;
   const innerH = H - PAD.top - PAD.bottom;
@@ -294,6 +375,12 @@ function Lines({
       ? (i / (chart.data.length - 1)) * (innerW - 48)
       : innerW / 2);
   const y = (v: number) => PAD.top + ((max - v) / span) * innerH;
+  const lines = chart.series.map((sr) =>
+    chart.data
+      .map((d, i) => [i, num(d[sr.key])] as const)
+      .filter((p): p is readonly [number, number] => p[1] !== null),
+  );
+  const ends = spread(lines.map((pts) => (pts.length ? y(pts.at(-1)![1]) : 0)), 16, H - PAD.bottom);
   return (
     <svg
       ref={ref}
@@ -306,8 +393,8 @@ function Lines({
       <line
         x1={PAD.left}
         x2={W - right}
-        y1={H - PAD.bottom}
-        y2={H - PAD.bottom}
+        y1={y(0)}
+        y2={y(0)}
         className={s.axis}
       />
       {chart.data.map((d, i) => (
@@ -323,18 +410,16 @@ function Lines({
         </text>
       ))}
       {chart.series.map((sr, si) => {
-        const pts = chart.data
-          .map((d, i) => [i, num(d[sr.key])] as const)
-          .filter((p): p is readonly [number, number] => p[1] !== null);
+        const pts = lines[si];
         const last = pts.at(-1);
         return (
           <g key={sr.key} style={dim(lit.series(sr.key))} className={s.fade}>
             <polyline
               points={pts.map(([i, v]) => `${x(i)},${y(v)}`).join(" ")}
               fill="none"
-              stroke={ink(si)}
-              strokeWidth={si === 0 ? 2.4 : 1.8}
-              strokeDasharray={sr.dashed || si >= 3 ? "5 4" : undefined}
+              stroke={seriesColor(chart.series, si)}
+              strokeWidth={3}
+              strokeDasharray={dashed(sr, si) ? "6 6" : undefined}
               strokeLinejoin="round"
               strokeLinecap="round"
             />
@@ -343,16 +428,22 @@ function Lines({
                 key={i}
                 cx={x(i)}
                 cy={y(v)}
-                r={lit.point(chart.data[i].name) && lit.any ? 5 : 3}
-                fill={ink(si)}
+                r={lit.point(chart.data[i].name) && lit.any ? 6.5 : 4.5}
+                fill={seriesColor(chart.series, si)}
                 className={s.dot}
               />
             ))}
-            {last && (
-              <text x={x(last[0]) + 10} y={y(last[1]) + 4} className={s.val}>
-                {format(last[1], chart.unit, false, scale)}
-              </text>
-            )}
+            {single
+              ? pts.map(([i, v]) => (
+                  <text key={`v${i}`} x={x(i)} y={y(v) - 13} className={s.val} style={{ fontSize: 15 }} textAnchor="middle">
+                    {format(v, chart.unit, false, scale)}
+                  </text>
+                ))
+              : last && (
+                  <text x={x(last[0]) + 10} y={ends[si] + 4} className={s.val}>
+                    {format(last[1], chart.unit, false, scale)}
+                  </text>
+                )}
           </g>
         );
       })}
@@ -372,6 +463,7 @@ function Donut({
   size: number;
 }) {
   const total = chart.data.reduce((a, d) => a + Math.max(0, d.value), 0) || 1;
+  const colors = channelColors(chart.data.map((d) => d.name));
   const R = 62;
   const C = 2 * Math.PI * R;
   let acc = 0;
@@ -394,7 +486,7 @@ function Donut({
                 cy={80}
                 r={R}
                 fill="none"
-                stroke={ink(i)}
+                stroke={colors[i]}
                 strokeWidth={22}
                 strokeDasharray={`${Math.max(0, len - 2)} ${C}`}
                 strokeDashoffset={-acc}
@@ -410,9 +502,9 @@ function Donut({
       <ul className={s.donutLegend}>
         {chart.data.map((d, i) => (
           <li key={d.name} className={s.fade} style={dim(lit.point(d.name))}>
-            <i style={{ background: ink(i) }} />
+            <i style={{ background: colors[i] }} />
             <span className={s.hlabel}>{d.name}</span>
-            <span className={s.hvalue}>
+            <span className={s.share}>
               {format(d.value, chart.unit)} ·{" "}
               {Math.round((Math.max(0, d.value) / total) * 100)}%
             </span>
@@ -425,12 +517,12 @@ function Donut({
 
 /* ───────────── chung ───────────── */
 
-function Legend({ series, lit }: { series: DashSeries[]; lit: Lit }) {
+function Legend({ series, lit, line }: { series: DashSeries[]; lit: Lit; line: boolean }) {
   return (
-    <ul className={s.legend}>
+    <ul className={s.legend} data-line={line}>
       {series.map((sr, i) => (
         <li key={sr.key} className={s.fade} style={dim(lit.series(sr.key))}>
-          <i style={{ background: ink(i) }} data-dashed={sr.dashed || i >= 3} />
+          <i style={{ color: seriesColor(series, i) }} data-dashed={dashed(sr, i)} />
           {sr.name}
         </li>
       ))}

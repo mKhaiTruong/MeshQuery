@@ -16,6 +16,12 @@
   --chat-muted: #aaaaaa;
   --chat-off: #dcdcdc;
   --chat-error: #7a1f14;
+  /* Màu biểu đồ (charts.tsx, Khuê 2026-12-23): 4 màu cơ bản + mực. Đã kiểm mọi cặp: mù màu đỏ / lục ΔE ≥ 9 (cần 8),
+     mắt thường ≥ 18 (cần 15). Vàng nhạt hơn 3:1 trên nền trắng → số luôn ghi cạnh cột. */
+  --c-blue: #1560e6;
+  --c-red: #e5111c;
+  --c-yellow: #f2a600;
+  --c-green: #097e40;
   --shim-base: #aaaaaa;
   --shim-peak: #6e6e6e;
   --radius: 40px;
@@ -46,6 +52,10 @@
   --chat-muted: #6f6f6f;
   --chat-off: #333333;
   --chat-error: #f0a090;
+  --c-blue: #4c8dff;
+  --c-red: #ea3a30;
+  --c-yellow: #ffc83e; /* sáng hẳn: vàng sẫm trên nền tối ra nâu, người mù màu lẫn với đỏ (ΔE 5.7) */
+  --c-green: #18c268;
   --shim-base: #5f5f5f;
   --shim-peak: #c8c8c8;
 }

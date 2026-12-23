@@ -1,10 +1,11 @@
-/* Biểu đồ tối giản (charts.tsx). Màu chỉ từ --chat-ink / --chat-muted của .root (orbit.module.css) → Invert Color tự đổi. */
+/* Biểu đồ tối giản (charts.tsx). Màu chỉ từ --chat-* và --c-* của .root (orbit.module.css) → Invert Color tự đổi.
+   Số đo của thanh ngang + tiêu đề + nhịp mọc: Khuê chốt 2026-12-23 ở design/labs/bars-lab.html. */
 
 .chart {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 25px;
   min-width: 0;
 }
 
@@ -15,9 +16,10 @@
   flex-wrap: wrap;
 }
 .title {
-  font-size: 0.95rem;
+  font-size: 25px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 .note {
   font-size: 0.8rem;
@@ -26,23 +28,54 @@
 
 .fade,
 .hrow,
-.hbar,
-.hvalue > span {
+.hbar {
   transition: opacity 260ms ease;
+}
+
+/* Mọc ra lúc biểu đồ hiện, campaign sau trễ hơn 50ms; số hiện khi thanh mọc được nửa đường.
+   --grow: card t9 giữ "paused" tới khi card mở xong (shelf.module.css). */
+.grow {
+  animation: growX 1000ms cubic-bezier(0.22, 1.45, 0.36, 1) calc(var(--i, 0) * 50ms) both;
+  animation-play-state: var(--grow, running);
+}
+.up {
+  animation-name: growY;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.tip,
+.show {
+  animation: show 500ms ease calc(var(--i, 0) * 50ms + 500ms) both;
+  animation-play-state: var(--grow, running);
+}
+@keyframes growX {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes growY {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ── thanh ngang ── */
 .hbars {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--row);
 }
 .hrow {
   display: grid;
-  grid-template-columns: minmax(90px, 26%) 1fr auto;
+  grid-template-columns: minmax(90px, 25%) 1fr 54px; /* 54px: chỗ cho số của thanh dài nhất */
   align-items: center;
-  gap: 14px;
-  font-size: 0.85rem;
+  gap: 10px;
+  font-size: 15px;
 }
 .hlabel {
   min-width: 0;
@@ -54,12 +87,14 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--pair);
 }
 .hbar {
   position: relative;
   display: block;
-  height: 9px;
+  height: var(--bar);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--chat-ink) 5%, transparent); /* rãnh mờ */
 }
 .hbar > i {
   position: absolute;
@@ -67,25 +102,30 @@
   bottom: 0;
   border-radius: 2px;
 }
+/* Số sát đầu thanh (thanh âm: bên phải trục 0). */
+.tip {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  padding-left: 8px;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .href {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  border-left: 1px dashed var(--chat-muted);
+  top: -10px;
+  bottom: -10px;
+  border-left: 2px dashed var(--chat-muted);
 }
 .href[data-lit="true"] {
-  border-left: 1.5px dashed var(--chat-ink);
-}
-.hvalue {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.8rem;
-  line-height: 1.2;
+  border-left-color: var(--chat-ink);
 }
 .refNote {
-  font-size: 0.75rem;
+  font-size: 14px;
   color: var(--chat-muted);
 }
 .refNote[data-lit="true"] {
@@ -112,12 +152,13 @@
 }
 .val {
   fill: var(--chat-ink);
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .cat {
-  fill: var(--chat-muted);
-  font-size: 11px;
+  fill: var(--chat-ink);
+  font-size: 13px;
   transition: opacity 260ms ease;
 }
 .dot {
@@ -141,42 +182,58 @@
   max-width: 420px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 0.85rem;
+  gap: 10px;
+  font-size: 15px;
 }
 .donutLegend li {
   display: grid;
-  grid-template-columns: 10px 1fr auto;
+  grid-template-columns: 12px 1fr auto;
   align-items: center;
   gap: 10px;
 }
 .donutLegend i {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
+}
+.share {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── chú thích chuỗi ── */
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  font-size: 0.78rem;
-  color: var(--chat-muted);
+  gap: 6px 22px;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--chat-ink) 72%, transparent); /* chú thích giờ là chìa khoá đọc màu → không để mờ */
 }
 .legend li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 .legend i {
-  width: 14px;
-  height: 3px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
+  background: currentColor;
 }
-.legend i[data-dashed="true"] {
+.legend[data-line="true"] i {
+  width: 18px;
   height: 0;
-  background: none !important;
-  border-top: 2px dashed var(--chat-muted);
+  border-top: 3px solid;
+  background: none;
+}
+.legend[data-line="true"] i[data-dashed="true"] {
+  border-top-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grow,
+  .tip,
+  .show {
+    animation: none;
+  }
 }
 

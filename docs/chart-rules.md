@@ -71,7 +71,7 @@ Không suy "cộng được" từ đơn vị (`unit == "VND"`): sau này có th�
 
 1. Mỗi trục một đơn vị: không để VND và ratio chung trục, không dùng biểu đồ 2 trục.
 2. Giá trị `null` không vẽ và **không coi là 0**.
-3. Cột / thanh: trục giá trị bắt đầu từ 0.
+3. Cột / thanh / đường: trục giá trị bắt đầu từ 0.
 4. Bảng (`table`) luôn hợp lệ và luôn đứng cuối danh sách.
 
 ## 6. Luật cứng từng loại biểu đồ

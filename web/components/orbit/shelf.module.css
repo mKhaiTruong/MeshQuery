@@ -162,6 +162,10 @@
   background: var(--chat-card);
   color: var(--chat-ink);
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45);
+  --grow: paused; /* biểu đồ chờ card mở xong mới mọc (charts.module.css) */
+}
+.record[data-phase="open"] {
+  --grow: running;
 }
 /* Bay về: card bay đổi dần thành đúng dáng card gốc (mất bóng + viền, nền trắng) → lúc tráo sang card gốc không giật. */
 .record[data-phase="closing"] {
@@ -238,15 +242,6 @@
   color: var(--chat-muted);
   font-variant-numeric: tabular-nums;
 }
-.related {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid color-mix(in srgb, var(--chat-ink) 10%, transparent);
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
 
 /* Dải số (card 01): không khung, vạch mảnh ngăn giữa. */
 .statsBox {
@@ -289,11 +284,11 @@
 .stat[data-attention="true"] dt {
   color: var(--chat-ink);
 }
-/* Card Tổng quan mở: câu trả lời trên cùng, dải số giữa, ai duyệt + nguồn sát đáy. */
+/* Card Tổng quan mở: lời tóm tắt trên cùng (câu trả lời to, các câu sau nhỏ hơn), dải số giữa, ai duyệt + nguồn sát đáy. */
 .overviewBody {
   justify-content: space-between; /* dài quá thì tự về đầu + cuộn */
-  gap: 28px;
-  padding-block: 44px;
+  gap: 24px;
+  padding-block: 40px;
 }
 .lead {
   margin-top: 18px;
@@ -301,6 +296,16 @@
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.rest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--chat-ink) 72%, transparent);
   text-wrap: pretty;
 }
 .overviewBody .stat dd {
