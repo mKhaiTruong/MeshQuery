@@ -163,6 +163,17 @@ Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/tickets' -Headers @{
 
 Hai endpoint health trả `status=ok`; endpoint qua cổng 3000 xác nhận proxy gọi được FastAPI. Request đọc danh sách ticket dùng danh tính Manager demo. Kiểm tra DB riêng bằng `docker compose ... ps` và golden SQL ở bước 4. Health chưa gọi OpenAI, nên lần tạo ticket UC03 đầu tiên là bước xác nhận Planner thực sự hoạt động.
 
+### Tùy chọn không có Docker: 1 lệnh bật cả bộ
+
+`scripts/local_stack.py` dựng Postgres portable (chỉ nghe `127.0.0.1`), seed từ chính `db/*/init`, rồi bật FastAPI và web nối backend thật. `Ctrl+C` tắt hết.
+
+1. Tải [PostgreSQL 16 bản "binaries" cho Windows](https://www.enterprisedb.com/download-postgresql-binaries), giải nén vào `D:/tools/postgres16` (hoặc truyền `--pg-bin`).
+2. `.env` có key LLM. Mỗi câu hỏi tốn tiền thật.
+
+```powershell
+.venv/Scripts/python.exe scripts/local_stack.py --fresh   # bỏ --fresh để giữ ticket cũ
+```
+
 ### Tùy chọn chạy cả bốn dịch vụ bằng Compose
 
 Dùng cách này thay cho các tiến trình FastAPI và Next.js chạy trực tiếp nếu muốn dựng toàn bộ stack bằng container.

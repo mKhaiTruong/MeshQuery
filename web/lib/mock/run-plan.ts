@@ -221,8 +221,9 @@ export function runPlan(plan: QueryPlan, draft: DraftReport): DraftReport {
     }
     evidence.metric_table = { metric, period: periods[0], unit, rows };
     text = metricText(op, periods[0], unit, rows);
-  } else if (op.op === "trend_analysis") {
-    const { metric } = op.args;
+  } else if (op.op === "trend_analysis" || (op.op === "compare_period" && !ops.has("join"))) {
+    // So sánh 2 kỳ trên 1 nguồn không có gì để ghép: đọc như xu hướng 2 kỳ (`metric_operation` của backend).
+    const metric = op.op === "compare_period" ? (op.args.metrics[0] as MetricName) : op.args.metric;
     const unit = unitOf(metric);
     const campaigns = [...new Map(raw.map((r) => [r.campaign_id, r])).values()].sort(byId);
     const valueAt = (id: string, p: string) => decimal(raw.find((r) => r.campaign_id === id && r.period === p)?.[metric] ?? null, unit);
@@ -232,10 +233,6 @@ export function runPlan(plan: QueryPlan, draft: DraftReport): DraftReport {
     evidence.trend_table = { metric, unit, periods, rows, totals };
     const series = (values: (string | null)[]) => `${values.map((v) => v ?? "–").join(" → ")} ${UNIT_LABELS[unit]}`;
     text = [`${METRIC_LABELS[metric]} các kỳ ${periods.join(" → ")}:`, `- Tổng: ${series(totals)}`, ...rows.map((r) => `- ${r.campaign_name} (${r.campaign_id}): ${series(r.values)}`)].join("\n");
-  } else if (!ops.has("join")) {
-    // 1 domain, không ghép: backend chỉ trả bảng thô (RawReportBuilder).
-    const count = evidence.domain_results.reduce((n, r) => n + r.rows.length, 0);
-    text = `Đã chạy ${plan.queries.length} truy vấn kỳ ${periods.join(", ")} theo kế hoạch revision ${plan.revision}: Marketing ${count} dòng. Chưa ghép 2 domain và chưa tính Reported / Reconciled ROAS; xem bảng thô từng domain trong phần bằng chứng.`;
   } else {
     evidence.rows = raw;
     text = only500k ? text500k(raw, periods[0]) : "";

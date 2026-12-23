@@ -255,6 +255,8 @@ def report_truth(plan, raw):
     facts = dict(rows=[], thresholds=None, comparisons=None, metric_table=None, trend_table=None)
     if intent == "flag_roas_gap" or (intent == "compare_period" and len(plan["domains"]) == 2):
         facts.update(_reconciled(plan, data, args, uc03=intent == "flag_roas_gap"))
+    if intent == "compare_period" and len(plan["domains"]) == 1 and len(args["metrics"]) == 1:
+        intent, args = "trend_analysis", {"metric": args["metrics"][0], "periods": sorted([args["base"], args["target"]])}
     if intent in {"compare_period", "flag_roas_gap"}:
         return facts
     metric = args["metric"]

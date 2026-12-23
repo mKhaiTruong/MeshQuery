@@ -24,6 +24,7 @@ from src.services.metric_evidence import (
     build_rank_table,
     build_trend_table,
     filter_threshold,
+    metric_operation,
 )
 from src.services.metric_report import render_metric_summary
 from src.services.rank_report import render_rank_summary
@@ -51,7 +52,8 @@ class ReportBuilderAdapter(ReportBuilder):
     def build(self, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> DraftReport:
         """Build a draft report from executed domain results.
 
-        A query / rank / filter metric or trend_analysis plan is rendered directly from deterministic
+        A query / rank / filter metric or trend_analysis plan (or a single-source
+        comparison, see metric_operation) is rendered directly from deterministic
         metric evidence without the UC03 generator. Other plans go to the fallback
         builder or to UC03 reconciliation as before.
 
@@ -65,7 +67,8 @@ class ReportBuilderAdapter(ReportBuilder):
         Raises:
             InvalidEvidenceError: The reconciled or metric evidence is invalid for the plan.
         """
-        last_op = plan.operations[-1].op if plan.operations else None
+        operation = metric_operation(plan)
+        last_op = operation.op if operation else None
         if last_op == OperationType.QUERY_METRIC:
             return self._build_metric_draft(plan, domain_results)
         if last_op == OperationType.RANK_METRIC:

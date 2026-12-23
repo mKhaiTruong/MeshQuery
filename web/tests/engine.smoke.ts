@@ -391,7 +391,7 @@ ok(formatMetricValue("300000000", "VND") === formatMoneyFull(300000000) && forma
 ok(formatMetricValue(null, "ratio") === "–" && decimalNumber("abc") === null, "null / chuỗi hỏng → –");
 ok(formatThreshold("gte", "250000000", "VND") === `≥ ${formatMoneyFull(250000000)}`, "ngưỡng filter");
 
-// So sánh kỳ đơn domain (PR #52): RawReportBuilder → rows = [], không comparisons, lời template sửa được
+// So sánh kỳ đơn domain: đọc như xu hướng 2 kỳ (trend_table), lời tất định bị khoá
 ok(pickScenario("Chi phí quảng cáo tháng 10 so với tháng 9") === "compare-period-single", "1 domain: so với tháng 9 → compare-period-single");
 ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-period", "2 domain: vẫn → compare-period");
 {
@@ -405,8 +405,8 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   ok(p.operations.at(-1)?.op === "compare_period" && !p.operations.some((o) => o.op === "join"), "1 domain: op compare_period, không join");
   const d = engine.planDecision(mkt, tid, { action: "approve", revision: 1 }).draft_report!;
   ok(
-    d.evidence.rows.length === 0 && !d.evidence.comparisons && !isDeterministicReport(d.evidence) && d.evidence.checks.number === "skipped",
-    "1 domain: draft rows = [], không comparisons, number skipped",
+    d.evidence.rows.length === 0 && !d.evidence.comparisons && d.evidence.trend_table?.periods.join() === "2026-09,2026-10" && d.evidence.checks.number === "pass" && reportSummaryMode(d) === "locked",
+    "1 domain: draft có bảng 2 kỳ, lời bị khoá",
   );
   ok(d.evidence.domain_results.length === 2 && d.evidence.domain_results.every((r) => r.domain === "marketing"), "1 domain: 2 bảng thô Marketing");
   const copy = emptyResultCopy({ audience: "analyst", domains: p.domains, periods: p.queries.map((q) => q.period), compare: true });
@@ -414,8 +414,7 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   ok(emptyResultCopy({ audience: "analyst", domains: ["marketing", "sales"] }).hint.includes("chưa chạy"), "2 domain: câu trống giữ như cũ");
   ok(status(() => engine.reportDecision(mkt, tid, { action: "approve", revision: 1 })) === 200, "1 domain: approve lời gốc → published (ana_mkt đủ quyền)");
   const pub = engine.getTicket(mgr, tid).published_report!;
-  const m = emptyResultCopy({ audience: "manager", domains: pub.sources.map((s) => s.domain) });
-  ok(pub.rows.length === 0 && m.hint.includes("Marketing") && m.hint.includes("diễn giải"), "1 domain: M2 câu trống theo sources");
+  ok(pub.rows.length === 0 && pub.trend_table?.totals.length === 2, "1 domain: Manager thấy số của cả 2 kỳ");
 }
 
 // Gate 2 ô lời diễn giải theo loại báo cáo × có / không có summary_text (issue #77)

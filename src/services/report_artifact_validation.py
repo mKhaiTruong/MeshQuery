@@ -10,6 +10,7 @@ from src.services.metric_evidence import (
     build_metric_table,
     build_rank_table,
     build_trend_table,
+    metric_operation,
 )
 from src.services.reconciliation import rebuild_reconciled_artifacts
 from src.services.report_grounding import GroundingResult
@@ -44,7 +45,9 @@ def validate_artifacts(plan: QueryPlan, evidence: EvidenceBundle) -> GroundingRe
             expected["metric_table"] = build_rank_table(plan, results)
         elif operation == OperationType.FILTER_METRIC:
             expected["metric_table"] = build_filter_table(plan, results)
-        elif operation == OperationType.TREND_ANALYSIS:
+        elif operation in {OperationType.TREND_ANALYSIS, OperationType.COMPARE_PERIOD} and (
+            metric_operation(plan).op == OperationType.TREND_ANALYSIS
+        ):
             expected["trend_table"] = build_trend_table(plan, results)
         elif operation == OperationType.FLAG_ROAS_GAP or (
             operation == OperationType.COMPARE_PERIOD and set(plan.domains) == {Domain.MARKETING, Domain.SALES}

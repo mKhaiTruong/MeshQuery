@@ -8,6 +8,9 @@ from pydantic import ValidationError
 from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.schemas import DomainResult, QueryPlan, TrendTable
 from src.services.metric_evidence import MetricEvidenceError, build_trend_table
+from src.services.report_artifact_validation import validate_artifacts
+from src.services.report_builder_adapter import ReportBuilderAdapter
+from src.services.ticket_adapters import _ground_edited_summary
 from src.services.trend_report import render_trend_summary, validate_trend_summary
 from tests.test_services.test_metric_evidence import MKT_COLUMNS, SALES_COLUMNS
 
@@ -176,3 +179,34 @@ def test_validate_accepts_exact_render_and_rejects_changed_value_or_dash():
     assert (wrong.passed, wrong.code) == (False, "unsupported_claim")
     # Điền số vào chỗ "–" (bịa giá trị cho kỳ không có dữ liệu) cũng bị chặn.
     assert not validate_trend_summary(text.replace("120 → – VND", "120 → 0 VND"), table).passed
+
+
+# ----- so sánh 2 kỳ trên 1 nguồn = xu hướng 2 kỳ -----
+
+
+def compare_plan(metric, *, base="2026-10", target="2026-11"):
+    """Plan compare_period 1 domain, qua validator QueryPlan."""
+    plan = trend_plan(metric).model_dump(mode="json")
+    plan["operations"][-1] = {"op": "compare_period", "args": {"base": base, "target": target, "metrics": [metric]}}
+    plan["params"] |= {"period_start": "2026-11-01", "period_end": "2026-12-01",
+                       "compare_start": "2026-10-01", "compare_end": "2026-11-01"}
+    plan["queries"] = [{**plan["queries"][0], "query_id": f"q_mkt_{i}", "period": p} for i, p in enumerate((target, base), 1)]
+    return QueryPlan.model_validate(plan)
+
+
+def test_single_source_comparison_reports_the_metric_of_both_periods():
+    """Từng chỉ in "Đã chạy 2 truy vấn… chưa tính Reported / Reconciled ROAS", không có số nào."""
+    plan = compare_plan("reported_roas")
+    results = [
+        mkt(1, "2026-11", [("fb_1", "FB A", 100, 700)]),
+        mkt(2, "2026-10", [("fb_1", "FB A", 100, 500), ("gg_1", "GG B", 0, 0)]),
+    ]
+    draft = ReportBuilderAdapter(lambda *_: pytest.fail("không có gì để đối soát")).build(plan, results)
+    table = draft.evidence.trend_table
+    assert (table.metric, table.periods, table.totals) == ("reported_roas", ["2026-10", "2026-11"], [Decimal("5.00"), Decimal("7.00")])
+    assert _rows(table) == [("fb_1", "FB A", [Decimal("5.00"), Decimal("7.00")]), ("gg_1", "GG B", [None, None])]
+    assert draft.summary_text == render_trend_summary(table)
+    # Gate 2: đúng lời đã sinh thì qua, sửa số thì chặn.
+    assert validate_artifacts(plan, draft.evidence).passed
+    assert _ground_edited_summary(draft.summary_text, draft, plan).passed
+    assert not _ground_edited_summary(draft.summary_text.replace("7", "9"), draft, plan).passed

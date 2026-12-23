@@ -61,6 +61,7 @@ from src.services.executor import (
     ForbiddenDomainsError,
     execute_plan,
 )
+from src.services.metric_evidence import metric_operation
 from src.services.pipeline_monitor import MONITOR, inspect_output
 from src.services.reconciled_report_builder import ReconciledReportBuilder
 from src.services.reconciliation import ReconciliationEngine
@@ -609,8 +610,8 @@ class TicketService(TicketInsightsMixin):
             )
         except InvalidEvidenceError as exc:
             logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)
-            last_op = plan.operations[-1].op if plan.operations else None
-            if last_op in LOCKED_SUMMARY_OPS:
+            operation = metric_operation(plan)
+            if operation is not None and operation.op in LOCKED_SUMMARY_OPS:
                 message = "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
             else:
                 message = "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"

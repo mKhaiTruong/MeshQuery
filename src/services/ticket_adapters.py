@@ -48,6 +48,7 @@ from src.services.metric_evidence import (
     build_rank_table,
     build_trend_table,
     filter_threshold,
+    metric_operation,
 )
 from src.services.metric_report import validate_metric_summary
 from src.services.rank_report import validate_rank_summary
@@ -160,13 +161,14 @@ def _without_proposal(error: Error | None) -> Error | None:
 def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> GroundingResult:
     """Kiểm `edited_summary` ở Gate 2 theo loại plan.
 
-    query / rank / filter metric, trend_analysis: lời phải đúng bản render tất định, dựng lại evidence từ
+    query / rank / filter metric, trend_analysis, so sánh 2 kỳ trên 1 nguồn: lời phải đúng bản render tất định, dựng lại evidence từ
     `domain_results` của draft. Plan khác: `validate_final_report_grounding` như cũ.
 
     Raises:
         InvalidTicketRequestError: Không dựng lại được evidence từ draft (vd dữ liệu draft hỏng).
     """
-    last_op = plan.operations[-1].op if plan.operations else None
+    operation = metric_operation(plan)
+    last_op = operation.op if operation else None
     results = draft.evidence.domain_results
     try:
         if last_op == OperationType.QUERY_METRIC:

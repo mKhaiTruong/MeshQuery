@@ -3,9 +3,11 @@
 import json
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from threading import Barrier
 from unittest.mock import MagicMock, Mock
 from uuid import uuid4
 
@@ -212,6 +214,24 @@ def pg_table(pg_engine):
         connection.execute(text(f"DROP TABLE IF EXISTS {table}"))
 
 
+def test_postgres_first_requests_can_create_the_table_together(pg_engine, pg_table):
+    """DB trống, nhiều request đầu tiên tới cùng lúc: từng có 1 request lỗi UniqueViolation → 500."""
+    for connection in [pg_engine.connect() for _ in range(5)]:  # mở sẵn kết nối, nếu không các luồng lệch nhau
+        connection.close()
+    for _ in range(10):
+        together = Barrier(5)
+
+        def create(barrier=together):
+            barrier.wait()
+            PostgresTicketRepository(engine=pg_engine, table=pg_table)
+
+        with ThreadPoolExecutor(5) as pool:
+            for job in [pool.submit(create) for _ in range(5)]:
+                job.result()
+        with pg_engine.begin() as connection:
+            connection.execute(text(f"DROP TABLE {pg_table}"))
+
+
 async def test_postgres_save_get_list_and_survive_restart(pg_engine, pg_table):
     """Kiểm tra upsert giữ seq (thứ tự tạo), get/list đọc lại đúng record, repo mới (redeploy) vẫn thấy dữ liệu."""
     repo = PostgresTicketRepository(engine=pg_engine, table=pg_table)
@@ -269,14 +289,15 @@ def test_postgres_llm_budget_consumes_until_cap_then_blocks(pg_engine, llm_table
 
 def test_postgres_llm_budget_new_day_starts_from_zero(pg_engine, llm_table):
     """Kiểm tra sang ngày mới là dòng mới: hôm qua hết lượt không ảnh hưởng hôm nay."""
-    days = iter([DAY, DAY, DAY + timedelta(days=1)])
+    today = DAY
     store = PostgresLLMUsageStore(engine=pg_engine, table=llm_table)
-    budget = LLMDailyBudget(1, today=lambda: next(days), store=store)
+    budget = LLMDailyBudget(1, today=lambda: today, store=store)
 
     budget.consume()
     with pytest.raises(LLMBudgetExceededError):
         budget.consume()
-    budget.consume()  # ngày DAY + 1
+    today = DAY + timedelta(days=1)
+    budget.consume()
     assert (store.used(DAY), store.used(DAY + timedelta(days=1))) == (1, 1)
 
 

@@ -91,6 +91,17 @@ def create_ticket_engine(url: str) -> Engine:
     return create_engine(parsed, pool_pre_ping=True)
 
 
+def _create_table(engine: Engine, table: str, columns: str) -> None:
+    """Tạo bảng nếu chưa có, an toàn khi nhiều request / process cùng tạo lúc DB còn trống.
+
+    Riêng `CREATE TABLE IF NOT EXISTS` thì không: 2 bên cùng thấy "chưa có" → 1 bên lỗi UniqueViolation (500 cho người
+    dùng). Khoá advisory theo tên bảng, tự nhả khi hết transaction.
+    """
+    with engine.begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:table))"), {"table": table})
+        connection.execute(text(f"CREATE TABLE IF NOT EXISTS {table} ({columns})"))
+
+
 class PostgresTicketRepository:
     """`TicketRepository` trên Postgres: 1 dòng / ticket, toàn bộ record ở cột `data` JSONB.
 
@@ -114,17 +125,14 @@ class PostgresTicketRepository:
             raise ValueError("Cần url hoặc engine")
         self._engine = engine if engine is not None else create_ticket_engine(url)
         self._table = table
-        with self._engine.begin() as connection:
-            connection.execute(text(f"""
-                CREATE TABLE IF NOT EXISTS {table} (
-                    ticket_id  text PRIMARY KEY,
-                    seq        bigserial NOT NULL,
-                    created_by text NOT NULL,
-                    status     text NOT NULL,
-                    created_at timestamptz NOT NULL,
-                    data       jsonb NOT NULL
-                )
-            """))
+        _create_table(self._engine, table, """
+            ticket_id  text PRIMARY KEY,
+            seq        bigserial NOT NULL,
+            created_by text NOT NULL,
+            status     text NOT NULL,
+            created_at timestamptz NOT NULL,
+            data       jsonb NOT NULL
+        """)
 
     def get(self, ticket_id: str) -> TicketRecord | None:
         """Trả record theo `ticket_id`, `None` nếu không có."""
@@ -203,8 +211,7 @@ class PostgresLLMUsageStore:
             raise ValueError("Cần url hoặc engine")
         self._engine = engine if engine is not None else create_ticket_engine(url)
         self._table = table
-        with self._engine.begin() as connection:
-            connection.execute(text(f"CREATE TABLE IF NOT EXISTS {table} (day date PRIMARY KEY, used int NOT NULL)"))
+        _create_table(self._engine, table, "day date PRIMARY KEY, used int NOT NULL")
 
     def consume(self, day: date, cap: int) -> int:
         """Trừ 1 lượt của `day` nếu `used < cap`, trả `used` sau khi trừ.

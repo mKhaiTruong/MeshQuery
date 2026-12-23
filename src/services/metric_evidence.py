@@ -15,7 +15,16 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
-from src.models.schemas import DomainResult, MetricRow, MetricTable, OperationType, QueryPlan, TrendRow, TrendTable
+from src.models.schemas import (
+    DomainResult,
+    MetricRow,
+    MetricTable,
+    Operation,
+    OperationType,
+    QueryPlan,
+    TrendRow,
+    TrendTable,
+)
 from src.services.metric_report import MetricReportInput
 
 RAW_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
@@ -30,6 +39,24 @@ _TREND_OPERATIONS = frozenset({OperationType.TREND_ANALYSIS})
 
 class MetricEvidenceError(ValueError):
     """Plan or domain results cannot be turned into metric evidence."""
+
+
+def metric_operation(plan: QueryPlan) -> Operation | None:
+    """Return the operation that decides which report a plan gets (its last one).
+
+    A compare_period plan with one metric from one domain has nothing to reconcile, so it
+    reads as a trend_analysis over its two periods: "ROAS báo cáo tháng 11 so với tháng 10"
+    gets the same table, summary and Gate 2 check as a trend. Until 2026-12-23 such a plan
+    ran its queries but the report never contained the metric.
+    """
+    operation = plan.operations[-1] if plan.operations else None
+    if operation is None or operation.op != OperationType.COMPARE_PERIOD or len(plan.domains) != 1:
+        return operation
+    metrics = operation.args.get("metrics") or []
+    if len(metrics) != 1:
+        return operation
+    periods = sorted([operation.args["base"], operation.args["target"]])
+    return Operation(op=OperationType.TREND_ANALYSIS, args={"metric": metrics[0], "periods": periods})
 
 
 def _coverage(domains: Collection[Domain]) -> str:
@@ -265,7 +292,7 @@ def build_trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -
     Marketing campaign without Sales row → 0 revenue, ROAS rounded per campaign.
 
     Args:
-        plan: Approved plan whose last operation is trend_analysis with args
+        plan: Approved plan whose metric_operation is trend_analysis with args
             {"metric", "periods"}; periods ascending, one per query period.
         domain_results: Exactly one result per plan query (every domain × period).
 
@@ -282,8 +309,8 @@ def build_trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -
         MetricEvidenceError: The plan is not trend_analysis, periods do not match
             the queries, results do not match the plan, or any case of _load.
     """
-    operation = plan.operations[-1]
-    if operation.op != OperationType.TREND_ANALYSIS:
+    operation = metric_operation(plan)
+    if operation is None or operation.op != OperationType.TREND_ANALYSIS:
         raise MetricEvidenceError("trend_analysis_operation_required")
     periods = operation.args.get("periods")
     query_periods = {query.period for query in plan.queries}
@@ -301,7 +328,7 @@ def build_trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -
     loaded_by_period = []
     for period in periods:
         queries = [query for query in plan.queries if query.period == period]
-        period_plan = plan.model_copy(update={"queries": queries})
+        period_plan = plan.model_copy(update={"queries": queries, "operations": [operation]})
         loaded_by_period.append(_load(period_plan, [results[query.query_id] for query in queries], _TREND_OPERATIONS))
 
     labels: dict[str, tuple[str | None, str | None]] = {}
