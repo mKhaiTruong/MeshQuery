@@ -1,11 +1,11 @@
 /* Card của t9 (shelf.tsx, ref design/refs/Screenshot 2026-12-22 144531.png). Màu từ biến của .root (orbit.module.css):
-   card mở + nền mờ portal vào <main> nên vẫn có biến. */
+   card mở + nền mờ portal vào <main> nên vẫn có biến.
+   .face / .logo / .recordBody chỉ giữ phần chung của mọi card: lề, cỡ chữ của card biểu đồ ở .chartFace / .chartBody, của
+   Overview ở overview.module.css. Không khai 1 thuộc tính ở cả 2 file: file nào nạp sau thắng, dev và bản build có thể khác nhau. */
 
 .grid {
   display: grid;
-  /* Card biểu đồ luôn cùng cỡ (18.67% hàng), Tổng quan lấp phần còn lại: 2 biểu đồ → ~63%, 1 biểu đồ → ~81%. */
-  grid-template-columns: minmax(0, 1fr) repeat(var(--minis), calc((100% - 48px) * 0.1867));
-  gap: 16px;
+  gap: 16px; /* bề ngang từng card: COLUMNS ở shelf.tsx */
 }
 
 /* Card dọc bo tròn lớn, trắng trên nền xám nhạt; hover → xám đi + lộ dòng meta. Đang mở → để lại chỗ trống. */
@@ -27,14 +27,10 @@
   outline: 1.5px solid var(--chat-ink);
   outline-offset: 4px;
 }
-.mini {
-  aspect-ratio: 3 / 5; /* chiều cao hàng = card nhỏ; card Tổng quan giãn theo */
-}
 .sleeve[data-out="true"] {
   opacity: 0;
   pointer-events: none;
 }
-
 
 .face {
   display: flex;
@@ -42,28 +38,20 @@
   justify-content: space-between;
   width: 100%;
   height: 100%;
-  padding: 22px 18px 20px; /* px (không %): bìa đang bay giữ y lề của card nhỏ */
+}
+.chartFace {
+  padding: 24px 20px 22px; /* px (không %): bìa đang bay giữ y lề của card nhỏ */
+}
+.chartFace .logo {
+  font-size: 1.15rem;
 }
 .logo {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-}
-/* Số của tháng nào, mấy campaign: cuối hàng "Overview" (mặt card), trên dải số (card mở). */
-.scope {
-  font-size: 0.9rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--chat-muted);
-}
-.logo > .scope {
-  margin-left: auto;
-  padding-left: 16px;
-  text-align: right;
 }
 .foot {
   display: flex;
@@ -104,47 +92,6 @@
   color: var(--chat-muted);
 }
 
-/* Card Tổng quan: logo chữ + lưới số 3 cột + dòng ai duyệt. */
-.overviewFace {
-  padding: 28px 30px 26px;
-}
-.overviewFace .logo {
-  font-size: 1.3rem;
-}
-.grid3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 12px; /* khe hẹp để nhãn "Doanh thu đối soát" không bị cắt */
-}
-.grid3[data-few="true"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr)); /* ít số thì nhãn dài hơn ("Thay đổi so với kỳ trước") */
-}
-.cell {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.cell > span {
-  font-size: 0.72rem;
-  color: var(--chat-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cell > b {
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-.cell[data-attention="true"] > span {
-  color: var(--chat-ink);
-}
-.byline {
-  font-size: 0.85rem;
-  color: var(--chat-muted);
-}
 .sleeve:hover .more,
 .sleeve:focus-visible .more,
 .record:not([data-phase="closing"]) .recordCover .more {
@@ -204,18 +151,15 @@
 .record[data-phase="open"] .recordCover {
   opacity: 0;
 }
-/* Chữ ở đáy bìa (câu tóm tắt + "Bars · Open chart") (Khuê 2026-12-22):
-   bấm → tắt ngay lúc card vừa nhấc (chìm xuống + nhoè); đóng → card gần về chỗ thì chữ trồi lại (dòng meta không về). */
-.record[data-phase="opening"] .recordCover .foot,
-.record[data-phase="opening"] .recordCover .grid3 {
+/* Mọi thứ trên bìa trừ logo (hình, số, chữ) (Khuê 2026-12-22):
+   bấm → tắt ngay lúc card vừa nhấc (chìm xuống + nhoè); đóng → card gần về chỗ thì trồi lại (dòng meta không về). */
+.record[data-phase="opening"] .recordCover .face > :not(.logo) {
   animation: footOut 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
-.record[data-phase="open"] .recordCover .foot,
-.record[data-phase="open"] .recordCover .grid3 {
+.record[data-phase="open"] .recordCover .face > :not(.logo) {
   opacity: 0;
 }
-.record[data-phase="closing"] .recordCover .foot,
-.record[data-phase="closing"] .recordCover .grid3 {
+.record[data-phase="closing"] .recordCover .face > :not(.logo) {
   animation: footIn 340ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both; /* 380 + 340 < CLOSE_MS 750 */
 }
 @keyframes footOut {
@@ -237,13 +181,15 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: safe center; /* nội dung giữa đĩa; dài quá thì cuộn từ đầu */
-  gap: 16px;
-  padding: 36px 52px;
   overflow-y: auto;
   scrollbar-width: none;
   opacity: 0;
   transition: opacity 300ms ease;
+}
+.chartBody {
+  justify-content: safe center; /* nội dung giữa đĩa; dài quá thì cuộn từ đầu */
+  gap: 16px;
+  padding: 36px 52px;
 }
 .record[data-phase="open"] .recordBody {
   opacity: 1;
@@ -256,95 +202,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Dải số (card Tổng quan mở): không khung, vạch mảnh ngăn giữa. Cả dải lùi trái đúng 1 lề + vạch rồi cắt phần thừa → ô đầu
-   của MỌI dòng (kể cả khi card hẹp, dải xuống dòng) thẳng lề chữ và không có vạch. */
-.statsBox {
-  --stat-gap: 25px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-x: clip;
-}
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 12px;
-  margin-left: calc(-1px - var(--stat-gap));
-}
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 var(--stat-gap);
-  border-left: 1px solid color-mix(in srgb, var(--chat-ink) 12%, transparent);
-}
-.stat dt {
-  font-size: 0.72rem;
-  color: var(--chat-muted);
-}
-.stat dd {
-  font-size: 1.4rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.stat dd small {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 400;
-  color: var(--chat-muted);
-}
-.stat[data-attention="true"] dt {
-  color: var(--chat-ink);
-}
-/* Card Tổng quan mở: lời tóm tắt trên cùng (câu trả lời to, các câu sau nhỏ hơn), dải số giữa, ai duyệt + nguồn sát đáy. */
-.overviewBody {
-  justify-content: space-between; /* dài quá thì tự về đầu + cuộn */
-  gap: 24px;
-  padding-block: 40px;
-}
-.lead {
-  margin-top: 18px;
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.45;
-  letter-spacing: -0.015em;
-  text-wrap: pretty;
-}
-.rest {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 18px;
-  font-size: 1.05rem;
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--chat-ink) 72%, transparent);
-  text-wrap: pretty;
-}
-.overviewBody .stat dd {
-  font-size: 2.2rem;
-}
-.overviewBody .stat dt {
-  font-size: 0.8rem;
-}
-.flag {
-  font-size: 0.85rem;
-  color: var(--chat-muted);
-}
-
-.meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.75rem;
-  color: var(--chat-muted);
-}
-.meta b {
-  font-weight: 600;
-  color: var(--chat-ink);
-  margin-right: 6px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sleeve,
   .recordCover,
@@ -352,8 +209,7 @@
   .scrim {
     transition: none;
   }
-  .recordCover .foot,
-  .recordCover .grid3 {
+  .recordCover .face > :not(.logo) {
     animation: none !important;
   }
 }

@@ -2,23 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type DashUnit } from "@/lib/dashboard-rules";
+import { format } from "@/lib/dash-format";
 import { formatInt, formatMoneyCompact, formatMoneyFull, formatMoneyM, formatRoas, type MoneyScale } from "@/lib/format";
 import { MISSING } from "@/lib/metric";
 import { cn } from "@/lib/cn";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
-/** Tiền gọn theo độ lớn ("2,85 tỷ", "650 tr", "850.000 ₫", cách không ngắt dòng); `scale` ép một đơn vị (trục biểu đồ). */
-function money(n: number, scale?: MoneyScale) {
-  const { num, suffix } = formatMoneyCompact(n, scale);
-  return suffix ? `${num} ${suffix}` : num;
-}
-
-export function format(v: number | null | undefined, unit: DashUnit, signed = false, scale?: MoneyScale): string {
-  if (v === null || v === undefined) return MISSING;
-  const n = signed ? Math.abs(v) : v;
-  const text = unit === "VND" ? money(n, scale) : unit === "ratio" ? formatRoas(n) : unit === "percent" ? `${formatMoneyM(n * 1_000_000)}%` : formatInt(n);
-  return signed && v !== 0 ? `${v > 0 ? "+" : "−"}${text}` : text;
-}
+export { format };
 /** Một trục một đơn vị: số lớn nhất ≥ 1 tỷ → cả trục "tỷ", ngược lại "tr". */
 export function axisScale(data: Record<string, unknown>[], keys: string[]): MoneyScale {
   const max = Math.max(0, ...data.flatMap((d) => keys.map((k) => Math.abs(Number(d[k]) || 0))));

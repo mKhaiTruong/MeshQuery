@@ -12,7 +12,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "sync:contract": "node scripts/sync-contract.mjs",
-    "test:charts": "npm run sync:contract && tsc --module commonjs --target ES2022 --lib ESNext,DOM --strict --resolveJsonModule --esModuleInterop --skipLibCheck --rootDir .. --outDir .next/chart-tests tests/chart-rules.test.ts tests/engine.smoke.ts tests/mock-months.test.ts && node --test .next/chart-tests/web/tests/chart-rules.test.js .next/chart-tests/web/tests/engine.smoke.js .next/chart-tests/web/tests/mock-months.test.js"
+    "test:charts": "npm run sync:contract && tsc --module commonjs --target ES2022 --lib ESNext,DOM --strict --resolveJsonModule --esModuleInterop --skipLibCheck --rootDir .. --outDir .next/chart-tests tests/chart-rules.test.ts tests/engine.smoke.ts tests/mock-months.test.ts tests/report-answer.test.ts && node --test .next/chart-tests/web/tests/chart-rules.test.js .next/chart-tests/web/tests/engine.smoke.js .next/chart-tests/web/tests/mock-months.test.js .next/chart-tests/web/tests/report-answer.test.js"
   },
   "dependencies": {
     "@diffusionstudio/vits-web": "1.0.3",

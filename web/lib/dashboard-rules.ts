@@ -371,7 +371,7 @@ function ordered(items: Item[]): Item[] {
 }
 
 /** query_metric xếp theo campaign_id = đủ mọi campaign; xếp hạng / lọc xếp theo giá trị = chỉ một phần (docs/chart-rules.md 8.2). */
-const isWholeTable = (t: MetricTable) => t.rows.every((r, i) => i === 0 || t.rows[i - 1].campaign_id <= r.campaign_id);
+export const isWholeTable = (t: MetricTable) => t.rows.every((r, i) => i === 0 || t.rows[i - 1].campaign_id <= r.campaign_id);
 
 function metricDashboard(t: MetricTable): Built {
   const scope: DashScope = { metric: t.metric, periods: [t.period] };

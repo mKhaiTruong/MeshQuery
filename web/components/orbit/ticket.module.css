@@ -1,16 +1,20 @@
 /* Trang 1 ticket Ready (ticket.tsx). Khung panel, tiêu đề dùng chung panels.module.css. */
 
-/* Hàng card nằm sát đáy chat-div ở mọi cỡ màn hình (Khuê 2026-12-23: "div của diagrams thấp hơn nữa"), chân card ngang ô nhập
-   của màn chat (.chat, orbit.module.css: đáy 5%). Màn thấp quá thì hàng card nằm ngay dưới câu hỏi và cuộn được. */
+/* Hàng card lấp hết chỗ từ câu hỏi xuống đáy chat-div (Khuê 2026-12-23: card nhỏ thì trang trống trải), chân card ngang ô
+   nhập của màn chat (.chat, orbit.module.css: đáy 5%). Màn thấp quá thì card dừng ở mức thấp nhất và trang cuộn được. */
 .page {
+  --panel-side: 5.5%; /* hẹp hơn lề History (8%) để hàng card có chỗ */
   --panel-bottom: 5%;
   display: flex;
   flex-direction: column;
   align-items: flex-start; /* nút "← History" không giãn hết hàng */
 }
 .body {
-  flex: none;
+  flex: 1 0 auto;
+  display: grid; /* card giãn hết chiều cao */
   width: 100%;
-  margin-top: auto;
-  padding-top: 36px;
+  min-height: 376px;
+  max-height: 700px;
+  margin-top: auto; /* màn rất cao: chạm mức cao nhất thì vẫn bám đáy */
+  padding-top: 56px;
 }

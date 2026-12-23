@@ -34,10 +34,14 @@ const METRIC: Record<string, string> = {
   "var(--color-domain-sales)": BLUE, // doanh thu đối soát
   "var(--color-domain-marketing)": YELLOW, // chi phí
 };
-/** 1 chuỗi = xanh dương. So 2 kỳ = cùng màu, kỳ cũ nhạt. */
-function seriesColor(series: DashSeries[], i: number): string {
+/** Màu theo việc của số, cho hình kể chuyện ở card Overview (overview.tsx). Cùng màu với METRIC. */
+export const TONE = { spend: YELLOW, reported: RED, reconciled: BLUE, plain: BLUE, down: RED };
+/** Kỳ cũ: cùng màu, nhạt. */
+export const faded = (color: string) => `color-mix(in srgb, ${color} 45%, transparent)`;
+/** 1 chuỗi = xanh dương. So 2 kỳ = cùng màu, kỳ cũ nhạt. Mặt card t9 (thumb.tsx, overview.tsx) lấy màu ở đây luôn. */
+export function seriesColor(series: DashSeries[], i: number): string {
   const { key, color } = series[i];
-  if (key === "base") return `color-mix(in srgb, ${BLUE} 45%, transparent)`;
+  if (key === "base") return faded(BLUE);
   if (key === "target" || series.length === 1) return BLUE;
   return METRIC[color] ?? SLOTS[i % SLOTS.length];
 }
@@ -45,7 +49,7 @@ const dashed = (sr: DashSeries, i: number) => sr.dashed || i >= SLOTS.length;
 
 /** Kênh quen giữ 1 màu ở mọi ticket (không đổi theo hạng); kênh lạ lấy màu còn trống. Donut tối đa 5 phần = đủ màu. */
 const CHANNEL: Record<string, string> = { facebook: BLUE, google: YELLOW, tiktok: RED, email: GREEN, zalo: INK };
-function channelColors(names: string[]): string[] {
+export function channelColors(names: string[]): string[] {
   const known = names.map((n) => CHANNEL[n.toLowerCase()]);
   const free = SLOTS.filter((c) => !known.includes(c));
   return known.map((c) => c ?? free.shift() ?? INK);
@@ -123,7 +127,7 @@ const late = (i: number) => ({ "--i": i }) as CSSProperties;
 /* ───────────── thanh ngang ───────────── */
 
 const HBAR = { bar: 25, pair: 2, row: 25 }; // px: dày 1 thanh, khe 2 thanh cùng campaign, khe giữa 2 campaign
-const REST = 0.5; // có campaign ⚑ thì các campaign khác nhạt còn chừng này
+export const REST = 0.5; // có campaign ⚑ thì các campaign khác nhạt còn chừng này
 
 function HBars({ chart, lit, room }: { chart: BarChart; lit: Lit; room: number }) {
   const keys = chart.series.map((x) => x.key);
@@ -531,7 +535,7 @@ function Legend({ series, lit, line }: { series: DashSeries[]; lit: Lit; line: b
   );
 }
 
-function num(v: DashPoint[string] | undefined): number | null {
+export function num(v: DashPoint[string] | undefined): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
