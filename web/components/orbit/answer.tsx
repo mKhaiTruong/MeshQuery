@@ -9,6 +9,7 @@ import { ArrowUp } from "lucide-react";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
 import { useClarify } from "@/hooks/mutations";
 import { ApiRequestError } from "@/lib/api-error";
+import { askBack } from "@/lib/ask-back";
 import { FEEDBACK_MAX, type ClarificationAnswer, type TicketView } from "@/lib/contract";
 import s from "./answer.module.css";
 
@@ -20,6 +21,8 @@ export function Answer({ view }: { view: TicketView }) {
   const busy = clarify.isPending;
   const answered = view.clarifications?.length ?? 0;
   const left = MAX_CLARIFICATIONS - answered;
+  const { ask, chips } = askBack(view.error);
+  const buttons = chips.length > 0 || !!view.error?.proposal;
 
   const send = (body: ClarificationAnswer, label: string) => {
     if (busy) return;
@@ -46,7 +49,7 @@ export function Answer({ view }: { view: TicketView }) {
             Yes
           </button>
         )}
-        {view.error?.suggestions?.map((x) => (
+        {chips.map((x) => (
           <button key={x} type="button" className={s.pill} data-picked={picked === x} disabled={busy} onClick={() => send({ choice: x }, x)}>
             {x}
           </button>
@@ -56,8 +59,8 @@ export function Answer({ view }: { view: TicketView }) {
             value={text}
             maxLength={FEEDBACK_MAX}
             readOnly={busy}
-            placeholder="Something else…"
-            aria-label={`Your answer to: ${view.error?.message ?? view.ticket.question}`}
+            placeholder={buttons ? "Something else…" : "Your answer…"}
+            aria-label={`Your answer to: ${ask ?? view.ticket.question}`}
             onChange={(e) => setText(e.target.value)}
           />
           <button type="submit" aria-label="Send answer" disabled={!text.trim() || busy}>

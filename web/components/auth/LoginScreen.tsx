@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, type CSSProperties, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Eye, EyeOff, Moon, Sun, Waypoints } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { homePath, userForEmployeeCode, userForLogin } from "@/lib/demo-users";
@@ -95,6 +95,7 @@ const STATS = [
 export function LoginScreen() {
   const { switchUser } = useDemoUser();
   const router = useRouter();
+  const path = usePathname();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -110,7 +111,8 @@ export function LoginScreen() {
 
   const enter = (user: DemoUser) => {
     // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: RoleGuard đưa về trang theo vai.
-    if (user.role === "manager") router.replace(homePath(user));
+    // Đăng nhập ngay tại /manager (UI mới) thì ở lại đó.
+    if (user.role === "manager" && path !== "/manager") router.replace(homePath(user));
     switchUser(user.id);
   };
 

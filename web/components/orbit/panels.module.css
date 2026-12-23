@@ -90,6 +90,7 @@
   transition:
     grid-template-rows 480ms cubic-bezier(0.22, 1, 0.36, 1),
     padding 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 480ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 300ms ease;
 }
 .body {
@@ -102,8 +103,12 @@
 }
 /* Đã xoá (hoặc đang chờ "restore?"): dòng co về 0 tại chỗ, các dòng dưới trượt lên; khôi phục = nở lại, đẩy chúng
    xuống. Mờ / nhoè đặt ở .body vì li đang giữ animation .rise (animation thắng transition opacity). */
+.item + .item {
+  margin-top: 10px;
+}
 .item[data-gone="true"] {
   grid-template-rows: 0fr;
+  margin-top: 0;
   padding-block: 0;
   border-top-color: transparent;
   pointer-events: none;
@@ -237,6 +242,7 @@
 .item[data-status="published"] {
   --st: var(--st-ready);
   --drum-px: 200px; /* = DRUM_PX trong panels.tsx */
+  --drum-right: 36px; /* chừa cột "\" */
 }
 .item[data-status="needs_clarification"] {
   --st: var(--st-waiting);
@@ -257,17 +263,19 @@
   font-weight: 600;
 }
 
-/* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, sát mép phải và bị 2 mép dòng cắt ngang. "remove? \" lùi sang trái mặt
-   trống. Cỡ + chỗ đặt: Khuê chọn ở design/labs/history-lab.html. ── */
+/* ── Ready: mặt trống đồng (dongson.ts), vẽ tĩnh, nằm bên trái nút "\" và bị 2 mép dòng cắt ngang. "remove?"
+   mọc ra đè lên mặt trống nên có nền riêng. Cỡ: Khuê chọn ở design/labs/history-lab.html. ── */
 .item[data-status="published"] .question {
-  padding-right: calc(var(--drum-px) + 142px);
+  padding-right: calc(var(--drum-px) + var(--drum-right) + 24px);
 }
-.item[data-status="published"] .remove {
-  right: calc(var(--drum-px) + 12px);
+.item[data-status="published"] .confirm {
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--chat-bg);
 }
 .dongson {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: 0 var(--drum-right) 0 auto;
   width: var(--drum-px);
   background: var(--st);
   mask: var(--drum) center / var(--drum-px) no-repeat;

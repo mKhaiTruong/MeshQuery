@@ -7,11 +7,11 @@
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, Waypoints } from "lucide-react";
-import { useDemoUser } from "@/hooks/useDemoUser";
 import { useTicket } from "@/hooks/tickets";
 import { useCreateTicket } from "@/hooks/mutations";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
+import { askBack } from "@/lib/ask-back";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";
 import { SilkStack } from "./silk";
@@ -26,12 +26,6 @@ import s from "./orbit.module.css";
 const INVERT_KEY = "mq.manager.inverted";
 
 export function ManagerOrbit() {
-  const { user, ready, switchUser } = useDemoUser();
-  // Prototype: vào thẳng vai Manager demo (đăng nhập thật thuộc bước "login chung theme").
-  useEffect(() => {
-    if (ready && user?.role !== "manager") switchUser("mgr_01");
-  }, [ready, user, switchUser]);
-
   // Invert Color: bảng màu tối cho cả 2 khung; nhớ trong localStorage (đọc sau mount → khỏi lệch hydrate).
   // Đổi màu = làn sóng từ góc trái dưới (chỗ nút) lên phải trên (wave.ts).
   const reduced = useReducedMotion();
@@ -249,7 +243,7 @@ function replyText(view: TicketView) {
   const t = view.ticket;
   switch (t.status) {
     case "needs_clarification":
-      return view.error?.message ?? "Mình cần thêm thông tin cho câu này.";
+      return askBack(view.error).ask ?? "Mình cần thêm thông tin cho câu này.";
     case "unsupported":
       return view.error?.message ?? "Câu này nằm ngoài dữ liệu hiện có.";
     case "failed":

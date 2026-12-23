@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { useDeleteTicket } from "@/hooks/mutations";
 import { useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
+import { askBack } from "@/lib/ask-back";
 import { Answer } from "./answer";
 import { drumFace } from "./dongson";
 import s from "./panels.module.css";
@@ -182,9 +183,11 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   const reason =
     t.status === "rejected"
       ? t.feedback
-      : t.status === "needs_clarification" || t.status === "unsupported" || t.status === "failed"
-        ? v.error?.message
-        : null;
+      : asking
+        ? askBack(v.error).ask
+        : t.status === "unsupported" || t.status === "failed"
+          ? v.error?.message
+          : null;
   // Ready → hạ màn sang ticket; Waiting for you → mở / đóng chỗ trả lời; dòng khác đã nói đủ ở đây.
   const act = ready ? onOpen : asking ? () => setAnswering((x) => !x) : null;
   const button = act && {

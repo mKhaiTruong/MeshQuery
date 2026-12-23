@@ -1,0 +1,34 @@
+import type { ApiError } from "./contract";
+
+/**
+ * Câu app hỏi lại + các nút trả lời, tách từ `Error` của ticket needs_clarification.
+ *
+ * Backend thật có 2 chỗ không hiện thẳng ra được (thử 2026-12-23):
+ * - `message` thường chỉ là câu chung chung GENERIC, không nói thiếu gì;
+ * - `suggestions` do LLM viết thường là chính câu hỏi ("Vui lòng cho biết kỳ…"). Để thành nút thì bấm vào là gửi câu hỏi
+ *   đó đi làm câu trả lời, mất 1 trong 3 lượt.
+ */
+const GENERIC = "Cần làm rõ yêu cầu phân tích."; // CLARIFICATION_MESSAGE trong src/agents/plan_builder.py
+
+/** Gợi ý là câu hỏi / lời nhắc, không phải câu trả lời bấm được. */
+const isPrompt = (x: string) => /\?\s*$|^(bạn|xin|hãy|vui lòng|cung cấp|cho biết|ghi rõ|làm rõ|nêu|xác nhận|xác định|chọn|thu hẹp|dữ liệu hiện có) /i.test(x.trim());
+
+/** Message chung chung mà chỉ có nút: đoán câu hỏi theo nội dung nút. */
+const BY_CHIPS: [RegExp, string][] = [
+  [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Bạn muốn xem kỳ nào?"],
+  [/kênh|^(chỉ lấy|không tính) /i, "Bạn muốn tính những kênh nào?"],
+  [/roas/i, "Bạn muốn xem loại ROAS nào?"],
+  [/chi phí|doanh thu/i, "Bạn muốn xem chỉ số nào?"],
+];
+
+export function askBack(error: ApiError | null | undefined): { ask: string | undefined; chips: string[] } {
+  const all = error?.suggestions ?? [];
+  const chips = all.filter((x) => !isPrompt(x));
+  const prompts = all.filter(isPrompt);
+  const message = error?.message;
+  if (message !== GENERIC) return { ask: error?.proposal ? message : [message, ...prompts].filter(Boolean).join(" ") || undefined, chips };
+  if (prompts.length) return { ask: prompts.join(" "), chips };
+  // "ROAS…" đứng cạnh "Chi phí…" là hỏi chỉ số, nên mọi nút phải khớp cùng 1 loại.
+  const guess = BY_CHIPS.find(([re]) => chips.length > 0 && chips.every((x) => re.test(x)))?.[1];
+  return { ask: guess ?? (chips.some((x) => /chi phí|doanh thu|roas/i.test(x)) ? "Bạn muốn xem chỉ số nào?" : message), chips };
+}
