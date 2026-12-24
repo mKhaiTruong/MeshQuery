@@ -1,5 +1,5 @@
 "use client";
-/** Phần khung dùng chung của /manager và /analyst: Invert Color và đồng hồ thu nhỏ đầu cột trái. */
+/** Phần khung của /manager: Invert Color và đồng hồ thu nhỏ đầu cột trái (/analyst luôn tối, không đồng hồ). */
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { waveSwap } from "./wave";

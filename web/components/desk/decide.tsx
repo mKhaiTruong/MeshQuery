@@ -1,7 +1,7 @@
 "use client";
 /**
- * Thanh quyết định ở đáy bàn, dùng chung Gate 1 và Gate 2: Reject · Ask for changes · nút duyệt. Bấm 2 nút đầu thì thanh đổi
- * thành ô gõ (Gate 1 có câu mẫu). Lỗi của backend (góp ý chưa rõ, sai số…) hiện ngay trên thanh, chữ đã gõ vẫn còn.
+ * Thanh quyết định ở đáy bàn, dùng chung Gate 1 và Gate 2: Reject · Ask for changes · nút duyệt. `mode` = nút nên bấm lúc này
+ * phóng to, nút kia lùi lại (/board). Bấm 2 nút đầu thì thanh đổi thành ô gõ (Gate 1 có câu mẫu). Lỗi của backend (góp ý chưa rõ, sai số…) hiện ngay trên thanh, chữ đã gõ vẫn còn.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useReloadTicket } from "@/hooks/mutations";
@@ -33,10 +33,12 @@ export function useDecide(id: string, onDecided: (v: TicketView) => void) {
   };
   return { busy, error, clear: () => setError(null), run };
 }
+export type Decide = ReturnType<typeof useDecide>;
 
 export function DecisionBar({
   asking,
   setAsking,
+  mode,
   approve,
   running,
   status,
@@ -45,10 +47,10 @@ export function DecisionBar({
   decide,
   onApprove,
   onSay,
-  children,
 }: {
   asking: Asking;
   setAsking: (a: Asking) => void;
+  mode?: "go" | "back";
   /** Chữ trên nút duyệt; bỏ trống = không duyệt được ở trạng thái này. */
   approve?: string;
   /** Chữ thay cho nút duyệt trong lúc chờ. */
@@ -56,10 +58,9 @@ export function DecisionBar({
   status?: string;
   chips?: string[];
   canApprove: boolean;
-  decide: ReturnType<typeof useDecide>;
+  decide: Decide;
   onApprove: () => void;
   onSay: (action: "revise" | "reject", feedback: string) => void;
-  children?: React.ReactNode;
 }) {
   const { busy, error, clear } = decide;
   const [text, setText] = useState("");
@@ -78,7 +79,7 @@ export function DecisionBar({
   const offered = asking === "revise" ? [...new Set([...(error?.suggestions ?? []), ...chips])] : [];
 
   return (
-    <footer className={s.bar} data-asking={!!asking} aria-busy={!!busy}>
+    <footer className={s.bar} data-mode={asking ? undefined : mode} aria-busy={!!busy}>
       {error && (
         <p className={s.error} role="alert">
           {error.message}
@@ -114,11 +115,10 @@ export function DecisionBar({
       ) : (
         <>
           <p className={s.status}>{status}</p>
-          {children}
           <button type="button" className={s.quiet} disabled={!!busy} onClick={() => setAsking("reject")}>
             Reject
           </button>
-          <button type="button" className={s.quiet} disabled={!!busy} onClick={() => setAsking("revise")}>
+          <button type="button" className={`${s.quiet} ${s.send}`} disabled={!!busy} onClick={() => setAsking("revise")}>
             Ask for changes
           </button>
           {approve && (

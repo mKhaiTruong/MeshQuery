@@ -1,7 +1,7 @@
 "use client";
 /**
- * Gate 2 trên bàn: đúng các card Manager sẽ thấy (kệ của t9, orbit/shelf.tsx), dựng từ bản nháp. "Source rows" = bảng thô để
- * đối chiếu. Lời tóm tắt: code viết thì khoá (backend chỉ nhận đúng bản đó), còn lại sửa được ở "Edit the words".
+ * Gate 2 trên bàn: chia ra đúng các card Manager sẽ thấy (kệ của t9, orbit/shelf.tsx), dựng từ bản nháp. "Source rows ^" = bảng
+ * thô để đối chiếu. Lời tóm tắt: code viết thì khoá (backend chỉ nhận đúng bản đó), còn lại sửa được ở "Edit the words ^".
  */
 import { useMemo, useState } from "react";
 import { useReportDecision } from "@/hooks/mutations";
@@ -10,7 +10,7 @@ import { cellNumber, formatCell, withoutIds } from "@/lib/format";
 import { sayPeriod } from "@/lib/plan-cards";
 import { canApproveReport, reportSummaryMode } from "@/lib/ticket-selectors";
 import { Shelf } from "@/components/orbit/shelf";
-import { DecisionBar, useDecide, type Asking } from "./decide";
+import { DecisionBar, type Asking, type Decide } from "./decide";
 import { Sheet } from "./sheet";
 import s from "./desk.module.css";
 
@@ -25,10 +25,9 @@ function preview(view: TicketView, draft: DraftReport, summary: string): Publish
   });
 }
 
-export function ReportTable({ view, draft, onDecided }: { view: TicketView; draft: DraftReport; onDecided: (v: TicketView) => void }) {
+export function ReportTable({ view, draft, decide }: { view: TicketView; draft: DraftReport; decide: Decide }) {
   const id = view.ticket.ticket_id;
   const send = useReportDecision(id, { toast: false });
-  const decide = useDecide(id, onDecided);
   const [asking, setAsking] = useState<Asking>(null);
   const [sheet, setSheet] = useState<"rows" | "words" | null>(null);
   const [summary, setSummary] = useState(draft.summary_text ?? "");
@@ -46,38 +45,43 @@ export function ReportTable({ view, draft, onDecided }: { view: TicketView; draf
         : edited
           ? "You changed the words."
           : undefined;
+  const ready = canApproveReport(view, summary) && !unchecked;
   const at = { revision: draft.evidence.plan_revision, ...(draft.revision ? { report_revision: draft.revision } : {}) };
 
   return (
     <>
-      <div className={s.report}>
-        <Shelf report={report} />
+      <div className={s.stage}>
+        <div className={s.report} data-deal>
+          <Shelf report={report} />
+        </div>
+        <div className={s.pulls}>
+          <button type="button" className={s.pull} onClick={() => setSheet("rows")}>
+            Source rows ^
+          </button>
+          {canType && (
+            <button type="button" className={s.pull} data-alert={!summary.trim() || undefined} onClick={() => setSheet("words")}>
+              Edit the words ^
+            </button>
+          )}
+          {unchecked > 0 && (
+            <a className={s.pull} href={`/queue/${encodeURIComponent(id)}`}>
+              Check insights
+            </a>
+          )}
+        </div>
       </div>
       <DecisionBar
         asking={asking}
         setAsking={setAsking}
+        mode={ready ? "go" : undefined}
         approve="Send to the Manager"
         running="Sending…"
         status={status}
-        canApprove={canApproveReport(view, summary) && !unchecked}
+        canApprove={ready}
         decide={decide}
         onApprove={() => decide.run("approve", () => send.mutateAsync({ action: "approve", ...at, ...(edited ? { edited_summary: summary.trim() } : {}) }))}
         onSay={(action, feedback) => decide.run(action, () => send.mutateAsync({ action, ...at, feedback }))}
-      >
-        {unchecked > 0 && (
-          <a className={s.quiet} href={`/queue/${encodeURIComponent(id)}`}>
-            Check insights
-          </a>
-        )}
-        <button type="button" className={s.quiet} onClick={() => setSheet("rows")}>
-          Source rows
-        </button>
-        {canType && (
-          <button type="button" className={s.quiet} onClick={() => setSheet("words")}>
-            Edit the words
-          </button>
-        )}
-      </DecisionBar>
+      />
       {sheet === "rows" && (
         <Sheet title="Source rows" onClose={() => setSheet(null)}>
           {draft.evidence.domain_results.map((r) => (
@@ -105,7 +109,7 @@ function Rows({ r }: { r: DomainResult }) {
         {period}{" "}
         <small>{r.status === "source_error" ? "didn’t answer" : `${r.rows.length} row${r.rows.length === 1 ? "" : "s"}`}</small>
       </h3>
-      <div className={s.scroll}>
+      <div className={s.rowsBox}>
         <table className={s.rows}>
           <thead>
             <tr>

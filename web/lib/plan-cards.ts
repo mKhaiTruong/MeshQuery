@@ -13,12 +13,12 @@ export interface PlanCard {
   hint?: string;
   fixes: string[];
 }
-export interface SourceCard {
-  domain: DomainId;
-  label: string;
+/** Các truy vấn cùng nguồn, cùng SQL, chỉ khác kỳ → đọc 1 lần. Truy vấn AI viết luôn đứng riêng (phải tick từng cái). */
+export interface SqlGroup {
+  id: string;
+  title: string;
   queries: PreparedQuery[];
-  value: string;
-  hint: string;
+  variant: boolean;
 }
 
 const METRIC: Record<string, { name: string; how: string }> = {
@@ -50,20 +50,29 @@ const channels = (xs: string[]) => xs.map((x) => CHANNEL[x] ?? x).join(", ");
 const OPERATOR: Record<FilterOperator, string> = { gt: "Over", gte: "At least", lt: "Under", lte: "At most", eq: "Exactly" };
 const amount = (v: string, unit: MetricUnit) => (unit === "VND" ? formatMetricValue(v, unit) : `${decimalNumber(v)}×`);
 
+const comparing = (plan: QueryPlan) => plan.operations.find((o) => o.op === "compare_period");
+const flagging = (plan: QueryPlan) => plan.operations.some((o) => o.op === "flag_roas_gap");
+
+/** Chỉ số mà câu trả lời nói tới (không phải mọi chỉ số plan phải tính trên đường đi). */
+function metricNames(plan: QueryPlan): string[] {
+  const last = metricOperation(plan.operations);
+  return flagging(plan) ? ["reported_roas", "reconciled_roas"] : last ? [last.args.metric] : (comparing(plan)?.args.metrics ?? plan.metrics);
+}
+
 export function planCards(plan: QueryPlan): PlanCard[] {
   const { params } = plan;
   const last = metricOperation(plan.operations);
-  const compare = plan.operations.find((o) => o.op === "compare_period");
-  const flags = plan.operations.some((o) => o.op === "flag_roas_gap");
+  const compare = comparing(plan);
+  const flags = flagging(plan);
   const periods = [...new Set(plan.queries.map((q) => q.period))].sort();
   const unit = params.grain === "week" ? "weeks" : "months";
 
-  const names = flags ? ["reported_roas", "reconciled_roas"] : last ? [last.args.metric] : (compare?.args.metrics ?? plan.metrics);
+  const names = metricNames(plan);
   const scope = last?.op === "query_metric" && last.args.scope === "total" ? "One total" : "For each campaign";
   const metric: PlanCard = {
     key: "metric",
     label: "Number",
-    value: names.map(metricName).join(" vs "),
+    value: names.map(metricName).join(names.length > 2 ? ", " : " vs "),
     hint: names.length === 1 && METRIC[names[0]] ? `${METRIC[names[0]].how}. ${scope}.` : `${scope}.`,
     fixes: [],
   };
@@ -105,17 +114,52 @@ function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, fla
   return null;
 }
 
-/** Mỗi nguồn dữ liệu 1 thẻ; SQL của từng kỳ xem trong thẻ. */
-export function sourceCards(plan: QueryPlan): SourceCard[] {
-  return [...new Set(plan.queries.map((q) => q.domain))].map((domain) => {
-    const queries = plan.queries.filter((q) => q.domain === domain).sort((a, b) => a.period.localeCompare(b.period));
-    const periods = queries.map((q) => q.period);
-    return {
-      domain,
-      label: domain === "marketing" ? "Marketing" : "Sales",
-      queries,
-      value: queries.length === 1 ? "1 query" : `${queries.length} queries`,
-      hint: periods.length > 2 ? saySpan(periods) : periods.map((p) => sayPeriod(p, true)).join(", "),
-    };
+export const DOMAIN_NAME: Record<DomainId, string> = { marketing: "Marketing", sales: "Sales" };
+
+export function sqlGroups(plan: QueryPlan): SqlGroup[] {
+  const groups = new Map<string, PreparedQuery[]>();
+  for (const q of plan.queries) {
+    const key = q.kind === "variant" ? q.query_id : `${q.domain}|${q.sql}`;
+    groups.set(key, [...(groups.get(key) ?? []), q]);
+  }
+  return [...groups.values()].map((queries) => {
+    const periods = queries.map((q) => q.period).sort();
+    const when = periods.length > 2 ? saySpan(periods) : periods.map((p) => sayPeriod(p, true)).join(", ");
+    return { id: queries[0].query_id, title: `${DOMAIN_NAME[queries[0].domain]} · ${when}`, queries, variant: queries[0].kind === "variant" };
   });
+}
+
+/** Cột SQL làm nên từng chỉ số; ROAS = cột đầu chia cột sau. */
+const COLUMNS: Record<string, string[]> = {
+  ad_spend: ["ad_spend"],
+  attributed_revenue: ["attributed_revenue"],
+  reconciled_revenue: ["reconciled_revenue"],
+  reported_roas: ["attributed_revenue", "ad_spend"],
+  reconciled_roas: ["reconciled_revenue", "ad_spend"],
+};
+
+/** Mặt sau của thẻ: những dòng SQL làm nên thẻ đó, chép nguyên từ truy vấn sẽ chạy (không viết lại, để Analyst không
+ *  duyệt nhầm 1 bản tóm tắt). Không có dòng nào thì `note` nói vì sao. */
+export function sqlBehind(plan: QueryPlan, key: PlanCard["key"]): { lines: string[]; note: string } {
+  const { params } = plan;
+  const grep = (re: RegExp) => [...new Set(plan.queries.flatMap((q) => q.sql.split("\n")).map((l) => l.trim()).filter((l) => re.test(l)))];
+  if (key === "metric") {
+    const names = metricNames(plan);
+    const roas = names.some((n) => n.endsWith("_roas"));
+    const cols = [...new Set(names.flatMap((n) => COLUMNS[n] ?? [n]))];
+    return { lines: grep(new RegExp(`\\bAS (${cols.join("|")})\\b`, "i")), note: roas ? "ROAS is revenue divided by ad spend, worked out after the queries." : "" };
+  }
+  if (key === "period") {
+    const periods = [...new Set(plan.queries.map((q) => q.period))].sort();
+    const note = periods.length > 1 ? `Runs once for each: ${periods.map((p) => sayPeriod(p, true)).join(", ")}.` : `From ${params.period_start} up to ${params.period_end}, last day not counted.`;
+    return { lines: grep(/:period_(start|end)\b|_date\s*(>=|<=|<|>|BETWEEN\b)/i), note };
+  }
+  if (key === "channels") {
+    const lines = grep(/:(exclude_)?channels\b|\bchannel\s*(=|<>|IN\b|NOT IN\b)/i);
+    const only = params.channels?.length ? `channels = ${params.channels.join(", ")}` : "";
+    const except = params.exclude_channels?.length ? `exclude_channels = ${params.exclude_channels.join(", ")}` : "";
+    const set = [only, except].filter(Boolean).join(" · ");
+    return { lines, note: !lines.length ? "This SQL has no channel line." : set || "Both lists are empty, so every channel counts." };
+  }
+  return { lines: [], note: "Worked out after the queries, not in the SQL." };
 }

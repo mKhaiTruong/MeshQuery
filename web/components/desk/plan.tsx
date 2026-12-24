@@ -1,101 +1,101 @@
 "use client";
 /**
- * Gate 1 trên bàn: thẻ trắng = app hiểu câu hỏi thế nào (chỉ số, kỳ, kênh, điều kiện), thẻ mực = dữ liệu sẽ đọc.
- * Bấm thẻ trắng = "chỗ này sai" → thanh đáy mở ô góp ý kèm câu mẫu của đúng thẻ đó. Bấm thẻ mực = xem SQL.
- * Truy vấn do AI chỉnh (variant) phải mở ra xem và tick mới duyệt được (backend đòi `confirmed_variants`).
+ * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → soi giữa màn, lật ra đúng dòng SQL
+ * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng dấu đỏ, ✗ thẻ hoá đen. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
+ * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
+ * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu.
  */
 import { useState } from "react";
 import { usePlanDecision } from "@/hooks/mutations";
-import type { PreparedQuery, QueryPlan, TicketView } from "@/lib/contract";
+import type { QueryPlan, TicketView } from "@/lib/contract";
 import { english } from "@/lib/ask-back";
 import { parseDiff, prettySql } from "@/lib/evidence";
-import { planCards, sayPeriod, sourceCards, type SourceCard } from "@/lib/plan-cards";
+import { planCards, sqlBehind, sqlGroups, type PlanCard, type SqlGroup } from "@/lib/plan-cards";
 import { canApprovePlan, variantQueries } from "@/lib/ticket-selectors";
-import { DecisionBar, useDecide, type Asking } from "./decide";
-import { Sheet } from "./sheet";
+import { DecisionBar, type Asking, type Decide } from "./decide";
+import { InspectCard } from "./inspect";
+import { Sheet, SqlText } from "./sheet";
+import { CardFace, Judge, type Verdict } from "./slot";
 import s from "./desk.module.css";
+import c from "./cards.module.css";
 
-export function PlanTable({ view, plan, onDecided }: { view: TicketView; plan: QueryPlan; onDecided: (v: TicketView) => void }) {
+/** Việc Analyst đã làm trên 1 bản kế hoạch: chấm thẻ nào, đã đọc truy vấn AI nào. */
+export interface Marks {
+  verdicts: Partial<Record<PlanCard["key"], Verdict>>;
+  read: string[];
+}
+
+export function PlanTable({ view, plan, marks, onMark, decide }: { view: TicketView; plan: QueryPlan; marks: Marks; onMark: (m: Marks) => void; decide: Decide }) {
   const send = usePlanDecision(view.ticket.ticket_id);
-  const decide = useDecide(view.ticket.ticket_id, onDecided);
   const [asking, setAsking] = useState<Asking>(null);
-  const [wrong, setWrong] = useState<string | null>(null);
-  const [reading, setReading] = useState<SourceCard | null>(null);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [inspect, setInspect] = useState<{ key: PlanCard["key"]; from: DOMRect } | null>(null);
+  const [reading, setReading] = useState(false);
 
   const cards = planCards(plan);
-  const sources = sourceCards(plan);
+  const { verdicts, read } = marks;
   const variants = variantQueries(plan);
+  const unread = variants.filter((q) => !read.includes(q.query_id)).length;
+  const good = cards.filter((x) => verdicts[x.key] === "ok").length;
+  const wrong = cards.filter((x) => verdicts[x.key] === "no");
   const failed = view.ticket.status === "failed";
-  const unread = variants.filter((q) => !checked.has(q.query_id)).length;
-  const suspect = asking === "revise" ? cards.find((c) => c.key === wrong) : undefined;
+  const running = decide.busy === "approve";
+  const ready = good === cards.length && canApprovePlan(view, plan, new Set(read));
   const problem = failed || plan.status === "too_broad" ? (english(view.error?.message) ?? (failed ? "The data didn’t come through." : "This plan reads too much data.")) : null;
 
-  const doubt = (key: string) => {
-    const off = suspect?.key === key;
-    setWrong(off ? null : key);
-    setAsking(off ? null : "revise");
-  };
+  const judge = (key: PlanCard["key"], v: Verdict) => onMark({ ...marks, verdicts: { ...verdicts, [key]: verdicts[key] === v ? undefined : v } });
+  const tick = (id: string, on: boolean) => onMark({ ...marks, read: on ? [...read, id] : read.filter((x) => x !== id) });
+  const looked = inspect && cards.find((x) => x.key === inspect.key);
+  const status = failed
+    ? "Ask for changes to try again."
+    : [`${good + wrong.length}/${cards.length} cards checked`, wrong.length && `${wrong.length} wrong`, unread && `${unread} ${unread > 1 ? "queries" : "query"} written by AI to read`].filter(Boolean).join(" · ");
 
   return (
     <>
-      {problem && <p className={s.problem}>{problem}</p>}
-      <div className={s.cards}>
-        {cards.map((c) => (
-          <button key={c.key} type="button" className={s.card} data-wrong={suspect?.key === c.key} aria-pressed={suspect?.key === c.key} onClick={() => doubt(c.key)}>
-            <span className={s.label}>{c.label}</span>
-            <span className={s.value}>{c.value}</span>
-            <span className={s.hint}>{c.hint}</span>
-            <span className={s.foot}>Not right?</span>
-          </button>
-        ))}
-        {sources.map((c) => {
-          const ai = c.queries.filter((q) => q.kind === "variant" && !checked.has(q.query_id)).length;
-          return (
-            <button key={c.domain} type="button" className={`${s.card} ${s.source}`} onClick={() => setReading(c)}>
-              <span className={s.label}>{c.label}</span>
-              <span className={s.value}>{c.value}</span>
-              <span className={s.hint}>{c.hint}</span>
-              <span className={s.foot} data-on={ai > 0}>
-                {ai ? "Written by AI, check it" : "Read the SQL"}
-              </span>
-            </button>
-          );
-        })}
+      <div className={s.stage}>
+        {problem && <p className={s.problem}>{problem}</p>}
+        <div className={c.slots} style={{ "--n": cards.length } as React.CSSProperties}>
+          {cards.map((x, i) => (
+            <div key={x.key} className={c.slotWrap} style={{ "--i": i } as React.CSSProperties}>
+              <button
+                type="button"
+                className={c.slot}
+                data-verdict={verdicts[x.key]}
+                data-flipped={running || undefined}
+                disabled={running}
+                aria-label={`${x.label}: ${x.value}. Look closer`}
+                onClick={(e) => setInspect({ key: x.key, from: e.currentTarget.getBoundingClientRect() })}
+              >
+                <CardFace card={x} verdict={verdicts[x.key]} />
+                <span className={`${c.back} ${c.drumBack}`} aria-hidden />
+              </button>
+              <Judge label={x.label} verdict={verdicts[x.key]} disabled={running} onJudge={(v) => judge(x.key, v)} />
+            </div>
+          ))}
+        </div>
+        <button type="button" className={s.pull} data-alert={unread > 0 || undefined} onClick={() => setReading(true)}>
+          Check SQL ^{unread > 0 && <small>written by AI, read it first</small>}
+        </button>
       </div>
       <DecisionBar
         asking={asking}
-        setAsking={(a) => {
-          setAsking(a);
-          setWrong(null);
-        }}
+        setAsking={setAsking}
+        mode={wrong.length ? "back" : ready ? "go" : undefined}
         approve={failed ? undefined : "Approve & run"}
         running="Running…"
-        status={unread ? `${unread} ${unread > 1 ? "queries" : "query"} written by AI still to check.` : failed ? "Ask for changes to try again." : undefined}
-        chips={suspect ? suspect.fixes : cards.flatMap((c) => c.fixes)}
-        canApprove={canApprovePlan(view, plan, checked)}
+        status={status}
+        chips={(wrong.length ? wrong : cards).flatMap((x) => x.fixes)}
+        canApprove={ready}
         decide={decide}
-        onApprove={() =>
-          decide.run("approve", () => send.mutateAsync({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: [...checked] } : {}) }))
-        }
+        onApprove={() => decide.run("approve", () => send.mutateAsync({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: read } : {}) }))}
         onSay={(action, feedback) => decide.run(action, () => send.mutateAsync({ action, revision: plan.revision, feedback }))}
       />
+      {looked && inspect && (
+        <InspectCard card={looked} sql={sqlBehind(plan, looked.key)} from={inspect.from} verdict={verdicts[looked.key]} onJudge={(v) => judge(looked.key, v)} onClose={() => setInspect(null)} />
+      )}
       {reading && (
-        <Sheet title={`${reading.label} · ${reading.value}`} onClose={() => setReading(null)}>
-          {reading.queries.map((q) => (
-            <Query
-              key={q.query_id}
-              q={q}
-              checked={checked.has(q.query_id)}
-              onCheck={(on) =>
-                setChecked((old) => {
-                  const now = new Set(old);
-                  if (on) now.add(q.query_id);
-                  else now.delete(q.query_id);
-                  return now;
-                })
-              }
-            />
+        <Sheet title="SQL" onClose={() => setReading(false)}>
+          {sqlGroups(plan).map((g) => (
+            <Query key={g.id} g={g} read={read.includes(g.id)} onRead={(on) => tick(g.id, on)} />
           ))}
         </Sheet>
       )}
@@ -103,27 +103,30 @@ export function PlanTable({ view, plan, onDecided }: { view: TicketView; plan: Q
   );
 }
 
-function Query({ q, checked, onCheck }: { q: PreparedQuery; checked: boolean; onCheck: (on: boolean) => void }) {
-  const variant = q.kind === "variant";
+function Query({ g, read, onRead }: { g: SqlGroup; read: boolean; onRead: (on: boolean) => void }) {
+  const q = g.queries[0];
+  const scanned = g.queries.reduce((sum, x) => sum + x.est_cost.rows_scanned, 0);
   return (
     <section className={s.query}>
       <h3>
-        {sayPeriod(q.period)} {q.est_cost.rows_scanned > 0 && <small>reads about {q.est_cost.rows_scanned.toLocaleString("en-US")} rows</small>}
+        {g.title} {scanned > 0 && <small>reads about {scanned.toLocaleString("en-US")} rows</small>}
       </h3>
-      {variant && q.variant_reason && <p className={s.why}>{q.variant_reason}</p>}
+      {g.variant && q.variant_reason && <p className={s.why}>{q.variant_reason}</p>}
       <pre className={s.sql}>
-        {variant && q.diff_from_template
-          ? parseDiff(q.diff_from_template).map((l, i) => (
-              <span key={i} data-line={l.type}>
-                {l.text}
-                {"\n"}
-              </span>
-            ))
-          : prettySql(q.sql)}
+        {g.variant && q.diff_from_template ? (
+          parseDiff(q.diff_from_template).map((l, i) => (
+            <span key={i} data-line={l.type}>
+              {l.text}
+              {"\n"}
+            </span>
+          ))
+        ) : (
+          <SqlText sql={q.sql.includes("\n") ? q.sql : prettySql(q.sql)} />
+        )}
       </pre>
-      {variant && (
+      {g.variant && (
         <label className={s.tick}>
-          <input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)} /> I read this query and it is right.
+          <input type="checkbox" checked={read} onChange={(e) => onRead(e.target.checked)} /> I read this query and it is right.
         </label>
       )}
     </section>

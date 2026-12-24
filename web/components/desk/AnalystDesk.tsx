@@ -1,35 +1,32 @@
 "use client";
 /**
- * UI Analyst v2 (bản thô, route /analyst): cách chơi của /board, áo của /manager (Khuê 2026-12-23).
- * Trái = cột hẹp của /manager: đồng hồ nhỏ, các hàng chờ, Invert Color. Phải = bàn duyệt: ticket treo ở mép trên, rút 1 thẻ
- * xuống thì kế hoạch (Gate 1) hoặc bản nháp báo cáo (Gate 2) trải ra bàn. Duyệt Gate 1 xong ticket ở lại trên bàn, sang Gate 2.
- * Chưa có animation (kéo thả, thẻ bay, đóng dấu): làm sau khi Khuê duyệt bố cục.
+ * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật, không gian tối và đỏ máu
+ * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). Luôn tối, không có Invert Color.
+ * Trái = các hàng chờ, tự thu gọn. Trên = ticket treo như rèm (rail.tsx). Giữa = bàn: kéo thả hoặc bấm 1 ticket thì thẻ phóng
+ * xuống, rồi chia thẻ kế hoạch (Gate 1, plan.tsx) hoặc các card báo cáo (Gate 2, report.tsx).
  */
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { usePlan, useTicket, useTickets } from "@/hooks/tickets";
-import { answersOf } from "@/lib/ask-back";
 import type { TicketStatus, TicketView } from "@/lib/contract";
-import { withoutIds } from "@/lib/format";
+import { planCards } from "@/lib/plan-cards";
 import { sortSidebar } from "@/lib/ticket-selectors";
-import { OrbitClock } from "@/components/orbit/clock";
 import { drumFace } from "@/components/orbit/dongson";
-import { NavButton, When } from "@/components/orbit/panels";
-import { Shelf } from "@/components/orbit/shelf";
-import { useClockFit, useInvert } from "@/components/orbit/shell";
-import o from "@/components/orbit/orbit.module.css";
-import { PlanTable } from "./plan";
+import { useDecide } from "./decide";
+import { Finished } from "./finished";
+import { PlanTable, type Marks } from "./plan";
+import { Rail } from "./rail";
 import { ReportTable } from "./report";
+import { Progress, TicketCard } from "./ticket-card";
 import s from "./desk.module.css";
 
 /** Hàng chờ. "Stuck" (chạy lỗi) chỉ hiện khi có ticket. */
 const LANES = ["gate1", "gate2", "stuck", "done"] as const;
 type Lane = (typeof LANES)[number];
-const LANE_LABEL: Record<Lane, string> = { gate1: "Gate 1", gate2: "Gate 2", stuck: "Stuck", done: "Done" };
-const EMPTY: Record<Lane, string> = {
-  gate1: "No plans to check.",
-  gate2: "No reports to check.",
-  stuck: "Nothing is stuck.",
-  done: "Nothing finished yet.",
+const LANE: Record<Lane, { label: string; short: string; empty: string }> = {
+  gate1: { label: "Gate 1", short: "G1", empty: "No plans to check." },
+  gate2: { label: "Gate 2", short: "G2", empty: "No reports to check." },
+  stuck: { label: "Stuck", short: "!", empty: "Nothing is stuck." },
+  done: { label: "Done", short: "✓", empty: "Nothing finished yet." },
 };
 /** Ticket còn chờ Manager trả lời hoặc ngoài phạm vi không thuộc việc của Analyst → không có hàng. */
 const LANE_OF: Partial<Record<TicketStatus, Lane>> = {
@@ -39,58 +36,79 @@ const LANE_OF: Partial<Record<TicketStatus, Lane>> = {
   published: "done",
   rejected: "done",
 };
+/** Mặt trống đồng = lưng thẻ, ô trống trên bàn và con dấu duyệt; CSS lấy làm mask nên màu do từng chỗ tự chọn. */
+const DRUM = { "--drum": drumFace(240) } as React.CSSProperties;
+const NO_MARKS: Marks = { verdicts: {}, read: [] };
+
+/** Ticket đang trên bàn + chỗ nó bay xuống từ đó (null = từ mép trên). */
+type Picked = { id: string; from: DOMRect | null };
+/** Đang kéo 1 ticket: chưa tới bàn / đã ở trên bàn. */
+export type Aim = "drag" | "armed" | null;
 
 export function AnalystDesk() {
-  const [inverted, toggleInvert] = useInvert();
-  const clockRef = useClockFit();
   const { data, isLoading } = useTickets();
   const [lane, setLane] = useState<Lane>("gate1");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [aim, setAim] = useState<Aim>(null);
+  /** ✓ / ✗ từng thẻ, nhớ theo ticket + bản kế hoạch: đổi ticket rồi quay lại vẫn còn, kế hoạch mới thì chấm lại từ đầu. */
+  const [marks, setMarks] = useState<Record<string, Marks>>({});
+  const table = useRef<HTMLDivElement>(null);
 
   const all = data ?? [];
   const inLane = (l: Lane) => all.filter((v) => LANE_OF[v.ticket.status] === l);
   const hanging = lane === "done" ? inLane(lane).sort((a, b) => b.ticket.updated_at.localeCompare(a.ticket.updated_at)) : sortSidebar(inLane(lane));
-  const open = (l: Lane) => {
-    setLane(l);
-    setPicked(null);
-  };
+  const onTable = all.find((v) => v.ticket.ticket_id === picked?.id);
+  const next = [...sortSidebar(inLane("gate1")), ...sortSidebar(inLane("gate2"))].find((v) => v.ticket.ticket_id !== picked?.id);
   /** Quyết định xong: hàng chờ đi theo ticket, ticket ở lại trên bàn. */
-  const follow = (v: TicketView) => setLane(LANE_OF[v.ticket.status] ?? "done");
-  const next = [...sortSidebar(inLane("gate1")), ...sortSidebar(inLane("gate2"))].find((v) => v.ticket.ticket_id !== picked);
+  const follow = useCallback((v: TicketView) => setLane(LANE_OF[v.ticket.status] ?? "done"), []);
 
   return (
-    <main className={o.root} data-inverted={inverted} data-open>
-      <section className={`${o.frame} ${o.clockFrame}`} aria-label="Queues">
-        <div ref={clockRef} className={`${o.clockWrap} ${s.clock}`}>
-          <OrbitClock compact />
-        </div>
-        <nav className={o.navList} aria-label="Queues">
+    <main className={s.root} style={DRUM}>
+      <aside className={s.side}>
+        <span className={s.logo} aria-hidden />
+        <nav className={s.nav} aria-label="Queues">
           {LANES.filter((l) => l !== "stuck" || lane === l || inLane(l).length > 0).map((l) => (
-            <NavButton key={l} active={lane === l} onClick={() => open(l)} label={`${LANE_LABEL[l]} · ${inLane(l).length}`} />
+            <button
+              key={l}
+              type="button"
+              className={s.lane}
+              aria-current={lane === l ? "page" : undefined}
+              aria-label={`${LANE[l].label} · ${inLane(l).length}`}
+              onClick={() => {
+                setLane(l);
+                setPicked(null);
+              }}
+            >
+              <span className={s.short}>{LANE[l].short}</span>
+              <span className={s.long}>{LANE[l].label}</span>
+              <span className={s.count}>{inLane(l).length}</span>
+            </button>
           ))}
         </nav>
-        <button type="button" className={o.invert} aria-pressed={inverted} onClick={toggleInvert}>
-          Invert Color
-        </button>
-      </section>
-      <section className={`${o.frame} ${o.chatFrame}`} aria-label="Review table">
-        <div className={s.desk}>
-          <ol className={s.rail} aria-label={LANE_LABEL[lane]}>
-            {hanging.map((v) => (
-              <li key={v.ticket.ticket_id} className={s.peg} data-picked={v.ticket.ticket_id === picked}>
-                <button type="button" className={s.hang} onClick={() => setPicked(v.ticket.ticket_id)}>
-                  <span className={s.hangQ}>{v.ticket.question}</span>
-                  <When iso={v.ticket.created_at} />
-                </button>
-              </li>
-            ))}
-          </ol>
-          {picked ? (
-            <OnTable key={picked} id={picked} onDecided={follow} onNext={next && (() => (setLane(LANE_OF[next.ticket.status]!), setPicked(next.ticket.ticket_id)))} />
+      </aside>
+
+      <section className={s.room} aria-label="Review table">
+        <Rail key={lane} label={LANE[lane].label} views={hanging} picked={picked?.id} table={table} onAim={setAim} onPick={(id, from) => setPicked({ id, from })} />
+        <div ref={table} className={s.table} data-aim={aim ?? undefined}>
+          {aim && <p className={s.drop}>{aim === "armed" ? "Let go to put it on the table" : "Drag it onto the table"}</p>}
+          {picked && onTable ? (
+            <OnTable
+              key={picked.id}
+              listed={onTable}
+              from={picked.from}
+              marks={marks}
+              onMark={(key, m) => setMarks((old) => ({ ...old, [key]: m }))}
+              onDecided={follow}
+              onNext={next && (() => (setLane(LANE_OF[next.ticket.status]!), setPicked({ id: next.ticket.ticket_id, from: null })))}
+            />
           ) : (
             <div className={s.idle}>
-              <span className={s.slot} aria-hidden />
-              <p>{isLoading ? "…" : hanging.length ? "Pull a ticket down to start." : EMPTY[lane]}</p>
+              <div className={s.spots} aria-hidden>
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className={s.spot} />
+                ))}
+              </div>
+              <p>{isLoading ? "…" : hanging.length ? "Pull a ticket down to start." : LANE[lane].empty}</p>
             </div>
           )}
         </div>
@@ -99,70 +117,58 @@ export function AnalystDesk() {
   );
 }
 
-/** 1 ticket trên bàn: câu hỏi, rồi phần việc theo trạng thái. */
-function OnTable({ id, onDecided, onNext }: { id: string; onDecided: (v: TicketView) => void; onNext?: () => void }) {
-  const { data: v } = useTicket(id);
-  const status = v?.ticket.status;
+/** 1 ticket trên bàn: trái = thẻ ticket + tiến trình, phải = phần việc theo trạng thái. */
+function OnTable({
+  listed,
+  from,
+  marks,
+  onMark,
+  onDecided,
+  onNext,
+}: {
+  listed: TicketView;
+  from: DOMRect | null;
+  marks: Record<string, Marks>;
+  onMark: (key: string, m: Marks) => void;
+  onDecided: (v: TicketView) => void;
+  onNext?: () => void;
+}) {
+  const id = listed.ticket.ticket_id;
+  const v = useTicket(id).data ?? listed; // bản trong danh sách đủ để thẻ bay xuống ngay, không chờ tải
+  const { status } = v.ticket;
+  const [doneAtStart] = useState(status === "published");
   const planning = status === "awaiting_plan_approval" || status === "failed";
   const planQ = usePlan(id, planning);
-  if (!v) return <div className={s.idle}>…</div>;
-  const said = answersOf(v).join(" · ");
-  const version = planQ.data?.revision ?? 1;
-  return (
-    <div className={s.table}>
-      <header className={s.head}>
-        <p className={s.from}>
-          {v.ticket.created_by} · <When iso={v.ticket.created_at} />
-          {planning && version > 1 && ` · version ${version}`}
-        </p>
-        <h2 className={s.question}>{v.ticket.question}</h2>
-        {said && <p className={s.said}>↳ {said}</p>}
-      </header>
-      {planning ? (
-        planQ.data ? (
-          <PlanTable key={planQ.data.revision} view={v} plan={planQ.data} onDecided={onDecided} />
-        ) : (
-          <p className={s.note}>{planQ.isError ? (planQ.error instanceof Error && planQ.error.message) || "The plan didn’t load." : "…"}</p>
-        )
-      ) : status === "awaiting_report_review" ? (
-        v.draft_report ? (
-          <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.revision ?? 1}`} view={v} draft={v.draft_report} onDecided={onDecided} />
-        ) : (
-          <p className={s.note}>You don’t have access to every source in this report.</p>
-        )
-      ) : (
-        <Finished v={v} onNext={onNext} />
-      )}
-    </div>
-  );
-}
+  const plan = planning ? planQ.data : undefined;
+  const decide = useDecide(id, onDecided);
 
-const DRUM_PX = 150;
-const DRUM = { "--drum": drumFace(DRUM_PX) } as React.CSSProperties;
+  const key = `${id}:${plan?.revision ?? 0}`;
+  const mine = marks[key] ?? NO_MARKS;
+  const dead = status === "rejected" || (!!plan && planCards(plan).every((c) => mine.verdicts[c.key] === "no"));
 
-/** Đã xong: đúng trang Manager đang thấy + dấu trống đồng; bị trả về thì hiện lý do. */
-function Finished({ v, onNext }: { v: TicketView; onNext?: () => void }) {
-  const report = v.published_report;
   return (
-    <>
-      {report ? (
-        <>
-          <span className={s.stamp} style={DRUM} aria-hidden />
-          <div className={s.report}>
-            <Shelf report={withoutIds(report)} />
-          </div>
-        </>
-      ) : (
-        <p className={s.reason}>{v.ticket.feedback ?? "No reason was given."}</p>
-      )}
-      <footer className={s.bar}>
-        <p className={s.status}>{report ? `Sent to the Manager by ${report.approved_by}.` : "Sent back to the Manager."}</p>
-        {onNext && (
-          <button type="button" className={s.act} onClick={onNext}>
-            Next ticket
-          </button>
+    <div className={s.play}>
+      <div className={s.left}>
+        <TicketCard view={v} revision={plan?.revision} from={from} dead={dead} sealed={status === "published"} />
+        <Progress status={status} sending={decide.busy === "approve"} dead={dead} />
+      </div>
+      <div className={s.zone}>
+        {planning ? (
+          plan ? (
+            <PlanTable key={plan.revision} view={v} plan={plan} marks={mine} onMark={(m) => onMark(key, m)} decide={decide} />
+          ) : (
+            <p className={s.note}>{planQ.isError ? (planQ.error instanceof Error && planQ.error.message) || "The plan didn’t load." : "…"}</p>
+          )
+        ) : status === "awaiting_report_review" ? (
+          v.draft_report ? (
+            <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.revision ?? 1}`} view={v} draft={v.draft_report} decide={decide} />
+          ) : (
+            <p className={s.note}>You don’t have access to every source in this report.</p>
+          )
+        ) : (
+          <Finished view={v} deal={doneAtStart} onNext={onNext} />
         )}
-      </footer>
-    </>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,68 @@
+"use client";
+/** Soi 1 thẻ (/board): cả bàn tối đi, thẻ phóng từ chỗ của nó ra giữa màn. Bấm thẻ để lật xem dòng SQL; ✓ / ✗ ngay tại đây;
+ *  bấm ra ngoài hoặc Esc thì thẻ bay về chỗ cũ. */
+import { useLayoutEffect, useRef, useState } from "react";
+import type { PlanCard } from "@/lib/plan-cards";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { CLOSE_MS, SqlText, Veil } from "./sheet";
+import { CardFace, Judge, type Verdict } from "./slot";
+import c from "./cards.module.css";
+
+export function InspectCard({
+  card,
+  sql,
+  from,
+  verdict,
+  onJudge,
+  onClose,
+}: {
+  card: PlanCard;
+  sql: { lines: string[]; note: string };
+  from: DOMRect;
+  verdict?: Verdict;
+  onJudge: (v: Verdict) => void;
+  onClose: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const [flip, setFlip] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const small = () => {
+    const to = box.current!.getBoundingClientRect();
+    return `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`;
+  };
+  useLayoutEffect(() => {
+    if (reduced) return;
+    box.current?.animate([{ transform: `${small()} rotate(-8deg)` }, { transform: "scale(1.05) rotate(1.5deg)", offset: 0.75 }, { transform: "none" }], {
+      duration: 320,
+      easing: "cubic-bezier(.05,.75,.2,1)",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mở
+  }, []);
+
+  return (
+    <Veil label={`${card.label}: ${card.value}`} onClose={onClose} onClosing={() => box.current?.animate([{ transform: "none" }, { transform: small(), opacity: 0.4 }], { duration: CLOSE_MS, easing: "ease-in", fill: "forwards" })}>
+      <div className={c.inspect}>
+        <div ref={box}>
+          <button type="button" className={c.slot} data-flipped={flip || undefined} data-verdict={verdict} aria-label={flip ? "Turn the card back" : "Turn the card over to see its SQL"} onClick={() => setFlip((f) => !f)}>
+            <CardFace card={card} verdict={verdict} />
+            <span className={c.back} aria-hidden={!flip}>
+              <span className={c.title}>SQL</span>
+              {sql.lines.length > 0 && (
+                <code>
+                  {sql.lines.map((l) => (
+                    <span key={l}>
+                      <SqlText sql={l} />
+                    </span>
+                  ))}
+                </code>
+              )}
+              <span className={c.hint}>{sql.note}</span>
+            </span>
+          </button>
+        </div>
+        <Judge label={card.label} verdict={verdict} onJudge={onJudge} />
+        <p className={c.tip}>Click the card to turn it over</p>
+      </div>
+    </Veil>
+  );
+}
