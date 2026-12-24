@@ -8,13 +8,14 @@
  */
 import { Fragment, useMemo, type CSSProperties } from "react";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
-import type { PublishedInsight, PublishedReport } from "@/lib/contract";
+import type { PublishedInsight, PublishedReport, ReportContext } from "@/lib/contract";
 import type { DashCard, DashChart, DashScope } from "@/lib/dashboard-rules";
 import { domainLabel } from "@/lib/copy";
 import { format } from "@/lib/dash-format";
 import { formatSummaryMoney } from "@/lib/format";
 import { sayPeriods, scopeText } from "@/lib/period-text";
 import { restCards, type Answer, type Story } from "@/lib/report-answer";
+import { analystNote, recheckNote, scopeLabel } from "@/lib/report-scope";
 import { TONE, faded, seriesColor } from "./charts";
 import { lineBreaks } from "./report";
 import c from "./charts.module.css";
@@ -23,6 +24,7 @@ import s from "./shelf.module.css";
 
 export interface OverviewParts {
   report: PublishedReport;
+  context?: ReportContext | null;
   cards: DashCard[];
   charts: DashChart[];
   scope: DashScope | null;
@@ -31,14 +33,14 @@ export interface OverviewParts {
 }
 
 /** Mặt card. Báo cáo không có số để trả lời → lưới số (không có cả số thì lời Analyst), ai duyệt lúc nào. */
-export function OverviewFace({ report, cards, charts, scope, sentences, answer }: OverviewParts) {
+export function OverviewFace({ report, context, cards, charts, scope, sentences, answer }: OverviewParts) {
   const d = new Date(report.published_at);
   const insights = report.business_insights?.length ?? 0;
   return (
     <span className={`${s.face} ${o.face}`}>
       <Head scope={scope} answer={answer} />
       {answer ? (
-        <BigAnswer answer={answer} charts={charts} />
+        <BigAnswer answer={answer} charts={charts} context={context} />
       ) : cards.length > 0 ? (
         <span className={o.grid3} data-few={cards.length <= 4}>
           {cards.map((x) => (
@@ -68,7 +70,7 @@ export function OverviewFace({ report, cards, charts, scope, sentences, answer }
 
 /** Bên trong card. Trái: câu trả lời + lời Analyst; phải: hình kể chuyện, không có hình thì lời Analyst sang phải.
  *  Không có cả câu trả lời bằng số → lời Analyst thành chữ to, dưới là dải số. */
-export function OverviewInside({ report, cards, charts, scope, sentences, answer }: OverviewParts) {
+export function OverviewInside({ report, context, cards, charts, scope, sentences, answer }: OverviewParts) {
   // Campaign bị ⚑ mà câu trả lời lớn chưa nhắc tới.
   const flags = cards.flatMap((x) => (x.attention && x.note ? x.note.split("\n") : [])).filter((x) => !answer || !x.startsWith(`${answer.name} ·`));
   const [lead, others] = useMemo(() => wordsOf(report.summary_text, sentences), [report.summary_text, sentences]);
@@ -91,7 +93,7 @@ export function OverviewInside({ report, cards, charts, scope, sentences, answer
       {answer ? (
         <div className={o.main}>
           <div className={o.left}>
-            <BigAnswer answer={answer} charts={charts} />
+            <BigAnswer answer={answer} charts={charts} context={context} />
             {story && words}
           </div>
           <div className={o.right}>
@@ -112,7 +114,7 @@ export function OverviewInside({ report, cards, charts, scope, sentences, answer
         </>
       )}
       <Insights items={report.business_insights ?? []} />
-      <Meta report={report} />
+      <Meta report={report} context={context} />
     </div>
   );
 }
@@ -154,14 +156,27 @@ function colorIn(charts: DashChart[], key: string | undefined): string | undefin
 
 /** Câu trả lời của ticket bằng 1 dòng số lớn: số của ai, từ bao nhiêu → bao nhiêu; dưới mỗi số là nó là gì (ô màu = màu của
  *  chuỗi đó trên biểu đồ bên cạnh). */
-function BigAnswer({ answer: { name, note, unit, figures }, charts }: { answer: Answer; charts: DashChart[] }) {
+function BigAnswer({ answer: { name, note, unit, figures }, charts, context }: { answer: Answer } & Pick<OverviewParts, "charts" | "context">) {
+  const changed = analystNote(context);
+  // Analyst đổi kênh thì câu của Analyst đã nói kênh nào → khỏi nói 2 lần.
+  const about = [context?.changed_by_analyst.includes("channels") ? undefined : scopeLabel(context), note].filter(Boolean).join(" · ");
   const text = figures.map((f) => format(f.value, unit));
   const colors = figures.map((f) => colorIn(charts, f.series));
   return (
     <span className={o.answer} style={{ "--chars": text.join("→→").length } as CSSProperties}>
       <span className={o.name}>
         <span>{name}</span>
-        {note && <small>{note}</small>}
+        {(about || changed) && (
+          <small>
+            {about}
+            {changed && (
+              <em>
+                {about && " · "}
+                {changed}
+              </em>
+            )}
+          </small>
+        )}
       </span>
       <span className={o.figures}>
         {figures.map((f, i) => (
@@ -296,12 +311,14 @@ function leadCount(sentences: readonly string[]): number {
 }
 
 /** Chân card: ngày duyệt · người duyệt, nguồn số liệu mỗi domain. */
-function Meta({ report }: { report: PublishedReport }) {
+function Meta({ report, context }: Pick<OverviewParts, "report" | "context">) {
   const d = new Date(report.published_at);
+  const again = recheckNote(context);
   return (
     <footer className={o.meta}>
       <span>
         {report.approved_by ? `${pad(d.getHours())}:${pad(d.getMinutes())} · ${day(d)} · approved by ${report.approved_by}` : DRAFT}
+        {again && ` · ${again}`}
       </span>
       {report.sources.map((x) => (
         <span key={x.domain}>

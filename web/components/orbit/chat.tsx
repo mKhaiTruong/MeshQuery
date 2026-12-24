@@ -149,10 +149,10 @@ function Reply({ turn }: { turn: Turn }) {
 
 /** Lời đang hiện: `k` đổi = lời khác hẳn → Morph chuyển cảnh. */
 function lineOf({ error }: Turn, v: TicketView | undefined): { k: string; status: string; body: ReactNode } {
-  if (error) return { k: "error", status: "error", body: <Words text={errorText(error)} /> };
+  if (error) return { k: "error", status: error instanceof ApiRequestError && error.isBusy ? "busy" : "error", body: <Words text={errorText(error)} /> };
   if (!v) return { k: "reading", status: "reading", body: <span className={s.shimmer}>Reading your question…</span> };
   const { status } = v.ticket;
-  if (status === "published" && v.published_report) return { k: status, status, body: <ReportView report={v.published_report} /> };
+  if (status === "published" && v.published_report) return { k: status, status, body: <ReportView report={v.published_report} context={v.report_context} /> };
   const text = replyText(v);
   if (status !== "needs_clarification") return { k: `${status}:${text}`, status, body: <Words text={text} /> };
   return {

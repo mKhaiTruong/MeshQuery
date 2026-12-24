@@ -32,6 +32,10 @@ export class ApiRequestError extends Error {
   get isValidation() {
     return this.status === 422 && this.body.code === VALIDATION_CODE;
   }
+  /** 503 `provider_busy`: đường tới AI kẹt, app đã tự gửi lại mà chưa qua. Không phải lỗi của ai → báo nhẹ, không tô đỏ. */
+  get isBusy() {
+    return this.body.code === "provider_busy";
+  }
   /** 429 `rate_limited`: hết lượt gọi LLM trong ngày của toàn app; ticket / plan / draft không đổi. */
   get isRateLimited() {
     return this.status === 429;

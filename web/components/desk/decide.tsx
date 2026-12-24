@@ -16,7 +16,7 @@ export type Asking = "revise" | "reject" | null;
 export function useDecide(id: string, onDecided: (v: TicketView) => void) {
   const reload = useReloadTicket(id);
   const [busy, setBusy] = useState<DecisionAction | null>(null);
-  const [error, setError] = useState<{ message: string; suggestions: string[] } | null>(null);
+  const [error, setError] = useState<{ message: string; suggestions: string[]; soft?: boolean } | null>(null);
   const run = async (action: DecisionAction, call: () => Promise<TicketView>) => {
     if (busy) return;
     setBusy(action);
@@ -26,7 +26,7 @@ export function useDecide(id: string, onDecided: (v: TicketView) => void) {
     } catch (e) {
       const api = e instanceof ApiRequestError ? e : null;
       if (api?.status === 409) await reload();
-      setError({ message: english(api?.message) ?? "That didn’t go through. Try again.", suggestions: api?.body.suggestions ?? [] });
+      setError({ message: english(api?.message) ?? "That didn’t go through. Try again.", suggestions: api?.body.suggestions ?? [], soft: api?.isBusy || api?.isConflict });
     } finally {
       setBusy(null);
     }
@@ -81,7 +81,7 @@ export function DecisionBar({
   return (
     <footer className={s.bar} data-mode={asking ? undefined : mode} aria-busy={!!busy}>
       {error && (
-        <p className={s.error} role="alert">
+        <p className={s.error} role="alert" data-soft={error.soft || undefined}>
           {error.message}
         </p>
       )}

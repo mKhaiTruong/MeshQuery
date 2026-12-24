@@ -54,6 +54,7 @@
   --read-w: 720px; /* mặt SQL */
   --sql-fs: 16px;
   --look-ms: 320ms;
+  --judged-ms: 420ms; /* chấm xong đứng lại cho thấy dấu rồi mới bay về */
   --flip-ms: 520ms;
   --veil-a: 0.86;
   /* chạy SQL: vòng chấm trên lưng thẻ quay 1 vòng */
@@ -654,6 +655,9 @@
   line-height: 1.45;
   color: var(--alarm);
 }
+.error[data-soft] {
+  color: var(--muted);
+}
 .act,
 .quiet,
 .chip {
@@ -863,6 +867,22 @@
   font-weight: 400;
   color: var(--deep-muted);
 }
+/* Gate 2 của câu đã duyệt trước đó mà số đã đổi: lần trước cạnh bây giờ. */
+.versus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+.versus h3 {
+  margin-bottom: 10px;
+}
+.versus p {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+.versus > :first-child p {
+  color: var(--deep-muted);
+}
 .why {
   margin-bottom: 12px;
   color: var(--deep-muted);
@@ -968,6 +988,10 @@
 
 /* Cửa sổ thấp (laptop 1280×700): bớt khoảng thở để Gate 2 và ticket hỏi dài không phải cuộn. */
 @media (max-height: 760px) {
+  .stage:has(> .problem + .report) {
+    gap: 6px;
+    padding-bottom: 0; /* thêm dòng "Approved before…" trên các card mà vẫn vừa cửa sổ thấp */
+  }
   .root {
     --sql-fs: 15px;
     --question-fs: 22px; /* câu hỏi 6 dòng + tiến trình vẫn vừa cột trái */

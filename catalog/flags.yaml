@@ -31,6 +31,13 @@ llm_region_retries:
   what: "Số lần tự gửi lại khi OpenRouter từ chối 403 'not available in your region' (đường mạng rơi vào trạm bị chặn, vd Hong Kong), mỗi lần 1 kết nối mới (`src/services/llm_transport.py`). Hết lượt → 503 provider_busy, UI báo thử lại sau 2 phút. 0 = không thử lại."
   runbook: "Monitor llm_region_refused có gave_up → mạng đang kẹt: chờ vài phút hoặc đổi mạng. Kéo dài cả giờ → đổi provider / LLM_BASE_URL."
 
+reuse_approved:
+  env: REUSE_APPROVED
+  type: bool
+  default: true
+  what: "Câu hỏi + mọi câu trả lời giống hệt 1 ticket đã gửi của chính Manager đó → không gọi LLM, chạy lại SQL đã duyệt: số y hệt thì trả báo cáo cũ ngay, số khác thì vào thẳng Gate 2 kèm báo cáo cũ (`src/services/ticket_reuse.py`)."
+  runbook: "Nghi trả nhầm báo cáo của câu khác, hoặc muốn Analyst duyệt lại từ đầu → REUSE_APPROVED=0. Đếm ở monitor stage reuse (same_numbers / new_numbers / recheck_failed)."
+
 llm_cache:
   env: LLM_CACHE
   type: str

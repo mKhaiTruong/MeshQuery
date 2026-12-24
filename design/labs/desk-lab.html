@@ -161,6 +161,7 @@ const TABS = {
     ["--read-w", "Mặt SQL rộng", 360, 1000, 10, "px; bấm thẻ đang soi để lật", "look"],
     ["--sql-fs", "Cỡ chữ SQL", 11, 26, 1, "px", "look"],
     ["--look-ms", "Thời gian phóng ra", 80, 1200, 10, "ms", "look"],
+    ["--judged-ms", "Chấm xong đứng lại", 0, 1500, 10, "ms, rồi thẻ tự bay về", "look"],
     ["--veil-a", "Bàn tối đi", 0, 1, 0.01, "1 = đen kịt", "look"],
     ["Lật và chạy SQL"],
     ["--flip-ms", "Thời gian lật thẻ", 100, 2000, 10, "ms, cả lúc lật xem SQL lẫn lúc úp xuống chạy", "run"],
@@ -387,7 +388,12 @@ function inspect(k) {
   ) };
   box = look.veil.querySelector(".inspect > div");
   look.veil.querySelector(".slot").onclick = (e) => e.currentTarget.toggleAttribute("data-flipped");
-  look.veil.querySelectorAll(".judge button").forEach((b) => (b.onclick = () => judge(k, b.dataset.v)));
+  look.veil.querySelectorAll(".judge button").forEach((b) => (b.onclick = () => {
+    const mine = look, marked = on.verdicts[k] !== b.dataset.v;
+    clearTimeout(mine.leave);
+    judge(k, b.dataset.v);
+    if (marked) mine.leave = setTimeout(mine.close, knob("--judged-ms") / rate);
+  }));
   paint();
   box.animate([{ transform: `${small()} rotate(-8deg)` }, { transform: "scale(1.05) rotate(1.5deg)", offset: 0.75 }, { transform: "none" }], { duration: knob("--look-ms"), easing: "cubic-bezier(.05,.75,.2,1)" });
 }

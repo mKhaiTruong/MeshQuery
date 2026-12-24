@@ -155,6 +155,19 @@ export interface TicketView {
   error?: ApiError | null;
   clarifications?: string[]; // câu Manager đã trả lời ở /clarification, theo thứ tự; mọi role (backend luôn gửi, [] nếu chưa có)
   insight_gate?: InsightGate | null; // chỉ analyst khi draft có business_insights; blocking > 0 → approve 422
+  report_context?: ReportContext | null; // khi có báo cáo (nháp hoặc đã gửi)
+  previous_report?: PublishedReport | null; // chỉ analyst ở Gate 2: câu đã được duyệt trước đó nhưng số đã đổi
+}
+
+/** Phần Analyst đã đổi so với kế hoạch đầu tiên. */
+export type AnalystChange = "channels" | "period" | "metric" | "grain" | "threshold";
+
+/** Báo cáo nói về phạm vi nào và vì sao (backend src/models/report_context.py). */
+export interface ReportContext {
+  channels: string[] | null; // chỉ tính các kênh này; null = mọi kênh
+  exclude_channels: string[] | null;
+  changed_by_analyst: AnalystChange[];
+  rechecked_at: string | null; // câu đã duyệt trước đó: lúc app chạy lại SQL và ra đúng số cũ
 }
 
 /** Gate 2: đếm nhận định; còn `blocking` (chưa xác minh / unsupported) thì không publish được. */

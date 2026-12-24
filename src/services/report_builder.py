@@ -30,6 +30,26 @@ METRIC_DEFINITIONS: dict[Domain, str] = {
         "Net Sales = gross − discount − refund (≤ 30 ngày, ≤ as_of_date), attribution Linear"
     ),
 }
+# Chỉ số không phải ROAS: hỏi chi phí mà chân báo cáo ghi công thức ROAS thì người đọc rối (Khuê thử 2026-12-24).
+_AMOUNTS: dict[Domain, dict[str, str]] = {
+    Domain.MARKETING: {
+        "ad_spend": "Chi phí quảng cáo = tổng spend theo ngày chi",
+        "attributed_revenue": "Doanh thu nền tảng = attributed_revenue (do nền tảng ads tự báo)",
+    },
+    Domain.SALES: {
+        "reconciled_revenue": (
+            "Doanh thu đối soát = Net Sales × credit_weight; "
+            "Net Sales = gross − discount − refund (≤ 30 ngày, ≤ as_of_date), attribution Linear"
+        ),
+    },
+}
+_ROAS = {Domain.MARKETING: "reported_roas", Domain.SALES: "reconciled_roas"}
+
+
+def metric_definition(domain: Domain, metrics: Sequence[str]) -> str:
+    """Định nghĩa đúng chỉ số plan này tính, theo nguồn: `("marketing", ["ad_spend"])` → "Chi phí quảng cáo = …"."""
+    parts = [text for name, text in _AMOUNTS[domain].items() if name in metrics]
+    return METRIC_DEFINITIONS[domain] if _ROAS[domain] in metrics or not parts else " · ".join(parts)
 
 
 class ReportBuilder(Protocol):
@@ -102,7 +122,7 @@ class RawReportBuilder:
             SourceRef(
                 domain=domain,
                 tables=[],
-                metric_definition=METRIC_DEFINITIONS[domain],
+                metric_definition=metric_definition(domain, plan.metrics),
                 template_id=template_by_domain[domain],
             )
             for domain in plan.domains

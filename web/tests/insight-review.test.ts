@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DemoUser, DraftReport, ReportDecision } from "../lib/contract";
 import { proofOf, settleInsights } from "../lib/insight-review";
-import { engine } from "../lib/mock/engine";
+import { engine, setReuse } from "../lib/mock/engine";
 import { QUESTIONS, refillGate1 } from "../lib/mock/refill";
 import { planCards } from "../lib/plan-cards";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const ana: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
+setReuse(false); // test này hỏi đi hỏi lại 1 câu; phần dùng lại câu đã duyệt ở report-scope.test.ts
 const waiting = () => engine.listTickets(ana, "awaiting_plan_approval");
 
 /** Ticket có 4 nhận định đang chờ ở Gate 2; nhận định cuối trái với số liệu. */

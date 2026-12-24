@@ -1,7 +1,7 @@
 /** Mock: hàng Gate 1 trống thì treo bộ câu mới, để chơi thử /analyst bao nhiêu vòng cũng được (Khuê 2026-12-24: "ko có nên ko
  *  check đc"). Mỗi câu ra 1 kiểu bàn khác nhau; câu đầu là câu có nhận định AI ở Gate 2. */
 import type { DemoUser, TicketCreate } from "../contract";
-import { engine } from "./engine";
+import { engine, pickScenario } from "./engine";
 
 const MANAGER: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 export const QUESTIONS: TicketCreate[] = [
@@ -16,7 +16,7 @@ export const QUESTIONS: TicketCreate[] = [
 export function refillGate1(user: DemoUser | null): void {
   if (user?.role !== "analyst" || engine.listTickets(user, "awaiting_plan_approval").length) return;
   try {
-    for (const q of QUESTIONS) engine.createTicket(MANAGER, q);
+    for (const q of QUESTIONS) engine.createTicket(MANAGER, q, pickScenario(q.question)); // chỉ rõ kịch bản = luôn qua Gate 1, kể cả câu đã duyệt
   } catch {
     // Dev panel đang giả lập hết lượt LLM → để hàng trống.
   }

@@ -98,6 +98,7 @@ from src.services.ticket_records import (  # re-export: ticket_service.py is the
 from src.services.ticket_records import TicketRecord as TicketRecord
 from src.services.ticket_records import TicketRepository as TicketRepository
 from src.services.ticket_records import _with
+from src.services.ticket_reuse import TicketReuseMixin, report_context
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -161,7 +162,7 @@ _METRIC_DATA_ERRORS = {
 # ---------------------------------------------------------------------------
 
 
-class TicketService(TicketInsightsMixin):
+class TicketService(TicketInsightsMixin, TicketReuseMixin):
     """Điều phối Ticket → Planner → Gate 1 → Executor → ReportBuilder → Gate 2.
 
     Pattern: service layer + dependency injection (Planner / ReportBuilder là Protocol).
@@ -222,11 +223,14 @@ class TicketService(TicketInsightsMixin):
         if not full_access:
             return TicketView(
                 ticket=record.ticket, published_report=published, error=record.error, clarifications=clarifications,
+                report_context=report_context(record) if published else None,
             )
         draft = record.draft_report if record.ticket.status == "awaiting_report_review" else None
         return TicketView(
             ticket=record.ticket, plan=record.plan, draft_report=draft, published_report=published, error=record.error,
             clarifications=clarifications, insight_gate=insight_gate(draft),
+            report_context=report_context(record) if draft or published else None,
+            previous_report=record.previous_report if draft else None,
         )
 
     def get(self, ticket_id: str, viewer: Viewer) -> TicketRecord:
@@ -266,8 +270,10 @@ class TicketService(TicketInsightsMixin):
 
     # ----- Manager -----
 
-    async def create(self, request: TicketCreate, viewer: Viewer) -> TicketRecord:
+    async def create(self, request: TicketCreate, viewer: Viewer, connector: Connector | None = None) -> TicketRecord:
         """Tạo ticket và chạy Planner đồng bộ; Planner lỗi thì không lưu gì.
+
+        Có `connector` và câu này đã được duyệt → dùng lại, không gọi Planner (ticket_reuse.py).
 
         Returns:
             Record ở `awaiting_plan_approval` (plan có thể `too_broad` + error), `needs_clarification`
@@ -276,10 +282,6 @@ class TicketService(TicketInsightsMixin):
         Raises:
             PlannerError | PlanBuildError: Lỗi kỹ thuật của Planner, ticket không được lưu.
         """
-        built = await self._planner.plan(
-            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
-            knowledge_scope=_knowledge_scope(viewer),
-        )
         now = self._now()
         ticket = Ticket(
             ticket_id=str(uuid4()),
@@ -293,6 +295,13 @@ class TicketService(TicketInsightsMixin):
             updated_at=now,
         )
         record = TicketRecord(ticket=ticket)
+        if await self._reuse_approved(record, connector):
+            self.store.save(record)
+            return record
+        built = await self._planner.plan(
+            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
+            knowledge_scope=_knowledge_scope(viewer),
+        )
         self._apply_plan(record, built, now)
         self.store.save(record)
         if record.ticket.status == "unsupported" and self._rag_sql is not None:
@@ -300,7 +309,9 @@ class TicketService(TicketInsightsMixin):
         logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, viewer.user_id, record.ticket.status)
         return record
 
-    async def clarify(self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer) -> TicketRecord:
+    async def clarify(
+        self, ticket_id: str, answer: ClarificationAnswer, viewer: Viewer, connector: Connector | None = None
+    ) -> TicketRecord:
         """Trả lời câu hỏi lại: xác nhận đề xuất, hoặc ghép câu trả lời rồi chạy lại Planner.
 
         Thứ tự kiểm: sai status → 409, đủ `MAX_CLARIFICATIONS` lượt → 409, rồi mới tới 2 nhánh:
@@ -311,6 +322,7 @@ class TicketService(TicketInsightsMixin):
         - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
           (độ dài / ký tự ẩn đã chặn ở schema). Ghép câu gốc + các lượt trước + `choice` rồi chạy
           lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
+        - Cả 2 nhánh: câu hỏi + các câu trả lời giống hệt 1 ticket đã duyệt → dùng lại (ticket_reuse.py).
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
@@ -328,6 +340,7 @@ class TicketService(TicketInsightsMixin):
                 raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
             if answer.confirm:
                 self._confirm_proposal(record)
+                await self._reuse_approved(record, connector)
                 self.store.save(record)
                 return record
             if answer.choice is None:  # schema đã chặn (confirm=false → choice bắt buộc); phòng gọi trực tiếp
@@ -336,6 +349,9 @@ class TicketService(TicketInsightsMixin):
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
+            if await self._reuse_approved(record, connector, [answer.choice]):
+                self.store.save(record)
+                return record
             built = await self._planner.plan(
                 PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
                 knowledge_scope=_knowledge_scope(viewer),
@@ -440,15 +456,20 @@ class TicketService(TicketInsightsMixin):
             # execute_plan gọi DB đồng bộ → chạy ở thread riêng để không chặn event loop.
             results = await asyncio.to_thread(execute_plan, plan, record.bindings, connector)
             self._apply_results(record, plan, results, viewer)
-            if record.draft_report is not None and self._chart_selector is not None:
-                record.draft_report.chart_choice = await self._chart_selector.select(
-                    record.ticket.question, record.draft_report.evidence,
-                )
-            if record.draft_report is not None and self._business_insights is not None:
-                record.draft_report = await self._with_business_insights(record, record.draft_report)
+            if record.draft_report is not None:
+                await self._finish_draft(record)
             self.store.save(record)
             _log_decision("gate1", record, decision.action, viewer)
             return record
+
+    async def _finish_draft(self, record: TicketRecord) -> None:
+        """Phần LLM của draft mới dựng: chọn biểu đồ, viết Business Insights (mỗi cái 1 cờ)."""
+        if self._chart_selector is not None:
+            record.draft_report.chart_choice = await self._chart_selector.select(
+                record.ticket.question, record.draft_report.evidence,
+            )
+        if self._business_insights is not None:
+            record.draft_report = await self._with_business_insights(record, record.draft_report)
 
     # ----- Gate 2 -----
 
@@ -679,6 +700,7 @@ class TicketService(TicketInsightsMixin):
         record.pending_bindings = dict(built.bindings) if proposing else {}
         record.plan = None if proposing else built.plan
         record.bindings = {} if proposing else dict(built.bindings)
+        record.previous_report = None  # plan mới: số của lần duyệt trước không còn so được
         record.error = built.error
         record.ticket = _with(record.ticket, status=status, updated_at=now)
         MONITOR.record("planner", status)

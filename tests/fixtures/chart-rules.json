@@ -15,7 +15,7 @@
     },
     "visual_ids": ["trend_by_campaign:column_grouped", "trend_total:column", "trend_latest_by_campaign:hbar"],
     "kpi_ids": ["trend_latest:kpi"],
-    "cards": 3,
+    "cards": 2,
     "primary_id": "trend_by_campaign:column_grouped"
   },
   {

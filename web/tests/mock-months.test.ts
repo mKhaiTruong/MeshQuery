@@ -30,7 +30,8 @@ const disk = new Map([[KEY, JSON.stringify({ audit: [], tickets: [
 const localStorage = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) };
 Object.assign(globalThis, { window: {}, localStorage });
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { engine } = require("../lib/mock/engine") as typeof import("../lib/mock/engine"); // sau khi có localStorage
+const { engine, setReuse } = require("../lib/mock/engine") as typeof import("../lib/mock/engine"); // sau khi có localStorage
+setReuse(false); // test này hỏi đi hỏi lại 1 câu; phần dùng lại câu đã duyệt ở report-scope.test.ts
 
 const sorted = (rows: readonly unknown[]) => rows.map((r) => JSON.stringify(r)).sort();
 

@@ -45,7 +45,8 @@ function saySpan(periods: string[]): string {
 }
 
 const CHANNEL: Record<string, string> = { facebook: "Facebook", google: "Google", tiktok: "TikTok" };
-const channels = (xs: string[]) => xs.map((x) => CHANNEL[x] ?? x).join(", ");
+export const channelNames = (xs: string[]) => xs.map((x) => CHANNEL[x] ?? x).join(", ");
+const channels = channelNames;
 
 const OPERATOR: Record<FilterOperator, string> = { gt: "Over", gte: "At least", lt: "Under", lte: "At most", eq: "Exactly" };
 const amount = (v: string, unit: MetricUnit) => (unit === "VND" ? formatMetricValue(v, unit) : `${decimalNumber(v)}×`);

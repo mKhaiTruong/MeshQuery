@@ -34,7 +34,7 @@ export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) 
           </h2>
           {report ? (
             <div className={`${s.body} ${p.rise}`} style={rise(2)}>
-              <Shelf report={report} />
+              <Shelf report={report} context={v.report_context} />
             </div>
           ) : (
             <Pending v={v} />

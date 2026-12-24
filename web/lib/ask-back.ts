@@ -37,9 +37,17 @@ const ENGLISH: Record<string, string> = {
     "The words here follow the numbers, so they can’t be rewritten. Ask for different data instead: period, channel or metric.",
   "Không kết nối được backend": "Can’t reach MeshQuery. Try again in a moment.",
   [RATE_LIMITED_MESSAGE]: "Today’s AI calls are used up. Try again tomorrow.",
+  "Ước lượng số dòng quét vượt ngưỡng cho phép.": "This plan reads too much data. Narrow the period or the channels.",
 };
+/** Câu có số / trạng thái thay đổi bên trong. */
+const ENGLISH_LIKE: [RegExp, string][] = [
+  [/^Đường tới AI đang kẹt xe, vui lòng thử lại sau (\d+) phút\.$/, "The road to the AI is jammed right now. Try again in $1 minutes."],
+  [/^(Ticket đang ở |Ticket không còn |Kế hoạch đã đổi sang revision |Báo cáo đã đổi sang revision ).*$/s, "Someone already moved this ticket on. You’re looking at the latest version now."],
+  [/^Đã làm rõ \d+ lần, .*$/s, "No answers left for this one. Ask it again as a new question."],
+  [/^Ý bạn là: /, "Did you mean: "],
+];
 export const english = (message: string | null | undefined): string | undefined =>
-  message ? (ENGLISH[message.trim()] ?? message.replace(/^Ý bạn là: /, "Did you mean: ")) : undefined;
+  message ? (ENGLISH[message.trim()] ?? ENGLISH_LIKE.reduce((x, [vi, en]) => x.replace(vi, en), message.trim())) : undefined;
 
 /** Những gì Manager đã trả lời, theo thứ tự. Bấm Yes được lưu là "Xác nhận: Ý bạn là: X?" → chỉ lấy X. */
 export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>

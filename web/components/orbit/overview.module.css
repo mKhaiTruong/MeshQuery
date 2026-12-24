@@ -42,6 +42,10 @@
   letter-spacing: 0;
   color: color-mix(in srgb, var(--chat-ink) 60%, transparent);
 }
+.name small em {
+  font-style: normal;
+  color: var(--chat-ink); /* Analyst đã đổi phạm vi: phải thấy trước khi đọc số */
+}
 .figures {
   display: flex;
   align-items: flex-start;

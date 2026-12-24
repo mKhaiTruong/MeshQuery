@@ -6,9 +6,11 @@
 import { useMemo, useState } from "react";
 import { useReportDecision } from "@/hooks/mutations";
 import { EDITED_SUMMARY_MAX, type DomainResult, type DraftReport, type PublishedReport, type TicketView } from "@/lib/contract";
-import { cellNumber, formatCell, withoutIds } from "@/lib/format";
+import { cellNumber, formatCell, formatSummaryMoney, withoutIds } from "@/lib/format";
 import { settleInsights } from "@/lib/insight-review";
+import { format } from "@/lib/dash-format";
 import { sayPeriod } from "@/lib/plan-cards";
+import { reportAnswer } from "@/lib/report-answer";
 import { canApproveReport, reportSummaryMode } from "@/lib/ticket-selectors";
 import { Shelf } from "@/components/orbit/shelf";
 import { DecisionBar, type Asking, type Decide } from "./decide";
@@ -28,17 +30,27 @@ function preview(view: TicketView, draft: DraftReport, summary: string): Publish
   });
 }
 
+const stamp = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Câu này đã được duyệt rồi nhưng chạy lại ra số khác: "It was 200 tr → 250 tr when approved on 24 Dec, 17:27". */
+function lastTime(old: PublishedReport): string {
+  const answer = reportAnswer(old);
+  const was = answer && answer.figures.map((f) => format(f.value, answer.unit)).join(" → ");
+  return `Approved before, but the numbers changed${was ? `. It was ${was} on` : " since"} ${stamp(old.published_at)}.`;
+}
+
 export function ReportTable({ view, draft, decide }: { view: TicketView; draft: DraftReport; decide: Decide }) {
   const id = view.ticket.ticket_id;
   const send = useReportDecision(id, { toast: false });
   const [asking, setAsking] = useState<Asking>(null);
-  const [sheet, setSheet] = useState<"rows" | "words" | "insights" | null>(null);
+  const [sheet, setSheet] = useState<"rows" | "words" | "insights" | "versus" | null>(null);
   const [judged, setJudged] = useState<InsightVerdicts>({});
   const [summary, setSummary] = useState(draft.summary_text ?? "");
   const mode = reportSummaryMode(draft);
   const canType = mode === "editable" || mode === "required";
   const edited = canType && summary.trim() !== (draft.summary_text ?? "").trim();
   const report = useMemo(() => preview(view, draft, summary), [view, draft, summary]);
+  const before = useMemo(() => view.previous_report && withoutIds(view.previous_report), [view.previous_report]);
   const insights = draft.business_insights?.insights ?? [];
   const verdicts: InsightVerdicts = Object.fromEntries(insights.map((x) => [x.insight_id, x.insight_id in judged ? judged[x.insight_id] : x.review_status === "verified" ? "ok" : undefined]));
   const judge = (key: string, v: Verdict) => setJudged({ ...judged, [key]: verdicts[key] === v ? undefined : v });
@@ -58,10 +70,16 @@ export function ReportTable({ view, draft, decide }: { view: TicketView; draft: 
   return (
     <>
       <div className={s.stage}>
+        {before && <p className={s.problem}>{lastTime(before)}</p>}
         <div className={s.report} data-deal>
-          <Shelf report={report} />
+          <Shelf report={report} context={view.report_context} />
         </div>
         <div className={s.pulls}>
+          {before && (
+            <button type="button" className={s.pull} data-alert onClick={() => setSheet("versus")}>
+              Last time vs now ^
+            </button>
+          )}
           <button type="button" className={s.pull} onClick={() => setSheet("rows")}>
             Source rows ^
           </button>
@@ -111,6 +129,20 @@ export function ReportTable({ view, draft, decide }: { view: TicketView; draft: 
           onClose={() => setSheet(null)}
           decide={decide}
         />
+      )}
+      {sheet === "versus" && before && (
+        <Sheet title="Last time vs now" onClose={() => setSheet(null)}>
+          <div className={s.versus}>
+            <section>
+              <h3>{stamp(before.published_at)}</h3>
+              <p>{formatSummaryMoney(before.summary_text)}</p>
+            </section>
+            <section>
+              <h3>Now</h3>
+              <p>{formatSummaryMoney(report.summary_text)}</p>
+            </section>
+          </div>
+        </Sheet>
       )}
       {sheet === "rows" && (
         <Sheet title="Source rows" onClose={() => setSheet(null)}>

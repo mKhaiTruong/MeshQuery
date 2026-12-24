@@ -7,7 +7,7 @@ from src.agents.query_registry import Domain
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import DomainResult, DraftReport, QueryPlan, SourceRef
 from src.services.reconciliation import ReconciliationEngine
-from src.services.report_builder import METRIC_DEFINITIONS, RawReportBuilder
+from src.services.report_builder import RawReportBuilder, metric_definition
 
 
 class ReconciledReportBuilder:
@@ -40,6 +40,6 @@ class ReconciledReportBuilder:
                 raise ValueError("Missing or mismatched source tables in template manifest")
             sources.append(SourceRef(
                 domain=query.domain, tables=template.tables,
-                metric_definition=METRIC_DEFINITIONS[query.domain], template_id=query.template_id,
+                metric_definition=metric_definition(query.domain, plan.metrics), template_id=query.template_id,
             ))
         return sources

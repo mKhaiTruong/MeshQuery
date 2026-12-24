@@ -1,6 +1,7 @@
 """Ticket records and repositories (split from ticket_service.py, which re-exports it)."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol
 
 from src.agents.template_selector import BindValue
@@ -27,6 +28,7 @@ class TicketRecord:
     `plan_history` giữ các plan cũ (`superseded`) sau mỗi lần revise, chỉ để audit, không ra API.
     `pending_plan` / `pending_bindings`: plan dựng sẵn cho `error.proposal` (#120), chờ Manager
     bấm [Đúng]; không bao giờ ra API, bị xóa ở mọi lần `_apply_plan` không có proposal.
+    `rechecked_at` / `previous_report`: câu đã được duyệt trước đó (xem ticket_reuse.py): số vẫn thế / số đã đổi.
     """
 
     ticket: Ticket
@@ -40,6 +42,8 @@ class TicketRecord:
     published_report: PublishedReport | None = None
     clarifications: list[str] = field(default_factory=list)
     plan_history: list[QueryPlan] = field(default_factory=list)
+    rechecked_at: datetime | None = None
+    previous_report: PublishedReport | None = None
 
 
 class TicketRepository(Protocol):

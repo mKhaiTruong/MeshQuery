@@ -29,6 +29,14 @@
   text-decoration-color: color-mix(in srgb, var(--chat-ink) 35%, transparent);
 }
 
+/* Phạm vi Analyst đã đổi, hoặc bản đã duyệt vừa được chạy lại. */
+.about {
+  margin-top: -16px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chat-ink) 62%, transparent);
+}
+
 /* 1 khung biểu đồ + hàng số nhỏ để đổi biểu đồ. */
 .stage {
   display: flex;

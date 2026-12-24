@@ -17,7 +17,7 @@ export function Answer({ view }: { view: TicketView }) {
   const clarify = useClarify(view.ticket.ticket_id);
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string | null>(null); // nút đang gửi
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; soft?: boolean } | null>(null);
   const busy = clarify.isPending;
   const answered = view.clarifications?.length ?? 0;
   const left = MAX_CLARIFICATIONS - answered;
@@ -31,7 +31,10 @@ export function Answer({ view }: { view: TicketView }) {
     clarify
       .mutateAsync(body)
       .then(() => setText(""))
-      .catch((e: unknown) => setError((e instanceof ApiRequestError && english(e.message)) || "Your answer didn’t go through. Try again."))
+      .catch((e: unknown) => {
+        const api = e instanceof ApiRequestError ? e : null;
+        setError({ text: english(api?.message) ?? "Your answer didn’t go through. Try again.", soft: api?.isBusy });
+      })
       .finally(() => setPicked(null));
   };
   const onSubmit = (e: FormEvent) => {
@@ -69,8 +72,8 @@ export function Answer({ view }: { view: TicketView }) {
         </form>
       </div>
       {error ? (
-        <p className={s.note} role="alert" data-error>
-          {error}
+        <p className={s.note} role="alert" data-error={!error.soft || undefined}>
+          {error.text}
         </p>
       ) : (
         answered > 0 && <p className={s.note}>{left === 1 ? "Last answer before this question closes." : `${left} answers left.`}</p>

@@ -387,12 +387,15 @@ async def create_ticket(
     user: Manager,
     service: Service,
     response: Response,
+    connector: Annotated[Connector, Depends(get_connector)],
     idempotency_key: Annotated[str | None, Header(alias=idempotency.HEADER)] = None,
 ) -> TicketView | JSONResponse:
     """Tạo ticket từ câu hỏi của Manager và chạy Planner đồng bộ.
 
     Header `Idempotency-Key` (tuỳ chọn, vd uuid mỗi lần soạn câu): gửi lại cùng key + cùng body → trả lại ticket
     đã tạo (header `Idempotent-Replayed: true`, không gọi Planner / LLM); cùng key khác body → 422.
+    Câu đã được duyệt (cờ `reuse_approved`): chạy lại SQL đã duyệt → `published` ngay, hoặc `awaiting_report_review`
+    khi số đã đổi.
 
     Returns:
         Ticket ở `awaiting_plan_approval` (plan có thể `too_broad`), `needs_clarification`
@@ -401,7 +404,7 @@ async def create_ticket(
     """
     try:
         if idempotency_key is None:
-            return service.view(await service.create(request, user), user)
+            return service.view(await service.create(request, user, connector), user)
         key = idempotency.check_key(idempotency_key)
         body = idempotency.fingerprint(request.model_dump_json())
         async with _IDEMPOTENCY.slot(user.user_id, key, body) as slot:
@@ -409,7 +412,7 @@ async def create_ticket(
                 response.headers["Idempotent-Replayed"] = "true"
                 MONITOR.record("idempotency", "replayed")
                 return service.view(service.get(slot.ticket_id, user), user)
-            record = await service.create(request, user)
+            record = await service.create(request, user, connector)
             _IDEMPOTENCY.remember(slot, record.ticket.ticket_id, body)
     except _HANDLED_ERRORS as exc:
         return _error_response(exc)
@@ -469,7 +472,8 @@ async def delete_ticket(ticket_id: str, user: Manager, service: Service) -> Resp
 
 @router.post("/tickets/{ticket_id}/clarification", response_model=TicketView)
 async def clarify_ticket(
-    ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service
+    ticket_id: str, answer: ClarificationAnswer, user: Manager, service: Service,
+    connector: Annotated[Connector, Depends(get_connector)],
 ) -> TicketView | JSONResponse:
     """Manager trả lời khi ticket `needs_clarification` (chọn chip hoặc tự gõ) → Planner chạy lại (đồng bộ).
 
@@ -479,7 +483,7 @@ async def clarify_ticket(
         quá dài), `502` / `500` (Planner lỗi).
     """
     try:
-        return service.view(await service.clarify(ticket_id, answer, user), user)
+        return service.view(await service.clarify(ticket_id, answer, user, connector), user)
     except _HANDLED_ERRORS as exc:
         return _error_response(exc, ticket_id)
 

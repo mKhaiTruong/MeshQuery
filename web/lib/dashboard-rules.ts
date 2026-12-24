@@ -483,7 +483,7 @@ function trendDashboard(t: TrendTable): Built {
             },
           ]
         : []),
-      ...(best !== null && last > 0 ? [{ label: "Kỳ cao nhất", value: totals[best], unit: t.unit, note: t.periods[best] }] : []),
+      ...(best !== null && last > 1 ? [{ label: "Kỳ cao nhất", value: totals[best], unit: t.unit, note: t.periods[best] }] : []),
     ],
     charts: present([
       pairs,

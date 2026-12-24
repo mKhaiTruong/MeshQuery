@@ -7,11 +7,12 @@
  * Trang t9 (1 ticket Ready mở từ History) là kệ đĩa: shelf.tsx.
  */
 import { Fragment, useMemo, useState } from "react";
-import type { PublishedReport } from "@/lib/contract";
+import type { PublishedReport, ReportContext } from "@/lib/contract";
 import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, type SentenceLink } from "@/lib/sentence-charts";
 import { splitSentences } from "@/hooks/useReportReader";
 import { formatSummaryMoney, withoutIds } from "@/lib/format";
+import { analystNote, recheckNote, sentence } from "@/lib/report-scope";
 import { MiniChart } from "./charts";
 import s from "./report.module.css";
 
@@ -23,7 +24,7 @@ export function useReportParts(report: PublishedReport) {
   return { cards, charts, scope, sentences, links };
 }
 
-export function ReportView({ report: raw }: { report: PublishedReport }) {
+export function ReportView({ report: raw, context }: { report: PublishedReport; context?: ReportContext | null }) {
   const report = useMemo(() => withoutIds(raw), [raw]);
   const { charts, sentences, links } = useReportParts(report);
   const breaks = useMemo(() => lineBreaks(report.summary_text, sentences), [report.summary_text, sentences]);
@@ -32,6 +33,8 @@ export function ReportView({ report: raw }: { report: PublishedReport }) {
   const focus: SentenceLink[] = hover === null ? [] : (links[hover] ?? []);
 
   // Câu đang rê nói tới biểu đồ nào thì tạm hiện biểu đồ đó; rời câu → về biểu đồ đã chọn.
+  const again = recheckNote(context);
+  const about = sentence([analystNote(context), again, again && `approved by ${report.approved_by}`]);
   const shown = charts.find((c) => c.id === (focus[0]?.chartId ?? charts[pick]?.id));
 
   return (
@@ -52,6 +55,7 @@ export function ReportView({ report: raw }: { report: PublishedReport }) {
           </Fragment>
         ))}
       </p>
+      {about && <p className={s.about}>{about}</p>}
       {shown && (
         <div className={s.stage}>
           {charts.length > 1 && (

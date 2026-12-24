@@ -193,6 +193,13 @@ Manager ──POST /tickets──▶ Ticket
 | `confirm` | `bool` | optional (mặc định `false`) | `true` = Manager bấm **[Đúng]** cho `error.proposal` (mục 1 #19). `confirm = true` mà `choice` có giá trị → `422` |
 
 > Planner ghép `question` gốc + các `choice` trước đó + `choice` mới rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
+>
+> **Câu đã được duyệt rồi** (cờ `reuse_approved`, `src/services/ticket_reuse.py`): `POST /tickets` và `/clarification` so câu hỏi + mọi câu trả lời với các ticket `published` của chính Manager đó. Y hệt → chạy lại SQL đã duyệt, không gọi LLM:
+> - số không đổi → `published` ngay, giữ `approved_by` + `published_at` gốc, `report_context.rechecked_at` = lúc chạy lại;
+> - số đã đổi → thẳng `awaiting_report_review`, `previous_report` (chỉ Analyst thấy) = bản đã duyệt lần trước;
+> - chạy lỗi, hoặc câu nói mốc thời gian trôi ("tháng này", "tuần rồi") → đi đường thường.
+>
+> `TicketView.report_context` = `{channels, exclude_channels, changed_by_analyst, rechecked_at}`: phạm vi thật của báo cáo và phần Analyst đã đổi so với kế hoạch đầu tiên. Không chứa nội dung góp ý của Analyst.
 > Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
 >
 > **`confirm: true`** (chỉ hợp lệ khi ticket đang có `error.proposal`):

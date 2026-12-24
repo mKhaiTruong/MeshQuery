@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal, NamedTuple, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
+from src.models.report_context import InsightGate, ReportContext
 
 # ---------------------------------------------------------------------------
 # API contract MeshQuery — Ticket flow (docs/api_contract.md mục 3–5, MVP1)
@@ -239,13 +240,6 @@ class Error(BaseModel):
         return self
 
 
-class InsightGate(BaseModel):
-    """Gate 2: đếm insight; `blocking` > 0 → approve bị 422 (phải verify hoặc remove trước)."""
-    total: int = Field(ge=0)
-    publishable: int = Field(ge=0)
-    blocking: int = Field(ge=0)
-
-
 class TicketView(BaseModel):
     """Response chung của `/tickets*` và 2 decision (contract mục 5). Validator ép `error` khớp status (mục 3),
     report chỉ đi với đúng status; `plan` / `draft_report` có thể `null` theo quyền xem (mục 5 › Quyền xem)."""
@@ -260,6 +254,8 @@ class TicketView(BaseModel):
         default_factory=list, description="Câu Manager đã trả lời ở /clarification, theo thứ tự (mọi role)"
     )
     insight_gate: InsightGate | None = Field(default=None, description="Chỉ khi draft_report có business_insights")
+    report_context: ReportContext | None = Field(default=None, description="Phạm vi của báo cáo, khi có báo cáo")
+    previous_report: "PublishedReport | None" = Field(default=None, description="Chỉ analyst: bản đã duyệt lần trước, số cũ")
 
     @model_validator(mode="after")
     def _check_reports(self) -> "TicketView":

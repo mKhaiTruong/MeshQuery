@@ -2,7 +2,7 @@
  * Smoke test mock engine (chạy: npx tsx tests/engine.smoke.ts).
  * Kiểm luồng chính UC03 + các nhánh lỗi theo docs/frontend/contract/mocks/README.md.
  */
-import { engine, pickScenario } from "../lib/mock/engine";
+import { engine, pickScenario, setReuse } from "../lib/mock/engine";
 import { english } from "../lib/ask-back";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser, DraftReport } from "../lib/contract";
@@ -47,6 +47,7 @@ ok(status(() => engine.listTickets(null)) === 401, "không user → 401");
 
 // UC03 đủ 2 gate
 const uc03Question = "Tháng 10, campaign nào Reported ROAS cao nhưng Reconciled ROAS thấp?";
+setReuse(false); // test này hỏi đi hỏi lại 1 câu; phần dùng lại câu đã duyệt ở report-scope.test.ts
 const v1 = engine.createTicket(mgr, { question: uc03Question });
 const id = v1.ticket.ticket_id;
 ok(v1.ticket.status === "awaiting_plan_approval" && v1.plan === null, "tạo ticket → awaiting_plan_approval, manager không thấy plan");

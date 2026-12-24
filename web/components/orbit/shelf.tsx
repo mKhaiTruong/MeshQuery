@@ -14,7 +14,7 @@ import { ArrowRight, ChartBarBig, ChartColumnBig, ChartLine, ChartPie, type Luci
 import { createPortal } from "react-dom";
 import type { DashChart } from "@/lib/dashboard-rules";
 import { splitTitle } from "@/components/report/dashboardFormat";
-import type { PublishedReport } from "@/lib/contract";
+import type { PublishedReport, ReportContext } from "@/lib/contract";
 import { scopeText } from "@/lib/period-text";
 import { reportAnswer } from "@/lib/report-answer";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -39,11 +39,11 @@ type Rect = { left: number; top: number; width: number; height: number };
 type Phase = "opening" | "open" | "closing";
 const OVERVIEW = "__overview"; // id của card Tổng quan (không trùng id biểu đồ)
 
-export function Shelf({ report }: { report: PublishedReport }) {
+export function Shelf({ report, context }: { report: PublishedReport; context?: ReportContext | null }) {
   const { cards, charts, scope, sentences } = useReportParts(report);
   const answer = useMemo(() => reportAnswer(report), [report]);
   const stars = useMemo(() => starsOf(charts, answer?.name), [charts, answer]);
-  const overview = { report, cards, charts, scope, sentences, answer };
+  const overview = { report, context, cards, charts, scope, sentences, answer };
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const sleeves = useRef(new Map<string, HTMLButtonElement>());

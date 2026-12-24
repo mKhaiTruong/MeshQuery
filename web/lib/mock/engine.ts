@@ -3,7 +3,7 @@
  * Mô phỏng FastAPI /api/v1/tickets* (state ở "server" = Map trong module).
  * Kịch bản + dựng plan/draft/sources: ./scenarios.ts. Kiểm chữ đầu vào + số trong lời đã sửa: ./validate.ts.
  */
-import type { ApiError, ClarificationAnswer, DemoUser, DomainId, DraftReport, InsightEvidence, PlanDecision, PublishedInsight, PublishedReport, QueryPlan, ReportDecision, Ticket, TicketCreate, TicketStatus, TicketView } from "../contract";
+import type { ClarificationAnswer, DemoUser, DomainId, DraftReport, InsightEvidence, PlanDecision, PublishedInsight, PublishedReport, QueryPlan, ReportDecision, Ticket, TicketCreate, TicketStatus, TicketView } from "../contract";
 import { DOMAINS, EDITED_SUMMARY_MAX, FEEDBACK_MAX, QUESTION_MAX, REPORT_REVISE_SUGGESTIONS } from "../contract";
 import { RATE_LIMITED_MESSAGE, VALIDATION_CODE, formatValidationDetail } from "../api-error";
 import { checkEditedSummaryGrounding, err, validateText } from "./validate";
@@ -15,20 +15,10 @@ import clarify from "./data/scenarios/clarify.json";
 import unsupported from "./data/scenarios/unsupported.json";
 import { DEFAULT_SCENARIO, MOCK_VERSION, insightScenario, clone, sc, matchScenario, pickScenario, buildDraft, buildPlan, buildSources } from "./scenarios";
 import { askInMonth, inMonth, monthsIn, periodsOf, planFor, runPlan } from "./run-plan";
+import { cannotRegenerateMessage, summaryLocked } from "./locked-summary";
+import { approvedBefore, reportContext } from "./reuse";
+import type { MockTicket } from "./ticket";
 export { SCENARIO_IDS, pickScenario } from "./scenarios";
-
-interface MockTicket {
-  ticket: Ticket;
-  scenario: string;
-  plan: QueryPlan | null;
-  draft: DraftReport | null;
-  published: PublishedReport | null;
-  error: ApiError | null;
-  /** Câu Manager đã gửi ở /clarification, theo thứ tự. Optional: store cũ trong localStorage chưa có field này. */
-  clarifications?: string[];
-  /** Góp ý Revise đổi plan, theo thứ tự (vd "Đổi kỳ sang 2026-09"). Optional như trên. */
-  revisions?: string[];
-}
 
 export interface AuditEntry {
   at: string;
@@ -85,7 +75,19 @@ function runPlanner(mt: MockTicket, scenarioId: string, revision = 1) {
   }
   const note = mt.revisions?.at(-1);
   mt.plan = { ...run.plan, revision, summary: run.plan.summary + (note ? ` (Đã áp dụng góp ý: "${note}")` : "") };
+  if (revision === 1) mt.first = mt.plan.params;
   setStatus(mt, "awaiting_plan_approval");
+}
+
+/** Câu đã được duyệt rồi (./reuse.ts) → trả luôn báo cáo đó. Test hỏi đi hỏi lại 1 câu thì tắt (`setReuse`). */
+let reuseOn = true;
+export const setReuse = (on: boolean) => void (reuseOn = on);
+function reuse(mt: MockTicket) {
+  const old = reuseOn && approvedBefore(mt, store.values());
+  if (!old) return;
+  const { plan, first, draft, published, revisions } = clone(old);
+  Object.assign(mt, { plan, first, draft, published, revisions, error: null, recheckedAt: now() });
+  setStatus(mt, "published");
 }
 
 /** Gate 1 approve → chạy execution của kịch bản. */
@@ -167,18 +169,6 @@ function representSummary(d: DraftReport, feedback: string): string {
   if (has(feedback, ["dễ hiểu", "thuật ngữ"]))
     return base.replaceAll("Reconciled ROAS", "ROAS sau đối soát").replaceAll("Reported ROAS", "ROAS nền tảng tự báo");
   return `${base} (Đã trình bày lại theo góp ý: "${feedback}")`;
-}
-
-/** Plan INT-02: lời tóm tắt phải đúng bản render tất định → không sửa tay được (backend `LOCKED_SUMMARY_OPS`, PR #81). */
-const LOCKED_SUMMARY_OPS = new Set(["query_metric", "rank_metric", "filter_metric", "trend_analysis", "compare_period"]);
-
-const summaryLocked = (plan: QueryPlan | null) => LOCKED_SUMMARY_OPS.has(plan?.operations.at(-1)?.op ?? "");
-
-/** Message 409 khi draft không tạo lại được, khớp backend develop (PR #81): INT-02 chỉ gợi ý từ chối. */
-function cannotRegenerateMessage(plan: QueryPlan | null): string {
-  return summaryLocked(plan)
-    ? "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
-    : "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo";
 }
 
 /** Gate 2 revise: trình bày lại (draft revision + 1) · đổi dữ liệu → revise plan · mơ hồ → 422 + 3 chip cố định. */
@@ -505,6 +495,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
       published_report: mt.published ? clone(mt.published) : null,
       error: showError && mt.error ? clone(mt.error) : null,
       clarifications,
+      report_context: mt.published && mt.plan ? reportContext(mt.plan.params, mt.first, mt.recheckedAt) : null,
     };
   }
   const allowed = deniedDomains(user, mt).length === 0;
@@ -516,6 +507,7 @@ function viewFor(user: DemoUser, mt: MockTicket): TicketView {
     plan: allowed && mt.plan ? clone(mt.plan) : null,
     draft_report: allowed && mt.draft && ticket.status === "awaiting_report_review" ? clone(mt.draft) : null,
     published_report: published,
+    report_context: mt.plan && (mt.draft || published) ? reportContext(mt.plan.params, mt.first, mt.recheckedAt) : null,
     error: mt.error ? clone(mt.error) : null,
     clarifications,
     insight_gate: allowed && mt.draft && ticket.status === "awaiting_report_review"
@@ -555,6 +547,7 @@ function confirmProposal(user: DemoUser, mt: MockTicket): TicketView {
     mt.plan.params = { ...mt.plan.params, channels, exclude_channels };
     mt.plan.summary = `${mt.plan.summary} (Theo đề xuất đã xác nhận: ${proposal.interpretation.replace(/^Ý bạn là:\s*/, "").replace(/\?$/, "")})`;
   }
+  reuse(mt);
   audit.push({ at: now(), user: user.id, ticket_id: mt.ticket.ticket_id, action: "clarify_confirm", detail: proposal.interpretation });
   return viewFor(user, mt);
 }
@@ -589,6 +582,7 @@ const rawEngine = {
       error: null,
     };
     runPlanner(mt, forceScenario ?? pickScenario(q));
+    if (!forceScenario) reuse(mt);
     store.set(mt.ticket.ticket_id, mt);
     return viewFor(user, mt);
   },
@@ -639,6 +633,7 @@ const rawEngine = {
     mt.clarifications = [...(mt.clarifications ?? []), choice];
     runPlanner(mt, next);
     dropProposalOnLastRound(mt);
+    reuse(mt);
     return viewFor(user, mt);
   },
 

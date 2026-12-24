@@ -18,6 +18,7 @@ export function ticketStory(view: TicketView, planRevision?: number): StoryLine[
   const lines: StoryLine[] = [
     { at: ticket.created_at, who: ticket.created_by, what: "asked" },
     ...answersOf(view).map((x) => ({ who: ticket.created_by, what: `answered “${x}”` })),
+    ...(view.report_context?.rechecked_at || view.previous_report ? [{ who: "MeshQuery", what: "ran the plan approved last time again" }] : []),
     { who: "Planner", what: changes > 0 ? `wrote the plan, then changed it ${changes} ${changes > 1 ? "times" : "time"}` : "wrote the plan" },
   ];
   if (ticket.status === "failed") lines.push({ at: ticket.updated_at, who: "The data", what: "didn’t come through" });
