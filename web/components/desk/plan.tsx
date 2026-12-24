@@ -3,9 +3,9 @@
  * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → soi giữa màn, lật ra đúng dòng SQL
  * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng dấu đỏ, ✗ thẻ hoá đen. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
  * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
- * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu.
+ * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu; có dữ liệu thì bị rút đi (`Swept`), nhường chỗ card báo cáo.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePlanDecision } from "@/hooks/mutations";
 import type { QueryPlan, TicketView } from "@/lib/contract";
 import { english } from "@/lib/ask-back";
@@ -25,11 +25,27 @@ export interface Marks {
   read: string[];
 }
 
-export function PlanTable({ view, plan, marks, onMark, decide }: { view: TicketView; plan: QueryPlan; marks: Marks; onMark: (m: Marks) => void; decide: Decide }) {
+export function PlanTable({
+  view,
+  plan,
+  marks,
+  onMark,
+  onRun,
+  decide,
+}: {
+  view: TicketView;
+  plan: QueryPlan;
+  marks: Marks;
+  onMark: (m: Marks) => void;
+  /** Bấm chạy: báo chỗ các thẻ đang nằm. */
+  onRun: (cards: DOMRect[]) => void;
+  decide: Decide;
+}) {
   const send = usePlanDecision(view.ticket.ticket_id);
   const [asking, setAsking] = useState<Asking>(null);
   const [inspect, setInspect] = useState<{ key: PlanCard["key"]; from: DOMRect } | null>(null);
   const [reading, setReading] = useState(false);
+  const slots = useRef<HTMLDivElement>(null);
 
   const cards = planCards(plan);
   const { verdicts, read } = marks;
@@ -53,7 +69,7 @@ export function PlanTable({ view, plan, marks, onMark, decide }: { view: TicketV
     <>
       <div className={s.stage}>
         {problem && <p className={s.problem}>{problem}</p>}
-        <div className={c.slots} style={{ "--n": cards.length } as React.CSSProperties}>
+        <div ref={slots} className={c.slots} style={{ "--n": cards.length } as React.CSSProperties}>
           {cards.map((x, i) => (
             <div key={x.key} className={c.slotWrap} style={{ "--i": i } as React.CSSProperties}>
               <button
@@ -86,7 +102,10 @@ export function PlanTable({ view, plan, marks, onMark, decide }: { view: TicketV
         chips={(wrong.length ? wrong : cards).flatMap((x) => x.fixes)}
         canApprove={ready}
         decide={decide}
-        onApprove={() => decide.run("approve", () => send.mutateAsync({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: read } : {}) }))}
+        onApprove={() => {
+          onRun([...slots.current!.querySelectorAll(`.${c.slot}`)].map((x) => x.getBoundingClientRect()));
+          decide.run("approve", () => send.mutateAsync({ action: "approve", revision: plan.revision, ...(variants.length ? { confirmed_variants: read } : {}) }));
+        }}
         onSay={(action, feedback) => decide.run(action, () => send.mutateAsync({ action, revision: plan.revision, feedback }))}
       />
       {looked && inspect && (

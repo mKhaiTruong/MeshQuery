@@ -16,6 +16,7 @@ import { Finished } from "./finished";
 import { PlanTable, type Marks } from "./plan";
 import { Rail } from "./rail";
 import { ReportTable } from "./report";
+import { Swept } from "./slot";
 import { Progress, TicketCard } from "./ticket-card";
 import s from "./desk.module.css";
 
@@ -133,6 +134,7 @@ function OnTable({
   const v = useTicket(id).data ?? listed; // bản trong danh sách đủ để thẻ bay xuống ngay, không chờ tải
   const { status } = v.ticket;
   const [doneAtStart] = useState(status === "published");
+  const [ran, setRan] = useState<DOMRect[]>([]); // chỗ các thẻ nằm lúc bấm chạy
   const planning = status === "awaiting_plan_approval" || status === "failed";
   const planQ = usePlan(id, planning);
   const plan = planning ? planQ.data : undefined;
@@ -151,13 +153,16 @@ function OnTable({
       <div className={s.zone}>
         {planning ? (
           plan ? (
-            <PlanTable key={plan.revision} view={v} plan={plan} marks={mine} onMark={(m) => onMark(key, m)} decide={decide} />
+            <PlanTable key={plan.revision} view={v} plan={plan} marks={mine} onMark={(m) => onMark(key, m)} onRun={setRan} decide={decide} />
           ) : (
             <p className={s.note}>{planQ.isError ? (planQ.error instanceof Error && planQ.error.message) || "The plan didn’t load." : "…"}</p>
           )
         ) : status === "awaiting_report_review" ? (
           v.draft_report ? (
-            <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.revision ?? 1}`} view={v} draft={v.draft_report} decide={decide} />
+            <>
+              <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.revision ?? 1}`} view={v} draft={v.draft_report} decide={decide} />
+              <Swept rects={ran} />
+            </>
           ) : (
             <p className={s.note}>You don’t have access to every source in this report.</p>
           )

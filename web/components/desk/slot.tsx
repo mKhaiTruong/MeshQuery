@@ -19,6 +19,11 @@ export function CardFace({ card, verdict }: { card: PlanCard; verdict?: Verdict 
   );
 }
 
+/** Chạy xong: các lá đang úp ở `rects` bị rút khỏi bàn (Gate 2 đã thay chỗ chúng nên phải vẽ lại, chỉ để diễn). */
+export function Swept({ rects }: { rects: DOMRect[] }) {
+  return rects.map((r, i) => <span key={i} className={`${c.back} ${c.drumBack} ${c.swept}`} style={{ left: r.left, top: r.top, width: r.width, height: r.height, "--i": i } as React.CSSProperties} aria-hidden />);
+}
+
 export function Judge({ label, verdict, disabled, onJudge }: { label: string; verdict?: Verdict; disabled?: boolean; onJudge: (v: Verdict) => void }) {
   return (
     <div className={c.judge}>

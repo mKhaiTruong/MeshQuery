@@ -129,7 +129,7 @@
 .ticketFace {
   position: relative;
   gap: 14px;
-  min-height: 336px;
+  min-height: 356px;
   padding: 16px;
 }
 .ticketBack {
@@ -191,7 +191,7 @@
 .steps {
   display: grid;
   padding-left: 6px;
-  font-size: 0.875rem;
+  font-size: var(--steps-fs); /* chấm và đường nối theo cỡ chữ */
   color: var(--muted);
   transition: opacity 400ms ease;
 }
@@ -200,15 +200,15 @@
 }
 .steps li {
   position: relative;
-  padding: 6px 0 6px 26px;
+  padding: 0.25em 0 0.25em 1.7em;
 }
 .steps li::before {
   content: "";
   position: absolute;
   left: 0;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 0.67em;
+  height: 0.67em;
   translate: 0 -50%;
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px var(--blood);
@@ -216,10 +216,10 @@
 .steps li:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: 4px;
-  top: calc(50% + 8px);
+  left: calc(0.335em - 1px);
+  top: calc(50% + 0.5em);
   width: 2px;
-  height: calc(100% - 16px);
+  height: calc(100% - 1em);
   background: var(--blood);
   opacity: 0.5;
 }
@@ -243,7 +243,7 @@
 }
 @keyframes beat {
   50% {
-    box-shadow: 0 0 0 5px var(--glow);
+    box-shadow: 0 0 0 4px var(--glow);
   }
 }
 
@@ -282,7 +282,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: min(var(--card-h), max(236px, 100vh - 441px)); /* cửa sổ thấp thì thẻ lùn lại để khỏi cuộn */
+  height: min(var(--card-h), max(236px, 100vh - 400px)); /* cửa sổ thấp thì thẻ lùn lại để khỏi cuộn */
   padding: 0;
   border: 0;
   background: transparent;
@@ -357,6 +357,21 @@
 @keyframes turn {
   to {
     rotate: 360deg;
+  }
+}
+/* Chạy xong: các lá úp bị rút về chỗ chia bài, rồi card kết quả từ đó bay ra (.report trong desk.module.css). */
+.swept {
+  position: fixed;
+  inset: auto;
+  z-index: 3;
+  transform: none;
+  pointer-events: none;
+  animation: sweep 380ms cubic-bezier(0.6, -0.2, 0.85, 0.4) calc(var(--i) * 40ms) both;
+}
+@keyframes sweep {
+  to {
+    transform: translate(var(--deal-x), var(--deal-y)) rotate(calc(var(--deal-tilt) * -1)) scale(0.7);
+    visibility: hidden;
   }
 }
 
@@ -466,6 +481,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .swept {
+    display: none;
+  }
   .ticket,
   .slot,
   .slotWrap {

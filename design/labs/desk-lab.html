@@ -86,7 +86,7 @@ const TABS = {
     ["--fly-ms", "Thời gian bay", 100, 1500, 10, "ms; nhỏ = đập mạnh, lớn = lững lờ", "pull"],
     ["--fly-tilt", "Độ nghiêng lúc bay", -60, 60, 1, "độ; âm = nghiêng trái", "pull"],
     ["--fly-over", "Độ nảy", 1, 1.4, 0.01, "phình to cỡ này ngay trước khi nằm yên", "pull"],
-    ["Chia thẻ kế hoạch"],
+    ["Chia thẻ (thẻ kế hoạch, và card kết quả sau khi chạy SQL)"],
     ["--deal-wait", "Chờ ticket", 0, 1200, 10, "ms từ lúc ticket bay tới lúc chia lá đầu", "pull"],
     ["--deal-ms", "Thời gian 1 lá", 100, 1500, 10, "ms", "pull"],
     ["--deal-gap", "Cách nhau", 0, 500, 5, "ms giữa 2 lá; 0 = ra cùng lúc", "pull"],
@@ -99,12 +99,14 @@ const TABS = {
     ["Thẻ ticket"],
     ["--ticket-w", "Bề ngang", 200, 420, 2, "px"],
     ["--question-fs", "Cỡ chữ câu hỏi", 14, 34, 1, "px"],
+    ["--steps-fs", "Chữ tiến trình", 9, 20, 1, "px; Asked → Planned → Gate 1…, chấm to nhỏ theo"],
     ["--ticket-gap", "Khoảng tới thẻ kế hoạch", 0, 160, 2, "px"],
     ["Thẻ kế hoạch"],
     ["--card-w", "Bề ngang", 150, 360, 2, "px; hết chỗ thì tự hẹp lại"],
     ["--card-h", "Chiều cao", 236, 520, 2, "px; cửa sổ thấp thì tự lùn lại"],
     ["--card-gap", "Khe giữa thẻ", 0, 90, 1, "px"],
     ["--value-fs", "Cỡ chữ lớn", 14, 44, 1, "px"],
+    ["--pull-fs", "Chữ Check SQL ^", 10, 32, 1, "px"],
     ["--judge-h", "Nút ✓ ✗ cao", 28, 72, 1, "px"],
     ["--card-r", "Bo góc", 0, 40, 1, "px, mọi thẻ"],
     ["Rê chuột lên thẻ (rê thử trên bàn)"],
@@ -198,6 +200,11 @@ $("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
   body { font: 16px/1.5 "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; background: transparent; } ol { list-style: none; } svg { display: block; }
   h2, h3 { font-size: inherit; font-weight: inherit; } small { font-size: 80%; }
+  /* Card kết quả: hình minh hoạ, card thật ở orbit/shelf.tsx */
+  .fake { display: grid; grid-template-columns: 52fr 24fr 24fr; gap: 16px; }
+  .fake button { display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 30px; background: var(--chat-card); color: var(--bone); text-align: left; cursor: default; }
+  .fake b { font-size: 22px; } .fake strong { margin: auto 0; font-size: 72px; line-height: 1; letter-spacing: -0.03em; } .fake strong i { font-style: normal; color: var(--muted); }
+  .fake u { display: block; height: 18px; text-decoration: none; background: var(--c-red); } .fake u:nth-of-type(even) { margin-bottom: 18px; background: var(--c-blue); }
 </style><link rel="stylesheet" href="${APP}desk.module.css"><link rel="stylesheet" href="${APP}cards.module.css"></head><body>
 <main class="root">
   <aside class="side"><span class="logo"></span><nav class="nav">
@@ -231,7 +238,7 @@ function hangAll() {
   }));
 }
 /** Dọn mọi thứ đang diễn dở. */
-function stop() { timers.forEach(clearTimeout); timers = []; look?.veil.remove(); look = null; if (on) running(false); }
+function stop() { timers.forEach(clearTimeout); timers = []; look?.veil.remove(); look = null; if (on && !on.result) running(false); }
 function idle() {
   on = null;
   [...rail.children].forEach((p) => flag(p, "data-picked", false));
@@ -297,8 +304,20 @@ function running(yes) {
   act.textContent = yes ? "Running…" : "Approve & run";
   act.disabled = yes || on.verdicts.some((v) => v !== "ok");
 }
-/** Chạy SQL: thẻ úp xuống, trống quay; lab lật lại sau vài giây để vặn tiếp. */
-function run() { stop(); running(true); later(() => running(false), 2600 + knob("--flip-ms")); }
+/** Chạy SQL (plan.tsx → AnalystDesk.tsx): thẻ úp xuống, trống quay; có dữ liệu thì thẻ bị rút đi, card kết quả được chia ra. */
+function run() { stop(); running(true); later(result, 1100 + knob("--flip-ms")); }
+function result() {
+  const zone = table.querySelector(".zone"), rects = on.slots.map((w) => w.querySelector(".slot").getBoundingClientRect());
+  on.result = true;
+  const bars = (ws) => ws.map((w) => `<u style="width:${w}%"></u>`).join("");
+  zone.replaceChildren(
+    node(`<div class="stage"><div class="report" data-deal><div class="fake"><button><b>Overview</b><strong><i>4,85</i> → 2,85</strong><small>Số minh hoạ, card thật xem ở app.</small></button><button><b>01</b><span>${bars([95, 40, 82, 60, 55, 48])}</span></button><button><b>02</b><span>${bars([40, 90, 30, 70, 22, 35])}</span></button></div></div>
+      <div class="pulls"><button class="pull">Source rows ^</button><button class="pull">Edit the words ^</button></div></div>`),
+    node(`<footer class="bar" data-mode="go"><p class="status">Lab dừng ở đây. Bấm ▶ Kéo xuống để chơi lại.</p><button class="quiet">Reject</button><button class="quiet">Ask for changes</button><button class="act">Send to the Manager</button></footer>`),
+    ...rects.map((r, i) => node(`<span class="back drumBack swept" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--i:${i}"></span>`)));
+  on.ticket.querySelector(".title span").textContent = "Gate 2";
+  [...on.steps.children].forEach((li, k) => (li.dataset.st = k < 4 ? "done" : k > 4 ? "todo" : "now"));
+}
 
 /** Màn che (sheet.tsx): bấm ra ngoài hoặc Esc thì đóng. */
 function veil(html, onClosing) {
@@ -341,7 +360,14 @@ const PLAY = {
   look() { stop(); inspect(0); },
   run,
 };
-const need = (name) => (on || name === "pull" ? PLAY[name]() : (pull(0, new DOMRect(300, -74, 214, 250)), later(PLAY[name], 1200)));
+const need = (name) => {
+  if (name !== "pull" && (!on || on.result)) { // bàn trống hoặc đã chạy xong → bày lại thẻ, không diễn cảnh bay xuống
+    stop();
+    pull(on?.i ?? 0, new DOMRect(300, -74, 214, 250));
+    doc.getAnimations().forEach((a) => a.effect.getComputedTiming().endTime !== Infinity && a.finish());
+  }
+  PLAY[name]();
+};
 
 // ───────────── Trạng thái: chỉ lưu núm đã vặn, kèm mặc định lúc vặn { biến: [mặc định, giá trị] }
 const KEY = "desk-lab";
