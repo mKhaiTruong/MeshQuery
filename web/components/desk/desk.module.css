@@ -62,13 +62,18 @@
   --lamp-y: 100%;
   --grain-a: 1;
   --paper-shade: 5%;
-  /* cảnh sống (scene-gl.js), 0 = tắt. Tối: 6 dòng đầu, sáng: 3 dòng sau */
+  /* cảnh sống theme tối (scene-gl.js), 0 = tắt */
   --mark: 1; /* vòng ấn nung giữa bàn: độ sáng */
   --mark-size: 0.94; /* đường kính so với chiều cao phòng */
   --crack: 2;
   --flame: 260;
+  --flame-rest: 0.43; /* lúc thường lửa cao bằng mấy phần --flame */
   --ember: 3;
   --torch: 3;
+  --torch-pool: 0; /* quầng sáng ngọn đuốc hắt xuống mặt gỗ */
+  --scorch: 1; /* gỗ quanh thẻ ✗ cháy sém */
+  --fire-sat: 1; /* 0 = màu tro */
+  /* cảnh sống theme sáng */
   --sun: 1;
   --petals: 1;
   --wave: 1;
@@ -78,6 +83,14 @@
   --day: 0;
   /* biểu tượng trên thẻ */
   --sigil-h: 98px;
+  /* từng lớp hình đậm nhạt, 0 = tắt */
+  --scene-a: 1; /* cả canvas */
+  --bough: 1; /* cành góc phải trên */
+  --coils: 1; /* nhang vòng / liễu ở mép trên */
+  --logs: 1; /* khúc gỗ / lá sen ở góc bàn */
+  --seal-a: 1; /* dấu ✓ */
+  --tide-a: 1; /* thẻ ✗: 1 = cháy từ dưới lên, 0 = đen trơn */
+  --cream: 0%; /* giấy ngả từ đất nung sang kem */
 
   --night: #050101;
   --blood: #8a0a0a; /* đỏ máu Khuê chọn cho /manager */
@@ -100,9 +113,10 @@
   --deep: #0d0403; /* nền SQL, bảng thô */
   --deep-ink: var(--bone);
   --deep-muted: var(--muted);
-  --dead-bg: var(--paper); /* thẻ ✗: than lan từ dưới lên che gần hết giấy (.tide, cards.module.css) */
+  /* thẻ ✗: than lan từ dưới lên che gần hết giấy (.tide, cards.module.css); --tide-a càng nhỏ thì cả tấm càng đen */
+  --dead-bg: linear-gradient(rgb(11 3 2 / calc(1 - var(--tide-a))) 0 0), var(--paper);
   --dead-ink: var(--bone);
-  --dead-title: var(--ink);
+  --dead-title: color-mix(in srgb, var(--ink) calc(var(--tide-a) * 100%), var(--bone));
   --dead-muted: var(--muted);
   --dead-line: var(--blood-hi);
   --back-bg: #0a0202; /* lưng thẻ */
@@ -113,9 +127,9 @@
   --tk-param: #ffd9a8;
   --paper: radial-gradient(
     120% 90% at 50% 0%,
-    color-mix(in srgb, #dbab88, #000 var(--paper-shade)) 0%,
-    color-mix(in srgb, #b87d5e, #000 var(--paper-shade)) 62%,
-    color-mix(in srgb, #9a6147, #000 var(--paper-shade)) 100%
+    color-mix(in srgb, color-mix(in srgb, #dbab88, #f3e7cf var(--cream)), #000 var(--paper-shade)) 0%,
+    color-mix(in srgb, color-mix(in srgb, #b87d5e, #e6d6b8 var(--cream)), #000 var(--paper-shade)) 62%,
+    color-mix(in srgb, color-mix(in srgb, #9a6147, #d3bf9c var(--cream)), #000 var(--paper-shade)) 100%
   );
   --ink: #170504;
   --ink-soft: #451a12;
@@ -154,6 +168,16 @@
 /* Sáng: đầm sen buổi sớm. Giấy ngà, mực xanh rêu, hồng sen thay cho đỏ máu; góc tròn hơn, viền mảnh hơn. */
 .root[data-light] {
   --day: 1;
+  /* ghi lại ở đây để chỉnh các số này cho theme tối thì theme sáng không đổi theo */
+  --heat-rest: 0.3;
+  --sigil-h: 98px;
+  --glow-a: 0.5;
+  --scene-a: 1;
+  --bough: 1;
+  --coils: 1;
+  --logs: 1;
+  --seal-a: 1;
+  --tide-a: 1;
   --card-r: 24px;
   --night: #d9eae2;
   --blood: #b02c5c;

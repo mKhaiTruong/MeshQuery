@@ -38,6 +38,17 @@
   .row output { text-align: right; font-variant-numeric: tabular-nums; }
   .row input { grid-column: 1 / -1; width: 100%; accent-color: #d42a26; }
   .row input[type="color"] { height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+  /* Lớp tắt / bật được (tab Theme tối) */
+  .row { position: relative; }
+  .row .eye { position: relative; width: 28px; height: 16px; margin-right: 8px; padding: 0; border: 0; border-radius: 99px; background: #4a4a4a; vertical-align: -3px; transition: background-color 160ms; }
+  .row .eye::before { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); transition: translate 160ms; }
+  .row .eye[aria-pressed="true"] { background: #d42a26; }
+  .row .eye[aria-pressed="true"]::before { translate: 12px 0; background: #fff; }
+  .row .solo { position: absolute; right: 62px; top: -1px; padding: 1px 9px; font-size: 11px; opacity: 0; } /* đè lên lời gợi ý, chỉ hiện khi rê vào dòng */
+  .row:hover .solo, .row .solo:is(:focus-visible, [aria-pressed="true"]) { opacity: 1; }
+  .row[data-off] :is(b, small, output, input) { opacity: 0.45; }
+  .cooked { margin-top: 10px; color: var(--soft); }
+  .cooked b { color: var(--ink); }
   .undo { padding: 0; border: 0; background: none; visibility: hidden; }
   [data-changed="true"] :is(output, b) { font-weight: 700; color: #ff8d7f; }
   [data-changed="true"] .undo { visibility: visible; }
@@ -80,7 +91,38 @@
 const $ = (id) => document.getElementById(id);
 
 // ───────────── Núm: [biến CSS, tên, min, max, step, gợi ý, cảnh diễn lại khi thả tay] · 1 phần tử = tiêu đề · min = "color" → ô màu
+const DARK = "Theme tối"; // mở tab này là bàn sang theme tối; số vặn ở đây không đụng theme sáng
 const TABS = {
+  [DARK]: [
+    ["Vẽ trên mặt bàn"],
+    ["--mark", "Vòng ấn", 0, 2, 0.05, "giữa bàn; mỗi ✓ thì lửa ăn thêm 1 đoạn"],
+    ["--crack", "Vết nứt than hồng", 0, 4, 0.05, ""],
+    ["--flame", "Lửa mép dưới", 0, 440, 5, "px, cao nhất lúc đủ ✓", "go"],
+    ["--ember", "Tàn lửa bay", 0, 6, 0.1, ""],
+    ["--torch", "Đuốc hơ nóng vết nứt", 0, 6, 0.1, "rê chuột; cần có vết nứt hoặc vòng ấn"],
+    ["--torch-pool", "Đuốc soi mặt gỗ", 0, 3, 0.05, "rê chuột; app đang không có"],
+    ["Đồ bày quanh bàn"],
+    ["--bough", "Cành gai", 0, 1, 0.05, "góc phải trên"],
+    ["--coils", "Nhang vòng", 0, 1, 0.05, "mép trên"],
+    ["--logs", "Khúc gỗ", 0, 1, 0.05, "2 góc dưới"],
+    ["Trên thẻ"],
+    ["--sigil-h", "Biểu tượng", 0, 200, 2, "px"],
+    ["--seal-a", "Dấu ✓", 0, 1, 0.05, "tắt thì ✓ chỉ còn ở nút", "stamp"],
+    ["--tide-a", "Thẻ ✗ cháy", 0, 1, 0.05, "tắt = thẻ đen trơn", "shake"],
+    ["--scorch", "Gỗ sém quanh thẻ ✗", 0, 1, 0.05, "", "shake"],
+    ["--glow-a", "Quầng đỏ", 0, 1, 0.02, "thẻ sai, nút nổi bật, thẻ đang soi", "shake"],
+    ["--cream", "Giấy ngả kem", 0, 100, 1, "%; 0 = đất nung, 100 = kem"],
+    ["Đèn, gỗ"],
+    ["--lamp", "Đèn", 0, 2.5, 0.05, "nền đỏ của căn phòng"],
+    ["--lamp-y", "Đèn rọi vào", -20, 140, 1, "% từ trên xuống"],
+    ["--grain-a", "Vân gỗ", 0, 1, 0.02, ""],
+    ["Chỉnh chung cho lửa"],
+    ["--heat-rest", "Nóng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1; càng thấp thì lúc bùng càng đã"],
+    ["--flame-rest", "Lửa lúc thường", 0, 1.2, 0.01, "mấy phần chiều cao; 0 = đủ ✓ mới có lửa"],
+    ["--scene-a", "Đậm nhạt", 0, 1, 0.02, "mọi thứ vẽ trên mặt bàn"],
+    ["--fire-sat", "Độ đỏ", 0, 1.5, 0.02, "0 = màu tro"],
+    ["--mark-size", "Cỡ vòng ấn", 0.4, 1.6, 0.02, "1 = cao bằng bàn"],
+  ],
   "Bay xuống": [
     ["Ticket bay xuống bàn"],
     ["--fly-ms", "Thời gian bay", 100, 1500, 10, "ms; nhỏ = đập mạnh, lớn = lững lờ", "pull"],
@@ -143,24 +185,14 @@ const TABS = {
     ["Cả 2 theme"],
     ["--heat-rest", "Lửa / nắng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1, mọi thẻ ✗ thì tắt"],
     ["--flow", "Nhịp chung", 0, 3, 0.05, "0.5 = chậm một nửa; 0 = đứng yên"],
-    ["--sigil-h", "Biểu tượng trên thẻ", 40, 200, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
-    ["Theme tối"],
-    ["--mark", "Vòng ấn giữa bàn", 0, 2, 0.05, "độ sáng; 0 = tắt. Mỗi ✓ thì lửa ăn thêm 1 đoạn"],
-    ["--mark-size", "Cỡ vòng ấn", 0.4, 1.6, 0.02, "1 = cao bằng bàn"],
-    ["--flame", "Lửa cao", 0, 440, 5, "px lúc bùng (đủ ✓); 0 = tắt", "go"],
-    ["--crack", "Vết nứt than hồng", 0, 4, 0.05, "0 = gỗ lành"],
-    ["--ember", "Tàn lửa bay", 0, 6, 0.1, ""],
-    ["--torch", "Đuốc theo chuột", 0, 6, 0.1, "rê chuột lên bàn để thấy"],
+    ["--sigil-h", "Biểu tượng trên thẻ", 0, 200, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
     ["Theme sáng"],
     ["--sun", "Nắng dưới nước", 0, 2.5, 0.05, ""],
     ["--petals", "Cánh hoa trôi", 0, 3, 0.05, "đủ ✓ thì nhiều hơn"],
     ["--wave", "Sóng theo chuột", 0, 3, 0.05, "rê chuột lên bàn để thấy"],
   ],
-  "Đèn · Màu": [
-    ["Phòng"],
-    ["--lamp", "Độ sáng đèn", 0, 2.5, 0.05, "0 = tắt hẳn"],
-    ["--lamp-y", "Đèn rọi vào", -20, 140, 1, "% từ trên xuống"],
-    ["--grain-a", "Vân gỗ", 0, 1, 0.02, "0 = bàn trơn"],
+  "Màu": [
+    ["Giấy"],
     ["--paper-shade", "Giấy tối đi", 0, 80, 1, "%"],
     ["Màu"],
     ["--blood", "Đỏ máu", "color", 0, 0, "viền, nút sai, chấm tiến trình"],
@@ -169,6 +201,22 @@ const TABS = {
   ],
 };
 const ALL = Object.values(TABS).flat().filter((r) => r.length > 1);
+
+// ───────────── Tab Theme tối: lớp nào tắt / bật được, và các bộ thử nhanh (mỗi bộ chỉ 1 vật chính)
+const DARK_VARS = TABS[DARK].filter((r) => r.length > 1).map(([v]) => v);
+const TABLE = ["--mark", "--crack", "--flame", "--ember", "--torch", "--torch-pool", "--bough", "--coils", "--logs"]; // "solo" chọn 1 trong nhóm này
+const LAYERS = new Set([...TABLE, "--sigil-h", "--seal-a", "--tide-a", "--scorch", "--glow-a", "--lamp", "--grain-a"]);
+const NONE = { ...Object.fromEntries(TABLE.map((v) => [v, "0"])), "--scorch": "0" };
+const PRESETS = {
+  "Bản app": {},
+  "Bàn trống": { ...NONE, "--grain-a": "0.6" },
+  "Vòng ấn": { ...NONE, "--mark": "0.8", "--heat-rest": "0.1", "--ember": "1", "--grain-a": "0.6" },
+  "Ngọn lửa": { ...NONE, "--flame": "170", "--flame-rest": "0.15", "--ember": "2", "--heat-rest": "0.12", "--grain-a": "0.6" },
+  "Một ngọn đuốc": { ...NONE, "--torch-pool": "1.4", "--torch": "1.1", "--crack": "1", "--heat-rest": "0", "--lamp": "0.2" },
+  "Tro tàn": { ...NONE, "--crack": "1.6", "--ember": "1.5", "--scorch": "1", "--heat-rest": "0.16", "--fire-sat": "0.55", "--scene-a": "0.8", "--lamp": "0.25" },
+};
+/** Mấy lớp trên bàn đang bật → chín tới đâu. */
+const DONENESS = ["còn sống 🥩", "tái 🥩", "tái 🥩", "chín tới 👌", "chín tới 👌", "hơi khét 😅", "hơi khét 😅", "overcooked 🔥", "overcooked 🔥", "thành than 💀"];
 
 // ───────────── 3 ticket mẫu treo trên rèm (chữ lấy từ planCards / sqlBehind thật)
 const SPEND = ["SELECT s.campaign_id, SUM(s.spend) AS ad_spend,", "       SUM(s.attributed_revenue) AS attributed_revenue", "FROM ad_spend s", "WHERE s.spend_date >= :period_start AND s.spend_date < :period_end", "GROUP BY s.campaign_id"].join("\n");
@@ -215,7 +263,7 @@ $("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 
 let doc, root, rail, table;
 let scene = null; // cảnh WebGL của app (scene-gl.js); null = máy không có WebGL
-let light = localStorage.getItem("desk-lab-light") === "1";
+let light = false;
 let on = null; // ticket trên bàn: { i, verdicts, slots, bar, ticket, steps }
 let look = null; // thẻ đang soi: { key, veil, close }
 let rate = 1, timers = [];
@@ -380,6 +428,7 @@ const PLAY = {
   stamp: () => again(0, "ok"),
   shake: () => again(on.verdicts.length - 1, "no"),
   go() { stop(); on.verdicts.fill(undefined); paint(); later(() => { on.verdicts.fill("ok"); paint(); }, 160); },
+  dead() { stop(); on.verdicts.fill(undefined); paint(); later(() => { on.verdicts.fill("no"); paint(); }, 160); },
   look() { stop(); inspect(0); },
   run,
 };
@@ -393,14 +442,44 @@ const need = (name) => {
 };
 
 // ───────────── Trạng thái: chỉ lưu núm đã vặn, kèm mặc định lúc vặn { biến: [mặc định, giá trị] }.
-// Biến mà app để 2 theme khác nhau (bo góc, màu) thì nhớ riêng cho theme sáng, tên khoá có đuôi "@light".
+// Biến mà app để 2 theme khác nhau (bo góc, màu), và mọi núm của tab Theme tối, thì nhớ riêng cho theme sáng: khoá có đuôi "@light".
 const KEY = "desk-lab";
 let BASE = [{}, {}], DEF = {}, S = {}, tab = Object.keys(TABS)[0], asApp = false;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const id = (v) => (light && BASE[0][v] !== BASE[1][v] ? v + "@light" : v);
+const id = (v) => (light && (BASE[0][v] !== BASE[1][v] || DARK_VARS.includes(v)) ? v + "@light" : v);
 const now = (v) => S[id(v)]?.[1] ?? DEF[v];
 const paintVars = () => { ALL.forEach(([v]) => (S[id(v)] && !asApp ? root.style.setProperty(v, S[id(v)][1]) : root.style.removeProperty(v))); scene?.sync(); };
 function set(v, value) { if (value === DEF[v]) delete S[id(v)]; else S[id(v)] = [DEF[v], value]; asApp = false; save(); paintVars(); tabs(); }
+
+const isOn = (v) => parseFloat(now(v)) > 0;
+const unitOf = (v) => DEF[v].replace(/^-?[\d.]+/, "");
+const was = {}; // số trước lúc tắt, để bật lại đúng như cũ
+function toggle(v) {
+  if (isOn(v)) { was[v] = now(v); return set(v, "0" + unitOf(v)); }
+  set(v, was[v] ?? (parseFloat(DEF[v]) > 0 ? DEF[v] : "1" + unitOf(v)));
+}
+let solo = null; // { v, S }: đang chỉ để 1 lớp, kèm cấu hình trước đó
+function soloLayer(v) {
+  if (solo?.v === v) { S = solo.S; solo = null; save(); paintVars(); return; }
+  const before = solo?.S ?? { ...S };
+  S = { ...before };
+  const own = parseFloat(now(v)) > 0 ? now(v) : was[v] ?? (parseFloat(DEF[v]) > 0 ? DEF[v] : "1");
+  TABLE.forEach((x) => set(x, x === v ? own : "0"));
+  solo = { v, S: before };
+}
+function usePreset(p) { solo = null; DARK_VARS.forEach((v) => set(v, p[v] ?? DEF[v])); }
+const isPreset = (p) => DARK_VARS.every((v) => now(v) === (p[v] ?? DEF[v]));
+/** Đầu tab Theme tối: bộ thử nhanh + đang chín tới đâu. */
+function darkHead() {
+  const box = document.createElement("div"), seg = document.createElement("div"), n = TABLE.filter(isOn).length;
+  seg.className = "seg";
+  seg.append(...Object.entries(PRESETS).map(([name, p]) => button(name, () => { usePreset(p); tabs(); knobs(); }, isPreset(p))));
+  const p = document.createElement("p");
+  p.className = "cooked";
+  p.innerHTML = `<b>${n}/${TABLE.length} lớp</b> đang bật: ${DONENESS[n]}`;
+  box.append(Object.assign(document.createElement("h2"), { textContent: "Thử nhanh" }), seg, p);
+  return box;
+}
 
 function button(text, onClick, pressed) {
   const b = document.createElement("button");
@@ -412,31 +491,39 @@ function button(text, onClick, pressed) {
 function tabs() {
   $("tabs").replaceChildren(...Object.entries(TABS).map(([t, rows]) => {
     const n = rows.filter((r) => S[id(r[0])]).length;
-    return button(n ? `${t} (${n})` : t, () => { tab = t; tabs(); knobs(); $("knobs").scrollTop = 0; }, t === tab);
+    return button(n ? `${t} (${n})` : t, () => { tab = t; if (t === DARK && light) theme(false); else { tabs(); knobs(); } $("knobs").scrollTop = 0; }, t === tab);
   }));
   bar();
 }
 function knobs() {
-  $("knobs").replaceChildren(...TABS[tab].map((r) => {
+  const rows = TABS[tab].map((r) => {
     if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; return h; }
-    const [v, name, min, max, step, note, scene] = r, color = min === "color", unit = color ? "" : DEF[v].replace(/^-?[\d.]+/, "");
+    const [v, name, min, max, step, note, scene] = r, color = min === "color", unit = color ? "" : unitOf(v), layer = tab === DARK && LAYERS.has(v);
     const row = document.createElement("label");
     row.className = "row";
-    row.innerHTML = `<span><b>${name}</b> <small>${note}</small></span><output></output><button class="undo" title="Về ${DEF[v]}">↺</button>${color ? `<input type="color">` : `<input type="range" min="${min}" max="${max}" step="${step}">`}`;
+    row.innerHTML = `<span>${layer ? `<button class="eye" title="Tắt / bật"></button>` : ""}<b>${name}</b> <small>${note}</small>${layer && TABLE.includes(v) ? `<button class="solo" title="Chỉ để lớp này; bấm lần nữa để về như cũ">solo</button>` : ""}</span><output></output><button class="undo" title="Về ${DEF[v]}">↺</button>${color ? `<input type="color">` : `<input type="range" min="${min}" max="${max}" step="${step}">`}`;
     const input = row.querySelector("input");
     const show = () => { input.value = color ? now(v) : parseFloat(now(v)); row.querySelector("output").textContent = now(v); row.dataset.changed = !!S[id(v)]; };
-    input.oninput = () => { set(v, color ? input.value : input.value + unit); show(); };
-    input.onchange = () => scene && need(scene);
-    row.querySelector(".undo").onclick = (e) => { e.preventDefault(); set(v, DEF[v]); show(); if (scene) need(scene); };
+    if (layer) {
+      const eye = row.querySelector(".eye"), alone = row.querySelector(".solo");
+      eye.setAttribute("aria-pressed", isOn(v));
+      row.toggleAttribute("data-off", !isOn(v));
+      eye.onclick = (e) => { e.preventDefault(); solo = null; toggle(v); knobs(); if (scene && isOn(v)) need(scene); };
+      if (alone) { alone.setAttribute("aria-pressed", solo?.v === v); alone.onclick = (e) => { e.preventDefault(); soloLayer(v); tabs(); knobs(); }; }
+    }
+    input.oninput = () => { solo = null; set(v, color ? input.value : input.value + unit); show(); };
+    input.onchange = () => { if (tab === DARK) knobs(); if (scene) need(scene); };
+    row.querySelector(".undo").onclick = (e) => { e.preventDefault(); solo = null; set(v, DEF[v]); show(); if (tab === DARK) knobs(); if (scene) need(scene); };
     show();
     return row;
-  }));
+  });
+  $("knobs").replaceChildren(...(tab === DARK ? [darkHead()] : []), ...rows);
 }
 function bar() {
   $("bar").replaceChildren(
-    ...[["▶ Kéo xuống", "pull"], ["▶ Đóng dấu", "stamp"], ["▶ Thẻ sai", "shake"], ["▶ Đủ ✓", "go"], ["▶ Soi thẻ", "look"], ["▶ Chạy SQL", "run"]].map(([t, s]) => button(t, () => need(s))),
+    ...[["▶ Kéo xuống", "pull"], ["▶ Đóng dấu", "stamp"], ["▶ Thẻ sai", "shake"], ["▶ Đủ ✓", "go"], ["▶ Hết ✗", "dead"], ["▶ Soi thẻ", "look"], ["▶ Chạy SQL", "run"]].map(([t, s]) => button(t, () => need(s))),
     document.createElement("i"),
-    button("Theme sáng", () => theme(!light), light),
+    button("Theme sáng", () => { if (tab === DARK) tab = "Cảnh"; theme(!light); }, light),
     button("Chậm 4 lần", () => { rate = rate === 1 ? 0.25 : 1; if (rate !== 1) slow(); bar(); }, rate !== 1),
     button("Xem bản app", () => { asApp = !asApp; paintVars(); bar(); }, asApp),
     button("1:1", () => full(true)));
@@ -444,7 +531,6 @@ function bar() {
 /** Đổi theme: bàn + mặc định của các núm (app đi qua làn sóng wave.ts, lab đổi thẳng). */
 function theme(yes) {
   light = yes;
-  localStorage.setItem("desk-lab-light", light ? "1" : "0");
   flag(root, "data-light", light);
   root.querySelector(".theme .long").textContent = light ? "Dark" : "Light";
   DEF = BASE[+light];
@@ -455,7 +541,7 @@ const fit = () => document.body.style.setProperty("--k", document.body.hasAttrib
 const full = (yes) => { document.body.toggleAttribute("data-full", yes); fit(); };
 
 $("back").onclick = () => full(false);
-$("reset").onclick = () => { S = {}; asApp = false; save(); paintVars(); tabs(); knobs(); $("out").textContent = ""; };
+$("reset").onclick = () => { S = {}; solo = null; asApp = false; save(); paintVars(); tabs(); knobs(); $("out").textContent = ""; };
 $("copy").onclick = () => {
   const changed = Object.fromEntries(Object.entries(S).map(([v, [was, is]]) => [v, `${was} → ${is}`]));
   $("out").textContent = Object.keys(changed).length ? JSON.stringify({ lab: "desk", window: `${innerWidth}x${innerHeight}`, changed }, null, 1) : "Chưa vặn núm nào.";
@@ -476,7 +562,7 @@ $("frame").onload = () => {
   for (const v in S) if (S[v][0] !== BASE[+v.endsWith("@light")][v.replace("@light", "")]) delete S[v]; // app đã đổi mặc định (vừa port config) → số cũ hết hạn
   for (const d of [document, doc]) d.addEventListener("keydown", (e) => e.key === "Escape" && (look ? look.close() : full(false)));
   scene = doc.defaultView.mqScene?.(doc.querySelector(".canvas"), { still: matchMedia("(prefers-reduced-motion: reduce)").matches }) ?? null;
-  root.querySelector(".theme").onclick = () => theme(!light);
+  root.querySelector(".theme").onclick = () => { if (tab === DARK) tab = "Cảnh"; theme(!light); };
   hangAll(); idle(); theme(light);
   doc.fonts.ready.then(() => later(() => pull(0, new DOMRect(100, -74, 214, 250)), 500));
 };

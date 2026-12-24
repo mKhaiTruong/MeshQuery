@@ -18,7 +18,7 @@
   const FRAME_MS = 14; // màn 120Hz thì vẽ cách khung, ~60fps
   const TRAIL_PX = 70; // chuột đi chừng này thì mặt nước gợn 1 vòng nhỏ
   /** Biến CSS → uniform. */
-  const KNOBS = { uCrack: "--crack", uFlame: "--flame", uEmber: "--ember", uTorch: "--torch", uSun: "--sun", uPetal: "--petals", uWave: "--wave", uFlow: "--flow", uMarkK: "--mark", uMarkSize: "--mark-size" };
+  const KNOBS = { uCrack: "--crack", uFlame: "--flame", uEmber: "--ember", uTorch: "--torch", uSun: "--sun", uPetal: "--petals", uWave: "--wave", uFlow: "--flow", uMarkK: "--mark", uMarkSize: "--mark-size", uFlameRest: "--flame-rest", uRest: "--heat-rest", uPool: "--torch-pool", uScorch: "--scorch", uSat: "--fire-sat" };
 
   const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const HEAD = `
@@ -27,7 +27,7 @@ uniform vec2 uRes; uniform float uScale, uTime, uHeat;
 uniform vec3 uMouse;
 uniform vec4 uRipple[${RIPPLES}]; // x, y, tuổi (giây, < 0 = trống), lực
 uniform vec4 uBurn[${BURNS}];     // x, y, tuổi, còn lại (0..1)
-uniform float uCrack, uFlame, uEmber, uTorch, uSun, uPetal, uWave, uFlow, uMarkK, uMarkSize;
+uniform float uCrack, uFlame, uEmber, uTorch, uSun, uPetal, uWave, uFlow, uMarkK, uMarkSize, uFlameRest, uRest, uPool, uScorch, uSat;
 uniform sampler2D uMark; uniform float uMarkOn, uLit; // vòng ấn; phần vòng đã bắt lửa 0..1
 const float TAU = 6.2831853;
 
@@ -93,7 +93,7 @@ vec4 table(vec2 p) {
   // Gỗ quanh thẻ bị ✗ cháy sém: đường lửa ăn ra từ mép thẻ rồi nguội, bên trong vết nứt rực lên.
   float singe = 0., rim = 0.;
   for (int i = 0; i < ${BURNS}; i++) {
-    vec4 b = uBurn[i]; if (b.z < 0. || b.w <= 0.) continue;
+    vec4 b = uBurn[i]; b.w *= uScorch; if (b.z < 0. || b.w <= 0.) continue;
     vec2 e = abs(p - b.xy - vec2(0., 10.)) - vec2(96., 138.);
     float box = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - 14.;
     if (box > 150.) continue;
@@ -106,6 +106,11 @@ vec4 table(vec2 p) {
   }
 
   vec3 col = vec3(0.);
+  // Đuốc hắt sáng xuống vân gỗ, hơi chập chờn; chuột đứng yên thì chỉ mờ bớt, không tắt hẳn.
+  if (uPool > 0.) {
+    vec2 e = p - uMouse.xy;
+    col += uPool * (.4 + .6 * uMouse.z) * vec3(.42, .115, .035) * exp(-dot(e, e) / 60000.) * (.3 + 1.1 * fbm(vec2(p.x * .004, p.y * .3))) * (.86 + .14 * noise(vec2(uTime * 5., 3.)));
+  }
   if (heat > .02) {
     vec2 q = uv * vec2(.72, 1.25);
     q += .34 * vec2(noise(uv * 1.3), noise(uv * 1.3 + 7.)) + .07 * vec2(noise(uv * 6.), noise(uv * 6. + 3.));
@@ -137,7 +142,8 @@ vec4 table(vec2 p) {
   }
 
   // Lửa ở mép dưới: 3 lớp lưỡi lửa nhọn, màu tách bạch như tranh khắc gỗ; cao thấp theo --heat.
-  float y = uRes.y - p.y, h = uFlame * (.10 + 1.1 * uHeat);
+  float rest = max(uRest, .01), y = uRes.y - p.y;
+  float h = uFlame * (uHeat > rest ? mix(uFlameRest, 1.2, (uHeat - rest) / max(1. - rest, .01)) : uFlameRest * mix(.2326, 1., uHeat / rest)); // thường → bùng khi đủ ✓, tàn khi mọi thẻ ✗
   if (y < h * 1.5) {
     vec2 f = max(tongue(p.x, y, 96., h * 1.25, 1.), max(tongue(p.x, y, 60., h * .84, 5.), tongue(p.x, y, 37., h * .46, 9.)));
     float e = .015;
@@ -160,7 +166,7 @@ vec4 table(vec2 p) {
     float glow = .55 + .45 * sin(uTime * (3. + 5. * r.y) + r.y * 40.);
     col += burn(1.1 - .75 * up) * glow * (smoothstep(1.9, .7, d) + .16 * exp(-d * d / 40.));
   }
-  return vec4(col, a);
+  return vec4(mix(vec3(dot(col, vec3(.30, .59, .11))), col, uSat), a);
 }`;
 
   const DAY = `
