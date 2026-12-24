@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   border: 2px solid var(--ink);
-  border-radius: 14px;
+  border-radius: var(--card-r);
   background: var(--paper);
   box-shadow: var(--shadow);
   color: var(--ink);
@@ -31,16 +31,16 @@
 /* Con dấu duyệt: mặt trống đồng đỏ, đóng hơi lệch ở góc phải trên, chỗ thẻ không có chữ. */
 .seal {
   position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 78px;
-  height: 78px;
-  background: #a80d0d;
+  right: var(--seal-in);
+  top: var(--seal-in);
+  width: var(--seal-size);
+  height: var(--seal-size);
+  background: var(--seal);
   mask: var(--drum-mask);
-  rotate: -14deg;
+  rotate: var(--seal-tilt);
   mix-blend-mode: multiply;
   pointer-events: none;
-  animation: stamp 300ms cubic-bezier(0.05, 0.75, 0.2, 1.3);
+  animation: stamp var(--stamp-ms) cubic-bezier(0.05, 0.75, 0.2, 1.3);
 }
 .seal[data-big] {
   right: 50%;
@@ -54,7 +54,7 @@
 @keyframes stamp {
   from {
     opacity: 0;
-    transform: scale(2.4) rotate(26deg);
+    transform: scale(var(--stamp-from)) rotate(26deg);
   }
 }
 
@@ -75,24 +75,24 @@
 @keyframes shake {
   10%,
   90% {
-    translate: -2px 0;
-    rotate: -1deg;
+    translate: calc(var(--shake-x) * -0.2) 0;
+    rotate: calc(var(--shake-tilt) * -0.35);
   }
   20%,
   80% {
-    translate: 5px 0;
-    rotate: 2deg;
+    translate: calc(var(--shake-x) * 0.55) 0;
+    rotate: calc(var(--shake-tilt) * 0.65);
   }
   30%,
   50%,
   70% {
-    translate: -9px 0;
-    rotate: -3deg;
+    translate: calc(var(--shake-x) * -1) 0;
+    rotate: calc(var(--shake-tilt) * -1);
   }
   40%,
   60% {
-    translate: 9px 0;
-    rotate: 3deg;
+    translate: var(--shake-x) 0;
+    rotate: var(--shake-tilt);
   }
 }
 
@@ -112,19 +112,19 @@
   text-align: left;
   cursor: pointer;
   transform-style: preserve-3d;
-  transition: transform 520ms cubic-bezier(0.3, 0.9, 0.3, 1);
+  transition: transform var(--flip-ms) cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 .ticket[data-flipped] {
   transform: rotateY(180deg);
 }
 .ticket[data-dead] {
-  animation: shake 800ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  animation: shake var(--shake-ms) cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 .ticket:focus-visible,
 .slot:focus-visible {
   outline: 2px solid var(--bone);
   outline-offset: 4px;
-  border-radius: 14px;
+  border-radius: var(--card-r);
 }
 .ticketFace {
   position: relative;
@@ -142,14 +142,14 @@
 }
 .question {
   flex: 1;
-  font-size: 1.25rem;
+  font-size: var(--question-fs);
   font-style: italic;
   font-weight: 600;
   line-height: 1.38;
   overflow-wrap: break-word;
 }
 .question[data-long] {
-  font-size: 1.05rem;
+  font-size: calc(var(--question-fs) * 0.84);
 }
 .said {
   font-size: 0.9rem;
@@ -251,28 +251,28 @@
 
 .slots {
   display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 236px));
+  grid-template-columns: repeat(var(--n), minmax(0, var(--card-w)));
   justify-content: center;
-  gap: 20px;
+  gap: var(--card-gap);
 }
 .slotWrap {
   display: grid;
   gap: 12px;
-  animation: deal 320ms cubic-bezier(0.05, 0.75, 0.2, 1) calc(240ms + var(--i) * 65ms) backwards;
-  transition: transform 260ms var(--spring);
+  animation: deal var(--deal-ms) cubic-bezier(0.05, 0.75, 0.2, 1) calc(var(--deal-wait) + var(--i) * var(--deal-gap)) backwards;
+  transition: transform var(--lift-ms) var(--spring);
 }
 .slotWrap:hover {
   z-index: 2;
-  transform: translateY(-6px) scale(1.04);
+  transform: translateY(calc(var(--lift) * -1)) scale(var(--lift-scale));
 }
 @keyframes deal {
   from {
     opacity: 0;
-    transform: translate(-460px, -70px) rotate(-30deg) scale(0.7);
+    transform: translate(var(--deal-x), var(--deal-y)) rotate(var(--deal-tilt)) scale(0.7);
   }
   78% {
     opacity: 1;
-    transform: translate(0, 0) rotate(2deg) scale(1.05);
+    transform: translate(0, 0) rotate(2deg) scale(var(--deal-over));
   }
   90% {
     transform: scale(0.98) rotate(-0.5deg);
@@ -282,7 +282,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: clamp(236px, 37vh, 316px);
+  height: min(var(--card-h), max(236px, 100vh - 441px)); /* cửa sổ thấp thì thẻ lùn lại để khỏi cuộn */
   padding: 0;
   border: 0;
   background: transparent;
@@ -290,13 +290,13 @@
   text-align: left;
   cursor: pointer;
   transform-style: preserve-3d;
-  transition: transform 520ms cubic-bezier(0.3, 0.9, 0.3, 1);
+  transition: transform var(--flip-ms) cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 .slot[data-flipped] {
   transform: rotateY(180deg);
 }
 .slot[data-verdict="no"] {
-  animation: shake 900ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  animation: shake var(--shake-ms) cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 .slot:disabled {
   cursor: default;
@@ -315,7 +315,7 @@
   display: grid;
   place-items: center;
   padding: 8px 0;
-  font-size: clamp(1.2rem, 1.65vw, 1.5rem);
+  font-size: var(--value-fs);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -324,8 +324,13 @@
   overflow-wrap: anywhere;
 }
 .value[data-long] {
-  font-size: 1.05rem;
+  font-size: calc(var(--value-fs) * 0.7);
   line-height: 1.35;
+}
+@media (max-width: 1400px) {
+  .value:not([data-long]) {
+    font-size: calc(var(--value-fs) * 0.88);
+  }
 }
 .hint {
   min-height: 4.2em; /* 3 dòng: chữ lớn của mọi thẻ nằm ngang nhau */
@@ -347,7 +352,7 @@
   aspect-ratio: 1;
   background: var(--blood-hi);
   mask: var(--drum-mask);
-  animation: turn 6s linear infinite reverse; /* chim bay ngược chiều kim, như trống của /manager */
+  animation: turn var(--drum-turn) linear infinite reverse; /* chim bay ngược chiều kim, như trống của /manager */
 }
 @keyframes turn {
   to {
@@ -365,7 +370,7 @@
 .judge button {
   display: grid;
   place-items: center;
-  height: 38px;
+  height: var(--judge-h);
   border: 0;
   border-radius: 10px;
   background: rgb(5 1 1 / 0.7);
@@ -398,13 +403,13 @@
   display: grid;
   justify-items: center;
   gap: 16px;
-  width: min(360px, 90vw);
+  width: min(var(--look-w), 90vw);
 }
 .inspect > div {
   width: 100%;
 }
 .inspect .slot {
-  height: min(480px, 66vh);
+  height: min(var(--look-h), 66vh);
 }
 .inspect :is(.face, .back) {
   padding: 22px;
@@ -413,8 +418,8 @@
 .inspect .title {
   font-size: 1.4rem;
 }
-.inspect .value {
-  font-size: 2.1rem;
+.inspect .value:not([data-long]) {
+  font-size: calc(var(--value-fs) * 1.4);
 }
 .inspect .value[data-long] {
   font-size: 1.5rem;

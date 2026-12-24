@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PlanCard } from "@/lib/plan-cards";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { knob } from "./knobs";
 import { CLOSE_MS, SqlText, Veil } from "./sheet";
 import { CardFace, Judge, type Verdict } from "./slot";
 import c from "./cards.module.css";
@@ -31,9 +32,10 @@ export function InspectCard({
     return `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`;
   };
   useLayoutEffect(() => {
-    if (reduced) return;
-    box.current?.animate([{ transform: `${small()} rotate(-8deg)` }, { transform: "scale(1.05) rotate(1.5deg)", offset: 0.75 }, { transform: "none" }], {
-      duration: 320,
+    const el = box.current;
+    if (!el || reduced) return;
+    el.animate([{ transform: `${small()} rotate(-8deg)` }, { transform: "scale(1.05) rotate(1.5deg)", offset: 0.75 }, { transform: "none" }], {
+      duration: knob(el, "--look-ms"),
       easing: "cubic-bezier(.05,.75,.2,1)",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mở

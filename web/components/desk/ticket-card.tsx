@@ -6,6 +6,7 @@ import type { TicketStatus, TicketView } from "@/lib/contract";
 import { DOMAIN_NAME } from "@/lib/plan-cards";
 import { ticketStory } from "@/lib/ticket-story";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { knob } from "./knobs";
 import c from "./cards.module.css";
 
 export function When({ iso }: { iso: string }) {
@@ -40,12 +41,12 @@ export function TicketCard({ view, revision, from, dead, sealed }: { view: Ticke
     const f = start.current ?? new DOMRect(to.left + 260, -to.height, to.width, to.height);
     el.animate(
       [
-        { transform: `translate(${f.left - to.left}px, ${f.top - to.top}px) scale(${f.width / to.width}) rotate(-14deg)` },
-        { transform: "translate(0, 0) scale(1.06) rotate(2deg)", offset: 0.72 },
+        { transform: `translate(${f.left - to.left}px, ${f.top - to.top}px) scale(${f.width / to.width}) rotate(${knob(el, "--fly-tilt")}deg)` },
+        { transform: `translate(0, 0) scale(${knob(el, "--fly-over")}) rotate(2deg)`, offset: 0.72 },
         { transform: "translate(0, 0) scale(0.98) rotate(0deg)", offset: 0.86 },
         { transform: "none" },
       ],
-      { duration: 380, easing: "cubic-bezier(.05,.75,.2,1)" },
+      { duration: knob(el, "--fly-ms"), easing: "cubic-bezier(.05,.75,.2,1)" },
     );
   }, [reduced]);
 

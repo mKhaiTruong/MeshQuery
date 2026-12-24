@@ -4,14 +4,73 @@
    (orbit/shelf.tsx), cùng tên với orbit.module.css, giá trị màu biểu đồ = bản tối ở đó. */
 
 .root {
+  /* ── Số vặn được bằng design/labs/desk-lab.html (cảnh Gate 1). Lab nạp chính file này nên mặc định của lab = app; nhận
+     config của Khuê thì chỉ sửa khối này. Giữ đúng đơn vị đang ghi: JS đọc --fly-* và --look-ms bằng parseFloat (knobs.ts). ── */
+  /* ticket bay xuống bàn */
+  --fly-ms: 380ms;
+  --fly-tilt: -14deg;
+  --fly-over: 1.06;
+  /* chia thẻ kế hoạch */
+  --deal-wait: 240ms;
+  --deal-ms: 320ms;
+  --deal-gap: 65ms;
+  --deal-x: -460px;
+  --deal-y: -70px;
+  --deal-tilt: -30deg;
+  --deal-over: 1.05;
+  /* bố cục + chữ */
+  --ticket-w: 268px;
+  --ticket-gap: 44px;
+  --card-w: 236px;
+  --card-h: 316px;
+  --card-gap: 20px;
+  --card-r: 14px;
+  --judge-h: 38px;
+  --value-fs: 24px;
+  --question-fs: 20px;
+  /* rê chuột lên thẻ */
+  --lift: 6px;
+  --lift-scale: 1.04;
+  --lift-ms: 260ms;
+  /* ✓ đóng dấu */
+  --seal-size: 78px;
+  --seal-in: 6px;
+  --seal-tilt: -14deg;
+  --stamp-ms: 300ms;
+  --stamp-from: 2.4;
+  /* ✗ thẻ đen + lắc */
+  --shake-ms: 900ms;
+  --shake-x: 9px;
+  --shake-tilt: 3deg;
+  --glow-a: 0.5;
+  /* soi thẻ */
+  --look-w: 360px;
+  --look-h: 480px;
+  --look-ms: 320ms;
+  --flip-ms: 520ms;
+  --veil-a: 0.86;
+  /* chạy SQL: trống trên lưng thẻ quay 1 vòng */
+  --drum-turn: 6s;
+  /* đèn, bàn gỗ, giấy */
+  --lamp: 1;
+  --lamp-y: 18%;
+  --grain-a: 1;
+  --paper-shade: 0%;
+
   --night: #050101;
   --blood: #8a0a0a; /* đỏ máu Khuê chọn cho /manager */
   --blood-hi: #d42a26;
-  --glow: rgb(190 20 20 / 0.5);
+  --seal: #a80d0d; /* mực con dấu, đóng kiểu multiply lên giấy */
+  --glow: rgb(190 20 20 / var(--glow-a));
   --bone: #f0dccb;
   --muted: #a47f73;
   --line: rgb(212 42 38 / 0.22);
-  --paper: radial-gradient(120% 90% at 50% 0%, #dbab88 0%, #b87d5e 62%, #9a6147 100%);
+  --paper: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in srgb, #dbab88, #000 var(--paper-shade)) 0%,
+    color-mix(in srgb, #b87d5e, #000 var(--paper-shade)) 62%,
+    color-mix(in srgb, #9a6147, #000 var(--paper-shade)) 100%
+  );
   --ink: #170504;
   --ink-soft: #451a12;
   --shadow: 0 18px 36px rgb(0 0 0 / 0.65);
@@ -142,11 +201,13 @@
   pointer-events: none;
 }
 .room::before {
-  background: radial-gradient(85% 78% at 50% 18%, #5a0808 0%, #2c0404 42%, #0e0202 74%, var(--night) 100%);
+  filter: brightness(var(--lamp));
+  background: radial-gradient(85% 78% at 50% var(--lamp-y), #5a0808 0%, #2c0404 42%, #0e0202 74%, var(--night) 100%);
   transition: opacity 700ms ease;
   will-change: opacity;
 }
 .room::after {
+  opacity: var(--grain-a);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .32' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1.15'/%3E%3C/filter%3E%3Crect width='1200' height='900' filter='url(%23w)'/%3E%3C/svg%3E") center / cover;
 }
 /* Mọi thẻ đều ✗ → đèn tắt gần hết. */
@@ -205,7 +266,7 @@
   height: 250px;
   padding: 16px;
   border: 2px solid var(--ink);
-  border-radius: 14px;
+  border-radius: var(--card-r);
   background: var(--paper);
   box-shadow: 0 10px 22px rgb(0 0 0 / 0.55);
   color: var(--ink);
@@ -308,31 +369,28 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 40px;
+  gap: 32px;
   height: 100%;
   padding-bottom: 60px;
   font-size: 1.125rem;
   color: var(--muted);
 }
-.spots {
-  display: flex;
-  gap: 26px;
-}
+/* Chỗ đặt ticket: 1 ô nét đứt (Khuê 2026-12-24: "chỉ nên 1 thôi cho clean"). */
 .spot {
   display: grid;
   place-items: center;
-  width: 178px;
-  height: 246px;
-  border: 3px solid var(--blood);
-  border-radius: 14px;
+  width: 204px;
+  height: 280px;
+  border: 2px dashed var(--blood);
+  border-radius: var(--card-r);
   transition:
     border-color 200ms ease,
     box-shadow 200ms ease;
 }
 .spot::before {
   content: "";
-  width: 136px;
-  height: 136px;
+  width: 146px;
+  height: 146px;
   background: var(--blood);
   mask: var(--drum-mask);
   transition: background-color 200ms ease;
@@ -347,8 +405,8 @@
 
 .play {
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
-  gap: 44px;
+  grid-template-columns: var(--ticket-w) minmax(0, 1fr);
+  gap: var(--ticket-gap);
   min-height: 100%;
 }
 .left {
@@ -608,7 +666,7 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  background: rgb(3 0 0 / 0.86);
+  background: rgb(3 0 0 / var(--veil-a));
   animation: veilIn 160ms ease-out;
 }
 .veil[data-closing] {
@@ -782,10 +840,14 @@
   line-height: 1.7;
 }
 
-/* Cửa sổ thấp (laptop 1280×700): bớt khoảng thở để Gate 2 không phải cuộn. */
+/* Cửa sổ thấp (laptop 1280×700): bớt khoảng thở để Gate 2 và ticket hỏi dài không phải cuộn. */
 @media (max-height: 760px) {
   .table {
     padding-top: 18px;
+  }
+  .left {
+    gap: 14px;
+    padding-bottom: 12px;
   }
   .stage {
     gap: 14px;

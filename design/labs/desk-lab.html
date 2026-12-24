@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<!--
+  Desk lab: cảnh Gate 1 của /analyst sau khi kéo ticket xuống bàn, không cần Next. Mở thẳng file này bằng trình duyệt.
+  KHÔNG chép CSS: sân khấu nạp chính web/components/desk/*.module.css, giá trị mặc định đọc từ khối "Số vặn được" đầu .root.
+  → Port config của Khuê = sửa đúng các biến đó trong desk.module.css, lab tự theo (núm nào có mặc định mới thì bỏ số cũ đã lưu).
+  HTML + chuyển động bằng JS (bay xuống, soi thẻ) thì chép từ ticket-card.tsx, plan.tsx, slot.tsx, inspect.tsx, sheet.tsx.
+  Sân khấu là iframe đúng cỡ cửa sổ rồi thu nhỏ → vh, media query và tỉ lệ y như app; nút 1:1 = xem đúng cỡ thật.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Desk lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    --panel: #1b1b1b; --ink: #ededed; --soft: #8f8f8f; --btn: #2a2a2a; --line: #3a3a3a; --side: 344px; --k: 0.75;
+    height: 100vh; overflow: hidden; background: #0c0c0c; color: var(--ink); font-size: 12.5px; line-height: 1.5;
+    font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  }
+  .panel {
+    position: fixed; right: 12px; top: 12px; bottom: 12px; width: var(--side); display: flex; flex-direction: column;
+    overflow: hidden; border-radius: 24px; background: var(--panel);
+  }
+  .head { flex: none; padding: 20px 20px 12px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 15px; }
+  .hint { margin: 4px 0 12px; color: var(--soft); line-height: 1.45; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--btn); color: inherit; cursor: pointer; }
+  button:hover { border-color: var(--soft); }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  h2 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 1fr auto 16px; align-items: baseline; gap: 0 8px; margin: 11px 0; }
+  .row b { font-weight: 500; }
+  .row small { color: var(--soft); font-size: 11px; line-height: 1.35; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  .row input { grid-column: 1 / -1; width: 100%; accent-color: #d42a26; }
+  .row input[type="color"] { height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+  .undo { padding: 0; border: 0; background: none; visibility: hidden; }
+  [data-changed="true"] :is(output, b) { font-weight: 700; color: #ff8d7f; }
+  [data-changed="true"] .undo { visibility: visible; }
+  .foot { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 18px; border-top: 1px solid var(--line); }
+  #copy { background: #d42a26; border-color: #d42a26; font-weight: 600; }
+  pre { width: 100%; max-height: 130px; overflow: auto; padding: 10px; border-radius: 10px; background: var(--btn); font-size: 10.5px; white-space: pre-wrap; user-select: all; }
+  pre:empty { display: none; }
+
+  /* Sân khấu: rộng cao bằng cửa sổ, thu nhỏ --k cho vừa chỗ cạnh panel. */
+  .view { position: fixed; left: 12px; top: 12px; width: calc(100vw * var(--k)); height: calc(100vh * var(--k)); overflow: hidden; border-radius: 14px; }
+  iframe { display: block; width: 100vw; height: 100vh; border: 0; transform: scale(var(--k)); transform-origin: 0 0; background: #050101; }
+  .bar { position: fixed; left: 12px; top: calc(24px + 100vh * var(--k)); width: calc(100vw * var(--k)); display: flex; flex-wrap: wrap; gap: 8px; }
+  .bar i { flex: 1; }
+  .back { display: none; position: fixed; right: 16px; top: 16px; }
+  body[data-full] { --k: 1; }
+  body[data-full] .view { left: 0; top: 0; border-radius: 0; }
+  body[data-full] :is(.panel, .bar) { display: none; }
+  body[data-full] .back { display: block; }
+</style>
+</head>
+<body>
+  <div class="view"><iframe id="frame" title="Bàn Analyst"></iframe></div>
+  <div class="bar" id="bar"></div>
+  <button class="back" id="back">← Bảng núm</button>
+  <aside class="panel">
+    <div class="head">
+      <h1>Desk lab · Gate 1</h1>
+      <p class="hint">Bàn bên trái chơi được như app. Thả tay khỏi núm nào thì cảnh của núm đó tự diễn lại.</p>
+      <div class="seg" id="tabs"></div>
+    </div>
+    <div class="scroll" id="knobs"></div>
+    <div class="foot">
+      <button id="copy">Copy config</button>
+      <button id="reset">Reset hết</button>
+      <pre id="out"></pre>
+    </div>
+  </aside>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ───────────── Núm: [biến CSS, tên, min, max, step, gợi ý, cảnh diễn lại khi thả tay] · 1 phần tử = tiêu đề · min = "color" → ô màu
+const TABS = {
+  "Bay xuống": [
+    ["Ticket bay xuống bàn"],
+    ["--fly-ms", "Thời gian bay", 100, 1500, 10, "ms; nhỏ = đập mạnh, lớn = lững lờ", "pull"],
+    ["--fly-tilt", "Độ nghiêng lúc bay", -60, 60, 1, "độ; âm = nghiêng trái", "pull"],
+    ["--fly-over", "Độ nảy", 1, 1.4, 0.01, "phình to cỡ này ngay trước khi nằm yên", "pull"],
+    ["Chia thẻ kế hoạch"],
+    ["--deal-wait", "Chờ ticket", 0, 1200, 10, "ms từ lúc ticket bay tới lúc chia lá đầu", "pull"],
+    ["--deal-ms", "Thời gian 1 lá", 100, 1500, 10, "ms", "pull"],
+    ["--deal-gap", "Cách nhau", 0, 500, 5, "ms giữa 2 lá; 0 = ra cùng lúc", "pull"],
+    ["--deal-x", "Bay từ ngang", -1200, 1200, 10, "px; âm = từ phía thẻ ticket", "pull"],
+    ["--deal-y", "Bay từ dọc", -800, 800, 10, "px; âm = từ trên xuống", "pull"],
+    ["--deal-tilt", "Độ nghiêng", -180, 180, 1, "độ lúc vừa rời tay", "pull"],
+    ["--deal-over", "Độ nảy", 1, 1.4, 0.01, "", "pull"],
+  ],
+  "Bố cục": [
+    ["Thẻ ticket"],
+    ["--ticket-w", "Bề ngang", 200, 420, 2, "px"],
+    ["--question-fs", "Cỡ chữ câu hỏi", 14, 34, 1, "px"],
+    ["--ticket-gap", "Khoảng tới thẻ kế hoạch", 0, 160, 2, "px"],
+    ["Thẻ kế hoạch"],
+    ["--card-w", "Bề ngang", 150, 360, 2, "px; hết chỗ thì tự hẹp lại"],
+    ["--card-h", "Chiều cao", 236, 520, 2, "px; cửa sổ thấp thì tự lùn lại"],
+    ["--card-gap", "Khe giữa thẻ", 0, 90, 1, "px"],
+    ["--value-fs", "Cỡ chữ lớn", 14, 44, 1, "px"],
+    ["--judge-h", "Nút ✓ ✗ cao", 28, 72, 1, "px"],
+    ["--card-r", "Bo góc", 0, 40, 1, "px, mọi thẻ"],
+    ["Rê chuột lên thẻ (rê thử trên bàn)"],
+    ["--lift", "Nhấc lên", 0, 50, 1, "px"],
+    ["--lift-scale", "Phóng to", 1, 1.3, 0.01, ""],
+    ["--lift-ms", "Thời gian", 60, 1000, 10, "ms"],
+  ],
+  "✓ ✗": [
+    ["✓ Đóng dấu trống đồng"],
+    ["--seal-size", "Cỡ dấu", 40, 220, 2, "px", "stamp"],
+    ["--seal-in", "Cách góc phải trên", -50, 90, 1, "px; âm = tràn ra ngoài thẻ", "stamp"],
+    ["--seal-tilt", "Độ lệch", -90, 90, 1, "độ", "stamp"],
+    ["--stamp-ms", "Thời gian đóng", 80, 1200, 10, "ms", "stamp"],
+    ["--stamp-from", "Rơi từ cỡ", 1, 6, 0.1, "lần; lớn = dấu giáng từ cao xuống", "stamp"],
+    ["✗ Thẻ hoá đen"],
+    ["--shake-ms", "Thời gian lắc", 200, 2000, 20, "ms", "shake"],
+    ["--shake-x", "Lắc ngang", 0, 40, 1, "px", "shake"],
+    ["--shake-tilt", "Lắc nghiêng", 0, 20, 0.5, "độ", "shake"],
+    ["--glow-a", "Quầng đỏ", 0, 1, 0.02, "quanh thẻ sai, nút nổi bật, thẻ đang soi", "shake"],
+  ],
+  "Soi · Chạy": [
+    ["Soi 1 thẻ"],
+    ["--look-w", "Bề ngang", 240, 620, 5, "px", "look"],
+    ["--look-h", "Chiều cao", 300, 760, 5, "px; tối đa 66% cửa sổ", "look"],
+    ["--look-ms", "Thời gian phóng ra", 80, 1200, 10, "ms", "look"],
+    ["--veil-a", "Bàn tối đi", 0, 1, 0.01, "1 = đen kịt", "look"],
+    ["Lật và chạy SQL"],
+    ["--flip-ms", "Thời gian lật thẻ", 100, 2000, 10, "ms, cả lúc lật xem SQL lẫn lúc úp xuống chạy", "run"],
+    ["--drum-turn", "Trống quay 1 vòng", 0.5, 20, 0.1, "giây, trên lưng thẻ lúc chạy", "run"],
+  ],
+  "Đèn · Màu": [
+    ["Phòng"],
+    ["--lamp", "Độ sáng đèn", 0, 2.5, 0.05, "0 = tắt hẳn"],
+    ["--lamp-y", "Đèn rọi vào", -20, 100, 1, "% từ trên xuống"],
+    ["--grain-a", "Vân gỗ", 0, 1, 0.02, "0 = bàn trơn"],
+    ["--paper-shade", "Giấy tối đi", 0, 80, 1, "%"],
+    ["Màu"],
+    ["--blood", "Đỏ máu", "color", 0, 0, "viền, nút sai, chấm tiến trình"],
+    ["--blood-hi", "Đỏ sáng", "color", 0, 0, "viền thẻ sai, trống quay, chấm đã xong"],
+    ["--seal", "Mực con dấu", "color", 0, 0, "", "stamp"],
+  ],
+};
+const ALL = Object.values(TABS).flat().filter((r) => r.length > 1);
+
+// ───────────── 3 ticket mẫu treo trên rèm (chữ lấy từ planCards / sqlBehind thật)
+const SPEND = ["SELECT s.campaign_id, SUM(s.spend) AS ad_spend,", "       SUM(s.attributed_revenue) AS attributed_revenue", "FROM ad_spend s", "WHERE s.spend_date >= :period_start AND s.spend_date < :period_end", "GROUP BY s.campaign_id"].join("\n");
+const SALES = ["SELECT o.campaign_id, SUM(o.net_amount) AS reconciled_revenue", "FROM orders o", "WHERE o.order_date >= :period_start AND o.order_date < :period_end", "  AND o.status = 'completed'", "GROUP BY o.campaign_id"].join("\n");
+const DATES = ["WHERE s.spend_date >= :period_start AND s.spend_date < :period_end"];
+const OCT = "From 2026-10-01 up to 2026-11-01, last day not counted.";
+const TICKETS = [
+  { q: "So sánh ROAS đối soát tháng 11 với tháng 10/2026", at: "15:46 · 23/12", cards: [
+    ["Number", "Reconciled ROAS", "Real sales ÷ ad spend. For each campaign.", ["SUM(o.net_amount) AS reconciled_revenue", "SUM(s.spend) AS ad_spend,"], "Real sales divided by ad spend, after both queries."],
+    ["Period", "November 2026", "Against October 2026.", DATES, "Runs twice: once for each month."],
+    ["Channels", "All channels", "", [], "This SQL has no channel line."] ] },
+  { q: "Tháng 10/2026, campaign nào ROAS nền tảng báo cao mà đối soát thấp?", at: "09:10 · 24/12", high: true, cards: [
+    ["Number", "Reported ROAS vs Reconciled ROAS", "For each campaign.", ["SUM(s.attributed_revenue) AS attributed_revenue", "SUM(s.spend) AS ad_spend,"], "Each revenue divided by ad spend."],
+    ["Period", "October 2026", "", DATES, OCT],
+    ["Channels", "Facebook, TikTok", "", ["AND s.channel = ANY(:channels)"], "channels = facebook, tiktok"],
+    ["Flag when", "Reconciled < 0.7 × reported", "Only campaigns at or above the median reported ROAS.", [], "Worked out after the queries, not in the SQL."] ] },
+  { q: "Cho mình xem chi phí, doanh thu nền tảng báo, doanh thu đối soát và cả hai loại ROAS theo từng campaign, tháng 10/2026 nhé", at: "08:02 · 24/12", cards: [
+    ["Number", "Ad spend, Attributed revenue, Reconciled revenue, Reported ROAS, Reconciled ROAS", "For each campaign.", ["SUM(s.spend) AS ad_spend,", "SUM(s.attributed_revenue) AS attributed_revenue"], "Both ROAS are divided after the queries."],
+    ["Period", "October 2026", "", DATES, OCT],
+    ["Channels", "All channels", "", [], "This SQL has no channel line."] ] },
+];
+
+// ───────────── Trống đồng: chép từ web/components/orbit/dongson.ts
+const TAU = Math.PI * 2, r2 = (n) => Math.round(n * 100) / 100;
+const polar = (r, a) => `${r2(r * Math.cos(a))} ${r2(r * Math.sin(a))}`;
+const dot = (x, y, r) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}'/>`;
+const ring = (x, y, r, w) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}' fill='none' stroke='#000' stroke-width='${w}'/>`;
+const BIRD =
+  "M60 12.4 47 9.6Q44 7 40 6.4L31 1.6 36.5 8.6 30 9.6 17 0 21.5 10 1 7.2 4 11.8 0 16 21.5 13.2 15 24 31 13.8 42 13Q46 13.4 47.4 12.4Z" +
+  "M42.6 9.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0ZM26 9.4 19.6 3.6 23 9.6ZM26 13.8 18.6 20.6 23 13.6ZM19 11.1 6 9.6 7 11.2ZM19 12.3 7 12.4 5.4 14Z";
+function drumFace(size) {
+  const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU - TAU / 4)).join("");
+  const sun = `<path d='M${Array.from({ length: 28 }, (_, i) => polar(i % 2 ? 8.5 : 25, (i / 28) * TAU - TAU / 4)).join("L")}Z'/>`;
+  const teeth = around(56, (a) => `<path d='M${polar(92, a - 0.05)}L${polar(98.5, a)}L${polar(92, a + 0.05)}Z'/>`);
+  const birds = around(8, (a) => `<path fill-rule='evenodd' transform='rotate(${r2((a * 360) / TAU - 90)}) translate(0 63) scale(.68) translate(-30 -12)' d='${BIRD}'/>`);
+  const eyes = around(26, (a) => ring(38 * Math.cos(a), 38 * Math.sin(a), 3, 1.3) + dot(38 * Math.cos(a), 38 * Math.sin(a), 1));
+  const rings = [28.5, 32.5, 43.5, 47, 79, 82.5, 90.5].map((r) => ring(0, 0, r, 1.2)).join("");
+  const studs = around(48, (a) => dot(86.5 * Math.cos(a), 86.5 * Math.sin(a), 1.4));
+  const body = sun + eyes + birds + studs + teeth + rings + ring(0, 0, 99.2, 1.4);
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='-100 -100 200 200'>${body}</svg>`)}")`;
+}
+
+// ───────────── Sân khấu
+const FONT = document.querySelector('link[rel="stylesheet"]').outerHTML;
+const APP = "../../web/components/desk/";
+$("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">${FONT}<style>
+  *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+  body { font: 16px/1.5 "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: transparent; } ol { list-style: none; } svg { display: block; }
+  h2, h3 { font-size: inherit; font-weight: inherit; } small { font-size: 80%; }
+</style><link rel="stylesheet" href="${APP}desk.module.css"><link rel="stylesheet" href="${APP}cards.module.css"></head><body>
+<main class="root">
+  <aside class="side"><span class="logo"></span><nav class="nav">
+    <button class="lane" aria-current="page"><span class="short">G1</span><span class="long">Gate 1</span><span class="count">3</span></button>
+    <button class="lane"><span class="short">G2</span><span class="long">Gate 2</span><span class="count">0</span></button>
+    <button class="lane"><span class="short">✓</span><span class="long">Done</span><span class="count">0</span></button></nav></aside>
+  <section class="room"><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
+</main></body></html>`;
+
+let doc, root, rail, table;
+let on = null; // ticket trên bàn: { i, verdicts, slots, bar, ticket, steps }
+let look = null; // thẻ đang soi: { key, veil, close }
+let rate = 1, timers = [];
+const later = (f, ms) => timers.push(setTimeout(f, ms / rate));
+const node = (html) => { const t = doc.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const knob = (name) => parseFloat(doc.defaultView.getComputedStyle(root).getPropertyValue(name));
+const ICON = { ok: '<path d="M20 6 9 17l-5-5"/>', no: '<path d="M18 6 6 18M6 6l12 12"/>' };
+const icon = (k) => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+const judgeHtml = `<div class="judge"><button data-v="ok">${icon("ok")}</button><button data-v="no" data-no>${icon("no")}</button></div>`;
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const TOKEN = /(--[^\n]*)|('[^']*')|((?<!:):[a-z_]+)|\b(SELECT|FROM|WHERE|AND|GROUP BY|ORDER BY|AS|ANY|SUM)\b/g;
+const sql = (s) => esc(s).replace(TOKEN, (m, a, b, p) => `<span data-tk="${a ? "comment" : b ? "string" : p ? "param" : "key"}">${m}</span>`);
+const faceHtml = ([label, value, hint]) => `<span class="face"><span class="title">${label}</span><span class="value"${value.length > 40 ? " data-long" : ""}>${esc(value)}</span><span class="hint">${hint}</span></span>`;
+const flag = (el, name, v) => (v === undefined || v === false ? el.removeAttribute(name) : el.setAttribute(name, v === true ? "" : v));
+
+function hangAll() {
+  rail.replaceChildren(...TICKETS.map((t, i) => {
+    const peg = node(`<div class="peg" style="--tilt:${((i % 3) - 1) * 1.1}deg;--i:${i}"><button class="hang"><span class="hangTop"><span>mgr_01</span>${t.high ? "<b>High</b>" : ""}<time>${t.at}</time></span><span class="hangQ">${t.q}</span></button></div>`);
+    peg.firstElementChild.onclick = (e) => { stop(); pull(i, e.currentTarget.getBoundingClientRect()); };
+    return peg;
+  }));
+}
+/** Dọn mọi thứ đang diễn dở. */
+function stop() { timers.forEach(clearTimeout); timers = []; look?.veil.remove(); look = null; if (on) running(false); }
+function idle() {
+  on = null;
+  [...rail.children].forEach((p) => flag(p, "data-picked", false));
+  table.replaceChildren(node(`<div class="idle"><span class="spot"></span><p>Pull a ticket down to start.</p></div>`));
+}
+function pull(i, from) {
+  const t = TICKETS[i];
+  [...rail.children].forEach((p, k) => flag(p, "data-picked", k === i));
+  const play = node(`<div class="play">
+    <div class="left"><div class="ticketBox"><button class="ticket">
+        <span class="ticketFace"><span class="title"><span>Gate 1</span></span><span class="question"${t.q.length > 90 ? " data-long" : ""}>${t.q}</span>
+          <span class="facts"><span><small>Asked by</small>mgr_01</span><span><small>At</small>${t.at}</span><span data-wide><small>Reads</small>Marketing × Sales</span>${t.high ? "<span><small>Priority</small>High</span>" : ""}</span></span>
+        <span class="ticketFace ticketBack"><span class="title">History</span><span class="story"><span><small>${t.at}</small><span><b>mgr_01</b> asked</span></span><span><span><b>App</b> wrote the plan</span></span></span></span>
+      </button></div>
+      <ol class="steps">${["Asked", "Planned", "Gate 1", "Run", "Gate 2", "Sent"].map((x) => `<li>${x}</li>`).join("")}</ol></div>
+    <div class="zone"><div class="stage"><div class="slots" style="--n:${t.cards.length}">${t.cards.map((c, k) => `<div class="slotWrap" style="--i:${k}"><button class="slot">${faceHtml(c)}<span class="back drumBack"></span></button>${judgeHtml}</div>`).join("")}</div>
+        <button class="pull">Check SQL ^</button></div>
+      <footer class="bar"><p class="status"></p><button class="quiet">Reject</button><button class="quiet send">Ask for changes</button><button class="act">Approve &amp; run</button></footer></div></div>`);
+  table.replaceChildren(play);
+  const $$ = (q) => play.querySelector(q);
+  on = { i, verdicts: t.cards.map(() => undefined), slots: [...play.querySelectorAll(".slotWrap")], bar: $$(".bar"), ticket: $$(".ticket"), steps: $$(".steps") };
+  on.slots.forEach((w, k) => {
+    w.querySelector(".slot").onclick = () => inspect(k);
+    w.querySelectorAll(".judge button").forEach((b) => (b.onclick = () => judge(k, b.dataset.v)));
+  });
+  on.ticket.onclick = () => on.ticket.toggleAttribute("data-flipped");
+  $$(".pull").onclick = sheet;
+  $$(".act").onclick = () => run();
+  $$(".quiet").title = $$(".send").title = "Lab không mở ô gõ";
+  paint();
+  running(false);
+  // ticket-card.tsx: đo chỗ cũ → vẽ ở chỗ mới → chạy ngược từ chỗ cũ về.
+  const box = $$(".ticketBox"), to = box.getBoundingClientRect();
+  box.animate([
+    { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}) rotate(${knob("--fly-tilt")}deg)` },
+    { transform: `translate(0, 0) scale(${knob("--fly-over")}) rotate(2deg)`, offset: 0.72 },
+    { transform: "translate(0, 0) scale(0.98) rotate(0deg)", offset: 0.86 },
+    { transform: "none" },
+  ], { duration: knob("--fly-ms"), easing: "cubic-bezier(.05,.75,.2,1)" });
+}
+const judge = (k, v) => { on.verdicts[k] = on.verdicts[k] === v ? undefined : v; paint(); };
+/** Vẽ ✓ / ✗ lên thẻ có sẵn (không dựng lại thẻ, khỏi diễn lại cảnh chia bài). */
+function paint() {
+  const V = on.verdicts, ok = V.filter((v) => v === "ok").length, no = V.filter((v) => v === "no").length;
+  const mark = (w, v) => {
+    const face = w.querySelector(".face"), seal = face.querySelector(".seal");
+    flag(w.querySelector(".slot"), "data-verdict", v);
+    if (v !== "ok") seal?.remove(); else if (!seal) face.append(node(`<span class="seal"></span>`));
+    w.querySelectorAll(".judge button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  };
+  on.slots.forEach((w, k) => mark(w, V[k]));
+  if (look?.k !== undefined) mark(look.veil, V[look.k]);
+  flag(on.ticket, "data-dead", no === V.length);
+  flag(on.steps, "data-dead", no === V.length);
+  flag(on.bar, "data-mode", no ? "back" : ok === V.length ? "go" : undefined);
+  on.bar.querySelector(".status").textContent = `${ok + no}/${V.length} cards checked${no ? ` · ${no} wrong` : ""}`;
+  on.bar.querySelector(".act").disabled = ok !== V.length;
+}
+function running(yes) {
+  on.slots.forEach((w) => { flag(w.querySelector(".slot"), "data-flipped", yes); w.querySelectorAll("button").forEach((b) => (b.disabled = yes)); });
+  [...on.steps.children].forEach((li, k) => (li.dataset.st = k < 2 + yes ? "done" : k > 2 + yes ? "todo" : "now"));
+  const act = on.bar.querySelector(".act");
+  act.textContent = yes ? "Running…" : "Approve & run";
+  act.disabled = yes || on.verdicts.some((v) => v !== "ok");
+}
+/** Chạy SQL: thẻ úp xuống, trống quay; lab lật lại sau vài giây để vặn tiếp. */
+function run() { stop(); running(true); later(() => running(false), 2600 + knob("--flip-ms")); }
+
+/** Màn che (sheet.tsx): bấm ra ngoài hoặc Esc thì đóng. */
+function veil(html, onClosing) {
+  const v = node(`<div class="veil">${html}</div>`);
+  const close = () => { if (v.dataset.closing !== undefined) return; v.dataset.closing = ""; onClosing?.(); if (look?.veil === v) look = null; setTimeout(() => v.remove(), 260 / rate); };
+  v.onclick = (e) => e.target === v && close();
+  root.append(v);
+  return { veil: v, close };
+}
+function inspect(k) {
+  const c = TICKETS[on.i].cards[k], from = on.slots[k].querySelector(".slot").getBoundingClientRect();
+  let box;
+  const small = () => { const to = box.getBoundingClientRect(); return `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`; };
+  look = { k, ...veil(
+    `<div class="inspect"><div><button class="slot">${faceHtml(c)}<span class="back"><span class="title">SQL</span>${c[3].length ? `<code>${c[3].map((l) => `<span>${sql(l)}</span>`).join("")}</code>` : ""}<span class="hint">${c[4]}</span></span></button></div>${judgeHtml}<p class="tip">Click the card to turn it over</p></div>`,
+    () => box.animate([{ transform: "none" }, { transform: small(), opacity: 0.4 }], { duration: 260, easing: "ease-in", fill: "forwards" }),
+  ) };
+  box = look.veil.querySelector(".inspect > div");
+  look.veil.querySelector(".slot").onclick = (e) => e.currentTarget.toggleAttribute("data-flipped");
+  look.veil.querySelectorAll(".judge button").forEach((b) => (b.onclick = () => judge(k, b.dataset.v)));
+  paint();
+  box.animate([{ transform: `${small()} rotate(-8deg)` }, { transform: "scale(1.05) rotate(1.5deg)", offset: 0.75 }, { transform: "none" }], { duration: knob("--look-ms"), easing: "cubic-bezier(.05,.75,.2,1)" });
+}
+function sheet() {
+  look = veil(`<div class="sheet"><header class="sheetHead"><h2>SQL</h2><button>${icon("no")}</button></header><div class="sheetBody">${[["Marketing · Oct 2026", SPEND], ["Sales · Oct 2026", SALES]].map(([h, q]) => `<section class="query"><h3>${h}</h3><pre class="sql">${sql(q)}</pre></section>`).join("")}</div></div>`);
+  look.veil.querySelector(".sheetHead button").onclick = look.close;
+}
+
+// ───────────── Diễn lại 1 cảnh
+const again = (k, v) => { stop(); on.verdicts[k] = undefined; paint(); later(() => { on.verdicts[k] = v; paint(); }, 160); };
+const PLAY = {
+  pull() {
+    stop();
+    const i = on?.i ?? 0, peg = rail.children[i].getBoundingClientRect();
+    idle();
+    later(() => pull(i, new DOMRect(peg.left, -74, 214, 250)), 520); // -74 = chỗ của thẻ lúc đang được hover trên rèm
+  },
+  stamp: () => again(0, "ok"),
+  shake: () => again(on.verdicts.length - 1, "no"),
+  look() { stop(); inspect(0); },
+  run,
+};
+const need = (name) => (on || name === "pull" ? PLAY[name]() : (pull(0, new DOMRect(300, -74, 214, 250)), later(PLAY[name], 1200)));
+
+// ───────────── Trạng thái: chỉ lưu núm đã vặn, kèm mặc định lúc vặn { biến: [mặc định, giá trị] }
+const KEY = "desk-lab";
+let DEF = {}, S = {}, tab = Object.keys(TABS)[0], asApp = false;
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const now = (v) => S[v]?.[1] ?? DEF[v];
+const paintVars = () => ALL.forEach(([v]) => (S[v] && !asApp ? root.style.setProperty(v, S[v][1]) : root.style.removeProperty(v)));
+function set(v, value) { if (value === DEF[v]) delete S[v]; else S[v] = [DEF[v], value]; asApp = false; save(); paintVars(); tabs(); }
+
+function button(text, onClick, pressed) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  if (pressed !== undefined) b.setAttribute("aria-pressed", pressed);
+  b.onclick = onClick;
+  return b;
+}
+function tabs() {
+  $("tabs").replaceChildren(...Object.entries(TABS).map(([t, rows]) => {
+    const n = rows.filter((r) => S[r[0]]).length;
+    return button(n ? `${t} (${n})` : t, () => { tab = t; tabs(); knobs(); $("knobs").scrollTop = 0; }, t === tab);
+  }));
+  bar();
+}
+function knobs() {
+  $("knobs").replaceChildren(...TABS[tab].map((r) => {
+    if (r.length === 1) { const h = document.createElement("h2"); h.textContent = r[0]; return h; }
+    const [v, name, min, max, step, note, scene] = r, color = min === "color", unit = color ? "" : DEF[v].replace(/^-?[\d.]+/, "");
+    const row = document.createElement("label");
+    row.className = "row";
+    row.innerHTML = `<span><b>${name}</b> <small>${note}</small></span><output></output><button class="undo" title="Về ${DEF[v]}">↺</button>${color ? `<input type="color">` : `<input type="range" min="${min}" max="${max}" step="${step}">`}`;
+    const input = row.querySelector("input");
+    const show = () => { input.value = color ? now(v) : parseFloat(now(v)); row.querySelector("output").textContent = now(v); row.dataset.changed = !!S[v]; };
+    input.oninput = () => { set(v, color ? input.value : input.value + unit); show(); };
+    input.onchange = () => scene && need(scene);
+    row.querySelector(".undo").onclick = (e) => { e.preventDefault(); set(v, DEF[v]); show(); if (scene) need(scene); };
+    show();
+    return row;
+  }));
+}
+function bar() {
+  $("bar").replaceChildren(
+    ...[["▶ Kéo xuống", "pull"], ["▶ Đóng dấu", "stamp"], ["▶ Thẻ sai", "shake"], ["▶ Soi thẻ", "look"], ["▶ Chạy SQL", "run"]].map(([t, s]) => button(t, () => need(s))),
+    document.createElement("i"),
+    button("Chậm 4 lần", () => { rate = rate === 1 ? 0.25 : 1; if (rate !== 1) slow(); bar(); }, rate !== 1),
+    button("Xem bản app", () => { asApp = !asApp; paintVars(); bar(); }, asApp),
+    button("1:1", () => full(true)));
+}
+function slow() { for (const a of doc.getAnimations()) if (a.playbackRate !== rate) a.playbackRate = rate; if (rate !== 1) requestAnimationFrame(slow); }
+const fit = () => document.body.style.setProperty("--k", document.body.hasAttribute("data-full") ? 1 : Math.min((innerWidth - 344 - 36) / innerWidth, (innerHeight - 80) / innerHeight));
+const full = (yes) => { document.body.toggleAttribute("data-full", yes); fit(); };
+
+$("back").onclick = () => full(false);
+$("reset").onclick = () => { S = {}; asApp = false; save(); paintVars(); tabs(); knobs(); $("out").textContent = ""; };
+$("copy").onclick = () => {
+  const changed = Object.fromEntries(ALL.filter(([v]) => S[v]).map(([v]) => [v, `${S[v][0]} → ${S[v][1]}`]));
+  $("out").textContent = Object.keys(changed).length ? JSON.stringify({ lab: "desk", window: `${innerWidth}x${innerHeight}`, changed }, null, 1) : "Chưa vặn núm nào.";
+  navigator.clipboard?.writeText($("out").textContent).then(() => { $("copy").textContent = "Đã copy ✓"; setTimeout(() => ($("copy").textContent = "Copy config"), 1400); }).catch(() => {});
+};
+addEventListener("resize", fit);
+fit();
+
+$("frame").onload = () => {
+  doc = $("frame").contentDocument;
+  root = doc.querySelector(".root"); rail = doc.querySelector(".rail"); table = doc.querySelector(".table");
+  root.style.setProperty("--drum", drumFace(240));
+  const css = doc.defaultView.getComputedStyle(root);
+  DEF = Object.fromEntries(ALL.map(([v]) => [v, css.getPropertyValue(v).trim()]));
+  const missing = ALL.filter(([v]) => !DEF[v]).map(([v]) => v);
+  if (missing.length) { $("knobs").textContent = `Không đọc được số của app (${missing.length === ALL.length ? "mở file này ngay trong repo MeshQuery" : missing.join(", ")}).`; return; }
+  try { S = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { S = {}; }
+  for (const v in S) if (S[v][0] !== DEF[v]) delete S[v]; // app đã đổi mặc định (vừa port config) → số cũ hết hạn
+  for (const d of [document, doc]) d.addEventListener("keydown", (e) => e.key === "Escape" && (look ? look.close() : full(false)));
+  paintVars(); hangAll(); idle(); tabs(); knobs();
+  doc.fonts.ready.then(() => later(() => pull(0, new DOMRect(100, -74, 214, 250)), 500));
+};
+</script>
+</body>
+</html>

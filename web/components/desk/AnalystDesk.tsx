@@ -103,11 +103,7 @@ export function AnalystDesk() {
             />
           ) : (
             <div className={s.idle}>
-              <div className={s.spots} aria-hidden>
-                {[0, 1, 2, 3].map((i) => (
-                  <span key={i} className={s.spot} />
-                ))}
-              </div>
+              <span className={s.spot} aria-hidden />
               <p>{isLoading ? "…" : hanging.length ? "Pull a ticket down to start." : LANE[lane].empty}</p>
             </div>
           )}
