@@ -13,7 +13,7 @@ import { useCreateTicket } from "@/hooks/mutations";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
-import { askBack } from "@/lib/ask-back";
+import { askBack, english } from "@/lib/ask-back";
 import { Answer } from "./answer";
 import { stoppedWhy } from "./panels";
 import { ReportView } from "./report";
@@ -234,6 +234,5 @@ function replyText(view: TicketView) {
 }
 
 function errorText(err: unknown) {
-  if (err instanceof ApiRequestError) return err.message;
-  return "Your question didn’t go through. Try again.";
+  return (err instanceof ApiRequestError && english(err.message)) || "Your question didn’t go through. Try again.";
 }

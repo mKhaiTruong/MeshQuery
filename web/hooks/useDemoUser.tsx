@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useQueryClient } from "@tanstack/react-query";
 import type { DemoUser } from "@/lib/contract";
 import { getDemoUser, setDemoUserId, findUser } from "@/lib/demo-users";
-import { LOGOUT_EVENT } from "@/lib/auth-token";
+import { getToken, LOGOUT_EVENT } from "@/lib/auth-token";
+import { USE_MOCK } from "@/lib/api";
 
 interface Ctx {
   user: DemoUser | null;
@@ -19,7 +20,9 @@ export function DemoUserProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setUser(getDemoUser());
+    // Backend thật: tab chưa có token = chưa đăng nhập. Cookie demo_user dùng chung mọi tab, tin nó thì mở /analyst trong lúc
+    // tab kia là Manager sẽ bị coi là Manager và đẩy sang /manager.
+    setUser(USE_MOCK || getToken() ? getDemoUser() : null);
     setReady(true);
     // lib/api.ts phát sự kiện này khi backend trả 401 (token hết hạn) → về màn đăng nhập.
     const onLogout = () => {

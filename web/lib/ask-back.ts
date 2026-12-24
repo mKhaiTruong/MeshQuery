@@ -1,3 +1,4 @@
+import { RATE_LIMITED_MESSAGE } from "./api-error";
 import type { ApiError, TicketView } from "./contract";
 
 /**
@@ -28,6 +29,12 @@ const ENGLISH: Record<string, string> = {
   "Cung cấp kỳ chính, kèm năm.": "Which period? Please include the year.",
   "Bạn muốn xem kỳ nào?": "Which period?",
   "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.": "MeshQuery can’t answer this from the marketing and sales data it has.",
+  // Lỗi của app, không phải của câu hỏi
+  "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
+  "Không dựng được kế hoạch truy vấn.": "The plan couldn’t be built. Try again.",
+  "Không tạo lại được báo cáo, vui lòng thử lại.": "The report couldn’t be rewritten. Try again.",
+  "Không kết nối được backend": "Can’t reach MeshQuery. Try again in a moment.",
+  [RATE_LIMITED_MESSAGE]: "Today’s AI calls are used up. Try again tomorrow.",
 };
 export const english = (message: string | null | undefined): string | undefined =>
   message ? (ENGLISH[message.trim()] ?? message.replace(/^Ý bạn là: /, "Did you mean: ")) : undefined;

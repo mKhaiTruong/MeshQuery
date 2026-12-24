@@ -31,7 +31,7 @@ npm i -D vitest @testing-library/react @testing-library/jest-dom jsdom prettier
 |---|---|---|---|
 | `NEXT_PUBLIC_USE_MOCK` | client | `1` | `1` = `mockApi` trong browser · `0` = gọi `/api/v1/*` qua BFF |
 | `NEXT_PUBLIC_MOCK_LATENCY_MS` | client | `800` | Độ trễ giả của mock cho request đồng bộ (thấy spinner) |
-| `NEXT_PUBLIC_POLL_MS` | client | `10000` | Chu kỳ polling `GET /tickets` |
+| `NEXT_PUBLIC_POLL_MS` | client | `3000` | Chu kỳ polling `GET /tickets` |
 | `BACKEND_URL` | server | `http://localhost:8000` | BFF proxy sang FastAPI |
 
 Bỏ so với bản 17/11: `NEXT_PUBLIC_STREAM` (không SSE), `NEXT_PUBLIC_MOCK_STEP_MS` (không stepper).

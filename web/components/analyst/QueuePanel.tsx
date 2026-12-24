@@ -170,7 +170,7 @@ export function QueuePanel({ scrollTo, onScrolled }: { scrollTo?: string | null;
               <button
                 type="button"
                 aria-label="Làm mới hàng đợi"
-                title="Làm mới (tự làm mới mỗi 10 giây)"
+                title="Làm mới (tự làm mới mỗi 3 giây)"
                 onClick={() => q.refetch()}
                 disabled={q.isFetching}
                 className={ICON_BTN}

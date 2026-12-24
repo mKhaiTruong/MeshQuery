@@ -4,7 +4,9 @@
  * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Nội dung chat: chat.tsx.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDemoUser } from "@/hooks/useDemoUser";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { USE_MOCK } from "@/lib/api";
 import { useClockFit, useInvert } from "./shell";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
@@ -17,6 +19,7 @@ import s from "./orbit.module.css";
 export function ManagerOrbit() {
   const reduced = useReducedMotion();
   const [inverted, toggleInvert] = useInvert();
+  const { switchUser } = useDemoUser();
 
   // Trang đầu: bên phải là menu-div (kênh TV, menu.tsx). Bấm kênh Chat → OPEN: khung phải phóng to thành chat-div,
   // clock-div thu thành cột hẹp: đồng hồ nhỏ lên đầu cột, dưới là các nút mở thông tin.
@@ -58,6 +61,7 @@ export function ManagerOrbit() {
           {VIEWS.map((v) => (
             <NavButton key={v} active={navOf(view) === v} onClick={() => setView(v)} label={LABEL[v]} />
           ))}
+          {!USE_MOCK && <NavButton active={false} onClick={() => switchUser(null)} label="Log out" />}
         </nav>
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
           Invert Color

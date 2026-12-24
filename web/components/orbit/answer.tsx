@@ -9,7 +9,7 @@ import { ArrowUp } from "lucide-react";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
 import { useClarify } from "@/hooks/mutations";
 import { ApiRequestError } from "@/lib/api-error";
-import { askBack } from "@/lib/ask-back";
+import { askBack, english } from "@/lib/ask-back";
 import { FEEDBACK_MAX, type ClarificationAnswer, type TicketView } from "@/lib/contract";
 import s from "./answer.module.css";
 
@@ -31,7 +31,7 @@ export function Answer({ view }: { view: TicketView }) {
     clarify
       .mutateAsync(body)
       .then(() => setText(""))
-      .catch((e: unknown) => setError(e instanceof ApiRequestError ? e.message : "Your answer didn’t go through. Try again."))
+      .catch((e: unknown) => setError((e instanceof ApiRequestError && english(e.message)) || "Your answer didn’t go through. Try again."))
       .finally(() => setPicked(null));
   };
   const onSubmit = (e: FormEvent) => {

@@ -161,7 +161,7 @@ def main() -> int:
             ["node", "node_modules/next/dist/bin/next", "dev", "-H", "localhost", "-p", str(args.web_port)], cwd=ROOT / "web", env=web_env,
         ))
         print(f"Manager    http://localhost:{args.web_port}/manager   (mã 1111 · mật khẩu demo123)")
-        print(f"Analyst    http://localhost:{args.web_port}/queue     (mã 2222 · mật khẩu demo123)")
+        print(f"Analyst    http://localhost:{args.web_port}/analyst   (mã 2222 · mật khẩu demo123)")
         while all(p.poll() is None for p in procs):
             time.sleep(1)
         print("1 tiến trình đã dừng, tắt phần còn lại.")

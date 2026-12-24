@@ -9,8 +9,8 @@ export function findUser(id: string | null | undefined): DemoUser | null {
   return DEMO_USERS.find((u) => u.id === id) ?? null;
 }
 
-/** Màn mặc định theo vai. */
-export const homePath = (u: DemoUser) => (u.role === "manager" ? "/ask" : "/queue");
+/** Màn mặc định theo vai. UI cũ (/ask, /tickets, /queue) vẫn mở được bằng link trực tiếp. */
+export const homePath = (u: DemoUser) => (u.role === "manager" ? "/manager" : "/analyst");
 
 /**
  * Mã nhân viên (màn đăng nhập demo) → id user demo. Id giữ nguyên vì backend phân quyền theo id

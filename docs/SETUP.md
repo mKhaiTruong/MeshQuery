@@ -208,7 +208,7 @@ File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PU
 | `LANGCHAIN_TRACING_V2` | `.env` | Bật tracing nếu đã cấu hình LangSmith | Tùy chọn | `false` |
 | `NEXT_PUBLIC_USE_MOCK` | `web/.env.local` | Chọn API thật hay mock ở giao diện | Đặt `0` cho demo thật | `0` |
 | `BACKEND_URL` | `web/.env.local` | URL FastAPI cho proxy phía máy chủ | Đặt rõ trong cài đặt local | `http://127.0.0.1:8000` |
-| `NEXT_PUBLIC_POLL_MS`, `NEXT_PUBLIC_MOCK_LATENCY_MS` | `web/.env.local` | Chu kỳ tải danh sách và độ trễ của mock | Tùy chọn | `10000`, `800` |
+| `NEXT_PUBLIC_POLL_MS`, `NEXT_PUBLIC_MOCK_LATENCY_MS` | `web/.env.local` | Chu kỳ tải danh sách và độ trễ của mock | Tùy chọn | `3000`, `800` |
 
 Backend chạy trong Compose kết nối qua `marketing_db:5432` và `sales_db:5432`. Các biến `DATABASE_URL`, `CHROMA_PERSIST_DIR` và cấu hình hook `AI_LOG_*` thuộc cấu hình nền hoặc công cụ hỗ trợ, ngoài đường thực thi UC03. Chọn provider cho Planner bằng `PLANNER_LLM`; luồng này dùng OpenAI theo mã hiện tại. Host và cổng Uvicorn trong lệnh chạy trực tiếp được đặt bằng cờ CLI. [Cấu hình backend](../src/config.py) · [Proxy Next.js](../web/app/api/_lib/proxy.ts)
 
@@ -216,10 +216,10 @@ Backend chạy trong Compose kết nối qua `marketing_db:5432` và `sales_db:5
 
 1. Chọn **Manager** (`mgr_01`) trên giao diện và gửi câu hỏi UC03 có tháng, năm. FastAPI tạo ticket và gọi Planner.
 2. Planner phân tích chỉ số, kỳ và phạm vi. Selector chọn `mkt_spend_by_campaign` và `sales_net_sales_by_campaign_linear` từ manifest cho UC03. Ticket hợp lệ chờ `awaiting_plan_approval`.
-3. Chuyển sang **Analyst · Marketing, Sales** (`ana_all`), mở [hàng đợi](http://localhost:3000/queue), chọn ticket, xem QueryPlan, SQL và revision. Bấm **Approve & chạy** ở Gate 1. **Reject** kết thúc ticket trước Executor. `ana_mkt` chỉ có Marketing nên thiếu quyền duyệt plan UC03.
+3. Mở tab thứ hai, đăng nhập **Analyst · Marketing, Sales** (`ana_all`) ở [bàn duyệt](http://localhost:3000/analyst), kéo ticket xuống, chấm ✓ từng thẻ kế hoạch (bấm thẻ để xem SQL). Bấm **Approve & run** ở Gate 1. **Reject** kết thúc ticket trước Executor. `ana_mkt` chỉ có Marketing nên thiếu quyền duyệt plan UC03.
 4. Executor đọc hai PostgreSQL và trả `DomainResult`. Reconciliation ghép từ Marketing sang Sales, tính ROAS và xác định campaign cần chú ý. Report Generator dựng draft. Ticket thành `awaiting_report_review` khi có draft.
-5. Analyst kiểm tra bảng số liệu, tóm tắt và nguồn. Bấm **Approve & gửi** ở Gate 2 để chuyển sang `published`.
-6. Chuyển lại **Manager**, vào [Ticket của tôi](http://localhost:3000/tickets) và mở báo cáo đã xuất bản. Manager xem kết quả và thông tin nguồn; SQL và bảng thô thuộc màn hình Analyst có quyền.
+5. Analyst kiểm tra bảng số liệu, tóm tắt và nguồn. Bấm **Send to the Manager** ở Gate 2 để chuyển sang `published`.
+6. Quay lại tab **Manager** ([/manager](http://localhost:3000/manager)): báo cáo hiện ngay dưới câu đã hỏi, xem lại ở **History**. Manager xem kết quả và thông tin nguồn; SQL và bảng thô thuộc màn hình Analyst có quyền.
 
 Luồng trên đã được chạy qua API thật, LLM thật, dữ liệu seed trên hai PostgreSQL và UI. `NEXT_PUBLIC_USE_MOCK=1` dùng dữ liệu mô phỏng ở trình duyệt. `PLANNER_LLM=stub` dùng Planner mô phỏng ở backend. Phân quyền demo qua proxy vẫn dựa trên danh tính demo dù hai chế độ mock này đã tắt. [Bằng chứng E2E](../eval/evidences/README.md)
 

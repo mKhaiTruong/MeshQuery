@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useDemoUser } from "./useDemoUser";
 
-const POLL = Number(process.env.NEXT_PUBLIC_POLL_MS ?? 10_000);
+/** Nhịp hỏi server: ticket mới hiện bên Analyst, báo cáo hiện bên Manager chậm nhất chừng này (1 lần tải ~4ms, ~5KB / ticket). */
+const POLL = Number(process.env.NEXT_PUBLIC_POLL_MS ?? 3_000);
 const FINAL = new Set(["published", "rejected", "unsupported"]);
 
 export const keys = {

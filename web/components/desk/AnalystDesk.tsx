@@ -7,7 +7,10 @@
  * xuống, rồi chia thẻ kế hoạch (Gate 1, plan.tsx) hoặc các card báo cáo (Gate 2, report.tsx).
  */
 import { useCallback, useRef, useState } from "react";
+import { LogOut } from "lucide-react";
+import { useDemoUser } from "@/hooks/useDemoUser";
 import { usePlan, useTicket, useTickets } from "@/hooks/tickets";
+import { USE_MOCK } from "@/lib/api";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { planCards } from "@/lib/plan-cards";
 import { sortSidebar } from "@/lib/ticket-selectors";
@@ -56,6 +59,7 @@ export function AnalystDesk() {
   const [marks, setMarks] = useState<Record<string, Marks>>({});
   const table = useRef<HTMLDivElement>(null);
   const [light, flipTheme] = useInvert("mq.analyst.light");
+  const { switchUser } = useDemoUser();
 
   const all = data ?? [];
   const inLane = (l: Lane) => all.filter((v) => LANE_OF[v.ticket.status] === l);
@@ -88,9 +92,19 @@ export function AnalystDesk() {
             </button>
           ))}
         </nav>
-        <button type="button" className={`${s.lane} ${s.theme}`} aria-label={light ? "Dark theme" : "Light theme"} onClick={flipTheme}>
-          <span className={s.long}>{light ? "Dark" : "Light"}</span>
-        </button>
+        <div className={`${s.nav} ${s.foot}`}>
+          <button type="button" className={`${s.lane} ${s.theme}`} aria-label={light ? "Dark theme" : "Light theme"} onClick={flipTheme}>
+            <span className={s.long}>{light ? "Dark" : "Light"}</span>
+          </button>
+          {!USE_MOCK && (
+            <button type="button" className={s.lane} aria-label="Log out" onClick={() => switchUser(null)}>
+              <span className={s.short}>
+                <LogOut size={17} aria-hidden />
+              </span>
+              <span className={s.long}>Log out</span>
+            </button>
+          )}
+        </div>
       </aside>
 
       <section className={s.room} aria-label="Review table">

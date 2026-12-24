@@ -152,7 +152,7 @@ export function MyTicketList({ focusTicketId, onSuggest }: { focusTicketId?: str
           <SortIcon className="size-3.5" aria-hidden />
           {newestFirst ? "Mới nhất trước" : "Cũ nhất trước"}
         </button>
-        <Tooltip content="Danh sách tự làm mới mỗi 10 giây">
+        <Tooltip content="Danh sách tự làm mới mỗi 3 giây">
           <button
             type="button"
             aria-label="Làm mới"

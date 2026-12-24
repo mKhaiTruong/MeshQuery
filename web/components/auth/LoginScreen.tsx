@@ -111,7 +111,6 @@ export function LoginScreen() {
 
   const enter = (user: DemoUser) => {
     // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: RoleGuard đưa về trang theo vai.
-    // Đăng nhập ngay tại /manager (UI mới) thì ở lại đó.
     if (user.role === "manager" && path !== "/manager") router.replace(homePath(user));
     switchUser(user.id);
   };

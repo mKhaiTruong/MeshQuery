@@ -268,6 +268,9 @@
   text-align: center;
   font-weight: 700;
 }
+.short svg {
+  margin: 0 auto;
+}
 .long {
   flex: 1;
   text-align: left;
@@ -284,10 +287,10 @@
   opacity: 1;
 }
 
-/* Đổi theme: hình của theme bên kia. */
-.theme {
+.foot {
   margin-top: auto;
 }
+/* Đổi theme: hình của theme bên kia. */
 .theme::before {
   content: "";
   flex: none;
