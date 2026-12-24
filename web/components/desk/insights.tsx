@@ -10,7 +10,7 @@ import { formatSummaryMoney } from "@/lib/format";
 import { proofOf } from "@/lib/insight-review";
 import type { Decide } from "./decide";
 import { Veil } from "./sheet";
-import { Judge, type Verdict } from "./slot";
+import { Judge, Tide, type Verdict } from "./slot";
 import s from "./desk.module.css";
 import c from "./cards.module.css";
 
@@ -88,6 +88,7 @@ export function InsightTable({
                       )}
                     </div>
                     {verdict === "ok" && <span className={c.seal} aria-hidden />}
+                    {verdict === "no" && <Tide />}
                   </article>
                   <Judge label={`Insight ${i + 1}`} verdict={verdict} disabled={!!busy} onlyNo={wrong || !claims} onJudge={(v) => onJudge(x.insight_id, v)} />
                 </div>

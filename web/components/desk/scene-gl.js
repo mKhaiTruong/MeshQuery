@@ -1,19 +1,24 @@
 /**
  * Mặt bàn sống của Analyst, 1 shader WebGL phủ cả phòng (Khuê 2026-12-24: "hoà quyện"):
- *   tối  = bàn gỗ cháy: vết nứt trong đất / gỗ còn than hồng, lửa liếm lên từ mép dưới, tàn bay, chuột = ngọn đuốc, ✗ = máu loang
+ *   tối  = bàn gỗ cháy: vòng ấn nung giữa bàn (bắt lửa dần theo số thẻ ✓), vết nứt còn than hồng, lửa liếm lên từ mép dưới,
+ *          tàn bay, chuột = ngọn đuốc, ✗ = gỗ quanh thẻ cháy sém
  *   sáng = mặt nước: nắng lọc xuống đáy, cánh hoa trôi, chuột và thẻ chạm vào thì gợn sóng
  * Mỗi theme 1 shader, biên dịch ngầm (Edge trên S16 mất ~0.9s, làm thẳng thì trang đứng hình), xong thì canvas hiện dần.
  * Phần tối chỉ CỘNG ánh sáng lên nền CSS (đèn + vân gỗ) nên tắt WebGL thì bàn vẫn đủ hình.
+ * Nhẹ máy: ~60fps, tối đa 1,4 triệu điểm, máy đuối thì tự giảm độ nét (`tune`), đang mở tờ giấy hoặc đang đổi theme thì đứng yên.
  * Mọi số vặn được đọc từ biến CSS (khối đầu .root, desk.module.css); `--heat` do CSS đổi theo trạng thái ticket.
  * File .js thường, không import / export: app `import "./scene-gl.js"`, còn design/labs/desk-lab.html nạp bằng <script> từ ổ đĩa.
  */
 (() => {
   const RIPPLES = 10; // vòng sóng / vòng than cùng lúc
-  const POOLS = 4; // vũng máu cùng lúc (1 kế hoạch tối đa 4 thẻ)
+  const BURNS = 4; // chỗ cháy sém cùng lúc (1 kế hoạch tối đa 4 thẻ)
+  const MARK_PX = 1024; // cỡ texture vòng ấn (luỹ thừa của 2: có mipmap, đọc mức mờ làm quầng sáng)
+  const SWAP_MS = 1400; // đổi theme (wave.ts): cảnh đứng yên trong lúc sóng / lửa quét qua
+  const SLOW_MS = 23; // khung trung bình lâu hơn mức này → giảm độ nét 1 nấc
   const FRAME_MS = 14; // màn 120Hz thì vẽ cách khung, ~60fps
   const TRAIL_PX = 70; // chuột đi chừng này thì mặt nước gợn 1 vòng nhỏ
   /** Biến CSS → uniform. */
-  const KNOBS = { uCrack: "--crack", uFlame: "--flame", uEmber: "--ember", uTorch: "--torch", uSun: "--sun", uPetal: "--petals", uWave: "--wave", uFlow: "--flow" };
+  const KNOBS = { uCrack: "--crack", uFlame: "--flame", uEmber: "--ember", uTorch: "--torch", uSun: "--sun", uPetal: "--petals", uWave: "--wave", uFlow: "--flow", uMarkK: "--mark", uMarkSize: "--mark-size" };
 
   const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   const HEAD = `
@@ -21,8 +26,9 @@ precision highp float;
 uniform vec2 uRes; uniform float uScale, uTime, uHeat;
 uniform vec3 uMouse;
 uniform vec4 uRipple[${RIPPLES}]; // x, y, tuổi (giây, < 0 = trống), lực
-uniform vec4 uPool[${POOLS}];     // x, y, tuổi, còn lại (0..1)
-uniform float uCrack, uFlame, uEmber, uTorch, uSun, uPetal, uWave, uFlow;
+uniform vec4 uBurn[${BURNS}];     // x, y, tuổi, còn lại (0..1)
+uniform float uCrack, uFlame, uEmber, uTorch, uSun, uPetal, uWave, uFlow, uMarkK, uMarkSize;
+uniform sampler2D uMark; uniform float uMarkOn, uLit; // vòng ấn; phần vòng đã bắt lửa 0..1
 const float TAU = 6.2831853;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -83,6 +89,22 @@ vec4 table(vec2 p) {
     float d = length((p - r.xy) * vec2(1., 1.15)) - 90. - r.z * 460.;
     heat += r.w * exp(-d * d / 3600.) * exp(-r.z * 2.1);
   }
+
+  // Gỗ quanh thẻ bị ✗ cháy sém: đường lửa ăn ra từ mép thẻ rồi nguội, bên trong vết nứt rực lên.
+  float singe = 0., rim = 0.;
+  for (int i = 0; i < ${BURNS}; i++) {
+    vec4 b = uBurn[i]; if (b.z < 0. || b.w <= 0.) continue;
+    vec2 e = abs(p - b.xy - vec2(0., 10.)) - vec2(96., 138.);
+    float box = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - 14.;
+    if (box > 150.) continue;
+    float fresh = exp(-b.z * .8);
+    float s = -50. + 118. * (1. - exp(-b.z * 1.2)) - box + 92. * (fbm(p / 44. + b.xy) - .47);
+    float inside = smoothstep(0., 10., s) * b.w;
+    singe = max(singe, inside);
+    rim = max(rim, exp(-s * s / (5. + 50. * fresh)) * (.60 + .55 * fresh) * (.7 + .5 * noise(p / 9. + uTime * 1.6)) * b.w);
+    heat += inside * (.16 + .5 * fresh);
+  }
+
   vec3 col = vec3(0.);
   if (heat > .02) {
     vec2 q = uv * vec2(.72, 1.25);
@@ -95,6 +117,25 @@ vec4 table(vec2 p) {
     col += vec3(.62, .05, .015) * t * exp(-d * 11.) * .55;             // ánh hắt lên mép gỗ
   }
 
+  float a = .86 * singe;
+  col = col * (1. - .35 * singe) + burn(rim) * smoothstep(.12, .4, rim);
+
+  // Vòng ấn nung giữa bàn: nét khắc còn than âm ỉ; mỗi thẻ ✓ thì lửa ăn thêm 1 đoạn, từ đỉnh lan xuống đều 2 bên.
+  // Nhánh if dựa vào chính số đọc từ texture: dựa vào bán kính thì trình biên dịch dời lệnh đọc vào trong nhánh, mép nhánh
+  // lấy sai mức mờ và hiện ra 1 đường tròn đứt nét. Chỗ trống thì khỏi tính, nhẹ hơn.
+  vec2 m = (p - uRes * vec2(.5, .49)) / (uRes.y * uMarkSize);
+  float inside = uMarkOn * uMarkK * smoothstep(.25, .24, dot(m, m));
+  float ink = texture2D(uMark, m + .5).a * step(.001, inside), halo = texture2D(uMark, m + .5, 4.6).a * min(inside, 1.);
+  if (ink + halo > .004) {
+    float turn = abs(atan(m.x, -m.y)) / TAU * 2. - uLit * 1.1 + .05 + .05 * (noise(m * 22.) - .5);
+    float lit = smoothstep(.03, -.03, turn), front = exp(-turn * turn / .0012) * step(.01, uLit) * step(uLit, .97);
+    float glow = .24 + .10 * fbm(m * 5. + vec2(0., uTime * .10 * uFlow)) + .46 * lit + .5 * front + .4 * min(torch, 1.2);
+    glow *= uMarkK * (.45 + .55 * smoothstep(0., .25, uHeat));
+    float ash = .55 + .95 * fbm(p / 34. + 7.) * (.8 + .4 * sin(uTime * 1.3 + 9. * noise(p / 60.)));
+    col = mix(col, burn(glow * ash * 1.15), ink) + vec3(.60, .075, .02) * halo * glow * glow * .55 * (1. - ink);
+    a = max(a, ink * .75);
+  }
+
   // Lửa ở mép dưới: 3 lớp lưỡi lửa nhọn, màu tách bạch như tranh khắc gỗ; cao thấp theo --heat.
   float y = uRes.y - p.y, h = uFlame * (.10 + 1.1 * uHeat);
   if (y < h * 1.5) {
@@ -103,7 +144,9 @@ vec4 table(vec2 p) {
     vec3 fire = mix(vec3(.16, .006, .008), vec3(.40, .018, .016), smoothstep(.09, .09 + e, f.x));
     fire = mix(fire, vec3(.70, .075, .025), smoothstep(0., e, f.y));
     fire = mix(fire, vec3(.88, .29, .075), smoothstep(.21, .21 + e, f.y));
-    col = mix(col, fire * (.6 + .4 * uHeat), smoothstep(0., e, f.x));
+    float on = smoothstep(0., e, f.x);
+    col = mix(col, fire * (.6 + .4 * uHeat), on);
+    a = max(a, on);
   }
 
   // Tàn lửa bay lên, càng cao càng thưa và nguội.
@@ -116,22 +159,6 @@ vec4 table(vec2 p) {
     float d = length((fract(g) - .2 - .6 * hash2(id + 9.)) * size);
     float glow = .55 + .45 * sin(uTime * (3. + 5. * r.y) + r.y * 40.);
     col += burn(1.1 - .75 * up) * glow * (smoothstep(1.9, .7, d) + .16 * exp(-d * d / 40.));
-  }
-
-  // Máu loang quanh thẻ bị ✗: bám theo hình thẻ, chảy xuống nhiều hơn, rồi ngấm dần vào gỗ.
-  float a = 0.;
-  for (int i = 0; i < ${POOLS}; i++) {
-    vec4 b = uPool[i]; if (b.z < 0. || b.w <= 0.) continue;
-    vec2 e = abs(p - b.xy - vec2(0., 10.)) - vec2(96., 138.);
-    float box = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - 14.;
-    float below = smoothstep(-40., 120., p.y - b.y);
-    float run = smoothstep(.56, .86, noise(vec2(p.x / 13., b.x))) * below * 74. * (1. - exp(-b.z * .55)); // vệt chảy dọc xuống
-    float s = -52. + 128. * (1. - exp(-b.z * 1.3)) + run - box + 74. * (fbm(mat2(.8, .6, -.6, .8) * p / 58. + b.xy) - .47);
-    float wet = smoothstep(0., 2.2, s) * b.w;
-    float rim = smoothstep(13., 1., s);
-    vec3 blood = mix(vec3(.17, .003, .005), vec3(.34, .010, .012), smoothstep(.3, .7, fbm(p / 80. + 4.)));
-    blood = blood * (1. - .5 * rim) + vec3(.62, .10, .07) * smoothstep(3., 6., s) * smoothstep(13., 7., s) * smoothstep(.55, .8, noise(p / 24. + 2.)); // vệt bóng ướt sát mép
-    col = mix(col, blood, wet); a = max(a, wet);
   }
   return vec4(col, a);
 }`;
@@ -219,26 +246,49 @@ vec4 table(vec2 p) {
         if (gl.isContextLost()) return false;
         throw new Error(`desk scene: ${v.shaders.map((sh) => gl.getShaderInfoLog(sh)).join(" ")} ${gl.getProgramInfoLog(v.prog)}`);
       }
-      v.at = Object.fromEntries(["uRes", "uScale", "uTime", "uHeat", "uMouse", "uRipple", "uPool", ...Object.keys(KNOBS)].map((n) => [n, gl.getUniformLocation(v.prog, n)]));
+      v.at = Object.fromEntries(["uRes", "uScale", "uTime", "uHeat", "uMouse", "uRipple", "uBurn", "uMarkOn", "uLit", ...Object.keys(KNOBS)].map((n) => [n, gl.getUniformLocation(v.prog, n)]));
       return true;
+    };
+
+    // Vòng ấn: hình SVG nằm trong biến CSS (motifs.module.css) → vẽ 1 lần ra texture. Chưa xong thì bàn tạm không có vòng.
+    let markOn = 0;
+    const loadMark = () => {
+      const src = css.getPropertyValue("--m-altar").trim().replace(/^url\((["']?)([^]*)\1\)$/, "$2");
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        const c = Object.assign(document.createElement("canvas"), { width: MARK_PX, height: MARK_PX });
+        c.getContext("2d").drawImage(img, 0, 0, MARK_PX, MARK_PX);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        markOn = 1;
+        if (still) sync();
+      };
+      img.src = src;
     };
 
     const css = getComputedStyle(canvas);
     const num = (name, or) => { const v = parseFloat(css.getPropertyValue(name)); return Number.isNaN(v) ? or : v; };
     const ripples = Array.from({ length: RIPPLES }, () => ({ x: 0, y: 0, t0: -1, power: 0 }));
-    const pools = Array.from({ length: POOLS }, () => ({ x: 0, y: 0, t0: -1, end: 0, key: null }));
+    const burns = Array.from({ length: BURNS }, () => ({ x: 0, y: 0, t0: -1, end: 0, key: null }));
     const mouse = { x: -999, y: -999, z: 0, want: 0, lx: 0, ly: 0 };
-    const clock = () => performance.now() / 1000;
-    let want = { day: 0, heat: 0.3 }, knobs = {}, heat = 0.3, nextRipple = 0, raf = 0, last = 0, frame = 0;
-    let box = { w: 1, h: 1, scale: 1 };
+    let time = 0; // đồng hồ riêng của cảnh: đứng yên thì nó cũng dừng, chạy tiếp không bị nhảy hình
+    const clock = () => time;
+    let want = { day: 0, heat: 0.3, hold: false }, knobs = {}, heat = 0.3, lit = 0, part = 0, nextRipple = 0, raf = 0, last = 0, frame = 0;
+    let rest = 0; // đứng yên tới lúc này (performance.now)
+    let box = { w: 1, h: 1, scale: 1 }, sharp = 1, slowSum = 0, slowN = 0;
 
     const read = () => {
-      want = { day: num("--day", 0) > 0.5 ? 1 : 0, heat: num("--heat", 0.3) };
+      want = { day: num("--day", 0) > 0.5 ? 1 : 0, heat: num("--heat", 0.3), hold: num("--hold", 0) > 0 };
       knobs = Object.fromEntries(Object.entries(KNOBS).map(([u, name]) => [u, num(name, 1)]));
     };
     const size = () => {
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const scale = Math.min(1, Math.sqrt(1.4e6 / Math.max(1, w * h))); // tối đa ~1,4 triệu điểm, màn to thì phóng lên
+      const scale = sharp * Math.min(1, Math.sqrt(1.4e6 / Math.max(1, w * h))); // tối đa ~1,4 triệu điểm, màn to thì phóng lên
       canvas.width = Math.max(1, Math.round(w * scale));
       canvas.height = Math.max(1, Math.round(h * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -257,18 +307,33 @@ vec4 table(vec2 p) {
       gl.uniform1f(at.uHeat, heat);
       gl.uniform3f(at.uMouse, mouse.x, mouse.y, mouse.z);
       gl.uniform4fv(at.uRipple, ripples.flatMap((r) => [r.x, r.y, r.t0 < 0 || t - r.t0 > 5 ? -1 : t - r.t0, r.power]));
-      gl.uniform4fv(at.uPool, pools.flatMap((b) => [b.x, b.y, b.t0 < 0 ? -1 : t - b.t0, b.end ? Math.max(0, 1 - (t - b.end) / 0.7) : 1]));
+      gl.uniform1f(at.uMarkOn, markOn);
+      gl.uniform1f(at.uLit, lit);
+      gl.uniform4fv(at.uBurn, burns.flatMap((b) => [b.x, b.y, b.t0 < 0 ? -1 : t - b.t0, b.end ? Math.max(0, 1 - (t - b.end) / 0.7) : 1]));
       for (const u in knobs) gl.uniform1f(at[u], knobs[u]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       canvas.style.opacity = "";
       return true;
     };
+    /** Máy đuối (pin yếu, màn quá to): cứ 60 khung xem trung bình 1 lần, chậm thì vẽ thưa điểm hơn, tối thiểu nửa độ nét. */
+    const tune = (ms) => {
+      if (ms > 120 || frame < 120) return; // vừa mở trang hoặc vừa quay lại tab
+      slowSum += ms;
+      if (++slowN < 60) return;
+      if (slowSum / slowN > SLOW_MS && sharp > 0.5) { sharp = Math.max(0.5, sharp * 0.8); size(); }
+      slowSum = slowN = 0;
+    };
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       if (now - last < FRAME_MS || gl.isContextLost()) return;
       const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
       if (frame++ % 8 === 0) read();
+      if ((want.hold || now < rest) && views[want.day]?.at) { last = now; return; }
+      tune(now - last);
+      last = now;
+      time += dt;
+      const goal = want.heat > 0.99 ? 1 : part;
+      lit += Math.sign(goal - lit) * Math.min(Math.abs(goal - lit), dt * 0.55);
       heat += (want.heat - heat) * (1 - Math.exp(-dt * 2.2));
       mouse.z += (mouse.want - mouse.z) * (1 - Math.exp(-dt * (mouse.want > mouse.z ? 6 : 0.9)));
       mouse.want *= Math.exp(-dt * 0.8); // đứng yên thì đuốc lụi dần
@@ -281,16 +346,18 @@ vec4 table(vec2 p) {
       ripples[nextRipple] = { x: px, y: py, t0: clock(), power };
       nextRipple = (nextRipple + 1) % RIPPLES;
     };
-    /** Máu loang dưới thẻ `key`; `on` = false thì ngấm đi. Chỉ thấy ở theme tối. */
-    const bleed = (key, on, x = 0, y = 0) => {
-      const old = pools.find((b) => b.key === key && !b.end);
+    /** Gỗ quanh thẻ `key` cháy sém; `on` = false thì lành lại. Chỉ thấy ở theme tối. */
+    const scorch = (key, on, x = 0, y = 0) => {
+      const old = burns.find((b) => b.key === key && !b.end);
       if (!on) { if (old) old.end = clock(); return; }
       if (old) return;
-      const b = pools.find((q) => q.t0 < 0 || q.end) ?? pools[0];
+      const b = burns.find((q) => q.t0 < 0 || q.end) ?? burns[0];
       const [px, py] = local(x, y);
       Object.assign(b, { x: px, y: py, t0: clock(), end: 0, key });
     };
-    const dry = () => pools.forEach((b) => b.t0 >= 0 && !b.end && (b.end = clock()));
+    /** Vòng ấn cháy tới đâu, 0..1 (đủ ✓ thì `--heat` = 1 lo). */
+    const light = (k) => { part = k; };
+    const clear = () => { part = 0; burns.forEach((b) => b.t0 >= 0 && !b.end && (b.end = clock())); };
     const onMove = (e) => {
       [mouse.x, mouse.y] = local(e.clientX, e.clientY);
       mouse.want = 1;
@@ -299,24 +366,26 @@ vec4 table(vec2 p) {
       if (want.day > 0.5) pulse(e.clientX, e.clientY, e.buttons ? 0.55 : 0.28);
     };
     /** Đọc lại CSS và vẽ ngay (đổi theme: khung hình đầu tiên của màn mới phải đúng cảnh). */
-    const sync = () => {
+    const sync = (swap) => {
       read();
+      if (swap === true && !still) rest = performance.now() + SWAP_MS;
       if (still) heat = want.heat;
-      if (!paint() && still) raf = requestAnimationFrame(sync); // cảnh đứng yên: chờ shader xong rồi vẽ 1 lần
+      if (!paint() && still) raf = requestAnimationFrame(() => sync()); // cảnh đứng yên: chờ shader xong rồi vẽ 1 lần
     };
 
     let seen = 0;
-    const ro = new ResizeObserver(() => { size(); if (seen++) dry(); sync(); }); // đổi cỡ cửa sổ thì thẻ dời chỗ, vũng máu cũ không còn khớp
+    const ro = new ResizeObserver(() => { size(); if (seen++) burns.forEach((b) => (b.t0 = -1)); sync(); }); // đổi cỡ cửa sổ thì thẻ dời chỗ, vết sém cũ không còn khớp
     size();
     read();
     heat = want.heat;
+    loadMark();
     ro.observe(canvas);
     if (!still) {
       window.addEventListener("pointermove", onMove, { passive: true });
       raf = requestAnimationFrame(loop);
     }
     return {
-      pulse, bleed, dry, sync,
+      pulse, scorch, light, clear, sync,
       stop() {
         cancelAnimationFrame(raf);
         ro.disconnect();

@@ -1,8 +1,8 @@
 /* Bàn duyệt của Analyst: khung, rèm ticket, thanh quyết định, tờ giấy (AnalystDesk.tsx, rail.tsx, decide.tsx, sheet.tsx).
    Thẻ trên bàn ở cards.module.css, cảnh quanh bàn (lửa, nước, cành, khúc gỗ) ở scene.module.css + scene-gl.js.
-   2 theme (Khuê 2026-12-24): tối = gỗ, lửa, đất, máu, bàn gỗ cháy dưới đèn đỏ (ref design/refs/INSCRIPTION); sáng ([data-light])
-   = cây, hoa, nước, bàn là mặt đầm sen. Mỗi thứ có 1 việc: nền bàn, chất liệu thẻ, con dấu ✓ (dấu nung ↔ sen nở), thẻ ✗ (máu
-   chảy xuống ↔ nước dâng lên), sẵn sàng chạy (lửa bùng ↔ nắng + hoa rộ). Biến --chat-* / --c-* là cho các card báo cáo mượn của Manager
+   2 theme (Khuê 2026-12-24): tối = biểu tượng + cháy, đỏ máu chỉ là màu ("máu hơi nhiều": không còn máu chảy), bàn gỗ cháy có vòng
+   ấn nung ở giữa; sáng ([data-light]) = cây, hoa, nước, bàn là mặt đầm sen. Mỗi thứ có 1 việc: nền bàn, chất liệu thẻ, con dấu ✓
+   (ấn nung ↔ sen nở), thẻ ✗ (cháy từ dưới lên ↔ nước dâng lên), sẵn sàng chạy (lửa bùng ↔ nắng + hoa rộ). Biến --chat-* / --c-* là cho các card báo cáo mượn của Manager
    (orbit/shelf.tsx), cùng tên với orbit.module.css, giá trị màu biểu đồ = bản tối ở đó. */
 
 .root {
@@ -22,30 +22,30 @@
   --deal-over: 1.25;
   /* bố cục + chữ */
   --ticket-w: 268px;
-  --ticket-gap: 44px;
-  --card-w: 264px;
-  --card-h: 356px;
-  --card-gap: 20px;
-  --card-r: 14px;
-  --judge-h: 38px;
-  --value-fs: 26px;
-  --question-fs: 20px;
-  --steps-fs: 12px;
-  --pull-fs: 17px;
+  --ticket-gap: 50px;
+  --card-w: 250px;
+  --card-h: 370px;
+  --card-gap: 25px;
+  --card-r: 20px;
+  --judge-h: 40px;
+  --value-fs: 25px;
+  --question-fs: 25px;
+  --steps-fs: 15px;
+  --pull-fs: 18px;
   /* rê chuột lên thẻ */
   --lift: 6px;
   --lift-scale: 1.04;
   --lift-ms: 260ms;
   /* ✓ đóng dấu */
-  --seal-size: 78px;
+  --seal-size: 100px;
   --seal-in: 6px;
   --seal-tilt: -14deg;
   --stamp-ms: 300ms;
   --stamp-from: 2.4;
   /* ✗ thẻ đen + lắc */
-  --shake-ms: 900ms;
-  --shake-x: 9px;
-  --shake-tilt: 3deg;
+  --shake-ms: 1000ms;
+  --shake-x: 5px;
+  --shake-tilt: 2deg;
   --glow-a: 0.5;
   /* soi thẻ */
   --look-w: 360px;
@@ -58,29 +58,31 @@
   /* chạy SQL: trống trên lưng thẻ quay 1 vòng */
   --drum-turn: 6s;
   /* đèn, bàn gỗ, giấy */
-  --lamp: 1;
-  --lamp-y: 18%;
+  --lamp: 0.5;
+  --lamp-y: 100%;
   --grain-a: 1;
-  --paper-shade: 0%;
-  /* cảnh sống (scene-gl.js), 1 = như Claude dựng; 0 = tắt. Tối: 4 dòng đầu, sáng: 3 dòng sau */
-  --crack: 1;
-  --flame: 92;
-  --ember: 1;
-  --torch: 1;
+  --paper-shade: 5%;
+  /* cảnh sống (scene-gl.js), 0 = tắt. Tối: 6 dòng đầu, sáng: 3 dòng sau */
+  --mark: 1; /* vòng ấn nung giữa bàn: độ sáng */
+  --mark-size: 0.94; /* đường kính so với chiều cao phòng */
+  --crack: 2;
+  --flame: 260;
+  --ember: 3;
+  --torch: 3;
   --sun: 1;
   --petals: 1;
   --wave: 1;
   --flow: 1; /* nhịp chung: 0.5 = chậm một nửa */
   --heat-rest: 0.3; /* lửa / nắng lúc thường */
-  --heat: var(--heat-rest); /* đủ ✓ → 1, mọi thẻ ✗ → 0 (dưới đây) */
+  --heat: var(--heat-rest); /* đủ ✓ → 1, mọi thẻ ✗ → 0 (scene.module.css) */
   --day: 0;
   /* biểu tượng trên thẻ */
-  --sigil-h: 112px;
+  --sigil-h: 98px;
 
   --night: #050101;
   --blood: #8a0a0a; /* đỏ máu Khuê chọn cho /manager */
   --blood-hi: #d42a26;
-  --seal: #a80d0d; /* mực con dấu, đóng kiểu multiply lên giấy */
+  --seal: #9c0c0a; /* mực con dấu */
   --glow: rgb(190 20 20 / var(--glow-a));
   --bone: #f0dccb;
   --muted: #a47f73;
@@ -89,6 +91,7 @@
   --tint: rgb(138 10 10 / 0.45); /* nền mục đang chọn, nút phụ lúc rê */
   --well: rgb(5 1 1 / 0.7); /* ô lõm: nút ✓ ✗, ô gõ */
   --well-line: rgb(212 42 38 / 0.45);
+  --steps-halo: 0 0 4px #050101, 0 0 10px #050101, 0 0 18px #050101; /* chữ tiến trình nằm trên khúc gỗ còn than */
   --act-bg: var(--bone);
   --act-ink: var(--ink);
   --no-bg: var(--blood);
@@ -97,9 +100,9 @@
   --deep: #0d0403; /* nền SQL, bảng thô */
   --deep-ink: var(--bone);
   --deep-muted: var(--muted);
-  --dead-bg: #0a0202; /* thẻ ✗ */
+  --dead-bg: var(--paper); /* thẻ ✗: than lan từ dưới lên che gần hết giấy (.tide, cards.module.css) */
   --dead-ink: var(--bone);
-  --dead-title: var(--bone);
+  --dead-title: var(--ink);
   --dead-muted: var(--muted);
   --dead-line: var(--blood-hi);
   --back-bg: #0a0202; /* lưng thẻ */
@@ -120,7 +123,7 @@
   --rule: 2px solid currentColor; /* gạch trong thẻ */
   --shadow: 0 18px 36px rgb(0 0 0 / 0.65);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --drum-mask: var(--drum) center / contain no-repeat;
+  --drum-mask: var(--m-brand) center / contain no-repeat; /* ấn lửa: logo, ô trống, con dấu, lưng thẻ */
 
   --chat-bg: #0b0303;
   --chat-card: #180808;
@@ -164,6 +167,7 @@
   --tint: rgb(255 255 255 / 0.6);
   --well: rgb(255 255 255 / 0.62);
   --well-line: rgb(18 58 51 / 0.28);
+  --steps-halo: none;
   --act-bg: #14463d;
   --act-ink: #f4fbf8;
   --no-bg: #b02c5c;
@@ -194,7 +198,7 @@
   --edge: 1.5px solid rgb(23 51 45 / 0.45);
   --rule: 1.5px solid color-mix(in srgb, currentColor 45%, transparent);
   --shadow: 0 16px 34px rgb(16 74 64 / 0.26);
-  --drum-mask: var(--m-rosette) center / contain no-repeat; /* trống đồng → đài sen: logo, ô trống, con dấu, lưng thẻ */
+  --drum-mask: var(--m-rosette) center / contain no-repeat; /* ấn lửa → đài sen */
 
   --chat-bg: #eef5f0;
   --chat-card: #fbfcf7;
@@ -207,13 +211,6 @@
   --c-green: #097e40;
   --st-ready: #097e40;
   --st-waiting: #c8560a;
-}
-/* Trạng thái ticket → nhiệt của cảnh (scene-gl.js đọc). */
-.root:has([data-mode="go"]) {
-  --heat: 1;
-}
-.root:has([data-dead]) {
-  --heat: 0;
 }
 
 /* ───────────── Hàng chờ: thu gọn 64px, hover mở 200px (đè lên bàn, không đẩy bố cục) ───────────── */
@@ -341,6 +338,7 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .32' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1.15'/%3E%3C/filter%3E%3Crect width='1200' height='900' filter='url(%23w)'/%3E%3C/svg%3E") center / cover;
 }
 .root[data-light] .room::before {
+  filter: none;
   background: linear-gradient(170deg, #e6f3ec, #a9d3ca);
 }
 .root[data-light] .room::after {
@@ -606,6 +604,16 @@
     color 180ms ease,
     text-shadow 180ms ease;
 }
+/* Theme tối: lửa và than chạy ngay sau chữ. */
+:where(.root:not([data-light])) :is(.pull, .idle p) {
+  padding-inline: 16px;
+  border-radius: 12px;
+  background: rgb(8 2 2 / 0.8);
+  color: color-mix(in srgb, var(--bone) 78%, var(--muted));
+}
+:where(.root:not([data-light])) .idle p {
+  padding-block: 8px;
+}
 .pull:is(:hover, :focus-visible) {
   color: var(--bone);
   text-shadow: 0 0 22px var(--blood-hi);
@@ -734,11 +742,13 @@
   transform-origin: right center;
   box-shadow: 0 0 30px var(--glow);
 }
-/* Lửa bùng / nước rộn ngay sau thanh này: chữ phải có nền riêng mới đọc được. */
+/* Lửa (theme tối: lúc nào cũng có) / nước rộn ngay sau thanh này: chữ phải có nền riêng mới đọc được. */
+:where(.root:not([data-light])) .bar .quiet,
 .bar[data-mode="go"] .quiet {
   background: var(--well);
   opacity: 0.85;
 }
+:where(.root:not([data-light])) .bar .status,
 .bar[data-mode="go"] .status {
   flex: 0 1 auto;
   margin-right: auto;
@@ -747,6 +757,7 @@
   background: var(--well);
   color: var(--bone);
 }
+:where(.root:not([data-light])) .bar .status:empty,
 .bar[data-mode="go"] .status:empty {
   visibility: hidden;
 }
@@ -1021,6 +1032,8 @@
 @media (max-height: 760px) {
   .root {
     --sql-fs: 15px;
+    --question-fs: 22px; /* câu hỏi 6 dòng + tiến trình vẫn vừa cột trái */
+    --steps-fs: 13px;
   }
   .table {
     padding-top: 18px;

@@ -126,14 +126,15 @@ export function PlanTable({
   );
 }
 
-/** Mặt bàn đáp lại từng lần chấm: ✓ → 1 vòng than / sóng từ thẻ đó, ✗ → máu loang dưới thẻ, bỏ ✗ hoặc cất ticket thì máu ngấm đi. */
+/** Mặt bàn đáp lại từng lần chấm: ✓ → 1 vòng than / sóng từ thẻ đó, ✗ → gỗ quanh thẻ cháy sém, bỏ ✗ hoặc cất ticket thì
+ *  lành lại. Vòng ấn giữa bàn bắt lửa theo số thẻ đã ✓. */
 function useTableFelt(slots: React.RefObject<HTMLDivElement | null>, verdicts: (Verdict | undefined)[]) {
   const seen = useRef<(Verdict | undefined)[] | null>(null);
   const now = verdicts.join();
   useEffect(() => {
     const box = slots.current!;
     const old = seen.current;
-    // Chấm từ lần trước (quay lại ticket): chờ các lá chia xuống xong rồi máu mới loang.
+    // Chấm từ lần trước (quay lại ticket): chờ các lá chia xuống xong rồi bàn mới cháy.
     const wait = old ? 0 : knob(box, "--deal-wait") + knob(box, "--deal-ms") + verdicts.length * knob(box, "--deal-gap");
     const t = setTimeout(() => {
       seen.current = verdicts;
@@ -144,14 +145,15 @@ function useTableFelt(slots: React.RefObject<HTMLDivElement | null>, verdicts: (
         const card = wrap.firstElementChild as HTMLElement;
         const x = r.left + wrap.offsetLeft - box.offsetLeft + wrap.offsetWidth / 2;
         const y = r.top + wrap.offsetTop - box.offsetTop + card.offsetHeight / 2;
-        scene.bleed(String(i), v === "no", x, y);
+        scene.scorch(String(i), v === "no", x, y);
         if (old && v && v !== old[i]) scene.pulse(x, y, v === "ok" ? 0.9 : 0.5);
       });
+      scene.light(verdicts.filter((v) => v === "ok").length / verdicts.length);
     }, wait);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` = nội dung của verdicts
   }, [now]);
-  useEffect(() => () => scene.dry(), []);
+  useEffect(() => () => scene.clear(), []);
 }
 
 function Query({ g, read, onRead }: { g: SqlGroup; read: boolean; onRead: (on: boolean) => void }) {

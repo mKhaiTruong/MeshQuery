@@ -8,7 +8,7 @@ import type { PlanCard } from "@/lib/plan-cards";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { knob } from "./knobs";
 import { CLOSE_MS, SqlText, Veil } from "./sheet";
-import { CardFace, Judge, type Verdict } from "./slot";
+import { CardFace, Judge, Tide, type Verdict } from "./slot";
 import c from "./cards.module.css";
 
 export function InspectCard({
@@ -76,6 +76,7 @@ export function InspectCard({
                   ))}
                 </code>
               )}
+              {verdict === "no" && <Tide />}
             </span>
           </button>
         </div>

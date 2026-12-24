@@ -115,13 +115,13 @@ const TABS = {
     ["--lift-ms", "Thời gian", 60, 1000, 10, "ms"],
   ],
   "✓ ✗": [
-    ["✓ Đóng dấu trống đồng"],
+    ["✓ Đóng ấn lửa"],
     ["--seal-size", "Cỡ dấu", 40, 220, 2, "px", "stamp"],
     ["--seal-in", "Cách góc phải trên", -50, 90, 1, "px; âm = tràn ra ngoài thẻ", "stamp"],
     ["--seal-tilt", "Độ lệch", -90, 90, 1, "độ", "stamp"],
     ["--stamp-ms", "Thời gian đóng", 80, 1200, 10, "ms", "stamp"],
     ["--stamp-from", "Rơi từ cỡ", 1, 6, 0.1, "lần; lớn = dấu giáng từ cao xuống", "stamp"],
-    ["✗ Thẻ hoá đen"],
+    ["✗ Thẻ cháy"],
     ["--shake-ms", "Thời gian lắc", 200, 2000, 20, "ms", "shake"],
     ["--shake-x", "Lắc ngang", 0, 40, 1, "px", "shake"],
     ["--shake-tilt", "Lắc nghiêng", 0, 20, 0.5, "độ", "shake"],
@@ -137,7 +137,7 @@ const TABS = {
     ["--veil-a", "Bàn tối đi", 0, 1, 0.01, "1 = đen kịt", "look"],
     ["Lật và chạy SQL"],
     ["--flip-ms", "Thời gian lật thẻ", 100, 2000, 10, "ms, cả lúc lật xem SQL lẫn lúc úp xuống chạy", "run"],
-    ["--drum-turn", "Trống quay 1 vòng", 0.5, 20, 0.1, "giây, trên lưng thẻ lúc chạy", "run"],
+    ["--drum-turn", "Ấn quay 1 vòng", 0.5, 20, 0.1, "giây, trên lưng thẻ lúc chạy", "run"],
   ],
   "Cảnh": [
     ["Cả 2 theme"],
@@ -145,10 +145,12 @@ const TABS = {
     ["--flow", "Nhịp chung", 0, 3, 0.05, "0.5 = chậm một nửa; 0 = đứng yên"],
     ["--sigil-h", "Biểu tượng trên thẻ", 40, 200, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
     ["Theme tối"],
-    ["--flame", "Lửa cao", 0, 260, 2, "px lúc bùng (đủ ✓); 0 = tắt", "go"],
-    ["--crack", "Vết nứt than hồng", 0, 2, 0.05, "0 = gỗ lành"],
-    ["--ember", "Tàn lửa bay", 0, 3, 0.05, ""],
-    ["--torch", "Đuốc theo chuột", 0, 3, 0.05, "rê chuột lên bàn để thấy"],
+    ["--mark", "Vòng ấn giữa bàn", 0, 2, 0.05, "độ sáng; 0 = tắt. Mỗi ✓ thì lửa ăn thêm 1 đoạn"],
+    ["--mark-size", "Cỡ vòng ấn", 0.4, 1.6, 0.02, "1 = cao bằng bàn"],
+    ["--flame", "Lửa cao", 0, 440, 5, "px lúc bùng (đủ ✓); 0 = tắt", "go"],
+    ["--crack", "Vết nứt than hồng", 0, 4, 0.05, "0 = gỗ lành"],
+    ["--ember", "Tàn lửa bay", 0, 6, 0.1, ""],
+    ["--torch", "Đuốc theo chuột", 0, 6, 0.1, "rê chuột lên bàn để thấy"],
     ["Theme sáng"],
     ["--sun", "Nắng dưới nước", 0, 2.5, 0.05, ""],
     ["--petals", "Cánh hoa trôi", 0, 3, 0.05, "đủ ✓ thì nhiều hơn"],
@@ -157,12 +159,12 @@ const TABS = {
   "Đèn · Màu": [
     ["Phòng"],
     ["--lamp", "Độ sáng đèn", 0, 2.5, 0.05, "0 = tắt hẳn"],
-    ["--lamp-y", "Đèn rọi vào", -20, 100, 1, "% từ trên xuống"],
+    ["--lamp-y", "Đèn rọi vào", -20, 140, 1, "% từ trên xuống"],
     ["--grain-a", "Vân gỗ", 0, 1, 0.02, "0 = bàn trơn"],
     ["--paper-shade", "Giấy tối đi", 0, 80, 1, "%"],
     ["Màu"],
     ["--blood", "Đỏ máu", "color", 0, 0, "viền, nút sai, chấm tiến trình"],
-    ["--blood-hi", "Đỏ sáng", "color", 0, 0, "viền thẻ sai, trống quay, chấm đã xong"],
+    ["--blood-hi", "Đỏ sáng", "color", 0, 0, "viền thẻ sai, ấn quay, chấm đã xong"],
     ["--seal", "Mực con dấu", "color", 0, 0, "", "stamp"],
   ],
 };
@@ -189,26 +191,6 @@ const TICKETS = [
     ["Channels", "All channels", "", [], "This SQL has no channel line."] ] },
 ];
 
-// ───────────── Trống đồng: chép từ web/components/orbit/dongson.ts
-const TAU = Math.PI * 2, r2 = (n) => Math.round(n * 100) / 100;
-const polar = (r, a) => `${r2(r * Math.cos(a))} ${r2(r * Math.sin(a))}`;
-const dot = (x, y, r) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}'/>`;
-const ring = (x, y, r, w) => `<circle cx='${r2(x)}' cy='${r2(y)}' r='${r}' fill='none' stroke='#000' stroke-width='${w}'/>`;
-const BIRD =
-  "M60 12.4 47 9.6Q44 7 40 6.4L31 1.6 36.5 8.6 30 9.6 17 0 21.5 10 1 7.2 4 11.8 0 16 21.5 13.2 15 24 31 13.8 42 13Q46 13.4 47.4 12.4Z" +
-  "M42.6 9.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0ZM26 9.4 19.6 3.6 23 9.6ZM26 13.8 18.6 20.6 23 13.6ZM19 11.1 6 9.6 7 11.2ZM19 12.3 7 12.4 5.4 14Z";
-function drumFace(size) {
-  const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU - TAU / 4)).join("");
-  const sun = `<path d='M${Array.from({ length: 28 }, (_, i) => polar(i % 2 ? 8.5 : 25, (i / 28) * TAU - TAU / 4)).join("L")}Z'/>`;
-  const teeth = around(56, (a) => `<path d='M${polar(92, a - 0.05)}L${polar(98.5, a)}L${polar(92, a + 0.05)}Z'/>`);
-  const birds = around(8, (a) => `<path fill-rule='evenodd' transform='rotate(${r2((a * 360) / TAU - 90)}) translate(0 63) scale(.68) translate(-30 -12)' d='${BIRD}'/>`);
-  const eyes = around(26, (a) => ring(38 * Math.cos(a), 38 * Math.sin(a), 3, 1.3) + dot(38 * Math.cos(a), 38 * Math.sin(a), 1));
-  const rings = [28.5, 32.5, 43.5, 47, 79, 82.5, 90.5].map((r) => ring(0, 0, r, 1.2)).join("");
-  const studs = around(48, (a) => dot(86.5 * Math.cos(a), 86.5 * Math.sin(a), 1.4));
-  const body = sun + eyes + birds + studs + teeth + rings + ring(0, 0, 99.2, 1.4);
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='-100 -100 200 200'>${body}</svg>`)}")`;
-}
-
 // ───────────── Sân khấu
 const FONT = document.querySelector('link[rel="stylesheet"]').outerHTML;
 const APP = "../../web/components/desk/";
@@ -228,7 +210,7 @@ $("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
     <button class="lane" aria-current="page"><span class="short">G1</span><span class="long">Gate 1</span><span class="count">3</span></button>
     <button class="lane"><span class="short">G2</span><span class="long">Gate 2</span><span class="count">0</span></button>
     <button class="lane"><span class="short">✓</span><span class="long">Done</span><span class="count">0</span></button></nav><button class="lane theme"><span class="long">Light</span></button></aside>
-  <section class="room"><canvas class="canvas"></canvas><div class="floor">${"<i></i>".repeat(3)}${'<i data-of="flower"></i>'.repeat(2)}</div><div class="fringe">${"<i></i>".repeat(5)}</div><div class="bough"><i></i><i data-of="spike"></i><i data-of="leaf"></i><i data-of="bloom"></i></div><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
+  <section class="room"><canvas class="canvas"></canvas><div class="floor">${"<i></i>".repeat(3)}${'<i data-of="flower"></i>'.repeat(2)}</div><div class="fringe">${"<i></i>".repeat(5)}</div><div class="bough"><div><i></i><i data-of="spike"></i><i data-of="leaf"></i><i data-of="bloom"></i></div></div><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
 </main></body></html>`;
 
 let doc, root, rail, table;
@@ -261,13 +243,13 @@ function hangAll() {
 function stop() { timers.forEach(clearTimeout); timers = []; look?.veil.remove(); look = null; if (on && !on.result) running(false); }
 function idle() {
   on = null;
-  scene?.dry();
+  scene?.clear();
   [...rail.children].forEach((p) => flag(p, "data-picked", false));
   table.replaceChildren(node(`<div class="idle"><span class="spot"></span><p>Pull a ticket down to start.</p></div>`));
 }
 function pull(i, from) {
   const t = TICKETS[i];
-  scene?.dry();
+  scene?.clear();
   [...rail.children].forEach((p, k) => flag(p, "data-picked", k === i));
   const play = node(`<div class="play">
     <div class="left"><div class="ticketBox"><button class="ticket">
@@ -303,16 +285,19 @@ function pull(i, from) {
   later(() => scene?.pulse(to.left + to.width / 2, to.top + to.height / 2, 1), knob("--fly-ms") * 0.2);
 }
 const judge = (k, v) => { on.verdicts[k] = on.verdicts[k] === v ? undefined : v; paint(); };
-/** Mặt bàn đáp lại (useTableFelt ở plan.tsx): ✓ → sóng lan, ✗ → máu loang dưới thẻ. */
+/** Mặt bàn đáp lại (useTableFelt ở plan.tsx): ✓ → sóng lan, ✗ → gỗ quanh thẻ cháy sém, vòng ấn bắt lửa theo số ✓. */
 function felt() {
   const box = on.slots[0].parentElement, r = box.getBoundingClientRect();
   on.slots.forEach((w, k) => {
     const v = on.verdicts[k], x = r.left + w.offsetLeft - box.offsetLeft + w.offsetWidth / 2, y = r.top + w.offsetTop - box.offsetTop + w.firstElementChild.offsetHeight / 2;
-    scene?.bleed(String(k), v === "no", x, y);
+    scene?.scorch(String(k), v === "no", x, y);
     if (v && v !== on.felt[k]) scene?.pulse(x, y, v === "ok" ? 0.9 : 0.5);
   });
+  scene?.light(on.verdicts.filter((v) => v === "ok").length / on.verdicts.length);
   on.felt = [...on.verdicts];
 }
+/** `Tide` ở slot.tsx: lớp cháy / nước phủ thẻ ✗. */
+const tide = (face, yes) => { const t = face.querySelector(".tide"); if (!yes) t?.remove(); else if (!t) face.append(node(`<span class="tide"><i></i><i></i></span>`)); };
 /** Vẽ ✓ / ✗ lên thẻ có sẵn (không dựng lại thẻ, khỏi diễn lại cảnh chia bài). */
 function paint() {
   const V = on.verdicts, ok = V.filter((v) => v === "ok").length, no = V.filter((v) => v === "no").length;
@@ -320,11 +305,13 @@ function paint() {
     const face = w.querySelector(".face"), seal = face.querySelector(".seal");
     flag(w.querySelector(".slot"), "data-verdict", v);
     if (v !== "ok") seal?.remove(); else if (!seal) face.append(node(`<span class="seal"></span>`));
+    w.querySelectorAll(".face, .back:not(.drumBack)").forEach((f) => tide(f, v === "no"));
     w.querySelectorAll(".judge button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   };
   on.slots.forEach((w, k) => mark(w, V[k]));
   if (look?.k !== undefined) mark(look.veil, V[look.k]);
   flag(on.ticket, "data-dead", no === V.length);
+  on.ticket.querySelectorAll(".ticketFace").forEach((f) => tide(f, no === V.length));
   flag(on.steps, "data-dead", no === V.length);
   flag(on.bar, "data-mode", no ? "back" : ok === V.length ? "go" : undefined);
   on.bar.querySelector(".status").textContent = `${ok + no}/${V.length} cards checked${no ? ` · ${no} wrong` : ""}`;
@@ -338,12 +325,12 @@ function running(yes) {
   act.textContent = yes ? "Running…" : "Approve & run";
   act.disabled = yes || on.verdicts.some((v) => v !== "ok");
 }
-/** Chạy SQL (plan.tsx → AnalystDesk.tsx): thẻ úp xuống, trống quay; có dữ liệu thì thẻ bị rút đi, card kết quả được chia ra. */
+/** Chạy SQL (plan.tsx → AnalystDesk.tsx): thẻ úp xuống, ấn quay; có dữ liệu thì thẻ bị rút đi, card kết quả được chia ra. */
 function run() { stop(); running(true); later(result, 1100 + knob("--flip-ms")); }
 function result() {
   const zone = table.querySelector(".zone"), rects = on.slots.map((w) => w.querySelector(".slot").getBoundingClientRect());
   on.result = true;
-  scene?.dry();
+  scene?.clear();
   const bars = (ws) => ws.map((w) => `<u style="width:${w}%"></u>`).join("");
   zone.replaceChildren(
     node(`<div class="stage"><div class="report" data-deal><div class="fake"><button><b>Overview</b><strong><i>4,85</i> → 2,85</strong><small>Số minh hoạ, card thật xem ở app.</small></button><button><b>01</b><span>${bars([95, 40, 82, 60, 55, 48])}</span></button><button><b>02</b><span>${bars([40, 90, 30, 70, 22, 35])}</span></button></div></div>
@@ -356,7 +343,7 @@ function result() {
 
 /** Màn che (sheet.tsx): bấm ra ngoài hoặc Esc thì đóng. */
 function veil(html, onClosing) {
-  const v = node(`<div class="veil">${html}</div>`);
+  const v = node(`<div class="veil" role="dialog">${html}</div>`);
   const close = () => { if (v.dataset.closing !== undefined) return; v.dataset.closing = ""; onClosing?.(); if (look?.veil === v) look = null; setTimeout(() => v.remove(), 260 / rate); };
   v.onclick = (e) => e.target === v && close();
   root.append(v);
@@ -480,7 +467,6 @@ fit();
 $("frame").onload = () => {
   doc = $("frame").contentDocument;
   root = doc.querySelector(".root"); rail = doc.querySelector(".rail"); table = doc.querySelector(".table");
-  root.style.setProperty("--drum", drumFace(240));
   const css = doc.defaultView.getComputedStyle(root);
   BASE = [false, true].map((yes) => { flag(root, "data-light", yes); return Object.fromEntries(ALL.map(([v]) => [v, css.getPropertyValue(v).trim()])); });
   DEF = BASE[0];

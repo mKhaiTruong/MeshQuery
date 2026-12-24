@@ -8,6 +8,7 @@ import { ticketStory } from "@/lib/ticket-story";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { knob } from "./knobs";
 import { scene } from "./scene";
+import { Tide } from "./slot";
 import c from "./cards.module.css";
 
 export function When({ iso }: { iso: string }) {
@@ -84,6 +85,7 @@ export function TicketCard({ view, revision, from, dead, sealed }: { view: Ticke
             ))}
           </span>
           {sealed && <span className={c.seal} data-big aria-hidden />}
+          {dead && <Tide />}
         </span>
         <span className={`${c.ticketFace} ${c.ticketBack}`} aria-hidden={!flip}>
           <span className={c.title}>History</span>
@@ -101,6 +103,7 @@ export function TicketCard({ view, revision, from, dead, sealed }: { view: Ticke
               </span>
             ))}
           </span>
+          {dead && <Tide />}
         </span>
       </button>
     </div>

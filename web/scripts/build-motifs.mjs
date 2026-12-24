@@ -1,7 +1,8 @@
 /**
  * Vẽ mọi hoạ tiết của bàn Analyst rồi ghi thành mask trong web/components/desk/motifs.module.css (màu do CSS từng chỗ tự chọn).
- * Khuê 2026-12-24: tối = gỗ, lửa, đất, máu (mạnh, hơi đáng sợ); sáng = cây, hoa, nước (nhẹ, uyển chuyển). Mỗi cặp đứng cùng 1 chỗ:
- * lửa ↔ sen, vòng gỗ ↔ cây, đất nứt ↔ sóng, giọt máu ↔ giọt sương, trống đồng ↔ đài sen, cành gai ↔ cành lá.
+ * Khuê 2026-12-24: tối = biểu tượng + cháy, đỏ máu chỉ là màu (không còn máu chảy, không trống đồng); sáng = cây, hoa, nước (nhẹ, uyển chuyển).
+ * Mỗi cặp đứng cùng 1 chỗ: lửa ↔ sen, vòng gỗ ↔ cây, đất nứt ↔ sóng, đuốc ↔ giọt sương, ấn lửa ↔ đài sen, cành gai ↔ cành lá,
+ * nhang vòng ↔ liễu, mép giấy cháy ↔ mặt nước. Riêng `altar` (vòng ấn nung vào mặt bàn, scene-gl.js đọc làm texture) chỉ có ở theme tối.
  * Kiểu khắc gỗ: mảng đặc + vết đục thuôn 2 đầu (`gouge`). Ra file CSS vì design/labs/desk-lab.html mở thẳng từ ổ đĩa cũng nạp nó.
  * Usage (trong web/): node scripts/build-motifs.mjs
  */
@@ -128,13 +129,40 @@ function waves() { // sóng nước kiểu áo bào: vảy đồng tâm xếp l�
   return `<defs><g id='s'>${scale}</g></defs><clipPath id='w'><circle cx='100' cy='100' r='88'/></clipPath><g clip-path='url(#w)'>${out}</g>` + `<circle cx='100' cy='100' r='93' fill='none' stroke='${INK}' stroke-width='4'/>`;
 }
 
-const DROP = "M100 14C104 56 146 82 146 118C146 146 126 162 100 162C74 162 54 146 54 118C54 82 96 56 100 14Z";
-function blood() {
-  const r = rng(5);
-  let spat = "";
-  for (let i = 0; i < 15; i++) { const a = Math.PI + (i / 14) * Math.PI, l = 60 + r() * 34; const [x, y] = [100 + Math.cos(a) * l * 1.02, 178 + Math.sin(a) * l * 0.42]; if (Math.abs(x - 100) > 50) spat += fill(gouge(100 + Math.cos(a) * 46, 178 + Math.sin(a) * 9, (x + 100) / 2, y + 4, x, y, 3.4)) + disc(x, y, 2 + r() * 2.8); }
-  const pool = "M14 180C30 168 60 172 100 171C140 172 168 167 186 180C176 190 150 187 134 193C118 199 84 198 66 192C48 188 22 192 14 180Z";
-  return spat + fill(pool) + fill(gouge(40, 181, 90, 176, 128, 182, 1.8), CUT) + line(DROP, 9, CUT) + fill(DROP) + fill(gouge(70, 100, 58, 128, 84, 148, 5), CUT) + fill(gouge(96, 44, 84, 66, 76, 82, 2.4), CUT) + fill(gouge(130, 104, 138, 124, 124, 142, 2), CUT);
+function torch() { // đuốc: ngọn lửa trên bát sắt có gai, cán quấn dây
+  const bowl = "M52 104L148 104 140 118 126 130 74 130 60 118Z";
+  const spikes = [[58, 108, 40, 92], [142, 108, 160, 92]].map(([x, y, tx, ty]) => fill(`M${x} ${y - 5}L${tx} ${ty} ${x} ${y + 9}Z`)).join("");
+  const grip = "M86 134L114 134 108 192 100 199 92 192Z";
+  const wraps = [146, 157, 168, 179].map((y) => fill(gouge(82, y + 5, 100, y + 2, 118, y - 4, 2.1), CUT)).join("");
+  return place(fire(), 45.5, -4, 0, 0.545) + spikes + fill(bowl) + fill("M50 108.5H150V112H50Z", CUT) + fill(gouge(74, 121, 100, 126, 126, 121, 1.8), CUT) + fill(grip) + wraps;
+}
+
+/** Lưỡi lửa mọc trên vành tròn: gốc rộng `half` rad ở bán kính r0, ngọn ở r1 và vẹo đi `lean` rad. */
+function lick(cx, cy, r0, r1, a, half, lean) {
+  const L = r1 - r0, p = (k, t) => at(cx, cy, r0 + L * k, a + t).map(n1).join(" "); // bụng phình ở gốc, thắt lại rồi uốn ngược ở ngọn
+  return `M${p(0, -half)}C${p(0.38, -half * 1.9)} ${p(0.62, half * 0.35 - lean * 0.5)} ${p(1, lean)}C${p(0.72, half * 0.75)} ${p(0.42, half * 1.9)} ${p(0, half)}Z`;
+}
+const around = (n, f, off = 0) => Array.from({ length: n }, (_, i) => f(((i + off) / n) * TAU, i)).join("");
+const hoop = (c, q, w, ink = INK) => `<circle cx='${c}' cy='${c}' r='${q}' fill='none' stroke='${ink}' stroke-width='${w}'/>`;
+
+/** Ấn lửa: con dấu ✓, logo, lưng thẻ, ô trống. Đĩa đặc có ngọn lửa đục thủng, quanh là vành lưỡi lửa. Phải còn rõ ở cỡ 36px. */
+function brand() {
+  const rays = around(24, (a, i) => fill(lick(100, 100, 70, i % 2 ? 87 : 100, a, 0.1, 0.09)));
+  const studs = around(24, (a) => fill(gouge(...at(100, 100, 50, a), ...at(100, 100, 55, a + 0.02), ...at(100, 100, 60, a), 2.6), CUT), 0.5);
+  const flame = place(fire(), 59, 55, 0, 0.41).replace(/#fff/g, "#t").replace(/#000/g, INK).replace(/#t/g, CUT); // đảo mực: lửa là chỗ đục
+  return rays + hoop(100, 69, 4) + disc(100, 100, 63.5) + studs + hoop(100, 46.5, 1.8, CUT) + flame;
+}
+
+/** Vòng ấn lớn nung vào mặt bàn, khung 600: vành lửa, răng cưa, 4 biểu tượng của 4 thẻ ở 4 hướng, giữa để trống cho thẻ nằm. */
+function altar() {
+  const C = 300, sigil = (body, a) => place(`<g transform='translate(-100 -100)'>${body}</g>`, ...at(C, C, 178, a), 0, 0.42);
+  const rays = around(48, (a, i) => fill(lick(C, C, 250, [299, 272, 286, 268][i % 4], a, 0.048, 0.035)));
+  const teeth = around(96, (a) => fill(path([at(C, C, 228, a - 0.026), at(C, C, 240, a), at(C, C, 228, a + 0.026)])));
+  const NEWS = [-0.25, 0, 0.25, 0.5].map((k) => k * TAU);
+  const near = (a) => Math.min(...NEWS.map((q) => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q)))));
+  const grooves = around(120, (a, i) => (near(a) < 0.3 ? "" : fill(gouge(...at(C, C, i % 2 ? 146 : 154, a), ...at(C, C, 178, a + 0.03), ...at(C, C, i % 2 ? 210 : 200, a), 2.2))));
+  const stars = around(4, (a) => { const [x, y] = at(C, C, 178, a); return disc(x, y, 25, CUT) + around(8, (t, i) => fill(leaf(x, y, t, i % 2 ? 14 : 22, 3.4))); }, 0.5);
+  return rays + hoop(C, 249, 4) + hoop(C, 243, 1.4) + teeth + hoop(C, 217, 2.4) + grooves + stars + [fire, rings, earth, torch].map((f, i) => sigil(f(), NEWS[i])).join("") + hoop(C, 139, 2.4) + around(60, (a) => fill(path([at(C, C, 135, a - 0.04), at(C, C, 124, a), at(C, C, 135, a + 0.04)])));
 }
 
 function dew() { // giọt sương rời đầu lá, mặt nước gợn vòng tròn
@@ -144,7 +172,7 @@ function dew() { // giọt sương rời đầu lá, mặt nước gợn vòng t
   return fill(blade) + fill(gouge(10, 21, 58, 30, 100, 61, 2.2), CUT) + ribs + fill(drop) + fill(gouge(84, 116, 76, 134, 94, 147, 4), CUT) + oval(100, 178, 34, 6, 3) + oval(100, 179, 62, 11, 2.6) + oval(100, 180, 90, 16, 2.2) + line(drop, 5, CUT) + fill(drop) + fill(gouge(84, 116, 76, 134, 94, 147, 4), CUT);
 }
 
-/** Đài sen nhìn từ trên: cùng vành, cùng cỡ với mặt trống đồng (orbit/dongson.ts). */
+/** Đài sen nhìn từ trên: cùng cỡ với ấn lửa (`brand`). */
 function rosette(framed) {
   const around = (n, f, off = 0) => Array.from({ length: n }, (_, i) => f(((i + off) / n) * TAU)).join("");
   const deg = (a) => (a * 360) / TAU + 90;
@@ -206,9 +234,20 @@ function willow(seed) {
   for (let y = 8, s = 1; y < 246; y += 9.5, s = -s) out += fill(leaf(20 + Math.sin(y / 42) * 3, y, Math.PI / 2 - s * (0.42 + r() * 0.2), 24 - y * 0.03 + r() * 5, 4.2, s * 0.12));
   return out;
 }
-/** Mép chất lỏng, lặp ngang được: máu chảy từ trên xuống (tối, 264 × 90) · mặt nước (sáng, 264 × 54). SVG giữ tỉ lệ nên
- *  `mask-size` phải đúng cỡ này, khác đi là hở khe giữa 2 lần lặp. */
-const drips = () => fill("M0 0H264V30C256 30 256 44 250 44S244 28 236 28 230 74 222 74 215 34 205 32 196 52 189 52 183 26 172 26 164 62 156 62 150 30 141 29 132 40 126 40 120 22 110 22 102 86 93 86 86 32 77 31 70 50 63 50 56 24 46 25 40 66 32 66 26 36 18 34 8 38 0 30Z");
+/** Nhang vòng treo, khung 120 × 170: dây, rồi 1 sợi nhang cuộn xoắn ốc rộng dần xuống dưới. Đầu đang cháy ở (114, 143): scene.module.css đặt đốm than ở đó. */
+function coil() {
+  const TURNS = 6, pts = Array.from({ length: TURNS * 40 + 1 }, (_, i) => { const t = i / 40, r = 5 + t * 8.2, a = t * TAU; return [60 + r * Math.cos(a), 42 + t * 16 + r * 0.26 * Math.sin(a)]; });
+  return line("M60 0V40", 1.6) + line(`M60 14L38 74M60 14L82 74`, 0.9) + line(`M${pts.map((q) => q.map(n1).join(" ")).join("L")}`, 4.2);
+}
+/** Mép thẻ ✗, lặp ngang được, khung 264 × 54: giấy cháy dở (tối) · mặt nước (sáng). SVG giữ tỉ lệ nên `mask-size` phải đúng cỡ
+ *  này, khác đi là hở khe giữa 2 lần lặp. */
+function char() { // từng miếng cháy lõm vào giấy, chỗ nông chỗ sâu
+  const r = rng(17), xs = [0];
+  while (xs.at(-1) < 244) xs.push(xs.at(-1) + 9 + r() * 15);
+  const y = xs.map((x) => 14 + 3.6 * Math.sin((x / 264) * TAU * 2 + 1) + 2.6 * Math.sin((x / 264) * TAU * 5 + 0.4) + (r() - 0.5) * 5);
+  const q = [...xs.map((x, i) => [x, y[i]]), [264, y[0]]];
+  return fill(`M${q[0].map(n1).join(" ")}${q.slice(1).map((b, i) => `Q${n1((q[i][0] + b[0]) / 2)} ${n1(Math.min(q[i][1], b[1]) - 5 - r() * 5)} ${b.map(n1).join(" ")}`).join("")}V54H0Z`);
+}
 const surf = () => fill("M0 13C22 4 44 4 66 13S110 22 132 13 176 4 198 13 242 22 264 13V54H0Z");
 
 // ───────────── Ghi file
@@ -216,10 +255,10 @@ const svg = (w, h, body, x = 0) => `url("data:image/svg+xml,${`<svg xmlns='http:
 const b = bough();
 const MOTIFS = {
   fire: svg(200, 200, fire()), lotus: svg(200, 200, lotus()), rings: svg(200, 200, rings()), tree: svg(200, 200, tree()),
-  earth: svg(200, 200, earth()), waves: svg(200, 200, waves()), blood: svg(200, 200, blood()), dew: svg(200, 200, dew()),
-  rosette: svg(200, 200, rosette(true)), flower: svg(200, 200, rosette(false)), pad: svg(200, 200, pad()),
+  earth: svg(200, 200, earth()), waves: svg(200, 200, waves()), torch: svg(200, 200, torch()), dew: svg(200, 200, dew()),
+  brand: svg(200, 200, brand()), altar: svg(600, 600, altar()), rosette: svg(200, 200, rosette(true)), flower: svg(200, 200, rosette(false)), pad: svg(200, 200, pad()),
   wood: svg(700, 520, b.wood, -60), thorns: svg(700, 520, b.thorns, -60), leaves: svg(700, 520, b.leaves, -60), blooms: svg(700, 520, b.blooms, -60),
-  willow: svg(40, 260, willow(4)), drips: svg(264, 90, drips()), surf: svg(264, 54, surf()),
+  willow: svg(40, 260, willow(4)), coil: svg(120, 170, coil()), char: svg(264, 54, char()), surf: svg(264, 54, surf()),
 };
 const out = fileURLToPath(new URL("../components/desk/motifs.module.css", import.meta.url));
 writeFileSync(out, `/* FILE SINH TỰ ĐỘNG bởi web/scripts/build-motifs.mjs: sửa hình ở đó rồi chạy lại, đừng sửa tay ở đây. */\n.motifs {\n${Object.entries(MOTIFS).map(([k, v]) => `  --m-${k}: ${v};`).join("\n")}\n}\n`);

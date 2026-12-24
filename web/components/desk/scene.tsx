@@ -1,7 +1,8 @@
 "use client";
 /**
  * Cảnh của bàn Analyst: mặt bàn sống (scene-gl.js) + hình quanh bàn (scene.module.css). Bàn đáp lại tay người chơi: thẻ rơi xuống
- * hoặc được ✓ thì than hồng / sóng nước lan ra (`pulse`), thẻ ✗ thì máu loang dưới thẻ (`bleed`). Màu, nhiệt, nhịp đều ở biến CSS.
+ * hoặc được ✓ thì than hồng / sóng nước lan ra (`pulse`), thẻ ✗ thì gỗ quanh nó cháy sém (`scorch`), mỗi ✓ thêm 1 đoạn vòng ấn bắt
+ * lửa (`light`). Màu, nhiệt, nhịp đều ở biến CSS.
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -10,9 +11,10 @@ import m from "./scene.module.css";
 
 interface TableScene {
   pulse(x: number, y: number, power?: number): void;
-  bleed(key: string, on: boolean, x?: number, y?: number): void;
-  dry(): void;
-  sync(): void;
+  scorch(key: string, on: boolean, x?: number, y?: number): void;
+  light(part: number): void;
+  clear(): void;
+  sync(swap?: boolean): void;
   stop(): void;
 }
 declare global {
@@ -23,8 +25,9 @@ declare global {
 let live: TableScene | null = null;
 export const scene = {
   pulse: (x: number, y: number, power?: number) => live?.pulse(x, y, power),
-  bleed: (key: string, on: boolean, x?: number, y?: number) => live?.bleed(key, on, x, y),
-  dry: () => live?.dry(),
+  scorch: (key: string, on: boolean, x?: number, y?: number) => live?.scorch(key, on, x, y),
+  light: (part: number) => live?.light(part),
+  clear: () => live?.clear(),
 };
 
 export function Scene({ light }: { light: boolean }) {
@@ -40,7 +43,7 @@ export function Scene({ light }: { light: boolean }) {
     };
   }, [reduced]);
   // Trước khi trình duyệt vẽ: làn sóng đổi theme chụp màn mới ngay sau đây, cảnh phải đổi cùng lúc với màu.
-  useLayoutEffect(() => own.current?.sync(), [light]);
+  useLayoutEffect(() => own.current?.sync(true), [light]);
 
   return (
     <>
@@ -62,10 +65,12 @@ export function Scene({ light }: { light: boolean }) {
         <i />
       </div>
       <div className={m.bough} aria-hidden>
-        <i />
-        <i data-of="spike" />
-        <i data-of="leaf" />
-        <i data-of="bloom" />
+        <div>
+          <i />
+          <i data-of="spike" />
+          <i data-of="leaf" />
+          <i data-of="bloom" />
+        </div>
       </div>
     </>
   );

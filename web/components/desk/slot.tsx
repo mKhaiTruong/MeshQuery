@@ -6,6 +6,14 @@ import c from "./cards.module.css";
 
 export type Verdict = "ok" | "no";
 
+/** Lớp phủ thẻ ✗: cháy từ dưới lên (tối) / nước dâng (sáng). */
+export const Tide = () => (
+  <span className={c.tide} aria-hidden>
+    <i />
+    <i />
+  </span>
+);
+
 export function CardFace({ card, verdict }: { card: PlanCard; verdict?: Verdict }) {
   return (
     <span className={c.face}>
@@ -16,6 +24,7 @@ export function CardFace({ card, verdict }: { card: PlanCard; verdict?: Verdict 
       </span>
       <span className={c.hint}>{card.hint}</span>
       {verdict === "ok" && <span className={c.seal} aria-hidden />}
+      {verdict === "no" && <Tide />}
     </span>
   );
 }

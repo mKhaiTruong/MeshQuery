@@ -1,6 +1,8 @@
 /* Thẻ trên bàn Analyst: thẻ ticket (ticket-card.tsx), thẻ kế hoạch (plan.tsx, slot.tsx), thẻ đang soi (inspect.tsx).
-   Tối: thẻ đất nung; ✓ = dấu trống đồng nung đỏ, ✗ = thẻ hoá đen, máu chảy từ mép trên + lắc.
-   Sáng: giấy ngà; ✓ = đài sen nở, ✗ = nước dâng ngập thẻ + chìm nhẹ. Màu từ .root (desk.module.css), hình từ motifs.module.css. */
+   Tối: thẻ đất nung; ✓ = ấn lửa nung vào thẻ, ✗ = thẻ cháy từ dưới lên, chừa tiêu đề + lắc.
+   Sáng: giấy ngà; ✓ = đài sen nở, ✗ = nước dâng ngập thẻ + chìm nhẹ.
+   Hình là mask SVG nên vẽ lại rất tốn (Khuê thấy giật; đo 2026-12-24: 1 lần ✗ GPU đứng 400ms): hiệu ứng chỉ được đổi translate / rotate /
+   scale / opacity của cả lớp, đừng animate mask-position, clip-path, height hay background của thứ có mask. Màu từ .root (desk.module.css), hình từ motifs.module.css. */
 
 /* ───────────── Mặt thẻ chung ───────────── */
 
@@ -15,6 +17,7 @@
   background: var(--paper);
   box-shadow: var(--shadow);
   color: var(--ink);
+  isolation: isolate; /* con dấu và lớp cháy / nước nằm ở z-index -1: trên giấy, dưới chữ */
   backface-visibility: hidden;
   transition:
     color 300ms ease,
@@ -31,7 +34,7 @@
   letter-spacing: -0.01em;
 }
 /* Biểu tượng của thẻ (Khuê 2026-12-24): 4 thẻ = 4 thứ, mỗi thứ có 1 bản cho mỗi theme, cùng 1 dáng.
-   Number lửa ↔ sen · Period vòng gỗ (vòng năm = thời gian) ↔ cây · Channels đất nứt ↔ sóng nước (kênh) · Rule giọt máu ↔ giọt sương. */
+   Number lửa ↔ sen · Period vòng gỗ (vòng năm = thời gian) ↔ cây · Channels đất nứt ↔ sóng nước (kênh) · Rule đuốc (soi ra campaign cần xem) ↔ giọt sương. */
 .sigil {
   flex: 0 1 var(--sigil-h);
   min-height: 0;
@@ -50,8 +53,7 @@
   --sigil: var(--m-earth);
 }
 .sigil[data-of="rule"] {
-  --sigil: var(--m-blood);
-  --sigil-ink: var(--blood);
+  --sigil: var(--m-torch);
 }
 [data-light] .sigil[data-of="metric"] {
   --sigil: var(--m-lotus);
@@ -70,22 +72,35 @@
   --sigil-ink: #3a7f92;
 }
 
-/* Con dấu duyệt, đóng hơi lệch ở góc phải trên, chỗ thẻ không có chữ. Tối: dấu nung, vàng rực rồi nguội thành đỏ máu.
+/* Con dấu duyệt, đóng hơi lệch ở góc phải trên. Tối: ấn sắt nung, vàng rực rồi nguội thành đỏ máu, giấy quanh nó sém đi.
    Sáng: đài sen xoay nở ra. */
 .seal {
   position: absolute;
+  z-index: -1;
   right: var(--seal-in);
   top: var(--seal-in);
   width: var(--seal-size);
   height: var(--seal-size);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(46 8 0 / 0.55) 62%, transparent);
+  rotate: var(--seal-tilt);
+  pointer-events: none;
+  will-change: transform;
+  animation: stamp var(--stamp-ms) cubic-bezier(0.05, 0.75, 0.2, 1.3);
+}
+.seal::before,
+.seal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--seal);
   mask: var(--drum-mask);
-  rotate: var(--seal-tilt);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  animation:
-    stamp var(--stamp-ms) cubic-bezier(0.05, 0.75, 0.2, 1.3),
-    cool 1300ms ease-out;
+}
+.seal::after {
+  background: radial-gradient(circle, #fff3c4, #ffb545 42%, #ee4e0c 78%);
+  opacity: 0;
+  will-change: opacity;
+  animation: cool 1900ms ease-out;
 }
 .seal[data-big] {
   right: 50%;
@@ -94,7 +109,7 @@
   width: 190px;
   height: 190px;
   translate: 50% 50%;
-  opacity: 0.4; /* chữ trên thẻ vẫn phải đọc được */
+  opacity: 0.5; /* chữ trên thẻ vẫn phải đọc được */
 }
 @keyframes stamp {
   from {
@@ -104,17 +119,16 @@
 }
 @keyframes cool {
   from,
-  25% {
-    background: #ffb545;
-    mix-blend-mode: normal;
-  }
-  60% {
-    background: #e2380f;
-    mix-blend-mode: normal;
+  22% {
+    opacity: 1;
   }
 }
 [data-light] .seal {
+  background: none;
   animation: bloom calc(var(--stamp-ms) * 3.4) cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-light] .seal::after {
+  display: none;
 }
 @keyframes bloom {
   from {
@@ -123,11 +137,10 @@
   }
 }
 
-/* Sai / bị trả về. Chất lỏng là ::before của mặt thẻ, nằm giữa nền thẻ và chữ. */
+/* Sai / bị trả về. */
 .slot[data-verdict="no"] :is(.face, .back),
 .insight[data-verdict="no"],
 .ticket[data-dead] .ticketFace {
-  isolation: isolate;
   border-color: var(--dead-line);
   background: var(--dead-bg);
   color: var(--dead-ink);
@@ -138,47 +151,57 @@
 :is(.slot[data-verdict="no"], .insight[data-verdict="no"], .ticket[data-dead]) .title {
   color: var(--dead-title);
 }
-:is(.slot[data-verdict="no"] :is(.face, .back), .insight[data-verdict="no"], .ticket[data-dead] .ticketFace)::before {
-  content: "";
+/* Lớp dâng từ đáy thẻ lên tới dưới tiêu đề (<Tide> ở slot.tsx), nằm giữa giấy và chữ: 2 tấm, tấm sau ló ra trên mép tấm trước.
+   Tối: than đen, sau nó là đường lửa đang ăn giấy. Sáng: mặt nước, trôi ngang. */
+.tide {
   position: absolute;
   z-index: -1;
-  inset: 0 0 auto;
-  height: 90px;
-  border-radius: calc(var(--card-r) - 2px) calc(var(--card-r) - 2px) 0 0;
-  background: linear-gradient(#5c0505, #a30f0d);
-  mask: var(--m-drips) 0 100% / 264px 90px repeat-x; /* neo đáy: khối cao dần thì các giọt tụt xuống từ mép trên */
-  animation: bleed 1500ms cubic-bezier(0.3, 0, 0.3, 1) backwards;
-}
-@keyframes bleed {
-  from {
-    height: 0;
-  }
-}
-[data-light] :is(.slot[data-verdict="no"] :is(.face, .back), .insight[data-verdict="no"], .ticket[data-dead] .ticketFace)::before {
   inset: var(--waterline, 44px) 0 0; /* ngay dưới gạch tiêu đề, trên dòng chữ đầu */
-  height: auto;
+  overflow: hidden;
   border-radius: 0 0 calc(var(--card-r) - 2px) calc(var(--card-r) - 2px);
-  background: linear-gradient(#47968c, #1b5b55 70%);
+  pointer-events: none;
+}
+.tide i {
+  position: absolute;
+  inset: 5px 0 0 -264px; /* dư 1 nhịp hoa văn bên trái để trôi ngang */
+  background: linear-gradient(#3d0c05, #1a0604 46px, #0b0302 75%);
   mask:
-    var(--m-surf) 0 0 / 264px 54px repeat-x,
+    var(--edge-mask, var(--m-char)) 0 0 / 264px 54px repeat-x,
     linear-gradient(#000 0 0) 0 40px no-repeat;
+  will-change: transform, translate;
+  animation: rise 1500ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+.tide i:first-child {
+  inset-block: 0 5px;
+  background: linear-gradient(#ffd27a, #f4600f 16px, #a3150b 34px, #a3150b);
+  animation:
+    rise 1500ms cubic-bezier(0.3, 0, 0.2, 1) backwards,
+    smoulder 1700ms ease-in-out 1500ms infinite alternate;
+}
+[data-light] .tide i {
+  --edge-mask: var(--m-surf);
+  inset: 0 0 0 -264px;
+  background: linear-gradient(#47968c, #1b5b55 70%);
   animation:
     rise 1400ms cubic-bezier(0.3, 0, 0.2, 1) backwards,
     drift 5s linear infinite;
 }
+[data-light] .tide i:first-child {
+  display: none;
+}
 @keyframes rise {
   from {
-    clip-path: inset(100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
+    translate: 0 100%;
   }
 }
 @keyframes drift {
   to {
-    mask-position:
-      264px 0,
-      0 40px;
+    transform: translateX(264px);
+  }
+}
+@keyframes smoulder {
+  to {
+    opacity: 0.45;
   }
 }
 .slot[data-verdict="no"] .hint,
@@ -329,6 +352,7 @@
   padding-left: 6px;
   font-size: var(--steps-fs); /* chấm và đường nối theo cỡ chữ */
   color: var(--muted);
+  text-shadow: var(--steps-halo);
   transition: opacity 400ms ease;
 }
 .steps[data-dead] {
@@ -478,7 +502,7 @@
   text-align: center;
   color: var(--ink-soft);
 }
-/* Úp xuống trong lúc chạy SQL: lưng thẻ = trống đồng đỏ máu trên nền đen (tối) · đài sen trên nền nước (sáng). */
+/* Úp xuống trong lúc chạy SQL: lưng thẻ = ấn lửa đỏ máu trên nền đen (tối) · đài sen trên nền nước (sáng). */
 .drumBack {
   align-items: center;
   justify-content: center;
@@ -491,7 +515,7 @@
   aspect-ratio: 1;
   background: var(--back-mark);
   mask: var(--drum-mask);
-  animation: turn var(--drum-turn) linear infinite reverse; /* chim bay ngược chiều kim, như trống của /manager */
+  animation: turn var(--drum-turn) linear infinite reverse;
 }
 @keyframes turn {
   to {
@@ -746,12 +770,10 @@
   .slot,
   .slotWrap,
   .insight,
-  /* nước và máu đứng yên */
-  .insight::before,
-  .face::before,
-  .back::before,
-  .ticketFace::before,
+  /* lửa và nước đứng yên */
+  .tide i,
   .seal,
+  .seal::after,
   .steps li::before,
   .drumBack::before {
     animation: none !important;

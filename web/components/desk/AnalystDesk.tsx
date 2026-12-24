@@ -1,7 +1,7 @@
 "use client";
 /**
  * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật, không gian tối và đỏ máu
- * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). 2 theme: tối = gỗ, lửa, đất, máu;
+ * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). 2 theme: tối = biểu tượng + cháy;
  * sáng = cây, hoa, nước (scene.tsx), nút đổi ở đáy cột trái.
  * Trái = các hàng chờ, tự thu gọn. Trên = ticket treo như rèm (rail.tsx). Giữa = bàn: kéo thả hoặc bấm 1 ticket thì thẻ phóng
  * xuống, rồi chia thẻ kế hoạch (Gate 1, plan.tsx) hoặc các card báo cáo (Gate 2, report.tsx).
@@ -11,7 +11,6 @@ import { usePlan, useTicket, useTickets } from "@/hooks/tickets";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { planCards } from "@/lib/plan-cards";
 import { sortSidebar } from "@/lib/ticket-selectors";
-import { drumFace } from "@/components/orbit/dongson";
 import { useInvert } from "@/components/orbit/shell";
 import { useDecide } from "./decide";
 import { Finished } from "./finished";
@@ -41,8 +40,6 @@ const LANE_OF: Partial<Record<TicketStatus, Lane>> = {
   published: "done",
   rejected: "done",
 };
-/** Mặt trống đồng = lưng thẻ, ô trống trên bàn và con dấu duyệt; CSS lấy làm mask nên màu do từng chỗ tự chọn. */
-const DRUM = { "--drum": drumFace(240) } as React.CSSProperties;
 const NO_MARKS: Marks = { verdicts: {}, read: [] };
 
 /** Ticket đang trên bàn + chỗ nó bay xuống từ đó (null = từ mép trên). */
@@ -69,7 +66,7 @@ export function AnalystDesk() {
   const follow = useCallback((v: TicketView) => setLane(LANE_OF[v.ticket.status] ?? "done"), []);
 
   return (
-    <main className={`${s.root} ${motifs.motifs}`} data-light={light || undefined} style={DRUM}>
+    <main className={`${s.root} ${motifs.motifs}`} data-light={light || undefined}>
       <aside className={s.side}>
         <span className={s.logo} aria-hidden />
         <nav className={s.nav} aria-label="Queues">
