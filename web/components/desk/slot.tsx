@@ -1,5 +1,5 @@
 "use client";
-/** Mặt trước 1 thẻ kế hoạch và cặp nút ✓ / ✗ của nó; dùng chung trên bàn (plan.tsx) và lúc soi thẻ (inspect.tsx). */
+/** Mặt trước 1 thẻ kế hoạch và cặp nút ✓ / ✗ của nó; dùng chung trên bàn (plan.tsx), lúc soi thẻ (inspect.tsx) và nhận định AI (insights.tsx). */
 import { Check, X } from "lucide-react";
 import type { PlanCard } from "@/lib/plan-cards";
 import c from "./cards.module.css";
@@ -24,10 +24,11 @@ export function Swept({ rects }: { rects: DOMRect[] }) {
   return rects.map((r, i) => <span key={i} className={`${c.back} ${c.drumBack} ${c.swept}`} style={{ left: r.left, top: r.top, width: r.width, height: r.height, "--i": i } as React.CSSProperties} aria-hidden />);
 }
 
-export function Judge({ label, verdict, disabled, onJudge }: { label: string; verdict?: Verdict; disabled?: boolean; onJudge: (v: Verdict) => void }) {
+/** `onlyNo`: không ✓ được (nhận định trái số liệu, hoặc chưa có số để đối chiếu). */
+export function Judge({ label, verdict, disabled, onlyNo, onJudge }: { label: string; verdict?: Verdict; disabled?: boolean; onlyNo?: boolean; onJudge: (v: Verdict) => void }) {
   return (
     <div className={c.judge}>
-      <button type="button" aria-label={`${label} is right`} aria-pressed={verdict === "ok"} disabled={disabled} onClick={() => onJudge("ok")}>
+      <button type="button" aria-label={`${label} is right`} aria-pressed={verdict === "ok"} disabled={disabled || onlyNo} onClick={() => onJudge("ok")}>
         <Check size={17} strokeWidth={2.4} />
       </button>
       <button type="button" data-no aria-label={`${label} is wrong`} aria-pressed={verdict === "no"} disabled={disabled} onClick={() => onJudge("no")}>

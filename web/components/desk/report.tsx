@@ -1,17 +1,20 @@
 "use client";
 /**
  * Gate 2 trên bàn: chia ra đúng các card Manager sẽ thấy (kệ của t9, orbit/shelf.tsx), dựng từ bản nháp. "Source rows ^" = bảng
- * thô để đối chiếu. Lời tóm tắt: code viết thì khoá (backend chỉ nhận đúng bản đó), còn lại sửa được ở "Edit the words ^".
+ * thô để đối chiếu. Có nhận định AI viết thì phải chấm hết (insights.tsx) mới gửi được: nút chính lúc đó là "Check N insights". Lời tóm tắt: code viết thì khoá (backend chỉ nhận đúng bản đó), còn lại sửa được ở "Edit the words ^".
  */
 import { useMemo, useState } from "react";
 import { useReportDecision } from "@/hooks/mutations";
 import { EDITED_SUMMARY_MAX, type DomainResult, type DraftReport, type PublishedReport, type TicketView } from "@/lib/contract";
 import { cellNumber, formatCell, withoutIds } from "@/lib/format";
+import { settleInsights } from "@/lib/insight-review";
 import { sayPeriod } from "@/lib/plan-cards";
 import { canApproveReport, reportSummaryMode } from "@/lib/ticket-selectors";
 import { Shelf } from "@/components/orbit/shelf";
 import { DecisionBar, type Asking, type Decide } from "./decide";
+import { InsightTable, type InsightVerdicts } from "./insights";
 import { Sheet } from "./sheet";
+import type { Verdict } from "./slot";
 import s from "./desk.module.css";
 
 /** Bản nháp dưới dạng báo cáo Manager sẽ nhận; chưa có người duyệt. */
@@ -29,15 +32,19 @@ export function ReportTable({ view, draft, decide }: { view: TicketView; draft: 
   const id = view.ticket.ticket_id;
   const send = useReportDecision(id, { toast: false });
   const [asking, setAsking] = useState<Asking>(null);
-  const [sheet, setSheet] = useState<"rows" | "words" | null>(null);
+  const [sheet, setSheet] = useState<"rows" | "words" | "insights" | null>(null);
+  const [judged, setJudged] = useState<InsightVerdicts>({});
   const [summary, setSummary] = useState(draft.summary_text ?? "");
   const mode = reportSummaryMode(draft);
   const canType = mode === "editable" || mode === "required";
   const edited = canType && summary.trim() !== (draft.summary_text ?? "").trim();
   const report = useMemo(() => preview(view, draft, summary), [view, draft, summary]);
+  const insights = draft.business_insights?.insights ?? [];
+  const verdicts: InsightVerdicts = Object.fromEntries(insights.map((x) => [x.insight_id, x.insight_id in judged ? judged[x.insight_id] : x.review_status === "verified" ? "ok" : undefined]));
+  const judge = (key: string, v: Verdict) => setJudged({ ...judged, [key]: verdicts[key] === v ? undefined : v });
   const unchecked = view.insight_gate?.blocking ?? 0;
   const status = unchecked
-    ? `${unchecked} insight${unchecked > 1 ? "s" : ""} still to check.`
+    ? `${unchecked} insight${unchecked > 1 ? "s" : ""} written by AI to check`
     : mode === "unavailable"
       ? "This report has no summary, so it can’t be sent."
       : !summary.trim()
@@ -63,25 +70,48 @@ export function ReportTable({ view, draft, decide }: { view: TicketView; draft: 
               Edit the words ^
             </button>
           )}
-          {unchecked > 0 && (
-            <a className={s.pull} href={`/queue/${encodeURIComponent(id)}`}>
-              Check insights
-            </a>
+          {insights.length > 0 && (
+            <button type="button" className={s.pull} onClick={() => setSheet("insights")}>
+              Insights ^
+            </button>
           )}
         </div>
       </div>
       <DecisionBar
         asking={asking}
         setAsking={setAsking}
-        mode={ready ? "go" : undefined}
-        approve="Send to the Manager"
+        mode={ready || unchecked ? "go" : undefined}
+        approve={unchecked ? `Check ${unchecked} insight${unchecked > 1 ? "s" : ""}` : "Send to the Manager"}
         running="Sending…"
         status={status}
-        canApprove={ready}
+        canApprove={ready || unchecked > 0}
         decide={decide}
-        onApprove={() => decide.run("approve", () => send.mutateAsync({ action: "approve", ...at, ...(edited ? { edited_summary: summary.trim() } : {}) }))}
-        onSay={(action, feedback) => decide.run(action, () => send.mutateAsync({ action, ...at, feedback }))}
+        onApprove={() => (unchecked ? setSheet("insights") : decide.run("approve", () => send.mutateAsync({ action: "approve", ...at, ...(edited ? { edited_summary: summary.trim() } : {}) })))}
+        onSay={(action, feedback) =>
+          decide.run(action, async () => {
+            const v = await send.mutateAsync({ action, ...at, feedback });
+            setAsking(null);
+            return v;
+          })
+        }
       />
+      {sheet === "insights" && insights.length > 0 && (
+        <InsightTable
+          id={id}
+          draft={draft}
+          verdicts={verdicts}
+          onJudge={judge}
+          onSettle={(close) =>
+            decide.run("revise", async () => {
+              const v = (await settleInsights(draft, verdicts, send.mutateAsync)) ?? view;
+              if (!v.insight_gate?.blocking) close();
+              return v;
+            })
+          }
+          onClose={() => setSheet(null)}
+          decide={decide}
+        />
+      )}
       {sheet === "rows" && (
         <Sheet title="Source rows" onClose={() => setSheet(null)}>
           {draft.evidence.domain_results.map((r) => (

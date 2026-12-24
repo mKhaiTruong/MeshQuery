@@ -844,8 +844,36 @@
   line-height: 1.7;
 }
 
+/* Nhận định AI (insights.tsx): các thẻ chia ra trên màn che, nút gửi ở dưới. Bấm vào khe giữa thẻ = bấm ra ngoài. */
+.hand {
+  --deal-wait: 80ms;
+  display: grid;
+  align-content: safe center;
+  gap: 22px;
+  width: 100%;
+  height: 100%;
+  padding: 24px 36px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.hand > * > * {
+  pointer-events: auto;
+}
+.handBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  position: sticky;
+  bottom: 0;
+}
+
 /* Cửa sổ thấp (laptop 1280×700): bớt khoảng thở để Gate 2 và ticket hỏi dài không phải cuộn. */
 @media (max-height: 760px) {
+  .root {
+    --sql-fs: 15px;
+  }
   .table {
     padding-top: 18px;
   }

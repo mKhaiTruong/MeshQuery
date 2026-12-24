@@ -34,6 +34,17 @@ export function useTicket(id: string) {
   });
 }
 
+/** Các số đứng sau nhận định AI của bản nháp. Theo `evidenceId`, không theo revision: bỏ / xác minh nhận định không đổi số. */
+export function useInsightEvidence(id: string, evidenceId: string) {
+  const { user } = useDemoUser();
+  return useQuery({
+    queryKey: ["insight-evidence", user?.id, id, evidenceId],
+    queryFn: () => api.getInsightEvidence(id),
+    enabled: !!user,
+    staleTime: Infinity,
+  });
+}
+
 export function usePlan(id: string, enabled = true) {
   const { user } = useDemoUser();
   return useQuery({

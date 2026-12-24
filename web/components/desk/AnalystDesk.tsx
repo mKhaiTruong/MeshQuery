@@ -160,7 +160,8 @@ function OnTable({
         ) : status === "awaiting_report_review" ? (
           v.draft_report ? (
             <>
-              <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.revision ?? 1}`} view={v} draft={v.draft_report} decide={decide} />
+              {/* Khoá theo lời, không theo revision: bỏ 1 nhận định cũng lên revision mới mà lời đang sửa phải còn. */}
+              <ReportTable key={`${v.draft_report.report_id}-${v.draft_report.summary_text}`} view={v} draft={v.draft_report} decide={decide} />
               <Swept rects={ran} />
             </>
           ) : (

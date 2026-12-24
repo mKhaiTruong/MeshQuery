@@ -5,7 +5,8 @@
 
 .ticketFace,
 .face,
-.back {
+.back,
+.insight {
   display: flex;
   flex-direction: column;
   border: 2px solid var(--ink);
@@ -60,6 +61,7 @@
 
 /* Sai / bị trả về: thẻ đen. */
 .slot[data-verdict="no"] :is(.face, .back),
+.insight[data-verdict="no"],
 .ticket[data-dead] .ticketFace {
   border-color: var(--blood-hi);
   background: #0a0202;
@@ -69,6 +71,7 @@
     0 0 30px var(--glow);
 }
 .slot[data-verdict="no"] .hint,
+.insight[data-verdict="no"] :is(.proof, .next),
 .ticket[data-dead] small {
   color: var(--muted);
 }
@@ -399,6 +402,10 @@
 .judge button:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--bone);
 }
+.judge button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.35;
+  cursor: default;
+}
 .judge button:focus-visible {
   outline: 2px solid var(--bone);
   outline-offset: 2px;
@@ -410,6 +417,74 @@
 .judge button[data-no][aria-pressed="true"] {
   background: var(--blood);
   color: var(--bone);
+}
+
+/* ───────────── Nhận định AI ở Gate 2 ───────────── */
+
+.insights {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 330px));
+  justify-content: center;
+  gap: 22px var(--card-gap);
+}
+.insights .slotWrap {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.insight {
+  position: relative;
+  max-height: calc(100vh - 190px);
+  padding: 14px 18px 0;
+}
+.insight[data-verdict="no"] {
+  animation: shake var(--shake-ms) cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+.insightBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 0 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask: linear-gradient(#000 calc(100% - 26px), transparent); /* còn chữ ở dưới thì mờ dần, thay thanh cuộn */
+}
+.insight .seal {
+  top: 5px;
+  right: 10px;
+  width: 54px; /* vừa dòng tiêu đề, không đè lên lời */
+  height: 54px;
+}
+.claim {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.clash {
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--blood);
+}
+.insight[data-verdict="no"] .clash {
+  color: #f4857a;
+}
+.proof,
+.next {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.proof dt {
+  font-weight: 700;
+}
+.proof dd {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.proof b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ───────────── Soi thẻ ───────────── */
@@ -475,8 +550,10 @@
   align-content: start;
   gap: 16px;
   min-height: 0;
-  padding: 16px 18px;
+  padding: 10px 18px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--blood) transparent;
   border-radius: 8px;
   background: #0d0403;
   color: var(--bone);
@@ -484,7 +561,7 @@
   font-size: var(--sql-fs);
   font-weight: 400;
   font-variant-ligatures: none;
-  line-height: 1.7;
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -525,6 +602,7 @@
   .ticket,
   .slot,
   .slotWrap,
+  .insight,
   .seal,
   .steps li::before,
   .drumBack::before {

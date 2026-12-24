@@ -55,7 +55,7 @@ export function InspectCard({
             <CardFace card={card} verdict={verdict} />
             <span className={c.back} aria-hidden={!flip}>
               <span className={c.title}>
-                {card.label} · {card.value}
+                {sql.say.length > 2 ? card.label : `${card.label} · ${card.value}`}
               </span>
               <span className={c.say} data-many={sql.say.length > 2 || undefined}>
                 {sql.say.map((x) => (

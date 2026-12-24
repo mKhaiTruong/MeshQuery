@@ -115,7 +115,10 @@ export const mockApi: TicketApi = {
       forcedScenario = null;
       return e.createTicket(getDemoUser(), b, f);
     }),
-  listTickets: (s) => mock(false, (e) => e.listTickets(getDemoUser(), s)),
+  listTickets: async (s) => {
+    const { refillGate1 } = await import("./mock/refill");
+    return mock(false, (e) => (refillGate1(getDemoUser()), e.listTickets(getDemoUser(), s)));
+  },
   getTicket: (id) => mock(false, (e) => e.getTicket(getDemoUser(), id)),
   clarify: (id, b) => mock(true, (e) => e.clarify(getDemoUser(), id, b)),
   getPlan: (id) => mock(false, (e) => e.getPlan(getDemoUser(), id)),
