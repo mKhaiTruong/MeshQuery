@@ -84,7 +84,7 @@ export function TicketCard({ view, revision, from, dead, sealed }: { view: Ticke
               </span>
             ))}
           </span>
-          {sealed && <span className={c.seal} data-big aria-hidden />}
+          {sealed && <span className={c.seal} aria-hidden />}
           {dead && <Tide />}
         </span>
         <span className={`${c.ticketFace} ${c.ticketBack}`} aria-hidden={!flip}>

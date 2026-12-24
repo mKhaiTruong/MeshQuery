@@ -47,8 +47,6 @@
   .row .solo { position: absolute; right: 62px; top: -1px; padding: 1px 9px; font-size: 11px; opacity: 0; } /* đè lên lời gợi ý, chỉ hiện khi rê vào dòng */
   .row:hover .solo, .row .solo:is(:focus-visible, [aria-pressed="true"]) { opacity: 1; }
   .row[data-off] :is(b, small, output, input) { opacity: 0.45; }
-  .cooked { margin-top: 10px; color: var(--soft); }
-  .cooked b { color: var(--ink); }
   .undo { padding: 0; border: 0; background: none; visibility: hidden; }
   [data-changed="true"] :is(output, b) { font-weight: 700; color: #ff8d7f; }
   [data-changed="true"] .undo { visibility: visible; }
@@ -94,34 +92,21 @@ const $ = (id) => document.getElementById(id);
 const DARK = "Theme tối"; // mở tab này là bàn sang theme tối; số vặn ở đây không đụng theme sáng
 const TABS = {
   [DARK]: [
-    ["Vẽ trên mặt bàn"],
-    ["--mark", "Vòng ấn", 0, 2, 0.05, "giữa bàn; mỗi ✓ thì lửa ăn thêm 1 đoạn"],
-    ["--crack", "Vết nứt than hồng", 0, 4, 0.05, ""],
-    ["--flame", "Lửa mép dưới", 0, 440, 5, "px, cao nhất lúc đủ ✓", "go"],
-    ["--ember", "Tàn lửa bay", 0, 6, 0.1, ""],
-    ["--torch", "Đuốc hơ nóng vết nứt", 0, 6, 0.1, "rê chuột; cần có vết nứt hoặc vòng ấn"],
-    ["--torch-pool", "Đuốc soi mặt gỗ", 0, 3, 0.05, "rê chuột; app đang không có"],
-    ["Đồ bày quanh bàn"],
-    ["--bough", "Cành gai", 0, 1, 0.05, "góc phải trên"],
-    ["--coils", "Nhang vòng", 0, 1, 0.05, "mép trên"],
-    ["--logs", "Khúc gỗ", 0, 1, 0.05, "2 góc dưới"],
-    ["Trên thẻ"],
-    ["--sigil-h", "Biểu tượng", 0, 200, 2, "px"],
-    ["--seal-a", "Dấu ✓", 0, 1, 0.05, "tắt thì ✓ chỉ còn ở nút", "stamp"],
-    ["--tide-a", "Thẻ ✗ cháy", 0, 1, 0.05, "tắt = thẻ đen trơn", "shake"],
-    ["--scorch", "Gỗ sém quanh thẻ ✗", 0, 1, 0.05, "", "shake"],
-    ["--glow-a", "Quầng đỏ", 0, 1, 0.02, "thẻ sai, nút nổi bật, thẻ đang soi", "shake"],
-    ["--cream", "Giấy ngả kem", 0, 100, 1, "%; 0 = đất nung, 100 = kem"],
-    ["Đèn, gỗ"],
-    ["--lamp", "Đèn", 0, 2.5, 0.05, "nền đỏ của căn phòng"],
-    ["--lamp-y", "Đèn rọi vào", -20, 140, 1, "% từ trên xuống"],
-    ["--grain-a", "Vân gỗ", 0, 1, 0.02, ""],
-    ["Chỉnh chung cho lửa"],
-    ["--heat-rest", "Nóng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1; càng thấp thì lúc bùng càng đã"],
-    ["--flame-rest", "Lửa lúc thường", 0, 1.2, 0.01, "mấy phần chiều cao; 0 = đủ ✓ mới có lửa"],
-    ["--scene-a", "Đậm nhạt", 0, 1, 0.02, "mọi thứ vẽ trên mặt bàn"],
-    ["--fire-sat", "Độ đỏ", 0, 1.5, 0.02, "0 = màu tro"],
-    ["--mark-size", "Cỡ vòng ấn", 0.4, 1.6, 0.02, "1 = cao bằng bàn"],
+    ["Mặt bàn"],
+    ["--vein", "Mạch vàng", 0, 2, 0.05, "mỗi ✓ thì chảy thêm 1 đoạn"],
+    ["--stone", "Vân đá quanh mạch", 0, 4, 0.05, ""],
+    ["--torch", "Chuột soi vân đá", 0, 4, 0.05, "rê chuột lên bàn; cần có vân đá"],
+    ["--night", "Màu nền", "color", 0, 0, ""],
+    ["Thẻ"],
+    ["--card-hi", "Màu thẻ, phía trên", "color", 0, 0, ""],
+    ["--card-lo", "Màu thẻ, phía dưới", "color", 0, 0, ""],
+    ["--ink", "Chữ trên thẻ", "color", 0, 0, ""],
+    ["--accent", "Màu nhấn", "color", 0, 0, "viền ✓, ấn, chấm tiến trình"],
+    ["--glow-a", "Quầng sáng", 0, 1, 0.02, "nút nổi bật, thẻ đang soi", "go"],
+    ["Hình xăm"],
+    ["--sigil-h", "Hình trên thẻ", 0, 140, 2, "px"],
+    ["--sigil-ink", "Màu hình", "color", 0, 0, ""],
+    ["--seal-size", "Ấn ✓", 0, 120, 1, "px", "stamp"],
   ],
   "Bay xuống": [
     ["Ticket bay xuống bàn"],
@@ -157,17 +142,17 @@ const TABS = {
     ["--lift-ms", "Thời gian", 60, 1000, 10, "ms"],
   ],
   "✓ ✗": [
-    ["✓ Đóng ấn lửa"],
-    ["--seal-size", "Cỡ dấu", 40, 220, 2, "px", "stamp"],
-    ["--seal-in", "Cách góc phải trên", -50, 90, 1, "px; âm = tràn ra ngoài thẻ", "stamp"],
+    ["✓ Đóng ấn"],
+    ["--seal-size", "Cỡ ấn", 0, 120, 1, "px", "stamp"],
+    ["--seal-in", "Cách góc phải trên", -30, 60, 1, "px; âm = tràn ra ngoài thẻ", "stamp"],
     ["--seal-tilt", "Độ lệch", -90, 90, 1, "độ", "stamp"],
     ["--stamp-ms", "Thời gian đóng", 80, 1200, 10, "ms", "stamp"],
     ["--stamp-from", "Rơi từ cỡ", 1, 6, 0.1, "lần; lớn = dấu giáng từ cao xuống", "stamp"],
-    ["✗ Thẻ cháy"],
+    ["✗ Thẻ nứt"],
     ["--shake-ms", "Thời gian lắc", 200, 2000, 20, "ms", "shake"],
     ["--shake-x", "Lắc ngang", 0, 40, 1, "px", "shake"],
     ["--shake-tilt", "Lắc nghiêng", 0, 20, 0.5, "độ", "shake"],
-    ["--glow-a", "Quầng đỏ", 0, 1, 0.02, "quanh thẻ sai, nút nổi bật, thẻ đang soi", "shake"],
+    ["--glow-a", "Quầng sáng", 0, 1, 0.02, "nút nổi bật, thẻ đang soi", "go"],
   ],
   "Soi · Chạy": [
     ["Soi 1 thẻ"],
@@ -183,9 +168,9 @@ const TABS = {
   ],
   "Cảnh": [
     ["Cả 2 theme"],
-    ["--heat-rest", "Lửa / nắng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1, mọi thẻ ✗ thì tắt"],
+    ["--heat-rest", "Nắng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1, mọi thẻ ✗ thì tắt"],
     ["--flow", "Nhịp chung", 0, 3, 0.05, "0.5 = chậm một nửa; 0 = đứng yên"],
-    ["--sigil-h", "Biểu tượng trên thẻ", 0, 200, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
+    ["--sigil-h", "Hình xăm trên thẻ", 0, 140, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
     ["Theme sáng"],
     ["--sun", "Nắng dưới nước", 0, 2.5, 0.05, ""],
     ["--petals", "Cánh hoa trôi", 0, 3, 0.05, "đủ ✓ thì nhiều hơn"],
@@ -195,28 +180,24 @@ const TABS = {
     ["Giấy"],
     ["--paper-shade", "Giấy tối đi", 0, 80, 1, "%"],
     ["Màu"],
-    ["--blood", "Đỏ máu", "color", 0, 0, "viền, nút sai, chấm tiến trình"],
-    ["--blood-hi", "Đỏ sáng", "color", 0, 0, "viền thẻ sai, ấn quay, chấm đã xong"],
-    ["--seal", "Mực con dấu", "color", 0, 0, "", "stamp"],
+    ["--accent", "Màu nhấn", "color", 0, 0, "viền ✓, ấn, chấm tiến trình"],
+    ["--accent-deep", "Nét phụ", "color", 0, 0, "viền chấm, ô trống"],
   ],
 };
 const ALL = Object.values(TABS).flat().filter((r) => r.length > 1);
 
-// ───────────── Tab Theme tối: lớp nào tắt / bật được, và các bộ thử nhanh (mỗi bộ chỉ 1 vật chính)
+// ───────────── Tab Theme tối: lớp nào tắt / bật được, và các bộ thử nhanh
 const DARK_VARS = TABS[DARK].filter((r) => r.length > 1).map(([v]) => v);
-const TABLE = ["--mark", "--crack", "--flame", "--ember", "--torch", "--torch-pool", "--bough", "--coils", "--logs"]; // "solo" chọn 1 trong nhóm này
-const LAYERS = new Set([...TABLE, "--sigil-h", "--seal-a", "--tide-a", "--scorch", "--glow-a", "--lamp", "--grain-a"]);
-const NONE = { ...Object.fromEntries(TABLE.map((v) => [v, "0"])), "--scorch": "0" };
+const TABLE = ["--vein", "--stone", "--torch"]; // "solo" chọn 1 trong nhóm này
+const LAYERS = new Set([...TABLE, "--glow-a", "--sigil-h", "--seal-size"]);
 const PRESETS = {
   "Bản app": {},
-  "Bàn trống": { ...NONE, "--grain-a": "0.6" },
-  "Vòng ấn": { ...NONE, "--mark": "0.8", "--heat-rest": "0.1", "--ember": "1", "--grain-a": "0.6" },
-  "Ngọn lửa": { ...NONE, "--flame": "170", "--flame-rest": "0.15", "--ember": "2", "--heat-rest": "0.12", "--grain-a": "0.6" },
-  "Một ngọn đuốc": { ...NONE, "--torch-pool": "1.4", "--torch": "1.1", "--crack": "1", "--heat-rest": "0", "--lamp": "0.2" },
-  "Tro tàn": { ...NONE, "--crack": "1.6", "--ember": "1.5", "--scorch": "1", "--heat-rest": "0.16", "--fire-sat": "0.55", "--scene-a": "0.8", "--lamp": "0.25" },
+  "Trơn hẳn": { "--vein": "0", "--stone": "0", "--torch": "0" },
+  "Chỉ mạch vàng": { "--stone": "0", "--torch": "0" },
+  "Đá đậm": { "--stone": "2", "--torch": "2" },
+  "Thẻ màu da": { "--card-hi": "#f0e5dc", "--card-lo": "#e0cfc3", "--ink": "#2a1a1c", "--sigil-ink": "#7a2f3a", "--accent": "#d08038" },
+  "Thẻ hồng khói": { "--card-hi": "#4a3338", "--card-lo": "#33242a", "--sigil-ink": "#f0c39a" },
 };
-/** Mấy lớp trên bàn đang bật → chín tới đâu. */
-const DONENESS = ["còn sống 🥩", "tái 🥩", "tái 🥩", "chín tới 👌", "chín tới 👌", "hơi khét 😅", "hơi khét 😅", "overcooked 🔥", "overcooked 🔥", "thành than 💀"];
 
 // ───────────── 3 ticket mẫu treo trên rèm (chữ lấy từ planCards / sqlBehind thật)
 const SPEND = ["SELECT s.campaign_id, SUM(s.spend) AS ad_spend,", "       SUM(s.attributed_revenue) AS attributed_revenue", "FROM ad_spend s", "WHERE s.spend_date >= :period_start AND s.spend_date < :period_end", "GROUP BY s.campaign_id"].join("\n");
@@ -258,7 +239,7 @@ $("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
     <button class="lane" aria-current="page"><span class="short">G1</span><span class="long">Gate 1</span><span class="count">3</span></button>
     <button class="lane"><span class="short">G2</span><span class="long">Gate 2</span><span class="count">0</span></button>
     <button class="lane"><span class="short">✓</span><span class="long">Done</span><span class="count">0</span></button></nav><button class="lane theme"><span class="long">Light</span></button></aside>
-  <section class="room"><canvas class="canvas"></canvas><div class="floor">${"<i></i>".repeat(3)}${'<i data-of="flower"></i>'.repeat(2)}</div><div class="fringe">${"<i></i>".repeat(5)}</div><div class="bough"><div><i></i><i data-of="spike"></i><i data-of="leaf"></i><i data-of="bloom"></i></div></div><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
+  <section class="room"><canvas class="canvas"></canvas><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
 </main></body></html>`;
 
 let doc, root, rail, table;
@@ -333,19 +314,18 @@ function pull(i, from) {
   later(() => scene?.pulse(to.left + to.width / 2, to.top + to.height / 2, 1), knob("--fly-ms") * 0.2);
 }
 const judge = (k, v) => { on.verdicts[k] = on.verdicts[k] === v ? undefined : v; paint(); };
-/** Mặt bàn đáp lại (useTableFelt ở plan.tsx): ✓ → sóng lan, ✗ → gỗ quanh thẻ cháy sém, vòng ấn bắt lửa theo số ✓. */
+/** Mặt bàn đáp lại (useTableFelt ở plan.tsx): chấm → sóng lan, mạch vàng chảy theo số ✓. */
 function felt() {
   const box = on.slots[0].parentElement, r = box.getBoundingClientRect();
   on.slots.forEach((w, k) => {
     const v = on.verdicts[k], x = r.left + w.offsetLeft - box.offsetLeft + w.offsetWidth / 2, y = r.top + w.offsetTop - box.offsetTop + w.firstElementChild.offsetHeight / 2;
-    scene?.scorch(String(k), v === "no", x, y);
     if (v && v !== on.felt[k]) scene?.pulse(x, y, v === "ok" ? 0.9 : 0.5);
   });
   scene?.light(on.verdicts.filter((v) => v === "ok").length / on.verdicts.length);
   on.felt = [...on.verdicts];
 }
-/** `Tide` ở slot.tsx: lớp cháy / nước phủ thẻ ✗. */
-const tide = (face, yes) => { const t = face.querySelector(".tide"); if (!yes) t?.remove(); else if (!t) face.append(node(`<span class="tide"><i></i><i></i></span>`)); };
+/** `Tide` ở slot.tsx: vết nứt / nước phủ thẻ ✗. */
+const tide = (face, yes) => { const t = face.querySelector(".tide"); if (!yes) t?.remove(); else if (!t) face.append(node(`<span class="tide"><i></i></span>`)); };
 /** Vẽ ✓ / ✗ lên thẻ có sẵn (không dựng lại thẻ, khỏi diễn lại cảnh chia bài). */
 function paint() {
   const V = on.verdicts, ok = V.filter((v) => v === "ok").length, no = V.filter((v) => v === "no").length;
@@ -469,15 +449,12 @@ function soloLayer(v) {
 }
 function usePreset(p) { solo = null; DARK_VARS.forEach((v) => set(v, p[v] ?? DEF[v])); }
 const isPreset = (p) => DARK_VARS.every((v) => now(v) === (p[v] ?? DEF[v]));
-/** Đầu tab Theme tối: bộ thử nhanh + đang chín tới đâu. */
+/** Đầu tab Theme tối: bộ thử nhanh. */
 function darkHead() {
-  const box = document.createElement("div"), seg = document.createElement("div"), n = TABLE.filter(isOn).length;
+  const box = document.createElement("div"), seg = document.createElement("div");
   seg.className = "seg";
   seg.append(...Object.entries(PRESETS).map(([name, p]) => button(name, () => { usePreset(p); tabs(); knobs(); }, isPreset(p))));
-  const p = document.createElement("p");
-  p.className = "cooked";
-  p.innerHTML = `<b>${n}/${TABLE.length} lớp</b> đang bật: ${DONENESS[n]}`;
-  box.append(Object.assign(document.createElement("h2"), { textContent: "Thử nhanh" }), seg, p);
+  box.append(Object.assign(document.createElement("h2"), { textContent: "Thử nhanh" }), seg);
   return box;
 }
 

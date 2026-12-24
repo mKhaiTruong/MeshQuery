@@ -1,8 +1,8 @@
 "use client";
 /**
- * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật, không gian tối và đỏ máu
- * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). 2 theme: tối = biểu tượng + cháy;
- * sáng = cây, hoa, nước (scene.tsx), nút đổi ở đáy cột trái.
+ * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật. Bỏ đồng hồ để khác Manager nhưng cùng
+ * tinh thần: simple, aesthetic, hình chỉ như hình xăm nhỏ (Khuê 2026-12-24). 2 theme: tối = đá đen + 1 mạch vàng, sáng = mặt đầm
+ * (scene.tsx), nút đổi ở đáy cột trái.
  * Trái = các hàng chờ, tự thu gọn. Trên = ticket treo như rèm (rail.tsx). Giữa = bàn: kéo thả hoặc bấm 1 ticket thì thẻ phóng
  * xuống, rồi chia thẻ kế hoạch (Gate 1, plan.tsx) hoặc các card báo cáo (Gate 2, report.tsx).
  */
@@ -55,7 +55,7 @@ export function AnalystDesk() {
   /** ✓ / ✗ từng thẻ, nhớ theo ticket + bản kế hoạch: đổi ticket rồi quay lại vẫn còn, kế hoạch mới thì chấm lại từ đầu. */
   const [marks, setMarks] = useState<Record<string, Marks>>({});
   const table = useRef<HTMLDivElement>(null);
-  const [light, flipTheme] = useInvert("mq.analyst.light", (next) => !next);
+  const [light, flipTheme] = useInvert("mq.analyst.light");
 
   const all = data ?? [];
   const inLane = (l: Lane) => all.filter((v) => LANE_OF[v.ticket.status] === l);

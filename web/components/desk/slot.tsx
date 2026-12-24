@@ -6,10 +6,9 @@ import c from "./cards.module.css";
 
 export type Verdict = "ok" | "no";
 
-/** Lớp phủ thẻ ✗: cháy từ dưới lên (tối) / nước dâng (sáng). */
+/** Lớp phủ thẻ ✗: vết nứt (tối) / nước dâng (sáng). */
 export const Tide = () => (
   <span className={c.tide} aria-hidden>
-    <i />
     <i />
   </span>
 );

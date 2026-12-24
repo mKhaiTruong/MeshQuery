@@ -1,8 +1,7 @@
 /* Thẻ trên bàn Analyst: thẻ ticket (ticket-card.tsx), thẻ kế hoạch (plan.tsx, slot.tsx), thẻ đang soi (inspect.tsx).
-   Tối: thẻ đất nung; ✓ = ấn lửa nung vào thẻ, ✗ = thẻ cháy từ dưới lên, chừa tiêu đề + lắc.
-   Sáng: giấy ngà; ✓ = đài sen nở, ✗ = nước dâng ngập thẻ + chìm nhẹ.
-   Hình là mask SVG nên vẽ lại rất tốn (Khuê thấy giật; đo 2026-12-24: 1 lần ✗ GPU đứng 400ms): hiệu ứng chỉ được đổi translate / rotate /
-   scale / opacity của cả lớp, đừng animate mask-position, clip-path, height hay background của thứ có mask. Màu từ .root (desk.module.css), hình từ motifs.module.css. */
+   ✓ = ấn nhỏ hiện ở góc + viền màu nhấn. ✗ tối = thẻ tối đi, 1 vết nứt, lắc; ✗ sáng = nước dâng ngập thẻ, chìm nhẹ.
+   Hình là mask SVG: hiệu ứng chỉ được đổi translate / rotate / scale / opacity của cả lớp, đừng animate mask-position, clip-path,
+   height hay background của thứ có mask (đo 2026-12-24: GPU đứng tới 400ms). Màu từ .root (desk.module.css), hình từ motifs.module.css. */
 
 /* ───────────── Mặt thẻ chung ───────────── */
 
@@ -17,7 +16,7 @@
   background: var(--paper);
   box-shadow: var(--shadow);
   color: var(--ink);
-  isolation: isolate; /* con dấu và lớp cháy / nước nằm ở z-index -1: trên giấy, dưới chữ */
+  isolation: isolate; /* dấu ✓, vết nứt, nước nằm ở z-index -1: trên giấy, dưới chữ */
   backface-visibility: hidden;
   transition:
     color 300ms ease,
@@ -33,13 +32,13 @@
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-/* Biểu tượng của thẻ (Khuê 2026-12-24): 4 thẻ = 4 thứ, mỗi thứ có 1 bản cho mỗi theme, cùng 1 dáng.
-   Number lửa ↔ sen · Period vòng gỗ (vòng năm = thời gian) ↔ cây · Channels đất nứt ↔ sóng nước (kênh) · Rule đuốc (soi ra campaign cần xem) ↔ giọt sương. */
+/* Hình xăm của thẻ: 4 thẻ = 4 thứ, mỗi thứ có 1 bản cho mỗi theme.
+   Number lửa ↔ sen · Period vòng tuổi gỗ ↔ nhành cây · Channels thớ đá ↔ sóng · Rule sao trên ngưỡng ↔ giọt sương. */
 .sigil {
   flex: 0 1 var(--sigil-h);
   min-height: 0;
-  margin-top: 14px;
-  background: var(--sigil-ink, currentColor);
+  margin-top: 26px;
+  background: var(--sigil-ink);
   mask: var(--sigil) center / contain no-repeat;
   transition: background-color 300ms ease;
 }
@@ -53,7 +52,7 @@
   --sigil: var(--m-earth);
 }
 .sigil[data-of="rule"] {
-  --sigil: var(--m-torch);
+  --sigil: var(--m-rule);
 }
 [data-light] .sigil[data-of="metric"] {
   --sigil: var(--m-lotus);
@@ -72,45 +71,19 @@
   --sigil-ink: #3a7f92;
 }
 
-/* Con dấu duyệt, đóng hơi lệch ở góc phải trên. Tối: ấn sắt nung, vàng rực rồi nguội thành đỏ máu, giấy quanh nó sém đi.
-   Sáng: đài sen xoay nở ra. */
+/* Đúng: ấn nhỏ đóng ở cuối dòng tiêu đề, viền thẻ lên màu nhấn. */
 .seal {
   position: absolute;
-  z-index: -1;
   right: var(--seal-in);
   top: var(--seal-in);
   width: var(--seal-size);
   height: var(--seal-size);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(46 8 0 / 0.55) 62%, transparent);
+  background: var(--accent);
+  mask: var(--emblem) center / contain no-repeat;
   rotate: var(--seal-tilt);
-  opacity: var(--seal-a);
   pointer-events: none;
   will-change: transform;
   animation: stamp var(--stamp-ms) cubic-bezier(0.05, 0.75, 0.2, 1.3);
-}
-.seal::before,
-.seal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--seal);
-  mask: var(--drum-mask);
-}
-.seal::after {
-  background: radial-gradient(circle, #fff3c4, #ffb545 42%, #ee4e0c 78%);
-  opacity: 0;
-  will-change: opacity;
-  animation: cool 1900ms ease-out;
-}
-.seal[data-big] {
-  right: 50%;
-  top: auto;
-  bottom: 50%;
-  width: 190px;
-  height: 190px;
-  translate: 50% 50%;
-  opacity: calc(var(--seal-a) * 0.5); /* chữ trên thẻ vẫn phải đọc được */
 }
 @keyframes stamp {
   from {
@@ -118,24 +91,9 @@
     transform: scale(var(--stamp-from)) rotate(26deg);
   }
 }
-@keyframes cool {
-  from,
-  22% {
-    opacity: 1;
-  }
-}
-[data-light] .seal {
-  background: none;
-  animation: bloom calc(var(--stamp-ms) * 3.4) cubic-bezier(0.22, 1, 0.36, 1);
-}
-[data-light] .seal::after {
-  display: none;
-}
-@keyframes bloom {
-  from {
-    opacity: 0;
-    transform: scale(0.12) rotate(-110deg);
-  }
+.slot[data-verdict="ok"] .face,
+.insight[data-verdict="ok"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 /* Sai / bị trả về. */
@@ -145,51 +103,51 @@
   border-color: var(--dead-line);
   background: var(--dead-bg);
   color: var(--dead-ink);
-  box-shadow:
-    var(--shadow),
-    0 0 30px var(--glow);
 }
-:is(.slot[data-verdict="no"], .insight[data-verdict="no"], .ticket[data-dead]) .title {
-  color: var(--dead-title);
-}
-/* Lớp dâng từ đáy thẻ lên tới dưới tiêu đề (<Tide> ở slot.tsx), nằm giữa giấy và chữ: 2 tấm, tấm sau ló ra trên mép tấm trước.
-   Tối: than đen, sau nó là đường lửa đang ăn giấy. Sáng: mặt nước, trôi ngang. */
+/* Lớp phủ thẻ ✗ (<Tide> ở slot.tsx), nằm giữa giấy và chữ. Tối: 1 vết nứt chạy dọc thẻ. Sáng: nước dâng từ đáy lên, trôi ngang. */
 .tide {
   position: absolute;
   z-index: -1;
-  inset: var(--waterline, 44px) 0 0; /* ngay dưới gạch tiêu đề, trên dòng chữ đầu */
-  opacity: var(--tide-a);
+  inset: 0;
   overflow: hidden;
-  border-radius: 0 0 calc(var(--card-r) - 2px) calc(var(--card-r) - 2px);
+  border-radius: inherit;
   pointer-events: none;
 }
 .tide i {
   position: absolute;
-  inset: 5px 0 0 -264px; /* dư 1 nhịp hoa văn bên trái để trôi ngang */
-  background: linear-gradient(#3d0c05, #1a0604 46px, #0b0302 75%);
-  mask:
-    var(--edge-mask, var(--m-char)) 0 0 / 264px 54px repeat-x,
-    linear-gradient(#000 0 0) 0 40px no-repeat;
-  will-change: transform, translate;
-  animation: rise 1500ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  inset: 0;
+  background: linear-gradient(#d9626a, #6d2832 80%);
+  mask: var(--m-crack) 0 0 / 100% 100% no-repeat;
+  opacity: 0.75;
+  animation: split 420ms ease-out backwards;
 }
-.tide i:first-child {
-  inset-block: 0 5px;
-  background: linear-gradient(#ffd27a, #f4600f 16px, #a3150b 34px, #a3150b);
-  animation:
-    rise 1500ms cubic-bezier(0.3, 0, 0.2, 1) backwards,
-    smoulder 1700ms ease-in-out 1500ms infinite alternate;
+.ticket .tide i { /* ticket: nứt ngắn ở góc phải trên, không chạm câu hỏi */
+  mask-size: 64% 40%;
+  mask-position: right top;
+}
+@keyframes split {
+  from {
+    opacity: 0;
+  }
+}
+[data-light] .tide {
+  inset: var(--waterline, 44px) 0 0; /* ngay dưới gạch tiêu đề, trên dòng chữ đầu */
+  border-radius: 0 0 calc(var(--card-r) - 1px) calc(var(--card-r) - 1px);
 }
 [data-light] .tide i {
-  --edge-mask: var(--m-surf);
-  inset: 0 0 0 -264px;
+  inset: 0 0 0 -264px; /* dư 1 nhịp sóng bên trái để trôi ngang */
   background: linear-gradient(#47968c, #1b5b55 70%);
+  mask:
+    var(--m-surf) 0 0 / 264px 54px repeat-x,
+    linear-gradient(#000 0 0) 0 40px no-repeat;
+  opacity: 1;
+  will-change: transform, translate;
   animation:
     rise 1400ms cubic-bezier(0.3, 0, 0.2, 1) backwards,
     drift 5s linear infinite;
 }
-[data-light] .tide i:first-child {
-  display: none;
+[data-light] :is(.slot[data-verdict="no"], .insight[data-verdict="no"], .ticket[data-dead]) .title {
+  color: var(--ink); /* tiêu đề nằm trên mặt nước */
 }
 @keyframes rise {
   from {
@@ -199,11 +157,6 @@
 @keyframes drift {
   to {
     transform: translateX(264px);
-  }
-}
-@keyframes smoulder {
-  to {
-    opacity: 0.45;
   }
 }
 .slot[data-verdict="no"] .hint,
@@ -354,7 +307,6 @@
   padding-left: 6px;
   font-size: var(--steps-fs); /* chấm và đường nối theo cỡ chữ */
   color: var(--muted);
-  text-shadow: var(--steps-halo);
   transition: opacity 400ms ease;
 }
 .steps[data-dead] {
@@ -373,23 +325,23 @@
   height: 0.67em;
   translate: 0 -50%;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--blood);
+  box-shadow: inset 0 0 0 1.5px var(--accent-deep);
 }
 .steps li:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: calc(0.335em - 1px);
+  left: calc(0.335em - 0.5px);
   top: calc(50% + 0.5em);
-  width: 2px;
+  width: 1px;
   height: calc(100% - 1em);
-  background: var(--blood);
+  background: var(--accent-deep);
   opacity: 0.5;
 }
 .steps li[data-st="done"] {
   color: var(--bone);
 }
 .steps li[data-st="done"]::before {
-  background: var(--blood-hi);
+  background: var(--accent);
 }
 .steps li:is([data-st="now"], [data-st="fail"]) {
   color: var(--bone);
@@ -401,7 +353,7 @@
 }
 .steps li[data-st="fail"]::before {
   background: var(--night);
-  box-shadow: inset 0 0 0 2px var(--blood-hi);
+  box-shadow: inset 0 0 0 2px var(--no-bg);
 }
 @keyframes beat {
   50% {
@@ -504,20 +456,28 @@
   text-align: center;
   color: var(--ink-soft);
 }
-/* Úp xuống trong lúc chạy SQL: lưng thẻ = ấn lửa đỏ máu trên nền đen (tối) · đài sen trên nền nước (sáng). */
+/* Úp xuống trong lúc chạy SQL: hình của theme đứng yên giữa lưng thẻ, vòng chấm quay quanh nó. */
 .drumBack {
-  align-items: center;
-  justify-content: center;
   background: var(--back-bg) !important;
-  border-color: var(--blood);
+}
+.drumBack::before,
+.drumBack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 96px;
+  height: 96px;
+  background: var(--back-mark);
+  mask: var(--m-halo) center / contain no-repeat;
 }
 .drumBack::before {
-  content: "";
-  width: 74%;
-  aspect-ratio: 1;
-  background: var(--back-mark);
-  mask: var(--drum-mask);
-  animation: turn var(--drum-turn) linear infinite reverse;
+  animation: turn var(--drum-turn) linear infinite;
+}
+.drumBack::after {
+  width: 46px;
+  height: 46px;
+  mask-image: var(--core);
 }
 @keyframes turn {
   to {
@@ -552,7 +512,7 @@
   place-items: center;
   height: var(--judge-h);
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--well);
   box-shadow: inset 0 0 0 1px var(--well-line);
   color: var(--bone);
@@ -611,12 +571,6 @@
   scrollbar-width: none;
   mask: linear-gradient(#000 calc(100% - 26px), transparent); /* còn chữ ở dưới thì mờ dần, thay thanh cuộn */
 }
-.insight .seal {
-  top: 5px;
-  right: 10px;
-  width: 54px; /* vừa dòng tiêu đề, không đè lên lời */
-  height: 54px;
-}
 .claim {
   font-size: 1.0625rem;
   font-weight: 600;
@@ -625,7 +579,7 @@
 .clash {
   font-weight: 600;
   line-height: 1.4;
-  color: var(--blood);
+  color: var(--alarm);
 }
 .insight[data-verdict="no"] .clash {
   color: var(--dead-ink);
@@ -683,13 +637,13 @@
   --waterline: 60px;
 }
 .inspect .sigil {
-  flex-basis: calc(var(--sigil-h) * 1.6);
+  flex-basis: calc(var(--sigil-h) * 1.35);
 }
 .inspect .seal {
-  right: 10px;
-  top: 10px;
-  width: 124px;
-  height: 124px;
+  right: 18px;
+  top: 14px;
+  width: 44px;
+  height: 44px;
 }
 .inspect .judge button {
   height: 46px;
@@ -721,7 +675,7 @@
   padding: 10px 18px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--blood) transparent;
+  scrollbar-color: var(--accent-deep) transparent;
   border-radius: 8px;
   background: var(--deep);
   color: var(--deep-ink);
@@ -772,10 +726,8 @@
   .slot,
   .slotWrap,
   .insight,
-  /* lửa và nước đứng yên */
   .tide i,
   .seal,
-  .seal::after,
   .steps li::before,
   .drumBack::before {
     animation: none !important;

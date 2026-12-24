@@ -1,12 +1,19 @@
 "use client";
-/** Đã xong: đúng các card Manager đang thấy (con dấu đỏ nằm trên thẻ ticket), hoặc lý do bị trả về. */
+/** Đã xong: đúng các card Manager đang thấy (ấn nhỏ nằm trên thẻ ticket), hoặc lý do bị trả về. */
+import { useEffect } from "react";
 import type { TicketView } from "@/lib/contract";
 import { withoutIds } from "@/lib/format";
 import { Shelf } from "@/components/orbit/shelf";
+import { scene } from "./scene";
 import s from "./desk.module.css";
 
 export function Finished({ view, deal, onNext }: { view: TicketView; deal: boolean; onNext?: () => void }) {
   const report = view.published_report;
+  const sent = !!report;
+  useEffect(() => {
+    if (sent) scene.light(1); // đã gửi: mạch vàng đầy
+    return () => scene.clear();
+  }, [sent]);
   return (
     <>
       <div className={s.stage}>

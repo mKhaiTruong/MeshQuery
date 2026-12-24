@@ -1,7 +1,7 @@
 "use client";
 /**
  * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → phóng ra giữa màn, tự lật sang đúng đoạn SQL
- * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng dấu đỏ, ✗ thẻ hoá đen. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
+ * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng ấn nhỏ, ✗ thẻ tối đi. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
  * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
  * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu; có dữ liệu thì bị rút đi (`Swept`), nhường chỗ card báo cáo.
  */
@@ -126,15 +126,14 @@ export function PlanTable({
   );
 }
 
-/** Mặt bàn đáp lại từng lần chấm: ✓ → 1 vòng than / sóng từ thẻ đó, ✗ → gỗ quanh thẻ cháy sém, bỏ ✗ hoặc cất ticket thì
- *  lành lại. Vòng ấn giữa bàn bắt lửa theo số thẻ đã ✓. */
+/** Mặt bàn đáp lại từng lần chấm: 1 vòng sáng / sóng lan ra từ thẻ đó, và mạch vàng chảy theo số thẻ đã ✓. */
 function useTableFelt(slots: React.RefObject<HTMLDivElement | null>, verdicts: (Verdict | undefined)[]) {
   const seen = useRef<(Verdict | undefined)[] | null>(null);
   const now = verdicts.join();
   useEffect(() => {
     const box = slots.current!;
     const old = seen.current;
-    // Chấm từ lần trước (quay lại ticket): chờ các lá chia xuống xong rồi bàn mới cháy.
+    // Chấm từ lần trước (quay lại ticket): chờ các lá chia xuống xong rồi vàng mới chảy.
     const wait = old ? 0 : knob(box, "--deal-wait") + knob(box, "--deal-ms") + verdicts.length * knob(box, "--deal-gap");
     const t = setTimeout(() => {
       seen.current = verdicts;
@@ -145,7 +144,6 @@ function useTableFelt(slots: React.RefObject<HTMLDivElement | null>, verdicts: (
         const card = wrap.firstElementChild as HTMLElement;
         const x = r.left + wrap.offsetLeft - box.offsetLeft + wrap.offsetWidth / 2;
         const y = r.top + wrap.offsetTop - box.offsetTop + card.offsetHeight / 2;
-        scene.scorch(String(i), v === "no", x, y);
         if (old && v && v !== old[i]) scene.pulse(x, y, v === "ok" ? 0.9 : 0.5);
       });
       scene.light(verdicts.filter((v) => v === "ok").length / verdicts.length);
