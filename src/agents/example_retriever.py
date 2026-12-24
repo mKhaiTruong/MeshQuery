@@ -20,6 +20,7 @@ from src.agents.embedding_cache import EmbeddingCache
 from src.config import get_settings, llm_api_key
 from src.flags import flag, registry
 from src.services.llm import ensure_llm_allowed, provider_model
+from src.services.llm_transport import region_retry_client
 
 EXAMPLES_PATH = Path(__file__).with_name("planner_examples.yaml")
 EMBEDDING_MODEL = registry()["embedding_model"].default  # nguồn: catalog/flags.yaml
@@ -261,6 +262,7 @@ def default_embedder() -> Embedder:
         model=model,
         api_key=llm_api_key(settings),
         base_url=settings.llm_base_url or None,
+        http_async_client=region_retry_client(settings.llm_base_url),
         # Token-array input is OpenAI-only; other endpoints get plain strings.
         check_embedding_ctx_length=not settings.llm_base_url,
     )

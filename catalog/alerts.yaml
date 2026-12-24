@@ -22,7 +22,7 @@ output_leak:
 
 planner_errors:
   stage: api_error
-  outcome: "planner_error|report_regeneration_error|plan_build_error"
+  outcome: "planner_error|report_regeneration_error|plan_build_error|provider_busy"
   threshold: 3
   window_s: 300
   cooldown_s: 900

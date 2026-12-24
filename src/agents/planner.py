@@ -263,6 +263,7 @@ from src.agents.question_aliases import normalize_question
 from src.flags import flag, registry
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
+from src.services.llm_transport import BUSY, region_refused
 from src.services.tracing import GUARDRAIL, current_step, node, traced
 
 logger = logging.getLogger("ai20k.planner")
@@ -717,7 +718,8 @@ async def run_classifier(
         try:
             response = await llm.ainvoke(messages)  # Gửi message đến llm và đợi phản hồi
         except APIStatusError as exc:
-            raise PlannerError(f"provider_http_{exc.status_code}", attempt, tuple(errors)) from None
+            reason = BUSY if region_refused(exc) else f"provider_http_{exc.status_code}"
+            raise PlannerError(reason, attempt, tuple(errors)) from None
         except APIConnectionError:
             raise PlannerError("provider_connection_failed", attempt, tuple(errors)) from None
         except Exception:

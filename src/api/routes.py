@@ -60,6 +60,7 @@ from src.services.llm import (
     LLMKillSwitchError,
     stub_planner_llm,
 )
+from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
@@ -349,6 +350,12 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
         # LLM10: hết trần LLM_DAILY_CAP của ngày → không gọi LLM, ticket / plan / draft không đổi.
         logger.warning("llm daily cap reached ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(status_code=429, content={"code": "rate_limited", "message": RATE_LIMITED_MESSAGE})
+    if isinstance(exc, (PlannerError, ReportRegenerationError)) and str(exc) == BUSY:
+        # OpenRouter từ chối vì đường mạng, đã tự thử lại hết lượt (llm_transport): không phải lỗi của câu hỏi / góp ý.
+        logger.warning("llm route busy ticket=%s", ticket_id)
+        return JSONResponse(
+            status_code=503, content={"code": BUSY, "message": BUSY_MESSAGE}, headers={"Retry-After": str(BUSY_MINUTES * 60)}
+        )
     if isinstance(exc, ReportRegenerationError):
         logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(

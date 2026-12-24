@@ -24,6 +24,13 @@ llm_daily_usd_alert:
   what: "Mức $ / ngày (giờ VN) để cảnh báo: cộng tiền thật của mọi lời gọi chat LLM từ token × bảng giá (`src/services/llm_cost.py`); chạm 80% và 100% → monitor `llm_spend` → alert Discord. Chỉ cảnh báo, không chặn (chặn là LLM_DAILY_CAP). Đếm trong RAM của 1 process: restart là về 0; embedding không tính. 0 = tắt."
   runbook: "Nhận alert llm_spend → xem log `llm_spend` + GET /monitor/pipeline: ai đang gọi nhiều? Spam / injection → LLM_KILL_SWITCH=1; chi tiêu hợp lệ → nâng mức này."
 
+llm_region_retries:
+  env: LLM_REGION_RETRIES
+  type: int
+  default: 3
+  what: "Số lần tự gửi lại khi OpenRouter từ chối 403 'not available in your region' (đường mạng rơi vào trạm bị chặn, vd Hong Kong), mỗi lần 1 kết nối mới (`src/services/llm_transport.py`). Hết lượt → 503 provider_busy, UI báo thử lại sau 2 phút. 0 = không thử lại."
+  runbook: "Monitor llm_region_refused có gave_up → mạng đang kẹt: chờ vài phút hoặc đổi mạng. Kéo dài cả giờ → đổi provider / LLM_BASE_URL."
+
 llm_cache:
   env: LLM_CACHE
   type: str

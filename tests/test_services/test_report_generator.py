@@ -3,6 +3,8 @@
 import json
 from unittest.mock import AsyncMock, Mock
 
+import httpx
+import openai
 import pytest
 from langchain_core.messages import AIMessage
 
@@ -407,6 +409,16 @@ async def test_invalid_or_ungrounded_llm_output_is_rejected(plan, october, conte
     with pytest.raises(ReportRegenerationError, match="invalid_regeneration_output"):
         await regenerate_report(draft, october, "Viết dễ hiểu", revision=2, llm=llm)
     assert llm.ainvoke.await_count == 2
+
+
+async def test_blocked_route_is_reported_as_busy(plan, october):
+    request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    blocked = openai.PermissionDeniedError(
+        "This model is not available in your region.", response=httpx.Response(403, request=request), body=None
+    )
+    draft = build_draft(plan, october)
+    with pytest.raises(ReportRegenerationError, match="^provider_busy$"):
+        await regenerate_report(draft, october, "Viết ngắn", revision=2, llm=Mock(ainvoke=AsyncMock(side_effect=blocked)))
 
 
 async def test_retry_accepts_valid_presentation(plan, october):

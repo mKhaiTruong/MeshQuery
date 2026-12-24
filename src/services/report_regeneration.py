@@ -13,6 +13,7 @@ from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
 from src.models.schemas import DraftReport, EvidenceBundle
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
+from src.services.llm_transport import BUSY, region_refused
 from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line
 from src.services.report_grounding import validate_report_grounding
 
@@ -80,8 +81,8 @@ async def _interpret_feedback(draft: DraftReport, feedback: str, llm: Runnable |
                     messages.append(SystemMessage(content="Trả lại JSON đúng schema và trạng thái."))
     except LLMBudgetExceededError:
         raise
-    except Exception:
-        raise ReportRegenerationError("feedback_classifier_failed") from None
+    except Exception as exc:
+        raise ReportRegenerationError(BUSY if region_refused(exc) else "feedback_classifier_failed") from None
     raise ReportRegenerationError("invalid_regeneration_output")
 
 

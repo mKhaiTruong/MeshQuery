@@ -5,6 +5,8 @@ import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import httpx
+import openai
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
@@ -16,6 +18,7 @@ from src.models.schemas import (
     TicketView,
 )
 from src.services.llm import stub_planner_llm
+from src.services.report_regeneration import ReportRegenerationError
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
 MANAGER_2 = {"X-Role": "manager", "X-User": "mgr_02"}
@@ -360,6 +363,30 @@ def test_flow_planner_llm_failure_returns_502_without_storing(api):
     assert resp.json() == {"code": "planner_error", "message": "Planner tạm thời lỗi, vui lòng thử lại."}
     assert routes._TICKETS == {}
     assert api.get("/api/v1/tickets", headers=ANALYST).json() == []
+
+
+def test_flow_blocked_route_returns_503_with_a_wait_time(api):
+    """OpenRouter từ chối vì đường mạng (đã thử lại hết lượt) → 503 provider_busy, nói rõ chờ mấy phút, không lưu ticket."""
+
+    def blocked_llm(_messages):
+        request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+        raise openai.PermissionDeniedError(
+            "Error code: 403 - This model is not available in your region.",
+            response=httpx.Response(403, request=request), body=None,
+        )
+
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(blocked_llm)
+
+    resp = api.post("/api/v1/tickets", json=CLEAR_BODY, headers=MANAGER)
+
+    assert resp.status_code == 503 and resp.headers["Retry-After"] == "120"
+    assert resp.json() == {"code": "provider_busy", "message": "Đường tới AI đang kẹt xe, vui lòng thử lại sau 2 phút."}
+    assert routes._TICKETS == {}
+
+
+def test_blocked_route_while_rewording_a_report_is_not_called_a_report_error():
+    response = routes._build_error_response(ReportRegenerationError("provider_busy"), "t1")
+    assert response.status_code == 503 and b"provider_busy" in response.body
 
 
 def test_flow_planner_invalid_output_twice_returns_502_with_rephrase_hint(api):
