@@ -55,11 +55,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-/** SQL tô màu nhẹ: chú thích, chuỗi, tham số, từ khoá. */
+/** SQL tô màu nhẹ: chú thích, chuỗi, tham số, từ khoá. Có `values` thì ghi giá trị thật ngay sau tham số. */
 const TOKEN =
   /(--[^\n]*)|('[^']*')|((?<!:):[a-z_]+)|\b(SELECT|FROM|LEFT JOIN|JOIN|ON|WHERE|AND|OR|GROUP BY|ORDER BY|HAVING|LIMIT|AS|CASE|WHEN|THEN|ELSE|END|IS|IN|NOT|NULL|ANY|ALL|CAST|COALESCE|INTERVAL|SUM|COUNT|AVG)\b/g;
 const KIND = ["", "comment", "string", "param", "key"];
-export function SqlText({ sql }: { sql: string }) {
+export function SqlText({ sql, values = {} }: { sql: string; values?: Record<string, string> }) {
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of sql.matchAll(TOKEN)) {
@@ -69,6 +69,7 @@ export function SqlText({ sql }: { sql: string }) {
         {m[0]}
       </span>,
     );
+    if (values[m[0]]) out.push(<i key={`v${m.index}`}>{values[m[0]]}</i>);
     last = m.index + m[0].length;
   }
   out.push(sql.slice(last));

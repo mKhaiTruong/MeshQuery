@@ -1,6 +1,6 @@
 "use client";
 /**
- * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → soi giữa màn, lật ra đúng dòng SQL
+ * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → phóng ra giữa màn, tự lật sang đúng đoạn SQL
  * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng dấu đỏ, ✗ thẻ hoá đen. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
  * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
  * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu; có dữ liệu thì bị rút đi (`Swept`), nhường chỗ card báo cáo.
@@ -10,7 +10,8 @@ import { usePlanDecision } from "@/hooks/mutations";
 import type { QueryPlan, TicketView } from "@/lib/contract";
 import { english } from "@/lib/ask-back";
 import { parseDiff, prettySql } from "@/lib/evidence";
-import { planCards, sqlBehind, sqlGroups, type PlanCard, type SqlGroup } from "@/lib/plan-cards";
+import { cardSql } from "@/lib/card-sql";
+import { planCards, sqlGroups, type PlanCard, type SqlGroup } from "@/lib/plan-cards";
 import { canApprovePlan, variantQueries } from "@/lib/ticket-selectors";
 import { DecisionBar, type Asking, type Decide } from "./decide";
 import { InspectCard } from "./inspect";
@@ -109,7 +110,7 @@ export function PlanTable({
         onSay={(action, feedback) => decide.run(action, () => send.mutateAsync({ action, revision: plan.revision, feedback }))}
       />
       {looked && inspect && (
-        <InspectCard card={looked} sql={sqlBehind(plan, looked.key)} from={inspect.from} verdict={verdicts[looked.key]} onJudge={(v) => judge(looked.key, v)} onClose={() => setInspect(null)} />
+        <InspectCard card={looked} sql={cardSql(plan, looked.key)} from={inspect.from} verdict={verdicts[looked.key]} onJudge={(v) => judge(looked.key, v)} onClose={() => setInspect(null)} />
       )}
       {reading && (
         <Sheet title="SQL" onClose={() => setReading(false)}>

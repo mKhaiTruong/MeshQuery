@@ -21,7 +21,7 @@ export interface SqlGroup {
   variant: boolean;
 }
 
-const METRIC: Record<string, { name: string; how: string }> = {
+export const METRIC: Record<string, { name: string; how: string }> = {
   ad_spend: { name: "Ad spend", how: "What the ads cost" },
   attributed_revenue: { name: "Attributed revenue", how: "Revenue the ad platforms claim" },
   reconciled_revenue: { name: "Reconciled revenue", how: "Real sales after discounts and refunds" },
@@ -54,7 +54,7 @@ const comparing = (plan: QueryPlan) => plan.operations.find((o) => o.op === "com
 const flagging = (plan: QueryPlan) => plan.operations.some((o) => o.op === "flag_roas_gap");
 
 /** Chỉ số mà câu trả lời nói tới (không phải mọi chỉ số plan phải tính trên đường đi). */
-function metricNames(plan: QueryPlan): string[] {
+export function metricNames(plan: QueryPlan): string[] {
   const last = metricOperation(plan.operations);
   return flagging(plan) ? ["reported_roas", "reconciled_roas"] : last ? [last.args.metric] : (comparing(plan)?.args.metrics ?? plan.metrics);
 }
@@ -127,39 +127,4 @@ export function sqlGroups(plan: QueryPlan): SqlGroup[] {
     const when = periods.length > 2 ? saySpan(periods) : periods.map((p) => sayPeriod(p, true)).join(", ");
     return { id: queries[0].query_id, title: `${DOMAIN_NAME[queries[0].domain]} · ${when}`, queries, variant: queries[0].kind === "variant" };
   });
-}
-
-/** Cột SQL làm nên từng chỉ số; ROAS = cột đầu chia cột sau. */
-const COLUMNS: Record<string, string[]> = {
-  ad_spend: ["ad_spend"],
-  attributed_revenue: ["attributed_revenue"],
-  reconciled_revenue: ["reconciled_revenue"],
-  reported_roas: ["attributed_revenue", "ad_spend"],
-  reconciled_roas: ["reconciled_revenue", "ad_spend"],
-};
-
-/** Mặt sau của thẻ: những dòng SQL làm nên thẻ đó, chép nguyên từ truy vấn sẽ chạy (không viết lại, để Analyst không
- *  duyệt nhầm 1 bản tóm tắt). Không có dòng nào thì `note` nói vì sao. */
-export function sqlBehind(plan: QueryPlan, key: PlanCard["key"]): { lines: string[]; note: string } {
-  const { params } = plan;
-  const grep = (re: RegExp) => [...new Set(plan.queries.flatMap((q) => q.sql.split("\n")).map((l) => l.trim()).filter((l) => re.test(l)))];
-  if (key === "metric") {
-    const names = metricNames(plan);
-    const roas = names.some((n) => n.endsWith("_roas"));
-    const cols = [...new Set(names.flatMap((n) => COLUMNS[n] ?? [n]))];
-    return { lines: grep(new RegExp(`\\bAS (${cols.join("|")})\\b`, "i")), note: roas ? "ROAS is revenue divided by ad spend, worked out after the queries." : "" };
-  }
-  if (key === "period") {
-    const periods = [...new Set(plan.queries.map((q) => q.period))].sort();
-    const note = periods.length > 1 ? `Runs once for each: ${periods.map((p) => sayPeriod(p, true)).join(", ")}.` : `From ${params.period_start} up to ${params.period_end}, last day not counted.`;
-    return { lines: grep(/:period_(start|end)\b|_date\s*(>=|<=|<|>|BETWEEN\b)/i), note };
-  }
-  if (key === "channels") {
-    const lines = grep(/:(exclude_)?channels\b|\bchannel\s*(=|<>|IN\b|NOT IN\b)/i);
-    const only = params.channels?.length ? `channels = ${params.channels.join(", ")}` : "";
-    const except = params.exclude_channels?.length ? `exclude_channels = ${params.exclude_channels.join(", ")}` : "";
-    const set = [only, except].filter(Boolean).join(" · ");
-    return { lines, note: !lines.length ? "This SQL has no channel line." : set || "Both lists are empty, so every channel counts." };
-  }
-  return { lines: [], note: "Worked out after the queries, not in the SQL." };
 }

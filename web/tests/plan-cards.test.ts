@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Operation, PlanParams, QueryPlan, TicketView } from "../lib/contract";
-import { planCards, sqlBehind, sqlGroups } from "../lib/plan-cards";
+import { cardSql } from "../lib/card-sql";
+import { planCards, sqlGroups } from "../lib/plan-cards";
 import { ticketStory } from "../lib/ticket-story";
 
 function plan(last: Operation, periods: string[], params: Partial<PlanParams> = {}, before: Operation[] = []): QueryPlan {
@@ -69,18 +70,74 @@ test("SQL: cùng truy vấn khác kỳ thì gộp, truy vấn AI viết đứng 
   assert.deepEqual(sqlGroups(p).map((g) => [g.title, g.variant]), [["Marketing · Nov 2026", true], ["Marketing · Oct 2026", false], ["Sales · Oct 2026, Nov 2026", false]]);
 });
 
-test("mặt sau thẻ: chép đúng dòng SQL thật, không có thì nói vì sao", () => {
-  const p = plan({ op: "query_metric", args: { metric: "reported_roas", scope: "campaign" } } as Operation, ["2026-10"], { channels: ["tiktok"] });
-  p.queries = [p.queries[0]];
-  p.queries[0].sql = "SELECT\n    SUM(s.spend) AS ad_spend,\n    SUM(s.attributed_revenue) AS attributed_revenue\nWHERE s.spend_date >= :period_start AND s.spend_date < :period_end\n  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))";
-  assert.deepEqual(sqlBehind(p, "metric").lines, ["SUM(s.spend) AS ad_spend,", "SUM(s.attributed_revenue) AS attributed_revenue"]);
-  assert.match(sqlBehind(p, "metric").note, /divided by ad spend/);
-  assert.deepEqual(sqlBehind(p, "period"), { lines: ["WHERE s.spend_date >= :period_start AND s.spend_date < :period_end"], note: "From 2026-10-01 up to 2026-11-01, last day not counted." });
-  assert.equal(sqlBehind(p, "channels").lines.length, 1);
-  assert.equal(sqlBehind(p, "channels").note, "channels = tiktok");
-  assert.deepEqual(sqlBehind(p, "rule"), { lines: [], note: "Worked out after the queries, not in the SQL." });
-  p.queries[0].sql = "SELECT 1";
-  assert.equal(sqlBehind(p, "channels").note, "This SQL has no channel line.");
+const SPEND = `SELECT
+    s.campaign_id,
+    SUM(s.spend) AS ad_spend,
+    SUM(s.attributed_revenue) AS attributed_revenue
+FROM ad_spend AS s
+WHERE s.spend_date >= :period_start AND s.spend_date < :period_end
+  AND (CAST(:channels AS text[]) IS NULL OR c.channel = ANY(CAST(:channels AS text[])))
+GROUP BY 1`;
+const SALES = `SELECT
+    a.campaign_id,
+    SUM((o.gross_amount - o.discount_amount - COALESCE(r.refund_30d, 0)) * a.credit_weight) AS reconciled_revenue
+FROM orders AS o
+LEFT JOIN (
+    SELECT rf.order_id, SUM(rf.refund_amount) AS refund_30d FROM refunds AS rf
+    WHERE rf.refunded_at < original_order.order_date + INTERVAL '30 days'
+) AS r ON r.order_id = o.order_id
+WHERE o.order_status = 'completed'
+  AND o.order_date >= :period_start AND o.order_date < :period_end
+GROUP BY 1`;
+function withSql(p: QueryPlan, spend = SPEND, sales = SALES): QueryPlan {
+  for (const q of p.queries) q.sql = q.domain === "marketing" ? spend : sales;
+  return p;
+}
+const roas = (periods = ["2026-10"], params = {}) => withSql(plan({ op: "query_metric", args: { metric: "reconciled_roas", scope: "campaign" } } as Operation, periods, params));
+
+test("mặt sau thẻ: mỗi điều kiện 1 dòng, tách theo nguồn, kèm giá trị tham số", () => {
+  assert.deepEqual(cardSql(roas(), "period"), {
+    say: ["From 1 Oct 2026 to 31 Oct 2026, both days included."],
+    code: [
+      { source: "Marketing", rows: ["s.spend_date >= :period_start", "s.spend_date < :period_end"] },
+      { source: "Sales", rows: ["o.order_date >= :period_start", "o.order_date < :period_end"] },
+    ],
+    values: { ":period_start": "2026-10-01", ":period_end": "2026-11-01" },
+  });
+  assert.deepEqual(cardSql(roas(), "metric"), {
+    say: ["Reconciled ROAS = reconciled revenue ÷ ad spend"],
+    code: [
+      { source: "Marketing", rows: ["SUM(s.spend) AS ad_spend"] },
+      { source: "Sales", rows: ["SUM(", "  (o.gross_amount", "    - o.discount_amount", "    - COALESCE(r.refund_30d, 0))", "  * a.credit_weight", ") AS reconciled_revenue"] },
+    ],
+    values: {},
+  });
+  const tiktok = cardSql(roas(["2026-10"], { channels: ["tiktok"] }), "channels");
+  assert.deepEqual([tiktok.say, tiktok.code, tiktok.values[":channels"]], [["Only tiktok."], [{ source: "Marketing", rows: ["(CAST(:channels AS text[]) IS NULL", "  OR c.channel = ANY(CAST(:channels AS text[])))"] }], "tiktok"]);
+  assert.deepEqual(cardSql(roas(), "rule"), { say: ["Worked out after the queries, not in the SQL."], code: [], values: {} });
+});
+
+test("mặt sau thẻ: chữ trong SQL giữ nguyên, câu viết liền 1 dòng cũng tách được", () => {
+  const flat = (x: string) => x.replace(/\s+/g, "");
+  const inline = (x: string) => x.replace(/\s+/g, " ").replaceAll(":period_start", "'2026-10-01'").replaceAll(":period_end", "'2026-11-01'");
+  for (const p of [roas(), withSql(roas(), inline(SPEND), inline(SALES))]) {
+    const whole = p.queries.map((q) => flat(q.sql)).join("|");
+    for (const key of ["metric", "period", "channels"] as const) {
+      const { code } = cardSql(p, key);
+      assert.ok(code.length > 0, key);
+      // Mỗi dòng là 1 khúc liền của câu SQL thật; dòng nào cũng vừa bề ngang thẻ.
+      for (const { rows } of code) for (const row of rows) assert.ok(whole.includes(flat(row)) && row.length <= 60, row);
+    }
+  }
+  assert.deepEqual(cardSql(withSql(roas(), inline(SPEND), inline(SALES)), "period").code[1].rows, ["o.order_date >= '2026-10-01'", "o.order_date < '2026-11-01'"]);
+});
+
+test("mặt sau thẻ: nhiều kỳ, tuần, và kế hoạch lọc kênh mà SQL không lọc", () => {
+  const two = cardSql(roas(["2026-11", "2026-10"]), "period");
+  assert.deepEqual([two.say, two.values], [["Runs 2 times: Oct 2026, Nov 2026."], { ":period_start": "2026-10-01, then 2026-11-01", ":period_end": "2026-11-01, then 2026-12-01" }]);
+  assert.equal(cardSql(roas(["2026-W43", "2026-W44"]), "period").values[":period_start"], "2026-10-19, then 2026-10-26");
+  assert.equal(cardSql(roas(["2026-08", "2026-09", "2026-10"]), "period").values[":period_end"], "end of each month");
+  assert.deepEqual(cardSql(withSql(roas(["2026-10"], { channels: ["tiktok"] }), "SELECT 1", "SELECT 1"), "channels").say, ["Only tiktok.", "But this SQL has no channel filter."]);
 });
 
 test("lịch sử ticket: chỉ kể điều dữ liệu có, mốc giờ chỉ ở việc biết giờ", () => {

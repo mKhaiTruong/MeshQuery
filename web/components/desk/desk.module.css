@@ -48,6 +48,8 @@
   /* soi thẻ */
   --look-w: 360px;
   --look-h: 480px;
+  --read-w: 720px; /* mặt SQL */
+  --sql-fs: 16px;
   --look-ms: 320ms;
   --flip-ms: 520ms;
   --veil-a: 0.86;

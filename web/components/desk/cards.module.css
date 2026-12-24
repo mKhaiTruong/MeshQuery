@@ -451,25 +451,58 @@
 .inspect .judge button {
   height: 46px;
 }
+/* Mặt SQL rộng hơn mặt trước, cùng tâm → lúc lật thẻ như mở rộng ra, chữ không phải xuống dòng lại. */
 .inspect .back {
-  gap: 16px;
+  gap: 14px;
+  left: 50%;
+  right: auto;
+  width: min(var(--read-w), 92vw);
+  margin-left: calc(min(var(--read-w), 92vw) / -2);
+}
+.say {
+  display: grid;
+  gap: 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.say[data-many] {
+  font-size: 1rem;
 }
 .back code {
   flex: 1;
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 16px;
   min-height: 0;
-  padding: 14px;
+  padding: 16px 18px;
   overflow-y: auto;
   border-radius: 8px;
   background: #0d0403;
   color: var(--bone);
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-  font-size: 0.875rem;
+  font-size: var(--sql-fs);
+  font-weight: 400;
   font-variant-ligatures: none;
-  line-height: 1.6;
+  line-height: 1.7;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.back code > span,
+.back code > span > span {
+  display: block;
+}
+.back code small {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.back code i {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--blood);
+  font-style: normal;
 }
 .back .hint {
   min-height: 0;
