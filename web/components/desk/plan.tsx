@@ -5,7 +5,7 @@
  * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
  * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu; có dữ liệu thì bị rút đi (`Swept`), nhường chỗ card báo cáo.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlanDecision } from "@/hooks/mutations";
 import type { QueryPlan, TicketView } from "@/lib/contract";
 import { english } from "@/lib/ask-back";
@@ -15,6 +15,8 @@ import { planCards, sqlGroups, type PlanCard, type SqlGroup } from "@/lib/plan-c
 import { canApprovePlan, variantQueries } from "@/lib/ticket-selectors";
 import { DecisionBar, type Asking, type Decide } from "./decide";
 import { InspectCard } from "./inspect";
+import { knob } from "./knobs";
+import { scene } from "./scene";
 import { Sheet, SqlText } from "./sheet";
 import { CardFace, Judge, type Verdict } from "./slot";
 import s from "./desk.module.css";
@@ -47,6 +49,7 @@ export function PlanTable({
   const [inspect, setInspect] = useState<{ key: PlanCard["key"]; from: DOMRect } | null>(null);
   const [reading, setReading] = useState(false);
   const slots = useRef<HTMLDivElement>(null);
+  useTableFelt(slots, planCards(plan).map((x) => marks.verdicts[x.key]));
 
   const cards = planCards(plan);
   const { verdicts, read } = marks;
@@ -121,6 +124,34 @@ export function PlanTable({
       )}
     </>
   );
+}
+
+/** Mặt bàn đáp lại từng lần chấm: ✓ → 1 vòng than / sóng từ thẻ đó, ✗ → máu loang dưới thẻ, bỏ ✗ hoặc cất ticket thì máu ngấm đi. */
+function useTableFelt(slots: React.RefObject<HTMLDivElement | null>, verdicts: (Verdict | undefined)[]) {
+  const seen = useRef<(Verdict | undefined)[] | null>(null);
+  const now = verdicts.join();
+  useEffect(() => {
+    const box = slots.current!;
+    const old = seen.current;
+    // Chấm từ lần trước (quay lại ticket): chờ các lá chia xuống xong rồi máu mới loang.
+    const wait = old ? 0 : knob(box, "--deal-wait") + knob(box, "--deal-ms") + verdicts.length * knob(box, "--deal-gap");
+    const t = setTimeout(() => {
+      seen.current = verdicts;
+      const r = box.getBoundingClientRect();
+      verdicts.forEach((v, i) => {
+        // Theo bố cục, không theo getBoundingClientRect của thẻ: thẻ đang nhấc / lắc / lật thì khung đo bị lệch.
+        const wrap = box.children[i] as HTMLElement;
+        const card = wrap.firstElementChild as HTMLElement;
+        const x = r.left + wrap.offsetLeft - box.offsetLeft + wrap.offsetWidth / 2;
+        const y = r.top + wrap.offsetTop - box.offsetTop + card.offsetHeight / 2;
+        scene.bleed(String(i), v === "no", x, y);
+        if (old && v && v !== old[i]) scene.pulse(x, y, v === "ok" ? 0.9 : 0.5);
+      });
+    }, wait);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` = nội dung của verdicts
+  }, [now]);
+  useEffect(() => () => scene.dry(), []);
 }
 
 function Query({ g, read, onRead }: { g: SqlGroup; read: boolean; onRead: (on: boolean) => void }) {

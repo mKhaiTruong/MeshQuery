@@ -139,6 +139,21 @@ const TABS = {
     ["--flip-ms", "Thời gian lật thẻ", 100, 2000, 10, "ms, cả lúc lật xem SQL lẫn lúc úp xuống chạy", "run"],
     ["--drum-turn", "Trống quay 1 vòng", 0.5, 20, 0.1, "giây, trên lưng thẻ lúc chạy", "run"],
   ],
+  "Cảnh": [
+    ["Cả 2 theme"],
+    ["--heat-rest", "Lửa / nắng lúc thường", 0, 1, 0.02, "đủ ✓ thì lên 1, mọi thẻ ✗ thì tắt"],
+    ["--flow", "Nhịp chung", 0, 3, 0.05, "0.5 = chậm một nửa; 0 = đứng yên"],
+    ["--sigil-h", "Biểu tượng trên thẻ", 40, 200, 2, "px; thẻ nhiều chữ thì tự nhỏ lại"],
+    ["Theme tối"],
+    ["--flame", "Lửa cao", 0, 260, 2, "px lúc bùng (đủ ✓); 0 = tắt", "go"],
+    ["--crack", "Vết nứt than hồng", 0, 2, 0.05, "0 = gỗ lành"],
+    ["--ember", "Tàn lửa bay", 0, 3, 0.05, ""],
+    ["--torch", "Đuốc theo chuột", 0, 3, 0.05, "rê chuột lên bàn để thấy"],
+    ["Theme sáng"],
+    ["--sun", "Nắng dưới nước", 0, 2.5, 0.05, ""],
+    ["--petals", "Cánh hoa trôi", 0, 3, 0.05, "đủ ✓ thì nhiều hơn"],
+    ["--wave", "Sóng theo chuột", 0, 3, 0.05, "rê chuột lên bàn để thấy"],
+  ],
   "Đèn · Màu": [
     ["Phòng"],
     ["--lamp", "Độ sáng đèn", 0, 2.5, 0.05, "0 = tắt hẳn"],
@@ -207,16 +222,18 @@ $("frame").srcdoc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
   .fake button { display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 30px; background: var(--chat-card); color: var(--bone); text-align: left; cursor: default; }
   .fake b { font-size: 22px; } .fake strong { margin: auto 0; font-size: 72px; line-height: 1; letter-spacing: -0.03em; } .fake strong i { font-style: normal; color: var(--muted); }
   .fake u { display: block; height: 18px; text-decoration: none; background: var(--c-red); } .fake u:nth-of-type(even) { margin-bottom: 18px; background: var(--c-blue); }
-</style><link rel="stylesheet" href="${APP}desk.module.css"><link rel="stylesheet" href="${APP}cards.module.css"></head><body>
-<main class="root">
+</style><link rel="stylesheet" href="${APP}desk.module.css"><link rel="stylesheet" href="${APP}cards.module.css"><link rel="stylesheet" href="${APP}motifs.module.css"><link rel="stylesheet" href="${APP}scene.module.css"><script src="${APP}scene-gl.js"><\/script></head><body>
+<main class="root motifs">
   <aside class="side"><span class="logo"></span><nav class="nav">
     <button class="lane" aria-current="page"><span class="short">G1</span><span class="long">Gate 1</span><span class="count">3</span></button>
     <button class="lane"><span class="short">G2</span><span class="long">Gate 2</span><span class="count">0</span></button>
-    <button class="lane"><span class="short">✓</span><span class="long">Done</span><span class="count">0</span></button></nav></aside>
-  <section class="room"><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
+    <button class="lane"><span class="short">✓</span><span class="long">Done</span><span class="count">0</span></button></nav><button class="lane theme"><span class="long">Light</span></button></aside>
+  <section class="room"><canvas class="canvas"></canvas><div class="floor">${"<i></i>".repeat(3)}${'<i data-of="flower"></i>'.repeat(2)}</div><div class="fringe">${"<i></i>".repeat(5)}</div><div class="bough"><i></i><i data-of="spike"></i><i data-of="leaf"></i><i data-of="bloom"></i></div><div class="rail" style="--ov:0px"></div><div class="table"></div></section>
 </main></body></html>`;
 
 let doc, root, rail, table;
+let scene = null; // cảnh WebGL của app (scene-gl.js); null = máy không có WebGL
+let light = localStorage.getItem("desk-lab-light") === "1";
 let on = null; // ticket trên bàn: { i, verdicts, slots, bar, ticket, steps }
 let look = null; // thẻ đang soi: { key, veil, close }
 let rate = 1, timers = [];
@@ -229,7 +246,8 @@ const judgeHtml = `<div class="judge"><button data-v="ok">${icon("ok")}</button>
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const TOKEN = /(--[^\n]*)|('[^']*')|((?<!:):[a-z_]+)|\b(SELECT|FROM|WHERE|AND|GROUP BY|ORDER BY|AS|ANY|SUM)\b/g;
 const sql = (s) => esc(s).replace(TOKEN, (m, a, b, p) => `<span data-tk="${a ? "comment" : b ? "string" : p ? "param" : "key"}">${m}</span>`);
-const faceHtml = ([label, value, hint]) => `<span class="face"><span class="title">${label}</span><span class="value"${value.length > 40 ? " data-long" : ""}>${esc(value)}</span><span class="hint">${hint}</span></span>`;
+const SIGIL = { Number: "metric", Period: "period", Channels: "channels" }; // còn lại = rule (plan-cards.ts)
+const faceHtml = ([label, value, hint]) => `<span class="face"><span class="title">${label}</span><span class="sigil" data-of="${SIGIL[label] ?? "rule"}"></span><span class="value"${value.length > 40 ? " data-long" : value.length > 26 ? " data-mid" : ""}>${esc(value)}</span><span class="hint">${hint}</span></span>`;
 const flag = (el, name, v) => (v === undefined || v === false ? el.removeAttribute(name) : el.setAttribute(name, v === true ? "" : v));
 
 function hangAll() {
@@ -243,11 +261,13 @@ function hangAll() {
 function stop() { timers.forEach(clearTimeout); timers = []; look?.veil.remove(); look = null; if (on && !on.result) running(false); }
 function idle() {
   on = null;
+  scene?.dry();
   [...rail.children].forEach((p) => flag(p, "data-picked", false));
   table.replaceChildren(node(`<div class="idle"><span class="spot"></span><p>Pull a ticket down to start.</p></div>`));
 }
 function pull(i, from) {
   const t = TICKETS[i];
+  scene?.dry();
   [...rail.children].forEach((p, k) => flag(p, "data-picked", k === i));
   const play = node(`<div class="play">
     <div class="left"><div class="ticketBox"><button class="ticket">
@@ -261,7 +281,7 @@ function pull(i, from) {
       <footer class="bar"><p class="status"></p><button class="quiet">Reject</button><button class="quiet send">Ask for changes</button><button class="act">Approve &amp; run</button></footer></div></div>`);
   table.replaceChildren(play);
   const $$ = (q) => play.querySelector(q);
-  on = { i, verdicts: t.cards.map(() => undefined), slots: [...play.querySelectorAll(".slotWrap")], bar: $$(".bar"), ticket: $$(".ticket"), steps: $$(".steps") };
+  on = { i, felt: [], verdicts: t.cards.map(() => undefined), slots: [...play.querySelectorAll(".slotWrap")], bar: $$(".bar"), ticket: $$(".ticket"), steps: $$(".steps") };
   on.slots.forEach((w, k) => {
     w.querySelector(".slot").onclick = () => inspect(k);
     w.querySelectorAll(".judge button").forEach((b) => (b.onclick = () => judge(k, b.dataset.v)));
@@ -280,8 +300,19 @@ function pull(i, from) {
     { transform: "translate(0, 0) scale(0.98) rotate(0deg)", offset: 0.86 },
     { transform: "none" },
   ], { duration: knob("--fly-ms"), easing: "cubic-bezier(.05,.75,.2,1)" });
+  later(() => scene?.pulse(to.left + to.width / 2, to.top + to.height / 2, 1), knob("--fly-ms") * 0.2);
 }
 const judge = (k, v) => { on.verdicts[k] = on.verdicts[k] === v ? undefined : v; paint(); };
+/** Mặt bàn đáp lại (useTableFelt ở plan.tsx): ✓ → sóng lan, ✗ → máu loang dưới thẻ. */
+function felt() {
+  const box = on.slots[0].parentElement, r = box.getBoundingClientRect();
+  on.slots.forEach((w, k) => {
+    const v = on.verdicts[k], x = r.left + w.offsetLeft - box.offsetLeft + w.offsetWidth / 2, y = r.top + w.offsetTop - box.offsetTop + w.firstElementChild.offsetHeight / 2;
+    scene?.bleed(String(k), v === "no", x, y);
+    if (v && v !== on.felt[k]) scene?.pulse(x, y, v === "ok" ? 0.9 : 0.5);
+  });
+  on.felt = [...on.verdicts];
+}
 /** Vẽ ✓ / ✗ lên thẻ có sẵn (không dựng lại thẻ, khỏi diễn lại cảnh chia bài). */
 function paint() {
   const V = on.verdicts, ok = V.filter((v) => v === "ok").length, no = V.filter((v) => v === "no").length;
@@ -298,6 +329,7 @@ function paint() {
   flag(on.bar, "data-mode", no ? "back" : ok === V.length ? "go" : undefined);
   on.bar.querySelector(".status").textContent = `${ok + no}/${V.length} cards checked${no ? ` · ${no} wrong` : ""}`;
   on.bar.querySelector(".act").disabled = ok !== V.length;
+  felt();
 }
 function running(yes) {
   on.slots.forEach((w) => { flag(w.querySelector(".slot"), "data-flipped", yes); w.querySelectorAll("button").forEach((b) => (b.disabled = yes)); });
@@ -311,6 +343,7 @@ function run() { stop(); running(true); later(result, 1100 + knob("--flip-ms"));
 function result() {
   const zone = table.querySelector(".zone"), rects = on.slots.map((w) => w.querySelector(".slot").getBoundingClientRect());
   on.result = true;
+  scene?.dry();
   const bars = (ws) => ws.map((w) => `<u style="width:${w}%"></u>`).join("");
   zone.replaceChildren(
     node(`<div class="stage"><div class="report" data-deal><div class="fake"><button><b>Overview</b><strong><i>4,85</i> → 2,85</strong><small>Số minh hoạ, card thật xem ở app.</small></button><button><b>01</b><span>${bars([95, 40, 82, 60, 55, 48])}</span></button><button><b>02</b><span>${bars([40, 90, 30, 70, 22, 35])}</span></button></div></div>
@@ -359,6 +392,7 @@ const PLAY = {
   },
   stamp: () => again(0, "ok"),
   shake: () => again(on.verdicts.length - 1, "no"),
+  go() { stop(); on.verdicts.fill(undefined); paint(); later(() => { on.verdicts.fill("ok"); paint(); }, 160); },
   look() { stop(); inspect(0); },
   run,
 };
@@ -371,13 +405,15 @@ const need = (name) => {
   PLAY[name]();
 };
 
-// ───────────── Trạng thái: chỉ lưu núm đã vặn, kèm mặc định lúc vặn { biến: [mặc định, giá trị] }
+// ───────────── Trạng thái: chỉ lưu núm đã vặn, kèm mặc định lúc vặn { biến: [mặc định, giá trị] }.
+// Biến mà app để 2 theme khác nhau (bo góc, màu) thì nhớ riêng cho theme sáng, tên khoá có đuôi "@light".
 const KEY = "desk-lab";
-let DEF = {}, S = {}, tab = Object.keys(TABS)[0], asApp = false;
+let BASE = [{}, {}], DEF = {}, S = {}, tab = Object.keys(TABS)[0], asApp = false;
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-const now = (v) => S[v]?.[1] ?? DEF[v];
-const paintVars = () => ALL.forEach(([v]) => (S[v] && !asApp ? root.style.setProperty(v, S[v][1]) : root.style.removeProperty(v)));
-function set(v, value) { if (value === DEF[v]) delete S[v]; else S[v] = [DEF[v], value]; asApp = false; save(); paintVars(); tabs(); }
+const id = (v) => (light && BASE[0][v] !== BASE[1][v] ? v + "@light" : v);
+const now = (v) => S[id(v)]?.[1] ?? DEF[v];
+const paintVars = () => { ALL.forEach(([v]) => (S[id(v)] && !asApp ? root.style.setProperty(v, S[id(v)][1]) : root.style.removeProperty(v))); scene?.sync(); };
+function set(v, value) { if (value === DEF[v]) delete S[id(v)]; else S[id(v)] = [DEF[v], value]; asApp = false; save(); paintVars(); tabs(); }
 
 function button(text, onClick, pressed) {
   const b = document.createElement("button");
@@ -388,7 +424,7 @@ function button(text, onClick, pressed) {
 }
 function tabs() {
   $("tabs").replaceChildren(...Object.entries(TABS).map(([t, rows]) => {
-    const n = rows.filter((r) => S[r[0]]).length;
+    const n = rows.filter((r) => S[id(r[0])]).length;
     return button(n ? `${t} (${n})` : t, () => { tab = t; tabs(); knobs(); $("knobs").scrollTop = 0; }, t === tab);
   }));
   bar();
@@ -401,7 +437,7 @@ function knobs() {
     row.className = "row";
     row.innerHTML = `<span><b>${name}</b> <small>${note}</small></span><output></output><button class="undo" title="Về ${DEF[v]}">↺</button>${color ? `<input type="color">` : `<input type="range" min="${min}" max="${max}" step="${step}">`}`;
     const input = row.querySelector("input");
-    const show = () => { input.value = color ? now(v) : parseFloat(now(v)); row.querySelector("output").textContent = now(v); row.dataset.changed = !!S[v]; };
+    const show = () => { input.value = color ? now(v) : parseFloat(now(v)); row.querySelector("output").textContent = now(v); row.dataset.changed = !!S[id(v)]; };
     input.oninput = () => { set(v, color ? input.value : input.value + unit); show(); };
     input.onchange = () => scene && need(scene);
     row.querySelector(".undo").onclick = (e) => { e.preventDefault(); set(v, DEF[v]); show(); if (scene) need(scene); };
@@ -411,11 +447,21 @@ function knobs() {
 }
 function bar() {
   $("bar").replaceChildren(
-    ...[["▶ Kéo xuống", "pull"], ["▶ Đóng dấu", "stamp"], ["▶ Thẻ sai", "shake"], ["▶ Soi thẻ", "look"], ["▶ Chạy SQL", "run"]].map(([t, s]) => button(t, () => need(s))),
+    ...[["▶ Kéo xuống", "pull"], ["▶ Đóng dấu", "stamp"], ["▶ Thẻ sai", "shake"], ["▶ Đủ ✓", "go"], ["▶ Soi thẻ", "look"], ["▶ Chạy SQL", "run"]].map(([t, s]) => button(t, () => need(s))),
     document.createElement("i"),
+    button("Theme sáng", () => theme(!light), light),
     button("Chậm 4 lần", () => { rate = rate === 1 ? 0.25 : 1; if (rate !== 1) slow(); bar(); }, rate !== 1),
     button("Xem bản app", () => { asApp = !asApp; paintVars(); bar(); }, asApp),
     button("1:1", () => full(true)));
+}
+/** Đổi theme: bàn + mặc định của các núm (app đi qua làn sóng wave.ts, lab đổi thẳng). */
+function theme(yes) {
+  light = yes;
+  localStorage.setItem("desk-lab-light", light ? "1" : "0");
+  flag(root, "data-light", light);
+  root.querySelector(".theme .long").textContent = light ? "Dark" : "Light";
+  DEF = BASE[+light];
+  paintVars(); tabs(); knobs();
 }
 function slow() { for (const a of doc.getAnimations()) if (a.playbackRate !== rate) a.playbackRate = rate; if (rate !== 1) requestAnimationFrame(slow); }
 const fit = () => document.body.style.setProperty("--k", document.body.hasAttribute("data-full") ? 1 : Math.min((innerWidth - 344 - 36) / innerWidth, (innerHeight - 80) / innerHeight));
@@ -424,7 +470,7 @@ const full = (yes) => { document.body.toggleAttribute("data-full", yes); fit(); 
 $("back").onclick = () => full(false);
 $("reset").onclick = () => { S = {}; asApp = false; save(); paintVars(); tabs(); knobs(); $("out").textContent = ""; };
 $("copy").onclick = () => {
-  const changed = Object.fromEntries(ALL.filter(([v]) => S[v]).map(([v]) => [v, `${S[v][0]} → ${S[v][1]}`]));
+  const changed = Object.fromEntries(Object.entries(S).map(([v, [was, is]]) => [v, `${was} → ${is}`]));
   $("out").textContent = Object.keys(changed).length ? JSON.stringify({ lab: "desk", window: `${innerWidth}x${innerHeight}`, changed }, null, 1) : "Chưa vặn núm nào.";
   navigator.clipboard?.writeText($("out").textContent).then(() => { $("copy").textContent = "Đã copy ✓"; setTimeout(() => ($("copy").textContent = "Copy config"), 1400); }).catch(() => {});
 };
@@ -436,13 +482,16 @@ $("frame").onload = () => {
   root = doc.querySelector(".root"); rail = doc.querySelector(".rail"); table = doc.querySelector(".table");
   root.style.setProperty("--drum", drumFace(240));
   const css = doc.defaultView.getComputedStyle(root);
-  DEF = Object.fromEntries(ALL.map(([v]) => [v, css.getPropertyValue(v).trim()]));
+  BASE = [false, true].map((yes) => { flag(root, "data-light", yes); return Object.fromEntries(ALL.map(([v]) => [v, css.getPropertyValue(v).trim()])); });
+  DEF = BASE[0];
   const missing = ALL.filter(([v]) => !DEF[v]).map(([v]) => v);
   if (missing.length) { $("knobs").textContent = `Không đọc được số của app (${missing.length === ALL.length ? "mở file này ngay trong repo MeshQuery" : missing.join(", ")}).`; return; }
   try { S = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { S = {}; }
-  for (const v in S) if (S[v][0] !== DEF[v]) delete S[v]; // app đã đổi mặc định (vừa port config) → số cũ hết hạn
+  for (const v in S) if (S[v][0] !== BASE[+v.endsWith("@light")][v.replace("@light", "")]) delete S[v]; // app đã đổi mặc định (vừa port config) → số cũ hết hạn
   for (const d of [document, doc]) d.addEventListener("keydown", (e) => e.key === "Escape" && (look ? look.close() : full(false)));
-  paintVars(); hangAll(); idle(); tabs(); knobs();
+  scene = doc.defaultView.mqScene?.(doc.querySelector(".canvas"), { still: matchMedia("(prefers-reduced-motion: reduce)").matches }) ?? null;
+  root.querySelector(".theme").onclick = () => theme(!light);
+  hangAll(); idle(); theme(light);
   doc.fonts.ready.then(() => later(() => pull(0, new DOMRect(100, -74, 214, 250)), 500));
 };
 </script>

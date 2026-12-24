@@ -10,7 +10,8 @@ export function CardFace({ card, verdict }: { card: PlanCard; verdict?: Verdict 
   return (
     <span className={c.face}>
       <span className={c.title}>{card.label}</span>
-      <span className={c.value} data-long={card.value.length > 40 || undefined}>
+      <span className={c.sigil} data-of={card.key} aria-hidden />
+      <span className={c.value} data-long={card.value.length > 40 || undefined} data-mid={(card.value.length > 26 && card.value.length <= 40) || undefined}>
         {card.value}
       </span>
       <span className={c.hint}>{card.hint}</span>

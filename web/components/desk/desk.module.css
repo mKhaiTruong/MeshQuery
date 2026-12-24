@@ -1,6 +1,8 @@
 /* Bàn duyệt của Analyst: khung, rèm ticket, thanh quyết định, tờ giấy (AnalystDesk.tsx, rail.tsx, decide.tsx, sheet.tsx).
-   Thẻ trên bàn ở cards.module.css. Luôn tối: 1 ngọn đèn đỏ rọi xuống bàn gỗ (ref design/refs/INSCRIPTION).
-   Đỏ sẫm = không gian + con dấu duyệt; thẻ hoá đen = sai. Biến --chat-* / --c-* là cho các card báo cáo mượn của Manager
+   Thẻ trên bàn ở cards.module.css, cảnh quanh bàn (lửa, nước, cành, khúc gỗ) ở scene.module.css + scene-gl.js.
+   2 theme (Khuê 2026-12-24): tối = gỗ, lửa, đất, máu, bàn gỗ cháy dưới đèn đỏ (ref design/refs/INSCRIPTION); sáng ([data-light])
+   = cây, hoa, nước, bàn là mặt đầm sen. Mỗi thứ có 1 việc: nền bàn, chất liệu thẻ, con dấu ✓ (dấu nung ↔ sen nở), thẻ ✗ (máu
+   chảy xuống ↔ nước dâng lên), sẵn sàng chạy (lửa bùng ↔ nắng + hoa rộ). Biến --chat-* / --c-* là cho các card báo cáo mượn của Manager
    (orbit/shelf.tsx), cùng tên với orbit.module.css, giá trị màu biểu đồ = bản tối ở đó. */
 
 .root {
@@ -60,6 +62,20 @@
   --lamp-y: 18%;
   --grain-a: 1;
   --paper-shade: 0%;
+  /* cảnh sống (scene-gl.js), 1 = như Claude dựng; 0 = tắt. Tối: 4 dòng đầu, sáng: 3 dòng sau */
+  --crack: 1;
+  --flame: 92;
+  --ember: 1;
+  --torch: 1;
+  --sun: 1;
+  --petals: 1;
+  --wave: 1;
+  --flow: 1; /* nhịp chung: 0.5 = chậm một nửa */
+  --heat-rest: 0.3; /* lửa / nắng lúc thường */
+  --heat: var(--heat-rest); /* đủ ✓ → 1, mọi thẻ ✗ → 0 (dưới đây) */
+  --day: 0;
+  /* biểu tượng trên thẻ */
+  --sigil-h: 112px;
 
   --night: #050101;
   --blood: #8a0a0a; /* đỏ máu Khuê chọn cho /manager */
@@ -69,6 +85,29 @@
   --bone: #f0dccb;
   --muted: #a47f73;
   --line: rgb(212 42 38 / 0.22);
+  --side-bg: #080202;
+  --tint: rgb(138 10 10 / 0.45); /* nền mục đang chọn, nút phụ lúc rê */
+  --well: rgb(5 1 1 / 0.7); /* ô lõm: nút ✓ ✗, ô gõ */
+  --well-line: rgb(212 42 38 / 0.45);
+  --act-bg: var(--bone);
+  --act-ink: var(--ink);
+  --no-bg: var(--blood);
+  --no-ink: var(--bone);
+  --alarm: #f4857a;
+  --deep: #0d0403; /* nền SQL, bảng thô */
+  --deep-ink: var(--bone);
+  --deep-muted: var(--muted);
+  --dead-bg: #0a0202; /* thẻ ✗ */
+  --dead-ink: var(--bone);
+  --dead-title: var(--bone);
+  --dead-muted: var(--muted);
+  --dead-line: var(--blood-hi);
+  --back-bg: #0a0202; /* lưng thẻ */
+  --back-mark: var(--blood-hi);
+  --veil: 3 0 0;
+  --tk-key: #f0816f;
+  --tk-string: #e8b06a;
+  --tk-param: #ffd9a8;
   --paper: radial-gradient(
     120% 90% at 50% 0%,
     color-mix(in srgb, #dbab88, #000 var(--paper-shade)) 0%,
@@ -77,6 +116,8 @@
   );
   --ink: #170504;
   --ink-soft: #451a12;
+  --edge: 2px solid var(--ink); /* viền thẻ */
+  --rule: 2px solid currentColor; /* gạch trong thẻ */
   --shadow: 0 18px 36px rgb(0 0 0 / 0.65);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --drum-mask: var(--drum) center / contain no-repeat;
@@ -107,6 +148,74 @@
   color: var(--bone);
 }
 
+/* Sáng: đầm sen buổi sớm. Giấy ngà, mực xanh rêu, hồng sen thay cho đỏ máu; góc tròn hơn, viền mảnh hơn. */
+.root[data-light] {
+  --day: 1;
+  --card-r: 24px;
+  --night: #d9eae2;
+  --blood: #b02c5c;
+  --blood-hi: #d2517d;
+  --seal: #c43a6c;
+  --glow: rgb(210 81 125 / calc(var(--glow-a) * 0.7));
+  --bone: #123a33;
+  --muted: #325a50;
+  --line: rgb(18 58 51 / 0.2);
+  --side-bg: #cfe2d9;
+  --tint: rgb(255 255 255 / 0.6);
+  --well: rgb(255 255 255 / 0.62);
+  --well-line: rgb(18 58 51 / 0.28);
+  --act-bg: #14463d;
+  --act-ink: #f4fbf8;
+  --no-bg: #b02c5c;
+  --no-ink: #fff5f8;
+  --alarm: #9c2148;
+  --deep: #eef4ec;
+  --deep-ink: #17332d;
+  --deep-muted: #4b685f;
+  --dead-bg: var(--paper); /* nước dâng lên che (cards.module.css) */
+  --dead-ink: #effaf6;
+  --dead-title: var(--ink);
+  --dead-muted: #cfe9e2;
+  --dead-line: #1f6a63;
+  --back-bg: linear-gradient(#3f938a, #1c5f59);
+  --back-mark: #ffe3ec;
+  --veil: 214 232 224;
+  --tk-key: #a92a5a;
+  --tk-string: #7b5c10;
+  --tk-param: #17695c;
+  --paper: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in srgb, #fffefa, #000 var(--paper-shade)) 0%,
+    color-mix(in srgb, #fbf7ec, #000 var(--paper-shade)) 60%,
+    color-mix(in srgb, #f0ecda, #000 var(--paper-shade)) 100%
+  );
+  --ink: #17332d;
+  --ink-soft: #4b665d;
+  --edge: 1.5px solid rgb(23 51 45 / 0.45);
+  --rule: 1.5px solid color-mix(in srgb, currentColor 45%, transparent);
+  --shadow: 0 16px 34px rgb(16 74 64 / 0.26);
+  --drum-mask: var(--m-rosette) center / contain no-repeat; /* trống đồng → đài sen: logo, ô trống, con dấu, lưng thẻ */
+
+  --chat-bg: #eef5f0;
+  --chat-card: #fbfcf7;
+  --chat-bubble: #ecf4ed;
+  --chat-off: #d3e2da;
+  --chat-error: #9c2148;
+  --c-blue: #1560e6;
+  --c-red: #e5111c;
+  --c-yellow: #f2a600;
+  --c-green: #097e40;
+  --st-ready: #097e40;
+  --st-waiting: #c8560a;
+}
+/* Trạng thái ticket → nhiệt của cảnh (scene-gl.js đọc). */
+.root:has([data-mode="go"]) {
+  --heat: 1;
+}
+.root:has([data-dead]) {
+  --heat: 0;
+}
+
 /* ───────────── Hàng chờ: thu gọn 64px, hover mở 200px (đè lên bàn, không đẩy bố cục) ───────────── */
 
 .side {
@@ -118,7 +227,7 @@
   width: 64px;
   padding: 20px 10px;
   overflow: hidden;
-  background: #080202;
+  background: var(--side-bg);
   box-shadow: inset -1px 0 0 var(--line);
   transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -161,7 +270,7 @@
   color: var(--bone);
 }
 .lane[aria-current="page"] {
-  background: rgb(138 10 10 / 0.45);
+  background: var(--tint);
   color: var(--bone);
 }
 .short {
@@ -186,7 +295,24 @@
   opacity: 1;
 }
 
-/* ───────────── Phòng: đèn + vân gỗ ───────────── */
+/* Đổi theme: hình của theme bên kia. */
+.theme {
+  margin-top: auto;
+}
+.theme::before {
+  content: "";
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0 9px;
+  background: currentColor;
+  mask: var(--m-lotus) center / contain no-repeat;
+}
+.root[data-light] .theme::before {
+  mask-image: var(--m-fire);
+}
+
+/* ───────────── Phòng: đèn + vân gỗ (theme tối), nước lặng (theme sáng, khi máy không có WebGL) ───────────── */
 
 .room {
   position: relative;
@@ -201,7 +327,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2; /* cảnh sống (scene.module.css) nằm trên, ở -1 */
   pointer-events: none;
 }
 .room::before {
@@ -213,6 +339,12 @@
 .room::after {
   opacity: var(--grain-a);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .32' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.6 0 0 0 -1.15'/%3E%3C/filter%3E%3Crect width='1200' height='900' filter='url(%23w)'/%3E%3C/svg%3E") center / cover;
+}
+.root[data-light] .room::before {
+  background: linear-gradient(170deg, #e6f3ec, #a9d3ca);
+}
+.root[data-light] .room::after {
+  display: none;
 }
 /* Mọi thẻ đều ✗ → đèn tắt gần hết. */
 .root:has([data-dead]) .room::before {
@@ -269,10 +401,10 @@
   width: 214px; /* = CARD_W, CARD_H trong rail.tsx */
   height: 250px;
   padding: 16px;
-  border: 2px solid var(--ink);
+  border: var(--edge);
   border-radius: var(--card-r);
   background: var(--paper);
-  box-shadow: 0 10px 22px rgb(0 0 0 / 0.55);
+  box-shadow: var(--shadow);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -336,7 +468,7 @@
   z-index: 60;
   transform-origin: center;
   transition: none;
-  box-shadow: 0 30px 50px rgb(0 0 0 / 0.7);
+  box-shadow: var(--shadow), 0 30px 50px rgb(0 0 0 / 0.3);
   pointer-events: none;
   will-change: transform;
 }
@@ -355,7 +487,7 @@
 .table[data-aim="armed"] {
   box-shadow:
     inset 0 0 0 2px var(--blood-hi),
-    inset 0 0 120px rgb(212 42 38 / 0.38);
+    inset 0 0 120px var(--glow);
 }
 .drop {
   position: absolute;
@@ -365,7 +497,7 @@
   translate: -50% 0;
   padding: 8px 20px;
   border-radius: 20px;
-  background: rgb(5 1 1 / 0.8);
+  background: var(--well);
   color: var(--bone);
 }
 .idle {
@@ -442,7 +574,7 @@
 }
 .problem {
   text-align: center;
-  color: #f4857a;
+  color: var(--alarm);
 }
 .reason {
   max-width: 820px;
@@ -547,11 +679,12 @@
 .status {
   flex: 1;
   color: var(--muted);
+  text-shadow: 0 0 5px var(--night), 0 0 12px var(--night); /* vết nứt sáng / mặt nước chạy ngay sau chữ */
 }
 .error {
   flex: 1 0 100%;
   line-height: 1.45;
-  color: #f4857a;
+  color: var(--alarm);
 }
 .act,
 .quiet,
@@ -570,8 +703,8 @@
 .act {
   height: 46px;
   padding: 0 24px;
-  background: var(--bone);
-  color: var(--ink);
+  background: var(--act-bg);
+  color: var(--act-ink);
   font-weight: 600;
 }
 .act:disabled {
@@ -586,7 +719,7 @@
   color: var(--bone);
 }
 .quiet:hover:not(:disabled) {
-  background: rgb(138 10 10 / 0.45);
+  background: var(--tint);
 }
 .quiet:disabled {
   opacity: 0.4;
@@ -601,8 +734,21 @@
   transform-origin: right center;
   box-shadow: 0 0 30px var(--glow);
 }
+/* Lửa bùng / nước rộn ngay sau thanh này: chữ phải có nền riêng mới đọc được. */
 .bar[data-mode="go"] .quiet {
-  opacity: 0.6;
+  background: var(--well);
+  opacity: 0.85;
+}
+.bar[data-mode="go"] .status {
+  flex: 0 1 auto;
+  margin-right: auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--well);
+  color: var(--bone);
+}
+.bar[data-mode="go"] .status:empty {
+  visibility: hidden;
 }
 .bar[data-mode="go"] .act {
   margin-left: 14px; /* chỗ cho nút phóng to */
@@ -612,7 +758,8 @@
 }
 .bar[data-mode="back"] .send {
   margin-inline: 8px;
-  background: var(--blood);
+  background: var(--no-bg);
+  color: var(--no-ink);
   font-weight: 600;
   transform: scale(1.08);
   box-shadow: 0 0 30px var(--glow);
@@ -635,7 +782,7 @@
   border: 0;
   border-radius: 12px;
   outline: 0;
-  background: rgb(5 1 1 / 0.65);
+  background: var(--well);
   box-shadow: inset 0 0 0 1px var(--line);
   color: inherit;
   font: inherit;
@@ -654,12 +801,13 @@
 }
 .chip {
   padding: 8px 16px;
-  background: rgb(138 10 10 / 0.4);
+  background: var(--tint);
   color: var(--bone);
   font-size: 0.9375rem;
 }
 .chip:hover:not(:disabled) {
-  background: var(--blood);
+  background: var(--no-bg);
+  color: var(--no-ink);
 }
 
 /* ───────────── Màn che + tờ giấy lớn (sheet.tsx) ───────────── */
@@ -670,7 +818,7 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  background: rgb(3 0 0 / var(--veil-a));
+  background: rgb(var(--veil) / var(--veil-a));
   animation: veilIn 160ms ease-out;
 }
 .veil[data-closing] {
@@ -692,8 +840,8 @@
   width: min(1040px, 92vw);
   height: min(80vh, 760px);
   padding: 20px;
-  border: 3px solid var(--ink);
-  border-radius: 18px;
+  border: var(--edge);
+  border-radius: calc(var(--card-r) + 4px);
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 0 70px var(--glow);
@@ -739,8 +887,8 @@
   cursor: pointer;
 }
 .sheetHead button:hover {
-  background: var(--ink);
-  color: var(--bone);
+  background: var(--act-bg);
+  color: var(--act-ink);
 }
 .sheetBody {
   flex: 1;
@@ -751,8 +899,8 @@
   padding: 24px 26px;
   overflow-y: auto;
   border-radius: 10px;
-  background: #0d0403;
-  color: var(--bone);
+  background: var(--deep);
+  color: var(--deep-ink);
   scrollbar-width: thin;
   scrollbar-color: var(--blood) transparent;
 }
@@ -764,11 +912,11 @@
   margin-left: 8px;
   font-size: 0.875rem;
   font-weight: 400;
-  color: var(--muted);
+  color: var(--deep-muted);
 }
 .why {
   margin-bottom: 12px;
-  color: var(--muted);
+  color: var(--deep-muted);
 }
 .sql {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
@@ -778,13 +926,13 @@
   white-space: pre-wrap;
 }
 .root [data-tk="key"] {
-  color: #f0816f;
+  color: var(--tk-key);
 }
 .root [data-tk="string"] {
-  color: #e8b06a;
+  color: var(--tk-string);
 }
 .root [data-tk="param"] {
-  color: #ffd9a8;
+  color: var(--tk-param);
   font-weight: 700;
 }
 .root [data-tk="comment"] {
@@ -826,7 +974,7 @@
 }
 .rows th {
   font-weight: 500;
-  color: var(--muted);
+  color: var(--deep-muted);
 }
 .rows td[data-number="true"] {
   font-variant-numeric: tabular-nums;

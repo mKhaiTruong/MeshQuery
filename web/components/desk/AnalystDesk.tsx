@@ -1,7 +1,8 @@
 "use client";
 /**
  * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật, không gian tối và đỏ máu
- * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). Luôn tối, không có Invert Color.
+ * (Khuê 2026-12-24: bỏ đồng hồ, "tối hơn và dùng nhiều màu đỏ máu hơn" để khác Manager). 2 theme: tối = gỗ, lửa, đất, máu;
+ * sáng = cây, hoa, nước (scene.tsx), nút đổi ở đáy cột trái.
  * Trái = các hàng chờ, tự thu gọn. Trên = ticket treo như rèm (rail.tsx). Giữa = bàn: kéo thả hoặc bấm 1 ticket thì thẻ phóng
  * xuống, rồi chia thẻ kế hoạch (Gate 1, plan.tsx) hoặc các card báo cáo (Gate 2, report.tsx).
  */
@@ -11,14 +12,17 @@ import type { TicketStatus, TicketView } from "@/lib/contract";
 import { planCards } from "@/lib/plan-cards";
 import { sortSidebar } from "@/lib/ticket-selectors";
 import { drumFace } from "@/components/orbit/dongson";
+import { useInvert } from "@/components/orbit/shell";
 import { useDecide } from "./decide";
 import { Finished } from "./finished";
 import { PlanTable, type Marks } from "./plan";
 import { Rail } from "./rail";
 import { ReportTable } from "./report";
+import { Scene } from "./scene";
 import { Swept } from "./slot";
 import { Progress, TicketCard } from "./ticket-card";
 import s from "./desk.module.css";
+import motifs from "./motifs.module.css";
 
 /** Hàng chờ. "Stuck" (chạy lỗi) chỉ hiện khi có ticket. */
 const LANES = ["gate1", "gate2", "stuck", "done"] as const;
@@ -54,6 +58,7 @@ export function AnalystDesk() {
   /** ✓ / ✗ từng thẻ, nhớ theo ticket + bản kế hoạch: đổi ticket rồi quay lại vẫn còn, kế hoạch mới thì chấm lại từ đầu. */
   const [marks, setMarks] = useState<Record<string, Marks>>({});
   const table = useRef<HTMLDivElement>(null);
+  const [light, flipTheme] = useInvert("mq.analyst.light", (next) => !next);
 
   const all = data ?? [];
   const inLane = (l: Lane) => all.filter((v) => LANE_OF[v.ticket.status] === l);
@@ -64,7 +69,7 @@ export function AnalystDesk() {
   const follow = useCallback((v: TicketView) => setLane(LANE_OF[v.ticket.status] ?? "done"), []);
 
   return (
-    <main className={s.root} style={DRUM}>
+    <main className={`${s.root} ${motifs.motifs}`} data-light={light || undefined} style={DRUM}>
       <aside className={s.side}>
         <span className={s.logo} aria-hidden />
         <nav className={s.nav} aria-label="Queues">
@@ -86,9 +91,13 @@ export function AnalystDesk() {
             </button>
           ))}
         </nav>
+        <button type="button" className={`${s.lane} ${s.theme}`} aria-label={light ? "Dark theme" : "Light theme"} onClick={flipTheme}>
+          <span className={s.long}>{light ? "Dark" : "Light"}</span>
+        </button>
       </aside>
 
       <section className={s.room} aria-label="Review table">
+        <Scene light={light} />
         <Rail key={lane} label={LANE[lane].label} views={hanging} picked={picked?.id} table={table} onAim={setAim} onPick={(id, from) => setPicked({ id, from })} />
         <div ref={table} className={s.table} data-aim={aim ?? undefined}>
           {aim && <p className={s.drop}>{aim === "armed" ? "Let go to put it on the table" : "Drag it onto the table"}</p>}

@@ -7,6 +7,7 @@ import { DOMAIN_NAME } from "@/lib/plan-cards";
 import { ticketStory } from "@/lib/ticket-story";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { knob } from "./knobs";
+import { scene } from "./scene";
 import c from "./cards.module.css";
 
 export function When({ iso }: { iso: string }) {
@@ -48,6 +49,9 @@ export function TicketCard({ view, revision, from, dead, sealed }: { view: Ticke
       ],
       { duration: knob(el, "--fly-ms"), easing: "cubic-bezier(.05,.75,.2,1)" },
     );
+    // Lúc thẻ đập xuống (với đường cong trên, mốc 0.86 tới sau ~1/5 thời gian): bàn rung theo.
+    const t = setTimeout(() => scene.pulse(to.left + to.width / 2, to.top + to.height / 2, 1), knob(el, "--fly-ms") * 0.2);
+    return () => clearTimeout(t);
   }, [reduced]);
 
   const { ticket } = view;
