@@ -17,6 +17,8 @@ from src.services.db_connectors import ConnectorError
 from src.services.report_generator import InvalidEvidenceError
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
 from src.services.ticket_service import (
+    LOCKED_SUMMARY_MESSAGE,
+    LOCKED_SUMMARY_OPS,
     PLAN_REVISE_EXAMPLES,
     REPORT_REVISE_SUGGESTIONS,
     UC03_REVISE_EXAMPLES,
@@ -322,6 +324,28 @@ async def test_gate2_revise_not_regenerable_message_by_plan_type(last_op, mentio
     message = str(exc.value)
     assert "không tạo lại được" in message and "từ chối" in message
     assert ("edited_summary" in message) is mentions_edited_summary
+
+
+@pytest.mark.parametrize("last_op", sorted(LOCKED_SUMMARY_OPS))
+@pytest.mark.parametrize("status", ["ready", "needs_clarification"])
+async def test_gate2_rewording_a_locked_summary_keeps_the_draft(last_op, status):
+    """Lỗi thật 2026-12-24: "Viết ngắn gọn hơn" thay lời đúng của báo cáo chỉ số bằng "chưa có dòng chiến dịch"."""
+    wrong = "Bằng chứng hiện tại chưa có dòng chiến dịch đã đối soát."
+
+    def reword(draft, revision):
+        done = draft.model_copy(update={"summary_text": wrong}) if status == "ready" else None
+        return ReportRegenerationResult(status=status, draft=done, revision=revision if done else None)
+
+    service = _service(ready(), reviser=FakeReviser(reword))
+    ticket_id = await _at_gate2(service)
+    _set_last_op(service, ticket_id, last_op)
+    draft = service.store[ticket_id].draft_report
+
+    with pytest.raises(ReportRevisionError) as exc:
+        await service.decide_report(ticket_id, REVISE_REPORT, ANA)
+    assert exc.value.error.message == LOCKED_SUMMARY_MESSAGE
+    assert not set(REPORT_REVISE_SUGGESTIONS) & set(exc.value.error.suggestions)  # chip viết lại không dùng được ở đây
+    assert service.store[ticket_id].draft_report == draft
 
 
 async def test_gate2_revise_stale_report_revision_conflicts_before_reviser():

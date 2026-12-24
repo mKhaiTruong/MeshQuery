@@ -329,7 +329,7 @@ async def test_regenerate_uses_saved_evidence_and_keeps_previous_on_failure(outc
 
 async def test_feedback_revise_keeps_insights_bound_to_new_revision():
     reviser = Mock(regenerate=AsyncMock())
-    record, service, _, _ = await _enabled(report_reviser=reviser)
+    record, service, _, _ = await _enabled("UC03", report_reviser=reviser)  # báo cáo chỉ số có lời khoá: không viết lại
     draft = record.draft_report
     reviser.regenerate.return_value = ReportRegenerationResult(
         status="ready", draft=draft.model_copy(update={"business_insights": None}), revision=2,

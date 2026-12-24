@@ -123,6 +123,8 @@ LOCKED_SUMMARY_OPS = frozenset({
     OperationType.TREND_ANALYSIS,
     OperationType.COMPARE_PERIOD,
 })
+LOCKED_SUMMARY_MESSAGE = "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số)."
+LOCKED_SUMMARY_SUGGESTIONS = ["Chỉ lấy TikTok", "Đổi kỳ sang 2026-09"]
 
 
 def _utc_now() -> datetime:
@@ -605,14 +607,15 @@ class TicketService(TicketInsightsMixin):
             PlanRevisionError: Feedback đòi đổi dữ liệu nhưng Planner không dựng được plan mới.
             TicketConflictError: Draft hiện tại không tạo lại được (evidence không đủ điều kiện).
         """
+        operation = metric_operation(plan)
+        locked = operation is not None and operation.op in LOCKED_SUMMARY_OPS
         try:
             result = await self._report_reviser.regenerate(
                 draft, feedback, revision=draft.revision + 1, current_revision=draft.revision
             )
         except InvalidEvidenceError as exc:
             logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)
-            operation = metric_operation(plan)
-            if operation is not None and operation.op in LOCKED_SUMMARY_OPS:
+            if locked:
                 message = "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
             else:
                 message = "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo"
@@ -623,6 +626,11 @@ class TicketService(TicketInsightsMixin):
             logger.info("report revise requires replan id=%s", record.ticket.ticket_id)
             await self._revise(record, plan, feedback)
             return
+        if locked:
+            # Bộ viết lại chỉ biết báo cáo UC03: với loại này nó thay lời đúng bằng "chưa có dòng chiến dịch" (2026-12-24).
+            raise ReportRevisionError(
+                Error(code="needs_clarification", message=LOCKED_SUMMARY_MESSAGE, suggestions=LOCKED_SUMMARY_SUGGESTIONS)
+            )
         if result.status == "needs_clarification" or result.draft is None:
             message = result.message or "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh."
             raise ReportRevisionError(

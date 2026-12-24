@@ -3,6 +3,7 @@
  * Kiểm luồng chính UC03 + các nhánh lỗi theo docs/frontend/contract/mocks/README.md.
  */
 import { engine, pickScenario } from "../lib/mock/engine";
+import { english } from "../lib/ask-back";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser, DraftReport } from "../lib/contract";
 import { canApproveReport, canRegenerateReport, channelScope, managerTicketHref, reportSummaryMode } from "../lib/ticket-selectors";
@@ -468,6 +469,9 @@ ok(pickScenario("ROAS tháng 10 so với tháng 9 theo campaign") === "compare-p
   // INT-02 có lời: khóa, Approve bản hiện tại không kèm edited_summary
   const mq = mkView("Tổng chi phí quảng cáo tháng 10/2026");
   ok(reportSummaryMode(mq.v.draft_report!) === "locked" && canApproveReport(mq.v, mq.v.draft_report!.summary_text!), "INT-02 có lời: locked, Approve bật");
+  const mqRevise = body(() => engine.reportDecision(all, mq.tid, { action: "revise", revision: 1, report_revision: 1, feedback: "Viết ngắn gọn hơn" }));
+  ok(mqRevise?.status === 422 && !!english(mqRevise.message)?.startsWith("The words here follow the numbers"), "INT-02 có lời: viết lại → 422, UI nói bằng tiếng Anh");
+  ok(engine.getTicket(all, mq.tid).draft_report?.summary_text === mq.v.draft_report!.summary_text, "INT-02 có lời: viết lại không làm mất lời đúng");
 }
 
 // Xoá ticket (History /manager, chỉ mock): chỉ Manager chủ ticket; xoá xong biến khỏi danh sách của cả Analyst.

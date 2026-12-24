@@ -170,12 +170,13 @@ function representSummary(d: DraftReport, feedback: string): string {
 }
 
 /** Plan INT-02: lời tóm tắt phải đúng bản render tất định → không sửa tay được (backend `LOCKED_SUMMARY_OPS`, PR #81). */
-const LOCKED_SUMMARY_OPS = new Set(["query_metric", "rank_metric", "filter_metric", "trend_analysis"]);
+const LOCKED_SUMMARY_OPS = new Set(["query_metric", "rank_metric", "filter_metric", "trend_analysis", "compare_period"]);
+
+const summaryLocked = (plan: QueryPlan | null) => LOCKED_SUMMARY_OPS.has(plan?.operations.at(-1)?.op ?? "");
 
 /** Message 409 khi draft không tạo lại được, khớp backend develop (PR #81): INT-02 chỉ gợi ý từ chối. */
 function cannotRegenerateMessage(plan: QueryPlan | null): string {
-  const lastOp = plan?.operations.at(-1)?.op;
-  return lastOp && LOCKED_SUMMARY_OPS.has(lastOp)
+  return summaryLocked(plan)
     ? "Báo cáo này không tạo lại được và lời tóm tắt cố định theo số liệu; hãy từ chối báo cáo"
     : "Báo cáo này không tạo lại được; hãy sửa lời qua edited_summary hoặc từ chối báo cáo";
 }
@@ -186,7 +187,12 @@ function reviseReport(mt: MockTicket, feedback: string) {
   const { grain, number } = d.evidence.checks;
   if (grain !== "pass" || number === "fail") err(409, "conflict", cannotRegenerateMessage(mt.plan));
   spendLlmCall();
-  if (has(feedback, PRESENTATION)) {
+  const changesData = has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE);
+  if (summaryLocked(mt.plan) && !changesData)
+    err(422, "needs_clarification", "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số).", {
+      suggestions: ["Chỉ lấy TikTok", "Đổi kỳ sang 2026-09"],
+    });
+  if (has(feedback, PRESENTATION) && !summaryLocked(mt.plan)) {
     // Bằng chứng giữ nguyên: gắn insight sang revision mới và xóa các biên nhận cũ.
     const insights = draftInsights(d);
     const next: DraftReport = { ...clone(d), report_id: `rp_${uuid().slice(0, 8)}`, revision: (d.revision ?? 1) + 1, summary_text: representSummary(d, feedback) };
@@ -199,7 +205,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
     mt.ticket.updated_at = now();
     return;
   }
-  if (has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE)) {
+  if (changesData) {
     revise(mt, feedback, 2); // 422 thì ticket + draft cũ giữ nguyên (revise ném lỗi trước khi đổi gì)
     return;
   }

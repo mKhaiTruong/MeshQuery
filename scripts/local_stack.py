@@ -2,6 +2,7 @@
 
     .venv/Scripts/python.exe scripts/local_stack.py            # http://localhost:3000/manager
     .venv/Scripts/python.exe scripts/local_stack.py --fresh    # như trên, xoá mọi ticket cũ trước khi bật
+    .venv/Scripts/python.exe scripts/local_stack.py --llm-cache readwrite   # câu đã ghi thì phát lại $0, câu mới mới gọi LLM
 
 - 1 cụm Postgres (chỉ nghe 127.0.0.1) chứa 3 database marketing / sales / tickets, seed từ đúng các file `db/*/init` mà
   docker compose dùng. Lần đầu tự tạo ở `data/local_pg/` (gitignore), mật khẩu sinh ngẫu nhiên nằm cùng chỗ.
@@ -128,10 +129,20 @@ def stop_tree(proc: subprocess.Popen) -> None:
         proc.terminate()
 
 
+def llm_cache_env(mode: str) -> dict[str, str]:
+    """Dùng chung kho bản ghi với eval (gitignore), để câu nào eval đã trả tiền thì ở đây chạy $0."""
+    if mode == "off":
+        return {}
+    return {"LLM_CACHE": mode, "LLM_CACHE_DIR": str(ROOT / "eval" / ".llm_cache"),
+            "PLANNER_RAG_EMBED_CACHE_DIR": str(ROOT / "eval" / ".embed_cache")}
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fresh", action="store_true", help="xoá mọi ticket đã lưu trước khi bật")
+    parser.add_argument("--llm-cache", choices=("off", "readwrite", "replay"), default="off",
+                        help="readwrite = câu đã ghi thì $0, câu mới gọi LLM rồi ghi lại; replay = chỉ câu đã ghi")
     parser.add_argument("--pg-bin", type=Path, default=Path("D:/tools/postgres16/pgsql/bin"))
     parser.add_argument("--pg-port", type=int, default=5436)
     parser.add_argument("--api-port", type=int, default=8000)
@@ -151,7 +162,7 @@ def main() -> int:
         if args.fresh:
             pg.psql("tickets", "SET client_min_messages = warning; DROP TABLE IF EXISTS tickets;")  # app tự tạo lại khi có request đầu tiên
         print(f"Postgres   127.0.0.1:{args.pg_port}{' · đã xoá ticket cũ' if args.fresh else ''}")
-        api_env = {**os.environ, **pg.backend_env(), "LANGCHAIN_TRACING_V2": "false", "PYTHONUTF8": "1"}
+        api_env = {**os.environ, **pg.backend_env(), **llm_cache_env(args.llm_cache), "LANGCHAIN_TRACING_V2": "false", "PYTHONUTF8": "1"}
         procs.append(subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "src.main:app", "--host", "127.0.0.1", "--port", str(args.api_port)],
             cwd=ROOT, env=api_env,

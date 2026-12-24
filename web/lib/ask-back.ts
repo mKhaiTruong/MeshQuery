@@ -33,6 +33,8 @@ const ENGLISH: Record<string, string> = {
   "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
   "Không dựng được kế hoạch truy vấn.": "The plan couldn’t be built. Try again.",
   "Không tạo lại được báo cáo, vui lòng thử lại.": "The report couldn’t be rewritten. Try again.",
+  "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số).":
+    "The words here follow the numbers, so they can’t be rewritten. Ask for different data instead: period, channel or metric.",
   "Không kết nối được backend": "Can’t reach MeshQuery. Try again in a moment.",
   [RATE_LIMITED_MESSAGE]: "Today’s AI calls are used up. Try again tomorrow.",
 };
