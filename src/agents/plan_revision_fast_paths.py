@@ -123,6 +123,8 @@ def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAna
     falls back to the LLM) unless the feedback has exactly one exclude scope, no include
     scope, and only exclusion filler around the channel names.
     """
+    # "Loại thêm Facebook" = "loại Facebook": đường này vốn chỉ thêm vào các kênh đã loại.
+    feedback = re.sub(r"(?<!\w)(loại|bỏ)\s+thêm(?!\w)", r"\1", feedback, flags=re.IGNORECASE)
     scope = read_channel_scope(feedback, frozenset(CHANNEL_ALIASES))
     if scope is None or scope[0] or not scope[1]:
         return None

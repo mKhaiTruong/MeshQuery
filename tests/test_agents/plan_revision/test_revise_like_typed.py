@@ -26,7 +26,7 @@ async def test_period_only_requests_never_need_the_ai(guard, feedback):
     assert built.plan.params.channels == ["Meta"]  # chỉ đổi kỳ
 
 
-@pytest.mark.parametrize("feedback", ["góp ý: bỏ gg", "k tính gg", "ko tinh gg ads"])
+@pytest.mark.parametrize("feedback", ["góp ý: bỏ gg", "k tính gg", "ko tinh gg ads", "Loại thêm Google", "bỏ thêm gg"])
 async def test_excluding_a_channel_reads_shorthand(guard, feedback):
     llm = Mock(ainvoke=AsyncMock())
     built = await revise(guard, initial_plan(guard), feedback, llm)
@@ -36,7 +36,7 @@ async def test_excluding_a_channel_reads_shorthand(guard, feedback):
 
 @pytest.mark.parametrize("feedback", [
     "từ tháng 10/2026 sang tháng 11/2026", "lấy tháng 11/2026 thay vì tháng 10/2026", "đổi kỳ gốc sang t11.26",
-    "đổi sang t11.26 và chỉ lấy tiktok", "đổi sang tháng 11/2026, thêm email",
+    "đổi sang t11.26 và chỉ lấy tiktok", "đổi sang tháng 11/2026, thêm email", "không loại thêm Google", "thêm Google",
 ])
 async def test_requests_with_more_than_a_period_still_go_to_the_ai(guard, feedback):
     llm = classifier("needs_clarification")

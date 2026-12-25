@@ -16,12 +16,11 @@ from src.models.schemas import (
 from src.services.db_connectors import ConnectorError
 from src.services.report_generator import InvalidEvidenceError
 from src.services.report_regeneration import ReportRegenerationError, ReportRegenerationResult
+from src.services.revise_examples import revise_examples
 from src.services.ticket_service import (
     LOCKED_SUMMARY_MESSAGE,
     LOCKED_SUMMARY_OPS,
-    PLAN_REVISE_EXAMPLES,
     REPORT_REVISE_SUGGESTIONS,
-    UC03_REVISE_EXAMPLES,
     PlanRevisionError,
     ReportRevisionError,
     TicketConflictError,
@@ -102,13 +101,10 @@ async def test_gate1_revise_from_failed_clears_old_run():
 
 
 @pytest.mark.parametrize(
-    ("outcome", "code", "suggestions"),
-    [
-        (needs_clarification, "needs_clarification", [*SUGGESTIONS, *PLAN_REVISE_EXAMPLES]),
-        (unsupported, "unsupported", PLAN_REVISE_EXAMPLES),
-    ],
+    ("outcome", "code", "planner_chips"),
+    [(needs_clarification, "needs_clarification", SUGGESTIONS), (unsupported, "unsupported", [])],
 )
-async def test_gate1_revise_refused_keeps_current_plan(outcome, code, suggestions):
+async def test_gate1_revise_refused_keeps_current_plan(outcome, code, planner_chips):
     """Kiểm tra feedback mơ hồ / ngoài phạm vi → PlanRevisionError (route 422) kèm lý do + mẫu, ticket không đổi gì.
 
     Chip của Planner giữ trước, mẫu feedback theo sau; `unsupported` cũng có mẫu để UI hiện chip.
@@ -120,7 +116,8 @@ async def test_gate1_revise_refused_keeps_current_plan(outcome, code, suggestion
 
     with pytest.raises(PlanRevisionError) as exc:
         await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
-    assert (exc.value.error.code, exc.value.error.suggestions) == (code, suggestions)
+    assert (exc.value.error.code, exc.value.error.suggestions) == (code, [*planner_chips, *revise_examples(plan)])
+    assert revise_examples(plan)
 
     record = service.store[ticket_id]
     assert (record.plan, record.ticket, record.error, record.plan_history) == (plan, ticket, None, [])
@@ -239,7 +236,7 @@ async def test_gate2_revise_requires_replan_refused_keeps_draft(outcome, code):
     with pytest.raises(PlanRevisionError) as exc:
         await service.decide_report(ticket_id, REVISE_REPORT, ANA)
     assert exc.value.error.code == code
-    assert not set(PLAN_REVISE_EXAMPLES) & set(exc.value.error.suggestions or [])  # mẫu chỉ ở Gate 1
+    assert not set(revise_examples(service.store[ticket_id].plan)) & set(exc.value.error.suggestions or [])  # mẫu chỉ ở Gate 1
     record = service.store[ticket_id]
     assert (record.ticket.status, record.draft_report, record.plan.revision, record.plan_history) == (
         "awaiting_report_review", draft, 1, [],
@@ -279,7 +276,7 @@ def _set_last_op(service, ticket_id, op):
     ids=["uc03", "metric"],
 )
 async def test_gate1_revise_refused_adds_low_ratio_example_only_for_uc03(last_op, expect_uc03):
-    """Kiểm tra mẫu `low_ratio = 0.8` chỉ có khi plan là UC03 (flag_roas_gap), không trùng chip."""
+    """Kiểm tra mẫu "Ngưỡng 80%" chỉ có khi plan là UC03 (flag_roas_gap), không trùng chip."""
     service = _service(ready(), needs_clarification())
     ticket_id = (await service.create(TicketCreate(question=QUESTION), MGR)).ticket.ticket_id
     _set_last_op(service, ticket_id, last_op)
@@ -287,7 +284,7 @@ async def test_gate1_revise_refused_adds_low_ratio_example_only_for_uc03(last_op
     with pytest.raises(PlanRevisionError) as exc:
         await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
     suggestions = exc.value.error.suggestions
-    assert (UC03_REVISE_EXAMPLES[0] in suggestions) is expect_uc03
+    assert ("Ngưỡng 80%" in suggestions) is expect_uc03
     assert len(suggestions) == len(set(suggestions))  # UI dùng chip làm key
 
 
@@ -299,7 +296,9 @@ async def test_gate1_revise_keeps_planner_chip_without_duplicate():
 
     with pytest.raises(PlanRevisionError) as exc:
         await service.decide_plan(ticket_id, REVISE, ANA, FakeConnector())
-    assert exc.value.error.suggestions == ["Chỉ lấy TikTok", "Chỉ lấy Shopee", *PLAN_REVISE_EXAMPLES[1:]]
+    examples = revise_examples(service.store[ticket_id].plan)
+    assert "Chỉ lấy TikTok" in examples
+    assert exc.value.error.suggestions == ["Chỉ lấy TikTok", "Chỉ lấy Shopee", *(x for x in examples if x != "Chỉ lấy TikTok")]
 
 
 @pytest.mark.parametrize(

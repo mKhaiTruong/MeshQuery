@@ -13,6 +13,7 @@ import uc03 from "./data/scenarios/uc03-happy.json";
 import variant from "./data/scenarios/variant-min-order.json";
 import clarify from "./data/scenarios/clarify.json";
 import unsupported from "./data/scenarios/unsupported.json";
+import { planCards } from "../plan-cards";
 import { DEFAULT_SCENARIO, MOCK_VERSION, insightScenario, clone, sc, matchScenario, pickScenario, buildDraft, buildPlan, buildSources } from "./scenarios";
 import { askInMonth, inMonth, monthsIn, periodsOf, planFor, runPlan } from "./run-plan";
 import { cannotRegenerateMessage, summaryLocked } from "./locked-summary";
@@ -131,9 +132,8 @@ const OUT_OF_SCOPE = ["xóa", "xoá", "delete", "update", "insert", "drop", "ghi
 const PRESENTATION = ["ngắn gọn", "dễ hiểu", "thuật ngữ", "bảng", "trình bày", "viết lại", "diễn đạt", "giọng văn", "tóm tắt"];
 /** Gate 2: feedback đòi đổi dữ liệu → `requires_replan` (server tự revise plan như Gate 1). */
 const DATA_CHANGE = ["tháng", "quý", "tuần", "năm", "kỳ", "kênh", "campaign", "thêm", "bỏ", "so sánh", "ngưỡng", "chỉ số", "dữ liệu", "doanh thu"];
-/** Chip của 422 khi revise Gate 1, khớp `PLAN_REVISE_EXAMPLES` / `UC03_REVISE_EXAMPLES` của backend. */
-const PLAN_REVISE_SUGGESTIONS = ["Chỉ lấy TikTok", "Loại thêm Facebook", "Không loại Facebook nữa", "Đổi kỳ sang 2026-09"];
-const UC03_REVISE_SUGGESTIONS = ["low_ratio = 0.8"];
+/** Chip của 422 khi góp ý chưa rõ: tính từ plan đang xem, như `revise_examples` của backend. */
+const reviseExamples = (plan: QueryPlan) => planCards(plan).flatMap((x) => x.fixes);
 
 /**
  * Gate 1 revise (cũng dùng cho Gate 2 `requires_replan`). Feedback mơ hồ / ngoài phạm vi → 422 body `Error`,
@@ -142,8 +142,7 @@ const UC03_REVISE_SUGGESTIONS = ["low_ratio = 0.8"];
 function revise(mt: MockTicket, feedback: string, gate: 1 | 2) {
   spendLlmCall();
   const old = mt.plan!;
-  const uc03 = old.operations.some((o) => o.op === "flag_roas_gap");
-  const extra = gate === 1 ? { suggestions: [...PLAN_REVISE_SUGGESTIONS, ...(uc03 ? UC03_REVISE_SUGGESTIONS : [])] } : undefined;
+  const extra = gate === 1 ? { suggestions: reviseExamples(old) } : undefined;
   if (has(feedback, OUT_OF_SCOPE))
     err(422, "unsupported", "Góp ý yêu cầu thao tác hoặc dữ liệu ngoài phạm vi hỗ trợ (chỉ đọc Marketing + Sales).", extra);
   // Có số thì đủ rõ dù ngắn, vd "Ngưỡng 80%".
@@ -180,7 +179,7 @@ function reviseReport(mt: MockTicket, feedback: string) {
   const changesData = has(feedback, DATA_CHANGE) || has(feedback, OUT_OF_SCOPE);
   if (summaryLocked(mt.plan) && !changesData)
     err(422, "needs_clarification", "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số).", {
-      suggestions: ["Chỉ lấy TikTok", "Đổi kỳ sang 2026-09"],
+      suggestions: reviseExamples(mt.plan!),
     });
   if (has(feedback, PRESENTATION) && !summaryLocked(mt.plan)) {
     // Bằng chứng giữ nguyên: gắn insight sang revision mới và xóa các biên nhận cũ.

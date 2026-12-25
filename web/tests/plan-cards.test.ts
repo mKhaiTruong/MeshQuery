@@ -1,6 +1,7 @@
 /** Thẻ trên bàn Analyst phải nói đúng kế hoạch: đọc sai 1 thẻ là duyệt nhầm. Chạy bằng `npm run test:charts`. */
 import assert from "node:assert/strict";
 import test from "node:test";
+import examples from "../../tests/fixtures/revise-examples.json";
 import type { Operation, PlanParams, QueryPlan, TicketView } from "../lib/contract";
 import { cardSql } from "../lib/card-sql";
 import { planCards, sqlGroups } from "../lib/plan-cards";
@@ -56,7 +57,13 @@ test("kênh và cờ ROAS; câu mẫu đúng thẻ", () => {
   const flagged = planCards(plan({ op: "flag_roas_gap", args: {} }, ["2026-10"], { low_ratio: 0.8 }));
   assert.equal(flagged[0].value, "Reported ROAS vs Reconciled ROAS");
   assert.equal(flagged[3].value, "Reconciled < 0.8 × reported");
-  assert.deepEqual(flagged[3].fixes, ["Ngưỡng 80%"]);
+});
+
+test("câu mẫu nào cũng làm kế hoạch khác đi (chung bộ ca với backend)", () => {
+  for (const x of examples) {
+    const p = plan(x.op as Operation, x.periods, x.params as Partial<PlanParams>);
+    assert.deepEqual(planCards(p).flatMap((card) => card.fixes), x.expected, x.name);
+  }
 });
 
 test("nhiều chỉ số: liệt kê đủ, không giấu cái nào", () => {

@@ -55,34 +55,21 @@ from src.services.metric_report import validate_metric_summary
 from src.services.rank_report import validate_rank_summary
 from src.services.report_grounding import GroundingResult, validate_final_report_grounding
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
+from src.services.revise_examples import revise_examples
 from src.services.ticket_errors import InvalidTicketRequestError
 from src.services.trend_report import validate_trend_summary
 
 logger = logging.getLogger("ai20k.tickets")
-
-# Mẫu feedback Gate 1 đã chạy được trên live (#76 mục 4); UI bấm chip = điền nguyên văn vào ô góp ý.
-PLAN_REVISE_EXAMPLES = [
-    "Chỉ lấy TikTok",
-    "Loại thêm Facebook",
-    "Không loại Facebook nữa",
-    "Đổi kỳ sang 2026-09",
-]
-UC03_REVISE_EXAMPLES = ["low_ratio = 0.8"]
-
-
-def _is_uc03(plan: QueryPlan) -> bool:
-    return any(operation.op == OperationType.FLAG_ROAS_GAP for operation in plan.operations)
 
 
 def _plan_revise_suggestions(plan: QueryPlan, planner_suggestions: Sequence[str] | None) -> list[str]:
     """Gộp chip của Planner (giữ trước) với mẫu feedback Gate 1, bỏ trùng.
 
     Returns:
-        Danh sách chip theo thứ tự hiện, vd `["Dùng Reported ROAS.", "Chỉ lấy TikTok", ..., "low_ratio = 0.8"]`
-        (mẫu `low_ratio` chỉ khi plan UC03).
+        Danh sách chip theo thứ tự hiện, vd `["Dùng Reported ROAS.", "Đổi kỳ sang tháng 10/2026", "Chỉ lấy TikTok"]`.
+        UI bấm chip = điền nguyên văn vào ô góp ý.
     """
-    examples = [*PLAN_REVISE_EXAMPLES, *(UC03_REVISE_EXAMPLES if _is_uc03(plan) else [])]
-    return list(dict.fromkeys([*(planner_suggestions or []), *examples]))
+    return list(dict.fromkeys([*(planner_suggestions or []), *revise_examples(plan)]))
 
 
 # ---------------------------------------------------------------------------

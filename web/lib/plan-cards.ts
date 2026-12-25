@@ -1,7 +1,8 @@
 /**
  * Kế hoạch (QueryPlan) → các thẻ trên bàn Analyst: app hiểu câu hỏi thế nào, viết bằng lời thường (tiếng Anh như phần còn
  * lại của UI mới). Hàm thuần. `fixes` = câu góp ý mẫu cho đúng thẻ đó, là những câu Planner đọc được
- * (backend `plan_revision.py`) nên giữ tiếng Việt.
+ * (backend `plan_revision.py`) nên giữ tiếng Việt. Câu nào cũng phải làm kế hoạch KHÁC đi: thẻ đang ghi tháng 9 thì không gợi
+ * ý "đổi sang tháng 9". Backend tính y hệt ở `revise_examples.py`, cùng chạy `tests/fixtures/revise-examples.json`.
  */
 import type { DomainId, FilterOperator, MetricUnit, PreparedQuery, QueryPlan } from "./contract";
 import { decimalNumber, formatMetricValue, metricOperation } from "./metric";
@@ -44,7 +45,23 @@ function saySpan(periods: string[]): string {
   return a.slice(-4) === b.slice(-4) && !a.startsWith("Week") ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`;
 }
 
-const CHANNEL: Record<string, string> = { facebook: "Facebook", google: "Google", tiktok: "TikTok" };
+const CHANNEL: Record<string, string> = { tiktok: "TikTok", facebook: "Facebook", google: "Google", email: "Email" };
+/** Tháng đầu và tháng cuối có dữ liệu (catalog/data_products.yaml). */
+const DATA = ["2026-08", "2026-11"];
+const monthNo = (p: string) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5)) - 1;
+/** 2 tháng sát bên có dữ liệu. */
+function otherMonths(p: string): string[] {
+  if (!/^\d{4}-\d{2}$/.test(p)) return [];
+  const near = [monthNo(p) - 1, monthNo(p) + 1].filter((m) => m >= monthNo(DATA[0]) && m <= monthNo(DATA[1]));
+  return near.map((m) => `Đổi kỳ sang tháng ${(m % 12) + 1}/${Math.floor(m / 12)}`);
+}
+function otherChannels(only: string[], without: string[]): string[] {
+  const kept = Object.keys(CHANNEL).filter((x) => !without.includes(x));
+  const pick = (xs: string[]) => xs.map((x) => `Chỉ lấy ${CHANNEL[x]}`);
+  // Đang có đúng 1 kênh → đổi sang kênh khác; đang có vài kênh → thu lại còn 1.
+  if (only.length) return pick(kept.filter((x) => only.includes(x) === only.length > 1).slice(0, 2));
+  return without.length ? [...pick(kept.slice(0, 1)), `Không loại ${channelNames(without.slice(0, 1))} nữa`] : ["Chỉ lấy TikTok", "Loại thêm Facebook"];
+}
 export const channelNames = (xs: string[]) => xs.map((x) => CHANNEL[x] ?? x).join(", ");
 const channels = channelNames;
 
@@ -82,7 +99,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
     ? { key: "period", label: "Period", value: sayPeriod(compare.args.target), hint: `Against ${sayPeriod(compare.args.base)}.`, fixes: [] }
     : periods.length > 1
       ? { key: "period", label: "Period", value: saySpan(periods), hint: `${periods.length} ${unit}, ${last?.op === "trend_analysis" ? "one by one" : "added up"}.`, fixes: [] }
-      : { key: "period", label: "Period", value: sayPeriod(periods[0] ?? params.period_start), hint: undefined, fixes: ["Đổi kỳ sang tháng 9/2026"] };
+      : { key: "period", label: "Period", value: sayPeriod(periods[0] ?? params.period_start), hint: undefined, fixes: otherMonths(periods[0] ?? "") };
 
   const only = params.channels?.length ? params.channels : null;
   const except = params.exclude_channels?.length ? params.exclude_channels : null;
@@ -91,7 +108,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
     label: "Channels",
     value: only ? channels(only) : except ? `All but ${channels(except)}` : "All channels",
     hint: only && except ? `Without ${channels(except)}.` : undefined,
-    fixes: ["Chỉ lấy TikTok", except?.includes("facebook") ? "Không loại Facebook nữa" : "Loại thêm Facebook"],
+    fixes: otherChannels(only ?? [], except ?? []),
   };
 
   const rule = ruleCard(plan, last, flags);
@@ -101,7 +118,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
 function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, flags: boolean): PlanCard | null {
   if (flags) {
     const ratio = plan.params.low_ratio ?? 0.7;
-    return { key: "rule", label: "Flag when", value: `Reconciled < ${ratio} × reported`, hint: "Only campaigns at or above the median reported ROAS.", fixes: ["Ngưỡng 80%"] };
+    return { key: "rule", label: "Flag when", value: `Reconciled < ${ratio} × reported`, hint: "Only campaigns at or above the median reported ROAS.", fixes: [ratio === 0.8 ? "Ngưỡng 70%" : "Ngưỡng 80%"] };
   }
   const extra = last?.op === "query_metric" ? last.args.adjustment : undefined;
   if (extra)
@@ -113,13 +130,13 @@ function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, fla
       fixes: [],
     };
   if (last?.op === "rank_metric")
-    return { key: "rule", label: "Keep", value: `Top ${last.args.limit}`, hint: last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: ["Lấy top 5"] };
+    return { key: "rule", label: "Keep", value: `Top ${last.args.limit}`, hint: last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: [last.args.limit === 5 ? "Lấy top 3" : "Lấy top 5"] };
   if (last?.op === "filter_metric")
     return {
       key: "rule",
       label: "Keep",
       value: `${OPERATOR[last.args.operator]} ${amount(last.args.value, last.args.unit)}`,
-      fixes: last.args.unit === "VND" ? ["Ngưỡng 300 triệu"] : [],
+      fixes: last.args.unit === "VND" ? [Number(last.args.value) === 300_000_000 ? "Ngưỡng 200 triệu" : "Ngưỡng 300 triệu"] : [],
     };
   return null;
 }

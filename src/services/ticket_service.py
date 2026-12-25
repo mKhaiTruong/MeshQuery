@@ -68,16 +68,14 @@ from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder import DOMAIN_LABELS, ReportBuilder
 from src.services.report_builder_adapter import ReportBuilderAdapter
 from src.services.report_generator import InvalidEvidenceError
-from src.services.ticket_adapters import PLAN_REVISE_EXAMPLES as PLAN_REVISE_EXAMPLES
+from src.services.revise_examples import revise_examples
 from src.services.ticket_adapters import REPHRASE_SUGGESTION as REPHRASE_SUGGESTION
-from src.services.ticket_adapters import UC03_REVISE_EXAMPLES as UC03_REVISE_EXAMPLES
 from src.services.ticket_adapters import LlmPlanner as LlmPlanner
 from src.services.ticket_adapters import LlmReportReviser as LlmReportReviser
 from src.services.ticket_adapters import Planner as Planner
 from src.services.ticket_adapters import ReportReviser as ReportReviser
 from src.services.ticket_adapters import Viewer as Viewer
 from src.services.ticket_adapters import _ground_edited_summary as _ground_edited_summary
-from src.services.ticket_adapters import _is_uc03 as _is_uc03
 from src.services.ticket_adapters import _knowledge_scope as _knowledge_scope
 from src.services.ticket_adapters import _plan_revise_suggestions as _plan_revise_suggestions
 from src.services.ticket_adapters import _value_errors_only as _value_errors_only
@@ -125,7 +123,6 @@ LOCKED_SUMMARY_OPS = frozenset({
     OperationType.COMPARE_PERIOD,
 })
 LOCKED_SUMMARY_MESSAGE = "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số)."
-LOCKED_SUMMARY_SUGGESTIONS = ["Chỉ lấy TikTok", "Đổi kỳ sang 2026-09"]
 
 
 def _utc_now() -> datetime:
@@ -650,7 +647,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         if locked:
             # Bộ viết lại chỉ biết báo cáo UC03: với loại này nó thay lời đúng bằng "chưa có dòng chiến dịch" (2026-12-24).
             raise ReportRevisionError(
-                Error(code="needs_clarification", message=LOCKED_SUMMARY_MESSAGE, suggestions=LOCKED_SUMMARY_SUGGESTIONS)
+                Error(code="needs_clarification", message=LOCKED_SUMMARY_MESSAGE, suggestions=revise_examples(plan))
             )
         if result.status == "needs_clarification" or result.draft is None:
             message = result.message or "Nêu rõ cách trình bày hoặc nội dung diễn giải cần chỉnh."

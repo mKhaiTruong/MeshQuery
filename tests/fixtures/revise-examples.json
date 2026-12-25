@@ -1,0 +1,22 @@
+[
+  { "name": "tháng 9, mọi kênh", "op": { "op": "query_metric", "args": { "metric": "ad_spend", "scope": "total" } }, "periods": ["2026-09"], "params": {},
+    "expected": ["Đổi kỳ sang tháng 8/2026", "Đổi kỳ sang tháng 10/2026", "Chỉ lấy TikTok", "Loại thêm Facebook"] },
+  { "name": "tháng đầu có dữ liệu, chỉ TikTok", "op": { "op": "query_metric", "args": { "metric": "ad_spend", "scope": "total" } }, "periods": ["2026-08"], "params": { "channels": ["tiktok"] },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Chỉ lấy Facebook", "Chỉ lấy Google"] },
+  { "name": "tháng cuối có dữ liệu, chỉ Facebook, đang top 5", "op": { "op": "rank_metric", "args": { "metric": "ad_spend", "direction": "desc", "limit": 5 } }, "periods": ["2026-11"], "params": { "channels": ["facebook"] },
+    "expected": ["Đổi kỳ sang tháng 10/2026", "Chỉ lấy TikTok", "Chỉ lấy Google", "Lấy top 3"] },
+  { "name": "đang bỏ Facebook, top 3", "op": { "op": "rank_metric", "args": { "metric": "ad_spend", "direction": "asc", "limit": 3 } }, "periods": ["2026-10"], "params": { "exclude_channels": ["facebook"] },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Đổi kỳ sang tháng 11/2026", "Chỉ lấy TikTok", "Không loại Facebook nữa", "Lấy top 5"] },
+  { "name": "đang bỏ TikTok, trên 300 triệu", "op": { "op": "filter_metric", "args": { "metric": "ad_spend", "operator": "gte", "value": "300000000", "unit": "VND" } }, "periods": ["2026-10"], "params": { "exclude_channels": ["tiktok"] },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Đổi kỳ sang tháng 11/2026", "Chỉ lấy Facebook", "Không loại TikTok nữa", "Ngưỡng 200 triệu"] },
+  { "name": "2 kênh, lọc theo tỉ lệ", "op": { "op": "filter_metric", "args": { "metric": "reported_roas", "operator": "lt", "value": "2.5", "unit": "ratio" } }, "periods": ["2026-10"], "params": { "channels": ["google", "email"] },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Đổi kỳ sang tháng 11/2026", "Chỉ lấy Google", "Chỉ lấy Email"] },
+  { "name": "cờ ROAS đang 80%", "op": { "op": "flag_roas_gap", "args": {} }, "periods": ["2026-10"], "params": { "low_ratio": 0.8 },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Đổi kỳ sang tháng 11/2026", "Chỉ lấy TikTok", "Loại thêm Facebook", "Ngưỡng 70%"] },
+  { "name": "cờ ROAS đang 70%", "op": { "op": "flag_roas_gap", "args": {} }, "periods": ["2026-10"], "params": { "low_ratio": 0.7 },
+    "expected": ["Đổi kỳ sang tháng 9/2026", "Đổi kỳ sang tháng 11/2026", "Chỉ lấy TikTok", "Loại thêm Facebook", "Ngưỡng 80%"] },
+  { "name": "so 2 kỳ", "op": { "op": "compare_period", "args": { "base": "2026-10", "target": "2026-11", "metrics": ["reconciled_roas"] } }, "periods": ["2026-10", "2026-11"], "params": {},
+    "expected": ["Chỉ lấy TikTok", "Loại thêm Facebook"] },
+  { "name": "1 tuần", "op": { "op": "query_metric", "args": { "metric": "ad_spend", "scope": "total" } }, "periods": ["2026-W43"], "params": { "grain": "week" },
+    "expected": ["Chỉ lấy TikTok", "Loại thêm Facebook"] }
+]

@@ -294,7 +294,7 @@ async def test_revise_metric_capability_preserves_unedited_parameters(guard, int
         feedback, changes = "Chỉ lấy TikTok", {"channels": ["TikTok"]}
         delta = {"channels": ["tiktok"]}
     else:
-        feedback = "Loại thêm TikTok"
+        feedback = "Loại thêm TikTok như sếp dặn"  # chỉ "Loại thêm TikTok" thì code tự làm, không qua AI
         changes = {"exclude_channels": {"action": "add", "channels": ["TikTok"]}}
         delta = {"exclude_channels": ["google", "tiktok"]}
 

@@ -5,8 +5,9 @@ import pytest
 
 from src.api import routes
 from src.main import app
+from src.models.schemas import QueryPlan
 from src.services.llm import STUB_PLANNER_LABEL
-from src.services.ticket_service import PLAN_REVISE_EXAMPLES
+from src.services.revise_examples import revise_examples
 from tests.test_api.http_support import (
     ANALYST,
     APPROVE,
@@ -53,10 +54,10 @@ def test_gate1_revise_refused_returns_422_error_and_keeps_plan(api, connector, r
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == code and body["message"]
-    # Cả 2 code đều có chip: mẫu feedback Gate 1 (UC03 thêm low_ratio), UI bấm chip = điền vào ô góp ý.
-    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
-
     view = api.get(_url(ticket_id), headers=ANALYST).json()
+    # Cả 2 code đều có chip: mẫu góp ý tính từ plan đang xem, UI bấm chip = điền vào ô góp ý.
+    examples = revise_examples(QueryPlan.model_validate(view["plan"]))
+    assert examples and body["suggestions"][-len(examples):] == examples
     assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
     assert _approve_gate1(api, ticket_id)["ticket"]["status"] == "awaiting_report_review"
 
@@ -71,9 +72,8 @@ def test_gate1_revise_invalid_llm_output_returns_422_not_502(api, connector):
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == "needs_clarification"
-    assert set(PLAN_REVISE_EXAMPLES) <= set(body["suggestions"])
-
     view = api.get(_url(ticket_id), headers=ANALYST).json()
+    assert set(revise_examples(QueryPlan.model_validate(view["plan"]))) <= set(body["suggestions"])
     assert (view["ticket"]["status"], view["plan"]["revision"], view.get("error")) == ("awaiting_plan_approval", 1, None)
 
 
