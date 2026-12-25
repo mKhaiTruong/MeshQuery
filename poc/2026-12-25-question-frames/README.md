@@ -1,6 +1,6 @@
 # POC: nhớ khung câu, code thay kỳ
 
-> Ngày: 2026-12-25 · Commit: `7beb82a` · Idea: IDEAS.md › **Nhớ khung câu, code thay kỳ** · Issue #4 · Trạng thái: ✅ GO, đã vào app sau cờ `question_frames` (mặc định tắt)
+> Ngày: 2026-12-25 · Commit: `7beb82a` · Idea: IDEAS.md › **Nhớ khung câu, code thay kỳ** · Issue #4 · Trạng thái: ✅ GO, đã vào app, cờ `question_frames` (Khuê duyệt bật mặc định 2026-12-25)
 
 **Vì sao cần đo:** muốn dùng lại cách hiểu của LLM cho tháng khác thì LLM phải hiểu cùng một khung câu **y như nhau ở mọi tháng**. Không bộ eval nào có 1 khung ở 2 tháng, nên chưa ai biết. Thứ có thể làm lệch: few-shot lấy theo câu (đổi tháng là đổi ví dụ), và LLM tự dao động.
 
@@ -47,6 +47,8 @@ Cấu hình: profile `baseline` (cascade gpt-4o-mini → gpt-4.1-mini, few-shot 
 |---|---|
 | `check_memory.py`: mọi câu `ready` của 5 bộ eval, nhớ ở tháng gốc rồi hỏi 3 tháng kia | 258 câu × 3 = **774 lần hỏi lại, 0 sai, 0 lời gọi LLM**. 123 câu không đúng 1 tháng → đi đường LLM; 12 câu app hỏi lại / đề xuất ngay từ tháng gốc |
 | `check_app.py`: API thật + Postgres tạm, chỉ phát lại | Đạt: 1 tháng đã ghi → 3 tháng kia ra plan, 0.3–0.6 giây; sống qua restart; tháng 5 (không dữ liệu) hỏi lại; Analyst từ chối → quên |
+
+Thử bằng chuột thật trên `/manager` + `/analyst` (2026-12-25, chỉ phát lại): hỏi tháng 11 (đã ghi) → tháng 10 sang Analyst sau 0.1 giây, duyệt, chạy, báo cáo ghi 2.98 = đúng số tính lại từ bảng gốc; tháng 5 hỏi lại; Analyst từ chối → tháng 8 phải hỏi LLM lại.
 
 `check_memory.py` dùng đáp án làm lời LLM, nên nó kiểm phần **code thay kỳ**, không kiểm LLM. Phần LLM là mục 3.
 

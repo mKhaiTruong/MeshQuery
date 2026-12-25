@@ -65,6 +65,15 @@ def junk_gate_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def question_frames_off(monkeypatch):
+    """Question-frame memory off: a reading remembered by one test must not answer the next one.
+
+    Production default is on; tests/test_agents/test_question_frames.py turns it on with a fresh store.
+    """
+    monkeypatch.setenv("PLANNER_QUESTION_FRAMES", "0")
+
+
+@pytest.fixture(autouse=True)
 def planner_rag_off(monkeypatch):
     """Pin both Planner RAG layers off: tests stay offline ($0, no real embeddings, no 1.5 s few-shot timeout).
 

@@ -11,7 +11,7 @@ flowchart TD
     n_normalize["⚙️ Chuẩn hoá câu (viết tắt, dấu, năm), tách số tiền Manager cộng / trừ"]
     n_fewshot[("📚 Few-shot: câu mẫu gần nhất<br/><small>text-embedding-3-small</small>")]
     n_input_guards{{"🛡️ Guard trước LLM (luật cứng)"}}
-    n_question_frames["⚙️ Khung câu đã nhớ: cùng câu, tháng khác<br/><small>tắt mặc định</small>"]
+    n_question_frames["⚙️ Khung câu đã nhớ: cùng câu, tháng khác"]
     n_junk_gate(["🤖 Gate câu nhảm<br/><small>gpt-4o-mini</small>"])
     n_business_context[("📚 Ngữ cảnh nghiệp vụ (từ khoá)")]
     n_planner(["🤖 Planner: trích slot<br/><small>gpt-4o-mini</small>"])
@@ -84,7 +84,6 @@ flowchart TD
   class n_fewshot rag
   class n_input_guards guard
   class n_question_frames code
-  class n_question_frames off
   class n_junk_gate llm
   class n_business_context rag
   class n_planner llm
@@ -117,7 +116,7 @@ flowchart TD
 | ⚙️ Chuẩn hoá câu (viết tắt, dấu, năm), tách số tiền Manager cộng / trừ | code |  | `normalize` | `src/agents/question_aliases.py` |
 | 📚 Few-shot: câu mẫu gần nhất | rag | text-embedding-3-small | `rag_examples` | `src/agents/example_retriever.py` |
 | 🛡️ Guard trước LLM (luật cứng) | guard |  |  | `src/agents/planner_guards/__init__.py` |
-| ⚙️ Khung câu đã nhớ: cùng câu, tháng khác | code |  | `question_frames` · tắt | `src/agents/question_frames.py` |
+| ⚙️ Khung câu đã nhớ: cùng câu, tháng khác | code |  | `question_frames` | `src/agents/question_frames.py` |
 | 🤖 Gate câu nhảm | llm | gpt-4o-mini | `junk_filter` | `src/agents/planner_guards/junk_input.py` |
 | 📚 Ngữ cảnh nghiệp vụ (từ khoá) | rag |  | `rag_enabled` | `src/agents/agentic_rag/planner_context.py` |
 | 🤖 Planner: trích slot | llm | gpt-4o-mini |  | `src/agents/planner.py` |

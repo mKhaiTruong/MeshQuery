@@ -46,6 +46,7 @@ def effective_flags(case_id, mode):
         "PLANNER_LLM": "openai",
         "PLANNER_RAG_ENABLED": "1" if mode == "live" or case_id in rag_offline else "0",
         "PLANNER_RAG_EXAMPLES": "0",
+        "PLANNER_QUESTION_FRAMES": "0",  # đo LLM: đừng để câu trước trả lời hộ câu sau
         "PLANNER_RAG_MAX_PER_GROUP": "2",
         "PLANNER_RAG_NON_READY_TOP1": "1",
     }
