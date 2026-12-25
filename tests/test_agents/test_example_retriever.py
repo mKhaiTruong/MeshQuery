@@ -14,6 +14,7 @@ from src.agents.example_retriever import (
     select_diverse,
 )
 from src.agents.planner import PlannerAnalysis, PlannerTicket, _validate_analysis
+from src.services.llm_cache import LLMCacheMissError
 
 TICKET_SEMANTICS = Path(__file__).resolve().parents[2] / "eval" / "datasets" / "ticket_semantics.yaml"
 
@@ -390,3 +391,28 @@ async def test_default_embedder_checks_kill_switch_on_every_call(monkeypatch):
     with pytest.raises(LLMKillSwitchError):
         await embed(["b"])
     assert calls == [["a"]]
+
+
+async def test_replay_mode_never_embeds_over_the_network(monkeypatch):
+    """LLM_CACHE=replay hứa $0 và không gọi mạng: câu lạ từng vẫn gọi embedding thật (thấy 2026-12-25)."""
+    from src.agents import example_retriever
+
+    calls = []
+
+    class FakeEmbeddings:
+        def __init__(self, **kwargs):
+            pass
+
+        async def aembed_documents(self, texts):
+            calls.append(texts)
+            return [[1.0] for _ in texts]
+
+    monkeypatch.setattr(example_retriever, "OpenAIEmbeddings", FakeEmbeddings)
+    monkeypatch.setenv("PLANNER_RAG_EMBED_CACHE_DIR", "")
+    monkeypatch.setenv("LLM_CACHE", "replay")
+    embed = example_retriever.default_embedder()
+    with pytest.raises(LLMCacheMissError):
+        await embed(["câu chưa từng ghi"])
+    assert calls == []
+    monkeypatch.setenv("LLM_CACHE", "readwrite")
+    assert await embed(["câu chưa từng ghi"]) == [[1.0]] and len(calls) == 1

@@ -20,6 +20,7 @@ from src.agents.embedding_cache import EmbeddingCache
 from src.config import get_settings, llm_api_key
 from src.flags import flag, registry
 from src.services.llm import ensure_llm_allowed, provider_model
+from src.services.llm_cache import LLMCacheMissError
 from src.services.llm_transport import region_retry_client
 
 EXAMPLES_PATH = Path(__file__).with_name("planner_examples.yaml")
@@ -270,6 +271,8 @@ def default_embedder() -> Embedder:
     async def embed(texts: list[str]) -> list[list[float]]:
         # Kill switch checked per call (not only when built): the retriever is built once and cached.
         ensure_llm_allowed()
+        if flag("llm_cache") == "replay":  # replay = $0 và không gọi mạng, embedding cũng vậy; retriever lùi về prompt gốc
+            raise LLMCacheMissError("llm_cache replay: question embedding not recorded")
         return await embeddings.aembed_documents(texts)
 
     return EmbeddingCache(model, flag("rag_embedding_cache_dir") or None).wrap(embed)
