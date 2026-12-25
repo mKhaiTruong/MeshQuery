@@ -36,6 +36,8 @@ export function reportQuickTake(report: Pick<PublishedReport, "rows" | "comparis
       if (!Number.isFinite(total)) return null;
       return { before: `${label} trong bảng kỳ ${metric.period} có tổng là `, value: formatMoneyFull(total), after: "." };
     }
+    const all = decimalNumber(metric.total);
+    if (all !== null) return { before: `${label} chung kỳ ${metric.period} là `, value: `${formatRoas(all)} lần`, after: "." };
     const top = rows.reduce((best, row) => row.value > best.value ? row : best);
     const value = metric.unit === "VND" ? formatMoneyFull(top.value) : `${formatRoas(top.value)} lần`;
     return { before: `${label} cao nhất trong bảng là `, value, after: ` ở ${top.row.campaign_name ?? top.row.campaign_id}.` };

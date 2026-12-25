@@ -59,6 +59,7 @@
         "metric": "ad_spend",
         "period": "2026-10",
         "unit": "VND",
+        "total": "1000000000",
         "rows": [
           {
             "campaign_id": "fb_1024",

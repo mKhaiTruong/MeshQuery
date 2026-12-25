@@ -15,7 +15,7 @@ import { format } from "@/lib/dash-format";
 import { formatSummaryMoney } from "@/lib/format";
 import { sayPeriods, scopeText } from "@/lib/period-text";
 import { restCards, type Answer, type Story } from "@/lib/report-answer";
-import { analystNote, recheckNote, scopeLabel } from "@/lib/report-scope";
+import { analystNote, recheckNote, scopeLabel, sentence } from "@/lib/report-scope";
 import { TONE, faded, seriesColor } from "./charts";
 import { lineBreaks } from "./report";
 import c from "./charts.module.css";
@@ -50,6 +50,7 @@ export function OverviewFace({ report, context, cards, charts, scope, sentences,
       ) : (
         <span className={o.quote}>{wordsOf(report.summary_text, sentences)[0]}</span>
       )}
+      {!answer && <Changed context={context} />}
       <span className={s.foot}>
         {answer ? (
           <Strip cards={restCards(cards, answer)} of={answer.rest} />
@@ -108,6 +109,7 @@ export function OverviewInside({ report, context, cards, charts, scope, sentence
         </div>
       ) : (
         <>
+          <Changed context={context} />
           {words}
           {flagged}
           <Strip cards={cards} />
@@ -132,6 +134,12 @@ function Insights({ items }: { items: PublishedInsight[] }) {
       </ul>
     </section>
   );
+}
+
+/** Báo cáo không có số lớn để ghi chú cạnh (BigAnswer) thì vẫn phải nói Analyst đã đổi phạm vi. */
+function Changed({ context }: Pick<OverviewParts, "context">) {
+  const text = sentence([analystNote(context)]);
+  return text ? <span className={o.changed}>{text}</span> : null;
 }
 
 /** Logo "Overview" + số của tháng nào, mấy campaign. Mặt card và bên trong đặt cùng chỗ → lúc mở logo đứng yên. */

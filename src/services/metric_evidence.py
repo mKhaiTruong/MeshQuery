@@ -166,7 +166,8 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
     Returns:
         Table sorted by campaign_id. `value` is None for a ROAS with zero spend;
         ROAS values are rounded to ROAS_QUANTUM. `campaign_name` / `channel` come
-        from the Marketing result and are None for a Sales-only metric. Example:
+        from the Marketing result and are None for a Sales-only metric. `total` is
+        the number build_metric_evidence writes in the summary (scope "total" only). Example:
         MetricTable(metric="reconciled_roas", period="2026-10", unit="ratio",
         rows=[MetricRow(campaign_id="fb_1024", campaign_name="FB Q4",
         channel="facebook", value=Decimal("4.00"))]).
@@ -183,7 +184,15 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
             MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=loaded.metric_value(campaign_id))
         )
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
-    return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows)
+    total = loaded.total() if loaded.scope == "total" else None
+    return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total)
+
+
+def same_metric_table(stored: MetricTable | None, fresh: MetricTable | None) -> bool:
+    """Bảng đã lưu có đúng là bảng vừa tính không; bảng lưu trước 2026-12-25 chưa có `total` thì chỉ so phần còn lại."""
+    if stored is not None and fresh is not None and stored.total is None:
+        fresh = fresh.model_copy(update={"total": None})
+    return stored == fresh
 
 
 def build_rank_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:

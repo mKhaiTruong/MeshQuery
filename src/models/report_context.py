@@ -26,6 +26,10 @@ class ReportContext(BaseModel):
     changed_by_analyst: list[AnalystChange] = Field(
         default_factory=list, description="Phần Analyst đã đổi so với kế hoạch đầu tiên của ticket",
     )
+    asked_channels: list[str] | None = Field(
+        default=None, description="Kênh trong kế hoạch đầu tiên (app đọc câu hỏi ra vậy, trước khi Analyst sửa); null = mọi kênh",
+    )
+    asked_exclude_channels: list[str] | None = Field(default=None, description="Kênh bị loại trong kế hoạch đầu tiên")
     rechecked_at: AwareDatetime | None = Field(
         default=None, description="Câu đã được duyệt trước đó: lúc app chạy lại SQL đã duyệt và ra đúng số cũ",
     )

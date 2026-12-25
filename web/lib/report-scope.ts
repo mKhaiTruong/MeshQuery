@@ -11,16 +11,46 @@ export function scopeLabel(c: ReportContext | null | undefined): string | undefi
   if (c?.exclude_channels?.length) return `without ${channelNames(c.exclude_channels)}`;
 }
 
+/** App đọc câu hỏi ra phạm vi nào trước khi Analyst sửa. Backend cũ không gửi → undefined. */
+function askedLabel(c: ReportContext): string | undefined {
+  if (c.asked_channels === undefined && c.asked_exclude_channels === undefined) return;
+  if (c.asked_channels?.length) return `${channelNames(c.asked_channels)} only`;
+  return c.asked_exclude_channels?.length ? `all channels except ${channelNames(c.asked_exclude_channels)}` : "all channels";
+}
+
+/** Bỏ bớt kênh, hay đổi hẳn sang kênh Manager không hỏi tới (hỏi Facebook, nhận TikTok). */
+const swapped = (c: ReportContext) =>
+  !!c.channels?.some((x) => (c.asked_channels?.length && !c.asked_channels.includes(x)) || c.asked_exclude_channels?.includes(x));
+
 const PART = { period: "the period", metric: "the metric", grain: "weeks or months", threshold: "the threshold" } as const;
 
-/** Phần Analyst đã đổi so với câu Manager hỏi: "narrowed to TikTok by the Analyst". Không đổi gì → undefined. */
+/** Các phần Analyst đã đổi ngoài kênh: "the period and the metric". */
+function otherParts(c: ReportContext): string | undefined {
+  const parts = c.changed_by_analyst.flatMap((x) => (x === "channels" ? [] : [PART[x]]));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+}
+
+/** Thông báo cho Manager khi báo cáo không còn đúng phạm vi đã hỏi, đọc TRƯỚC con số (Khuê 2026-12-25). `before` viết là "app đọc
+ *  ra", không viết "you asked": có khi app đọc sai và Analyst sửa về đúng ý Manager. Không đổi gì → undefined. */
+export function analystNotice(c: ReportContext | null | undefined): { what: string; before?: string } | undefined {
+  if (!c?.changed_by_analyst.length) return;
+  const others = otherParts(c);
+  if (!c.changed_by_analyst.includes("channels")) return { what: `The Analyst changed ${others}.` };
+  const move = c.channels?.length
+    ? `${swapped(c) ? "switched" : "narrowed"} this to ${channelNames(c.channels)}`
+    : c.exclude_channels?.length
+      ? `left out ${channelNames(c.exclude_channels)}`
+      : "widened this to all channels";
+  const asked = askedLabel(c);
+  return { what: `The Analyst ${move}${others ? `, and changed ${others}` : ""}.`, before: asked && `Your question was first read as ${asked}.` };
+}
+
+/** Bản ngắn của thông báo trên, đứng cạnh số: "narrowed to TikTok by the Analyst". Không đổi gì → undefined. */
 export function analystNote(c: ReportContext | null | undefined): string | undefined {
-  const changed = c?.changed_by_analyst ?? [];
-  if (!c || !changed.length) return;
-  const parts = changed.flatMap((x) => (x === "channels" ? [] : [PART[x]]));
-  const others = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  if (!changed.includes("channels")) return `${others} changed by the Analyst`;
-  const scope = c.channels?.length ? `narrowed to ${channelNames(c.channels)}` : c.exclude_channels?.length ? `set to leave out ${channelNames(c.exclude_channels)}` : "widened to all channels";
+  if (!c?.changed_by_analyst.length) return;
+  const others = otherParts(c);
+  if (!c.changed_by_analyst.includes("channels")) return `${others} changed by the Analyst`;
+  const scope = c.channels?.length ? `${swapped(c) ? "switched" : "narrowed"} to ${channelNames(c.channels)}` : c.exclude_channels?.length ? `set to leave out ${channelNames(c.exclude_channels)}` : "widened to all channels";
   return `${scope} by the Analyst${others ? `, who also changed ${others}` : ""}`;
 }
 

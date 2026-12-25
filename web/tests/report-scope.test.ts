@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { english } from "../lib/ask-back";
 import type { DemoUser, ReportContext } from "../lib/contract";
 import { engine, resetStore } from "../lib/mock/engine";
-import { analystNote, recheckNote, scopeLabel, sentence } from "../lib/report-scope";
+import { analystNote, analystNotice, recheckNote, scopeLabel, sentence } from "../lib/report-scope";
 
 const context = (x: Partial<ReportContext>): ReportContext => ({ channels: null, exclude_channels: null, changed_by_analyst: [], rechecked_at: null, ...x });
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
@@ -22,6 +22,24 @@ test("Analyst đã đổi gì", () => {
   assert.equal(analystNote(context({ changed_by_analyst: ["channels"] })), "widened to all channels by the Analyst");
   assert.equal(analystNote(context({ changed_by_analyst: ["period"] })), "the period changed by the Analyst");
   assert.equal(analystNote(context({ channels: ["tiktok"], changed_by_analyst: ["channels", "period", "metric"] })), "narrowed to TikTok by the Analyst, who also changed the period and the metric");
+});
+
+test("thông báo cho Manager: Analyst đổi gì, app đọc câu hỏi ra phạm vi nào lúc đầu", () => {
+  const notice = (x: Partial<ReportContext>) => { const n = analystNotice(context(x)); return n && [n.what, n.before]; };
+  const only = { channels: ["tiktok"], changed_by_analyst: ["channels"] } satisfies Partial<ReportContext>;
+  // Đúng ca của Khuê 2026-12-25: hỏi "trừ kênh gg", nhận báo cáo chỉ có TikTok.
+  assert.deepEqual(notice({ ...only, exclude_channels: ["google"], asked_channels: null, asked_exclude_channels: ["google"] }),
+    ["The Analyst narrowed this to TikTok.", "Your question was first read as all channels except Google."]);
+  assert.deepEqual(notice({ ...only, asked_channels: null, asked_exclude_channels: null }), ["The Analyst narrowed this to TikTok.", "Your question was first read as all channels."]);
+  // Đổi hẳn kênh thì không được nói "narrowed".
+  assert.deepEqual(notice({ ...only, asked_channels: ["facebook"], asked_exclude_channels: null }), ["The Analyst switched this to TikTok.", "Your question was first read as Facebook only."]);
+  assert.equal(analystNote(context({ ...only, asked_channels: null, asked_exclude_channels: ["tiktok"] })), "switched to TikTok by the Analyst");
+  assert.deepEqual(notice({ exclude_channels: ["google"], changed_by_analyst: ["channels"], asked_channels: null, asked_exclude_channels: null }), ["The Analyst left out Google.", "Your question was first read as all channels."]);
+  assert.deepEqual(notice({ changed_by_analyst: ["channels", "period"], asked_channels: ["tiktok"] }), ["The Analyst widened this to all channels, and changed the period.", "Your question was first read as TikTok only."]);
+  assert.deepEqual(notice({ changed_by_analyst: ["period"], asked_channels: null }), ["The Analyst changed the period.", undefined]);
+  assert.deepEqual(notice(only), ["The Analyst narrowed this to TikTok.", undefined]); // backend cũ chưa gửi phạm vi lúc đầu
+  assert.equal(notice({ channels: ["tiktok"], asked_channels: ["tiktok"] }), undefined); // Manager tự hỏi TikTok
+  assert.equal(analystNotice(null), undefined);
 });
 
 test("vừa chạy lại hay chạy lại lúc nào", () => {

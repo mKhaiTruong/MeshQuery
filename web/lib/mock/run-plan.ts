@@ -219,8 +219,9 @@ export function runPlan(plan: QueryPlan, draft: DraftReport): DraftReport {
       const keep = { gt: (n: number) => n > min, gte: (n: number) => n >= min, lt: (n: number) => n < min, lte: (n: number) => n <= min, eq: (n: number) => n === min }[op.args.operator];
       rows = rows.filter((r) => r.value !== null && keep(Number(r.value))).sort(desc);
     }
-    evidence.metric_table = { metric, period: periods[0], unit, rows };
-    text = metricText(op, periods[0], unit, rows);
+    const total = op.op === "query_metric" && op.args.scope === "total" ? decimal(totalOf(raw, metric), unit) : null;
+    evidence.metric_table = { metric, period: periods[0], unit, rows, ...(total !== null && { total }) };
+    text = metricText(op, periods[0], unit, rows, total);
   } else if (op.op === "trend_analysis" || (op.op === "compare_period" && !ops.has("join"))) {
     // So sánh 2 kỳ trên 1 nguồn không có gì để ghép: đọc như xu hướng 2 kỳ (`metric_operation` của backend).
     const metric = op.op === "compare_period" ? (op.args.metrics[0] as MetricName) : op.args.metric;
@@ -304,12 +305,20 @@ function compareText(items: Comparison[], rows: EvidenceRow[]): string {
   return `${METRIC_LABELS[metric as MetricName]} ${label(target)} so với ${label(base)}: ${[...changed, ...single].join("; ")}.`;
 }
 
-function metricText(op: Extract<Operation, { op: "query_metric" | "rank_metric" | "filter_metric" }>, period: string, unit: MetricUnit, rows: MetricRow[]): string {
+/** Như backend: ROAS chung = tổng doanh thu / tổng chi phí, không phải cộng các ROAS. */
+function totalOf(rows: EvidenceRow[], metric: MetricName): number | null {
+  const sum = (key: "ad_spend" | "attributed_revenue" | "reconciled_revenue") => rows.reduce((n, r) => n + r[key], 0);
+  if (metric !== "reported_roas" && metric !== "reconciled_roas") return sum(metric);
+  const spend = sum("ad_spend");
+  return spend ? sum(metric === "reported_roas" ? "attributed_revenue" : "reconciled_revenue") / spend : null;
+}
+
+function metricText(op: Extract<Operation, { op: "query_metric" | "rank_metric" | "filter_metric" }>, period: string, unit: MetricUnit, rows: MetricRow[], total: string | null): string {
   const head = `${METRIC_LABELS[op.args.metric]} kỳ ${period}`;
   const u = UNIT_LABELS[unit];
   const line = (r: MetricRow) => `${r.campaign_name}: ${r.value} ${u}`;
   if (op.op === "query_metric") {
-    return `${head} trên tập chiến dịch Marketing theo kế hoạch. Giá trị tổng hợp là ${rows.reduce((sum, r) => sum + Number(r.value), 0)} ${u}.`;
+    return `${head} trên tập chiến dịch Marketing theo kế hoạch.${total === null ? "" : ` Giá trị tổng hợp là ${total} ${u}.`}`;
   }
   if (op.op === "rank_metric") {
     const short = rows.length < op.args.limit ? [`Chỉ ${rows.length} chiến dịch có giá trị để xếp hạng.`] : [];

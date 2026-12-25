@@ -26,6 +26,7 @@ from src.flags import flag
 from src.models.report_context import AnalystChange, ReportContext
 from src.models.schemas import DomainResult, DraftReport, PublishedReport, QueryPlan, Ticket
 from src.services.executor import Connector, execute_plan
+from src.services.metric_evidence import same_metric_table
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_generator import InvalidEvidenceError
 from src.services.ticket_records import TicketRecord, _with
@@ -39,7 +40,7 @@ _MOVING_TIME = re.compile(
     r"trc|r|hnay|hqua|bgio|bh|"  # gõ tắt: "tháng trc", "tuần r"
     r"last|this|current|recent|latest|now|today|yesterday|[ymq]td)\b"
 )
-_NUMBERS = ("rows", "comparisons", "thresholds", "metric_table", "trend_table")
+_NUMBERS = ("rows", "comparisons", "thresholds", "trend_table")
 
 
 def _text(value: str) -> str:
@@ -89,9 +90,13 @@ def same_numbers(source: TicketRecord, draft: DraftReport, results: Sequence[Dom
     """Báo cáo mới có đúng mọi con số của báo cáo đã duyệt không. Báo cáo không có bảng số nào → so bảng thô."""
     old = {name: getattr(source.published_report, name) or None for name in _NUMBERS}
     new = {name: getattr(draft.evidence, name) or None for name in _NUMBERS}
-    if any(old.values()) or any(new.values()):
-        return old == new
-    return bool(source.domain_results) and _raw(source.domain_results) == _raw(results)
+    table, fresh = source.published_report.metric_table, draft.evidence.metric_table
+    if old != new or not same_metric_table(table, fresh):
+        return False
+    # Không có bảng nào, hoặc bảng cũ chưa lưu số tổng (chỉ nằm trong lời) → phải y hệt cả số thô.
+    if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+        return bool(source.domain_results) and _raw(source.domain_results) == _raw(results)
+    return True
 
 
 def _changes(first: QueryPlan, now: QueryPlan) -> list[AnalystChange]:
@@ -111,7 +116,10 @@ def report_context(record: TicketRecord) -> ReportContext | None:
     """Phạm vi của báo cáo đang có (nháp hoặc đã gửi) + phần Analyst đã đổi; `None` khi chưa có plan."""
     if record.plan is None:
         return None
+    asked = (record.plan_history[0] if record.plan_history else record.plan).params
     return ReportContext(
+        asked_channels=asked.channels or None,
+        asked_exclude_channels=asked.exclude_channels or None,
         channels=record.plan.params.channels or None,
         exclude_channels=record.plan.params.exclude_channels or None,
         changed_by_analyst=_changes(record.plan_history[0], record.plan) if record.plan_history else [],
@@ -155,10 +163,12 @@ class TicketReuseMixin:
         record.clarifications = said
         if same:
             old: PublishedReport = source.published_report
-            # Nguồn + định nghĩa chỉ số viết lại theo luật hiện tại; số và lời giữ đúng bản Analyst đã duyệt.
-            record.published_report = old.model_copy(
-                update={"report_id": draft.report_id, "sources": self._report_builder.sources(source.plan)}
-            )
+            # Nguồn + định nghĩa chỉ số viết lại theo luật hiện tại; số và lời giữ đúng bản Analyst đã duyệt (bảng mới chỉ
+            # khác ở chỗ có thêm số tổng mà lời đã nói).
+            record.published_report = old.model_copy(update={
+                "report_id": draft.report_id, "sources": self._report_builder.sources(source.plan),
+                "metric_table": draft.evidence.metric_table,
+            })
             record.rechecked_at = now
             record.ticket = _with(record.ticket, status="published", updated_at=now)
         else:

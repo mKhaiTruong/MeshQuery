@@ -751,15 +751,15 @@ class MetricRow(BaseModel):
 
 
 class MetricTable(BaseModel):
-    """Mô tả bảng 1 metric theo campaign của 1 kỳ (query_metric; sau này rank / filter / trend).
-
-    Không dùng `EvidenceRow` vì nó bắt điền đủ cột của cả 2 domain, kể cả domain không được query.
-    """
+    """Mô tả bảng 1 metric theo campaign của 1 kỳ (query / rank / filter).
+    Không dùng `EvidenceRow` vì nó bắt điền đủ cột của cả 2 domain, kể cả domain không được query."""
 
     metric: str = Field(..., min_length=1)
     period: str = Field(..., min_length=1)
     unit: Literal["VND", "ratio"]
     rows: list[MetricRow]
+    # Số chung của cả bảng khi Manager hỏi 1 con số (scope = total); ROAS = Σ doanh thu / Σ chi phí, không cộng từ `rows` được.
+    total: Decimal | None = Field(default=None, allow_inf_nan=False)
 
 
 class TrendRow(BaseModel):

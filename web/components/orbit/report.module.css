@@ -29,7 +29,27 @@
   text-decoration-color: color-mix(in srgb, var(--chat-ink) 35%, transparent);
 }
 
-/* Phạm vi Analyst đã đổi, hoặc bản đã duyệt vừa được chạy lại. */
+/* Analyst đã đổi phạm vi: đứng trước lời báo cáo, vì nó đổi nghĩa của mọi con số bên dưới. Màu chỉ ở dấu bút. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: -10px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chat-ink) 72%, transparent);
+}
+.notice > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--st-waiting);
+}
+.notice b {
+  font-weight: 600;
+  color: var(--chat-ink);
+}
+
+/* Bản đã duyệt vừa được chạy lại. */
 .about {
   margin-top: -16px;
   font-size: 0.9375rem;

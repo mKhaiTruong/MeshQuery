@@ -167,6 +167,8 @@ export interface ReportContext {
   channels: string[] | null; // chỉ tính các kênh này; null = mọi kênh
   exclude_channels: string[] | null;
   changed_by_analyst: AnalystChange[];
+  asked_channels?: string[] | null; // như channels, nhưng của kế hoạch đầu tiên (trước khi Analyst sửa)
+  asked_exclude_channels?: string[] | null;
   rechecked_at: string | null; // câu đã duyệt trước đó: lúc app chạy lại SQL và ra đúng số cũ
 }
 
@@ -327,6 +329,7 @@ export interface MetricTable {
   period: string;
   unit: MetricUnit;
   rows: MetricRow[];
+  total?: DecimalString | null; // số chung của cả bảng khi hỏi 1 con số (query_metric scope "total"); ROAS không cộng từ rows được
 }
 
 /** `values[i]` ứng với `TrendTable.periods[i]`; null = campaign không có dòng kỳ đó (không nội suy). */

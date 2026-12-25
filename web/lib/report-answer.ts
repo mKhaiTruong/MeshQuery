@@ -116,6 +116,14 @@ function table(t: MetricTable): Answer | null {
     return value === null ? [] : [{ name: x.campaign_name ?? x.campaign_id, value }];
   });
   if (!items.length) return null;
+  // Hỏi 1 con số mà số đó không cộng ra từ các dòng được (ROAS) → số to là số chung backend tính, đúng số trong lời; campaign
+  // cao nhất / thấp nhất nằm ở dải số bên dưới.
+  const total = decimalNumber(t.total);
+  if (total !== null && t.rows.length > 1 && !isAdditive(t.metric)) {
+    const all = `Chung ${t.rows.length} campaign`;
+    const best = [...items].sort((a, b) => b.value - a.value);
+    return { name: label, unit: t.unit, figures: [{ value: total, label: all }], said: ["Số campaign"], story: perCoin(t.metric, [{ name: all, value: total }, ...best]) };
+  }
   if (items.length === 1) return { name: items[0].name, unit: t.unit, figures: [{ value: items[0].value, label }], said: [label, "Số campaign"], story: perCoin(t.metric, items) };
   const whole = isWholeTable(t);
   if (whole && isAdditive(t.metric)) {

@@ -241,6 +241,10 @@
   overflow: hidden;
 }
 
+/* Analyst đã đổi phạm vi: đậm hơn dòng trả lời, để thấy trước khi mở báo cáo. */
+.said.changed {
+  color: var(--chat-ink);
+}
 /* Manager đã trả lời gì khi app hỏi lại: 1 dòng ngay dưới câu hỏi, cắt "…" nếu dài. */
 .said {
   overflow: hidden;

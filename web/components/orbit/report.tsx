@@ -7,12 +7,13 @@
  * Trang t9 (1 ticket Ready mở từ History) là kệ đĩa: shelf.tsx.
  */
 import { Fragment, useMemo, useState } from "react";
+import { PencilLine } from "lucide-react";
 import type { PublishedReport, ReportContext } from "@/lib/contract";
 import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, type SentenceLink } from "@/lib/sentence-charts";
 import { splitSentences } from "@/hooks/useReportReader";
 import { formatSummaryMoney, withoutIds } from "@/lib/format";
-import { analystNote, recheckNote, sentence } from "@/lib/report-scope";
+import { analystNotice, recheckNote, sentence } from "@/lib/report-scope";
 import { MiniChart } from "./charts";
 import s from "./report.module.css";
 
@@ -34,11 +35,20 @@ export function ReportView({ report: raw, context }: { report: PublishedReport; 
 
   // Câu đang rê nói tới biểu đồ nào thì tạm hiện biểu đồ đó; rời câu → về biểu đồ đã chọn.
   const again = recheckNote(context);
-  const about = sentence([analystNote(context), again, again && `approved by ${report.approved_by}`]);
+  const about = sentence([again, again && `approved by ${report.approved_by}`]);
+  const notice = analystNotice(context);
   const shown = charts.find((c) => c.id === (focus[0]?.chartId ?? charts[pick]?.id));
 
   return (
     <div className={s.report}>
+      {notice && (
+        <p className={s.notice} role="note">
+          <PencilLine size={18} strokeWidth={2.2} aria-hidden />
+          <span>
+            <b>{notice.what}</b> {notice.before}
+          </span>
+        </p>
+      )}
       <p className={s.summary} onMouseLeave={() => setHover(null)}>
         {sentences.map((t, i) => (
           <Fragment key={i}>

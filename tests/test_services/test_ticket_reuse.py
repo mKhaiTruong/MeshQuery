@@ -1,15 +1,19 @@
 """Câu đã được duyệt thì hỏi lại không bắt Analyst làm lại (ticket_reuse.py): trúng khi nào, số đổi thì đi đâu."""
 
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from src.agents.query_registry import as_of_date
 from src.models.schemas import ClarificationAnswer, PlanDecision, ReportDecision, TicketCreate
 from src.services.db_connectors import ConnectorError, QueryResult
+from src.services.metric_evidence import build_metric_table
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import metric_definition
 from src.services.ticket_repository import record_from_json, record_to_json
+from src.services.ticket_reuse import same_numbers
+from tests.test_services.test_metric_evidence import MKT_ROWS, make_plan, marketing_result
 from tests.test_services.ticket_support import (
     ANA,
     ANA_MKT,
@@ -228,6 +232,24 @@ async def test_what_the_analyst_changed_is_told_to_the_manager_and_kept_on_reuse
     for one in (service.get(ticket_id, MGR), await service.create(ASK, MGR, FakeConnector())):
         context = service.view(one, MGR).report_context
         assert (context.channels, context.exclude_channels, context.changed_by_analyst) == (["tiktok"], None, ["channels"])
+        assert (context.asked_channels, context.asked_exclude_channels) == (None, None)  # Manager hỏi mọi kênh
+
+
+def test_a_report_saved_before_totals_existed_is_reused_only_when_the_raw_numbers_match():
+    """Bảng cũ chưa lưu số ROAS chung: các dòng làm tròn 2 số lẻ có thể giống mà số chung khác → so thêm số thô."""
+    now = [marketing_result(MKT_ROWS)]
+    moved = [marketing_result([[*MKT_ROWS[0][:5], 450.1], MKT_ROWS[1]])]  # ROAS vẫn 4,50, doanh thu đã khác
+    table = build_metric_table(make_plan("reported_roas"), now)
+
+    def same(saved, results):
+        nothing = {"rows": [], "comparisons": None, "thresholds": None, "trend_table": None}
+        source = SimpleNamespace(published_report=SimpleNamespace(**nothing, metric_table=saved), domain_results=now)
+        fresh = build_metric_table(make_plan("reported_roas"), results)
+        return same_numbers(source, SimpleNamespace(evidence=SimpleNamespace(**nothing, metric_table=fresh)), results)
+
+    old = table.model_copy(update={"total": None})
+    assert build_metric_table(make_plan("reported_roas"), moved).rows == table.rows
+    assert same(table, now) and same(old, now) and not same(old, moved)
 
 
 async def test_a_new_plan_drops_the_old_numbers_and_the_record_survives_the_database():

@@ -90,6 +90,18 @@ test("bảng 1 chỉ số: xếp thấp lên thì nói thấp nhất; ROAS khôn
   assert.equal(say(table("ad_spend", [["a", "10"]])), "Tên a: 10 Chi phí quảng cáo");
 });
 
+test("hỏi ROAS 1 con số: số to là số chung trong lời, không phải campaign cao nhất (Khuê 2026-12-24: 3,11 / 4,67)", () => {
+  const t = { ...table("reconciled_roas", [["a", "1.50"], ["b", "4.67"], ["c", "2.60"], ["d", null]]), total: "3.11" };
+  const h = reportAnswer({ rows: [], metric_table: t })!;
+  assert.deepEqual([h.name, h.figures], ["Reconciled ROAS", [{ value: 3.11, label: "Chung 4 campaign" }]]);
+  const strip = restCards(buildDashboard({ rows: [], metric_table: t }).cards, h);
+  assert.deepEqual(strip.map((x) => [x.label, x.value, x.note]), [["Cao nhất trong bảng", 4.67, "Tên b"], ["Thấp nhất trong bảng", 1.5, "Tên a"]]);
+  assert.deepEqual(told({ rows: [], metric_table: t }), ["Cứ chi 1 đồng thì thu về", "Chi ra: 1,0 đồng", "Chung 4 campaign: 3,11 đồng", "Tên b: 4,67 đồng", "Tên c: 2,6 đồng", "Tên a: 1,5 đồng"]);
+  // 1 campaign: tên campaign vẫn là câu trả lời; báo cáo cũ chưa lưu số chung: như trước.
+  assert.equal(reportAnswer({ rows: [], metric_table: { ...table("reconciled_roas", [["a", "2.60"]]), total: "2.60" } })!.name, "Tên a");
+  assert.equal(reportAnswer({ rows: [], metric_table: { ...t, total: null } })!.name, "Tên b");
+});
+
 test("không có số để nói → null (mặt card quay về lưới số)", () => {
   const same = { campaign_id: "A", metric: "reconciled_roas", base_period: "2026-08", target_period: "2026-09", base_value: 3, target_value: 3, diff: 0 };
   assert.equal(reportAnswer({ rows: [] }), null);

@@ -30,9 +30,13 @@ export function reportContext(params: PlanParams, first?: PlanParams, recheckedA
     ["grain", !same("grain")],
     ["threshold", !same("low_ratio")],
   ];
+  const some = (xs: PlanParams["channels"]) => (xs?.length ? xs : null);
+  const asked = first ?? params;
   return {
-    channels: params.channels?.length ? params.channels : null,
-    exclude_channels: params.exclude_channels?.length ? params.exclude_channels : null,
+    channels: some(params.channels),
+    exclude_channels: some(params.exclude_channels),
+    asked_channels: some(asked.channels),
+    asked_exclude_channels: some(asked.exclude_channels),
     changed_by_analyst: changed.flatMap(([name, yes]) => (yes ? [name] : [])),
     rechecked_at: recheckedAt ?? null,
   };

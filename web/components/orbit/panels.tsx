@@ -13,6 +13,7 @@ import { useTickets } from "@/hooks/tickets";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { answersOf, askBack, english } from "@/lib/ask-back";
+import { analystNote, sentence } from "@/lib/report-scope";
 import { drumFace } from "./dongson";
 import s from "./panels.module.css";
 
@@ -185,6 +186,7 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
   const step = STEP[t.status];
   const question = asking ? askBack(v.error).ask : null;
   const said = answersOf(v).join(" · ");
+  const changed = ready && sentence([analystNote(v.report_context)]);
   const reduced = useReducedMotion();
   const [spinning, setSpinning] = useState(false);
   const timer = useRef(0);
@@ -210,6 +212,7 @@ function HistoryRow({ v, onOpen, onRemove, onQuick }: { v: TicketView; onOpen: (
               {said}
             </p>
           )}
+          {changed && <p className={`${s.said} ${s.changed}`}>{changed}</p>}
           <div className={s.meta}>
             <When iso={t.created_at} />
             {step !== undefined && <Track step={step} />}

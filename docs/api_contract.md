@@ -199,7 +199,7 @@ Manager ──POST /tickets──▶ Ticket
 > - số đã đổi → thẳng `awaiting_report_review`, `previous_report` (chỉ Analyst thấy) = bản đã duyệt lần trước;
 > - chạy lỗi, hoặc câu nói mốc thời gian trôi ("tháng này", "tuần rồi") → đi đường thường.
 >
-> `TicketView.report_context` = `{channels, exclude_channels, changed_by_analyst, rechecked_at}`: phạm vi thật của báo cáo và phần Analyst đã đổi so với kế hoạch đầu tiên. Không chứa nội dung góp ý của Analyst.
+> `TicketView.report_context` = `{channels, exclude_channels, asked_channels, asked_exclude_channels, changed_by_analyst, rechecked_at}`: phạm vi thật của báo cáo, phạm vi app đọc ra từ câu hỏi (kế hoạch đầu tiên) và phần Analyst đã đổi. Manager thấy thông báo này trước con số. Không chứa nội dung góp ý của Analyst.
 > Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
 >
 > **`confirm: true`** (chỉ hợp lệ khi ticket đang có `error.proposal`):
@@ -363,7 +363,7 @@ Manager ──POST /tickets──▶ Ticket
 - `diff = target_value − base_value`, tính bằng **code**; `summary_text` chỉ diễn giải lại, số phải khớp (Number check)
 - Campaign không có dòng ở 1 kỳ (vd mới chạy tháng 10) → value kỳ đó = `null`, `diff = null`
 
-**`MetricTable`**: `{ "metric": "reconciled_roas", "period": "2026-10", "unit": "ratio", "rows": [{ "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget", "channel": "facebook", "value": "4.00" }, { "campaign_id": "gg_2031", "campaign_name": "GG Search", "channel": "google", "value": "0.00" }] }`
+**`MetricTable`** (`total` = số chung của cả bảng, chỉ khi `scope = "total"`; ROAS chung = Σ doanh thu / Σ chi phí): `{ "metric": "reconciled_roas", "period": "2026-10", "unit": "ratio", "total": "3.11", "rows": [{ "campaign_id": "fb_1024", "campaign_name": "FB Q4 Retarget", "channel": "facebook", "value": "4.00" }, { "campaign_id": "gg_2031", "campaign_name": "GG Search", "channel": "google", "value": "0.00" }] }`
 - Bảng 1 metric × 1 kỳ, **1 dòng / campaign**, sắp theo `campaign_id`; có cả khi `scope = total` (lời tóm tắt nêu tổng, bảng nêu từng campaign)
 - Cùng luật với phần tính tổng (`build_metric_evidence`): campaign lấy từ Marketing khi metric dùng Marketing (left join), ngược lại từ Sales; campaign chỉ có ở Sales bị bỏ với `reconciled_roas`
 - Metric thô: giá trị của chính campaign · ROAS: doanh thu / `ad_spend` của campaign, làm tròn 2 chữ số (half-up); Marketing không có dòng Sales → doanh thu đối soát = 0; `ad_spend = 0` → `value = null`

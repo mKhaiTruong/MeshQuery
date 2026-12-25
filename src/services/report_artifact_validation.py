@@ -11,6 +11,7 @@ from src.services.metric_evidence import (
     build_rank_table,
     build_trend_table,
     metric_operation,
+    same_metric_table,
 )
 from src.services.reconciliation import rebuild_reconciled_artifacts
 from src.services.report_grounding import GroundingResult
@@ -59,7 +60,7 @@ def validate_artifacts(plan: QueryPlan, evidence: EvidenceBundle) -> GroundingRe
 
     for field, value in expected.items():
         actual = getattr(evidence, field)
-        if actual != value:
+        if not (same_metric_table(actual, value) if field == "metric_table" else actual == value):
             return GroundingResult(False, "evidence_mismatch", f"Report artifact {field} does not match the source results.")
     return GroundingResult(True)
 

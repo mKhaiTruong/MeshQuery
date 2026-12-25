@@ -4,7 +4,12 @@ import pytest
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.schemas import DomainResult, QueryPlan
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_metric_table
+from src.services.metric_evidence import (
+    MetricEvidenceError,
+    build_metric_evidence,
+    build_metric_table,
+    same_metric_table,
+)
 from src.services.metric_report import format_value, render_metric_summary, validate_metric_summary
 
 MKT_COLUMNS = ["period", "campaign_id", "campaign_name", "channel", "ad_spend", "attributed_revenue"]
@@ -325,6 +330,24 @@ def test_table_sum_equals_total_for_raw_metrics(metric, results):
     plan = make_plan(metric)
     table = build_metric_table(plan, results)
     assert sum(row.value for row in table.rows) == build_metric_evidence(plan, results).total_value
+
+
+@pytest.mark.parametrize("metric", ["ad_spend", "reported_roas", "reconciled_roas"])
+def test_table_total_is_the_number_in_the_summary(metric):
+    """Số to ở Overview = số trong lời; ROAS chung không cộng ra được từ các dòng nên bảng phải mang theo."""
+    results = [marketing_result(MKT_ROWS), *([sales_result(SALES_ROWS)] if metric == "reconciled_roas" else [])]
+    table = build_metric_table(make_plan(metric), results)
+    assert table.total == build_metric_evidence(make_plan(metric), results).total_value is not None
+    assert build_metric_table(make_plan(metric, "campaign"), results).total is None
+
+
+def test_a_table_saved_before_totals_existed_still_matches():
+    fresh = build_metric_table(make_plan("reported_roas"), [marketing_result(MKT_ROWS)])
+    old = fresh.model_copy(update={"total": None})
+    assert same_metric_table(old, fresh) and same_metric_table(fresh, fresh) and same_metric_table(None, None)
+    assert not same_metric_table(fresh.model_copy(update={"total": fresh.total + 1}), fresh)
+    assert not same_metric_table(old.model_copy(update={"rows": old.rows[:1]}), fresh)
+    assert not same_metric_table(fresh, old) and not same_metric_table(None, fresh)
 
 
 def test_table_reported_roas_is_per_campaign_and_rounded():
