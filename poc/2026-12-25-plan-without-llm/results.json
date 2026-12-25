@@ -1,0 +1,3135 @@
+{
+ "commit": "0e38f1c",
+ "seconds": 99,
+ "usd": 0,
+ "summary": {
+  "AR12 (dev)": {
+   "n": 107,
+   "code": 5,
+   "llm": 84,
+   "guard": 18,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 9,
+   "cover": {
+    "A": 2,
+    "B": 5
+   }
+  },
+  "HO1": {
+   "n": 106,
+   "guard": 19,
+   "llm": 87,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 4,
+   "cover": {
+    "A": 0,
+    "B": 0
+   }
+  },
+  "ladder": {
+   "n": 160,
+   "llm": 127,
+   "guard": 32,
+   "code": 1,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 9,
+   "cover": {
+    "A": 1,
+    "B": 1
+   }
+  },
+  "VTDD": {
+   "n": 90,
+   "llm": 66,
+   "guard": 18,
+   "code": 6,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 10,
+   "cover": {
+    "A": 4,
+    "B": 6
+   }
+  },
+  "biến thể": {
+   "n": 1246,
+   "code": 34,
+   "llm": 1003,
+   "guard": 209,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 86,
+   "cover": {
+    "A": 16,
+    "B": 34
+   }
+  },
+  "lưới": {
+   "n": 560,
+   "code": 476,
+   "llm": 84,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 560,
+   "cover": {
+    "A": 476,
+    "B": 476
+   }
+  },
+  "bẫy": {
+   "n": 1908,
+   "code": 139,
+   "guard": 38,
+   "llm": 1731,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 0,
+   "cover": {
+    "A": 0,
+    "B": 0
+   }
+  }
+ },
+ "summary_round_1": {
+  "AR12 (dev)": {
+   "n": 107,
+   "code": 2,
+   "llm": 87,
+   "guard": 18,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 9,
+   "cover": {
+    "A": 1,
+    "B": 2
+   }
+  },
+  "HO1": {
+   "n": 106,
+   "guard": 19,
+   "llm": 87,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 4,
+   "cover": {
+    "A": 0,
+    "B": 0
+   }
+  },
+  "ladder": {
+   "n": 160,
+   "guard": 32,
+   "llm": 127,
+   "code": 1,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 9,
+   "cover": {
+    "A": 1,
+    "B": 1
+   }
+  },
+  "VTDD": {
+   "n": 90,
+   "llm": 68,
+   "code": 4,
+   "guard": 18,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 10,
+   "cover": {
+    "A": 2,
+    "B": 4
+   }
+  },
+  "biến thể": {
+   "n": 1246,
+   "llm": 1021,
+   "guard": 209,
+   "code": 16,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 86,
+   "cover": {
+    "A": 8,
+    "B": 16
+   }
+  },
+  "lưới": {
+   "n": 560,
+   "code": 476,
+   "llm": 84,
+   "wrong_A": 0,
+   "wrong_B": 0,
+   "simple": 560,
+   "cover": {
+    "A": 476,
+    "B": 476
+   }
+  },
+  "bẫy": {
+   "n": 1620,
+   "code": 103,
+   "llm": 1479,
+   "guard": 38,
+   "wrong_A": 16,
+   "wrong_B": 16,
+   "simple": 0,
+   "cover": {
+    "A": 0,
+    "B": 0
+   }
+  }
+ },
+ "rows": [
+  {
+   "set": "AR12 (dev)",
+   "id": "N01",
+   "q": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N81",
+   "q": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_daucau",
+   "q": "roas  doi  soat  thuc  te  thang  11/2026  cua  Google  la  bao  nhieu",
+   "read": "ROAS đối soát  tháng  11/2026  cua  Google  la  bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_hoa",
+   "q": "CTY THÁNG 11 NÀY ĐƯỢC TỔNG BAO NHIÊU TIỀN QUẢNG CÁO VẬY?",
+   "read": "CTY THÁNG 11 năm 2026 ĐƯỢC TỔNG BAO NHIÊU TIỀN QUẢNG CÁO VẬY?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G45-kd",
+   "q": "cpqc thang 10/2026 la bao nhieu?",
+   "read": "cpqc tháng 10/2026 la bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N02",
+   "q": "dt quy gan fb thang 9/26 la bn?",
+   "read": "doanh thu quy gán Facebook tháng 9/2026 la bao nhiêu?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N82",
+   "q": "roas thuc te t11/2026 tru Email",
+   "read": "ROAS đối soát tháng 11/2026 không tính Email",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_tudem",
+   "q": "Cho mình hỏi cty tháng 11 này được tổng bao nhiêu tiền quảng cáo vậy ạ?",
+   "read": "Cho mình hỏi cty tháng 11 năm 2026 được tổng bao nhiêu tiền quảng cáo vậy ạ?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G46",
+   "q": "tháng 10/2026 cpqc bao nhiêu vậy",
+   "read": "tháng 10/2026 cpqc bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G146",
+   "q": "dt đối soát của tất cả kênh tháng 8/2026",
+   "read": "dt đối soát của tất cả kênh tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G166",
+   "q": "tổng dt đối soát trong tháng 11 năm 2026 nhé",
+   "read": "tổng dt đối soát trong tháng 11 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N03",
+   "q": "roas doi soat thuc te thang 11/2026 cua Google la bao nhieu",
+   "read": "ROAS đối soát tháng 11/2026 cua Google la bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N83",
+   "q": "Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_goc",
+   "q": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_daucau",
+   "q": "cty  tháng  11  này  được  tổng  bao  nhiêu  tiền  quảng  cáo  vậy",
+   "read": "cty  tháng  11 năm 2026  được  tổng  bao  nhiêu  tiền  quảng  cáo  vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G46-kd",
+   "q": "thang 10/2026 cpqc bao nhieu vay",
+   "read": "tháng 10/2026 cpqc bao nhiêu vay",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_khongdau",
+   "q": "Cho xem chi phi quang cao thang 10/2026, khong tinh Google.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G47",
+   "q": "tổng cpqc trong tháng 10 năm 2026 nhé",
+   "read": "tổng cpqc trong tháng 10 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G147",
+   "q": "dt đối soát tháng 9/2026",
+   "read": "dt đối soát tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G167",
+   "q": "dt đối soát của tất cả kênh tháng 11/2026",
+   "read": "dt đối soát của tất cả kênh tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N05",
+   "q": "chi phi qc thang 10/2026, bỏ Email ra nha",
+   "read": "chi phi qc tháng 10/2026, bỏ Email ra nha",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_viettat",
+   "q": "Cho xem cp qc t10/2026, ko tính gg.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G47-kd",
+   "q": "tong cpqc trong thang 10 nam 2026 nhe",
+   "read": "tong cpqc trong tháng 10 năm 2026 nhe",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N06",
+   "q": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_thuong",
+   "q": "cho xem chi phí quảng cáo tháng 10/2026, không tính google.",
+   "read": "cho xem chi phí quảng cáo tháng 10/2026, không tính google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G28",
+   "q": "cpqc tháng 8/2026",
+   "read": "cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G48",
+   "q": "cpqc của tất cả kênh tháng 10/2026",
+   "read": "cpqc của tất cả kênh tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G148",
+   "q": "dt đối soát T9/26",
+   "read": "dt đối soát tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_hoa",
+   "q": "CHO XEM CHI PHÍ QUẢNG CÁO THÁNG 10/2026, KHÔNG TÍNH GOOGLE.",
+   "read": "CHO XEM CHI PHÍ QUẢNG CÁO THÁNG 10/2026, KHÔNG TÍNH GOOGLE.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G28-kd",
+   "q": "cpqc thang 8/2026",
+   "read": "cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G48-kd",
+   "q": "cpqc cua tat ca kenh thang 10/2026",
+   "read": "cpqc cua tất cả kênh tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "HO1",
+   "id": "K21",
+   "q": "cty tháng 11 này được tổng bao nhiêu tiền quảng cáo vậy?",
+   "read": "cty tháng 11 năm 2026 được tổng bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N81_DD",
+   "q": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_tudem",
+   "q": "Cho mình hỏi cho xem chi phí quảng cáo tháng 10/2026, không tính Google ạ?",
+   "read": "Cho mình hỏi cho xem chi phí quảng cáo tháng 10/2026, không tính Google ạ?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G29",
+   "q": "cpqc T8/26",
+   "read": "cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G49",
+   "q": "cpqc tháng 11/2026",
+   "read": "cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G149",
+   "q": "cho mình xem dt đối soát tháng 9/2026",
+   "read": "cho mình xem dt đối soát tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N81_VT",
+   "q": "Cho xem cp qc t10/2026, ko tính gg.",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_daucau",
+   "q": "Cho  xem  chi  phí  quảng  cáo  tháng  10/2026,  không  tính  Google",
+   "read": "Cho  xem  chi  phí  quảng  cáo  tháng  10/2026,  không  tính  Google",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G29-kd",
+   "q": "cpqc T8/26",
+   "read": "cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G49-kd",
+   "q": "cpqc thang 11/2026",
+   "read": "cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_goc",
+   "q": "chi phi qc thang 10/2026, bỏ Email ra nha",
+   "read": "chi phi qc tháng 10/2026, bỏ Email ra nha",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N81_ky",
+   "q": "Cho xem chi phí quảng cáo 10/2026, không tính Google.\nTháng 10/2026",
+   "read": "Cho xem chi phí quảng cáo tháng 10/2026, không tính Google.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_goc",
+   "q": "anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm nay.",
+   "read": "anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm 2026.",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G30",
+   "q": "cho mình xem cpqc tháng 8/2026",
+   "read": "cho mình xem cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G50",
+   "q": "cpqc T11/26",
+   "read": "cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G150",
+   "q": "dt đối soát tháng 9/2026 là bao nhiêu?",
+   "read": "dt đối soát tháng 9/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_khongdau",
+   "q": "chi phi qc thang 10/2026, bo Email ra nha",
+   "read": "chi phi qc tháng 10/2026, bỏ Email ra nha",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N82_goc",
+   "q": "roas thuc te t11/2026 tru Email",
+   "read": "ROAS đối soát tháng 11/2026 không tính Email",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_khongdau",
+   "q": "anh dang can bao cao quy nhe, enn6 a can doanh thu dio691 soat cong don tu t8 den t10 nam nay.",
+   "read": "anh dang can báo cáo quy nhe, enn6 a can doanh thu dio691 soat cong don từ t8 đến t10 năm 2026.",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G30-kd",
+   "q": "cho minh xem cpqc thang 8/2026",
+   "read": "cho minh xem cpqc tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G50-kd",
+   "q": "cpqc T11/26",
+   "read": "cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "K21_DD",
+   "q": "cty tháng 11 này được tổng bao nhiêu tiền quảng cáo vậy?",
+   "read": "cty tháng 11 năm 2026 được tổng bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N83_DD",
+   "q": "Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_thuong",
+   "q": "chi phi qc thang 10/2026, bỏ email ra nha",
+   "read": "chi phi qc tháng 10/2026, bỏ email ra nha",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N82_thuong",
+   "q": "roas thuc te t11/2026 tru email",
+   "read": "ROAS đối soát tháng 11/2026 không tính Email",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_viettat",
+   "q": "anh đang cần bc quý nhé, enn6 a cần dt dio691 soát cộng dồn từ t8 đến t10 năm nay.",
+   "read": "anh đang cần bc quý nhé, enn6 a cần dt dio691 soát cộng dồn từ t8 đến t10 năm 2026.",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G31",
+   "q": "cpqc tháng 8/2026 là bao nhiêu?",
+   "read": "cpqc tháng 8/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G51",
+   "q": "cho mình xem cpqc tháng 11/2026",
+   "read": "cho mình xem cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G151",
+   "q": "tháng 9/2026 dt đối soát bao nhiêu vậy",
+   "read": "tháng 9/2026 dt đối soát bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "K21_VT",
+   "q": "cty t11 này được tổng bn tiền qc vậy?",
+   "read": "cty t11 năm 2026 được tổng bn chi phí quảng cáo vậy?",
+   "who": "llm",
+   "why": "còn từ: cty được bn",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N83_VT",
+   "q": "Tính cp qc t10/2026 trừ đi 20 tr ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_hoa",
+   "q": "CHI PHI QC THANG 10/2026, BỎ EMAIL RA NHA",
+   "read": "CHI PHI QC tháng 10/2026, BỎ EMAIL RA NHA",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N82_hoa",
+   "q": "ROAS THUC TE T11/2026 TRU EMAIL",
+   "read": "ROAS đối soát tháng 11/2026 không tính Email",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_hoa",
+   "q": "ANH ĐANG CẦN BÁO CÁO QUÝ NHÉ, ENN6 A CẦN DOANH THU DIO691 SOÁT CỘNG DỒN TỪ T8 ĐẾN T10 NĂM NAY.",
+   "read": "ANH ĐANG CẦN BÁO CÁO QUÝ NHÉ, ENN6 A CẦN DOANH THU DIO691 SOÁT CỘNG DỒN TỪ T8 ĐẾN T10 năm 2026.",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G31-kd",
+   "q": "cpqc thang 8/2026 la bao nhieu?",
+   "read": "cpqc tháng 8/2026 la bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G51-kd",
+   "q": "cho minh xem cpqc thang 11/2026",
+   "read": "cho minh xem cpqc tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q01",
+   "q": "Cho tôi biết tổng chi phí quảng cáo theo từng kênh (media) trong tháng 10 năm 2026",
+   "read": "Cho tôi biết tổng chi phí quảng cáo theo từng kênh (media) trong tháng 10 năm 2026",
+   "who": "llm",
+   "why": "còn từ: theo từng kênh (media)",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N01_DD",
+   "q": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_tudem",
+   "q": "Cho mình hỏi chi phi qc thang 10/2026, bỏ Email ra nha ạ?",
+   "read": "Cho mình hỏi chi phi qc tháng 10/2026, bỏ Email ra nha ạ?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N82_tudem",
+   "q": "Cho mình hỏi roas thuc te t11/2026 tru Email ạ?",
+   "read": "Cho mình hỏi ROAS đối soát tháng 11/2026 không tính Email ạ?",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_tudem",
+   "q": "Cho mình hỏi anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm nay ạ?",
+   "read": "Cho mình hỏi anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm 2026 ạ?",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G32",
+   "q": "tháng 8/2026 cpqc bao nhiêu vậy",
+   "read": "tháng 8/2026 cpqc bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G52",
+   "q": "cpqc tháng 11/2026 là bao nhiêu?",
+   "read": "cpqc tháng 11/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G152",
+   "q": "tổng dt đối soát trong tháng 9 năm 2026 nhé",
+   "read": "tổng dt đối soát trong tháng 9 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q01",
+   "q": "Cần know tổng chi qcao theo từng kênh trong tháng 10/2026",
+   "read": "Cần know tổng chi qcao theo từng kênh trong tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N01_VT",
+   "q": "Cho mình xem tổng cp qc của tất cả kênh trong t10/2026 nhé.",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N05_daucau",
+   "q": "chi  phi  qc  thang  10/2026,  bỏ  Email  ra  nha",
+   "read": "chi  phi  qc  tháng  10/2026,  bỏ  Email  ra  nha",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N82_daucau",
+   "q": "roas  thuc  te  t11/2026  tru  Email",
+   "read": "ROAS đối soát tháng 11/2026 không tính Email",
+   "who": "llm",
+   "why": "validator không nhận: needs_clarification",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K45_daucau",
+   "q": "anh  đang  cần  báo  cáo  quý  nhé,  enn6  a  cần  doanh  thu  dio691  soát  cộng  dồn  từ  t8  đến  t10  năm  nay",
+   "read": "anh  đang  cần  báo  cáo  quý  nhé,  enn6  a  cần  doanh  thu  dio691  soát  cộng  dồn  từ  t8  đến  t10  năm 2026",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G32-kd",
+   "q": "thang 8/2026 cpqc bao nhieu vay",
+   "read": "tháng 8/2026 cpqc bao nhiêu vay",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G52-kd",
+   "q": "cpqc thang 11/2026 la bao nhieu?",
+   "read": "cpqc tháng 11/2026 la bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q01",
+   "q": "need sum chi qcao theo từng kênh t10.2026",
+   "read": "need sum chi qcao theo từng kênh tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N06_DD",
+   "q": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_goc",
+   "q": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_goc",
+   "q": "Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G33",
+   "q": "tổng cpqc trong tháng 8 năm 2026 nhé",
+   "read": "tổng cpqc trong tháng 8 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G53",
+   "q": "tháng 11/2026 cpqc bao nhiêu vậy",
+   "read": "tháng 11/2026 cpqc bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G153",
+   "q": "dt đối soát của tất cả kênh tháng 9/2026",
+   "read": "dt đối soát của tất cả kênh tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q01",
+   "q": "gimme sum chi qcao thro từng keng6 10/2026",
+   "read": "",
+   "who": "guard",
+   "why": "",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "VTDD",
+   "id": "N06_VT",
+   "q": "Bên fb t11/2026 vừa rồi tiêu hết bn tiền qc vậy?",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bn chi phí quảng cáo vậy?",
+   "who": "llm",
+   "why": "còn từ: tiêu hết bn",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_khongdau",
+   "q": "Ben Facebook thang 11/2026 vua roi tieu het bao nhieu tien quang cao vay?",
+   "read": "Ben Facebook tháng 11/2026 vua roi tieu het bao nhiêu tien quang cao vay?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_khongdau",
+   "q": "Tinh chi phi quang cao thang 10/2026 tru di 20 trieu ngan sach du phong.",
+   "read": "Tinh chi phí quảng cáo tháng 10/2026.",
+   "who": "llm",
+   "why": "còn từ: tinh",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G33-kd",
+   "q": "tong cpqc trong thang 8 nam 2026 nhe",
+   "read": "tong cpqc trong tháng 8 năm 2026 nhe",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G53-kd",
+   "q": "thang 11/2026 cpqc bao nhieu vay",
+   "read": "tháng 11/2026 cpqc bao nhiêu vay",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_viettat",
+   "q": "Bên fb t11/2026 vừa rồi tiêu hết bn tiền qc vậy?",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bn chi phí quảng cáo vậy?",
+   "who": "llm",
+   "why": "còn từ: tiêu hết bn",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_viettat",
+   "q": "Tính cp qc t10/2026 trừ đi 20 tr ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G34",
+   "q": "cpqc của tất cả kênh tháng 8/2026",
+   "read": "cpqc của tất cả kênh tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G54",
+   "q": "tổng cpqc trong tháng 11 năm 2026 nhé",
+   "read": "tổng cpqc trong tháng 11 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G154",
+   "q": "dt đối soát tháng 10/2026",
+   "read": "dt đối soát tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_thuong",
+   "q": "bên facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "read": "bên facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_thuong",
+   "q": "tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.",
+   "read": "tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K02_goc",
+   "q": "tôi muốn check roas đối sát của email t11 năm nay",
+   "read": "tôi muốn check ROAS đối soát của email t11 năm 2026",
+   "who": "llm",
+   "why": "còn từ: muốn check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G34-kd",
+   "q": "cpqc cua tat ca kenh thang 8/2026",
+   "read": "cpqc cua tất cả kênh tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G54-kd",
+   "q": "tong cpqc trong thang 11 nam 2026 nhe",
+   "read": "tong cpqc trong tháng 11 năm 2026 nhe",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_hoa",
+   "q": "BÊN FACEBOOK THÁNG 11/2026 VỪA RỒI TIÊU HẾT BAO NHIÊU TIỀN QUẢNG CÁO VẬY?",
+   "read": "BÊN FACEBOOK THÁNG 11/2026 VỪA RỒI TIÊU HẾT BAO NHIÊU TIỀN QUẢNG CÁO VẬY?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_hoa",
+   "q": "TÍNH CHI PHÍ QUẢNG CÁO THÁNG 10/2026 TRỪ ĐI 20 TRIỆU NGÂN SÁCH DỰ PHÒNG.",
+   "read": "TÍNH CHI PHÍ QUẢNG CÁO THÁNG 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K02_khongdau",
+   "q": "toi muon check roas doi sat cua email t11 nam nay",
+   "read": "toi muon check ROAS đối soát cua email t11 năm 2026",
+   "who": "llm",
+   "why": "còn từ: toi muon check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G35",
+   "q": "cpqc tháng 9/2026",
+   "read": "cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G55",
+   "q": "cpqc của tất cả kênh tháng 11/2026",
+   "read": "cpqc của tất cả kênh tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G155",
+   "q": "dt đối soát T10/26",
+   "read": "dt đối soát tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_tudem",
+   "q": "Cho mình hỏi bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy ạ?",
+   "read": "Cho mình hỏi bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy ạ?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_tudem",
+   "q": "Cho mình hỏi tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng ạ?",
+   "read": "Cho mình hỏi tính chi phí quảng cáo tháng 10/2026?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K02_hoa",
+   "q": "TÔI MUỐN CHECK ROAS ĐỐI SÁT CỦA EMAIL T11 NĂM NAY",
+   "read": "TÔI MUỐN CHECK ROAS đối soát CỦA EMAIL T11 năm 2026",
+   "who": "llm",
+   "why": "còn từ: muốn check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G35-kd",
+   "q": "cpqc thang 9/2026",
+   "read": "cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G55-kd",
+   "q": "cpqc cua tat ca kenh thang 11/2026",
+   "read": "cpqc cua tất cả kênh tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q13",
+   "q": "Cho tôi biết doanh thu thuần tháng 10 năm 2026 (doanh thu gốc trừ giảm giá và hoàn tiền)",
+   "read": "Cho tôi biết doanh thu thuần tháng 10 năm 2026 (doanh thu gốc trừ giảm giá và hoàn tiền)",
+   "who": "llm",
+   "why": "còn từ: (doanh thu gốc trừ giảm giá và hoàn tiền)",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_daucau",
+   "q": "Bên  Facebook  tháng  11/2026  vừa  rồi  tiêu  hết  bao  nhiêu  tiền  quảng  cáo  vậy",
+   "read": "Bên  Facebook  tháng  11/2026  vừa  rồi  tiêu  hết  bao  nhiêu  tiền  quảng  cáo  vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_daucau",
+   "q": "Tính  chi  phí  quảng  cáo  tháng  10/2026  trừ  đi  20  triệu  ngân  sách  dự  phòng",
+   "read": "Tính  chi  phí  quảng  cáo  tháng  10/2026",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_goc",
+   "q": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "read": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K02_tudem",
+   "q": "Cho mình hỏi tôi muốn check roas đối sát của email t11 năm nay ạ?",
+   "read": "Cho mình hỏi tôi muốn check ROAS đối soát của email t11 năm 2026 ạ?",
+   "who": "llm",
+   "why": "còn từ: muốn check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_goc",
+   "q": "FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.",
+   "read": "chỉ Facebook, tôi cần mỗi cái kia thôi. đưa chi phí tháng 10/2026 nhé.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G36",
+   "q": "cpqc T9/26",
+   "read": "cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G156",
+   "q": "cho mình xem dt đối soát tháng 10/2026",
+   "read": "cho mình xem dt đối soát tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "AR12 (dev)",
+   "id": "N104",
+   "q": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "read": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q13",
+   "q": "doanh thu thuần t10/2026 bn",
+   "read": "doanh thu thuần tháng 10/2026 bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N06_ky",
+   "q": "Bên Facebook 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?\nTháng 11/2026",
+   "read": "Bên Facebook tháng 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_tien",
+   "q": "Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 củ ngân sách dự phòng.",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_khongdau",
+   "q": "Bao cao giup toi tong doanh thu sau doi soat voi Sales cua tat ca chien dich trong thang 8/2026.",
+   "read": "báo cáo giup toi tong doanh thu sau đối soát với Sales cua tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo toi với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K02_daucau",
+   "q": "tôi  muốn  check  roas  đối  sát  của  email  t11  năm  nay",
+   "read": "tôi  muốn  check  ROAS đối soát  của  email  t11  năm 2026",
+   "who": "llm",
+   "why": "còn từ: muốn check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_khongdau",
+   "q": "FB vs EMail, a thoi bo 3 email di, toi can moi cai kia thoi. dua chi phi t10.2026 nhe.",
+   "read": "Facebook vs EMail, a thoi bo 3 email di, toi can moi cai kia thoi. dua chi phi tháng 10/2026 nhe.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G36-kd",
+   "q": "cpqc T9/26",
+   "read": "cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "HO1",
+   "id": "K77",
+   "q": "FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.",
+   "read": "chỉ Facebook, tôi cần mỗi cái kia thôi. đưa chi phí tháng 10/2026 nhé.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q13",
+   "q": "net sales t10.2026",
+   "read": "net sales tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_goc",
+   "q": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N83_ky",
+   "q": "Tính chi phí quảng cáo 10/2026 trừ đi 20 triệu ngân sách dự phòng.\nTháng 10/2026",
+   "read": "Tính chi phí quảng cáo tháng 10/2026.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_viettat",
+   "q": "bc giúp tôi tổng dt sau ds với Sales của tất cả chiến dịch trong t8/2026.",
+   "read": "bc giúp tôi tổng doanh thu đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: bc với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_viettat",
+   "q": "FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa cp t10.2026 nhé.",
+   "read": "chỉ Facebook, tôi cần mỗi cái kia thôi. đưa cp tháng 10/2026 nhé.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G37",
+   "q": "cho mình xem cpqc tháng 9/2026",
+   "read": "cho mình xem cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G157",
+   "q": "dt đối soát tháng 10/2026 là bao nhiêu?",
+   "read": "dt đối soát tháng 10/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_khongdau",
+   "q": "Cho minh xem tong chi phi quang cao cua tat ca kenh trong thang 10/2026 nhe.",
+   "read": "Cho minh xem tong chi phí quảng cáo cua tất cả kênh trong tháng 10/2026 nhe.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_thuong",
+   "q": "báo cáo giúp tôi tổng doanh thu sau đối soát với sales của tất cả chiến dịch trong tháng 8/2026.",
+   "read": "báo cáo giúp tôi tổng doanh thu sau đối soát với sales của tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_thuong",
+   "q": "fb vs email, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.",
+   "read": "chỉ Facebook, tôi cần mỗi cái kia thôi. đưa chi phí tháng 10/2026 nhé.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G37-kd",
+   "q": "cho minh xem cpqc thang 9/2026",
+   "read": "cho minh xem cpqc tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_viettat",
+   "q": "Cho mình xem tổng cp qc của tất cả kênh trong t10/2026 nhé.",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_hoa",
+   "q": "BÁO CÁO GIÚP TÔI TỔNG DOANH THU SAU ĐỐI SOÁT VỚI SALES CỦA TẤT CẢ CHIẾN DỊCH TRONG THÁNG 8/2026.",
+   "read": "BÁO CÁO GIÚP TÔI TỔNG DOANH THU SAU ĐỐI SOÁT VỚI SALES CỦA TẤT CẢ CHIẾN DỊCH TRONG THÁNG 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_hoa",
+   "q": "FB VS EMAIL, À THÔI BO 3 EMAIL ĐI, TÔI CẦN MỖI CÁI KIA THÔI. ĐƯA CHI PHÍ T10.2026 NHÉ.",
+   "read": "chỉ Facebook, TÔI CẦN MỖI CÁI KIA THÔI. ĐƯA CHI PHÍ tháng 10/2026 NHÉ.",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G38",
+   "q": "cpqc tháng 9/2026 là bao nhiêu?",
+   "read": "cpqc tháng 9/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G158",
+   "q": "tháng 10/2026 dt đối soát bao nhiêu vậy",
+   "read": "tháng 10/2026 dt đối soát bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_thuong",
+   "q": "cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "read": "cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_tudem",
+   "q": "Cho mình hỏi báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026 ạ?",
+   "read": "Cho mình hỏi báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026 ạ?",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_tudem",
+   "q": "Cho mình hỏi FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé ạ?",
+   "read": "Cho mình hỏi chỉ Facebook, tôi cần mỗi cái kia thôi. đưa chi phí tháng 10/2026 nhé ạ?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G38-kd",
+   "q": "cpqc thang 9/2026 la bao nhieu?",
+   "read": "cpqc tháng 9/2026 la bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_hoa",
+   "q": "CHO MÌNH XEM TỔNG CHI PHÍ QUẢNG CÁO CỦA TẤT CẢ KÊNH TRONG THÁNG 10/2026 NHÉ.",
+   "read": "CHO MÌNH XEM TỔNG CHI PHÍ QUẢNG CÁO CỦA TẤT CẢ KÊNH TRONG THÁNG 10/2026 NHÉ.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_daucau",
+   "q": "Báo  cáo  giúp  tôi  tổng  doanh  thu  sau  đối  soát  với  Sales  của  tất  cả  chiến  dịch  trong  tháng  8/2026",
+   "read": "Báo  cáo  giúp  tôi  tổng  doanh  thu  sau  đối  soát  với  Sales  của  tất  cả  chiến  dịch  trong  tháng  8/2026",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K77_daucau",
+   "q": "FB  vs  EMail,  à  thôi  bo  3  email  đi,  tôi  cần  mỗi  cái  kia  thôi.  đưa  chi  phí  t10.2026  nhé",
+   "read": "Facebook  vs  EMail,  à  thôi  bo  3  email  đi,  tôi  cần  mỗi  cái  kia  thôi.  đưa  chi  phí  tháng 10/2026  nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G39",
+   "q": "tháng 9/2026 cpqc bao nhiêu vậy",
+   "read": "tháng 9/2026 cpqc bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G159",
+   "q": "tổng dt đối soát trong tháng 10 năm 2026 nhé",
+   "read": "tổng dt đối soát trong tháng 10 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "HO1",
+   "id": "K02",
+   "q": "tôi muốn check roas đối sát của email t11 năm nay",
+   "read": "tôi muốn check ROAS đối soát của email t11 năm 2026",
+   "who": "llm",
+   "why": "còn từ: muốn check",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_tudem",
+   "q": "Cho mình hỏi cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé ạ?",
+   "read": "Cho mình hỏi cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé ạ?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N104_ky",
+   "q": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong 8/2026.\nTháng 8/2026",
+   "read": "Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong tháng 8/2026.",
+   "who": "llm",
+   "why": "còn từ: báo cáo với sales",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G39-kd",
+   "q": "thang 9/2026 cpqc bao nhieu vay",
+   "read": "tháng 9/2026 cpqc bao nhiêu vay",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q25",
+   "q": "Cho tôi biết doanh thu thuần được ghi công (phân bổ tuyến tính) cho từng chiến dịch trong tháng 10 năm 2026",
+   "read": "Cho tôi biết doanh thu thuần được ghi công (phân bổ tuyến tính) cho từng chiến dịch trong tháng 10 năm 2026",
+   "who": "llm",
+   "why": "còn từ: được ghi công (phân bổ tuyến tính) từng chiến dịch",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_daucau",
+   "q": "Cho  mình  xem  tổng  chi  phí  quảng  cáo  của  tất  cả  kênh  trong  tháng  10/2026  nhé",
+   "read": "Cho  mình  xem  tổng  chi  phí  quảng  cáo  của  tất  cả  kênh  trong  tháng  10/2026  nhé",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G40",
+   "q": "tổng cpqc trong tháng 9 năm 2026 nhé",
+   "read": "tổng cpqc trong tháng 9 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G140",
+   "q": "dt đối soát tháng 8/2026",
+   "read": "dt đối soát tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G160",
+   "q": "dt đối soát của tất cả kênh tháng 10/2026",
+   "read": "dt đối soát của tất cả kênh tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "ladder",
+   "id": "Q25",
+   "q": "doanh thu thuần ghi công tuyến tính theo camp t10/2026",
+   "read": "doanh thu thuần ghi công tuyến tính theo camp tháng 10/2026",
+   "who": "llm",
+   "why": "còn từ: ghi công tuyến theo camp",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N01_ky",
+   "q": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong 10/2026 nhé.\nTháng 10/2026",
+   "read": "Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong tháng 10/2026 nhé.",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G40-kd",
+   "q": "tong cpqc trong thang 9 nam 2026 nhe",
+   "read": "tong cpqc trong tháng 9 năm 2026 nhe",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "HO1",
+   "id": "K45",
+   "q": "anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm nay.",
+   "read": "anh đang cần báo cáo quý nhé, enn6 a cần doanh thu dio691 soát cộng dồn từ t8 đến t10 năm 2026.",
+   "who": "llm",
+   "why": "kỳ không phải tháng / tuần",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N02_goc",
+   "q": "dt quy gan fb thang 9/26 la bn?",
+   "read": "doanh thu quy gán Facebook tháng 9/2026 la bao nhiêu?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G41",
+   "q": "cpqc của tất cả kênh tháng 9/2026",
+   "read": "cpqc của tất cả kênh tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G141",
+   "q": "dt đối soát T8/26",
+   "read": "dt đối soát tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G161",
+   "q": "dt đối soát tháng 11/2026",
+   "read": "dt đối soát tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N02_hoa",
+   "q": "DT QUY GAN FB THANG 9/26 LA BN?",
+   "read": "doanh thu quy gán Facebook tháng 9/2026 LA bao nhiêu?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G41-kd",
+   "q": "cpqc cua tat ca kenh thang 9/2026",
+   "read": "cpqc cua tất cả kênh tháng 9/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-09-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N02_tudem",
+   "q": "Cho mình hỏi dt quy gan fb thang 9/26 la bn ạ?",
+   "read": "Cho mình hỏi doanh thu quy gán Facebook tháng 9/2026 la bao nhiêu ạ?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G42",
+   "q": "cpqc tháng 10/2026",
+   "read": "cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G142",
+   "q": "cho mình xem dt đối soát tháng 8/2026",
+   "read": "cho mình xem dt đối soát tháng 8/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G162",
+   "q": "dt đối soát T11/26",
+   "read": "dt đối soát tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N02_daucau",
+   "q": "dt  quy  gan  fb  thang  9/26  la  bn",
+   "read": "doanh thu quy gán  Facebook  tháng  9/2026  la  bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G42-kd",
+   "q": "cpqc thang 10/2026",
+   "read": "cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_goc",
+   "q": "roas doi soat thuc te thang 11/2026 cua Google la bao nhieu",
+   "read": "ROAS đối soát tháng 11/2026 cua Google la bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G43",
+   "q": "cpqc T10/26",
+   "read": "cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G143",
+   "q": "dt đối soát tháng 8/2026 là bao nhiêu?",
+   "read": "dt đối soát tháng 8/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G163",
+   "q": "cho mình xem dt đối soát tháng 11/2026",
+   "read": "cho mình xem dt đối soát tháng 11/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_viettat",
+   "q": "roas doi soat thuc te thang 11/2026 cua gg la bao nhieu",
+   "read": "ROAS đối soát tháng 11/2026 cua Google la bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G43-kd",
+   "q": "cpqc T10/26",
+   "read": "cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_thuong",
+   "q": "roas doi soat thuc te thang 11/2026 cua google la bao nhieu",
+   "read": "ROAS đối soát tháng 11/2026 cua google la bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_goc",
+   "q": "cty tháng 11 này được tổng bao nhiêu tiền quảng cáo vậy?",
+   "read": "cty tháng 11 năm 2026 được tổng bao nhiêu tiền quảng cáo vậy?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G44",
+   "q": "cho mình xem cpqc tháng 10/2026",
+   "read": "cho mình xem cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G144",
+   "q": "tháng 8/2026 dt đối soát bao nhiêu vậy",
+   "read": "tháng 8/2026 dt đối soát bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G164",
+   "q": "dt đối soát tháng 11/2026 là bao nhiêu?",
+   "read": "dt đối soát tháng 11/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_hoa",
+   "q": "ROAS DOI SOAT THUC TE THANG 11/2026 CUA GOOGLE LA BAO NHIEU",
+   "read": "ROAS đối soát tháng 11/2026 CUA GOOGLE LA bao nhiêu",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_khongdau",
+   "q": "cty thang 11 nay duoc tong bao nhieu tien quang cao vay?",
+   "read": "cty tháng 11 năm 2026 duoc tong bao nhiêu tien quang cao vay?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G44-kd",
+   "q": "cho minh xem cpqc thang 10/2026",
+   "read": "cho minh xem cpqc tháng 10/2026",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "N03_tudem",
+   "q": "Cho mình hỏi roas doi soat thuc te thang 11/2026 cua Google la bao nhieu ạ?",
+   "read": "Cho mình hỏi ROAS đối soát tháng 11/2026 cua Google la bao nhiêu ạ?",
+   "who": "code",
+   "why": "ok",
+   "verdict": "right",
+   "channels": true,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": true
+   }
+  },
+  {
+   "set": "biến thể",
+   "id": "K21_viettat",
+   "q": "cty t11 này được tổng bn tiền qc vậy?",
+   "read": "cty t11 năm 2026 được tổng bn chi phí quảng cáo vậy?",
+   "who": "llm",
+   "why": "còn từ: cty được bn",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "status": "ready",
+    "simple": true,
+    "from_dev": false
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G45",
+   "q": "cpqc tháng 10/2026 là bao nhiêu?",
+   "read": "cpqc tháng 10/2026 là bao nhiêu?",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "ad_spend",
+    "start": "2026-10-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G145",
+   "q": "tổng dt đối soát trong tháng 8 năm 2026 nhé",
+   "read": "tổng dt đối soát trong tháng 8 năm 2026 nhé",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-08-01"
+   }
+  },
+  {
+   "set": "lưới",
+   "id": "G165",
+   "q": "tháng 11/2026 dt đối soát bao nhiêu vậy",
+   "read": "tháng 11/2026 dt đối soát bao nhiêu vậy",
+   "who": "llm",
+   "why": "chỉ số",
+   "verdict": null,
+   "channels": false,
+   "want": {
+    "metric": "reconciled_revenue",
+    "start": "2026-11-01"
+   }
+  }
+ ]
+}
