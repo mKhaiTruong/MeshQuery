@@ -46,6 +46,12 @@ nodes:
     kind: guard
     stage: plan
     file: src/agents/planner_guards/__init__.py
+  question_frames:
+    label: "Khung câu đã nhớ: cùng câu, tháng khác"
+    kind: code
+    stage: plan
+    file: src/agents/question_frames.py
+    flag: question_frames
   junk_gate:
     label: "Gate câu nhảm"
     kind: llm
@@ -169,6 +175,10 @@ edges:
   - [normalize, input_guards]
   - [input_guards, clarify, "vi phạm"]
   - [input_guards, junk_gate]
+  - [input_guards, question_frames, "đúng 1 tháng"]
+  - [question_frames, junk_gate, "chưa nhớ"]
+  - [question_frames, gate1, "đã nhớ: 0 lời gọi LLM"]
+  - [question_frames, clarify, "tháng ngoài dữ liệu"]
   - [junk_gate, clarify, "câu nhảm"]
   - [junk_gate, business_context]
   - [business_context, planner]

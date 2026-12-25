@@ -36,7 +36,7 @@ RUNTIME_FILES = (
     "src/agents/planner.py", "src/agents/planner_patterns.py", "src/agents/planner_models.py",
     "src/agents/planner_metrics.py", "src/agents/planner_channels.py", "src/agents/planner_periods.py",
     "src/agents/planner_validation.py", "src/agents/planner_guards/__init__.py",
-    "src/agents/planner_guards/roas_gap_threshold.py", "src/agents/planner_guards/arithmetic.py", "src/agents/manager_amount.py", "src/agents/bare_periods.py",
+    "src/agents/planner_guards/roas_gap_threshold.py", "src/agents/planner_guards/arithmetic.py", "src/agents/manager_amount.py", "src/agents/bare_periods.py", "src/agents/question_frames.py",
     "src/agents/planner_guards/forecast.py", "src/agents/planner_guards/vague_criterion.py",
     "src/agents/planner_guards/lexicon.py", "catalog/guard_lexicon.yaml", "src/agents/plan_builder.py", "src/agents/capability_registry.py",
     "src/agents/query_registry.py", "src/agents/agentic_rag/planner_context.py",
@@ -126,6 +126,7 @@ RAW_TRACE_KEYS = frozenset({"planner_run", "builder_result", "errors", "proposal
 async def run_runtime_case(
     payload: dict, *, llm=None, knowledge_scope=None, knowledge_retriever=None, validator=None, max_rows_scanned=None,
     read_gate1_plan=False, continue_ticket=None, connector=None, insight_llm=None, enable_insights=False,
+    question_frames=False,
 ):
     """Use runtime dependencies, with serial evaluator-only hooks for stage observations."""
     trace = {
@@ -226,7 +227,9 @@ async def run_runtime_case(
         overrides[routes.get_planner_llm] = lambda: llm
     if connector is not None:
         overrides[routes.get_connector] = lambda: connector
-    flag_env = {}  # cờ của catalog/flags.yaml: flag() đọc env mỗi lần gọi → patch env trong lúc chạy case
+    # Cờ của catalog/flags.yaml: flag() đọc env mỗi lần gọi → patch env trong lúc chạy case.
+    # Eval đo LLM: khung câu mà bật thì lượt lặp thứ 2 đọc lại lượt 1, câu FLAKY sẽ trông như PASS.
+    flag_env = {"PLANNER_QUESTION_FRAMES": "1" if question_frames else "0"}
     if enable_insights or (continue_ticket is not None and llm is not None):
         if enable_insights:
             flag_env["BUSINESS_INSIGHTS_ENABLED"] = "1"

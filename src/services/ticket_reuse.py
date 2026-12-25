@@ -12,14 +12,13 @@ Mọi SQL và mọi con số Manager thấy vẫn đều từng được ngườ
 
 import asyncio
 import logging
-import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
 from src.agents.bare_periods import bare_period_chips
-from src.agents.planner_patterns import _expand_short_years, _strip_accents
+from src.agents.planner_patterns import MOVING_TIME, _expand_short_years, _strip_accents
 from src.agents.query_registry import as_of_date
 from src.agents.question_aliases import normalize_question
 from src.agents.template_selector import BindValue
@@ -34,13 +33,6 @@ from src.services.ticket_records import TicketRecord, _with
 
 logger = logging.getLogger("ai20k.tickets")
 
-# Mốc thời gian trôi theo ngày hỏi ("tháng này", "tuần rồi"): cùng chữ nhưng hôm khác là câu khác → không dùng lại.
-# Chạy trên bản bỏ dấu; bắt dư thì chỉ mất nhanh (đi đường thường), bắt sót mới sai.
-_MOVING_TIME = re.compile(
-    r"\b(?:nay|truoc|roi|vua|gan nhat|gan day|moi nhat|moi day|hien tai|(?:hom|tuan|thang|quy|nam) qua|(?:den|toi|bay) gio|tu dau|"
-    r"trc|r|hnay|hqua|bgio|bh|"  # gõ tắt: "tháng trc", "tuần r"
-    r"last|this|current|recent|latest|now|today|yesterday|[ymq]td)\b"
-)
 _NUMBERS = ("rows", "comparisons", "thresholds", "trend_table")
 
 
@@ -65,7 +57,7 @@ def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequ
     """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
     said = "\n".join([ticket.question, *answers])
     # "10/2026" chưa rõ tháng hay tuần: hỏi đã, kể cả khi từng duyệt đúng chữ này lúc app còn tự hiểu là tháng.
-    if _MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said):
+    if MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said):
         return None
     key = _key(ticket, answers)
     for record in records:  # mới nhất đứng trước

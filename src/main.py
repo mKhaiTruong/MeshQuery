@@ -7,14 +7,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.agents.planner import warm_example_bank
+from src.agents.question_frames import FRAMES
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
-from src.flags import validate_all
+from src.flags import flag, validate_all
 from src.services import alerts
 from src.services.auth import auth_mode, check_production_ready
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
-from src.services.ticket_repository import PostgresLLMUsageStore
+from src.services.ticket_repository import PostgresFrameStore, PostgresLLMUsageStore
 from src.services.tracing import setup_tracing, shutdown_tracing
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -60,6 +61,8 @@ async def lifespan(app: FastAPI):
     if settings.ticket_db_url:
         # LLM10: bộ đếm lượt LLM / ngày dùng chung Postgres với ticket → không về 0 khi redeploy.
         llm_budget.attach_store(PostgresLLMUsageStore(settings.ticket_db_url))
+        if flag("question_frames"):
+            FRAMES.attach_store(PostgresFrameStore(settings.ticket_db_url))  # khung câu sống qua redeploy
     # Coverage khai báo trong catalog/data_products.yaml vs tháng có dữ liệu thật: chạy nền, KHÔNG chặn startup,
     # chỉ log (data_coverage_ok / _mismatch / _check_failed). Không cấu hình DB reader → bỏ qua im lặng.
     coverage_check = asyncio.create_task(check_data_coverage(settings))
@@ -69,6 +72,7 @@ async def lifespan(app: FastAPI):
     rag_warm.cancel()
     coverage_check.cancel()
     llm_budget.attach_store(None)
+    FRAMES.attach_store(None)
     alerts.MONITOR.set_listener(None)
     shutdown_tracing()
     print("Shutting down...")

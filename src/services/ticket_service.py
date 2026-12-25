@@ -29,9 +29,7 @@ from uuid import uuid4
 from src.agents.plan_builder import (
     PlanBuildResult,
 )
-from src.agents.planner import (
-    PlannerTicket,
-)
+from src.agents.planner import PlannerTicket, forget_question
 from src.agents.query_registry import Domain
 from src.agents.rag_sql import RagSqlDrafter
 from src.models.schemas import (
@@ -135,6 +133,21 @@ def _denied_domains(viewer: Viewer, plan: QueryPlan) -> list[Domain]:
 
 def _labels(domains: Iterable[Domain]) -> str:
     return ", ".join(DOMAIN_LABELS[domain] for domain in domains)
+
+
+def _asked(record: TicketRecord) -> PlannerTicket:
+    """Câu hỏi + mọi câu trả lời của Manager, đúng bản đã đưa cho Planner."""
+    question = "\n".join([record.ticket.question, *record.clarifications])
+    return PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+
+
+async def _forget_reading(record: TicketRecord) -> None:
+    """Analyst sửa / từ chối plan của câu này → tháng khác hỏi lại thì để LLM đọc lại từ đầu."""
+    try:
+        ticket = _asked(record)
+    except ValueError:  # thêm dòng "Xác nhận: …" mà quá dài cho Planner: câu đó cũng chưa từng được nhớ
+        return
+    await forget_question(ticket)
 
 
 def _log_decision(gate: str, record: TicketRecord, action: str, viewer: Viewer) -> None:
@@ -441,6 +454,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                await _forget_reading(record)
                 _log_decision("gate1", record, decision.action, viewer)
                 return record
 
@@ -514,6 +528,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             if decision.action == "reject":
                 self._reject(record, plan, decision.feedback)
                 self.store.save(record)
+                await _forget_reading(record)
                 _log_decision("gate2", record, decision.action, viewer)
                 return record
 
@@ -594,8 +609,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         Raises:
             PlanRevisionError: Planner trả `needs_clarification` / `unsupported`.
         """
-        question = "\n".join([record.ticket.question, *record.clarifications])
-        ticket = PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
+        ticket = _asked(record)
         built = await self._planner.revise(ticket, plan, feedback, revision=plan.revision + 1)
         if built.status in (PlannerStatus.NEEDS_CLARIFICATION, PlannerStatus.UNSUPPORTED):
             if built.error is None:
@@ -612,6 +626,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         record.plan_history.append(plan.model_copy(update={"status": QueryPlanStatus.SUPERSEDED}))
         record.domain_results = []  # revise từ `failed`: kết quả chạy cũ thuộc plan cũ
         record.draft_report = None
+        await _forget_reading(record)
         logger.info(
             "plan revised id=%s revision=%s->%s status=%s",
             record.ticket.ticket_id, plan.revision, record.plan.revision, record.plan.status,

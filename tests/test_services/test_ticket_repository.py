@@ -22,6 +22,7 @@ from src.models.schemas import PlanDecision, PlannerStatus, TicketCreate
 from src.services.db_connectors import QueryResult
 from src.services.llm import LLMBudgetExceededError, LLMDailyBudget
 from src.services.ticket_repository import (
+    PostgresFrameStore,
     PostgresLLMUsageStore,
     PostgresTicketRepository,
     create_ticket_engine,
@@ -313,3 +314,32 @@ def test_postgres_llm_budget_survives_restart(pg_engine, llm_table):
     with pytest.raises(LLMBudgetExceededError):
         restarted.consume()
     assert restarted_store.used(DAY) == 2
+
+
+# ----- Khung câu đã nhớ trên Postgres thật (skip khi không có DB) -----
+
+
+def test_frame_store_rejects_unsafe_table_name_before_touching_db():
+    engine = Mock()
+    with pytest.raises(ValueError, match="Tên bảng"):
+        PostgresFrameStore(engine=engine, table="frames; DROP TABLE x")
+    engine.begin.assert_not_called()
+
+
+def test_postgres_frame_store_survives_restart_and_forgets_every_version(pg_engine):
+    table = f"frames_test_{uuid4().hex[:12]}"
+    try:
+        store = PostgresFrameStore(engine=pg_engine, table=table)
+        assert store.get("f", "v1") is None
+        store.put("f", "v1", '{"a": 1}')
+        store.put("f", "v1", '{"a": 2}')  # ghi đè
+        store.put("f", "v2", '{"a": 3}')
+        store.put("other", "v1", '{"a": 4}')
+        restarted = PostgresFrameStore(engine=pg_engine, table=table)
+        assert (restarted.get("f", "v1"), restarted.get("f", "v2")) == ('{"a": 2}', '{"a": 3}')
+        restarted.forget("f")
+        assert store.get("f", "v1") is store.get("f", "v2") is None
+        assert store.get("other", "v1") == '{"a": 4}'
+    finally:
+        with pg_engine.begin() as connection:
+            connection.execute(text(f"DROP TABLE IF EXISTS {table}"))

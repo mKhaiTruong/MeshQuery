@@ -100,15 +100,7 @@ from src.agents.planner_channels import read_channel_scope as read_channel_scope
 from src.agents.planner_channels import sales_channel_filter_issue as sales_channel_filter_issue
 from src.agents.planner_channels import unavailable_channel_message as unavailable_channel_message
 from src.agents.planner_channels import unavailable_channels as unavailable_channels
-from src.agents.planner_code_decides import (
-    SLOT_INSTRUCTION,
-    code_decides_enabled,
-    missing_period_chips,
-    missing_year_proposal,
-    overrule_clarification,
-    repair_slots,
-    without_slots,
-)
+from src.agents.planner_code_decides import SLOT_INSTRUCTION, code_decides_enabled, read_answer
 from src.agents.planner_fewshot import FewShotSearch
 from src.agents.planner_fewshot import _background_searches as _background_searches  # re-export
 from src.agents.planner_fewshot import _finish_in_background as _finish_in_background
@@ -262,7 +254,9 @@ from src.agents.query_registry import (
     as_of_date,
 )
 from src.agents.question_aliases import normalize_question
+from src.agents.question_frames import forget, frame_version, read_frame, recall, remember
 from src.flags import flag, registry
+from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.llm_cache import NOT_RECORDED, LLMCacheMissError
@@ -507,8 +501,31 @@ async def analyze_ticket(
     result (``manager_amount.py``), so the LLM can neither drop nor compute it.
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
-    question = raw_question = ticket.question
-    with node("planner.normalize", input=raw_question) as step:
+    raw_question = ticket.question
+    ticket, amount = _working_copy(ticket)
+    # LLM inject (test / eval echo / stub) không đụng bộ nhớ: câu trả lời giả không được lẫn vào câu thật.
+    frame = read_frame(ticket) if llm is None and flag("question_frames") else None
+    version = frame_version(_prompt(), knowledge_scope) if frame else ""
+    run = await recall(frame, version, ticket, knowledge_scope) if frame else None
+    if run is None:
+        run = await _analyze_normalized(
+            ticket, raw_question, llm, observe_response, knowledge_scope, knowledge_retriever, observe_retrieval, retriever,
+        )
+        if frame:
+            await remember(frame, version, run)
+    return replace(run, analysis=with_manager_amount(run.analysis, amount, ticket.question))
+
+
+async def forget_question(ticket: PlannerTicket) -> None:
+    """Analyst changed or refused the plan of ``ticket`` (as typed): stop reusing its reading for other months."""
+    if flag("question_frames"):
+        await forget(_working_copy(ticket)[0])
+
+
+def _working_copy(ticket: PlannerTicket) -> tuple[PlannerTicket, ManagerAmount | None]:
+    """Return the normalized ticket every guard and LLM call reads, and the Manager's amount taken out of it."""
+    question = ticket.question
+    with node("planner.normalize", input=question) as step:
         if flag("normalize"):
             question = normalize_question(question)
         # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
@@ -518,10 +535,7 @@ async def analyze_ticket(
         question, amount = split_manager_amount(replace_uncovered_period(_expand_short_years(question)))
         ticket = ticket.model_copy(update={"question": question})
         step.output(ticket.question)
-    run = await _analyze_normalized(
-        ticket, raw_question, llm, observe_response, knowledge_scope, knowledge_retriever, observe_retrieval, retriever,
-    )
-    return replace(run, analysis=with_manager_amount(run.analysis, amount, ticket.question))
+    return ticket, amount
 
 
 async def _analyze_normalized(
@@ -564,7 +578,7 @@ async def _analyze_normalized(
         system_prompt = await _system_prompt(ticket.question, retriever, few_shot)
     finally:
         fewshot.release(few_shot)  # guard trả sớm / lỗi → để search chạy nền, không cảnh báo
-    if code_decides := code_decides_enabled():
+    if code_decides_enabled():
         system_prompt = f"{system_prompt}\n\n{SLOT_INSTRUCTION}"
     ticket_payload = llm_ticket.model_dump_json(exclude_none=True)
     if context is not None:
@@ -575,30 +589,7 @@ async def _analyze_normalized(
     messages = [SystemMessage(content=system_prompt), HumanMessage(content=ticket_payload)]
 
     def decode(content: str) -> PlannerAnalysis:
-        with node("planner.decode", input=content) as step:
-            result = _decode(content)
-            step.output(result)
-            return result
-
-    def _decode(content: str) -> PlannerAnalysis:
-        raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
-        if code_decides:
-            raw = repair_slots(raw, ticket.question)  # "2 ROAS + 1 kỳ" đọc nhầm compare_period → UC03 (K04, K08)
-        try:
-            result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
-        except ValueError:
-            if not (code_decides and (raw := without_slots(raw)) is not None):
-                raise
-            # Slot của câu hỏi lại chỉ để code phán: slot hỏng (metric lạ, kênh không có trong câu…) → bỏ slot,
-            # giữ câu hỏi lại như trước khi bật cờ, không biến thành 502 (live HO1 K84 K85).
-            result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
-        if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
-            return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
-        if code_decides and (proposed := missing_year_proposal(raw, result, ticket, knowledge_scope)):
-            return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
-        if code_decides and (chips := missing_period_chips(raw, result, ticket, knowledge_scope)):
-            return chips  # chỉ thiếu kỳ → chip tháng thay câu "Vui lòng cung cấp kỳ…" của LLM
-        return result
+        return read_answer(content, ticket, knowledge_scope)
 
     async def classify() -> PlannerRun:
         return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)
@@ -690,7 +681,14 @@ async def _classify_and_verify(
     llm_ticket: PlannerTicket,
     knowledge_scope: RetrievalScope | None,
 ) -> PlannerRun:
-    analysis, attempts, errors = await run_classifier(messages, llm, decode, observe_response=observe_response)
+    accepted = ""
+
+    def keep(content: str) -> PlannerAnalysis:
+        nonlocal accepted
+        result, accepted = decode(content), content
+        return result
+
+    analysis, attempts, errors = await run_classifier(messages, llm, keep, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
         analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
     elif analysis.proposed is not None and analysis.proposed.intent != PlannerIntent.QUERY_METRIC:
@@ -709,7 +707,7 @@ async def _classify_and_verify(
         else:
             logger.info("planner_proposal_dropped reason=verifier")
             analysis = analysis.with_proposal(None)
-    return PlannerRun(analysis, attempts, errors)
+    return PlannerRun(analysis, attempts, errors, accepted)
 
 
 _Classification = TypeVar("_Classification")

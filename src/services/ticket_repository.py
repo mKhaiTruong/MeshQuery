@@ -4,6 +4,7 @@
 
     record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
     PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
+    PostgresFrameStore                   khung câu đã hiểu (bảng `question_frames`) cho `question_frames.FRAMES`
     PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
 
 Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date | str | ...`,
@@ -187,6 +188,60 @@ class PostgresTicketRepository:
         """Xoá hẳn dòng của ticket; không có thì thôi."""
         with self._engine.begin() as connection:
             connection.execute(text(f"DELETE FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id})
+
+
+class PostgresFrameStore:
+    """`FrameStore` trên Postgres: khung câu sống qua redeploy, để tháng sau hỏi lại vẫn không phải gọi LLM.
+
+    Chỉ lưu khung đã băm + câu trả lời của LLM, không lưu chữ của câu hỏi.
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "question_frames"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_ticket_engine(url)
+        self._table = table
+        _create_table(self._engine, table, """
+            frame      text NOT NULL,
+            version    text NOT NULL,
+            answer     text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY (frame, version)
+        """)
+
+    def get(self, frame: str, version: str) -> str | None:
+        """Trả câu trả lời đã nhớ, `None` nếu chưa có."""
+        with self._engine.connect() as connection:
+            return connection.execute(
+                text(f"SELECT answer FROM {self._table} WHERE frame = :frame AND version = :version"),
+                {"frame": frame, "version": version},
+            ).scalar_one_or_none()
+
+    def put(self, frame: str, version: str, answer: str) -> None:
+        """Ghi câu trả lời của khung (ghi đè bản cũ cùng phiên bản)."""
+        with self._engine.begin() as connection:
+            connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (frame, version, answer) VALUES (:frame, :version, :answer)
+                    ON CONFLICT (frame, version) DO UPDATE SET answer = EXCLUDED.answer, created_at = now()
+                """),
+                {"frame": frame, "version": version, "answer": answer},
+            )
+
+    def forget(self, frame: str) -> None:
+        """Xoá khung ở mọi phiên bản."""
+        with self._engine.begin() as connection:
+            connection.execute(text(f"DELETE FROM {self._table} WHERE frame = :frame"), {"frame": frame})
 
 
 class PostgresLLMUsageStore:

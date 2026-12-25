@@ -38,6 +38,13 @@ reuse_approved:
   what: "Câu hỏi + mọi câu trả lời trùng 1 ticket đã gửi của chính Manager đó (so bản đã chuẩn hoá: t11/26 = T11.2026) → không gọi LLM, chạy lại SQL đã duyệt: số y hệt thì trả báo cáo cũ ngay, số khác thì vào thẳng Gate 2 kèm báo cáo cũ (`src/services/ticket_reuse.py`)."
   runbook: "Nghi trả nhầm báo cáo của câu khác, hoặc muốn Analyst duyệt lại từ đầu → REUSE_APPROVED=0. Đếm ở monitor stage reuse (same_numbers / new_numbers / recheck_failed)."
 
+question_frames:
+  env: PLANNER_QUESTION_FRAMES
+  type: bool
+  default: off
+  what: "Nhớ khung câu, code thay kỳ (`src/agents/question_frames.py`, issue #4): câu ra plan với đúng 1 tháng thì nhớ câu trả lời của LLM; hỏi lại cùng câu cho tháng khác → 0 lời gọi LLM, vẫn qua guard + kiểm plan + Gate 1. Analyst sửa / từ chối plan → quên khung đó. Lưu ở Postgres của ticket (`question_frames`), không có thì RAM. Eval luôn tắt."
+  runbook: "Nghi một câu cứ bị hiểu sai giống nhau ở mọi tháng → Analyst bấm Ask for changes là khung đó bị quên; nhiều câu cùng sai → PLANNER_QUESTION_FRAMES=0 hoặc xoá bảng question_frames. Đếm ở monitor stage question_frame (hit / stored / recheck_failed / forgotten / store_error)."
+
 llm_cache:
   env: LLM_CACHE
   type: str

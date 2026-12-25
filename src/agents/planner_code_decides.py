@@ -17,11 +17,11 @@ from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
 from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_periods import _covered_months, _period_chips, ticket_periods
-from src.agents.planner_validation import _validate_analysis
+from src.agents.planner_validation import _relocate_misplaced_fields, _validate_analysis
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
 from src.flags import flag
 from src.models.schemas import PlannerStatus
-from src.services.tracing import traced
+from src.services.tracing import node, traced
 
 logger = logging.getLogger(__name__)
 
@@ -216,3 +216,33 @@ def missing_period_chips(
         return None
     logger.info("planner_period_chips intent=%s", decided.intent)
     return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips)
+
+
+def read_answer(content: str, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None) -> PlannerAnalysis:
+    """Turn one raw Planner answer into the validated analysis for ``ticket``; ``ValueError`` when it does not hold."""
+    with node("planner.decode", input=content) as step:
+        result = _read_answer(content, ticket, knowledge_scope)
+        step.output(result)
+        return result
+
+
+def _read_answer(content: str, ticket: PlannerTicket, knowledge_scope: RetrievalScope | None) -> PlannerAnalysis:
+    code_decides = code_decides_enabled()
+    raw = PlannerAnalysis.model_validate_json(_relocate_misplaced_fields(content))
+    if code_decides:
+        raw = repair_slots(raw, ticket.question)  # "2 ROAS + 1 kỳ" đọc nhầm compare_period → UC03 (K04, K08)
+    try:
+        result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
+    except ValueError:
+        if not (code_decides and (raw := without_slots(raw)) is not None):
+            raise
+        # Slot của câu hỏi lại chỉ để code phán: slot hỏng (metric lạ, kênh không có trong câu…) → bỏ slot,
+        # giữ câu hỏi lại như trước khi bật cờ, không biến thành 502 (live HO1 K84 K85).
+        result = _validate_analysis(raw, ticket, knowledge_scope=knowledge_scope)
+    if code_decides and (decided := overrule_clarification(raw, result, ticket, knowledge_scope)):
+        return decided  # LLM trích slot, code phán: slot đủ → READY dù LLM hỏi lại
+    if code_decides and (proposed := missing_year_proposal(raw, result, ticket, knowledge_scope)):
+        return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
+    if code_decides and (chips := missing_period_chips(raw, result, ticket, knowledge_scope)):
+        return chips  # chỉ thiếu kỳ → chip tháng thay câu "Vui lòng cung cấp kỳ…" của LLM
+    return result

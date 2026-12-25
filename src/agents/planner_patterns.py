@@ -53,6 +53,13 @@ PERIOD_TOKEN = re.compile(
     r"|\s+năm\s+(?P<short_year>[0-9]{2})\b(?!/\d))?",
     re.IGNORECASE,
 )
+# Mốc thời gian trôi theo ngày hỏi ("tháng này", "tuần rồi"): cùng chữ nhưng hôm khác là câu khác → không dùng lại (ticket_reuse, question_frames).
+# Chạy trên bản bỏ dấu; bắt dư thì chỉ mất nhanh (đi đường thường), bắt sót mới sai.
+MOVING_TIME = re.compile(
+    r"\b(?:nay|truoc|roi|vua|gan nhat|gan day|moi nhat|moi day|hien tai|(?:hom|tuan|thang|quy|nam) qua|(?:den|toi|bay) gio|tu dau|"
+    r"trc|r|hnay|hqua|bgio|bh|"  # gõ tắt: "tháng trc", "tuần r"
+    r"last|this|current|recent|latest|now|today|yesterday|[ymq]td)\b"
+)
 _SHORT_YEAR_AFTER_NAM = re.compile(r"(?<!\w)(năm\s+)([0-9]{2})(?!\w|/\d)", re.IGNORECASE)
 
 

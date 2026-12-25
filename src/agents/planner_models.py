@@ -141,6 +141,7 @@ class PlannerRun:
     analysis: PlannerAnalysis
     attempts: int
     validation_errors: tuple[str, ...]
+    answer: str | None = None  # câu trả lời thô của LLM đã được nhận (question_frames.py nhớ lại); None = không gọi LLM
 
 
 class PlannerError(RuntimeError):

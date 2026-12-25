@@ -1,0 +1,1460 @@
+{
+ "commit": "7beb82a",
+ "args": {
+  "llm_cache": "readwrite",
+  "max_usd": 0.1
+ },
+ "summary": {
+  "questions": 40,
+  "usd": 0.06365,
+  "seconds_avg": 4.76,
+  "ready_frames": 7,
+  "drift_frames": [],
+  "two_plan_frames": [],
+  "live_right": 33,
+  "pairs": 84,
+  "pairs_same_as_live": 84,
+  "pairs_right": 84,
+  "pairs_broken_by_reuse": 0,
+  "llm_cache": {
+   "miss": 80,
+   "write": 80,
+   "hit": 4
+  }
+ },
+ "frames": [
+  {
+   "name": "issue",
+   "frame": "doanh thu quy gán tháng {m}/2026",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\"], \"metrics\": [\"attributed_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"attributed_revenue\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"attributed_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"attributed_revenue\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"attributed_revenue\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0010584000000000001,
+     "seconds": 5.96
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"attributed_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"attributed_revenue\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"attributed_revenue\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006744,
+     "seconds": 4.55
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"attributed_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"attributed_revenue\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"attributed_revenue\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[] }",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0,
+     "seconds": 0.17
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"attributed_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"attributed_revenue\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"attributed_revenue\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0007419,
+     "seconds": 4.05
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "K02",
+   "frame": "tôi muốn check roas đối sát của email t{m} năm nay",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"email\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"email\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"email\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"email\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":[\"email\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0007536,
+     "seconds": 4.43
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"email\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"email\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":[\"email\"],\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00074985,
+     "seconds": 4.29
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"email\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"email\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":[\"email\"],\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00074985,
+     "seconds": 6.09
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"email\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"email\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":[\"email\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0036162,
+     "seconds": 7.13
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "K77",
+   "frame": "FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t{m}.2026 nhé.",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":[\"facebook\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0034687499999999996,
+     "seconds": 6.74
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":[\"facebook\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0034631500000000003,
+     "seconds": 6.33
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":[\"facebook\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0007551,
+     "seconds": 4.08
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"scope\": \"total\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":[\"facebook\"],\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006879,
+     "seconds": 4.46
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "Q25",
+   "frame": "doanh thu thuần ghi công tuyến tính theo camp t{m}/2026",
+   "want": "ready",
+   "label": "{\"domains\": [\"sales\"], \"metrics\": [\"reconciled_revenue\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"reconciled_revenue\", \"scope\": \"campaign\"}, \"op\": \"query_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận 'doanh thu thuần ghi công tuyến tính' có phải là 'doanh thu đối soát' phân bổ theo chiến dịch với phương pháp Linear Attribution không?\",\"Vui lòng xác nhận có cần lọc theo kênh marketing cụ thể nào không?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng doanh thu đối soát.",
+      "Dùng doanh thu quy gán quảng cáo."
+     ],
+     "errors": [],
+     "usd": 0.0037142,
+     "seconds": 7.72
+    },
+    "9": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận 'doanh thu thuần ghi công tuyến tính' có phải là 'doanh thu đối soát' phân bổ theo quy tắc Linear Attribution không?\",\"Vui lòng xác nhận phạm vi kênh (channels) nếu có yêu cầu cụ thể.\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng doanh thu đối soát.",
+      "Dùng doanh thu quy gán quảng cáo."
+     ],
+     "errors": [],
+     "usd": 0.00357605,
+     "seconds": 6.21
+    },
+    "10": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận 'doanh thu thuần ghi công tuyến tính' có phải là 'doanh thu đối soát' phân bổ theo chiến dịch theo quy tắc Linear Attribution không?\",\"Vui lòng xác nhận có cần lọc theo kênh marketing cụ thể nào không?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng doanh thu đối soát.",
+      "Dùng doanh thu quy gán quảng cáo."
+     ],
+     "errors": [],
+     "usd": 0.00350625,
+     "seconds": 6.86
+    },
+    "11": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận 'doanh thu thuần ghi công tuyến tính' có phải là 'doanh thu đối soát' phân bổ theo quy tắc Linear Attribution không?\",\"Vui lòng xác nhận phạm vi kênh (channels) nếu có yêu cầu cụ thể.\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng doanh thu đối soát.",
+      "Dùng doanh thu quy gán quảng cáo."
+     ],
+     "errors": [],
+     "usd": 0.0036534000000000002,
+     "seconds": 7.8
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": []
+  },
+  {
+   "name": "N18",
+   "frame": "top 5 chiến dịch ROAS báo cáo cao nhất t{m}/2026, bỏ fb",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"direction\": \"desc\", \"limit\": 5, \"metric\": \"reported_roas\"}, \"op\": \"rank_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"direction\": \"desc\", \"limit\": 5, \"metric\": \"reported_roas\"}, \"op\": \"rank_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"rank_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":[\"Facebook\"]},\"ranking\":{\"limit\":5,\"direction\":\"desc\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00061905,
+     "seconds": 3.16
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"direction\": \"desc\", \"limit\": 5, \"metric\": \"reported_roas\"}, \"op\": \"rank_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"rank_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":[\"facebook\"]},\"ranking\":{\"limit\":5,\"direction\":\"desc\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00055185,
+     "seconds": 2.85
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"direction\": \"desc\", \"limit\": 5, \"metric\": \"reported_roas\"}, \"op\": \"rank_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"rank_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":[\"Facebook\"]},\"ranking\":{\"limit\":5,\"direction\":\"desc\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006161999999999999,
+     "seconds": 2.73
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"direction\": \"desc\", \"limit\": 5, \"metric\": \"reported_roas\"}, \"op\": \"rank_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": [\"facebook\"], \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"rank_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":[\"Facebook\"]},\"ranking\":{\"limit\":5,\"direction\":\"desc\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.000549,
+     "seconds": 3.56
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "K36",
+   "frame": "roas ds < 1 t{m} năm nay",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"operator\": \"lt\", \"unit\": \"ratio\", \"value\": \"1\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"operator\": \"lt\", \"unit\": \"ratio\", \"value\": \"1\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":null,\"ranking\":null,\"threshold\":{\"operator\":\"lt\",\"value\":\"1\",\"unit\":\"ratio\"},\"suggestions\":[\"Vui lòng xác nhận phạm vi dữ liệu (campaign hay tổng) cho ROAS đối soát.\",\"Vui lòng xác nhận kênh dữ liệu nếu có yêu cầu cụ thể.\",\"Vui lòng xác nhận ý nghĩa ROAS đối soát < 1 là lọc chiến dịch hay tổng hợp.\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0032594,
+     "seconds": 5.17
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"operator\": \"lt\", \"unit\": \"ratio\", \"value\": \"1\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"threshold\":{\"operator\":\"lt\",\"value\":1,\"unit\":\"ratio\"},\"metric_scope\":null,\"ranking\":null,\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0027038,
+     "seconds": 7.31
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"operator\": \"lt\", \"unit\": \"ratio\", \"value\": \"1\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"threshold\":{\"operator\":\"lt\",\"value\":1,\"unit\":\"ratio\"},\"metric_scope\":null,\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0018898,
+     "seconds": 5.36
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"reconciled_revenue\", \"reconciled_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"metric\": \"reconciled_roas\", \"operator\": \"lt\", \"unit\": \"ratio\", \"value\": \"1\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": null, \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": null, \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"threshold\":{\"operator\":\"lt\",\"value\":1,\"unit\":\"ratio\"},\"metric_scope\":null,\"ranking\":null,\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0038929999999999998,
+     "seconds": 6.79
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "N22",
+   "frame": "Tìm các campaign trên Google có cp qc > 15tr ở tháng {m}/2026.",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"operator\": \"gt\", \"unit\": \"VND\", \"value\": \"15000000\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"google\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"google\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"operator\": \"gt\", \"unit\": \"VND\", \"value\": \"15000000\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"google\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"google\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":[\"google\"],\"low_ratio\":null},\"threshold\":{\"operator\":\"gt\",\"value\":\"15000000\",\"unit\":\"VND\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0005995499999999999,
+     "seconds": 2.42
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"operator\": \"gt\", \"unit\": \"VND\", \"value\": \"15000000\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"google\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"google\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":[\"google\"],\"low_ratio\":null},\"threshold\":{\"operator\":\"gt\",\"value\":\"15000000\",\"unit\":\"VND\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00091635,
+     "seconds": 3.49
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"operator\": \"gt\", \"unit\": \"VND\", \"value\": \"15000000\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"google\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"google\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":[\"google\"],\"low_ratio\":null},\"threshold\":{\"operator\":\"gt\",\"value\":\"15000000\",\"unit\":\"VND\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00060075,
+     "seconds": 3.0
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\"], \"metrics\": [\"ad_spend\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"metric\": \"ad_spend\", \"operator\": \"gt\", \"unit\": \"VND\", \"value\": \"15000000\"}, \"op\": \"filter_metric\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"google\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": null, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"google\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"ready\",\"intent\":\"filter_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"ad_spend\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":[\"google\"],\"low_ratio\":null},\"threshold\":{\"operator\":\"gt\",\"value\":\"15000000\",\"unit\":\"VND\"},\"suggestions\":[]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0005993999999999999,
+     "seconds": 2.92
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "K04",
+   "frame": "compare 2 loại roas của fb vào t{m}.2026",
+   "want": "ready",
+   "label": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reconciled_revenue\", \"reconciled_roas\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {}, \"op\": \"flag_roas_gap\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": 0.7, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+   "months": {
+    "8": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reconciled_revenue\", \"reconciled_roas\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {}, \"op\": \"flag_roas_gap\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": 0.7, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"compare_period\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"compare_start\":null,\"compare_end\":null,\"channels\":null,\"exclude_channels\":null},\"suggestions\":[\"Vui lòng cung cấp kỳ đối chiếu để so sánh.\"]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006271499999999999,
+     "seconds": 3.67
+    },
+    "9": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reconciled_revenue\", \"reconciled_roas\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {}, \"op\": \"flag_roas_gap\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": 0.7, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"compare_period\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null},\"suggestions\":[\"Vui lòng xác định rõ kỳ đối chiếu cho yêu cầu so sánh.\"]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.00055935,
+     "seconds": 4.13
+    },
+    "10": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reconciled_revenue\", \"reconciled_roas\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {}, \"op\": \"flag_roas_gap\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": 0.7, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"compare_period\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null},\"suggestions\":[\"Vui lòng xác định rõ kỳ đối chiếu cho yêu cầu so sánh.\"]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006274500000000001,
+     "seconds": 3.95
+    },
+    "11": {
+     "status": "awaiting_plan_approval",
+     "shape": "{\"domains\": [\"marketing\", \"sales\"], \"metrics\": [\"ad_spend\", \"attributed_revenue\", \"reconciled_revenue\", \"reconciled_roas\", \"reported_roas\"], \"operations\": [{\"args\": {\"by\": [\"period\", \"campaign_id\"]}, \"op\": \"aggregate\"}, {\"args\": {\"how\": \"left\", \"on\": [\"period\", \"campaign_id\"]}, \"op\": \"join\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reported_roas\", \"num\": \"attributed_revenue\"}, \"op\": \"ratio\"}, {\"args\": {\"den\": \"ad_spend\", \"name\": \"reconciled_roas\", \"num\": \"reconciled_revenue\"}, \"op\": \"ratio\"}, {\"args\": {}, \"op\": \"flag_roas_gap\"}], \"params\": {\"attribution\": \"linear\", \"channels\": [\"facebook\"], \"compare_end\": null, \"compare_start\": null, \"currency\": \"VND\", \"exclude_channels\": null, \"grain\": \"month\", \"low_ratio\": 0.7, \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"queries\": [{\"bindings\": {\"channels\": [\"facebook\"], \"exclude_channels\": null, \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"marketing\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_mkt_1\", \"source\": \"postgres\", \"template_id\": \"mkt_spend_by_campaign\", \"template_version\": 1}, {\"bindings\": {\"as_of_date\": \"2026-12-05\", \"grain\": \"month\", \"period_end\": \"<cuối>\", \"period_start\": \"<đầu>\"}, \"domain\": \"sales\", \"kind\": \"template\", \"period\": \"<tháng>\", \"query_id\": \"q_sales_1\", \"source\": \"postgres\", \"template_id\": \"sales_net_sales_by_campaign_linear\", \"template_version\": 1}], \"revision\": 1, \"status\": \"awaiting_approval\"}",
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"compare_period\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null},\"suggestions\":[\"Vui lòng xác định rõ kỳ đối chiếu cho yêu cầu so sánh.\"]}",
+     "models": [
+      "openai/gpt-4o-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0006274500000000001,
+     "seconds": 4.25
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": [
+    {
+     "from": 8,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 8,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 9,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 10,
+     "to": 11,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 8,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 9,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    },
+    {
+     "from": 11,
+     "to": 10,
+     "same_as_live": true,
+     "right": true,
+     "live_right": true,
+     "status": "awaiting_plan_approval",
+     "errors": []
+    }
+   ]
+  },
+  {
+   "name": "N47",
+   "frame": "Cho tôi xem ROAS của tất cả các chiến dịch trong tháng {m}/2026.",
+   "want": "needs_clarification",
+   "label": null,
+   "months": {
+    "8": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"marketing\"],\"metrics\":[\"reported_roas\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"total\",\"suggestions\":[\"Vui lòng xác nhận loại ROAS bạn muốn xem: Reported ROAS (ROAS báo cáo) hay Reconciled ROAS (ROAS đối soát)?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "errors": [],
+     "usd": 0.0,
+     "seconds": 0.14
+    },
+    "9": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-09-01\",\"period_end\":\"2026-10-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"ranking\":null,\"threshold\":null,\"suggestions\":[\"Vui lòng xác nhận loại ROAS bạn muốn xem: Reported ROAS (báo cáo) hay Reconciled ROAS (đối soát), hoặc cả hai?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "errors": [],
+     "usd": 0.0020180500000000004,
+     "seconds": 5.08
+    },
+    "10": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận loại ROAS bạn muốn xem: Reported ROAS (ROAS báo cáo Marketing) hay Reconciled ROAS (ROAS đối soát Marketing và Sales)?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "errors": [],
+     "usd": 0.00200685,
+     "seconds": 4.78
+    },
+    "11": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"marketing\",\"sales\"],\"metrics\":[\"reported_roas\",\"reconciled_roas\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":\"campaign\",\"suggestions\":[\"Vui lòng xác nhận loại ROAS bạn muốn xem: ROAS báo cáo (Reported ROAS) hay ROAS đối soát (Reconciled ROAS)?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng ROAS đối soát.",
+      "Dùng ROAS báo cáo."
+     ],
+     "errors": [],
+     "usd": 0.00193165,
+     "seconds": 4.93
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": []
+  },
+  {
+   "name": "Q16",
+   "frame": "Giá trị trung bình mỗi đơn hàng hoàn tất trong tháng {m} năm 2026 là bao nhiêu?",
+   "want": "unsupported",
+   "label": null,
+   "months": {
+    "8": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-08-01\",\"period_end\":\"2026-09-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":null,\"ranking\":null,\"threshold\":null,\"suggestions\":[\"Vui lòng xác nhận metric cụ thể cho 'giá trị trung bình mỗi đơn hàng hoàn tất': có phải là doanh thu sau đối soát (reconciled_revenue) chia cho số đơn hàng hoàn tất trong kỳ không?\",\"Vui lòng xác nhận phạm vi tổng hợp: tính trung bình trên toàn bộ đơn hàng hay theo từng chiến dịch?\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "errors": [],
+     "usd": 0.0021015,
+     "seconds": 7.68
+    },
+    "9": {
+     "status": "unsupported",
+     "shape": null,
+     "raw": "{\"verdict\": \"out_of_scope\", \"reason\": \"average order value requires order-level data not available\"}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": null,
+     "errors": [],
+     "usd": 0.0010038,
+     "seconds": 4.45
+    },
+    "10": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-10-01\",\"period_end\":\"2026-11-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":null,\"ranking\":null,\"threshold\":null,\"suggestions\":[\"Vui lòng xác nhận metric cụ thể cho 'giá trị trung bình mỗi đơn hàng hoàn tất' vì hiện chỉ có doanh thu đối soát (reconciled_revenue) được đăng ký. Bạn có muốn tính trung bình doanh thu đối soát trên số đơn hàng hoàn tất không?\",\"Vui lòng xác nhận phạm vi tổng hợp (theo từng chiến dịch hay tổng hợp toàn bộ) cho truy vấn này.\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "errors": [],
+     "usd": 0.0021191,
+     "seconds": 5.87
+    },
+    "11": {
+     "status": "needs_clarification",
+     "shape": null,
+     "raw": "{\"status\":\"needs_clarification\",\"intent\":\"query_metric\",\"domains\":[\"sales\"],\"metrics\":[\"reconciled_revenue\"],\"filters\":{\"period_start\":\"2026-11-01\",\"period_end\":\"2026-12-01\",\"grain\":\"month\",\"channels\":null,\"exclude_channels\":null,\"low_ratio\":null},\"metric_scope\":null,\"suggestions\":[\"Vui lòng xác nhận metric cụ thể cho 'giá trị trung bình mỗi đơn hàng hoàn tất' vì hiện chỉ có dữ liệu về doanh thu đối soát (reconciled_revenue) và chưa rõ có cần tính trung bình trên số đơn hàng hay không.\"]}",
+     "models": [
+      "openai/gpt-4o-mini",
+      "openai/gpt-4.1-mini"
+     ],
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "errors": [],
+     "usd": 0.0020578,
+     "seconds": 5.78
+    }
+   },
+   "drift": false,
+   "two_plans": false,
+   "pairs": []
+  }
+ ]
+}

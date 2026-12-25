@@ -1,0 +1,125 @@
+{
+ "summary": {
+  "AR12": {
+   "đúng cả 3 tháng": 25,
+   "không nhớ (không đúng 1 tháng)": 13,
+   "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay": 1
+  },
+  "HO1": {
+   "đúng cả 3 tháng": 5,
+   "không nhớ (không đúng 1 tháng)": 1
+  },
+  "ladder": {
+   "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay": 4,
+   "không nhớ (không đúng 1 tháng)": 4,
+   "đúng cả 3 tháng": 6
+  },
+  "VTDD": {
+   "không nhớ (không đúng 1 tháng)": 14,
+   "đúng cả 3 tháng": 28
+  },
+  "biến thể": {
+   "đúng cả 3 tháng": 194,
+   "không nhớ (không đúng 1 tháng)": 91,
+   "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay": 7
+  }
+ },
+ "bad": [
+  {
+   "set": "biến thể",
+   "id": "VAR_AR12_AR12_82_daucau",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': 'a5224c87-3cd5-4b40-9499-2b0f89c38866', 'created_by': 'mgr_01', 'question': 'roas  thuc  te  t11/2026  tru  Email', 'status': 'needs_clarification', 'priority': 'normal', 'gra"
+   ]
+  },
+  {
+   "set": "ladder",
+   "id": "HL_Q01_lich_su",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': 'ec6d5a24-0840-49f0-b048-d40ec5c60e29', 'created_by': 'mgr_01', 'question': 'Cho tôi biết tổng chi phí quảng cáo theo từng kênh (media) trong tháng 10 năm 2026', 'status': 'un"
+   ]
+  },
+  {
+   "set": "ladder",
+   "id": "HL_Q01_gon",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '56175606-e36c-403a-ae74-03f1a73c66aa', 'created_by': 'mgr_01', 'question': 'Cần know tổng chi qcao theo từng kênh trong tháng 10/2026', 'status': 'unsupported', 'priority': '"
+   ]
+  },
+  {
+   "set": "ladder",
+   "id": "HL_Q01_tat",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '6a3bb6bd-18ee-4911-9ed6-6be3398540a8', 'created_by': 'mgr_01', 'question': 'need sum chi qcao theo từng kênh t10.2026', 'status': 'unsupported', 'priority': 'normal', 'grain'"
+   ]
+  },
+  {
+   "set": "AR12",
+   "id": "AR12_82",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': 'a4cdf5cb-fe24-4e1e-b800-a6a8477ee946', 'created_by': 'mgr_01', 'question': 'roas thuc te t11/2026 tru Email', 'status': 'needs_clarification', 'priority': 'normal', 'grain': "
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_HO1_HO1_K77_khongdau",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '700d7456-44fe-4cd4-b6e0-135a7405ef1e', 'created_by': 'mgr_01', 'question': 'FB vs EMail, a thoi bo 3 email di, toi can moi cai kia thoi. dua chi phi t10.2026 nhe.', 'status':"
+   ]
+  },
+  {
+   "set": "ladder",
+   "id": "HL_Q13_lich_su",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '5e1cad4b-908b-4510-b3eb-05a93bf2e005', 'created_by': 'mgr_01', 'question': 'Cho tôi biết doanh thu thuần tháng 10 năm 2026 (doanh thu gốc trừ giảm giá và hoàn tiền)', 'status"
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_HO1_HO1_K77_daucau",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': 'f61832ff-8d50-4dc6-9443-7d3230627fea', 'created_by': 'mgr_01', 'question': 'FB  vs  EMail,  à  thôi  bo  3  email  đi,  tôi  cần  mỗi  cái  kia  thôi.  đưa  chi  phí  t10.202"
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_AR12_AR12_82_goc",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '164bb9d0-b90e-4c7d-85a2-ebe9110f5c04', 'created_by': 'mgr_01', 'question': 'roas thuc te t11/2026 tru Email', 'status': 'needs_clarification', 'priority': 'normal', 'grain': "
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_AR12_AR12_82_thuong",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '0e50ea33-2bd0-484e-a2a4-cc89221a9496', 'created_by': 'mgr_01', 'question': 'roas thuc te t11/2026 tru email', 'status': 'needs_clarification', 'priority': 'normal', 'grain': "
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_AR12_AR12_82_hoa",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '26b473cd-fc2f-4df8-a4c6-11854d2809b4', 'created_by': 'mgr_01', 'question': 'ROAS THUC TE T11/2026 TRU EMAIL', 'status': 'needs_clarification', 'priority': 'normal', 'grain': "
+   ]
+  },
+  {
+   "set": "biến thể",
+   "id": "VAR_AR12_AR12_82_tudem",
+   "kind": "tháng gốc đã hỏi lại / đề xuất, không ra plan ngay",
+   "detail": [
+    "{'ticket': {'ticket_id': '693af458-7423-4798-9442-6380e1b24d09', 'created_by': 'mgr_01', 'question': 'Cho mình hỏi roas thuc te t11/2026 tru Email ạ?', 'status': 'needs_clarification', 'priority': 'no"
+   ]
+  }
+ ]
+}

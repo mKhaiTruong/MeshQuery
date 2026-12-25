@@ -5,6 +5,7 @@ import pytest
 
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult
 from src.models.schemas import (
+    ClarificationAnswer,
     Error,
     OperationType,
     PlanDecision,
@@ -371,3 +372,23 @@ async def test_llm_report_reviser_stub_returns_old_draft():
     record = await service.decide_report(ticket_id, REVISE_REPORT, ANA)
     assert record.draft_report.revision == 2
     assert record.draft_report.model_dump(exclude={"revision"}) == old.model_dump(exclude={"revision"})
+
+
+# ----- khung câu đã nhớ (question_frames, issue #4) -----
+
+
+@pytest.mark.parametrize("action", ["revise", "reject", "approve"])
+async def test_analyst_changing_or_refusing_a_plan_forgets_its_question_frame(monkeypatch, action):
+    """Kiểm tra sửa / từ chối ở Gate 1 làm app quên cách hiểu câu đó; duyệt thì giữ. Khung khớp cả khi có câu trả lời làm rõ."""
+    forgotten = []
+
+    async def forget(ticket):
+        forgotten.append(ticket.question)
+
+    monkeypatch.setattr("src.services.ticket_service.forget_question", forget)
+    service = _service(needs_clarification(), ready(), ready_v2())
+    ticket_id = (await service.create(TicketCreate(question="chi phí tháng 10/2026"), MGR)).ticket.ticket_id
+    await service.clarify(ticket_id, ClarificationAnswer(choice="Dùng chi phí quảng cáo."), MGR)
+    decision = {"revise": REVISE, "approve": APPROVE, "reject": PlanDecision(action="reject", revision=1, feedback="Sai chỉ số")}[action]
+    await service.decide_plan(ticket_id, decision, ANA, FakeConnector())
+    assert forgotten == ([] if action == "approve" else ["chi phí tháng 10/2026\nDùng chi phí quảng cáo."])
