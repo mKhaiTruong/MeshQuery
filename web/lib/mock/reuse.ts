@@ -1,4 +1,5 @@
 /** Mock của `src/services/ticket_reuse.py`: câu hỏi + các câu trả lời giống hệt 1 ticket đã gửi → trả luôn báo cáo đó.
+ *  Mock so nguyên chữ; backend so bản đã chuẩn hoá ("t11.26" = "T11/2026").
  *  Số của mock không đổi theo thời gian nên chỉ có nhánh "số y hệt". */
 import type { AnalystChange, PlanParams, PublishedReport, QueryPlan, ReportContext, Ticket } from "../contract";
 

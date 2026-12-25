@@ -1,6 +1,7 @@
 """Câu đã được duyệt rồi thì hỏi lại không bắt Analyst làm lại (Khuê 2026-12-24), cờ `reuse_approved`.
 
-Khoá so = câu hỏi + mọi câu Manager đã trả lời, đúng thứ tự (+ grain, period_hint). Trúng → chạy lại SQL đã duyệt:
+Khoá so = câu hỏi + mọi câu Manager đã trả lời, đúng thứ tự (+ grain, period_hint), so trên bản đã chuẩn hoá mà Planner
+đọc: "t11/26" = "T11.2026" = "tháng 11/2026" (Khuê 2026-12-25). Trúng → chạy lại SQL đã duyệt:
 
     số y hệt   → `published` ngay với báo cáo cũ (giữ người duyệt, giờ duyệt) + `rechecked_at`; 0 lời gọi LLM
     số khác    → thẳng Gate 2, `previous_report` = báo cáo cũ để Analyst so; Manager chưa thấy số mới
@@ -17,8 +18,9 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
-from src.agents.planner_patterns import _strip_accents
+from src.agents.planner_patterns import _expand_short_years, _strip_accents
 from src.agents.query_registry import as_of_date
+from src.agents.question_aliases import normalize_question
 from src.agents.template_selector import BindValue
 from src.flags import flag
 from src.models.report_context import AnalystChange, ReportContext
@@ -34,6 +36,7 @@ logger = logging.getLogger("ai20k.tickets")
 # Chạy trên bản bỏ dấu; bắt dư thì chỉ mất nhanh (đi đường thường), bắt sót mới sai.
 _MOVING_TIME = re.compile(
     r"\b(?:nay|truoc|roi|vua|gan nhat|gan day|moi nhat|moi day|hien tai|(?:hom|tuan|thang|quy|nam) qua|(?:den|toi|bay) gio|tu dau|"
+    r"trc|r|hnay|hqua|bgio|bh|"  # gõ tắt: "tháng trc", "tuần r"
     r"last|this|current|recent|latest|now|today|yesterday|[ymq]td)\b"
 )
 _NUMBERS = ("rows", "comparisons", "thresholds", "metric_table", "trend_table")
@@ -43,19 +46,24 @@ def _text(value: str) -> str:
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
 
 
+def _meaning(value: str) -> str:
+    """Câu như Planner đọc (cùng luật, cùng cờ `normalize`): 2 câu ra cùng chữ ở đây thì Planner nhận cùng 1 đầu vào."""
+    return _text(_expand_short_years(normalize_question(value) if flag("normalize") else value))
+
+
 def _key(ticket: Ticket, answers: Sequence[str]) -> tuple[object, ...]:
-    return ticket.created_by, ticket.grain, ticket.period_hint, _text(ticket.question), *map(_text, answers)
+    return ticket.grain, ticket.period_hint, _meaning(ticket.question), *map(_meaning, answers)
 
 
 def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
-    """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và cùng các câu trả lời; `None` nếu chưa có."""
+    """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
     if _MOVING_TIME.search(_strip_accents(_text("\n".join([ticket.question, *answers])))):
         return None
     key = _key(ticket, answers)
     for record in records:  # mới nhất đứng trước
         if (
             record.ticket.status == "published" and record.plan is not None and record.published_report is not None
-            and _key(record.ticket, record.clarifications) == key
+            and record.ticket.created_by == ticket.created_by and _key(record.ticket, record.clarifications) == key
         ):
             return record
     return None

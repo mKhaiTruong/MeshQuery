@@ -110,6 +110,40 @@ async def test_a_different_question_is_asked_as_usual(request_):
     assert again.ticket.status == "awaiting_plan_approval" and len(service._planner.tickets) == 2
 
 
+@pytest.mark.parametrize("typed", [
+    "cp ads t10 so voi t11.26, tru kenh gg",
+    "cp ads T10 so với T11-2026, trừ kênh Google",
+    "chi phí quảng cáo tháng 10 so với tháng 11/2026, trừ kênh gg",
+])
+async def test_the_same_question_typed_another_way_is_reused(typed):
+    service = _service(ready())
+    await _sent(service, TicketCreate(question="cp ads t10 so voi t11/26, tru kenh gg"))
+    again = await service.create(TicketCreate(question=typed), MGR, FakeConnector())
+    assert again.ticket.status == "published" and len(service._planner.tickets) == 1
+    assert again.ticket.question == typed  # Manager vẫn thấy đúng chữ mình gõ
+
+
+@pytest.mark.parametrize("other", [
+    "cp ads t10 so voi t11.25, tru kenh gg",  # năm khác
+    "cp ads t10 so voi t12.26, tru kenh gg",  # tháng khác
+    "cp ads t10 so voi t11.26, tru kenh fb",  # kênh khác
+    "cp ads t10 so voi t11.26, chi kenh gg",  # chỉ ↔ trừ
+    "dt qg t10 so voi t11.26, tru kenh gg",  # chỉ số khác
+])
+async def test_one_different_detail_is_another_question(other):
+    service = _service(ready(), ready())
+    await _sent(service, TicketCreate(question="cp ads t10 so voi t11/26, tru kenh gg"))
+    again = await service.create(TicketCreate(question=other), MGR, FakeConnector())
+    assert again.ticket.status == "awaiting_plan_approval" and len(service._planner.tickets) == 2
+
+
+async def test_without_the_normalizer_only_the_same_letters_match(monkeypatch):
+    monkeypatch.setenv("PLANNER_NORMALIZE", "0")
+    service = _service(ready(), ready())
+    await _sent(service, TicketCreate(question="chi phí T10/26"))
+    assert (await service.create(TicketCreate(question="chi phí T10.26"), MGR, FakeConnector())).ticket.status == "awaiting_plan_approval"
+
+
 async def test_another_manager_does_not_get_it():
     service = _service(ready(), ready())
     await _sent(service)
@@ -118,7 +152,7 @@ async def test_another_manager_does_not_get_it():
 
 @pytest.mark.parametrize("question", [
     "Chi phí tháng này", "chi phi thang nay", "ROAS tuần rồi", "doanh thu 12 tuần gần nhất", "cp ads so voi thang truoc",
-    "chi phí hôm qua", "doanh thu từ đầu năm", "spend last month",
+    "chi phí hôm qua", "doanh thu từ đầu năm", "spend last month", "cp ads thang trc", "roas tuan r",
 ])
 async def test_dates_that_move_are_never_reused(question):
     service = _service(ready(), ready())

@@ -122,7 +122,12 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
     # "tru kenh gg": chỉ khi có chữ "kênh" ngay trước kênh. "tru gg ra" trơn giữ nguyên (J32: guard
     # _ascii_tru_before_channel của Planner hỏi lại kèm proposal).
     tru_before_labelled_channel = re.compile(rf"(?<!\w)tru(?=\s+(?:kenh|kênh)\s+(?:{names})(?!\w))", flags)
+    # Dấu "-" còn có thể là phép trừ tiền: "tháng 10-20 triệu" không phải tháng 10/2020 → giữ nguyên.
+    units = _alternation({*catalog.money_units, *map(_key, catalog.money_units.values()), "nghìn", "nghin", "ngàn", "ngan", "ty", "k", "%"})
+    loose_period = re.compile(rf"{_LOOSE_PERIOD}(?:\.|-(?!\d+\s*(?:{units})(?!\w))){_LOOSE_PERIOD_YEAR}", flags)
     return (
+        # "t11.26", "tháng 11-2026" → viết bằng "/" trước tiên, để mọi luật kỳ bên dưới chỉ phải đọc 1 kiểu.
+        (loose_period, r"\g<period>/\g<year>"),
         # Tháng trơn nối với tháng có năm ("t8 den t10/2026", "t8-t11/26") chạy trước khi "t10/2026" bị nở.
         (_BARE_T_BEFORE_PERIOD, _expand_bare_t),
         # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
@@ -145,6 +150,10 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
     )
 
 
+# Kỳ có năm nhưng ngăn bằng "." / "-" ("t11.26", "Q3.2026", "thang 10-26"), viết dính nhau. Chỉ nhận năm 20–39 / 2020–2039
+# (như short_year) nên "t8-11" vẫn là tháng 8 đến 11; phải có chữ tháng / quý đứng trước nên "ROAS 3.26" không bị đụng.
+_LOOSE_PERIOD = r"(?<!\w)(?P<period>(?:t|(?:tháng|thang)\s+)(?:1[0-2]|0?[1-9])|(?:q|(?:quý|quy)\s+)[1-4])"
+_LOOSE_PERIOD_YEAR = r"(?P<year>(?:20)?[23]\d)(?!\w)(?![/.-]\d)"
 # Kỳ viết tắt có năm mà Planner đã đọc chắc (PERIOD_TOKEN: t_month / q_number): "T9/26", "t10/2026",
 # "Q4/26". Không nở "T10" thiếu năm ("T10k" mơ hồ) hay ngày "T9/26/1".
 _ABBREVIATED_PERIOD = re.compile(
@@ -264,8 +273,8 @@ def _replace_k(match: re.Match[str], money_lead_before: re.Pattern[str]) -> str:
 def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
     """Rewrite shorthand / unaccented Vietnamese aliases into the catalog's canonical wording.
 
-    Rules: abbreviated periods with a year first ("T9/26" -> "tháng 9/2026", "Q4/26" ->
-    "quý 4/2026", 2-digit years only 20–39); then ``catalog/aliases.yaml``: metric,
+    Rules: abbreviated periods with a year first ("T9/26", "T9.26", "T9-26" -> "tháng 9/2026",
+    "Q4/26" -> "quý 4/2026", 2-digit years only 20–39); then ``catalog/aliases.yaml``: metric,
     negation, question-word ("bao nhieu" -> "bao nhiêu"), keep-tail ("thi giu" -> "thì giữ")
     and period phrases always; "bn" -> "bao nhiêu" only at the end of a question
     ("hết bn v?", not "chào bn"); channel

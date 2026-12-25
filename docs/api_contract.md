@@ -194,7 +194,7 @@ Manager ──POST /tickets──▶ Ticket
 
 > Planner ghép `question` gốc + các `choice` trước đó + `choice` mới rồi chạy lại. Vẫn mơ hồ → trả `needs_clarification` với lựa chọn mới.
 >
-> **Câu đã được duyệt rồi** (cờ `reuse_approved`, `src/services/ticket_reuse.py`): `POST /tickets` và `/clarification` so câu hỏi + mọi câu trả lời với các ticket `published` của chính Manager đó. Y hệt → chạy lại SQL đã duyệt, không gọi LLM:
+> **Câu đã được duyệt rồi** (cờ `reuse_approved`, `src/services/ticket_reuse.py`): `POST /tickets` và `/clarification` so câu hỏi + mọi câu trả lời với các ticket `published` của chính Manager đó, trên bản đã chuẩn hoá mà Planner đọc ("t11/26" = "T11.2026" = "tháng 11/2026"). Trùng → chạy lại SQL đã duyệt, không gọi LLM:
 > - số không đổi → `published` ngay, giữ `approved_by` + `published_at` gốc, `report_context.rechecked_at` = lúc chạy lại;
 > - số đã đổi → thẳng `awaiting_report_review`, `previous_report` (chỉ Analyst thấy) = bản đã duyệt lần trước;
 > - chạy lỗi, hoặc câu nói mốc thời gian trôi ("tháng này", "tuần rồi") → đi đường thường.

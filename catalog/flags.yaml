@@ -35,7 +35,7 @@ reuse_approved:
   env: REUSE_APPROVED
   type: bool
   default: true
-  what: "Câu hỏi + mọi câu trả lời giống hệt 1 ticket đã gửi của chính Manager đó → không gọi LLM, chạy lại SQL đã duyệt: số y hệt thì trả báo cáo cũ ngay, số khác thì vào thẳng Gate 2 kèm báo cáo cũ (`src/services/ticket_reuse.py`)."
+  what: "Câu hỏi + mọi câu trả lời trùng 1 ticket đã gửi của chính Manager đó (so bản đã chuẩn hoá: t11/26 = T11.2026) → không gọi LLM, chạy lại SQL đã duyệt: số y hệt thì trả báo cáo cũ ngay, số khác thì vào thẳng Gate 2 kèm báo cáo cũ (`src/services/ticket_reuse.py`)."
   runbook: "Nghi trả nhầm báo cáo của câu khác, hoặc muốn Analyst duyệt lại từ đầu → REUSE_APPROVED=0. Đếm ở monitor stage reuse (same_numbers / new_numbers / recheck_failed)."
 
 llm_cache:

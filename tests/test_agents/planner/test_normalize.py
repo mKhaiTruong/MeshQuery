@@ -153,6 +153,45 @@ def test_normalize_question_keeps_unsure_period(question):
     assert normalize_question(question) == question
 
 
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        pytest.param("cp ads t10 so voi t11.26, tru kenh gg", "chi phí quảng cáo tháng 10 so với tháng 11/2026, trừ kênh Google",
+                     id="khue_2026_12_25"),
+        pytest.param("t11-26", "tháng 11/2026", id="dash"),
+        pytest.param("T10.2026", "tháng 10/2026", id="dot_four_digits"),
+        pytest.param("thang 9.26", "tháng 9/2026", id="unaccented_word"),
+        pytest.param("tháng 09-2026", "tháng 09/2026", id="word_dash_four_digits"),
+        pytest.param("q3.2026", "quý 3/2026", id="quarter"),
+        pytest.param("t8-t11.26", "tháng 8 đến tháng 11/2026", id="range_sharing_the_year"),
+        pytest.param("t11.26.", "tháng 11/2026.", id="end_of_sentence"),
+        pytest.param("t10.26 tr gg", "tháng 10/2026 tr Google", id="tr_after_dot_is_not_money"),
+    ],
+)
+def test_normalize_question_reads_dot_and_dash_like_slash(question, expected):
+    """"t11.26" và "t11-26" là cách gõ khác của "t11/26"."""
+    assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        pytest.param("t8-11", id="month_range"),  # tháng 8 đến 11, không phải 8/2011
+        pytest.param("tháng 8-11/2026", id="month_range_with_year"),
+        pytest.param("tháng 10-20 triệu", id="minus_money"),
+        pytest.param("tháng 10 - 20 triệu", id="minus_money_spaced"),
+        pytest.param("ROAS 3.26 tháng 10", id="decimal_ratio"),
+        pytest.param("ROAS trên 11.26", id="decimal_threshold"),
+        pytest.param("t10.26.1", id="date_like"),
+        pytest.param("quý 5.26", id="quarter_above_4"),
+        pytest.param("t9.99", id="year_outside_20_39"),
+        pytest.param("PT9.26", id="inside_word"),
+    ],
+)
+def test_normalize_question_dot_and_dash_that_are_not_a_year(question):
+    assert normalize_question(question) == question
+
+
 def test_short_year_rule_matches_planner():
     """Kiểm tra luật năm 2 chữ số của normalize trùng planner._short_year (20–39) cho mọi NN."""
     from src.agents.planner import _short_year
