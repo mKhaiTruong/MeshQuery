@@ -47,6 +47,9 @@ STATS: Counter = Counter()  # hit / miss / write, this process
 _ZERO_USAGE = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "input_token_details": {}, "output_token_details": {}}
 
 
+NOT_RECORDED = "llm_not_recorded"  # PlannerError reason: retrying cannot help, unlike a provider failure
+
+
 class LLMCacheMissError(RuntimeError):
     """``replay`` mode and the prompt was never recorded: the network is not called."""
 

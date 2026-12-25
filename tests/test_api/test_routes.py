@@ -18,6 +18,7 @@ from src.models.schemas import (
     TicketView,
 )
 from src.services.llm import stub_planner_llm
+from src.services.llm_cache import LLMCacheMissError
 from src.services.report_regeneration import ReportRegenerationError
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
@@ -347,6 +348,19 @@ def test_flow_rejected_requests_leave_no_ticket(api):
 
     assert routes._TICKETS == {}
     assert api.get("/api/v1/tickets", headers=ANALYST).json() == []
+
+
+def test_replay_mode_says_there_is_no_recording(api):
+    """Chế độ phát lại gặp câu chưa ghi: bấm lại vô ích, nên không được báo "thử lại" như lỗi mạng."""
+
+    def not_recorded(_messages):
+        raise LLMCacheMissError("prompt not recorded")
+
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(not_recorded)
+    resp = api.post("/api/v1/tickets", json=CLEAR_BODY, headers=MANAGER)
+    assert resp.status_code == 502
+    assert resp.json() == {"code": "planner_error", "message": routes.NOT_RECORDED_MESSAGE}
+    assert "thử lại" not in routes.NOT_RECORDED_MESSAGE
 
 
 def test_flow_planner_llm_failure_returns_502_without_storing(api):

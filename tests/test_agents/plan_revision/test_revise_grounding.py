@@ -184,7 +184,7 @@ async def test_review7_at_least_n_is_quantity_not_direction(guard, changes, stat
 async def test_review8_low_ratio_not_grounded_by_period_number(guard):
     # LLM thêm nhầm low_ratio "1" lấy từ "tháng 1/2026"; góp ý không có từ tỷ lệ → hỏi lại.
     llm = classifier(period="tháng 1/2026", low_ratio="1")
-    built = await revise(guard, initial_plan(guard), "Đổi sang tháng 1/2026 nhé", llm)
+    built = await revise(guard, initial_plan(guard), "Đổi sang tháng 1/2026 như sếp dặn", llm)
     assert llm.ainvoke.await_count == 1
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION and built.plan is None
 
@@ -250,7 +250,7 @@ async def test_review6_trailing_thoi_is_not_include(guard):
         # Bỏ sót low_ratio (UC03): LLM chỉ trả period.
         (initial_plan, "Đổi ngưỡng 80% và kỳ chính 2026-11", {"period": "2026-11"}),
         # Số lấy từ ngày tháng: LLM thêm limit "7" từ "tháng 7/2026".
-        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi sang tháng 7/2026 nhé",
+        (lambda guard: metric_plan(guard, PlannerIntent.RANK_METRIC), "Đổi sang tháng 7/2026 như sếp dặn",
          {"period": "tháng 7/2026", "ranking": {"limit": "7"}}),
     ],
 )

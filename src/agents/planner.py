@@ -265,6 +265,7 @@ from src.agents.question_aliases import normalize_question
 from src.flags import flag, registry
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
+from src.services.llm_cache import NOT_RECORDED, LLMCacheMissError
 from src.services.llm_transport import BUSY, region_refused
 from src.services.tracing import GUARDRAIL, current_step, node, traced
 
@@ -742,6 +743,8 @@ async def run_classifier(
         except APIStatusError as exc:
             reason = BUSY if region_refused(exc) else f"provider_http_{exc.status_code}"
             raise PlannerError(reason, attempt, tuple(errors)) from None
+        except LLMCacheMissError:
+            raise PlannerError(NOT_RECORDED, attempt, tuple(errors)) from None
         except APIConnectionError:
             raise PlannerError("provider_connection_failed", attempt, tuple(errors)) from None
         except Exception:

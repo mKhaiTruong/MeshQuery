@@ -34,6 +34,7 @@ from src.agents.planner import (
     resolve_periods,
     resolve_trend_range,
 )
+from src.agents.planner_patterns import _strip_accents
 from src.agents.query_registry import (
     CHANNEL_ALIASES,
     METRIC_REGISTRY,
@@ -44,7 +45,11 @@ from src.agents.query_registry import (
 
 # Phần còn lại của góp ý sau khi bỏ phần đã nhận diện: chỉ được là chữ đệm, sót chữ khác → gọi LLM.
 _EDIT_VERBS = ("đổi", "thành", "sang")
-_FAST_PERIOD_FILLER = _filler(*_EDIT_VERBS, "chuyển", "sửa", r"kỳ(?:\s+chính)?", r"thời\s+gian", "về", "từ", "đến")
+# So trên bản bỏ dấu ("doi sang thang 11/2026"): cả câu chỉ còn mấy chữ này + 1 kỳ thì thiếu dấu cũng không hiểu khác được.
+_FAST_PERIOD_FILLER = _filler(
+    "doi", "thanh", "sang", "qua", "chuyen", "sua", r"ky(?:\s+chinh)?", r"thoi\s+gian", "ve", "tu", "den", "lai", "cho", "lay", "xem",
+    "minh", "giup", "nhe", "nha", "di", "a", "change", "to",
+)
 _FAST_EXCLUDE_FILLER = _filler(r"bỏ(?:\s+qua)?", "loại", r"không\s+tính", "ra", "kênh", punct=False)
 _FAST_RATIO_FILLER = _filler(
     *_EDIT_VERBS, "ngưỡng", r"t[ỷỉ]\s+lệ\s+thấp", r"tiêu\s+chí\s+thấp", r"low[_ ]ratio"
@@ -89,7 +94,7 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
     capability = CAPABILITY_REGISTRY[baseline.intent]
     if capability.periods == 2 or not PERIOD_TOKEN.search(feedback):
         return None
-    if not _only_filler(_FAST_PERIOD_FILLER, PERIOD_TOKEN.sub(" ", feedback)):
+    if not _only_filler(_FAST_PERIOD_FILLER, _strip_accents(PERIOD_TOKEN.sub(" ", feedback))):
         return None
     # 1 token kỳ, hoặc 2 token dạng khoảng "X đến / tới Y". "từ X sang / thành Y" là đổi cũ → mới: để LLM.
     tokens = list(PERIOD_TOKEN.finditer(feedback))

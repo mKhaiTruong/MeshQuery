@@ -6,7 +6,7 @@ adds the edge / boundary cases and the alias-file loader.
 
 import pytest
 
-from src.agents.question_aliases import load_aliases, normalize_question
+from src.agents.question_aliases import load_aliases, normalize_question, spell_periods
 
 # ----- Luật "k" (_replace_k): sau số tiền → "nghìn"; sau kỳ / không có số → "không"; mơ hồ → giữ -----
 
@@ -108,6 +108,16 @@ def test_money_unit_rule_keeps(question):
 def test_money_unit_rule_ignores_year_after_slash(question, expected):
     # Kiểm tra số đứng sau "/" (năm, ngày tháng) không được coi là số tiền, giống luật "k".
     assert normalize_question(question) == expected
+
+
+@pytest.mark.parametrize(("feedback", "expected"), [
+    ("đổi sang t11.26, bỏ gg", "đổi sang tháng 11/2026, bỏ gg"),
+    ("doi sang thang 11.26", "doi sang thang 11/2026"),
+    ("đổi sang 11/2026, hạ mốc xuống 450tr", "đổi sang tháng 11/2026, hạ mốc xuống 450tr"),
+])
+def test_spell_periods_leaves_every_other_word(feedback, expected):
+    # Góp ý của Analyst: AI trích lại nguyên văn "450tr" làm bằng chứng, nên chỉ kỳ được viết lại.
+    assert spell_periods(feedback) == expected
 
 
 # ----- Từ kỳ không dấu: "thang / nam / quy" chỉ đổi khi có số đi kèm đúng dạng -----

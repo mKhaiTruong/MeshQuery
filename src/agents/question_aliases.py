@@ -94,6 +94,21 @@ def _alternation(aliases) -> str:
 
 
 @cache
+def _period_rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
+    # Dấu "-" còn có thể là phép trừ tiền: "tháng 10-20 triệu" không phải tháng 10/2020 → giữ nguyên.
+    units = _alternation({*catalog.money_units, *map(_key, catalog.money_units.values()), "nghìn", "nghin", "ngàn", "ngan", "ty", "k", "%"})
+    loose_period = re.compile(rf"{_LOOSE_PERIOD}(?:\.|-(?!\d+\s*(?:{units})(?!\w))){_LOOSE_PERIOD_YEAR}", re.IGNORECASE)
+    return (
+        # "t11.26", "tháng 11-2026" → viết bằng "/" trước tiên, để mọi luật kỳ bên dưới chỉ phải đọc 1 kiểu.
+        (loose_period, r"\g<period>/\g<year>"),
+        # Tháng trơn nối với tháng có năm ("t8 den t10/2026", "t8-t11/26") chạy trước khi "t10/2026" bị nở.
+        (_BARE_T_BEFORE_PERIOD, _expand_bare_t),
+        # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
+        (_ABBREVIATED_PERIOD, _expand_abbreviated_period),
+    )
+
+
+@cache
 def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
     flags = re.IGNORECASE
     phrase = re.compile(rf"(?<!\w)(?:{_alternation(catalog.phrases)})(?!\w)", flags)
@@ -123,16 +138,8 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
     # "tru kenh gg": chỉ khi có chữ "kênh" ngay trước kênh. "tru gg ra" trơn giữ nguyên (J32: guard
     # _ascii_tru_before_channel của Planner hỏi lại kèm proposal).
     tru_before_labelled_channel = re.compile(rf"(?<!\w)tru(?=\s+(?:kenh|kênh)\s+(?:{names})(?!\w))", flags)
-    # Dấu "-" còn có thể là phép trừ tiền: "tháng 10-20 triệu" không phải tháng 10/2020 → giữ nguyên.
-    units = _alternation({*catalog.money_units, *map(_key, catalog.money_units.values()), "nghìn", "nghin", "ngàn", "ngan", "ty", "k", "%"})
-    loose_period = re.compile(rf"{_LOOSE_PERIOD}(?:\.|-(?!\d+\s*(?:{units})(?!\w))){_LOOSE_PERIOD_YEAR}", flags)
     return (
-        # "t11.26", "tháng 11-2026" → viết bằng "/" trước tiên, để mọi luật kỳ bên dưới chỉ phải đọc 1 kiểu.
-        (loose_period, r"\g<period>/\g<year>"),
-        # Tháng trơn nối với tháng có năm ("t8 den t10/2026", "t8-t11/26") chạy trước khi "t10/2026" bị nở.
-        (_BARE_T_BEFORE_PERIOD, _expand_bare_t),
-        # Kỳ viết tắt chạy đầu: "T9/26" → "tháng 9/2026" trước khi luật "k" xét "tháng … k".
-        (_ABBREVIATED_PERIOD, _expand_abbreviated_period),
+        *_period_rules(catalog),
         (phrase, lambda match: catalog.phrases[_key(match[0])]),
         (bo_before_channel, "bỏ"),
         (tru_before_labelled_channel, "trừ"),
@@ -172,7 +179,7 @@ _BARE_T_BEFORE_PERIOD = re.compile(
     re.IGNORECASE,
 )
 # "tháng 9/26": năm 2 số sau "/" (PERIOD_TOKEN của Planner chỉ nhận đủ 4 số ở dạng "tháng N/YYYY").
-_MONTH_SHORT_YEAR = re.compile(r"(?<!\w)(tháng\s+)(1[0-2]|0?[1-9])\s*/\s*([0-9]{2})(?![\w/])(?!-\d)", re.IGNORECASE)
+_MONTH_SHORT_YEAR = re.compile(r"(?<!\w)((?:tháng|thang)\s+)(1[0-2]|0?[1-9])\s*/\s*([0-9]{2})(?![\w/])(?!-\d)", re.IGNORECASE)
 # "tu thang 8 den thang 11", "tu t8 den t10": "tu" / "den" chỉ là "từ" / "đến" ngay trước tháng.
 _TU_DEN = {"tu": "từ", "den": "đến"}
 _TU_DEN_BEFORE_MONTH = re.compile(r"(?<!\w)(?:tu|den)(?=\s+(?:tháng|thang|t)\s*(?:1[0-2]|0?[1-9])(?!\d))", re.IGNORECASE)
@@ -269,6 +276,14 @@ def _replace_k(match: re.Match[str], money_lead_before: re.Pattern[str]) -> str:
     if money_lead_before.search(before) or before.rstrip()[-1:].isdigit():
         return match[0]
     return "không"
+
+
+def spell_periods(text: str) -> str:
+    """Spell only the periods in full ("t11.26", "11/2026" -> "tháng 11/2026"); every other word stays as typed."""
+    result = spell_bare_months(text)
+    for pattern, replace in _period_rules(load_aliases()):
+        result = pattern.sub(replace, result)
+    return _MONTH_SHORT_YEAR.sub(_expand_month_short_year, result)
 
 
 def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:

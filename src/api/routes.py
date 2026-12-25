@@ -60,6 +60,7 @@ from src.services.llm import (
     LLMKillSwitchError,
     stub_planner_llm,
 )
+from src.services.llm_cache import NOT_RECORDED
 from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
@@ -297,6 +298,8 @@ def me(user: AnyUser) -> MeResponse:
 
 # Message 502 `planner_error`: provider_* (mạng / HTTP / cấu hình) vs output LLM sai sau retry.
 PLANNER_UNAVAILABLE_MESSAGE = "Planner tạm thời lỗi, vui lòng thử lại."
+# Chỉ có khi chạy local với `--llm-cache replay`: bấm lại bao nhiêu lần cũng vậy, nên đừng bảo "thử lại".
+NOT_RECORDED_MESSAGE = "App đang chạy ở chế độ phát lại nên không gọi AI, mà câu này chưa có bản ghi."
 INVALID_PLANNER_OUTPUT_MESSAGE = (
     "Hệ thống chưa xử lý được câu này. Bạn thử diễn đạt lại, ghi rõ chỉ số và kỳ, "
     "ví dụ 'Chi phí quảng cáo tháng 10/2026'."
@@ -366,8 +369,8 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
         # Không trả `reason` ra ngoài: POST /tickets là endpoint của Manager.
         logger.error("planner failed ticket=%s reason=%s attempts=%s", ticket_id, exc, exc.attempts)
         # Output LLM sai sau retry: thường do câu hỏi khó hiểu → gợi ý diễn đạt lại; lỗi provider_* giữ message cũ.
-        message = (
-            INVALID_PLANNER_OUTPUT_MESSAGE if str(exc) == "invalid_planner_output" else PLANNER_UNAVAILABLE_MESSAGE
+        message = {"invalid_planner_output": INVALID_PLANNER_OUTPUT_MESSAGE, NOT_RECORDED: NOT_RECORDED_MESSAGE}.get(
+            str(exc), PLANNER_UNAVAILABLE_MESSAGE
         )
         return JSONResponse(status_code=502, content={"code": "planner_error", "message": message})
     if isinstance(exc, (PlanBuildError, TemplateError)):

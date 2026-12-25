@@ -1,16 +1,11 @@
 """Kỳ viết "10/2026" không có chữ "tháng" (issue #1): đọc giống hệt bản viết đủ chữ, hoặc giữ nguyên để app hỏi lại."""
 
-from datetime import date
-from unittest.mock import AsyncMock, Mock
-
 import pytest
 
 from src.agents.bare_months import spell_bare_months
 from src.agents.planner import PlannerTicket, _expand_short_years
 from src.agents.planner_periods import ticket_periods
 from src.agents.question_aliases import normalize_question
-from src.models.schemas import PlannerStatus
-from tests.test_agents.plan_revision.support import initial_plan, revise
 
 
 def read(question):
@@ -58,10 +53,3 @@ def test_keeps_what_is_not_surely_a_month(question):
 def test_never_drops_one_end_of_a_range():
     for question in ("chi phí từ 8 đến 10/2026", "chi phí 9 và 10/2026", "chi phí 8/2026 -10"):
         assert read(question) == ([], [])  # không đọc ra kỳ nào → hỏi lại, thay vì trả lời mỗi 1 tháng
-
-
-async def test_analyst_change_request_reads_it_too():
-    guard, llm = Mock(estimate_rows=Mock(return_value=10)), Mock(ainvoke=AsyncMock())
-    built = await revise(guard, initial_plan(guard), "Đổi sang 11/2026", llm)
-    assert built.status == PlannerStatus.READY and built.plan.params.period_start == date(2026, 11, 1)
-    llm.ainvoke.assert_not_awaited()  # chỉ đổi kỳ: code làm, không tốn lượt LLM

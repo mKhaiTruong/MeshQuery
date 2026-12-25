@@ -33,6 +33,8 @@ const ENGLISH: Record<string, string> = {
     "I can only add or subtract one amount, on one spend or revenue total, for one period.",
   // Lỗi của app, không phải của câu hỏi
   "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
+  "App đang chạy ở chế độ phát lại nên không gọi AI, mà câu này chưa có bản ghi.":
+    "This app is in replay mode, so it can’t ask the AI, and this wording has no saved answer. Restart it with --llm-cache readwrite.",
   "Không dựng được kế hoạch truy vấn.": "The plan couldn’t be built. Try again.",
   "Không tạo lại được báo cáo, vui lòng thử lại.": "The report couldn’t be rewritten. Try again.",
   "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số).":

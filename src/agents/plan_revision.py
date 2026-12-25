@@ -2,11 +2,12 @@
 
 import json
 import logging
+import re
+from unicodedata import normalize
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 
-from src.agents.bare_months import spell_bare_months
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
@@ -33,6 +34,7 @@ from src.agents.prompts import load_prompt
 from src.agents.query_registry import (
     METRIC_REGISTRY,
 )
+from src.agents.question_aliases import normalize_question, spell_periods
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import OperationType, PlannerStatus, QueryKind, QueryPlan
 
@@ -49,6 +51,9 @@ _FAST_PATHS = (
     ("ranking", _ranking_fast_path),
     ("threshold", _threshold_fast_path),
 )
+
+
+_FEEDBACK_LABEL = re.compile(r"^\s*(?:góp ý|gop y|feedback)(?!\w)\s*[:\-–,.]?\s*", re.IGNORECASE)
 
 
 async def _llm_revision(
@@ -114,8 +119,8 @@ async def revise_query_plan(
     """
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
-    # Fast path / guard đọc góp ý bằng regex: góp ý phải về NFC (dấu liền) và "11/2026" → "tháng 11/2026" trước, như câu hỏi ở Planner.
-    feedback = spell_bare_months(feedback)
+    # Nhãn "Góp ý:" gõ kèm không phải nội dung; kỳ viết tắt ("t11.26", "11/2026") viết đủ. Chữ khác giữ nguyên vì AI trích lại lời Analyst.
+    feedback = spell_periods(_FEEDBACK_LABEL.sub("", normalize("NFC", feedback)))
     operations = {op.op: op for op in current_plan.operations}
     intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (
@@ -140,7 +145,8 @@ async def revise_query_plan(
         # Đường tắt: góp ý chỉ làm đúng 1 việc (đổi kỳ / loại kênh / đổi ngưỡng) → xử lý bằng code.
         # Không khớp loại nào, hoặc khớp nhiều loại cùng lúc → gọi LLM như cũ.
         # Dấu câu cuối ("Ngưỡng 80%.") không phải chữ thừa: bỏ trước khi kiểm chữ đệm.
-        plain = feedback.strip().rstrip(" .?!")
+        # Code tự làm thì đọc viết tắt như câu hỏi của Manager ("k tính gg", "ngưỡng 300tr").
+        plain = normalize_question(feedback).strip().rstrip(" .?!")
         matches = (
             [(kind, result) for kind, path in _FAST_PATHS if (result := path(plain, baseline)) is not None]
             if wording_issue is None else []
