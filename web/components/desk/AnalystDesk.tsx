@@ -11,6 +11,7 @@ import { LogOut } from "lucide-react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { usePlan, useTicket, useTickets } from "@/hooks/tickets";
 import { USE_MOCK } from "@/lib/api";
+import { AUTO_LOGIN } from "@/lib/auth-token";
 import type { TicketStatus, TicketView } from "@/lib/contract";
 import { planCards } from "@/lib/plan-cards";
 import { sortSidebar } from "@/lib/ticket-selectors";
@@ -96,7 +97,7 @@ export function AnalystDesk() {
           <button type="button" className={`${s.lane} ${s.theme}`} aria-label={light ? "Dark theme" : "Light theme"} onClick={flipTheme}>
             <span className={s.long}>{light ? "Dark" : "Light"}</span>
           </button>
-          {!USE_MOCK && (
+          {!USE_MOCK && !AUTO_LOGIN && (
             <button type="button" className={s.lane} aria-label="Log out" onClick={() => switchUser(null)}>
               <span className={s.short}>
                 <LogOut size={17} aria-hidden />

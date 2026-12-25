@@ -207,6 +207,7 @@ File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PU
 | `PLANNER_RAG_EXAMPLES` | `.env` | Bật RAG few-shot (top-4 ví dụ) cho Planner; cần `OPENAI_API_KEY` để embed | Tùy chọn, mặc định `0` (live đang `1`) | `0` |
 | `LANGCHAIN_TRACING_V2` | `.env` | Bật tracing nếu đã cấu hình LangSmith | Tùy chọn | `false` |
 | `NEXT_PUBLIC_USE_MOCK` | `web/.env.local` | Chọn API thật hay mock ở giao diện | Đặt `0` cho demo thật | `0` |
+| `NEXT_PUBLIC_AUTO_LOGIN` | `web/.env.local` | `1` = tự đăng nhập user demo, bỏ trang giới thiệu + màn đăng nhập; bản build luôn tắt. `scripts/local_stack.py` tự bật (`--login` để hiện lại) | Tùy chọn | `0` |
 | `BACKEND_URL` | `web/.env.local` | URL FastAPI cho proxy phía máy chủ | Đặt rõ trong cài đặt local | `http://127.0.0.1:8000` |
 | `NEXT_PUBLIC_POLL_MS`, `NEXT_PUBLIC_MOCK_LATENCY_MS` | `web/.env.local` | Chu kỳ tải danh sách và độ trễ của mock | Tùy chọn | `3000`, `800` |
 

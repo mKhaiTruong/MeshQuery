@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { USE_MOCK } from "@/lib/api";
+import { AUTO_LOGIN } from "@/lib/auth-token";
 import { useClockFit, useInvert } from "./shell";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
@@ -61,7 +62,7 @@ export function ManagerOrbit() {
           {VIEWS.map((v) => (
             <NavButton key={v} active={navOf(view) === v} onClick={() => setView(v)} label={LABEL[v]} />
           ))}
-          {!USE_MOCK && <NavButton active={false} onClick={() => switchUser(null)} label="Log out" />}
+          {!USE_MOCK && !AUTO_LOGIN && <NavButton active={false} onClick={() => switchUser(null)} label="Log out" />}
         </nav>
         <button type="button" className={s.invert} aria-pressed={inverted} onClick={toggleInvert}>
           Invert Color

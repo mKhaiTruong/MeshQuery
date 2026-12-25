@@ -3,6 +3,9 @@
     .venv/Scripts/python.exe scripts/local_stack.py            # http://localhost:3000/manager
     .venv/Scripts/python.exe scripts/local_stack.py --fresh    # như trên, xoá mọi ticket cũ trước khi bật
     .venv/Scripts/python.exe scripts/local_stack.py --llm-cache readwrite   # câu đã ghi thì phát lại $0, câu mới mới gọi LLM
+    .venv/Scripts/python.exe scripts/local_stack.py --login    # hiện trang giới thiệu + màn đăng nhập như bản deploy
+
+Mở /manager hoặc /analyst là vào thẳng (tự đăng nhập user demo), 2 tab = 2 vai.
 
 - 1 cụm Postgres (chỉ nghe 127.0.0.1) chứa 3 database marketing / sales / tickets, seed từ đúng các file `db/*/init` mà
   docker compose dùng. Lần đầu tự tạo ở `data/local_pg/` (gitignore), mật khẩu sinh ngẫu nhiên nằm cùng chỗ.
@@ -143,6 +146,7 @@ def main() -> int:
     parser.add_argument("--fresh", action="store_true", help="xoá mọi ticket đã lưu trước khi bật")
     parser.add_argument("--llm-cache", choices=("off", "readwrite", "replay"), default="off",
                         help="readwrite = câu đã ghi thì $0, câu mới gọi LLM rồi ghi lại; replay = chỉ câu đã ghi")
+    parser.add_argument("--login", action="store_true", help="hiện màn đăng nhập (mặc định: tự đăng nhập user demo của màn đang mở)")
     parser.add_argument("--pg-bin", type=Path, default=Path("D:/tools/postgres16/pgsql/bin"))
     parser.add_argument("--pg-port", type=int, default=5436)
     parser.add_argument("--api-port", type=int, default=8000)
@@ -167,12 +171,13 @@ def main() -> int:
             [sys.executable, "-m", "uvicorn", "src.main:app", "--host", "127.0.0.1", "--port", str(args.api_port)],
             cwd=ROOT, env=api_env,
         ))
-        web_env = {**os.environ, "NEXT_PUBLIC_USE_MOCK": "0", "BACKEND_URL": f"http://127.0.0.1:{args.api_port}"}
+        web_env = {**os.environ, "NEXT_PUBLIC_USE_MOCK": "0", "NEXT_PUBLIC_AUTO_LOGIN": "0" if args.login else "1",
+                   "BACKEND_URL": f"http://127.0.0.1:{args.api_port}"}
         procs.append(subprocess.Popen(
             ["node", "node_modules/next/dist/bin/next", "dev", "-H", "localhost", "-p", str(args.web_port)], cwd=ROOT / "web", env=web_env,
         ))
-        print(f"Manager    http://localhost:{args.web_port}/manager   (mã 1111 · mật khẩu demo123)")
-        print(f"Analyst    http://localhost:{args.web_port}/analyst   (mã 2222 · mật khẩu demo123)")
+        print(f"Manager    http://localhost:{args.web_port}/manager{'   (mã 1111 · mật khẩu demo123)' if args.login else ''}")
+        print(f"Analyst    http://localhost:{args.web_port}/analyst{'   (mã 2222 · mật khẩu demo123)' if args.login else ''}")
         while all(p.poll() is None for p in procs):
             time.sleep(1)
         print("1 tiến trình đã dừng, tắt phần còn lại.")

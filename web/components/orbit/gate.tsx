@@ -1,13 +1,15 @@
 "use client";
 /**
- * Cổng vào /manager và /analyst. Mock: vào thẳng vai demo. Backend thật: phải đăng nhập (màn LoginGate có sẵn, "login chung
- * theme" làm sau); tự đổi vai như mock thì không có token → 401 → đăng xuất → lại đổi vai, lặp mãi.
+ * Cổng vào /manager và /analyst. Mock: vào thẳng vai demo. Backend thật: phải đăng nhập (chạy thử trên máy thì AutoLogin tự làm,
+ * còn lại là màn LoginGate có sẵn, "login chung theme" làm sau); tự đổi vai như mock thì không có token → 401 → đăng xuất → lại đổi vai, lặp mãi.
  */
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { AutoLogin } from "@/components/auth/AutoLogin";
 import { LoginGate } from "@/components/auth/LoginGate";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { USE_MOCK } from "@/lib/api";
+import { AUTO_LOGIN } from "@/lib/auth-token";
 import { homePath } from "@/lib/demo-users";
 import type { Role } from "@/lib/contract";
 import { AnalystDesk } from "@/components/desk/AnalystDesk";
@@ -30,9 +32,10 @@ function RoleGate({ role, demoId, children }: { role: Role; demoId: string; chil
   useEffect(() => {
     if (!ready || user?.role === role) return;
     if (USE_MOCK) switchUser(demoId);
-    else if (user) router.replace(homePath(user)); // vai kia đăng nhập ở đây → về màn của họ
+    else if (user && !AUTO_LOGIN) router.replace(homePath(user)); // vai kia đăng nhập ở đây → về màn của họ
   }, [ready, user, role, demoId, switchUser, router]);
 
   if (USE_MOCK) return user?.role === role && children;
+  if (AUTO_LOGIN && user && user.role !== role) return <AutoLogin userId={demoId} />; // cùng tab, mở màn của vai kia → đổi vai
   return <LoginGate>{user?.role === role && children}</LoginGate>;
 }

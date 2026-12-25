@@ -12,6 +12,9 @@ export function findUser(id: string | null | undefined): DemoUser | null {
 /** Màn mặc định theo vai. UI cũ (/ask, /tickets, /queue) vẫn mở được bằng link trực tiếp. */
 export const homePath = (u: DemoUser) => (u.role === "manager" ? "/manager" : "/analyst");
 
+/** User demo tự vào khi mở 1 đường dẫn (AUTO_LOGIN): màn của Analyst → Analyst đủ 2 domain, còn lại → Manager. */
+export const demoIdFor = (path: string) => (path.startsWith("/analyst") || path.startsWith("/queue") ? "ana_all" : "mgr_01");
+
 /**
  * Mã nhân viên (màn đăng nhập demo) → id user demo. Id giữ nguyên vì backend phân quyền theo id
  * qua cookie `demo_user`; không sửa users.json.

@@ -8,6 +8,11 @@
 const KEY = "mq_token";
 export const LOGOUT_EVENT = "mq:logout";
 
+/** Chạy thử trên máy (scripts/local_stack.py đặt biến này): tự đăng nhập user demo, bỏ trang giới thiệu, màn mở đầu và màn đăng nhập.
+ *  Bản build để deploy luôn tắt, kể cả khi lỡ đặt biến. */
+export const AUTO_LOGIN =
+  process.env.NEXT_PUBLIC_AUTO_LOGIN === "1" && process.env.NEXT_PUBLIC_USE_MOCK === "0" && process.env.NODE_ENV !== "production";
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
