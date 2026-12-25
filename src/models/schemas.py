@@ -423,9 +423,8 @@ class QueryPlan(BaseModel):
             # Khớp CAPABILITY_REGISTRY[TREND_ANALYSIS]: periods=3, max_periods=12.
             period_count_ok = 3 <= len(periods) <= 12
         elif OperationType.QUERY_METRIC in operations:
-            # query_metric cộng dồn ("Q3/2026", "gộp T8 + T9"): mỗi tháng 1 query, tối đa 12 tháng liên tiếp.
-            month_span = 1 <= len(periods) <= 12 and (len(periods) == 1 or self.params.grain == "month")
-            period_count_ok = month_span
+            # query_metric cộng dồn ("Q3/2026", "gộp T8 + T9", "tuần 36 đến 38"): mỗi kỳ 1 query, tối đa 12 kỳ liên tiếp.
+            period_count_ok = 1 <= len(periods) <= 12
         else:
             period_count_ok = len(periods) == 1
         if (

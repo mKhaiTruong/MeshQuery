@@ -60,6 +60,8 @@ MOVING_TIME = re.compile(
     r"trc|r|hnay|hqua|bgio|bh|"  # gõ tắt: "tháng trc", "tuần r"
     r"last|this|current|recent|latest|now|today|yesterday|[ymq]td)\b"
 )
+# "từng tuần", "theo tuần", "hàng tuần": chạy trên bản bỏ dấu.
+WEEKLY = re.compile(r"(?<!\w)(?:tung|moi|theo|cac|hang)\s+tuan(?!\w)|(?<!\w)weekly(?!\w)", re.IGNORECASE)
 _SHORT_YEAR_AFTER_NAM = re.compile(r"(?<!\w)(năm\s+)([0-9]{2})(?!\w|/\d)", re.IGNORECASE)
 
 

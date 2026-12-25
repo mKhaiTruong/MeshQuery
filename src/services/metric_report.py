@@ -54,9 +54,10 @@ class MetricReportInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     metric: str
-    # 1 tháng / tuần ("2026-10", "2026-W40") hoặc khoảng cộng dồn ("Q3/2026", "08–09/2026", "11/2026–01/2027").
+    # 1 tháng / tuần ("2026-10", "2026-W40") hoặc khoảng cộng dồn ("Q3/2026", "08–09/2026", "11/2026–01/2027", "W36–W38/2026").
     period: str = Field(
         pattern=r"^(?:\d{4}-(?:0[1-9]|1[0-2]|W(?:0[1-9]|[1-4]\d|5[0-3]))"
+        r"|W(?:0[1-9]|[1-4]\d|5[0-3])(?:/\d{4})?–W(?:0[1-9]|[1-4]\d|5[0-3])/\d{4}"
         r"|Q[1-4]/\d{4}|(?:0[1-9]|1[0-2])–(?:0[1-9]|1[0-2])/\d{4}|(?:0[1-9]|1[0-2])/\d{4}–(?:0[1-9]|1[0-2])/\d{4})$"
     )
     scope: MetricScope

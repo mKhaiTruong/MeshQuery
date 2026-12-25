@@ -68,23 +68,16 @@ class _SelectedQuery:
 
 
 _BUCKET_LABEL = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2]|W[0-9]{2})")
-_MAX_CUMULATIVE_MONTHS = 12  # cùng trần với trend_analysis (max_periods=12)
+_MAX_CUMULATIVE_PERIODS = 12  # cùng trần với trend_analysis (max_periods=12)
 
 
-def _month_windows(start: date, end: date) -> list[tuple[date, date]]:
-    """Split whole months [start, end) into one window per month; empty when not on month bounds."""
-    if start.day != 1 or end.day != 1 or start >= end:
-        return []
-    windows = []
-    while start < end:
-        following = date(start.year + start.month // 12, start.month % 12 + 1, 1)
-        windows.append((start, following))
-        start = following
-    return windows
+def _span_windows(start: date, end: date, grain: str) -> list[tuple[date, date]]:
+    """Split [start, end) into one window per whole month / ISO week; empty when it does not start and end on one."""
+    return trend_windows(start, end, grain, minimum=1, maximum=2000)
 
 
 def _period_label(start: date, end: date, grain: str) -> str | None:
-    """Return the label of one whole grain period, or of a span of whole months.
+    """Return the label of one whole grain period, or of a span of whole months / weeks.
 
     Safety net behind the Planner's period check: a range that is not whole periods
     ("01/10 → 16/10", a single day, "15/08 → 01/11") gets None, so it is never
@@ -99,20 +92,21 @@ def _period_label(start: date, end: date, grain: str) -> str | None:
         "2026-10" / "2026-W03" for exactly one month / ISO week (the query period
         format); with grain month, "Q3/2026" for an exact quarter and "08–09/2026" or
         "11/2026–01/2027" for other spans of whole months (query_metric cộng dồn);
-        None otherwise.
+        with grain week, "W36–W38/2026" or "W52/2026–W02/2027"; None otherwise.
     """
     if is_full_grain_period(start, end, grain):
         if grain == "week":
             year, week, _ = start.isocalendar()
             return f"{year:04d}-W{week:02d}"
         return f"{start.year:04d}-{start.month:02d}"
-    if grain != "month":
+    windows = _span_windows(start, end, grain)
+    if len(windows) < 2:
         return None
-    months = _month_windows(start, end)
-    if len(months) < 2:
-        return None
-    last = months[-1][0]
-    if len(months) == 3 and start.year == last.year and start.month % 3 == 1:
+    last = windows[-1][0]
+    if grain == "week":
+        (first_year, first_week, _), (last_year, last_week, _) = start.isocalendar(), last.isocalendar()
+        return f"W{first_week:02d}{'' if first_year == last_year else f'/{first_year:04d}'}–W{last_week:02d}/{last_year:04d}"
+    if len(windows) == 3 and start.year == last.year and start.month % 3 == 1:
         return f"Q{start.month // 3 + 1}/{start.year:04d}"
     if start.year == last.year:
         return f"{start.month:02d}–{last.month:02d}/{start.year:04d}"
@@ -121,7 +115,7 @@ def _period_label(start: date, end: date, grain: str) -> str | None:
 
 _CHANNEL_DISPLAY = {"facebook": "Facebook", "google": "Google", "tiktok": "TikTok", "email": "Email"}
 _SINGLE_MONTH_LABEL = re.compile(r"([0-9]{4})-(0[1-9]|1[0-2])")
-_MONTH_SPAN_LABEL = re.compile(r"([0-9]{2})(?:/([0-9]{4}))?–([0-9]{2})/([0-9]{4})")
+_SPAN_LABEL = re.compile(r"(W?)([0-9]{2})(?:/([0-9]{4}))?–W?([0-9]{2})/([0-9]{4})")
 CLARIFICATION_MESSAGE = "Cần làm rõ yêu cầu phân tích."  # message chung khi hỏi lại bằng chip (không có proposal)
 
 
@@ -129,14 +123,14 @@ def _period_text(label: str) -> str:
     """Turn a `_period_label` result into the Vietnamese phrase of the proposal sentence.
 
     Months drop the leading zero everywhere: "tháng 8/2026", "tháng 8–9/2026",
-    "tháng 11/2026–1/2027". Quarters and ISO weeks keep their label.
+    "tháng 11/2026–1/2027". A span of weeks reads "tuần 36–38/2026"; quarters and single ISO weeks keep their label.
     """
     if month := _SINGLE_MONTH_LABEL.fullmatch(label):
         return f"tháng {int(month[2])}/{month[1]}"
-    if span := _MONTH_SPAN_LABEL.fullmatch(label):
-        first, first_year, last, last_year = span.groups()
+    if span := _SPAN_LABEL.fullmatch(label):
+        week, first, first_year, last, last_year = span.groups()
         start = f"{int(first)}/{first_year}" if first_year else str(int(first))
-        return f"tháng {start}–{int(last)}/{last_year}"
+        return f"{'tuần' if week else 'tháng'} {start}–{int(last)}/{last_year}"
     return label  # Q3/2026, 2026-W43
 
 
@@ -277,16 +271,17 @@ def build_query_plan(
         return _unsupported("SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.")
 
     windows = [(params.period_start, params.period_end)]
-    # query_metric trên nhiều tháng ("gộp T8 + T9", "Q3/2026"): mỗi tháng 1 query (SQL template group theo tháng),
+    # query_metric trên nhiều tháng / tuần ("gộp T8 + T9", "Q3/2026"): mỗi kỳ 1 query (SQL template group theo kỳ),
     # evidence cộng dồn theo campaign; span_label là nhãn cả khoảng cho summary / báo cáo.
     span_label = None
-    if analysis.intent == PlannerIntent.QUERY_METRIC and params.grain == "month":
+    if analysis.intent == PlannerIntent.QUERY_METRIC:
         label = _period_label(params.period_start, params.period_end, params.grain)
         if label is not None and not _BUCKET_LABEL.fullmatch(label):
-            months = _month_windows(params.period_start, params.period_end)
-            if len(months) > _MAX_CUMULATIVE_MONTHS:
-                return _unsupported(f"Khoảng cộng dồn tối đa {_MAX_CUMULATIVE_MONTHS} tháng.")
-            span_label, windows = label, months
+            parts = _span_windows(params.period_start, params.period_end, params.grain)
+            if len(parts) > _MAX_CUMULATIVE_PERIODS:
+                unit = "tuần" if params.grain == "week" else "tháng"
+                return _unsupported(f"Khoảng cộng dồn tối đa {_MAX_CUMULATIVE_PERIODS} {unit}.")
+            span_label, windows = label, parts
     if params.compare_start is not None and params.compare_end is not None:
         windows.append((params.compare_start, params.compare_end))
     if capability.max_periods is not None:
@@ -300,7 +295,8 @@ def build_query_plan(
     for start, end in windows:
         label = _period_label(start, end, params.grain)
         if label is None or not _BUCKET_LABEL.fullmatch(label) or label in periods:
-            return _unsupported("Mỗi khoảng ngày phải nằm trong một kỳ riêng theo grain đã chọn.")
+            unit = "tuần" if params.grain == "week" else "tháng"
+            return _unsupported(f"Câu này chỉ tính được trên đúng 1 {unit} trọn vẹn, chưa gộp được nhiều {unit}. Hãy hỏi từng {unit}.")
         periods.append(label)
 
     metrics = [name for name in METRIC_REGISTRY if name in metric_names]

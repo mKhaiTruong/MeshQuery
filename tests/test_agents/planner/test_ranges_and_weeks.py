@@ -1,0 +1,159 @@
+"""Ranges with a year at both ends ("tháng 8/2026 đến tháng 10/2026") and questions asked in weeks.
+
+The LLM is a stub that already chose the right intent: these tests are about the period, the grain and the plan the
+code makes of it. Before 2026-12-25 a range with a hole in the middle was asked back, and every weekly question of the
+Manager screen (which sends no grain, so "month") was too.
+"""
+
+import json
+from datetime import date
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from src.agents.plan_builder import QueryValidator, _period_label, build_query_plan
+from src.agents.planner import PlannerTicket, analyze_ticket
+from src.agents.planner_periods import (
+    asks_cumulative_range,
+    asks_in_weeks,
+    resolve_periods,
+    resolve_trend_range,
+    trend_range_hint,
+)
+from src.agents.query_registry import METRIC_REGISTRY
+from src.models.schemas import PlannerStatus
+
+LABELS = {"ad_spend": "chi phí quảng cáo", "reconciled_revenue": "doanh thu đối soát"}
+AUG_TO_OCT = (date(2026, 8, 1), date(2026, 11, 1))
+W36_TO_W38 = (date(2026, 8, 31), date(2026, 9, 21))
+
+
+async def ask(question, intent="query_metric", metric="ad_spend", grain="month", **extra):
+    """Run the Planner on a ticket as the Manager screen sends it (grain "month")."""
+    plan = {
+        "status": "ready", "intent": intent, "metrics": [metric], "domains": sorted(METRIC_REGISTRY[metric].domains),
+        "filters": {"grain": grain}, "suggestions": [], **extra,
+    }
+    verdict = {"verdict": "match", "metric": metric, "quote": LABELS[metric]}
+
+    def answer(messages, *_, **__):
+        return AIMessage(content=json.dumps(verdict if "verdict" in str(messages) else plan))
+
+    llm = Mock(ainvoke=AsyncMock(side_effect=answer))
+    return (await analyze_ticket(PlannerTicket(question=question, grain=grain), llm=llm)).analysis
+
+
+def build(analysis):
+    validator = Mock(spec=QueryValidator)
+    validator.estimate_rows.return_value = 1
+    return build_query_plan(analysis, validator=validator, max_rows_scanned=100)
+
+
+@pytest.mark.parametrize("words", [
+    "tháng 8/2026 đến tháng 10/2026",
+    "từ tháng 8/2026 đến hết tháng 10/2026",
+    "từ tháng 8/2026 cho tới hết tháng 10/2026",
+    "T8/2026 - T10/2026",
+    "2026-08 đến 2026-10",
+    "tháng 8/2026 den het tháng 10/2026",
+])
+def test_range_with_both_years_takes_the_months_in_between(words):
+    """Cả đoạn, gồm tháng 9 ở giữa; trước đây "hai kỳ rời nhau" → hỏi lại."""
+    assert resolve_periods(PlannerTicket(question=f"Tổng chi phí quảng cáo {words}"), False) == (AUG_TO_OCT, None)
+    assert asks_cumulative_range(PlannerTicket(question=f"Tổng chi phí quảng cáo {words}"))
+
+
+@pytest.mark.parametrize("question", [
+    "Tổng chi phí tháng 8/2026 và tháng 10/2026",  # 2 tháng rời: không cộng lén tháng 9
+    "Tổng chi phí tháng 10/2026 đến tháng 8/2026",  # ngược
+    "Tổng chi phí tháng 8/2026 đến tháng 9/2026 và tháng 11/2026",
+    "Chi phí từ tháng 8/2026 đến tháng 10/2026 tăng bao nhiêu",  # hỏi thay đổi: tổng là số sai
+    "Chi phí từ tháng 8/2026 đến tháng 10/2026 tang bao nhieu",
+    "Chi phí từ tháng 8/2026 đến tháng 10/2026 thay đổi bao nhiêu",
+    "Chi phí từ tháng 8/2026 đến tháng 10/2026 chênh bao nhiêu",
+])
+def test_not_a_range_is_still_asked_back(question):
+    with pytest.raises(ValueError, match="non_contiguous_periods"):
+        resolve_periods(PlannerTicket(question=question), False)
+
+
+def test_comparison_keeps_reading_two_months():
+    """"so sánh … từ tháng 8/2026 đến tháng 10/2026" = 2 kỳ, không thành một khoảng."""
+    ticket = PlannerTicket(question="So sánh chi phí từ tháng 8/2026 đến tháng 10/2026")
+    assert resolve_periods(ticket, True) == ((date(2026, 10, 1), date(2026, 11, 1)), (date(2026, 8, 1), date(2026, 9, 1)))
+
+
+def test_trend_reads_until_the_end_of_the_last_month():
+    ticket = PlannerTicket(question="Xu hướng chi phí từ tháng 8/2026 đến hết tháng 10/2026")
+    assert resolve_trend_range(ticket) == AUG_TO_OCT
+
+
+@pytest.mark.parametrize("intent", ["query_metric", "trend_analysis", "compare_period"])
+async def test_total_over_a_range_is_one_sum_whatever_the_llm_picks(intent):
+    analysis = await ask("Tổng chi phí quảng cáo từ tháng 8/2026 đến tháng 10/2026", intent)
+    assert (analysis.status, analysis.intent) == (PlannerStatus.READY, "query_metric")
+    plan = build(analysis).plan
+    assert [query.period for query in plan.queries] == ["2026-08", "2026-09", "2026-10"]
+    assert plan.operations[-1].args["period"] == "08–10/2026"
+
+
+@pytest.mark.parametrize(("question", "weeks"), [
+    ("doanh thu tuần 40/2026", True),
+    ("so sánh tuần 40/2026 với tuần 41/2026", True),
+    ("chi phí 2026-W40", True),
+    ("chi phí theo từng tuần trong tháng 10/2026", True),
+    ("chi phi moi tuan trong thang 10/2026", True),
+    ("doanh thu tháng 10/2026", False),
+    ("doanh thu tháng 10/2026, tuần 40/2026", False),  # 2 loại kỳ: để đường cũ hỏi lại
+    ("doanh thu bao nhiêu", False),
+])
+def test_question_says_whether_it_talks_in_weeks(question, weeks):
+    assert asks_in_weeks(question) is weeks
+
+
+async def test_one_week_is_answered_on_a_month_ticket():
+    analysis = await ask("doanh thu đối soát tuần 40/2026", metric="reconciled_revenue")
+    assert (analysis.status, analysis.filters.grain) == (PlannerStatus.READY, "week")
+    assert [query.period for query in build(analysis).plan.queries] == ["2026-W40"]
+
+
+async def test_two_weeks_are_compared_on_a_month_ticket():
+    analysis = await ask("so sánh chi phí quảng cáo tuần 40/2026 với tuần 41/2026", "compare_period")
+    assert [query.period for query in build(analysis).plan.queries] == ["2026-W41", "2026-W40"]
+
+
+async def test_weeks_in_a_range_are_added_up():
+    analysis = await ask("doanh thu đối soát tuần 36/2026 đến tuần 38/2026", metric="reconciled_revenue")
+    assert (analysis.filters.period_start, analysis.filters.period_end) == W36_TO_W38
+    plan = build(analysis).plan
+    assert [query.period for query in plan.queries] == ["2026-W36", "2026-W37", "2026-W38"]
+    assert plan.operations[-1].args["period"] == "W36–W38/2026"
+
+
+async def test_more_weeks_than_a_plan_holds_are_refused_in_weeks():
+    result = build(await ask("doanh thu đối soát tuần 32/2026 đến tuần 45/2026", metric="reconciled_revenue"))
+    assert (result.status, result.error.message) == (PlannerStatus.UNSUPPORTED, "Khoảng cộng dồn tối đa 12 tuần.")
+
+
+async def test_weekly_trend_over_months_is_never_drawn_by_month():
+    """Trước đây "theo tuần từ tháng 8 đến tháng 11" ra 4 cột tháng mà không báo gì."""
+    analysis = await ask("xu hướng chi phí quảng cáo theo tuần từ tháng 8 đến tháng 11/2026", "trend_analysis")
+    assert analysis.status == PlannerStatus.NEEDS_CLARIFICATION
+    assert analysis.suggestions == ["Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp, ví dụ tuần 37/2026 đến tuần 48/2026."]
+
+
+def test_trend_hint_only_offers_whole_weeks_inside_the_range():
+    october = (date(2026, 10, 1), date(2026, 11, 1))
+    assert trend_range_hint(october, "week").endswith("ví dụ tuần 41/2026 đến tuần 43/2026.")
+    assert trend_range_hint((date(2026, 10, 1), date(2026, 10, 20)), "week").endswith("liên tiếp.")
+    assert trend_range_hint(october, "month") == "Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp."
+
+
+@pytest.mark.parametrize(("start", "end", "label"), [
+    (date(2026, 8, 31), date(2026, 9, 21), "W36–W38/2026"),
+    (date(2026, 12, 21), date(2027, 1, 18), "W52/2026–W02/2027"),
+    (date(2026, 9, 1), date(2026, 9, 21), None),  # không bắt đầu từ thứ Hai
+])
+def test_label_of_a_span_of_weeks(start, end, label):
+    assert _period_label(start, end, "week") == label

@@ -131,8 +131,8 @@ def test_reconciled_roas_left_joins_sales_onto_marketing_campaigns():
     assert validate_metric_summary(text, evidence).passed
 
 
-def _cumulative_plan(metric, start=(2026, 8, 1), end=(2026, 10, 1)):
-    """Build a real query_metric plan over whole months [start, end) (default 08–09/2026), one query per month and domain."""
+def _cumulative_plan(metric, start=(2026, 8, 1), end=(2026, 10, 1), grain="month"):
+    """Build a real query_metric plan over whole months / weeks [start, end) (default 08–09/2026), one query per period and domain."""
     from datetime import date
     from unittest.mock import Mock
 
@@ -144,7 +144,7 @@ def _cumulative_plan(metric, start=(2026, 8, 1), end=(2026, 10, 1)):
     analysis = PlannerAnalysis(
         status=PlannerStatus.READY, intent=PlannerIntent.QUERY_METRIC,
         domains=[domain for domain in Domain if domain in METRIC_REGISTRY[metric].domains], metrics=[metric],
-        filters=AnalysisFilters(grain="month", period_start=date(*start), period_end=date(*end)),
+        filters=AnalysisFilters(grain=grain, period_start=date(*start), period_end=date(*end)),
         metric_scope="total",
     )
     validator = Mock(spec=QueryValidator)
@@ -189,6 +189,16 @@ def test_cumulative_raw_metric_sums_every_month():
     months = {"2026-08": [["2026-08", "fb_1", "FB", "facebook", "100.10", 0]], "2026-09": [["2026-09", "fb_1", "FB", "facebook", 200, 0]]}
     evidence = build_metric_evidence(plan, [_result(query, months[query.period]) for query in plan.queries])
     assert evidence.total_value == Decimal("300.10")
+
+
+def test_cumulative_weeks_are_summed_and_named_as_weeks():
+    plan = _cumulative_plan("ad_spend", (2026, 8, 31), (2026, 9, 21), "week")
+    spend = {"2026-W36": 100, "2026-W37": 20, "2026-W38": 3}
+    results = [_result(query, [[query.period, "fb_1", "FB", "facebook", spend[query.period], 0]]) for query in plan.queries]
+    evidence = build_metric_evidence(plan, results)
+    assert (evidence.total_value, evidence.period) == (Decimal("123"), "W36–W38/2026")
+    text = render_metric_summary(evidence)
+    assert "W36–W38/2026" in text and validate_metric_summary(text, evidence).passed
 
 
 def test_cumulative_rows_still_checked_against_their_own_month():

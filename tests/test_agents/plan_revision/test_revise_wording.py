@@ -148,7 +148,7 @@ async def test_case3_quarter_vs_month_comparison_is_unsupported_by_design(guard)
     assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 10, 1), date(2027, 1, 1))
     built = await revise(guard, plan, feedback, classifier(period="toàn bộ Q4/2026"))
     assert built.status == PlannerStatus.UNSUPPORTED and built.plan is None
-    assert "kỳ riêng theo grain" in built.error.message
+    assert "chưa gộp được nhiều tháng" in built.error.message
 
 
 async def test_case4_low_ratio_and_spoken_exclusion_together(guard):

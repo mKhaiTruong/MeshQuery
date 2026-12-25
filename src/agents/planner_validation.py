@@ -64,11 +64,13 @@ from src.agents.planner_periods import (
     _period_chips,
     _unsupported_period_coverage_issue,
     asks_cumulative_range,
+    asks_in_weeks,
     explicit_low_ratio,
     period_coverage_issue,
     resolve_periods,
     resolve_trend_range,
     ticket_periods,
+    trend_range_hint,
 )
 from src.agents.query_registry import (
     EXCLUSION_CHANNELS,
@@ -548,7 +550,7 @@ def _validate_analysis(
     elif result.metric_scope is not None:
         raise ValueError("metric_scope_requires_query_metric")
 
-    grain = ticket.grain or filters.grain or "month"
+    grain = "week" if asks_in_weeks(ticket.question) else ticket.grain or filters.grain or "month"
     suggestions = []
     # Chip "Lọc ROAS đối soát < X" đã chốt chỉ số: câu gốc nhắc cả 2 ROAS nhưng không hỏi lại "ROAS nào".
     roas_filter_chip = (
@@ -582,7 +584,7 @@ def _validate_analysis(
         if target is not None and capability.max_periods is not None:
             series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
             if not series or (result.trend_periods is not None and result.trend_periods != series):
-                suggestions.append("Ghi rõ khoảng từ 3 đến 12 kỳ đầy đủ, liên tiếp theo grain đã chọn.")
+                suggestions.append(trend_range_hint(target, grain))
     except (ValueError, OverflowError) as exc:
         target = base = None
         if str(exc) == "conflicting_period_hint":

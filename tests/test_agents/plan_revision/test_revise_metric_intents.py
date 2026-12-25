@@ -106,6 +106,22 @@ async def test_period_fast_path_trend_range(guard):
     assert built.plan.operations[-1].args["periods"] == ["2026-07", "2026-08", "2026-09"]
 
 
+@pytest.mark.parametrize(("feedback", "grain", "periods", "span"), [
+    ("Đổi kỳ sang tháng 8/2026 đến hết tháng 10/2026", "month", ["2026-08", "2026-09", "2026-10"], "08–10/2026"),
+    ("Đổi sang tuần 40/2026", "week", ["2026-W40"], None),
+    ("Đổi sang tuần 36/2026 đến tuần 38/2026", "week", ["2026-W36", "2026-W37", "2026-W38"], "W36–W38/2026"),
+])
+async def test_period_fast_path_reads_ranges_and_switches_between_months_and_weeks(guard, feedback, grain, periods, span):
+    llm = unused_llm()
+    built = await revise(guard, metric_plan(guard, PlannerIntent.QUERY_METRIC), feedback, llm)
+    llm.ainvoke.assert_not_awaited()
+    assert built.plan.params.grain == grain
+    assert [query.period for query in built.plan.queries] == periods
+    assert built.plan.operations[-1].args.get("period") == span
+    back = await revise(guard, built.plan, "Đổi sang tháng 9/2026", llm, revision=5)
+    assert (back.plan.params.grain, [query.period for query in back.plan.queries]) == ("month", ["2026-09"])
+
+
 async def test_period_fast_path_trend_single_month_asks_back(guard):
     llm = unused_llm()
     built = await revise(guard, metric_plan(guard, PlannerIntent.TREND_ANALYSIS), "Đổi kỳ sang 2026-09", llm)
