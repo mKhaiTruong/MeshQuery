@@ -17,6 +17,7 @@ from src.agents.query_registry import (
     Domain,
     PlannerIntent,
 )
+from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus
 
 
@@ -83,6 +84,8 @@ class PlannerAnalysis(BaseModel):
     _unsupported_message: str | None = PrivateAttr(default=None)
     # Ứng viên đề xuất (#120): bản READY khi tin phạm vi kênh của LLM. Private → không vào prompt / schema.
     _proposed: "PlannerAnalysis | None" = PrivateAttr(default=None)
+    # Số tiền Manager muốn cộng / trừ, code đọc từ câu hỏi (manager_amount.py). Private → LLM không tự thêm được phép tính.
+    _amount: ManagerAmount | None = PrivateAttr(default=None)
 
     @classmethod
     def unsupported(cls, message: str) -> Self:
@@ -119,6 +122,17 @@ class PlannerAnalysis(BaseModel):
         """
         copy = self.model_copy()
         copy._proposed = candidate
+        return copy
+
+    @property
+    def amount(self) -> ManagerAmount | None:
+        """Return the amount the Manager adds to / subtracts from the result, or None."""
+        return self._amount
+
+    def with_amount(self, amount: ManagerAmount | None) -> Self:
+        """Return a copy carrying ``amount``; fields and other private state are unchanged."""
+        copy = self.model_copy()
+        copy._amount = amount
         return copy
 
 

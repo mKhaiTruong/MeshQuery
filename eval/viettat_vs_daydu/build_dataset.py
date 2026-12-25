@@ -7,7 +7,10 @@ thêm bản VIẾT TẮT bằng code; nhãn giữ nguyên. Hai bản cùng `fami
 Bảng viết tắt CHỈ gồm chữ tắt user thật đã gõ trong AR12 + HO1 (dt, cp, qc, ds, bc, bn, ko, cty, vs, fb, gg, t10, tr)
 → đo đúng kiểu gõ của user, không bịa kiểu tắt mới.
 
-    python eval/viettat_vs_daydu/build_dataset.py      # ghi vtdd_v1.yaml (chạy lại ra y hệt)
+    python eval/viettat_vs_daydu/build_dataset.py      # ghi vtdd_v1.yaml
+
+Đừng chạy lại: 2026-12-25 nhãn N83 đổi từ unsupported sang ready và được sửa thẳng trong vtdd_v1.yaml. Chạy lại thì ``QUOTA``
+bốc mẫu trên nhóm nhãn mới → ra bộ câu khác, hết so được với các số đã đo.
 """
 
 import random

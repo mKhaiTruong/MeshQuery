@@ -47,6 +47,9 @@ PYTHONIOENCODING=utf-8 .venv/Scripts/python eval/ar12/act_eval.py compare --base
 
 **Dấu vân tay cấu hình (`fingerprint`)**: mỗi report có `report["fingerprint"]` (`eval/fingerprint.py`): mọi cờ trong `catalog/flags.yaml` kèm nguồn (`env` / `.env` / `default`; cờ `secret` ghi `***`), sha256 rút gọn của `prompts/*.md`, `catalog/*.yaml`, ngân hàng few-shot `planner_examples.yaml` và file dataset, model Planner / cascade / embedding / gate + host provider (không key), git sha + `dirty` (bỏ qua `eval/**/results/`). `compare` in mục **⚙️ config diff** ngay trên dòng VERDICT (cờ nào khác, nguồn ở đâu, file nào đổi hash, model nào đổi); giống hết → `⚙️ config: identical (except git sha)`. Baseline cũ chưa có fingerprint → chỉ so khối `rag` + `cascade_model` và nói rõ. Không bao giờ làm `compare` fail, chỉ làm nó "ồn".
 
+> **2026-12-25: N83 ("trừ đi 20 triệu") đổi nhãn từ chối → ready** (Khuê duyệt, app đã làm được phép tính này). Các báo cáo live cũ chấm N83 theo
+> nhãn cũ; câu gửi LLM cũng đã khác (bỏ phần số tiền) nên replay smoke26 sẽ thiếu N83 tới khi ghi lại bằng `--llm-cache readwrite`.
+
 Thêm `--quiet` để chỉ in câu không PASS + 1 dòng tổng (chi tiết vẫn ở `--output`). Thêm `--only N02,N03` để chạy vài câu; smoke: `--only $(cat eval/ar12/smoke26.txt)`.
 Cascade **bật trong `baseline`** (mini hỏi lại → hỏi lại gpt-4.1-mini). Tắt (mini-only): `--profile mini_only`; đổi model: thêm profile mới trong `catalog/eval_profiles.yaml`.
 

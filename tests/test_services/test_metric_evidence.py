@@ -431,3 +431,33 @@ def test_large_vnd_total_renders_grouped_and_still_validates():
     assert text.endswith("Giá trị tổng hợp là 400.000.000 VND.")
     assert validate_metric_summary(text, evidence).passed
     assert not validate_metric_summary(text.replace("400.000.000", "400000000.00"), evidence).passed
+
+
+@pytest.mark.parametrize(("change", "words", "result"), [
+    ({"op": "subtract", "amount": "50", "note": "dự phòng"}, "Trừ 50 VND do Manager đưa vào (dự phòng), còn {} VND.", -50),
+    ({"op": "add", "amount": "50"}, "Cộng 50 VND do Manager đưa vào, thành {} VND.", 50),
+    ({"op": "subtract", "amount": "5000"}, "Trừ 5.000 VND do Manager đưa vào, còn {} VND.", -5000),  # âm vẫn nói đúng số
+])
+def test_manager_amount_is_applied_after_the_total_and_named_as_theirs(change, words, result):
+    plan, results = make_plan("ad_spend"), [marketing_result(MKT_ROWS)]
+    plain = build_metric_table(plan, results)
+    plan.operations[-1].args["adjustment"] = change
+    table, evidence = build_metric_table(plan, results), build_metric_evidence(plan, results)
+
+    assert (table.rows, table.total) == (plain.rows, plain.total)  # số từ dữ liệu không đổi
+    assert table.adjustment.result == plain.total + result == evidence.adjustment.result
+    summary = render_metric_summary(evidence)
+    assert summary.endswith(words.format(format_value(table.adjustment.result, "VND")))
+    assert validate_metric_summary(summary, evidence).passed
+    assert not validate_metric_summary(summary.replace("do Manager đưa vào", ""), evidence).passed  # Gate 2 khoá lời
+    assert not same_metric_table(plain, table)
+
+
+def test_manager_amount_on_no_data_or_on_roas():
+    empty, roas = make_plan("ad_spend"), make_plan("reported_roas")
+    for plan in (empty, roas):
+        plan.operations[-1].args["adjustment"] = {"op": "subtract", "amount": "50"}
+    assert build_metric_table(empty, [marketing_result([])]).adjustment is None
+    assert render_metric_summary(build_metric_evidence(empty, [marketing_result([])])).endswith("Không có dữ liệu.")
+    with pytest.raises(MetricEvidenceError, match="invalid_adjustment"):
+        build_metric_table(roas, [marketing_result(MKT_ROWS)])

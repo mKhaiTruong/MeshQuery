@@ -7,6 +7,8 @@ Paired benchmark, cùng khuôn `eval/codau_vs_khongdau/`: **cùng 45 câu**, m�
   20 ready / 15 hỏi lại / 10 từ chối (hết pool ready), seed 20261215, không lọc theo kết quả app. Bản viết tắt sinh
   bằng code, **chỉ dùng chữ tắt user thật đã gõ** trong AR12 + HO1: dt, cp, qc, ds, bc, bn, ko, cty, vs, fb, gg, tr,
   `tháng 10` → `t10`.
+- ⚠️ 2026-12-25: cặp N83 ("trừ đi 20 triệu") đổi nhãn từ chối → ready vì app đã làm được phép tính này; sửa thẳng trong `vtdd_v1.yaml`
+  (nay 21 / 15 / 9). Các số live bên dưới đo với nhãn cũ. Đừng chạy lại `build_dataset.py`, nó sẽ bốc ra bộ câu khác.
 - So sánh: `python eval/paired_compare.py <result.json> [--markdown]` — PASS theo nhãn, cặp tệ đi / tốt lên, và
   **flake rate** (repeats ≥ 2: % câu mà các lượt cho output khác nhau, so `kind` + `planner_analysis`).
 

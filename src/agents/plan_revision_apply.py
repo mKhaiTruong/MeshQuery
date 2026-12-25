@@ -36,6 +36,7 @@ from src.agents.query_registry import (
     catalog_channel,
     normalize_channels,
 )
+from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus, QueryPlan
 
 
@@ -93,6 +94,7 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
     )
     try:
         parameters: dict[str, Any] = {}
+        amount = ManagerAmount.model_validate(args["adjustment"]) if args.get("adjustment") else None
         if intent == PlannerIntent.QUERY_METRIC:
             parameters["metric_scope"] = args["scope"]
         elif intent == PlannerIntent.RANK_METRIC:
@@ -112,7 +114,7 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
             metrics=metrics,
             filters=filters,
             **parameters,
-        )
+        ).with_amount(amount)  # Analyst đổi kỳ / kênh thì phép tính của Manager vẫn còn
     except (KeyError, TypeError, ValueError, ArithmeticError):
         raise PlanBuildError("invalid_capability_parameters") from None
 

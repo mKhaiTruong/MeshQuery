@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.agents.capability_registry import MetricScope
 from src.agents.query_registry import METRIC_REGISTRY
+from src.models.manager_amount import AdjustedTotal
 from src.services.report_grounding import GroundingResult
 
 METRIC_LABELS = {
@@ -62,6 +63,7 @@ class MetricReportInput(BaseModel):
     coverage: Literal["marketing_campaigns", "sales_attributed_campaigns", "marketing_left_join_sales"]
     campaign_count: int = Field(ge=0)
     total_value: Decimal | None = Field(default=None, allow_inf_nan=False)
+    adjustment: AdjustedTotal | None = None  # số tiền Manager đưa vào + kết quả sau khi cộng / trừ vào total_value
     source_query_ids: tuple[str, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -89,6 +91,10 @@ class MetricReportInput(BaseModel):
             raise ValueError("Unexpected total value")
         if self.scope == "total" and self.campaign_count and not metric.inputs and self.total_value is None:
             raise ValueError("Missing total value")
+        if self.adjustment is not None and (
+            self.total_value is None or metric.inputs or self.adjustment.result != self.adjustment.applied_to(self.total_value)
+        ):
+            raise ValueError("Adjustment does not match the total value")
         return self
 
 
@@ -101,7 +107,17 @@ def render_metric_summary(evidence: MetricReportInput) -> str:
     if evidence.total_value is None:
         return f"{prefix} Không xác định được giá trị tổng hợp."
     unit = "lần" if METRIC_REGISTRY[evidence.metric].inputs else "VND"
-    return f"{prefix} Giá trị tổng hợp là {format_value(evidence.total_value, unit)} {unit}."
+    return f"{prefix} Giá trị tổng hợp là {format_value(evidence.total_value, unit)} {unit}.{_adjusted(evidence.adjustment, unit)}"
+
+
+def _adjusted(change: AdjustedTotal | None, unit: str) -> str:
+    """" Trừ 20.000.000 VND do Manager đưa vào (ngân sách dự phòng), còn 860.000.000 VND.": nói rõ số nào không từ dữ liệu."""
+    if change is None:
+        return ""
+    verb, becomes = ("Cộng", "thành") if change.op == "add" else ("Trừ", "còn")
+    note = f" ({change.note})" if change.note else ""
+    amount, result = format_value(change.amount, unit), format_value(change.result, unit)
+    return f" {verb} {amount} {unit} do Manager đưa vào{note}, {becomes} {result} {unit}."
 
 
 def validate_metric_summary(summary: str, evidence: MetricReportInput) -> GroundingResult:

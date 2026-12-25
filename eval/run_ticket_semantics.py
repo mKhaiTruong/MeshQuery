@@ -74,6 +74,9 @@ def plan_snapshot(plan: QueryPlan, bindings: dict) -> dict:
     for key in ("channels", "exclude_channels"):
         if value["params"].get(key):
             value["params"][key].sort()
+    for operation in value["operations"]:
+        if adjustment := operation["args"].get("adjustment"):
+            adjustment.pop("note", None)  # chữ Manager gõ (có / không dấu, hoa / thường), chỉ để hiện → không chấm
     for query in value["queries"]:
         for field in ("sql", "est_cost", "diff_from_template", "variant_reason"):
             del query[field]

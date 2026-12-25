@@ -5,6 +5,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
+from dataclasses import replace
 from functools import cache
 from time import perf_counter
 from typing import TypeVar
@@ -28,6 +29,7 @@ from src.agents.agentic_rag.planner_context import (
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
+from src.agents.manager_amount import split_manager_amount, with_manager_amount
 from src.agents.planner_channels import _ASCII_TRU as _ASCII_TRU
 from src.agents.planner_channels import _ASCII_TRU_COMPOUND as _ASCII_TRU_COMPOUND
 from src.agents.planner_channels import _CHANNEL_COMPARISON as _CHANNEL_COMPARISON
@@ -500,6 +502,8 @@ async def analyze_ticket(
     That copy feeds every code guard; the caller's ``ticket`` is left untouched for display.
     The LLM calls (Planner and verifier) get the same copy, except that clarification lines
     holding a channel chip are first folded into one line by ``_llm_question`` (#127).
+    An amount the Manager adds / subtracts ("trừ đi 20 triệu") is taken out of the copy by code and put back on the
+    result (``manager_amount.py``), so the LLM can neither drop nor compute it.
     """
     guardrails.log_injection_markers(ticket.question, source="planner")  # chỉ log, không chặn
     question = raw_question = ticket.question
@@ -510,8 +514,26 @@ async def analyze_ticket(
         # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
         question = resolve_this_year(question, as_of_date().year)
         # Kỳ ngoài dữ liệu + dòng trả lời chọn kỳ khác → thay kỳ cũ, không để LLM đọc thành so sánh 2 kỳ.
-        ticket = ticket.model_copy(update={"question": replace_uncovered_period(_expand_short_years(question))})
+        question, amount = split_manager_amount(replace_uncovered_period(_expand_short_years(question)))
+        ticket = ticket.model_copy(update={"question": question})
         step.output(ticket.question)
+    run = await _analyze_normalized(
+        ticket, raw_question, llm, observe_response, knowledge_scope, knowledge_retriever, observe_retrieval, retriever,
+    )
+    return replace(run, analysis=with_manager_amount(run.analysis, amount, ticket.question))
+
+
+async def _analyze_normalized(
+    ticket: PlannerTicket,
+    raw_question: str,
+    llm: Runnable | None,
+    observe_response: Callable[[object, float], None] | None,
+    knowledge_scope: RetrievalScope | None,
+    knowledge_retriever: KnowledgeRetriever | None,
+    observe_retrieval: Callable[[RetrievalTrace], None] | None,
+    retriever: ExampleRetriever | None,
+) -> PlannerRun:
+    """Guards → few-shot + context → Planner LLM for a question ``analyze_ticket`` has already normalized."""
     # Few-shot chạy song song với guard / junk gate / business context; _system_prompt chỉ chờ phần ngân sách còn lại.
     few_shot = _start_example_search(ticket.question, retriever)
     try:

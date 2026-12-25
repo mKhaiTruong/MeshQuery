@@ -321,7 +321,7 @@ class LlmPlanner:
         label = _proposal_subject(
             candidate, " và ".join(metric_display_name(metric, knowledge_scope) for metric in candidate.metrics),
         )
-        interpretation = render_interpretation(slots, label)
+        interpretation = render_interpretation(slots, label, candidate.amount)
         error = refused.error.model_copy(update={
             "message": interpretation, "proposal": Proposal(interpretation=interpretation, slots=slots),
         })

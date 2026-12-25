@@ -29,7 +29,7 @@ nodes:
     stage: plan
     file: src/services/ticket_service.py
   normalize:
-    label: "Chuẩn hoá câu (viết tắt, dấu, năm)"
+    label: "Chuẩn hoá câu (viết tắt, dấu, năm), tách số tiền Manager cộng / trừ"
     kind: code
     stage: plan
     file: src/agents/question_aliases.py

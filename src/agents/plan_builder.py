@@ -12,6 +12,7 @@ from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.planner import PlannerAnalysis, channel_filter_issue
 from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent, normalize_channels
 from src.agents.template_selector import JOIN_KEYS, BindValue, ExclusionNotSupportedError, Template, TemplateSelector
+from src.models.manager_amount import ManagerAmount
 from src.models.schemas import (
     Error,
     Operation,
@@ -144,7 +145,7 @@ def _channel_list(channels: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} và {names[-1]}"
 
 
-def render_interpretation(slots: ProposalSlots, metric_label: str) -> str:
+def render_interpretation(slots: ProposalSlots, metric_label: str, amount: ManagerAmount | None = None) -> str:
     """Render the proposal sentence the Manager confirms, from slots only (contract mục 5 › Proposal).
 
     Template: "Ý bạn là: <nhãn metric> <kỳ>, <phạm vi kênh>?". The channel clause is
@@ -154,11 +155,12 @@ def render_interpretation(slots: ProposalSlots, metric_label: str) -> str:
     Args:
         slots: Filled slots; `period` is a `_period_label` result such as "2026-10" or "Q3/2026".
         metric_label: Vietnamese metric name from the catalog `display_names`, e.g. "ROAS đối soát".
+        amount: Amount the Manager adds / subtracts, said right after the period ("…, trừ 20.000.000đ").
 
     Returns:
         The sentence, e.g. "Ý bạn là: ROAS đối soát tháng 10/2026, không tính Facebook?".
     """
-    scope = []
+    scope = [amount.phrase] if amount else []
     if slots.channels:
         scope.append(f"chỉ kênh {_channel_list(slots.channels)}")
     if slots.exclude_channels:
@@ -230,6 +232,11 @@ def build_query_plan(
         (analysis.ranking is not None) != (analysis.intent == PlannerIntent.RANK_METRIC)
         or (analysis.threshold is not None) != (analysis.intent == PlannerIntent.FILTER_METRIC)
         or (analysis.trend_periods is not None) != (capability.max_periods is not None)
+    ):
+        raise PlanBuildError("invalid_capability_parameters")
+    if analysis.amount is not None and (
+        analysis.intent != PlannerIntent.QUERY_METRIC or analysis.metric_scope != "total"
+        or METRIC_REGISTRY[analysis.metrics[0]].inputs
     ):
         raise PlanBuildError("invalid_capability_parameters")
     if analysis.threshold is not None:
@@ -336,6 +343,8 @@ def build_query_plan(
         if span_label is not None:
             # Nhãn cả khoảng; evidence cộng dồn các query tháng trong periods (ROAS = Σ tử / Σ mẫu).
             operation_args["period"] = span_label
+        if analysis.amount is not None:  # số tiền của Manager, cộng / trừ sau khi có số tổng (metric_evidence)
+            operation_args["adjustment"] = analysis.amount.model_dump(mode="json", exclude_none=True)
     elif analysis.intent == PlannerIntent.RANK_METRIC:
         operation_args = {"metric": metrics[0], "limit": analysis.ranking.limit, "direction": analysis.ranking.direction}
     elif analysis.intent == PlannerIntent.TREND_ANALYSIS:
@@ -399,7 +408,7 @@ def build_query_plan(
     if not capability.allows_low_ratio:
         description += f" {metrics[0]}"
     period_text = f"{span_label} (cộng dồn {len(periods)} tháng)" if span_label else " và ".join(periods)
-    summary = f"{description} theo chiến dịch, kỳ {period_text}."
+    summary = f"{description} theo chiến dịch, kỳ {period_text}{f', {analysis.amount.phrase}' if analysis.amount else ''}."
     plan = QueryPlan(
         status=status,
         revision=revision,

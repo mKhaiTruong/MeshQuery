@@ -8,6 +8,7 @@ import test from "node:test";
 import type { DemoUser, EvidenceRow, MetricTable, PublishedReport } from "../lib/contract";
 import { buildDashboard } from "../lib/dashboard-rules";
 import { format } from "../lib/dash-format";
+import { reportQuickTake } from "../lib/report-quick-take";
 import { reportAnswer, restCards } from "../lib/report-answer";
 
 const disk = new Map<string, string>();
@@ -149,6 +150,16 @@ test("bảng tiền: đông campaign thì gộp phần còn lại mà tổng v�
   assert.equal(ranked([["b", "10000000"], ["a", "25000000"]]), "Kém Tên a 15 tr");
   assert.equal(ranked([["b", "5000000"], ["a", "5000000"]]), "Ngang với Tên a");
   assert.equal(reportAnswer({ rows: [], metric_table: table("ad_spend", [["a", "10"]]) })!.story, null); // 1 số thì không có gì để so
+});
+
+test("Manager tự trừ / cộng một số tiền: số to là kết quả, kể đủ 3 số và ghi số nào của Manager", () => {
+  const t = (rows: [string, string][], total: string, adjustment: object) => ({ rows: [], metric_table: { ...table("ad_spend", rows), total, adjustment } }) as Parameters<typeof reportAnswer>[0];
+  const minus = t([["a", "600000000"], ["b", "400000000"]], "1000000000", { op: "subtract", amount: "20000000", note: "dự phòng", result: "980000000" });
+  assert.deepEqual(reportAnswer(minus)!.figures, [{ value: 980000000, label: "1\u00a0tỷ từ dữ liệu − 20\u00a0tr Manager đưa vào" }]);
+  assert.deepEqual(told(minus), ["1 tỷ trừ 20 tr còn 980 tr", "Từ dữ liệu (2 campaign): 1 tỷ", "Manager đưa vào (dự phòng): −20 tr", "Kết quả: 980 tr"]);
+  assert.equal(reportQuickTake(minus as Parameters<typeof reportQuickTake>[0])!.value, "980.000.000 ₫");
+  const plus = t([["a", "60000000"]], "60000000", { op: "add", amount: "5000000", result: "65000000" }); // 1 campaign: vẫn là kết quả, không phải số của campaign
+  assert.deepEqual(told(plus), ["60 tr cộng 5 tr thành 65 tr", "Từ dữ liệu (1 campaign): 60 tr", "Manager đưa vào: 5 tr", "Kết quả: 65 tr"]);
 });
 
 test("ticket hỏi đúng 1 campaign, không bị cờ → nói tên campaign đó", () => {

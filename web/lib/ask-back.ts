@@ -29,6 +29,8 @@ const ENGLISH: Record<string, string> = {
   "Cung cấp kỳ chính, kèm năm.": "Which period? Please include the year.",
   "Bạn muốn xem kỳ nào?": "Which period?",
   "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.": "MeshQuery can’t answer this from the marketing and sales data it has.",
+  "Chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ.":
+    "I can only add or subtract one amount, on one spend or revenue total, for one period.",
   // Lỗi của app, không phải của câu hỏi
   "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
   "Không dựng được kế hoạch truy vấn.": "The plan couldn’t be built. Try again.",

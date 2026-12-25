@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal, NamedTuple, Self
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
+from src.models.manager_amount import AdjustedTotal
 from src.models.report_context import InsightGate, ReportContext
 
 # ---------------------------------------------------------------------------
@@ -739,10 +740,7 @@ class Threshold(BaseModel):
 
 
 class MetricRow(BaseModel):
-    """Mô tả giá trị 1 metric của 1 campaign trong `MetricTable`.
-
-    `campaign_name` / `channel` chỉ có khi plan query Marketing; `value` null khi ROAS có spend = 0.
-    """
+    """1 metric của 1 campaign. `campaign_name` / `channel` chỉ có khi plan query Marketing; `value` null khi ROAS có spend = 0."""
 
     campaign_id: str = Field(..., min_length=1)
     campaign_name: str | None = None
@@ -758,8 +756,9 @@ class MetricTable(BaseModel):
     period: str = Field(..., min_length=1)
     unit: Literal["VND", "ratio"]
     rows: list[MetricRow]
-    # Số chung của cả bảng khi Manager hỏi 1 con số (scope = total); ROAS = Σ doanh thu / Σ chi phí, không cộng từ `rows` được.
+    # Số chung khi Manager hỏi 1 con số (scope = total; ROAS không cộng từ `rows` được) + số tiền Manager tự cộng / trừ vào nó.
     total: Decimal | None = Field(default=None, allow_inf_nan=False)
+    adjustment: AdjustedTotal | None = None
 
 
 class TrendRow(BaseModel):

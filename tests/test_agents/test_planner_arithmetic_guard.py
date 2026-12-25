@@ -1,4 +1,4 @@
-"""Code guard: adding / subtracting an amount from the result is out of scope (AR12 N83, N86)."""
+"""Code guard: an added / subtracted amount left in the question is refused (AR12 N86); N83 is read by manager_amount.py."""
 
 from unittest.mock import AsyncMock, Mock
 
@@ -34,6 +34,6 @@ def test_channel_exclusion_and_thresholds_pass_through(question):
 
 async def test_guard_runs_before_the_llm():
     llm = Mock(ainvoke=AsyncMock())
-    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu."), llm=llm)
+    run = await analyze_ticket(PlannerTicket(question="Chi phí quảng cáo tháng 10/2026 cộng thêm 10% thuế."), llm=llm)
     assert run.analysis.status == "unsupported"
     llm.ainvoke.assert_not_awaited()

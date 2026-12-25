@@ -13,5 +13,5 @@ export function format(v: number | null | undefined, unit: DashUnit, signed = fa
   if (v === null || v === undefined) return MISSING;
   const n = signed ? Math.abs(v) : v;
   const text = unit === "VND" ? money(n, scale) : unit === "ratio" ? formatRoas(n) : unit === "percent" ? `${formatMoneyM(n * 1_000_000)}%` : formatInt(n);
-  return signed && v !== 0 ? `${v > 0 ? "+" : "−"}${text}` : text;
+  return signed && v !== 0 ? `${v > 0 ? "+" : "−"}${text}` : text.replace(/^-/, "−");
 }

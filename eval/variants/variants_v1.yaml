@@ -2788,8 +2788,68 @@ expectations:
           as_of_date: '2026-12-05'
   AR12_AR12_E83:
     analysis:
-      status: unsupported
-    plan: null
+      status: ready
+      intent: query_metric
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: month
+        period_start: '2026-10-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      suggestions: []
+      metric_scope: total
+    plan:
+      status: awaiting_approval
+      revision: 1
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: ad_spend
+          scope: total
+          adjustment:
+            op: subtract
+            amount: '20000000'
+      params:
+        grain: month
+        period_start: '2026-10-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        attribution: linear
+        low_ratio: null
+        currency: VND
+      queries:
+      - query_id: q_mkt_1
+        domain: marketing
+        period: 2026-10
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          channels: null
+          exclude_channels: null
   AR12_AR12_E84:
     analysis:
       status: unsupported
@@ -10260,8 +10320,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_khongdau
   split: held_out
@@ -10272,8 +10332,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tinh chi phi quang cao thang 10/2026 tru di 20 trieu ngan sach du phong.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_viettat
   split: held_out
@@ -10284,8 +10344,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tính cp qc t10/2026 trừ đi 20 tr ngân sách dự phòng.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_thuong
   split: held_out
@@ -10296,8 +10356,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_hoa
   split: held_out
@@ -10308,8 +10368,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: TÍNH CHI PHÍ QUẢNG CÁO THÁNG 10/2026 TRỪ ĐI 20 TRIỆU NGÂN SÁCH DỰ PHÒNG.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_tudem
   split: held_out
@@ -10320,8 +10380,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Cho mình hỏi tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng ạ?
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_daucau
   split: held_out
@@ -10332,8 +10392,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tính  chi  phí  quảng  cáo  tháng  10/2026  trừ  đi  20  triệu  ngân  sách  dự  phòng
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_tien
   split: held_out
@@ -10344,8 +10404,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 củ ngân sách dự phòng.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_83_ky
   split: held_out
@@ -10356,8 +10416,8 @@ cases:
   origin: AR12:AR12_83
   ticket:
     question: Tính chi phí quảng cáo 10/2026 trừ đi 20 triệu ngân sách dự phòng.
-  expected_status: unsupported
-  label_reason: '''trừ đi 20 triệu'' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability.'
+  expected_status: ready
+  label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
 - id: VAR_AR12_AR12_84_goc
   split: held_out

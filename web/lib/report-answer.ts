@@ -116,6 +116,7 @@ function table(t: MetricTable): Answer | null {
     return value === null ? [] : [{ name: x.campaign_name ?? x.campaign_id, value }];
   });
   if (!items.length) return null;
+  if (t.adjustment) return adjusted(t, label);
   // Hỏi 1 con số mà số đó không cộng ra từ các dòng được (ROAS) → số to là số chung backend tính, đúng số trong lời; campaign
   // cao nhất / thấp nhất nằm ở dải số bên dưới.
   const total = decimalNumber(t.total);
@@ -144,6 +145,29 @@ function table(t: MetricTable): Answer | null {
       title: gap ? `${low ? "Kém" : "Hơn"} ${second.name} ${format(gap, "VND")}` : `Ngang với ${second.name}`,
       unit: "VND",
       rows: ranked.slice(0, STORY_MAX).map((x) => ({ label: x.name, tone: "plain", bars: [{ value: x.value }] })),
+    },
+  };
+}
+
+/** Manager tự cộng / trừ một số tiền → số to là kết quả; bên dưới kể đủ 3 số, số nào của Manager thì ghi là của Manager. */
+function adjusted(t: MetricTable, label: string): Answer | null {
+  const [total, amount, result] = [t.total, t.adjustment!.amount, t.adjustment!.result].map(decimalNumber);
+  if (total === null || amount === null || result === null) return null;
+  const add = t.adjustment!.op === "add";
+  const [base, change] = [format(total, "VND"), format(amount, "VND")];
+  return {
+    name: label,
+    unit: t.unit,
+    figures: [{ value: result, label: `${base} từ dữ liệu ${add ? "+" : "−"} ${change} Manager đưa vào` }],
+    said: ["Tổng", "Số campaign"],
+    story: {
+      title: `${base} ${add ? "cộng" : "trừ"} ${change} ${add ? "thành" : "còn"} ${format(result, "VND")}`,
+      unit: "VND",
+      rows: [
+        { label: "Từ dữ liệu", note: `${t.rows.length} campaign`, tone: "plain", bars: [{ value: total }] },
+        { label: "Manager đưa vào", note: t.adjustment!.note ?? undefined, tone: add ? "plain" : "down", bars: [{ value: add ? amount : -amount }] },
+        { label: "Kết quả", tone: "plain", bars: [{ value: result }] },
+      ],
     },
   };
 }

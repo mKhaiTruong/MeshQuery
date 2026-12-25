@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
+from src.models.manager_amount import AdjustedTotal, ManagerAmount
 from src.models.schemas import (
     DomainResult,
     MetricRow,
@@ -147,6 +148,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
         coverage=_coverage(METRIC_REGISTRY[loaded.metric].domains),
         campaign_count=len(loaded.campaigns),
         total_value=total_value,
+        adjustment=_adjusted_total(plan, total_value),
         source_query_ids=loaded.query_ids,
     )
 
@@ -167,7 +169,8 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
         Table sorted by campaign_id. `value` is None for a ROAS with zero spend;
         ROAS values are rounded to ROAS_QUANTUM. `campaign_name` / `channel` come
         from the Marketing result and are None for a Sales-only metric. `total` is
-        the number build_metric_evidence writes in the summary (scope "total" only). Example:
+        the number build_metric_evidence writes in the summary (scope "total" only);
+        `adjustment` is the Manager's own amount applied to it. Example:
         MetricTable(metric="reconciled_roas", period="2026-10", unit="ratio",
         rows=[MetricRow(campaign_id="fb_1024", campaign_name="FB Q4",
         channel="facebook", value=Decimal("4.00"))]).
@@ -185,7 +188,28 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
         )
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
     total = loaded.total() if loaded.scope == "total" else None
-    return MetricTable(metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total)
+    return MetricTable(
+        metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total, adjustment=_adjusted_total(plan, total),
+    )
+
+
+def _adjusted_total(plan: QueryPlan, total: Decimal | None) -> AdjustedTotal | None:
+    """Cộng / trừ số tiền Manager đưa vào (``args["adjustment"]``); không có số tổng thì không có gì để tính.
+
+    Raises:
+        MetricEvidenceError: Phép tính hỏng, hoặc đặt trên ROAS / bảng từng chiến dịch.
+    """
+    args = plan.operations[-1].args
+    raw = args.get("adjustment")
+    if raw is None:
+        return None
+    if args.get("metric") in RATIO_METRICS or args.get("scope") != "total":
+        raise MetricEvidenceError("invalid_adjustment")
+    try:
+        amount = ManagerAmount.model_validate(raw)
+    except ValueError as exc:
+        raise MetricEvidenceError("invalid_adjustment") from exc
+    return None if total is None else AdjustedTotal(**amount.model_dump(), result=amount.applied_to(total))
 
 
 def same_metric_table(stored: MetricTable | None, fresh: MetricTable | None) -> bool:

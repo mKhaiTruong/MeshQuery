@@ -202,6 +202,13 @@ export interface QueryPlan {
   queries: PreparedQuery[]; // 1 phần tử / domain × kỳ
 }
 
+/** Số tiền Manager đưa vào, KHÔNG có trong dữ liệu. `note` = chữ Manager gọi số đó ("ngân sách dự phòng"). */
+export interface ManagerAmount {
+  op: "add" | "subtract";
+  amount: DecimalString;
+  note?: string | null;
+}
+
 export type Operation =
   | { op: "aggregate"; args: { by: string[] } }
   | { op: "join"; args: { on: string[]; how: "left" } }
@@ -209,7 +216,8 @@ export type Operation =
   | { op: "flag_roas_gap"; args: Record<string, never> }
   | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } }
   // INT-02 (PR #55–#66): op cuối của plan; số do code backend tính, `summary_text` render tất định.
-  | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign" } }
+  // `adjustment`: số tiền Manager tự cộng / trừ vào số tổng ("trừ đi 20 triệu dự phòng"), code đọc từ câu hỏi; chỉ khi scope = "total", chỉ số tiền
+  | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign"; adjustment?: ManagerAmount } }
   | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc" } } // limit 1–100
   | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit } }
   | { op: "trend_analysis"; args: { metric: MetricName; periods: string[] } }; // 3–12 kỳ tăng dần, khớp query.period
@@ -330,6 +338,7 @@ export interface MetricTable {
   unit: MetricUnit;
   rows: MetricRow[];
   total?: DecimalString | null; // số chung của cả bảng khi hỏi 1 con số (query_metric scope "total"); ROAS không cộng từ rows được
+  adjustment?: (ManagerAmount & { result: DecimalString }) | null; // số tiền Manager đưa vào; result = total ± amount, là câu trả lời
 }
 
 /** `values[i]` ứng với `TrendTable.periods[i]`; null = campaign không có dòng kỳ đó (không nội suy). */

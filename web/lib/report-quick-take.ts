@@ -31,6 +31,11 @@ export function reportQuickTake(report: Pick<PublishedReport, "rows" | "comparis
     });
     if (!rows.length) return null;
     const label = metricLabel(metric.metric);
+    const adjusted = decimalNumber(metric.adjustment?.result);
+    if (metric.adjustment && adjusted !== null) {
+      const verb = metric.adjustment.op === "add" ? "cộng" : "trừ";
+      return { before: `${label} kỳ ${metric.period} là `, value: formatMoneyFull(adjusted), after: `, sau khi ${verb} ${formatMoneyFull(decimalNumber(metric.adjustment.amount))} Manager đưa vào.` };
+    }
     if (isAdditive(metric.metric)) {
       const total = rows.reduce((sum, row) => sum + row.value, 0);
       if (!Number.isFinite(total)) return null;

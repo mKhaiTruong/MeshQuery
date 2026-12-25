@@ -8,7 +8,7 @@
 flowchart TD
   subgraph plan["① Hiểu câu hỏi (POST /tickets, /clarification)"]
     n_question("💬 Manager hỏi")
-    n_normalize["⚙️ Chuẩn hoá câu (viết tắt, dấu, năm)"]
+    n_normalize["⚙️ Chuẩn hoá câu (viết tắt, dấu, năm), tách số tiền Manager cộng / trừ"]
     n_fewshot[("📚 Few-shot: câu mẫu gần nhất<br/><small>text-embedding-3-small</small>")]
     n_input_guards{{"🛡️ Guard trước LLM (luật cứng)"}}
     n_junk_gate(["🤖 Gate câu nhảm<br/><small>gpt-4o-mini</small>"])
@@ -107,7 +107,7 @@ flowchart TD
 | Node | Loại | Model | Công tắc | File |
 |---|---|---|---|---|
 | 💬 Manager hỏi | io |  |  | `src/services/ticket_service.py` |
-| ⚙️ Chuẩn hoá câu (viết tắt, dấu, năm) | code |  | `normalize` | `src/agents/question_aliases.py` |
+| ⚙️ Chuẩn hoá câu (viết tắt, dấu, năm), tách số tiền Manager cộng / trừ | code |  | `normalize` | `src/agents/question_aliases.py` |
 | 📚 Few-shot: câu mẫu gần nhất | rag | text-embedding-3-small | `rag_examples` | `src/agents/example_retriever.py` |
 | 🛡️ Guard trước LLM (luật cứng) | guard |  |  | `src/agents/planner_guards/__init__.py` |
 | 🤖 Gate câu nhảm | llm | gpt-4o-mini | `junk_filter` | `src/agents/planner_guards/junk_input.py` |

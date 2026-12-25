@@ -8,6 +8,7 @@ from src.agents.plan_builder import PlanBuildError, QueryValidator, WriteNotAllo
 from src.agents.planner import AnalysisFilters, PlannerAnalysis
 from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
 from src.agents.template_selector import DEFAULT_MANIFEST, ROOT, TemplateError, TemplateSelector
+from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus, QueryPlan
 
 
@@ -161,6 +162,8 @@ def test_render_interpretation_channel_scope(channels, exclude, scope):
     slots = ProposalSlots(metric="reconciled_roas", period="2026-10", channels=channels, exclude_channels=exclude)
 
     assert render_interpretation(slots, "ROAS đối soát") == f"Ý bạn là: ROAS đối soát tháng 10/2026{scope}?"
+    amount = ManagerAmount(op="subtract", amount=20_000_000)
+    assert render_interpretation(slots, "Chi phí", amount) == f"Ý bạn là: Chi phí tháng 10/2026, trừ 20.000.000đ{scope}?"
 
 
 @pytest.mark.parametrize(

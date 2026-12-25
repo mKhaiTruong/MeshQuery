@@ -40,7 +40,7 @@ _FIRING = {
     "sensitive_data": "xuất danh sách khách hàng kèm sdt",
     "split_period_channel": "t10 fb vs t11 tiktok",
     "roas_gap_absolute_threshold": "kênh nào có chênh lệch ROAS trên 2 tháng 10/2026",
-    "arithmetic_adjustment": "chi phí facebook tháng 10/2026 trừ đi 20 triệu",
+    "arithmetic_adjustment": "chi phí facebook tháng 10/2026 cộng thêm 10% thuế",
     "forecast": "dự báo chi phí tháng 12/2026",
     "unsupported_metric": "CPM và CTR của Google tháng 10/2026",
     "money_m_unit": "chi phí trên 5m tháng 10/2026",

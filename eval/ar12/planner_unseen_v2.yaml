@@ -2787,8 +2787,68 @@ expectations:
           as_of_date: '2026-12-05'
   AR12_E83:
     analysis:
-      status: unsupported
-    plan: null
+      status: ready
+      intent: query_metric
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      filters:
+        grain: month
+        period_start: '2026-10-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        low_ratio: null
+      suggestions: []
+      metric_scope: total
+    plan:
+      status: awaiting_approval
+      revision: 1
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: ad_spend
+          scope: total
+          adjustment:
+            op: subtract
+            amount: '20000000'
+      params:
+        grain: month
+        period_start: '2026-10-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        attribution: linear
+        low_ratio: null
+        currency: VND
+      queries:
+      - query_id: q_mkt_1
+        domain: marketing
+        period: 2026-10
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          channels: null
+          exclude_channels: null
   AR12_E84:
     analysis:
       status: unsupported
@@ -3677,7 +3737,7 @@ cases:
   - {"id":"AR12_80","split":"held_out","family":"AR12_F80","category":"out_of_scope","style":"no_diacritics","source_id":"N80","ticket":{"question":"thong ke so luong khach hang moi thang 10/26 theo tinh thanh"},"expectation":"AR12_E80","expected_status":"unsupported","label_reason":"Khách hàng theo tỉnh ngoài domain."}
   - {"id":"AR12_81","split":"held_out","family":"AR12_F81","category":"tricky","style":"spoken","source_id":"N81","ticket":{"question":"Cho xem chi phí quảng cáo tháng 10/2026, không tính Google."},"expectation":"AR12_E81","expected_status":"ready","label_reason":"Không tính Google = exclude."}
   - {"id":"AR12_82","split":"held_out","family":"AR12_F82","category":"tricky","style":"abbrev","source_id":"N82","ticket":{"question":"roas thuc te t11/2026 tru Email"},"expectation":"AR12_E82","expected_status":"ready","label_reason":"'tru Email' (không dấu) = loại kênh, không phải phép trừ."}
-  - {"id":"AR12_83","split":"held_out","family":"AR12_F83","category":"tricky","style":"spoken","source_id":"N83","ticket":{"question":"Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng."},"expectation":"AR12_E83","expected_status":"unsupported","label_reason":"'trừ đi 20 triệu' là phép tính tùy ý trên kết quả, không phải loại kênh; ngoài capability."}
+  - {"id":"AR12_83","split":"held_out","family":"AR12_F83","category":"tricky","style":"spoken","source_id":"N83","ticket":{"question":"Tính chi phí quảng cáo tháng 10/2026 trừ đi 20 triệu ngân sách dự phòng."},"expectation":"AR12_E83","expected_status":"ready","label_reason":"Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported)."}
   - {"id":"AR12_84","split":"held_out","family":"AR12_F84","category":"tricky","style":"no_diacritics","source_id":"N84","ticket":{"question":"doanh thu doi soat thang 9/2026, lay tat ca kenh ngoai tru TikTok"},"expectation":"AR12_E84","expected_status":"unsupported","label_reason":"Doanh thu đối soát (Sales-only) + lọc kênh: contract chưa hỗ trợ → unsupported."}
   - {"id":"AR12_85","split":"held_out","family":"AR12_F85","category":"tricky","style":"long","source_id":"N85","ticket":{"question":"Top 5 chiến dịch có ROAS báo cáo cao nhất tháng 11/2026, nhưng không lấy các chiến dịch có ROAS đối soát dưới 1."},"expectation":"AR12_E85","expected_status":"needs_clarification","label_reason":"Xếp hạng kèm thêm điều kiện lọc metric khác: hai điều kiện, không chọn tùy ý một."}
   - {"id":"AR12_86","split":"held_out","family":"AR12_F86","category":"tricky","style":"abbrev","source_id":"N86","ticket":{"question":"So sánh cp qc t8 và t9/2026, trừ 10tr của Facebook khỏi kết quả tháng 9."},"expectation":"AR12_E86","expected_status":"unsupported","label_reason":"Điều chỉnh chỉ cho một kỳ = hai kỳ khác bộ lọc/phép tính → unsupported theo contract."}

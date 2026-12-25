@@ -103,6 +103,15 @@ function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, fla
     const ratio = plan.params.low_ratio ?? 0.7;
     return { key: "rule", label: "Flag when", value: `Reconciled < ${ratio} × reported`, hint: "Only campaigns at or above the median reported ROAS.", fixes: ["Ngưỡng 80%"] };
   }
+  const extra = last?.op === "query_metric" ? last.args.adjustment : undefined;
+  if (extra)
+    return {
+      key: "rule",
+      label: "Then",
+      value: `${extra.op === "add" ? "Add" : "Subtract"} ${formatMetricValue(extra.amount, "VND")}`,
+      hint: `The Manager’s own amount${extra.note ? ` (${extra.note})` : ""}, not in the data.`,
+      fixes: [],
+    };
   if (last?.op === "rank_metric")
     return { key: "rule", label: "Keep", value: `Top ${last.args.limit}`, hint: last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: ["Lấy top 5"] };
   if (last?.op === "filter_metric")
