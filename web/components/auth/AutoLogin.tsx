@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { loginWithBackend } from "@/lib/auth-token";
 import { DEMO_PASSWORDS } from "@/lib/demo-users";
+import { Opening } from "@/components/orbit/Opening";
 import { LoginScreen } from "./LoginScreen";
 
 /** Giãn giữa 2 lần thử: backend chưa bật xong thì chờ, token vừa cấp đã bị từ chối (401) thì không lặp dồn dập. */
@@ -37,5 +38,5 @@ export function AutoLogin({ userId }: { userId: string }) {
   }, [userId, switchUser]);
 
   if (state === "refused") return <LoginScreen />;
-  return state === "offline" && <p className="flex min-h-dvh items-center justify-center text-fg-muted">Waiting for the backend…</p>;
+  return <Opening text={state === "offline" ? "Waiting for the backend…" : undefined} />;
 }

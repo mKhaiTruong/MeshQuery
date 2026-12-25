@@ -14,6 +14,7 @@ import { homePath } from "@/lib/demo-users";
 import type { Role } from "@/lib/contract";
 import { AnalystDesk } from "@/components/desk/AnalystDesk";
 import { ManagerOrbit } from "./ManagerOrbit";
+import { Opening } from "./Opening";
 
 export const ManagerGate = () => (
   <RoleGate role="manager" demoId="mgr_01">
@@ -35,7 +36,8 @@ function RoleGate({ role, demoId, children }: { role: Role; demoId: string; chil
     else if (user && !AUTO_LOGIN) router.replace(homePath(user)); // vai kia đăng nhập ở đây → về màn của họ
   }, [ready, user, role, demoId, switchUser, router]);
 
-  if (USE_MOCK) return user?.role === role && children;
+  const screen = user?.role === role ? children : <Opening />;
+  if (USE_MOCK) return screen;
   if (AUTO_LOGIN && user && user.role !== role) return <AutoLogin userId={demoId} />; // cùng tab, mở màn của vai kia → đổi vai
-  return <LoginGate>{user?.role === role && children}</LoginGate>;
+  return <LoginGate>{screen}</LoginGate>;
 }

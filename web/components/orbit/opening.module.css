@@ -1,0 +1,35 @@
+/* Màn chờ (Opening.tsx). Màu chép từ --page / --ink của orbit.module.css và --night / --bone / --muted của desk.module.css. */
+.opening {
+  --bg: #e4e2dc;
+  --fg: #1f1f1d;
+  --dim: #8a847e;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg);
+  color: var(--dim);
+}
+.opening[data-second="1"] {
+  --bg: #000000;
+  --fg: #f4efe9;
+  --dim: #8f8b86;
+}
+.opening[data-role="analyst"] {
+  --bg: #0c0a0b;
+  --fg: #f1e8e2;
+  --dim: #9d908d;
+}
+.opening[data-role="analyst"][data-second="1"] {
+  --bg: #d9eae2;
+  --fg: #123a33;
+  --dim: #325a50;
+}
+.name {
+  color: var(--fg);
+  font-size: 1.75rem;
+  font-weight: 600;
+}

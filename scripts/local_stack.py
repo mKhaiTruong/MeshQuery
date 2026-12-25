@@ -1,4 +1,4 @@
-"""Bật cả app với backend THẬT trên máy không có Docker: Postgres portable + FastAPI + web, Ctrl+C là tắt hết.
+"""Bật cả app với backend THẬT trên máy không có Docker: Postgres portable + FastAPI + web, Ctrl+C hoặc đóng cửa sổ là tắt hết.
 
     .venv/Scripts/python.exe scripts/local_stack.py            # http://localhost:3000/manager
     .venv/Scripts/python.exe scripts/local_stack.py --fresh    # như trên, xoá mọi ticket cũ trước khi bật
@@ -16,6 +16,7 @@ Mở /manager hoặc /analyst là vào thẳng (tự đăng nhập user demo), 2
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import re
@@ -25,14 +26,19 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
 HOME = ROOT / "data" / "local_pg"
 CLUSTER = HOME / "cluster"
 SECRETS = HOME / "secrets.json"
 SUPERUSER = "postgres"
 EXE = ".exe" if os.name == "nt" else ""
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
 def port_open(port: int) -> bool:
@@ -69,7 +75,9 @@ class Postgres:
         subprocess.run(
             [self.tool("pg_ctl"), "start", "-w", "-D", str(CLUSTER), "-l", str(log),
              "-o", f"-p {self.port} -c listen_addresses=127.0.0.1"],
-            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            # Tách khỏi cửa sổ cmd: bấm X thì Windows không giết ngang Postgres nữa, on_window_close tắt nó đàng hoàng. Bị giết ngang thì
+            # lần mở sau mất 7–15 giây rà lại dữ liệu (đo 2026-12-25).
+            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW,
         )
         if first:
             self._seed()
@@ -108,7 +116,8 @@ class Postgres:
         self.psql("postgres", "CREATE DATABASE tickets OWNER tickets_app;")
 
     def stop(self) -> None:
-        subprocess.run([self.tool("pg_ctl"), "stop", "-D", str(CLUSTER), "-m", "fast"], stdout=subprocess.DEVNULL)
+        subprocess.run([self.tool("pg_ctl"), "stop", "-D", str(CLUSTER), "-m", "fast"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
     def backend_env(self) -> dict[str, str]:
         env = {"TICKET_DB_URL": f"postgresql://tickets_app:{self.pw['tickets']}@127.0.0.1:{self.port}/tickets"}
@@ -130,6 +139,40 @@ def stop_tree(proc: subprocess.Popen) -> None:
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL)
     else:
         proc.terminate()
+
+
+def on_window_close(stop: Callable[[], None]) -> object:
+    """Gọi ``stop`` khi cửa sổ cmd bị đóng bằng nút X, hoặc khi đăng xuất / tắt máy (Windows cho khoảng 5 giây).
+
+    Ctrl+C không qua đây, nó vẫn là KeyboardInterrupt. Giữ lại giá trị trả về: Python dọn nó đi thì Windows gọi vào chỗ trống.
+    """
+    if os.name != "nt":
+        return None
+
+    def handler(event: int) -> bool:
+        if event not in (2, 5, 6):  # CTRL_CLOSE, CTRL_LOGOFF, CTRL_SHUTDOWN
+            return False
+        stop()
+        return True
+
+    callback = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(handler)
+    ctypes.windll.kernel32.SetConsoleCtrlHandler(callback, True)
+    return callback
+
+
+def wait_ready(urls: list[str], procs: list[subprocess.Popen], limit: float = 120) -> bool:
+    """Mở thử từng địa chỉ tới khi trả lời. Với `next dev` đây cũng là lúc dịch trang, nên lần mở đầu của Khuê không phải chờ nữa."""
+    end = time.monotonic() + limit
+    for url in urls:
+        while True:
+            if time.monotonic() > end or any(p.poll() is not None for p in procs):
+                return False
+            try:
+                urllib.request.urlopen(url, timeout=60).close()
+                break
+            except (urllib.error.URLError, OSError):
+                time.sleep(0.2)
+    return True
 
 
 def llm_cache_env(mode: str) -> dict[str, str]:
@@ -161,7 +204,16 @@ def main() -> int:
 
     pg = Postgres(args.pg_bin, args.pg_port)
     procs: list[subprocess.Popen] = []
+    began = time.monotonic()
+    _keep = on_window_close(pg.stop)
     try:
+        print("Đang mở, khoảng 15 giây…")
+        # Web không cần Postgres: bật trước để 2 bên cùng khởi động.
+        web_env = {**os.environ, "NEXT_PUBLIC_USE_MOCK": "0", "NEXT_PUBLIC_AUTO_LOGIN": "0" if args.login else "1",
+                   "BACKEND_URL": f"http://127.0.0.1:{args.api_port}"}
+        procs.append(subprocess.Popen(
+            ["node", "node_modules/next/dist/bin/next", "dev", "-H", "localhost", "-p", str(args.web_port)], cwd=WEB, env=web_env,
+        ))
         pg.start()
         if args.fresh:
             pg.psql("tickets", "SET client_min_messages = warning; DROP TABLE IF EXISTS tickets;")  # app tự tạo lại khi có request đầu tiên
@@ -171,11 +223,9 @@ def main() -> int:
             [sys.executable, "-m", "uvicorn", "src.main:app", "--host", "127.0.0.1", "--port", str(args.api_port)],
             cwd=ROOT, env=api_env,
         ))
-        web_env = {**os.environ, "NEXT_PUBLIC_USE_MOCK": "0", "NEXT_PUBLIC_AUTO_LOGIN": "0" if args.login else "1",
-                   "BACKEND_URL": f"http://127.0.0.1:{args.api_port}"}
-        procs.append(subprocess.Popen(
-            ["node", "node_modules/next/dist/bin/next", "dev", "-H", "localhost", "-p", str(args.web_port)], cwd=ROOT / "web", env=web_env,
-        ))
+        web = f"http://localhost:{args.web_port}"
+        if wait_ready([f"{web}/manager", f"{web}/analyst", f"http://127.0.0.1:{args.api_port}/openapi.json"], procs):
+            print(f"\nSẵn sàng sau {time.monotonic() - began:.0f} giây. Tắt: Ctrl+C hoặc đóng cửa sổ này.")
         print(f"Manager    http://localhost:{args.web_port}/manager{'   (mã 1111 · mật khẩu demo123)' if args.login else ''}")
         print(f"Analyst    http://localhost:{args.web_port}/analyst{'   (mã 2222 · mật khẩu demo123)' if args.login else ''}")
         while all(p.poll() is None for p in procs):
