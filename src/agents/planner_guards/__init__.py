@@ -22,6 +22,7 @@ from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
 from src.agents.planner_guards.period_outside_coverage import period_outside_coverage_issue
+from src.agents.planner_guards.period_unit import period_unit_issue
 from src.agents.planner_guards.roas_gap_threshold import roas_gap_absolute_threshold_issue
 from src.agents.planner_guards.sensitive_data import sensitive_data_issue
 from src.agents.planner_guards.split_period_channel import split_period_channel_issue
@@ -69,6 +70,9 @@ BUSINESS_RULES: tuple[Guard, ...] = (
     Guard("forecast", lambda q, _s: forecast_issue(q), kind="unsupported"),  # "dự báo …"
     # Chỉ số ngành QC catalog chưa có (CPM, CTR, click, reach…) → từ chối, mini hay hỏi lại (HO1 L10).
     Guard("unsupported_metric", lambda q, _s: unsupported_metric_issue(q), True, "unsupported"),
+    # "chi phí 3/2026": tháng, tuần hay quý? → 3 nút (Khuê 2026-12-25). Sau các luật từ chối, trước các luật hỏi khác: bấm xong
+    # câu trả lời nhập vào câu hỏi nên các luật dưới vẫn đọc đủ câu.
+    Guard("period_unit", lambda q, _s: period_unit_issue(q), True, "ask"),
     Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q), kind="ask"),  # "trên 5m" → hỏi "5m là 5 triệu?"
     # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
     Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), True, "ask"),

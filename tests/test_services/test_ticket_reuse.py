@@ -187,6 +187,24 @@ async def test_the_answers_are_part_of_the_question():
     assert other.ticket.status == "awaiting_plan_approval"
 
 
+async def test_a_period_without_its_unit_is_asked_before_reuse():
+    """ "10/2026" chưa rõ tháng hay tuần: hỏi đã. Bấm "Tháng 10/2026" xong = câu "tháng 10/2026" đã duyệt → trả ngay."""
+    bare = TicketCreate(question="cp ads 10/2026, tru kenh gg")
+    service = _service(ready(), needs_clarification())
+    await _sent(service, TicketCreate(question="chi phí quảng cáo tháng 10/2026, trừ kênh Google"))
+    again = await service.create(bare, MGR, FakeConnector())
+    assert again.ticket.status == "needs_clarification"
+    again = await service.clarify(again.ticket.ticket_id, ClarificationAnswer(choice="Tháng 10/2026"), MGR, FakeConnector())
+    assert again.ticket.status == "published" and len(service._planner.tickets) == 2
+
+
+async def test_a_bare_period_approved_under_the_old_rule_is_asked_now():
+    bare = TicketCreate(question="chi phí quảng cáo 10/2026")
+    service = _service(ready(), needs_clarification())
+    await _sent(service, bare)
+    assert (await service.create(bare, MGR, FakeConnector())).ticket.status == "needs_clarification"
+
+
 async def test_rejected_tickets_do_not_count():
     service = _service(ready(), ready())
     record = await service.create(ASK, MGR, FakeConnector())

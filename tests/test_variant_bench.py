@@ -7,6 +7,7 @@ import yaml
 
 from eval.variants import build_dataset as bench
 from eval.variants.invariance import summarize
+from src.agents.bare_periods import bare_period_chips
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
         ("daucau", "Chi phí tháng 10?", "Chi  phí  tháng  10"),
         ("tien", "trên 20 triệu, dưới 500 nghìn", "trên 20 củ, dưới 500k"),
         ("tien", "triệu đô", "triệu đô"),  # chỉ đổi khi đứng sau số
-        ("ky", "tháng 10/2026 và tháng 9 năm 2026", "10/2026 và 9/2026"),
+        ("ky", "tháng 10/2026 và tháng 9 năm 2026", "10/2026 và 9/2026\nTháng 10/2026 và tháng 9/2026"),
+        ("ky", "tháng 8 đến tháng 10/2026", "tháng 8 đến 10/2026"),  # còn chữ "tháng" → app không hỏi
         ("ky", "tháng 10", "tháng 10"),  # thiếu năm → "10" trơ trọi mơ hồ, không đổi
     ],
 )
@@ -46,6 +48,14 @@ def test_dataset_file_matches_generator():
     """variants_v1.yaml cũ (đổi phép / đổi AR12, HO1 mà quên sinh lại) → đỏ: chạy python eval/variants/build_dataset.py."""
     on_disk = yaml.load(bench.OUT.read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     assert on_disk == bench.build()
+
+
+def test_period_variants_click_a_chip_the_app_really_offers():
+    texts = [case["ticket"]["question"] for case in bench.build()["cases"] if case["style"] == "ky"]
+    asked = [text.split("\n") for text in texts if "\n" in text]
+    assert len(asked) > 20
+    for question, answer in asked:
+        assert answer in bare_period_chips(question)
 
 
 def _row(case_id, ok, expected="ready", kind="ready"):

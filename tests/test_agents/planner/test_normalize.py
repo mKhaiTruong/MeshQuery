@@ -216,7 +216,8 @@ def test_short_year_rule_matches_planner():
         pytest.param("năm 2026 k tính tt", "năm 2026 không tính tt", id="after_nam"),
         # "k" không có số đi kèm → "không"
         pytest.param("k có Google thì sao", "không có Google thì sao", id="no_number_start"),
-        pytest.param("9/2026 k tính gg", "tháng 9/2026 không tính Google", id="after_month_without_its_word"),
+        # Chưa rõ tháng hay tuần → app hỏi; chọn xong thì "k" đọc như câu gõ đủ chữ
+        pytest.param("9/2026 k tính gg\nTháng 9/2026", "tháng 9/2026 không tính Google", id="after_month_picked_from_a_chip"),
         pytest.param("spend tháng 9/2026, k tính gg", "chi phí quảng cáo tháng 9/2026, không tính Google",
                      id="no_number_comma"),
     ],

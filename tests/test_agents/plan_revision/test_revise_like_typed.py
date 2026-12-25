@@ -26,6 +26,17 @@ async def test_period_only_requests_never_need_the_ai(guard, feedback):
     assert built.plan.params.channels == ["Meta"]  # chỉ đổi kỳ
 
 
+async def test_a_bare_period_follows_the_open_plan(guard):
+    """ "37/2026" trên plan đang xem theo tuần là tuần 37; Manager thì phải bấm chọn, Analyst thấy ngay trên plan."""
+    llm = Mock(ainvoke=AsyncMock())
+    plan = initial_plan(guard)
+    week = plan.model_copy(update={"params": plan.params.model_copy(update={
+        "grain": "week", "period_start": date(2026, 8, 31), "period_end": date(2026, 9, 7)})})
+    built = await revise(guard, week, "đổi sang 37/2026", llm)
+    llm.ainvoke.assert_not_awaited()
+    assert (built.plan.params.period_start, built.plan.params.period_end) == (date(2026, 9, 7), date(2026, 9, 14))
+
+
 @pytest.mark.parametrize("feedback", ["góp ý: bỏ gg", "k tính gg", "ko tinh gg ads", "Loại thêm Google", "bỏ thêm gg"])
 async def test_excluding_a_channel_reads_shorthand(guard, feedback):
     llm = Mock(ainvoke=AsyncMock())

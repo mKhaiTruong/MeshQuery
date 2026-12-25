@@ -10,7 +10,7 @@ from unicodedata import normalize
 
 import yaml
 
-from src.agents.bare_months import spell_bare_months
+from src.agents.bare_periods import spell_bare_periods
 from src.agents.channel_retraction import retract_channel
 from src.agents.channel_typos import fix_channel_typos
 from src.agents.metric_typos import fix_roas_typos
@@ -278,9 +278,12 @@ def _replace_k(match: re.Match[str], money_lead_before: re.Pattern[str]) -> str:
     return "không"
 
 
-def spell_periods(text: str) -> str:
-    """Spell only the periods in full ("t11.26", "11/2026" -> "tháng 11/2026"); every other word stays as typed."""
-    result = spell_bare_months(text)
+def spell_periods(text: str, fallback: str | None = None) -> str:
+    """Spell only the periods in full ("t11.26" -> "tháng 11/2026"); every other word stays as typed.
+
+    ``fallback`` is the unit of a "11/2026" when the text names no unit (see ``bare_periods.py``).
+    """
+    result = spell_bare_periods(text, fallback)
     for pattern, replace in _period_rules(load_aliases()):
         result = pattern.sub(replace, result)
     return _MONTH_SHORT_YEAR.sub(_expand_month_short_year, result)
@@ -289,7 +292,8 @@ def spell_periods(text: str) -> str:
 def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
     """Rewrite shorthand / unaccented Vietnamese aliases into the catalog's canonical wording.
 
-    Rules: a month without its word ("chi phí 10/2026" -> "tháng 10/2026", see ``bare_months.py``);
+    Rules: "10/2026" takes the unit the question already names ("tuần 9/2026 và 10/2026" -> "… tuần 10/2026", else kept
+    and asked back, see ``bare_periods.py``);
     abbreviated periods with a year first ("T9/26", "T9.26", "T9-26" -> "tháng 9/2026",
     "Q4/26" -> "quý 4/2026", 2-digit years only 20–39); then ``catalog/aliases.yaml``: metric,
     negation, question-word ("bao nhieu" -> "bao nhiêu"), keep-tail ("thi giu" -> "thì giữ")
@@ -311,7 +315,7 @@ def normalize_question(text: str, catalog: AliasCatalog | None = None) -> str:
     """
     catalog = catalog or load_aliases()
     result = fix_roas_typos(normalize("NFC", text))  # "raos bc" → "ROAS bc" trước khi alias đọc "roas bc"
-    result = spell_bare_months(result)  # trước mọi luật kỳ: các luật sau chỉ phải đọc "tháng 10/2026"
+    result = spell_bare_periods(result)  # trước mọi luật kỳ: các luật sau chỉ phải đọc "tháng 10/2026"
     for pattern, replace in _rules(catalog):
         result = pattern.sub(replace, result)
     # Gõ sai tên kênh sát kỳ ("t10 fv", "t11 titokk") → tên kênh (HO1 K69); chạy sau cùng để kỳ đã chuẩn hoá.

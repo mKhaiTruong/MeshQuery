@@ -22,6 +22,15 @@ const BY_CHIPS: [RegExp, string][] = [
   [/chi phí|doanh thu/i, "Which metric?"],
 ];
 
+/** "3/2026" chưa rõ loại kỳ (src/agents/bare_periods.py): mỗi nút 1 loại → hỏi đúng loại, không hỏi "Which period?". */
+const UNIT: Record<string, string> = { tháng: "month", tuần: "week", quý: "quarter" };
+function whichUnit(chips: string[]): string | undefined {
+  const units = chips.map((x) => UNIT[x.split(" ")[0].toLowerCase()]);
+  if (units.length < 2 || units.includes(undefined as never) || new Set(units).size < units.length) return undefined;
+  const text = [units.slice(0, -1).join(", "), units.at(-1)].join(" or ");
+  return `${text[0].toUpperCase()}${text.slice(1)}?`;
+}
+
 /** Câu cố định của backend → tiếng Anh như phần còn lại của UI Manager (Khuê 2026-12-23). Câu do LLM viết theo đúng câu
  *  hỏi thì giữ nguyên; nút cũng giữ nguyên vì bấm là gửi đúng chữ đó làm câu trả lời. */
 const ENGLISH: Record<string, string> = {
@@ -65,6 +74,6 @@ export function askBack(error: ApiError | null | undefined): { ask: string | und
   if (message !== GENERIC) return { ask: error?.proposal ? english(message) : [message, ...prompts].map(english).filter(Boolean).join(" ") || undefined, chips };
   if (prompts.length) return { ask: prompts.map(english).join(" "), chips };
   // "ROAS…" đứng cạnh "Chi phí…" là hỏi chỉ số, nên mọi nút phải khớp cùng 1 loại.
-  const guess = BY_CHIPS.find(([re]) => chips.length > 0 && chips.every((x) => re.test(x)))?.[1];
+  const guess = whichUnit(chips) ?? BY_CHIPS.find(([re]) => chips.length > 0 && chips.every((x) => re.test(x)))?.[1];
   return { ask: guess ?? (chips.some((x) => /chi phí|doanh thu|roas/i.test(x)) ? "Which metric?" : english(message)), chips };
 }

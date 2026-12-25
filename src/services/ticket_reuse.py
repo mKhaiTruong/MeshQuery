@@ -18,6 +18,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
+from src.agents.bare_periods import bare_period_chips
 from src.agents.planner_patterns import _expand_short_years, _strip_accents
 from src.agents.query_registry import as_of_date
 from src.agents.question_aliases import normalize_question
@@ -47,18 +48,24 @@ def _text(value: str) -> str:
     return " ".join(unicodedata.normalize("NFC", value).casefold().split())
 
 
-def _meaning(value: str) -> str:
-    """Câu như Planner đọc (cùng luật, cùng cờ `normalize`): 2 câu ra cùng chữ ở đây thì Planner nhận cùng 1 đầu vào."""
-    return _text(_expand_short_years(normalize_question(value) if flag("normalize") else value))
+def _meaning(question: str, answers: Sequence[str]) -> tuple[str, ...]:
+    """Từng dòng như Planner đọc (cùng luật, cùng cờ `normalize`): ra cùng chữ ở đây thì Planner nhận cùng 1 đầu vào.
+
+    Ghép rồi mới chuẩn hoá, vì "chi phí 10/2026" + "Tháng 10/2026" = "chi phí tháng 10/2026" (bare_periods.py).
+    """
+    said = "\n".join([question, *answers])
+    return tuple(map(_text, _expand_short_years(normalize_question(said) if flag("normalize") else said).split("\n")))
 
 
 def _key(ticket: Ticket, answers: Sequence[str]) -> tuple[object, ...]:
-    return ticket.grain, ticket.period_hint, _meaning(ticket.question), *map(_meaning, answers)
+    return ticket.grain, ticket.period_hint, *_meaning(ticket.question, answers)
 
 
 def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
     """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
-    if _MOVING_TIME.search(_strip_accents(_text("\n".join([ticket.question, *answers])))):
+    said = "\n".join([ticket.question, *answers])
+    # "10/2026" chưa rõ tháng hay tuần: hỏi đã, kể cả khi từng duyệt đúng chữ này lúc app còn tự hiểu là tháng.
+    if _MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said):
         return None
     key = _key(ticket, answers)
     for record in records:  # mới nhất đứng trước

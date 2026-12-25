@@ -16,7 +16,8 @@ nhau nhưng app có thể chưa hỗ trợ (rớt = ứng viên 🟡, cần duy�
 - tudem    (strict)  thêm từ đệm đầu / cuối câu            "… thấp?" → "Cho mình hỏi … thấp ạ?"
 - daucau   (strict)  bỏ dấu câu cuối + khoảng trắng đôi    "a b c?" → "a  b  c"
 - tien     (strict)  tiền kiểu nói: số + triệu → củ, số + nghìn / ngàn → k   "5 triệu" → "5 củ"
-- ky       (plausible) kỳ viết số: "tháng 10/2026", "tháng 10 năm 2026" → "10/2026"
+- ky       (plausible) kỳ viết số: "tháng 10/2026", "tháng 10 năm 2026" → "10/2026". Câu không còn chữ "tháng" nào thì app hỏi
+                       tháng, tuần hay quý (Khuê 2026-12-25) → thêm dòng trả lời = nút Manager bấm ("Tháng 10/2026")
 
 KHÔNG có (không chắc giữ nghĩa): "5m" (app cố ý hỏi lại: mét / phút / triệu?), typo (có thể đổi nghĩa thật),
 đổi thứ tự cụm. Đó là stress test, không phải bất biến.
@@ -73,7 +74,11 @@ _PERIOD = re.compile(r"(?<!\w)tháng\s+(\d{1,2})(?:\s*/\s*|\s+năm\s+)(\d{4})(?!
 
 
 def ky(text: str) -> str:
-    return _PERIOD.sub(lambda m: f"{m.group(1)}/{m.group(2)}", text)
+    bare = _PERIOD.sub(lambda m: f"{m.group(1)}/{m.group(2)}", text)
+    if bare == text or re.search(r"(?<!\w)tháng(?!\w)", bare, re.IGNORECASE):
+        return bare
+    chip = " và ".join(f"tháng {int(m.group(1))}/{m.group(2)}" for m in _PERIOD.finditer(text))
+    return f"{bare}\n{chip[0].upper()}{chip[1:]}"
 
 
 # style → (hàm, loại). Style không có "_" (id case = <family>_<style>).

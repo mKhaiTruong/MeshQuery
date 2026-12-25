@@ -102,7 +102,7 @@ def test_money_unit_rule_keeps(question):
         pytest.param("tháng 10/2026 tr gg", "tháng 10/2026 tr Google", id="tr_after_year"),
         # Kỳ viết tắt được nở trước, năm sau "/" vẫn không thành số tiền
         pytest.param("T10/26 tr gg", "tháng 10/2026 tr Google", id="tr_after_expanded_period"),
-        pytest.param("10/2026 củ", "tháng 10/2026 củ", id="cu_after_date"),
+        pytest.param("10/2026 củ", "10/2026 củ", id="cu_after_date"),
     ],
 )
 def test_money_unit_rule_ignores_year_after_slash(question, expected):
@@ -117,7 +117,7 @@ def test_money_unit_rule_ignores_year_after_slash(question, expected):
 ])
 def test_spell_periods_leaves_every_other_word(feedback, expected):
     # Góp ý của Analyst: AI trích lại nguyên văn "450tr" làm bằng chứng, nên chỉ kỳ được viết lại.
-    assert spell_periods(feedback) == expected
+    assert spell_periods(feedback, fallback="tháng") == expected
 
 
 # ----- Từ kỳ không dấu: "thang / nam / quy" chỉ đổi khi có số đi kèm đúng dạng -----

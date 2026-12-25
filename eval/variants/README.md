@@ -12,7 +12,7 @@ sinh các biến thể **giữ nghĩa bằng code** (không LLM, $0, chạy lạ
 | `tudem` | strict | … thấp? → Cho mình hỏi … thấp ạ? |
 | `daucau` | strict | bỏ dấu câu cuối + khoảng trắng đôi |
 | `tien` | strict | 20 triệu → 20 củ, 500 nghìn → 500k (KHÔNG có `5m`: app cố ý hỏi lại) |
-| `ky` | plausible | tháng 10/2026, tháng 10 năm 2026 → 10/2026 |
+| `ky` | plausible | tháng 10/2026, tháng 10 năm 2026 → 10/2026; câu không còn chữ "tháng" → thêm dòng trả lời = nút Manager bấm |
 
 `strict` lật = bug code (normalizer / guard / đối chiếu slot) gần như chắc chắn. `plausible` lật = ứng viên 🟡, duyệt
 trước khi sửa. Không có typo / đổi thứ tự cụm (có thể đổi nghĩa thật → là stress test, không phải bất biến).
@@ -27,9 +27,15 @@ python eval/variants/invariance.py eval/variants/results/echo_v1.json [--markdow
 
 Live chỉ nên chạy cho **nhóm phép có lật** (lọc dataset), không chạy cả 1246 case.
 
-## Kết quả 2026-12-25 (echo, $0): bất biến 1033/1033
+## Luật kỳ mới 2026-12-25 (echo, $0): vẫn 1033/1033
 
-Sau khi sửa [issue #1](https://github.com/mKhaiTruong/MeshQuery/issues/1) (`src/agents/bare_months.py`): `ky` 25/43 → **43/43**, mọi phép
+"10/2026" đứng một mình giờ được hỏi "tháng, tuần hay quý?" (`src/agents/bare_periods.py`, [issue #3](https://github.com/mKhaiTruong/MeshQuery/issues/3)),
+nên phép `ky` gồm cả lần bấm nút: gõ `10/2026` + bấm `Tháng 10/2026` phải ra đúng kết quả của câu gõ đủ chữ. `ky` 43/43.
+Chạy nhanh: chia `--only` thành 5 mảnh chạy song song (~55 giây, máy 10 nhân), rồi gộp `load_rows` các file vào `summarize`.
+
+## Kết quả 2026-12-25, luật cũ (echo, $0): bất biến 1033/1033
+
+Sau khi sửa [issue #1](https://github.com/mKhaiTruong/MeshQuery/issues/1) (`bare_months.py`, nay là `bare_periods.py`): `ky` 25/43 → **43/43**, mọi phép
 100%, gốc rớt 0. 41/43 câu `ky` gửi LLM giống hệt từng chữ câu gốc, 2 câu còn lại chỉ khác "tháng 4 năm 2026" / "tháng 4/2026".
 
 ## Kết quả 2026-12-21 (echo, $0, 2.5 phút)

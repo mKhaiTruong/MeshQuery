@@ -3,11 +3,13 @@
 import json
 import logging
 import re
+from datetime import timedelta
 from unicodedata import normalize
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 
+from src.agents.bare_periods import MONTH, WEEK
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
@@ -54,6 +56,12 @@ _FAST_PATHS = (
 
 
 _FEEDBACK_LABEL = re.compile(r"^\s*(?:góp ý|gop y|feedback)(?!\w)\s*[:\-–,.]?\s*", re.IGNORECASE)
+
+
+def _plan_unit(plan: QueryPlan) -> str:
+    """Return "tuần" when the plan covers exactly one ISO week, else "tháng"."""
+    start, end = plan.params.period_start, plan.params.period_end
+    return WEEK if start.weekday() == 0 and end - start == timedelta(days=7) else MONTH
 
 
 async def _llm_revision(
@@ -120,7 +128,8 @@ async def revise_query_plan(
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
     # Nhãn "Góp ý:" gõ kèm không phải nội dung; kỳ viết tắt ("t11.26", "11/2026") viết đủ. Chữ khác giữ nguyên vì AI trích lại lời Analyst.
-    feedback = spell_periods(_FEEDBACK_LABEL.sub("", normalize("NFC", feedback)))
+    # "đổi sang 11/2026" theo loại kỳ của plan đang mở, không hỏi lại: Analyst thấy ngay kỳ mới trên plan trước khi duyệt.
+    feedback = spell_periods(_FEEDBACK_LABEL.sub("", normalize("NFC", feedback)), fallback=_plan_unit(current_plan))
     operations = {op.op: op for op in current_plan.operations}
     intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (

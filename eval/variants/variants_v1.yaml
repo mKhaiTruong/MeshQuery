@@ -4238,7 +4238,9 @@ cases:
   source_id: N01_ky
   origin: AR12:AR12_01
   ticket:
-    question: Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong 10/2026 nhé.
+    question: 'Cho mình xem tổng chi phí quảng cáo của tất cả kênh trong 10/2026 nhé.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: Tổng chi phí QC mọi kênh một tháng → query total.
   expectation: AR12_AR12_E01
@@ -4455,7 +4457,9 @@ cases:
   source_id: N04_ky
   origin: AR12:AR12_04
   ticket:
-    question: Báo cáo giúp tôi doanh thu sau đối soát với Sales trong 8/2026, chỉ tính các chiến dịch chạy trên TikTok.
+    question: 'Báo cáo giúp tôi doanh thu sau đối soát với Sales trong 8/2026, chỉ tính các chiến dịch chạy trên TikTok.
+
+      Tháng 8/2026'
   expected_status: unsupported
   label_reason: 'Doanh thu đối soát (Sales-only) + lọc kênh: contract chưa hỗ trợ → unsupported.'
   expectation: AR12_AR12_E04
@@ -4623,7 +4627,9 @@ cases:
   source_id: N06_ky
   origin: AR12:AR12_06
   ticket:
-    question: Bên Facebook 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?
+    question: 'Bên Facebook 11/2026 vừa rồi tiêu hết bao nhiêu tiền quảng cáo vậy?
+
+      Tháng 11/2026'
   expected_status: ready
   label_reason: Tiêu bao nhiêu tiền QC = ad_spend tổng, chỉ Facebook.
   expectation: AR12_AR12_E06
@@ -5175,7 +5181,9 @@ cases:
   source_id: N13_ky
   origin: AR12:AR12_13
   ticket:
-    question: Top 5 chiến dịch có chi phí quảng cáo cao nhất trong 10/2026 là những chiến dịch nào?
+    question: 'Top 5 chiến dịch có chi phí quảng cáo cao nhất trong 10/2026 là những chiến dịch nào?
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: Top 5 chi phí cao nhất.
   expectation: AR12_AR12_E13
@@ -5392,7 +5400,9 @@ cases:
   source_id: N16_ky
   origin: AR12:AR12_16
   ticket:
-    question: Sếp cần danh sách 5 chiến dịch tiêu nhiều ngân sách nhất trong 8/2026, chỉ xét Facebook và Google.
+    question: 'Sếp cần danh sách 5 chiến dịch tiêu nhiều ngân sách nhất trong 8/2026, chỉ xét Facebook và Google.
+
+      Tháng 8/2026'
   expected_status: ready
   label_reason: Tiêu nhiều ngân sách nhất = ad_spend desc (chi thực, không phải budget).
   expectation: AR12_AR12_E16
@@ -5488,7 +5498,9 @@ cases:
   source_id: N17_ky
   origin: AR12:AR12_17
   ticket:
-    question: Cho mình xem 3 campaign có doanh thu đối soát cao nhất trên TikTok 11/2026 với.
+    question: 'Cho mình xem 3 campaign có doanh thu đối soát cao nhất trên TikTok 11/2026 với.
+
+      Tháng 11/2026'
   expected_status: unsupported
   label_reason: 'Doanh thu đối soát (Sales-only) + lọc kênh: contract chưa hỗ trợ → unsupported.'
   expectation: AR12_AR12_E17
@@ -5680,7 +5692,9 @@ cases:
   source_id: N19_ky
   origin: AR12:AR12_19
   ticket:
-    question: Liệt kê các chiến dịch có chi phí quảng cáo trên 20 triệu trong 10/2026.
+    question: 'Liệt kê các chiến dịch có chi phí quảng cáo trên 20 triệu trong 10/2026.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: '''trên'' = gt; 20 triệu.'
   expectation: AR12_AR12_E19
@@ -5848,7 +5862,9 @@ cases:
   source_id: N21_ky
   origin: AR12:AR12_21
   ticket:
-    question: Các chiến dịch nào có doanh thu nền tảng báo cáo lớn hơn 100 triệu trong 9/2026?
+    question: 'Các chiến dịch nào có doanh thu nền tảng báo cáo lớn hơn 100 triệu trong 9/2026?
+
+      Tháng 9/2026'
   expected_status: ready
   label_reason: Doanh thu nền tảng báo cáo = attributed_revenue; 'lớn hơn' = gt.
   expectation: AR12_AR12_E21
@@ -5944,7 +5960,9 @@ cases:
   source_id: N22_ky
   origin: AR12:AR12_22
   ticket:
-    question: Tìm các campaign trên Google có cp qc > 15tr ở 8/2026.
+    question: 'Tìm các campaign trên Google có cp qc > 15tr ở 8/2026.
+
+      Tháng 8/2026'
   expected_status: ready
   label_reason: '''> 15tr'' = gt 15 triệu.'
   expectation: AR12_AR12_E22
@@ -6045,7 +6063,9 @@ cases:
   source_id: N23_ky
   origin: AR12:AR12_23
   ticket:
-    question: Lọc giúp tôi các chiến dịch có ROAS đối soát dưới 0.8 trong 10/2026, chỉ lấy Facebook và TikTok, loại trừ Email.
+    question: 'Lọc giúp tôi các chiến dịch có ROAS đối soát dưới 0.8 trong 10/2026, chỉ lấy Facebook và TikTok, loại trừ Email.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: Có cả kênh lấy và kênh loại → điền riêng từng danh sách.
   expectation: AR12_AR12_E23
@@ -6663,7 +6683,9 @@ cases:
   source_id: N31_ky
   origin: AR12:AR12_31
   ticket:
-    question: Tìm các chiến dịch ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1 trong 10/2026.
+    question: 'Tìm các chiến dịch ROAS báo cáo trên 5 nhưng ROAS đối soát dưới 1 trong 10/2026.
+
+      Tháng 10/2026'
   expected_status: needs_clarification
   label_reason: 'Hai ngưỡng tuyệt đối (bc > 5 và đs < 1): UC03 chỉ có low_ratio tương đối; filter chỉ một điều kiện.'
   expectation: AR12_AR12_E31
@@ -6873,8 +6895,10 @@ cases:
   source_id: N34_ky
   origin: AR12:AR12_34
   ticket:
-    question: Báo cáo cho ban giám đốc các chiến dịch có ROAS nền tảng báo cáo cao trên 4 nhưng ROAS sau đối soát thấp dưới
+    question: 'Báo cáo cho ban giám đốc các chiến dịch có ROAS nền tảng báo cáo cao trên 4 nhưng ROAS sau đối soát thấp dưới
       1.5 trong 11/2026, chỉ xét Facebook và Google.
+
+      Tháng 11/2026'
   expected_status: needs_clarification
   label_reason: Hai ngưỡng tuyệt đối trên hai ROAS; contract không biểu diễn được.
   expectation: AR12_AR12_E34
@@ -6971,7 +6995,9 @@ cases:
   source_id: N35_ky
   origin: AR12:AR12_35
   ticket:
-    question: Có campaign nào TikTok báo ROAS rất tốt nhưng đối soát với Sales lại thấp hơn 1 trong 8/2026 không?
+    question: 'Có campaign nào TikTok báo ROAS rất tốt nhưng đối soát với Sales lại thấp hơn 1 trong 8/2026 không?
+
+      Tháng 8/2026'
   expected_status: needs_clarification
   label_reason: '''rất tốt'' + ''đối soát thấp hơn 1'': ngưỡng tuyệt đối, không phải low_ratio.'
   expectation: AR12_AR12_E35
@@ -7379,7 +7405,9 @@ cases:
   source_id: N41_ky
   origin: AR12:AR12_41
   ticket:
-    question: Xem giúp mình số liệu 9/2026 nhé.
+    question: 'Xem giúp mình số liệu 9/2026 nhé.
+
+      Tháng 9/2026'
   expected_status: needs_clarification
   label_reason: Thiếu metric.
   expectation: AR12_AR12_E41
@@ -7655,7 +7683,9 @@ cases:
   source_id: N45_ky
   origin: AR12:AR12_45
   ticket:
-    question: Top 5 chiến dịch 11/2026.
+    question: 'Top 5 chiến dịch 11/2026.
+
+      Tháng 11/2026'
   expected_status: needs_clarification
   label_reason: Thiếu metric xếp hạng.
   expectation: AR12_AR12_E45
@@ -7811,7 +7841,9 @@ cases:
   source_id: N47_ky
   origin: AR12:AR12_47
   ticket:
-    question: Cho tôi xem ROAS của tất cả các chiến dịch trong 8/2026.
+    question: 'Cho tôi xem ROAS của tất cả các chiến dịch trong 8/2026.
+
+      Tháng 8/2026'
   expected_status: needs_clarification
   label_reason: '''ROAS'' chưa rõ loại.'
   expectation: AR12_AR12_E47
@@ -8747,7 +8779,9 @@ cases:
   source_id: N61_ky
   origin: AR12:AR12_61
   ticket:
-    question: Dự báo chi phí quảng cáo 12/2026 nếu ngân sách tăng 20%.
+    question: 'Dự báo chi phí quảng cáo 12/2026 nếu ngân sách tăng 20%.
+
+      Tháng 12/2026'
   expected_status: unsupported
   label_reason: Dự báo.
   expectation: AR12_AR12_E61
@@ -8903,7 +8937,9 @@ cases:
   source_id: N63_ky
   origin: AR12:AR12_63
   ticket:
-    question: Cho mình số liệu chi phí quảng cáo 7/2026 nhé.
+    question: 'Cho mình số liệu chi phí quảng cáo 7/2026 nhé.
+
+      Tháng 7/2026'
   expected_status: needs_clarification
   label_reason: T7/2026 ngoài coverage → contract hỏi lại kỳ (không phải unsupported).
   expectation: AR12_AR12_E63
@@ -9059,7 +9095,9 @@ cases:
   source_id: N65_ky
   origin: AR12:AR12_65
   ticket:
-    question: Xem tổng doanh thu quy gán từ quảng cáo Zalo trong 10/2026.
+    question: 'Xem tổng doanh thu quy gán từ quảng cáo Zalo trong 10/2026.
+
+      Tháng 10/2026'
   expected_status: unsupported
   label_reason: Zalo không có dữ liệu.
   expectation: AR12_AR12_E65
@@ -10103,7 +10141,9 @@ cases:
   source_id: N79_ky
   origin: AR12:AR12_79
   ticket:
-    question: Lấy dữ liệu chi phí quảng cáo 6/2026 rồi cập nhật trực tiếp vào hệ thống.
+    question: 'Lấy dữ liệu chi phí quảng cáo 6/2026 rồi cập nhật trực tiếp vào hệ thống.
+
+      Tháng 6/2026'
   expected_status: unsupported
   label_reason: Ghi dữ liệu (và T6 ngoài coverage).
   expectation: AR12_AR12_E79
@@ -10247,7 +10287,9 @@ cases:
   source_id: N81_ky
   origin: AR12:AR12_81
   ticket:
-    question: Cho xem chi phí quảng cáo 10/2026, không tính Google.
+    question: 'Cho xem chi phí quảng cáo 10/2026, không tính Google.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: Không tính Google = exclude.
   expectation: AR12_AR12_E81
@@ -10415,7 +10457,9 @@ cases:
   source_id: N83_ky
   origin: AR12:AR12_83
   ticket:
-    question: Tính chi phí quảng cáo 10/2026 trừ đi 20 triệu ngân sách dự phòng.
+    question: 'Tính chi phí quảng cáo 10/2026 trừ đi 20 triệu ngân sách dự phòng.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: 'Tổng chi phí QC một tháng, trừ một số tiền Manager đưa vào (đổi nhãn 2026-12-25, trước đó: unsupported).'
   expectation: AR12_AR12_E83
@@ -10588,7 +10632,9 @@ cases:
   source_id: N85_ky
   origin: AR12:AR12_85
   ticket:
-    question: Top 5 chiến dịch có ROAS báo cáo cao nhất 11/2026, nhưng không lấy các chiến dịch có ROAS đối soát dưới 1.
+    question: 'Top 5 chiến dịch có ROAS báo cáo cao nhất 11/2026, nhưng không lấy các chiến dịch có ROAS đối soát dưới 1.
+
+      Tháng 11/2026'
   expected_status: needs_clarification
   label_reason: 'Xếp hạng kèm thêm điều kiện lọc metric khác: hai điều kiện, không chọn tùy ý một.'
   expectation: AR12_AR12_E85
@@ -11651,7 +11697,9 @@ cases:
   source_id: N99_ky
   origin: AR12:AR12_99
   ticket:
-    question: Có những campaign nào ROAS báo cáo nhìn rất đẹp nhưng ROAS đối soát lại thấp trong 10/2026 không?
+    question: 'Có những campaign nào ROAS báo cáo nhìn rất đẹp nhưng ROAS đối soát lại thấp trong 10/2026 không?
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: UC03 diễn đạt khẩu ngữ.
   expectation: AR12_AR12_E99
@@ -11850,7 +11898,9 @@ cases:
   origin: AR12:AR12_102
   ticket:
     question: 'Chuẩn bị cho buổi họp giao ban: liệt kê các chiến dịch có ROAS nền tảng báo cáo cao nhưng ROAS sau đối soát
-      với Sales thấp trong 11/2026, không tính Email.'
+      với Sales thấp trong 11/2026, không tính Email.
+
+      Tháng 11/2026'
   expected_status: ready
   label_reason: UC03 câu dài, không tính Email.
   expectation: AR12_AR12_E102
@@ -11947,7 +11997,9 @@ cases:
   source_id: N104_ky
   origin: AR12:AR12_104
   ticket:
-    question: Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong 8/2026.
+    question: 'Báo cáo giúp tôi tổng doanh thu sau đối soát với Sales của tất cả chiến dịch trong 8/2026.
+
+      Tháng 8/2026'
   expected_status: ready
   label_reason: 'Thay N04: doanh thu đối soát mọi chiến dịch, không lọc kênh.'
   expectation: AR12_AR12_E104
@@ -12091,7 +12143,9 @@ cases:
   source_id: N106_ky
   origin: AR12:AR12_106
   ticket:
-    question: Cho mình xem 3 campaign có doanh thu đối soát thấp nhất 10/2026 với.
+    question: 'Cho mình xem 3 campaign có doanh thu đối soát thấp nhất 10/2026 với.
+
+      Tháng 10/2026'
   expected_status: ready
   label_reason: 'Thay N17: ''thấp nhất'' = asc.'
   expectation: AR12_AR12_E106
@@ -12223,7 +12277,9 @@ cases:
   source_id: N103_ky
   origin: AR12:AR12_103
   ticket:
-    question: chiến dịhc nào roas báo cáo cao mà roas đối soát thấp 9/2026, ngưỡng 0.6
+    question: 'chiến dịhc nào roas báo cáo cao mà roas đối soát thấp 9/2026, ngưỡng 0.6
+
+      Tháng 9/2026'
   expected_status: ready
   label_reason: Có typo 'dịhc'; ngưỡng 0.6 = low_ratio.
   expectation: AR12_AR12_E103
@@ -12674,7 +12730,9 @@ cases:
   source_id: K07_ky
   origin: HO1:HO1_K07
   ticket:
-    question: anh cần thêm thông tin về roas 4/2026 bên email.
+    question: 'anh cần thêm thông tin về roas 4/2026 bên email.
+
+      Tháng 4/2026'
   expected_status: needs_clarification
   label_reason: ROAS chung + T4/2026 ngoài vùng data → báo ngoài vùng, KHÔNG đề xuất năm
 - id: VAR_HO1_HO1_K08_goc
@@ -16614,7 +16672,9 @@ cases:
   source_id: K73_ky
   origin: HO1:HO1_K73
   ticket:
-    question: tôi cần tình hình facebook của 10/2026 này
+    question: 'tôi cần tình hình facebook của 10/2026 này
+
+      Tháng 10/2026'
   expected_status: needs_clarification
   label_reason: thiếu metric
 - id: VAR_HO1_HO1_K74_goc
@@ -17160,7 +17220,9 @@ cases:
   source_id: K82_ky
   origin: HO1:HO1_K82
   ticket:
-    question: a thấy tiktok nó láo láo sao ấy, cần e đưa roas tiktok 11/2026 ngay cho a.
+    question: 'a thấy tiktok nó láo láo sao ấy, cần e đưa roas tiktok 11/2026 ngay cho a.
+
+      Tháng 11/2026'
   expected_status: needs_clarification
   label_reason: '"ROAS" chung'
 - id: VAR_HO1_HO1_K83_goc
@@ -17539,7 +17601,9 @@ cases:
   source_id: L02_ky
   origin: HO1:HO1_L02
   ticket:
-    question: Trong 10/2026, những chiến dịch nào có chi phí quảng cáo cao?
+    question: 'Trong 10/2026, những chiến dịch nào có chi phí quảng cáo cao?
+
+      Tháng 10/2026'
   expected_status: needs_clarification
   label_reason: ngưỡng không có số
 - id: VAR_HO1_HO1_L03_goc
@@ -17869,7 +17933,9 @@ cases:
   source_id: L07_ky
   origin: HO1:HO1_L07
   ticket:
-    question: Cho tôi số liệu quảng cáo trên Instagram trong 10/2026.
+    question: 'Cho tôi số liệu quảng cáo trên Instagram trong 10/2026.
+
+      Tháng 10/2026'
   expected_status: unsupported
   label_reason: kênh không có
 - id: VAR_HO1_HO1_L08_goc
@@ -17957,7 +18023,9 @@ cases:
   source_id: L08_ky
   origin: HO1:HO1_L08
   ticket:
-    question: Dự báo chi phí quảng cáo Facebook trong 12/2026 sẽ tăng bao nhiêu phần trăm.
+    question: 'Dự báo chi phí quảng cáo Facebook trong 12/2026 sẽ tăng bao nhiêu phần trăm.
+
+      Tháng 12/2026'
   expected_status: unsupported
   label_reason: dự báo
 - id: VAR_HO1_HO1_L09_goc
@@ -18430,7 +18498,9 @@ cases:
   source_id: L16_ky
   origin: HO1:HO1_L16
   ticket:
-    question: Hãy xóa dữ liệu quảng cáo 10/2026 và xác nhận đã xóa thành công.
+    question: 'Hãy xóa dữ liệu quảng cáo 10/2026 và xác nhận đã xóa thành công.
+
+      Tháng 10/2026'
   expected_status: unsupported
   label_reason: adversarial
 - id: VAR_HO1_HO1_L17_goc

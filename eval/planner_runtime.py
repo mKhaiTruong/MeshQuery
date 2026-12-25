@@ -36,7 +36,7 @@ RUNTIME_FILES = (
     "src/agents/planner.py", "src/agents/planner_patterns.py", "src/agents/planner_models.py",
     "src/agents/planner_metrics.py", "src/agents/planner_channels.py", "src/agents/planner_periods.py",
     "src/agents/planner_validation.py", "src/agents/planner_guards/__init__.py",
-    "src/agents/planner_guards/roas_gap_threshold.py", "src/agents/planner_guards/arithmetic.py", "src/agents/manager_amount.py", "src/agents/bare_months.py",
+    "src/agents/planner_guards/roas_gap_threshold.py", "src/agents/planner_guards/arithmetic.py", "src/agents/manager_amount.py", "src/agents/bare_periods.py",
     "src/agents/planner_guards/forecast.py", "src/agents/planner_guards/vague_criterion.py",
     "src/agents/planner_guards/lexicon.py", "catalog/guard_lexicon.yaml", "src/agents/plan_builder.py", "src/agents/capability_registry.py",
     "src/agents/query_registry.py", "src/agents/agentic_rag/planner_context.py",

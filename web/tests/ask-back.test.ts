@@ -27,6 +27,9 @@ test("gợi ý là câu hỏi / lời nhắc thì thành câu hỏi, không thà
 test("chỉ có nút: câu hỏi chung chung được thay bằng câu hỏi đúng loại nút", () => {
   const cases: [string[], string][] = [
     [["Tháng 11/2026", "Tháng 10/2026"], "Which period?"],
+    [["Tháng 3/2026", "Tuần 3/2026", "Quý 3/2026"], "Month, week or quarter?"], // "chi phí 3/2026"
+    [["Tháng 8 đến tháng 10/2026", "Tuần 8/2026 đến tuần 10/2026"], "Month or week?"],
+    [["Tuần 37/2026"], "Which period?"],
     [["Dùng ROAS đối soát.", "Dùng ROAS báo cáo."], "Which ROAS?"],
     [["Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát."], "Which metric?"],
     [["Dùng chi phí quảng cáo.", "Dùng ROAS báo cáo."], "Which metric?"],

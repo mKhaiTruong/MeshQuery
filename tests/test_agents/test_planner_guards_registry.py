@@ -43,6 +43,7 @@ _FIRING = {
     "arithmetic_adjustment": "chi phí facebook tháng 10/2026 cộng thêm 10% thuế",
     "forecast": "dự báo chi phí tháng 12/2026",
     "unsupported_metric": "CPM và CTR của Google tháng 10/2026",
+    "period_unit": "chi phí quảng cáo 3/2026",
     "money_m_unit": "chi phí trên 5m tháng 10/2026",
     "threshold_missing_period": "chiến dịch nào chi phí trên 5 triệu",
     "vague_criterion": "kênh nào đáng chú ý tháng 10/2026",
