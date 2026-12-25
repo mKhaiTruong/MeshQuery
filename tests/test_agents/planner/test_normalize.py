@@ -164,6 +164,7 @@ def test_normalize_question_keeps_unsure_period(question):
         pytest.param("tháng 09-2026", "tháng 09/2026", id="word_dash_four_digits"),
         pytest.param("q3.2026", "quý 3/2026", id="quarter"),
         pytest.param("t8-t11.26", "tháng 8 đến tháng 11/2026", id="range_sharing_the_year"),
+        pytest.param("tháng 8-11/2026", "tháng 8 đến tháng 11/2026", id="month_range_with_year"),  # không phải 8/2011
         pytest.param("t11.26.", "tháng 11/2026.", id="end_of_sentence"),
         pytest.param("t10.26 tr gg", "tháng 10/2026 tr Google", id="tr_after_dot_is_not_money"),
     ],
@@ -177,7 +178,6 @@ def test_normalize_question_reads_dot_and_dash_like_slash(question, expected):
     "question",
     [
         pytest.param("t8-11", id="month_range"),  # tháng 8 đến 11, không phải 8/2011
-        pytest.param("tháng 8-11/2026", id="month_range_with_year"),
         pytest.param("tháng 10-20 triệu", id="minus_money"),
         pytest.param("tháng 10 - 20 triệu", id="minus_money_spaced"),
         pytest.param("ROAS 3.26 tháng 10", id="decimal_ratio"),
@@ -216,6 +216,7 @@ def test_short_year_rule_matches_planner():
         pytest.param("năm 2026 k tính tt", "năm 2026 không tính tt", id="after_nam"),
         # "k" không có số đi kèm → "không"
         pytest.param("k có Google thì sao", "không có Google thì sao", id="no_number_start"),
+        pytest.param("9/2026 k tính gg", "tháng 9/2026 không tính Google", id="after_month_without_its_word"),
         pytest.param("spend tháng 9/2026, k tính gg", "chi phí quảng cáo tháng 9/2026, không tính Google",
                      id="no_number_comma"),
     ],
@@ -230,7 +231,6 @@ def test_normalize_question_k_rule(question, expected):
     [
         pytest.param("T10 dc mấy k", id="after_may"),  # "mấy k" = mấy nghìn hay "mấy không"? → giữ
         pytest.param("T10k tính Google", id="glued_to_period"),  # dính liền "T10": kỳ hay 10 nghìn? → giữ
-        pytest.param("9/2026 k tính Google", id="date_without_period_word"),  # số sau "/" không phải tiền
         pytest.param("ok, 5kg", id="inside_word"),  # "k" trong từ không phải chữ "k"
     ],
 )

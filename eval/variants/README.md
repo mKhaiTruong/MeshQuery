@@ -27,6 +27,11 @@ python eval/variants/invariance.py eval/variants/results/echo_v1.json [--markdow
 
 Live chỉ nên chạy cho **nhóm phép có lật** (lọc dataset), không chạy cả 1246 case.
 
+## Kết quả 2026-12-25 (echo, $0): bất biến 1033/1033
+
+Sau khi sửa [issue #1](https://github.com/mKhaiTruong/MeshQuery/issues/1) (`src/agents/bare_months.py`): `ky` 25/43 → **43/43**, mọi phép
+100%, gốc rớt 0. 41/43 câu `ky` gửi LLM giống hệt từng chữ câu gốc, 2 câu còn lại chỉ khác "tháng 4 năm 2026" / "tháng 4/2026".
+
 ## Kết quả 2026-12-21 (echo, $0, 2.5 phút)
 
 1246 case = 213 câu gốc (AR12 107 + HO1 106) + 1033 biến thể. Gốc rớt: 0.

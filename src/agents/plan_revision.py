@@ -2,11 +2,11 @@
 
 import json
 import logging
-import unicodedata
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 
+from src.agents.bare_months import spell_bare_months
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.guardrails import guardrails
 from src.agents.plan_builder import PlanBuildError, PlanBuildResult, QueryValidator, build_query_plan
@@ -114,8 +114,8 @@ async def revise_query_plan(
     """
     if type(revision) is not int or revision != current_plan.revision + 1:
         raise PlanBuildError("invalid_revision")
-    # Fast path / guard đọc góp ý bằng regex: góp ý NFD (dấu rời) phải về NFC trước, như câu hỏi ở Planner.
-    feedback = unicodedata.normalize("NFC", feedback)
+    # Fast path / guard đọc góp ý bằng regex: góp ý phải về NFC (dấu liền) và "11/2026" → "tháng 11/2026" trước, như câu hỏi ở Planner.
+    feedback = spell_bare_months(feedback)
     operations = {op.op: op for op in current_plan.operations}
     intents = [intent for intent, definition in CAPABILITY_REGISTRY.items() if definition.operation in operations]
     if (
