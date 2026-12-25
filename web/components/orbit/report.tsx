@@ -11,9 +11,9 @@ import { PencilLine } from "lucide-react";
 import type { PublishedReport, ReportContext } from "@/lib/contract";
 import { buildDashboard } from "@/lib/dashboard-rules";
 import { linkSentences, type SentenceLink } from "@/lib/sentence-charts";
-import { splitSentences } from "@/hooks/useReportReader";
 import { formatSummaryMoney, withoutIds } from "@/lib/format";
 import { analystNotice, recheckNote, sentence } from "@/lib/report-scope";
+import { splitSentences } from "@/lib/sentences";
 import { MiniChart } from "./charts";
 import s from "./report.module.css";
 

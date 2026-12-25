@@ -6,15 +6,12 @@ import { engine, pickScenario, setReuse } from "../lib/mock/engine";
 import { english } from "../lib/ask-back";
 import { ApiRequestError, RATE_LIMITED_MESSAGE, formatValidationDetail, toApiError } from "../lib/api-error";
 import type { DemoUser, DraftReport } from "../lib/contract";
-import { canApproveReport, canRegenerateReport, channelScope, managerTicketHref, reportSummaryMode } from "../lib/ticket-selectors";
-import { managerNotifications } from "../lib/notifications";
+import { canApproveReport, canRegenerateReport, channelScope, reportSummaryMode } from "../lib/ticket-selectors";
 import { decimalNumber, formatMetricValue, formatThreshold, isDeterministicReport, metricOpText, metricOperation } from "../lib/metric";
 import { formatMoneyFull, formatSummaryMoney } from "../lib/format";
 import { emptyResultCopy } from "../lib/evidence";
 import { buildDashboard } from "../lib/dashboard-rules";
-import { reportQuickTake } from "../lib/report-quick-take";
-import { reportReaderSentences } from "../hooks/useReportReader";
-import { toSpeech } from "../lib/speech-text";
+import { splitSentences } from "../lib/sentences";
 
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
 const all: DemoUser = { id: "ana_all", role: "analyst", label: "", domains: ["marketing", "sales"] };
@@ -118,7 +115,6 @@ ok(v3.ticket.status === "published", "Gate 2 approve → published");
 const mv = engine.getTicket(mgr, id);
 ok(mv.published_report?.summary_text.startsWith("Lời đã sửa: Reconciled ROAS") &&mv.plan === null && mv.draft_report === null, "manager thấy PublishedReport, không plan/draft");
 ok(mv.published_report!.sources.length === 2, "PublishedReport có 2 nguồn");
-ok(reportQuickTake(mv.published_report!)?.before.includes(flaggedRow.campaign_name), "UC03: kết luận nhanh vẫn nêu campaign bị cờ");
 const publishedInsights = mv.published_report?.business_insights;
 ok(publishedInsights?.length === 1 && publishedInsights[0].insight_id === first?.insight_id && publishedInsights[0].operands?.length, "Approve cùng edited_summary; chỉ xuất bản nhận định đã xác minh và operands");
 
@@ -243,18 +239,6 @@ const rj = engine.createTicket(mgr, { question: "Tháng 10, campaign nào Report
 ok(status(() => engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1 })) === 422, "reject không lý do → 422");
 const rv = engine.planDecision(all, rj.ticket.ticket_id, { action: "reject", revision: 1, feedback: "Thiếu UTM" });
 ok(rv.ticket.status === "rejected" && engine.getTicket(mgr, rj.ticket.ticket_id).ticket.feedback === "Thiếu UTM", "reject → Manager thấy lý do");
-for (const view of [gv, rv]) {
-  const href = `/tickets?ticket=${view.ticket.ticket_id}`;
-  ok(
-    managerTicketHref(view.ticket) === href && managerNotifications([view])[0]?.href === href,
-    `${view.ticket.status}: sidebar và thông báo mở đúng dòng trong Ticket của tôi`,
-  );
-}
-ok(
-  managerTicketHref(mv.ticket) === `/tickets/${mv.ticket.ticket_id}` && managerTicketHref(ge.ticket) === null,
-  "Manager: ticket đã gửi mở báo cáo và ticket chờ duyệt không có link ở sidebar",
-);
-
 // 422 Pydantic (backend LLM10 / LLM01) — formatter dùng chung cho httpApi + mock
 function body(fn: () => unknown) {
   try {
@@ -337,17 +321,6 @@ for (const [question, scenario, op] of INT02) {
         buildDashboard(pub, pub.chart_choice?.id).charts[0]?.id === expectedId,
       `${op}: Analyst và Manager có cùng biểu đồ chính`,
     );
-    const take = reportQuickTake(pub);
-    ok(take?.value === formatMoneyFull(1_000_000_000), `${op}: Manager có kết luận nhanh từ bảng đã xuất bản`);
-    if (take) {
-      const conclusion = `Kết luận nhanh: ${take.before}${take.value}${take.after}`;
-      const { summarySentences, sentences } = reportReaderSentences(pub.summary_text, conclusion);
-      ok(
-        summarySentences.length > 0 && sentences.length === summarySentences.length + 1 &&
-          sentences[summarySentences.length] === conclusion && !summarySentences.includes(conclusion),
-        `${op}: bộ đọc phát kết luận sau lời diễn giải và giữ nguyên các câu tô sáng`,
-      );
-    }
     if (pub.trend_table) {
       const displaySummary = formatSummaryMoney(pub.summary_text);
       ok(
@@ -355,24 +328,9 @@ for (const [question, scenario, op] of INT02) {
           displaySummary.includes("FB Q4 Retarget: 250.000.000 → 280.000.000 → 300.000.000 VND"),
         "trend: phân cách mọi số tiền trong chuỗi, không kèm mã campaign",
       );
-      ok(take?.after.includes(formatMoneyFull(730_000_000)) && take.after.includes("2026-09"), "trend: so kỳ có số liền trước");
-      const { trend_table: table } = pub;
-      const missing = reportQuickTake({ rows: [], trend_table: { ...table, totals: ["0", null, null] } });
-      ok(missing?.value === formatMoneyFull(0) && missing.before.includes("2026-08") && missing.after === ".", "trend: bỏ kỳ thiếu và giữ số 0");
     }
   }
 }
-ok(reportQuickTake({ rows: [] }) === null, "không có số liệu: ẩn kết luận nhanh");
-ok(reportReaderSentences("Chỉ có lời diễn giải.", null).sentences.length === 1, "bộ đọc không thêm phần kết luận rỗng");
-ok(
-  toSpeech("1 → 2 ← 1 VND") === "một lên hai xuống một đồng" &&
-    toSpeech("1↑2↓1 VND") === "một lên hai xuống một đồng" &&
-    toSpeech("1 ← – ← 2 VND") === "một xuống trống xuống hai đồng" &&
-    toSpeech("1 → 2 lần") === "một sang hai lần" &&
-    toSpeech("2026-08 → 2026-09 → 2026-10") ===
-      ["2026-08", "2026-09", "2026-10"].map((period) => toSpeech(period)).join(" sang "),
-  "bộ đọc chỉ dùng lên/xuống cho số tiền và dùng sang cho các tháng",
-);
 const rawMoneySummary = "Kỳ 2026-10, ROAS là 2,75. Chi phí là 1000000000 VND.";
 ok(
   formatSummaryMoney(rawMoneySummary) === "Kỳ 2026-10, ROAS là 2,75. Chi phí là 1.000.000.000 VND." &&
@@ -380,9 +338,8 @@ ok(
     formatSummaryMoney("2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1234 → – → -54321 VND") ===
       "2026-08 → 2026-09\n1,5000 → 2,7500 lần\n1.234 → – → -54.321 VND" &&
     formatSummaryMoney("1234 → không chạy → 5678 VND → không chạy") === "1.234 → không chạy → 5.678 VND → không chạy" &&
-    reportReaderSentences(rawMoneySummary, null).sentences[1] === "Chi phí là 1000000000 VND." &&
-    toSpeech("Chi phí là 1000000000 VND.") === toSpeech("Chi phí là 1.000.000.000 VND."),
-  "lời diễn giải: phân cách hàng nghìn, giữ kỳ, ROAS và văn bản gốc của bộ đọc",
+    splitSentences(rawMoneySummary)[1] === "Chi phí là 1000000000 VND.",
+  "lời diễn giải: phân cách hàng nghìn, giữ kỳ và ROAS; tách câu không đổi chữ",
 );
 const trendPlan = engine.getPlan(all, engine.createTicket(mgr, { question: "Xu hướng chi phí quảng cáo" }).ticket.ticket_id);
 ok(

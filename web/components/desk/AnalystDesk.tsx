@@ -1,6 +1,6 @@
 "use client";
 /**
- * UI Analyst (route /analyst): cách chơi của /board (Inscryption), dữ liệu + luật duyệt thật. Bỏ đồng hồ để khác Manager nhưng cùng
+ * UI Analyst (route /analyst): cách chơi thẻ bài kiểu Inscryption, dữ liệu + luật duyệt thật. Bỏ đồng hồ để khác Manager nhưng cùng
  * tinh thần: simple, aesthetic, hình chỉ như hình xăm nhỏ (Khuê 2026-12-24). 2 theme: tối = đá đen + 1 mạch vàng, sáng = mặt đầm
  * (scene.tsx), nút đổi ở đáy cột trái.
  * Trái = các hàng chờ, tự thu gọn. Trên = ticket treo như rèm (rail.tsx). Giữa = bàn: kéo thả hoặc bấm 1 ticket thì thẻ phóng

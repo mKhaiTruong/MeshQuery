@@ -1,5 +1,7 @@
 # Wireframe – MeshQuery AI (bản 19/11)
 
+> ⚠️ **Tài liệu lịch sử.** Các màn ở đây (`/tickets`, `/queue`) đã xoá ngày 2026-12-25, thay bằng `/manager` và `/analyst`.
+
 > **Nguồn chuẩn:** [api_contract.md](../api_contract.md) + [architecture_diagram.md](../architecture_diagram.md) + [ui-flow.md](ui-flow.md) bản 19/11. Lệch thì sửa file này theo 3 file đó.
 > Số màn khớp [ui-flow.md › Vai trò và màn hình](ui-flow.md#1-vai-trò-và-màn-hình): **M1 · A1 · A2 · M2** (task D01). Tiền tố **T** = target, ngoài demo.
 > Luồng **Ticket → 2 cổng duyệt của Analyst**, domain **Marketing + Sales** (UC03: Reported ROAS vs Reconciled ROAS).

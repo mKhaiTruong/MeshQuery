@@ -9,8 +9,8 @@ import { LoginScreen } from "./LoginScreen";
 import { IntroSplash } from "./IntroSplash";
 
 /**
- * Chưa đăng nhập → màn đăng nhập toàn trang thay cả khung app (sidebar), để Tab không lọt vào
- * phần tử bị che. Chưa đọc xong sessionStorage/cookie (`ready = false`) → giữ khung, RoleGuard hiện skeleton.
+ * Chưa đăng nhập → màn đăng nhập toàn trang thay cả app, để Tab không lọt vào phần tử bị che.
+ * Chưa đọc xong sessionStorage/cookie (`ready = false`) → hiện `children`, tự chúng chờ user.
  * AUTO_LOGIN (chạy thử trên máy) → tự đăng nhập, không hiện màn nào.
  * Mỗi lần màn đăng nhập hiện (tải trang / F5 / đăng xuất): intro logo phủ lên LoginScreen (đã mount sẵn), xong thì gỡ.
  */

@@ -24,9 +24,9 @@ const FEATURES = [
   },
   {
     src: "/landing/insight-listen.webp",
-    alt: "Lời diễn giải có nút nghe báo cáo và nhận định kinh doanh đã xác minh",
+    alt: "Lời diễn giải và nhận định kinh doanh đã xác minh",
     title: "Nhận định có nguồn",
-    text: "Mỗi nhận định đều trỏ về con số đã kiểm chứng. Có thể nghe báo cáo, đọc tới đâu biểu đồ sáng tới đó.",
+    text: "Mỗi nhận định đều trỏ về con số đã kiểm chứng. Rê chuột vào câu nào, biểu đồ của câu đó sáng lên.",
   },
 ] as const;
 

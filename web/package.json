@@ -15,14 +15,11 @@
     "test:charts": "npm run sync:contract && tsc --module commonjs --target ES2022 --lib ESNext,DOM --strict --resolveJsonModule --esModuleInterop --skipLibCheck --rootDir .. --outDir .next/chart-tests tests/chart-rules.test.ts tests/engine.smoke.ts tests/mock-months.test.ts tests/report-answer.test.ts tests/ask-back.test.ts tests/api-delete.test.ts tests/plan-cards.test.ts tests/insight-review.test.ts tests/report-scope.test.ts && node --test .next/chart-tests/web/tests/chart-rules.test.js .next/chart-tests/web/tests/engine.smoke.js .next/chart-tests/web/tests/mock-months.test.js .next/chart-tests/web/tests/report-answer.test.js .next/chart-tests/web/tests/ask-back.test.js .next/chart-tests/web/tests/api-delete.test.js .next/chart-tests/web/tests/plan-cards.test.js .next/chart-tests/web/tests/insight-review.test.js .next/chart-tests/web/tests/report-scope.test.js"
   },
   "dependencies": {
-    "@diffusionstudio/vits-web": "1.0.3",
     "@tanstack/react-query": "^5.90.0",
-    "driver.js": "^1.14.0",
     "lucide-react": "^0.540.0",
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "react-markdown": "^10.1.0",
     "recharts": "^3.2.0"
   },
   "devDependencies": {

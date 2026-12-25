@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: { absolute: "MeshQuery AI · Hỏi dữ liệu, nhận báo cáo đã kiểm chứng" },
 };
 
-/** Layout trang giới thiệu: không Sidebar / LoginGate / RoleGuard (những thứ đó chỉ ở app/(app)/layout.tsx). */
+/** Layout trang giới thiệu: không LoginGate (đăng nhập nằm ở /app, /manager, /analyst). */
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return <div className="relative min-h-screen overflow-x-clip bg-surface font-sans text-fg">{children}</div>;
 }

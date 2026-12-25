@@ -110,7 +110,7 @@ export function LoginScreen() {
   const t = TONE[mode];
 
   const enter = (user: DemoUser) => {
-    // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: RoleGuard đưa về trang theo vai.
+    // Manager luôn vào màn mặc định dù đang ở link nào; Analyst: trang đang mở (/app, RoleGate) tự đưa về màn theo vai.
     if (user.role === "manager" && path !== "/manager") router.replace(homePath(user));
     switchUser(user.id);
   };

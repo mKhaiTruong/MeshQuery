@@ -1,5 +1,5 @@
 /**
- * Câu của "Lời diễn giải" → biểu đồ trên dashboard mà câu đó nói tới ("Nghe báo cáo": đọc câu nào thì làm nổi biểu đồ đó).
+ * Câu của "Lời diễn giải" → biểu đồ trên dashboard mà câu đó nói tới (rê chuột vào câu nào thì làm nổi biểu đồ đó).
  * Hàm thuần, tất định, không LLM. Chỉ dữ liệu: việc hiển thị do nơi dùng quyết định.
  *
  *   linkSentences(sentences, charts) → mỗi câu một danh sách SentenceLink, biểu đồ liên quan nhất trước, tối đa 2.
@@ -10,7 +10,7 @@
  * - từ gợi ý (CHART_CUES): chỉ số / chủ đề của câu ("ROAS", "chi phí", "so với", "xu hướng"…) → tiền tố id biểu đồ.
  * Thứ tự: khớp cả gợi ý lẫn điểm → chỉ gợi ý → chỉ điểm; bằng nhau thì theo thứ tự biểu đồ trong `charts`.
  * Luật thêm: (1) câu có gợi ý ROAS / trung vị-ngưỡng-cờ thì bỏ gợi ý tiền; (2) có biểu đồ khớp gợi ý thì bỏ biểu đồ chỉ khớp điểm.
- * So khớp không phân biệt hoa thường, nguyên từ theo ranh giới chữ / số Unicode (như speech-text.ts).
+ * So khớp không phân biệt hoa thường, nguyên từ theo ranh giới chữ / số Unicode (`\p{L}\p{N}`).
  */
 import type { DashChart } from "@/lib/dashboard-rules";
 

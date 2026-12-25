@@ -1,6 +1,6 @@
 "use client";
 /**
- * Ticket treo ở mép trên như rèm (/board): chỉ lộ đáy thẻ, hover thì thẻ trượt xuống và 2 bên dạt ra. Bấm = rút xuống bàn,
+ * Ticket treo ở mép trên như rèm: chỉ lộ đáy thẻ, hover thì thẻ trượt xuống và 2 bên dạt ra. Bấm = rút xuống bàn,
  * hoặc kéo thả vào bàn. Thẻ đang kéo đi theo con trỏ bằng ref (không render lại cả bàn mỗi lần chuột nhích).
  */
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";

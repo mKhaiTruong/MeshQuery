@@ -1,5 +1,5 @@
 "use client";
-/** Màn che + tờ giấy lớn trượt từ dưới lên (/board "CHECK SQL ^"): SQL, bảng thô, sửa lời. Bấm ra ngoài hoặc Esc thì cất. */
+/** Màn che + tờ giấy lớn trượt từ dưới lên: SQL, bảng thô, sửa lời. Bấm ra ngoài hoặc Esc thì cất. */
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";

@@ -10,7 +10,7 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 
 /**
  * "/" — trang giới thiệu MeshQuery AI. Dựa trên template Astrolus (Tailus UI, MIT), port sang React + Tailwind.
- * CTA duy nhất "Dùng thử" → /app (LoginGate → đăng nhập → RoleGuard chuyển theo vai).
+ * CTA duy nhất "Dùng thử" → /app (LoginGate → đăng nhập → chuyển về màn theo vai).
  * Chạy thử trên máy (AUTO_LOGIN) → vào thẳng /manager.
  */
 export default function LandingPage() {

@@ -1,6 +1,6 @@
 "use client";
 /**
- * Gate 1 trên bàn (cách chơi của /board): mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → phóng ra giữa màn, tự lật sang đúng đoạn SQL
+ * Gate 1 trên bàn: mỗi thẻ = 1 điều app hiểu về câu hỏi. Bấm thẻ → phóng ra giữa màn, tự lật sang đúng đoạn SQL
  * làm nên thẻ đó. Dưới thẻ có ✓ / ✗: ✓ đóng ấn nhỏ, ✗ thẻ tối đi. ✓ hết mới chạy được; có ✗ thì "Ask for changes" nổi lên
  * kèm câu mẫu của đúng thẻ sai. "Check SQL ^" = toàn bộ SQL; truy vấn AI viết phải tick ở đó mới duyệt được (backend đòi
  * `confirmed_variants`). Lúc chạy, các thẻ úp xuống chờ dữ liệu; có dữ liệu thì bị rút đi (`Swept`), nhường chỗ card báo cáo.

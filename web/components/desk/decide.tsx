@@ -1,7 +1,7 @@
 "use client";
 /**
  * Thanh quyết định ở đáy bàn, dùng chung Gate 1 và Gate 2: Reject · Ask for changes · nút duyệt. `mode` = nút nên bấm lúc này
- * phóng to, nút kia lùi lại (/board). Bấm 2 nút đầu thì thanh đổi thành ô gõ (Gate 1 có câu mẫu). Lỗi của backend (góp ý chưa rõ, sai số…) hiện ngay trên thanh, chữ đã gõ vẫn còn.
+ * phóng to, nút kia lùi lại. Bấm 2 nút đầu thì thanh đổi thành ô gõ (Gate 1 có câu mẫu). Lỗi của backend (góp ý chưa rõ, sai số…) hiện ngay trên thanh, chữ đã gõ vẫn còn.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useReloadTicket } from "@/hooks/mutations";

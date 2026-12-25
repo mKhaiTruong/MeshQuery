@@ -185,7 +185,7 @@
   --text-type-label--line-height: 1rem;
 }
 
-/* Nền vùng chính của app (body, /ask, hero, khung báo cáo / Gate): không phải token màu nên khai báo ngoài @theme. */
+/* Nền vùng chính của app (body, hero, màn đăng nhập): không phải token màu nên khai báo ngoài @theme. */
 :root {
   /*
    * Nền sáng dùng chung với màn đăng nhập (LoginScreen BG.light đọc biến này): 2 elip cong trái/phải có tâm ngoài mép,
@@ -206,7 +206,7 @@
     radial-gradient(ellipse 39% 85% at 104% 50%, #e4f2fa 0%, #ecf6fc 45%, #f3f9fd 75%, transparent 100%),
     linear-gradient(#fbfcfe, #fbfcfe);
   --app-bg: var(--app-bg-app-light);
-  /* Bảng màu biểu đồ (Recharts, components/report/Dashboard.tsx DASH + lib/dashboard-rules.ts). */
+  /* Bảng màu biểu đồ (lib/dashboard-rules.ts). */
   --dash-navy: #1e3a5f;
   --dash-navy2: #5b7493;
   --dash-navy3: #a9b8cb;
@@ -443,8 +443,7 @@ html:not(.dark) [data-user-block]::before {
 /* Thanh cuộn mảnh dùng chung: dày 6px (cả dọc lẫn ngang), không nút mũi tên, track trong suốt,
    thumb bo tròn. Màu thumb qua biến --sb-thumb / --sb-thumb-hover:
    - .scrollbar-sidebar: danh sách ticket trong sidebar, thumb xám 15% (hover 30%), chỉ hiện khi rê chuột vào khối.
-   - .scrollbar-subtle: trên nền sáng (vd cuộn ngang bảng ticket), thumb xám nhạt luôn hiện (hover đậm hơn).
-   Tách khỏi .scrollbar-thin vì class đó vẫn dùng ở QueuePanel với thanh mặc định. */
+   - .scrollbar-subtle: trên nền sáng (vd cuộn ngang bảng ticket), thumb xám nhạt luôn hiện (hover đậm hơn). */
 .scrollbar-sidebar {
   --sb-thumb: transparent;
   --sb-thumb-hover: rgb(16 24 40 / 0.3);

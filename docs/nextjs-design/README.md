@@ -1,5 +1,8 @@
 # Thiết kế ứng dụng Next.js — MeshQuery AI (bản 19/11)
 
+> ⚠️ **Tài liệu lịch sử.** Các màn mô tả ở đây (`/ask`, `/tickets`, `/queue`) đã xoá ngày 2026-12-25, thay bằng `/manager` và `/analyst`.
+> Xem lại code cũ: `git show cbcde94:web/components/…`.
+
 > Bản thiết kế kỹ thuật cho frontend `web/`, dựng từ:
 > [api_contract.md](../api_contract.md) · [architecture_diagram.md](../architecture_diagram.md) ·
 > [ui-flow.md](../wireframe-ui-flow/ui-flow.md) · [wireframe.md](../wireframe-ui-flow/wireframe.md) ·

@@ -1,5 +1,5 @@
 "use client";
-/** Soi 1 thẻ (/board): cả bàn tối đi, thẻ phóng từ chỗ của nó ra giữa màn. Vừa bay vừa lật sang mặt SQL (bấm
+/** Soi 1 thẻ: cả bàn tối đi, thẻ phóng từ chỗ của nó ra giữa màn. Vừa bay vừa lật sang mặt SQL (bấm
  *  thẻ là để đọc SQL, khỏi bấm 2 lần), bấm nữa thì lật lại; ✓ / ✗ ngay tại đây rồi thẻ tự bay về (Khuê 2026-12-24),
  *  bỏ dấu đã chấm thì ở lại; bấm ra ngoài hoặc Esc thì thẻ cũng bay về chỗ cũ. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fixtures from "../../tests/fixtures/chart-rules.json";
-import { nextReadingLayout, readingScrollDelta } from "../hooks/useReportReadingLayout";
 import { allowedCharts, buildDashboard } from "../lib/dashboard-rules";
 import { decimalNumber } from "../lib/metric";
 import { sayName, sayPeriods, scopeText } from "../lib/period-text";
-import { reportQuickTake } from "../lib/report-quick-take";
 
 for (const fixture of fixtures) {
   test(fixture.name, () => {
@@ -60,41 +58,10 @@ test("the numbers say what they are about: metric, period, number of campaigns",
   assert.deepEqual(["2026-09", "Sale 2026-09"].map(sayName), ["tháng\u00a09/2026", "Sale 2026-09"]);
 });
 
-test("quick take of a two-period comparison talks about the target period, not the bigger gap of the base period", () => {
-  const row = { campaign_id: "c1", channel: "facebook", ad_spend: 100, currency: "VND", flagged: true, attributed_revenue: 0, reconciled_revenue: 0 };
-  const rows = [
-    { ...row, period: "2026-09", campaign_name: "Old", reported_roas: 6, reconciled_roas: 1 },
-    { ...row, period: "2026-10", campaign_name: "New", reported_roas: 6.5, reconciled_roas: 2.6 },
-  ];
-  const comparisons = [{ campaign_id: "c1", metric: "reconciled_roas", base_period: "2026-09", target_period: "2026-10", base_value: 1, target_value: 2.6, diff: 1.6 }];
-  assert.match(reportQuickTake({ rows, comparisons })!.before, /^New /);
-  assert.match(reportQuickTake({ rows })!.before, /^New /);
-});
-
 test("old tickets, unsupported IDs, KPI and table keep the dashboard order", () => {
   const report = fixtures[0].report as Parameters<typeof buildDashboard>[0];
   const fallback = buildDashboard(report);
   for (const id of [null, "unsupported:line", "trend_latest:kpi", "detail:table"]) {
     assert.deepEqual(buildDashboard(report, id), fallback);
   }
-});
-
-test("report reading compacts spacing before hiding the quick take", () => {
-  assert.equal(nextReadingLayout("normal", 680, 700, true), "normal");
-  assert.equal(nextReadingLayout("normal", 740, 700, true), "compact");
-  assert.equal(nextReadingLayout("compact", 690, 700, true), "compact");
-  assert.equal(nextReadingLayout("compact", 740, 700, true), "footer-hidden");
-  assert.equal(nextReadingLayout("compact", 740, 700, false), "compact");
-  assert.equal(nextReadingLayout("footer-hidden", 600, 700, true), "footer-hidden");
-});
-
-test("report reading scrolls to keep focused content visible on a shorter screen", () => {
-  const viewport = { top: 8, bottom: 500 };
-  const lowerChart = { top: 300, bottom: 570 };
-  const secondChart = { top: 590, bottom: 860 };
-  assert.equal(readingScrollDelta(viewport, lowerChart, lowerChart, { top: 50, bottom: 80 }), 70);
-  assert.equal(readingScrollDelta(viewport, lowerChart, lowerChart, { top: 100, bottom: 130 }), 70);
-  assert.equal(readingScrollDelta(viewport, { top: 300, bottom: 860 }, secondChart), 360);
-  const tallChart = { top: 30, bottom: 700 };
-  assert.equal(readingScrollDelta(viewport, tallChart, tallChart), 22);
 });
