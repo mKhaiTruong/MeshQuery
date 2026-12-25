@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
+from src.agents.bare_periods import only_filler
 from src.agents.capability_parameters import is_full_grain_period
 from src.agents.planner_channels import sales_channel_filter_issue
 from src.agents.planner_metrics import _metric_label_matches, _metric_text, _MetricVocabulary, _outside_single_metric
@@ -229,13 +230,15 @@ def replace_uncovered_period(question: str) -> str:
 
     "ROAS báo cáo tháng 5/2026" → app: "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ…" → "tháng 9/2026".
     Joined as is, the two months read as a comparison and the Manager gets three more questions. The answer
-    replaces the old month: "ROAS báo cáo tháng 9/2026\\ntháng 9/2026".
+    replaces the old month: "ROAS báo cáo tháng 9/2026". Without a year ("Tháng 10") it is the only month 10 in the
+    data, the app has just said which months those are. An answer line that says more than the period stays.
 
     Only when an answer line names exactly one period, the lines before it name exactly one, that one is not
     fully covered by any domain, and no line compares anything. Everything else is returned unchanged.
     """
     lines = question.split("\n")
-    for index in range(1, len(lines)):
+    index = 0
+    while (index := index + 1) < len(lines):
         before, answer = "\n".join(lines[:index]), lines[index]
         old, new = list(PERIOD_TOKEN.finditer(before)), list(PERIOD_TOKEN.finditer(answer))
         if len(old) != 1 or len(new) != 1 or re.search(rf"(?<!\w)(?:{COMPARE_WORDS})(?!\w)", f"{before}\n{answer}", re.IGNORECASE):
@@ -247,8 +250,24 @@ def replace_uncovered_period(question: str) -> str:
         if partial or len(windows) != 1 or any(item.covers(*windows[0]) for item in data_coverage().values()):
             continue
         logger.info("planner_uncovered_period_replaced")
-        lines[:index] = (before[:old[0].start()] + new[0][0] + before[old[0].end():]).split("\n")
+        rest = answer[:new[0].start()] + answer[new[0].end():]
+        picked = new[0][0] if re.search(r"\d", rest) else _with_covered_year(new[0][0])  # "tháng 10 và 11": không chỉ là tháng 10
+        lines[:index] = (before[:old[0].start()] + picked + before[old[0].end():]).split("\n")
+        if only_filler(rest):
+            del lines[index]
+            index -= 1
+        else:
+            lines[index] = answer[:new[0].start()] + picked + answer[new[0].end():]
     return "\n".join(lines)
+
+
+def _with_covered_year(period: str) -> str:
+    """Return "tháng 10/2026" for "Tháng 10" when the data holds that month in exactly one year, else ``period`` as typed."""
+    windows, partial, _, _ = ticket_periods(PlannerTicket(question=period), comparing=False)
+    if windows or len(partial) != 1 or partial[0][0] != "tháng":
+        return period
+    years = {month.year for month in _covered_months(data_coverage()) if month.month == partial[0][1]}
+    return f"tháng {partial[0][1]}/{years.pop()}" if len(years) == 1 else period
 
 
 def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:

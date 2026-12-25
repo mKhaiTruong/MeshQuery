@@ -11,6 +11,7 @@ from langchain_core.runnables import RunnableLambda
 
 from src.agents.planner import PlannerTicket, analyze_ticket, replace_uncovered_period
 from src.agents.planner_metrics import named_metrics
+from src.agents.question_aliases import normalize_question
 from src.models.schemas import ClarificationAnswer, TicketCreate
 from src.services.ticket_records import InMemoryTicketRepository
 from src.services.ticket_service import LlmPlanner, TicketService
@@ -120,8 +121,36 @@ def test_period_is_kept_when_not_clearly_replaced(question):
     assert replace_uncovered_period(question) == question
 
 
-def test_period_answer_without_year_also_replaces():
-    assert replace_uncovered_period("ROAS báo cáo tháng 5/2026\ntháng 9") == "ROAS báo cáo tháng 9\ntháng 9"
+@pytest.mark.parametrize(("answer", "expected"), [
+    # Vừa được báo "dữ liệu có từ 08/2026 đến 11/2026" nên "Tháng 10" là 10/2026, không hỏi năm nữa (Khuê 2026-12-25).
+    ("Tháng 10", "ROAS báo cáo tháng 10/2026"), ("t10 nhé", "ROAS báo cáo tháng 10/2026"), ("thang 10 di", "ROAS báo cáo tháng 10/2026"),
+    ("tháng 9/2026", "ROAS báo cáo tháng 9/2026"), ("10/2026", "ROAS báo cáo tháng 10/2026"),
+    ("tháng 10, bỏ Google", "ROAS báo cáo tháng 10/2026\ntháng 10/2026, bỏ Google"),
+    ("tháng 5", "ROAS báo cáo tháng 5"),  # dữ liệu không có tháng 5: không tự thêm năm
+    ("tháng 10 và 11", "ROAS báo cáo tháng 10\ntháng 10 và 11"),  # nêu 2 tháng: không được rút còn tháng 10
+])
+def test_period_answer_replaces_the_uncovered_one(answer, expected):
+    assert _period_answer(f"ROAS báo cáo tháng 5/2026\n{answer}") == expected
+
+
+def _period_answer(question):
+    text = replace_uncovered_period(normalize_question(question))
+    return text if text.count("\n") else text.replace("Tháng", "tháng")
+
+
+async def test_unit_chip_then_a_month_without_year_needs_no_more_questions():
+    """Ca Khuê gặp trên UI: "dt quy gan 3/2026" → Tháng 3/2026 → (dữ liệu từ 08 đến 11/2026) → "Tháng 10"."""
+    seen = []
+
+    def answer(messages):
+        seen.append(messages[-1].content)
+        reply = _slots("ready", "query_metric", "attributed_revenue", ["marketing"], *OCT, metric_scope="total")
+        return AIMessage(content=json.dumps(reply) if len(seen) == 1 else MATCH % "attributed_revenue")
+
+    ticket = PlannerTicket(question="dt quy gan 3/2026\nTháng 3/2026\nTháng 10")
+    analysis = (await analyze_ticket(ticket, llm=RunnableLambda(answer))).analysis
+    assert json.loads(seen[0])["question"] == "doanh thu quy gán tháng 10/2026"  # đúng câu như khi gõ đủ từ đầu
+    assert analysis.status == "ready" and str(analysis.filters.period_start) == "2026-10-01"
 
 
 @pytest.mark.parametrize(("question", "metrics"), [

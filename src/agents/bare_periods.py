@@ -222,6 +222,11 @@ class _Text:
         return text
 
 
+def only_filler(rest: str) -> bool:
+    """Phần còn lại của câu trả lời, sau khi bỏ kỳ, chỉ là từ đệm / dấu câu ("nhé", "thôi ạ")."""
+    return not _ANSWER_FILLER.sub("", rest.lower())
+
+
 def _with_answer(question: _Text, line: str) -> str:
     """Ghép 1 câu trả lời vào câu hỏi; đang hỏi "tháng, tuần hay quý?" thì viết thẳng loại vừa chọn vào kỳ.
 
@@ -234,7 +239,7 @@ def _with_answer(question: _Text, line: str) -> str:
         return f"{question.text}\n{line}"
     unit = units.pop()
     rest = re.sub(r"(?<!\w)(?:và|đến|va|den)(?!\w)", " ", _ITEM.sub(" ", answer.low))
-    only_period = not _ANSWER_FILLER.sub("", _ANSWER_KIND.sub(" ", rest))
+    only_period = only_filler(_ANSWER_KIND.sub(" ", rest))
     if {item.number for item in answer.items} <= {item.number for item in bare}:
         text = question.apply(forced=unit)
         return text if only_period and not _Text(text).unsure() else f"{text}\n{line}"
