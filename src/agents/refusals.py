@@ -17,8 +17,11 @@ SPLIT_CHANNELS = "Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu 
 AMOUNT = "Không tính được {words}: chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ."
 NOT_PER_CHANNEL = "Chưa tính được {words} cho từng kênh: chỉ có chi phí, doanh thu quy gán và ROAS của cả kỳ."
 NOT_IN_EACH_CHANNEL = "Chưa xếp hạng được chiến dịch trong từng nhóm ({words}). Hãy hỏi mỗi câu một kênh."
+NO_DATA = "Không có dữ liệu về {words}."
+NO_FORMULA = "Chưa tính được {words}: chỉ có chi phí, doanh thu và ROAS theo tuần, tháng hoặc quý."
+NO_CAUSE = "Chỉ có số liệu, không có nguyên nhân ({words})."
 NOT_A_DATA_QUESTION = "Câu này không hỏi số liệu nào."
-TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_PER_CHANNEL, NOT_IN_EACH_CHANNEL, NOT_A_DATA_QUESTION)
+TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_PER_CHANNEL, NOT_IN_EACH_CHANNEL, NO_DATA, NO_FORMULA, NO_CAUSE, NOT_A_DATA_QUESTION)
 
 
 def cut(line: str, start: int, end: int) -> str:

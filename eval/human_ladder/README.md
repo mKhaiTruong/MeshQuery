@@ -39,6 +39,7 @@ Luật dựng: intent `ready` mà câu không có năm → `needs_clarification`
 nhãn của intent. Q01 (`beyond_template`) mang plan giả → luôn FAIL tới khi có template. Q10 có plan thật từ 2026-12-27 (12 tuần gần nhất + `asked_range`): echo 152/160.
 
 **Live @ee29e1b (AI thật, 2 lượt, 2026-12-27): 114/160 (71%)**, 1 câu ra kế hoạch khi lẽ ra phải từ chối → chưa đạt H7. Phân loại câu rớt: `poc/2026-12-27-ladder-live/`.
+**Từ 2026-12-27 bộ này là đề luyện**: luật `out_of_scope` viết sau khi đọc các câu rớt (114 → 144/160, `poc/2026-12-27-out-of-scope/`). Muốn đo H7 phải có bộ mới.
 
 **Echo @ladder_v1 ($0): 147/160.** 13 FAIL:
 | Câu | App làm | Loại |

@@ -18,7 +18,7 @@
 | 8 | Con người / pháp lý | 🟡 | Chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
-**Kết luận hiện tại: NO-GO** cho người dùng thật: không còn 🔴, nhưng H7 (held-out mới) chưa đạt: 71% (2026-12-27). Đủ cho demo / pilot có người hướng dẫn như v1.
+**Kết luận hiện tại: NO-GO** cho người dùng thật: không còn 🔴, nhưng H7 (held-out mới) chưa đạt: 71% (2026-12-27). Sửa xong lỗi lớn nhất thì cùng bộ đó ra 90%, nhưng bộ đã lộ nên phải chấm bằng bộ mới. Đủ cho demo / pilot có người hướng dẫn như v1.
 
 ## 1. Chất lượng 🟡
 

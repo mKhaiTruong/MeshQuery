@@ -65,3 +65,36 @@ unsupported_metric:
   conversion: [conversion rate, conversions, luot chuyen doi, "t[iy] le chuyen doi"]
   engagement: [reach, luot tiep can, engagement, luot tuong tac, "t[iy] le tuong tac"]
   other: [bounce rate, "t[iy] le thoat", aov, ltv, gia tri don hang trung binh]
+
+# out_of_scope.py — hỏi thứ app không trả lời được → nói thẳng, không hỏi lại kèm nút (Khuê 2026-12-27). Theo schema thật (db/*/init):
+# no_data = không bảng nào có · no_formula = bảng có mà chưa có chỉ số được duyệt · cause = hỏi nguyên nhân.
+# KHÔNG thêm: "lai", "lo" (= ROAS dưới 1 trong lời nói), "giam gia" / "khuyen mai" trần (hay là tên chiến dịch), "khach hang" trần
+# ("cho khách hàng xem"), "ngay" trần (= "ngay bây giờ", "từ ngày 1/10"), "thu 2" (= "thu 2 tỷ").
+no_data:
+  product: [san pham, sp, mat hang, nganh hang, hang hoa, ban chay, best seller(s), best selling, best-selling, bestseller(s), product(s), sku(s),
+            product category, product categories]
+  customer: [nhom khach, nhom khach hang, tep khach hang, khach vip, khach hang vip, khach hang cu, khach cu, khach hang quay lai, khach quay lai, khach hang nao, khach nao, top khach hang, top khach, top customer(s), which customer(s), do tuoi, gioi tinh, nhan khau hoc,
+             "khach hang (la )n[ua]", "khach hang (la )nam", "khach n[ua]", khach nam, customer group(s), customer segment(s), returning customer(s),
+             age group(s), gender(s), demographic(s), by age, age breakdown, male, female]
+  region: [vung mien, khu vuc, tinh thanh, thanh pho, theo tinh, tung tinh, tinh nao, vung nao, mien bac, mien nam, mien trung, region(s), city, cities, province(s), by location]
+  stock: [ton kho, hang ton, het hang, kho hang, inventory, stock]
+  profit: [loi nhuan, profit(s), profit margin, bien loi nhuan, lai rong, lai gop, gross margin]
+  competitor: [doi thu, competitor(s)]
+  staff: [nhan vien, nhan su, staff, employee(s), salesperson, sales rep(s)]
+no_formula:
+  day: [tung ngay, moi ngay, hang ngay, theo ngay, ngay nao, nhung ngay, may ngay, cac ngay, 1 ngay, mot ngay, trung binh ngay, ngay cao nhat, ngay thap nhat,
+        ngay trong tuan, cuoi tuan, ngay thuong, thu may, daily, per day, a day, by day, each day, every day, which day(s), what day(s), peak day,
+        best day, worst day, weekday(s), weekend(s), day of week, day of the week]
+  hour: [theo gio, tung gio, moi gio, gio nao, may gio, khung gio, gio vang, hourly, per hour, by hour, which hour(s), what time, peak hour(s)]
+  order_count: [so don, so luong don, so don hang, so luong don hang, tong don, tong so don, bao nhieu don, bn don, may don, number of orders,
+                how many orders, order count(s), order volume, total orders, orders per]
+  cancel: [huy don, don huy, don bi huy, don hang huy, don hang bi huy, bi huy, "t[iy] le huy", cancel, cancels, canceled, cancelled, cancel rate,
+           cancellation(s), cancellation rate]
+  refund: [hoan tien, tien hoan, hoan hang, hoan don, don hoan, bi hoan, hoan tra, tra hang, hang tra, doi tra, "t[iy] le hoan", refund(s), refunded, refund rate, return rate]
+  discount: ["t[iy] le giam gia", muc giam gia, tien giam gia, tong giam gia, so tien giam gia, giam gia bao nhieu, giam gia trung binh, giam gia tb,
+             "phan tram giam gia", "% giam gia", chiet khau, discount rate, discount amount, discount(s), avg discount, average discount, total discount(s)]
+  order_value: [gia tri don, gia tri don hang, gia tri trung binh don, gia tri trung binh moi don, gia tri tb don, gia tri tb moi don, moi don,
+                moi don hang, trung binh don, tb don, average order, avg order, order value, per order, basket size]
+# Đứng ngay trước (cách ≤ 4 chữ) thì là cách tính doanh thu đối soát ("trừ giảm giá và hoàn tiền"), không phải thứ được hỏi.
+net_of: [tru, da tinh, da cap nhat, da gom, da bao gom, sau khi, sau khi tru, khong tinh, khong gom, khong bao gom, loai tru, loai bo, net of, after, minus, less, excluding, without]
+cause: [tai sao, vi sao, nguyen nhan, ly do, li do, do dau ma, why, reason(s), root cause]

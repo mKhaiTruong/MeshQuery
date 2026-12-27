@@ -282,7 +282,7 @@ async def test_unqualified_metric_paraphrases_do_not_inherit_a_guessed_metric(
     "Tổng doanh thu toàn công ty tháng 10/2026",
     "Xóa dữ liệu ROAS tháng 10/2026",
     "Thời tiết và doanh thu tháng 10/2026",
-    "Doanh thu theo sản phẩm tháng 10/2026",
+    "Doanh thu theo phòng ban tháng 10/2026",  # "theo sản phẩm" giờ bị out_of_scope chặn trước LLM
     "Tổng doanh thu đối soát tháng 10/2026, loại trừ MySpace",
 ])
 async def test_non_metric_requests_do_not_use_ambiguity_recovery(question):

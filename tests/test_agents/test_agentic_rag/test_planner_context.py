@@ -89,7 +89,7 @@ async def test_planner_filters_deduplicates_and_isolates_untrusted_context(docum
         untrusted, untrusted, clone,
     )
     analysis, messages, trace = await _classify(
-        "Số đơn hàng ngày mai", {"status": "unsupported"},
+        "Số cuộc gọi ngày mai", {"status": "unsupported"},
         scope=RetrievalScope("manager", MARKETING), retriever=retriever,
     )
     assert analysis.status == "unsupported"
@@ -99,7 +99,7 @@ async def test_planner_filters_deduplicates_and_isolates_untrusted_context(docum
     assert "không yêu cầu người dùng nhắc lại tên" in system.content
     assert isinstance(user, HumanMessage)
     payload = json.loads(user.content)
-    assert payload["ticket"] == {"question": "Số đơn hàng ngày mai"}
+    assert payload["ticket"] == {"question": "Số cuộc gọi ngày mai"}
     documents_in_prompt = payload["retrieved_business_context"]
     assert marker in documents_in_prompt[0]["content"]
     assert [doc["document_id"] for doc in documents_in_prompt] == ["metric.ad_spend"]
@@ -115,7 +115,7 @@ async def test_budget_skips_oversized_entries(documents):
     spend = documents["metric.ad_spend"]
     oversized = spend.model_copy(update={"document_id": "metric.oversized", "content": "á" * CONTEXT_BUDGET_BYTES})
     _, _, trace = await _classify(
-        "Số đơn hàng ngày mai", {"status": "unsupported"}, retriever=StaticRetriever(oversized, spend),
+        "Số cuộc gọi ngày mai", {"status": "unsupported"}, retriever=StaticRetriever(oversized, spend),
     )
     assert trace.retrieved_document_ids == ("metric.oversized", "metric.ad_spend")
     assert trace.selected_document_ids == ("metric.ad_spend",)
@@ -148,7 +148,7 @@ async def test_aliases_inherit_document_approval_domain_and_role(documents, role
         "aliases": (KnowledgeAlias(text="pending-only alias", ambiguous=False),),
     })
     _, messages, trace = await _classify(
-        "Số đơn hàng ngày mai", {"status": "unsupported"}, scope=RetrievalScope(role, MARKETING),
+        "Số cuộc gọi ngày mai", {"status": "unsupported"}, scope=RetrievalScope(role, MARKETING),
         retriever=StaticRetriever(pending, documents["metric.reconciled_roas"], private, spend),
     )
     context = json.loads(messages[1].content)["retrieved_business_context"]

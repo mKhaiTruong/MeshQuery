@@ -23,6 +23,9 @@ ASK_BACK_TS = Path(__file__).resolve().parents[2] / "web" / "lib" / "ask-back.ts
     ("xuất danh sách khách hàng kèm sđt", ["danh sách khách hàng", "sđt"]),
     ("so sánh chi phí T10 của Facebook với TikTok t11", ["T10 của Facebook", "TikTok t11"]),
     ("chi phí tháng 10/2026 cộng thêm 10% thuế", ["cộng thêm 10%"]),
+    ("Sản phẩm nào lời nhất t10, theo khu vực", ["Sản phẩm", "khu vực"]),
+    ("doanh thu từng ngày và tỉ lệ huỷ t10", ["từng ngày", "tỉ lệ huỷ"]),
+    ("tại sao chi phí tháng 11 tăng", ["tại sao"]),
     ("Tỉ trọng chi phí từng kênh tháng 10/2026, tính theo %", ["Tỉ trọng", "%"]),
 ])
 def test_refusal_quotes_the_words_as_typed(question, quoted):

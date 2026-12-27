@@ -70,6 +70,10 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^Ý bạn là: /, "Did you mean: "],
   // Từ chối có lý do: src/agents/refusals.py (chữ trong “ ” là chữ của Manager, giữ nguyên) + planner_channels.py
   [/^Chưa có số liệu cho (“.*”)\.$/s, "There’s no data for $1."],
+  [/^Không có dữ liệu về (“.*”)\.$/s, "There’s no data about $1."],
+  [/^Chưa tính được (“.*”): chỉ có chi phí, doanh thu và ROAS theo tuần, tháng hoặc quý\.$/s,
+    "$1 can’t be worked out yet."],
+  [/^Chỉ có số liệu, không có nguyên nhân \((“.*”)\)\.$/s, "There are only numbers here, not the reasons behind them ($1)."],
   [/^Chưa dự báo được \((“.*”)\): chỉ có số đã xảy ra\.$/s, "No forecasts here ($1), only numbers that already happened."],
   [/^Không mở dữ liệu khách hàng \((“.*”)\)\.$/s, "Customer data stays closed ($1)."],
   [/^Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép (“.*”), (“.*”)\. Hãy hỏi thành 2 câu\.$/s,

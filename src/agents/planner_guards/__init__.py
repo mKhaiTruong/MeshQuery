@@ -22,6 +22,7 @@ from src.agents.planner_channels import missing_channel_issue
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
+from src.agents.planner_guards.out_of_scope import out_of_scope_issue
 from src.agents.planner_guards.period_outside_coverage import period_outside_coverage_issue
 from src.agents.planner_guards.period_unit import period_unit_issue
 from src.agents.planner_guards.range_sign import range_sign_issue
@@ -72,6 +73,8 @@ BUSINESS_RULES: tuple[Guard, ...] = (
     Guard("forecast", lambda q, _s: forecast_issue(q), kind="unsupported"),  # "dự báo …"
     # Chỉ số ngành QC catalog chưa có (CPM, CTR, click, reach…) → từ chối, mini hay hỏi lại (HO1 L10).
     Guard("unsupported_metric", lambda q, _s: unsupported_metric_issue(q), "unsupported"),
+    # Sản phẩm, vùng miền, từng ngày, huỷ đơn, "tại sao" → nói thẳng, không đưa nút chỉ số (Khuê 2026-12-27, poc/2026-12-27-out-of-scope).
+    Guard("out_of_scope", lambda q, _s: out_of_scope_issue(q), "unsupported"),
     # "mỗi kênh chiếm bao nhiêu %", "doanh thu đối soát từng kênh": bảng theo kênh không có → từ chối (eval/channels T01 T02 T04).
     Guard("channel_split", lambda q, _s: channel_split_issue(q), "unsupported"),
     # "chi phí 3/2026": tháng, tuần hay quý? → 3 nút (Khuê 2026-12-25). Sau các luật từ chối, trước các luật hỏi khác: bấm xong
