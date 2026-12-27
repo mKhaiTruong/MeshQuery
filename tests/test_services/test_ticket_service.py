@@ -162,7 +162,8 @@ async def test_gate_decisions_log_event_without_user_content(caplog):
     messages = [record.getMessage() for record in caplog.records]
     assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=revise status=awaiting_plan_approval" in messages
     assert f"gate1 decision id={ticket_id} by=ana_all role=analyst action=reject status=rejected" in messages
-    assert not any(secret_feedback in m or QUESTION in m or "999" in m for m in messages)
+    # Bỏ mã ticket trước khi soi: uuid ngẫu nhiên có lúc chứa "999" (CI đỏ oan 2026-12-27).
+    assert not any(secret_feedback in m or QUESTION in m or "999" in m for m in (m.replace(ticket_id, "") for m in messages))
 
 
 async def test_view_exposes_clarifications_to_all_roles():
