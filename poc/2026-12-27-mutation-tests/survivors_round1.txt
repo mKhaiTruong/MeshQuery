@@ -1,0 +1,74 @@
+typed_answers:56 as_pressed | Or -> And | return ClarificationAnswer(choice=as_button(answer.choice, asked.suggestions or []))
+typed_answers:56 as_pressed | drop `asked.suggestions` | return ClarificationAnswer(choice=as_button(answer.choice, asked.suggestions or []))
+typed_answers:56 as_pressed | drop `[]` | return ClarificationAnswer(choice=as_button(answer.choice, asked.suggestions or []))
+typed_answers:74 as_button | never enter the if | if answer in buttons or "?" in answer:
+typed_answers:74 as_button | Or -> And | if answer in buttons or "?" in answer:
+typed_answers:74 as_button | drop `answer in buttons` | if answer in buttons or "?" in answer:
+typed_answers:74 as_button | drop `'?' in answer` | if answer in buttons or "?" in answer:
+typed_answers:74 as_button | '?' -> 'XX…' | if answer in buttons or "?" in answer:
+typed_answers:80 as_button | never enter the if | if len(folded) != len(answer):
+typed_answers:81 as_button | return None | return answer
+typed_answers:84 as_button | drop `read is None` | if read is None and len(choices) == 1 and says_yes(answer):
+typed_answers:111 _metric | '' -> 'XX…' | return answer[:match.start()] + name + answer[match.end():] if _only_filler(_KEPT.sub("", before), _KEPT.sub("", after)) else No
+typed_answers:129 _ranking | LtE -> Lt | if said is None or not 1 <= int(said[1]) <= 100:
+typed_answers:129 _ranking | LtE -> Lt | if said is None or not 1 <= int(said[1]) <= 100:
+typed_answers:129 _ranking | 1 -> 2 | if said is None or not 1 <= int(said[1]) <= 100:
+typed_answers:129 _ranking | 100 -> 101 | if said is None or not 1 <= int(said[1]) <= 100:
+ticket_reuse:56 _meaning | '\n' -> 'XX…' | return tuple(map(_text, _expand_short_years(normalize_question(said) if flag("normalize") else said).split("\n")))
+ticket_reuse:64 _moving | '\n' -> 'XX…' | return bool(MOVING_TIME.search(_strip_accents(_text("\n".join([ticket.question, *answers])))))
+ticket_reuse:69 _unclear | '\n' -> 'XX…' | said = "\n".join([ticket.question, *answers])
+ticket_reuse:70 _unclear | drop `range_sign_buttons(read_range_sign(said, normalize_question))` | return bool(bare_period_chips(said) or range_sign_buttons(read_range_sig
+ticket_reuse:80 find_approved | drop `record.ticket.status == 'published'` | record.ticket.status == "published" and record.plan is not None and record.published_report i
+ticket_reuse:80 find_approved | drop `record.plan is not None` | record.ticket.status == "published" and record.plan is not None and record.published_report is not None
+ticket_reuse:80 find_approved | drop `record.published_report is not None` | record.ticket.status == "published" and record.plan is not None and record.published_report i
+ticket_reuse:93 find_open | never enter the if | if _unclear(ticket, answers):
+ticket_reuse:101 find_open | drop `not moving` | and (not moving or other.created_at.astimezone(_VN).date() == ticket.created_at.astimezone(_VN).date())
+ticket_reuse:125 same_numbers | drop `getattr(source.published_report, name)` | old = {name: getattr(source.published_report, name) or None for name in _NUMBERS}
+ticket_reuse:126 same_numbers | drop `getattr(draft.evidence, name)` | new = {name: getattr(draft.evidence, name) or None for name in _NUMBERS}
+ticket_reuse:128 same_numbers | never enter the if | if old != new or not same_metric_table(table, fresh):
+ticket_reuse:128 same_numbers | Or -> And | if old != new or not same_metric_table(table, fresh):
+ticket_reuse:128 same_numbers | drop `old != new` | if old != new or not same_metric_table(table, fresh):
+ticket_reuse:128 same_numbers | drop `not same_metric_table(table, fresh)` | if old != new or not same_metric_table(table, fresh):
+ticket_reuse:129 same_numbers | return None | return False
+ticket_reuse:129 same_numbers | False -> True | return False
+ticket_reuse:131 same_numbers | Or -> And | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | drop `table` | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | drop `any(old.values())` | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | And -> Or | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | drop `table` | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | drop `table.total is None` | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:131 same_numbers | drop `fresh.total is not None` | if not (table or any(old.values())) or (table and table.total is None and fresh.total is not None):
+ticket_reuse:132 same_numbers | drop `bool(source.domain_results)` | return bool(source.domain_results) and _raw(source.domain_results) == _raw(results)
+ticket_reuse:142 _changes | 'metric' -> 'XX…' | "metric": first.metrics != now.metrics,
+ticket_reuse:143 _changes | 'grain' -> 'XX…' | "grain": a.grain != b.grain,
+ticket_reuse:144 _changes | 'threshold' -> 'XX…' | "threshold": a.low_ratio != b.low_ratio,
+ticket_reuse:151 report_context | never enter the if | if record.plan is None:
+ticket_reuse:158 report_context | Or -> And | asked_channels=asked.channels or None,
+ticket_reuse:158 report_context | drop `asked.channels` | asked_channels=asked.channels or None,
+ticket_reuse:158 report_context | drop `None` | asked_channels=asked.channels or None,
+ticket_reuse:159 report_context | Or -> And | asked_exclude_channels=asked.exclude_channels or None,
+ticket_reuse:159 report_context | drop `asked.exclude_channels` | asked_exclude_channels=asked.exclude_channels or None,
+ticket_reuse:159 report_context | drop `None` | asked_exclude_channels=asked.exclude_channels or None,
+ticket_reuse:160 report_context | drop `None` | channels=record.plan.params.channels or None,
+ticket_reuse:161 report_context | Or -> And | exclude_channels=record.plan.params.exclude_channels or None,
+ticket_reuse:161 report_context | drop `record.plan.params.exclude_channels` | exclude_channels=record.plan.params.exclude_channels or None,
+ticket_reuse:161 report_context | drop `None` | exclude_channels=record.plan.params.exclude_channels or None,
+ticket_reuse:174 TicketReuseMixin._asking | never enter the if | if connector is None or not flag("reuse_approved"):
+ticket_reuse:174 TicketReuseMixin._asking | Or -> And | if connector is None or not flag("reuse_approved"):
+ticket_reuse:174 TicketReuseMixin._asking | drop `connector is None` | if connector is None or not flag("reuse_approved"):
+ticket_reuse:174 TicketReuseMixin._asking | drop `not flag('reuse_approved')` | if connector is None or not flag("reuse_approved"):
+ticket_reuse:231 TicketReuseMixin._already_asked | 'report_id' -> 'XX…' | "report_id": draft.report_id, "sources": self._report_builder.sources(source.plan),
+ticket_reuse:232 TicketReuseMixin._already_asked | 'metric_table' -> 'XX…' | "metric_table": draft.evidence.metric_table,
+ticket_reuse:247 TicketReuseMixin._rebuild | never enter the if | if any(result.status != "ok" for result in results):
+ticket_reuse:253 TicketReuseMixin._rebuild | 'fail' -> 'XX…' | return None if draft.evidence.checks.grain == "fail" else draft
+metrics_export:59 RequestTimes.lines | True -> False | for edge, count in zip([*map(str, BUCKETS), "+Inf"], hits, strict=True):
+metrics_export:81 RequestTimer.__call__ | never enter the if | if scope["type"] != "http":
+metrics_export:98 RequestTimer.__call__ | Sub -> Add | self.times.observe(method, route, status, time.perf_counter() - started)
+metrics_export:112 _escape | '\\' -> 'XX…' | return value.replace("\\", r"\\").replace("\n", r"\n").replace('"', r"\"")
+metrics_export:112 _escape | '\\\\' -> 'XX…' | return value.replace("\\", r"\\").replace("\n", r"\n").replace('"', r"\"")
+metrics_export:112 _escape | '\\n' -> 'XX…' | return value.replace("\\", r"\\").replace("\n", r"\n").replace('"', r"\"")
+metrics_export:112 _escape | '\\"' -> 'XX…' | return value.replace("\\", r"\\").replace("\n", r"\n").replace('"', r"\"")
+metrics_export:123 _today | 'Chat LLM spend of the Vietnam day in USD' -> 'XX…' | ("meshquery_llm_spend_usd_today", "Chat LLM spend of the Vietnam day in USD.", float(DAI
+metrics_export:124 _today | 'LLM calls counted against LLM_DAILY_CAP ' -> 'XX…' | ("meshquery_llm_calls_today", "LLM calls counted against LLM_DAILY_CAP today.", llm_budg
+metrics_export:143 render | 'LLM_DAILY_CAP.' -> 'XX…' | ("meshquery_llm_calls_cap", "LLM_DAILY_CAP.", llm_budget.cap),
+metrics_export:144 render | 'Start time of this process since the Uni' -> 'XX…' | ("process_start_time_seconds", "Start time of this process since the Unix epoch.", _STAR

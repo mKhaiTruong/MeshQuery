@@ -15,5 +15,6 @@ _Viết trước khi chạy, 2026-12-27._
 
 - **Quá chậm**: lượt đầu (mỗi file chỉ chạy test riêng của nó) 102 giây cho 4 file; bản chạy đúng mọi test có gọi tới hàm: **170 giây chỉ cho 1 file**. Ngưỡng là 90 giây cho cả 5.
 - **Số "test có kêu" chưa tin được**: 10 test (`test_metrics`, `test_question_frames`, `test_idempotency`, `test_delete_ticket`) dùng bộ đếm / bộ nhớ chung của app nên chạy lại nhiều lần trong 1 process là đỏ dù code lành. Tool tự phát hiện và từ chối báo số.
-- **Danh sách "test không kêu" thì tin được** (mọi test liên quan đều xanh dù code đã hỏng): `ask_back_buttons` 0 chỗ trong 0 chỗ đo được (tổng 202), ở `survivors_ask_back_buttons.txt`. Chưa phân loại chỗ nào người dùng thấy sai thật.
+- **Danh sách còn giữ** (`survivors_round1.txt`, 74 chỗ của `typed_answers`, `ticket_reuse`, `metrics_export`) là của lượt đầu, chỉ chạy test riêng của từng file nên có thể tính dư: test ở file khác biết đâu bắt được. Chưa phân loại chỗ nào người dùng thấy sai thật.
+- Danh sách của `ask_back_buttons` ở lượt sau (chạy đủ test) **bị mất**: lệnh chép log hỏng mà không báo.
 - Muốn làm lại: mỗi chỗ hỏng 1 process sạch trên máy có `fork` (Linux / CI, `mutmut` có sẵn), hoặc cho 4 file test kia tự dọn bộ nhớ chung.
