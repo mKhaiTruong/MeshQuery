@@ -32,6 +32,7 @@ from src.agents.plan_builder import (
 from src.agents.planner import PlannerTicket, forget_question
 from src.agents.query_registry import Domain
 from src.agents.rag_sql import RagSqlDrafter
+from src.agents.typed_answers import as_pressed
 from src.models.schemas import (
     ClarificationAnswer,
     DomainResult,
@@ -332,7 +333,8 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
           **không gọi Planner / LLM** (nên không tính `LLM_DAILY_CAP`) → `awaiting_plan_approval`.
           Vẫn tính 1 lượt: `clarifications` thêm "Xác nhận: <proposal.interpretation>".
         - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
-          (độ dài / ký tự ẩn đã chặn ở schema). Ghép câu gốc + các lượt trước + `choice` rồi chạy
+          (độ dài / ký tự ẩn đã chặn ở schema). Câu gõ nói đúng 1 nút vừa đưa ("đối soát đi") = bấm nút đó, và
+          `clarifications` ghi chữ của nút; "ừ" cho 1 đề xuất = [Đúng] (agents/typed_answers.py). Ghép câu gốc + các lượt trước + `choice` rồi chạy
           lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
         - Cả 2 nhánh: câu hỏi + các câu trả lời giống hệt 1 ticket đã duyệt → dùng lại; giống 1 ticket còn ở Analyst → trả
           ticket ĐÓ (khác `ticket_id`) và xoá ticket đang trả lời, vì Analyst chưa từng thấy nó (ticket_reuse.py).
@@ -351,6 +353,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             # Chặn trước khi gọi Planner: hỏi qua lại mãi vừa tốn LLM vừa là dấu hiệu câu gốc quá thiếu.
             if len(record.clarifications) >= MAX_CLARIFICATIONS:
                 raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
+            answer = as_pressed(answer, record.error, can_confirm=record.pending_plan is not None)
             if answer.confirm:
                 self._confirm_proposal(record)
                 async with self._asking(record.ticket, record.clarifications, connector):

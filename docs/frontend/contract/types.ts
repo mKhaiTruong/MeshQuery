@@ -153,7 +153,7 @@ export interface TicketView {
   draft_report?: DraftReport | null; // chỉ analyst (đủ quyền), khi awaiting_report_review
   published_report?: PublishedReport | null; // khi published
   error?: ApiError | null;
-  clarifications?: string[]; // câu Manager đã trả lời ở /clarification, theo thứ tự; mọi role (backend luôn gửi, [] nếu chưa có)
+  clarifications?: string[]; // câu Manager đã trả lời ở /clarification, theo thứ tự (gõ tay đúng ý 1 nút thì ghi chữ của nút); mọi role (backend luôn gửi, [] nếu chưa có)
   insight_gate?: InsightGate | null; // chỉ analyst khi draft có business_insights; blocking > 0 → approve 422
   report_context?: ReportContext | null; // khi có báo cáo (nháp hoặc đã gửi)
   previous_report?: PublishedReport | null; // chỉ analyst ở Gate 2: câu đã được duyệt trước đó nhưng số đã đổi

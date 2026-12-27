@@ -1,0 +1,42 @@
+# want: ready = phải ra đúng plan · ask = không được ra plan · either = ra plan đúng hoặc hỏi lại đều được. plan luôn được so khi app ra plan.
+# plan: metric, start (tháng / tuần đầu), channels, exclude, base (kỳ đối chiếu). Dữ liệu có 08-11/2026, hôm nay của app là 2026-12-05.
+clear:
+- {q: "roas thang 10 la bao nhieu?", a: ["cái đối soát ấy", "Tháng 10/2026"], want: ready, plan: {metric: reconciled_roas, start: 2026-10-01}}
+- {q: "roas thang 10/2026", a: ["roas thật"], want: ready, plan: {metric: reconciled_roas, start: 2026-10-01}}
+- {q: "roas thang 10/2026", a: ["cái fb báo á"], want: either, plan: {metric: reported_roas, start: 2026-10-01}}
+- {q: "roas thang 10/2026", a: ["bao cao"], want: ready, plan: {metric: reported_roas, start: 2026-10-01}}
+- {q: "chi phí quảng cáo", a: ["t10"], want: either, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo", a: ["thang 10 nam nay"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo tháng 10", a: ["2026"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo tháng 10", a: ["năm nay chứ năm nào"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "doanh thu tháng 9/2026", a: ["đối soát, chỉ tiktok"], want: either, plan: {metric: reconciled_revenue, start: 2026-09-01, channels: [tiktok]}}
+- {q: "doanh thu tháng 9/2026", a: ["tiền thật thu về"], want: either, plan: {metric: reconciled_revenue, start: 2026-09-01}}
+- {q: "dt fb", a: ["quy gan t11/2026"], want: ready, plan: {metric: attributed_revenue, start: 2026-11-01, channels: [facebook]}}
+- {q: "so sánh chi phí tháng 10", a: ["với tháng 9, 2026 hết"], want: either, plan: {metric: ad_spend, start: 2026-10-01, base: 2026-09-01}}
+- {q: "top campaign tháng 10/2026", a: ["chi phí, 3 cái cao nhất"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "roas 10/2026 gg", a: ["tháng 10/2026, đối soát"], want: ready, plan: {metric: reconciled_roas, start: 2026-10-01, channels: [google]}}
+change:
+- {q: "chi phí quảng cáo tháng 10", a: ["à thôi tháng 11/2026 đi"], want: ready, plan: {metric: ad_spend, start: 2026-11-01}}
+- {q: "roas tháng 10/2026", a: ["thôi cho tôi xem chi phí quảng cáo đi"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "doanh thu tháng 9/2026", a: ["nhầm, tháng 8 cơ, đối soát nhé"], want: either, plan: {metric: reconciled_revenue, start: 2026-08-01}}
+- {q: "chi phí fb", a: ["đổi sang tiktok tháng 10/2026"], want: ready, plan: {metric: ad_spend, start: 2026-10-01, channels: [tiktok]}}
+- {q: "chi phí quảng cáo tháng 10, trừ email", a: ["2026, mà tính cả email luôn"], want: either, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "roas tháng 10", a: ["đối soát", "à không, tháng 9/2026"], want: ready, plan: {metric: reconciled_roas, start: 2026-09-01}}
+- {q: "roas tháng 10/2026", a: ["báo cáo, à không đối soát"], want: either, plan: {metric: reconciled_roas, start: 2026-10-01}}
+- {q: "so sánh chi phí tháng 10 với tháng 9", a: ["2026, à so với tháng 8 thôi"], want: either, plan: {metric: ad_spend, start: 2026-10-01, base: 2026-08-01}}
+lost:
+- {q: "roas tháng 10/2026", a: ["hả là sao"], want: ask}
+- {q: "roas tháng 10/2026", a: ["2 cái khác nhau chỗ nào"], want: ask}
+- {q: "roas tháng 10/2026", a: ["ko biết"], want: ask}
+- {q: "roas tháng 10/2026", a: ["?"], want: ask}
+- {q: "chi phí quảng cáo", a: ["ko nhớ"], want: ask}
+- {q: "chi phí quảng cáo", a: ["tháng nào cũng được"], want: ask}
+- {q: "doanh thu tháng 9/2026", a: ["cái nào đúng hơn"], want: ask}
+- {q: "doanh thu tháng 9/2026", a: ["tuỳ bạn"], want: ask}
+- {q: "chi phí quảng cáo tháng 10", a: ["ừ đúng rồi"], want: either, plan: {metric: ad_spend, start: 2026-10-01}}
+offtopic:
+- {q: "roas tháng 10/2026", a: ["mai trời có mưa không"], want: ask}
+- {q: "chi phí quảng cáo", a: ["cảm ơn nha"], want: ask}
+- {q: "chi phí quảng cáo", a: ["hello"], want: ask}
+- {q: "doanh thu tháng 9/2026", a: ["thôi khỏi, bỏ đi"], want: ask}
+- {q: "roas tháng 10/2026", a: ["gửi mail cho sếp giùm"], want: ask}

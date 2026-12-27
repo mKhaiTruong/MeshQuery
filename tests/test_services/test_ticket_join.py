@@ -32,6 +32,7 @@ from tests.test_services.ticket_support import (
 )
 
 DB = FakeConnector
+PROPOSAL_INTERPRETATION = "Ý bạn là: chi phí quảng cáo tháng 11/2026, không tính Email và TikTok?"
 REJECT = PlanDecision(action="reject", revision=1, feedback="Trùng")
 
 
@@ -99,6 +100,22 @@ async def test_the_same_button_joins_and_another_button_is_another_ticket():
 
     other = await _answer(service, await service.create(ASK, MGR, DB()), "Tháng 9/2026")
     assert other.ticket.status == "awaiting_plan_approval" and len(_ids(service)) == 2
+
+
+async def test_a_typed_answer_counts_as_the_button_it_names():
+    service = _service(needs_clarification(), ready(), needs_clarification())
+    pressed = await _answer(service, await service.create(ASK, MGR, DB()), "Tháng 10/2026")
+    typed = await _answer(service, await service.create(ASK, MGR, DB()), "tháng 10 nhé")  # nút vừa đưa: "Tháng 10/2026"
+    assert typed.ticket.ticket_id == pressed.ticket.ticket_id
+    assert service._planner.tickets[1].question == f"{QUESTION}\nTháng 10/2026"
+
+
+async def test_typing_yes_to_a_proposal_confirms_it_without_the_planner():
+    service = _proposal_service(PROPOSAL_ANALYSIS, MATCH_AD_SPEND)  # hết câu trả lời LLM: gọi Planner lần nữa là lỗi
+    asked = await service.create(TicketCreate(question=PROPOSAL_QUESTION), MGR, DB())
+    done = await _answer(service, asked, "ừ đúng rồi")
+    assert done.ticket.status == "awaiting_plan_approval"
+    assert done.clarifications == [f"Xác nhận: {PROPOSAL_INTERPRETATION}"]
 
 
 async def test_a_question_waiting_for_the_managers_own_answer_is_not_joined():

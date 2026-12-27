@@ -1,0 +1,65 @@
+# buttons = nút app vừa đưa · want = nút phải hiểu ra; {rewrite: ...} = câu viết lại cho đủ chữ; null = để nguyên câu gõ, đi đường cũ.
+roas: &roas ["Dùng ROAS đối soát.", "Dùng ROAS báo cáo."]
+revenue: &revenue ["Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát."]
+months: &months ["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"]
+top: &top ["5 chiến dịch cao nhất", "10 chiến dịch cao nhất"]
+all: &all ["Dùng chi phí quảng cáo.", "Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát.", "Dùng ROAS báo cáo.", "Dùng ROAS đối soát."]
+cases:
+- {buttons: *roas, a: "doi soat", want: "Dùng ROAS đối soát."}
+- {buttons: *roas, a: "Đối soát", want: "Dùng ROAS đối soát."}
+- {buttons: *roas, a: "đối soát đi bạn", want: "Dùng ROAS đối soát."}
+- {buttons: *roas, a: "lấy cái báo cáo nha", want: "Dùng ROAS báo cáo."}
+- {buttons: *roas, a: "bc", want: "Dùng ROAS báo cáo."}
+- {buttons: *roas, a: "cho mình roas báo cáo nhé", want: "Dùng ROAS báo cáo."}
+- {buttons: *roas, a: "ROAS doi soat", want: "Dùng ROAS đối soát."}
+- {buttons: *revenue, a: "quy gán", want: "Dùng doanh thu quy gán quảng cáo."}
+- {buttons: *revenue, a: "loại quy gan ấy", want: "Dùng doanh thu quy gán quảng cáo."}
+- {buttons: *revenue, a: "ds", want: "Dùng doanh thu đối soát."}
+- {buttons: *revenue, a: "dt đối soát", want: "Dùng doanh thu đối soát."}
+- {buttons: *revenue, a: "đối soát ạ", want: "Dùng doanh thu đối soát."}
+- {buttons: *all, a: "quy gán", want: "Dùng doanh thu quy gán quảng cáo."}
+- {buttons: *all, a: "chi phí", want: "Dùng chi phí quảng cáo."}
+- {buttons: *all, a: "roas bao cao", want: "Dùng ROAS báo cáo."}
+- {buttons: *months, a: "t9", want: "Tháng 9/2026"}
+- {buttons: *months, a: "tháng 10 nhé", want: "Tháng 10/2026"}
+- {buttons: *months, a: "thang 11", want: "Tháng 11/2026"}
+- {buttons: *months, a: "cho xem tháng 9 đi", want: "Tháng 9/2026"}
+- {buttons: ["Tháng 10/2026"], a: "ừ", want: "Tháng 10/2026"}
+- {buttons: ["Tháng 10/2026"], a: "ok đúng rồi", want: "Tháng 10/2026"}
+- {buttons: ["Tháng 10/2026", "Tuần 10/2026"], a: "tháng", want: "Tháng 10/2026"}
+- {buttons: ["Tháng 10/2026", "Tuần 10/2026"], a: "tuần nha", want: "Tuần 10/2026"}
+- {buttons: *top, a: "10", want: "10 chiến dịch cao nhất"}
+- {buttons: *top, a: "3 cái cao nhất", want: {rewrite: "3 chiến dịch cao nhất"}}
+- {buttons: *top, a: "7 thằng thấp nhất", want: {rewrite: "7 chiến dịch thấp nhất"}}
+- {buttons: *top, a: "top 3", want: {rewrite: "3 chiến dịch cao nhất"}}
+- {buttons: *roas, a: "báo cáo, chỉ facebook thôi", want: {rewrite: "ROAS báo cáo, chỉ facebook thôi"}}
+- {buttons: *revenue, a: "quy gan, tháng 9/2026", want: {rewrite: "doanh thu quy gán quảng cáo, tháng 9/2026"}}
+# bẫy: để nguyên
+- {buttons: *roas, a: "cả hai", want: null}
+- {buttons: *roas, a: "đối soát hay báo cáo cũng được", want: null}
+- {buttons: *roas, a: "không phải đối soát", want: null}
+- {buttons: *roas, a: "báo cáo sai rồi", want: null}
+- {buttons: *roas, a: "đối soát là gì", want: null}
+- {buttons: *roas, a: "ừ", want: null}
+- {buttons: *roas, a: "báo cáo cho sếp giùm", want: null}
+- {buttons: *roas, a: "khác nhau chỗ nào", want: null}
+- {buttons: *roas, a: "đối soát chưa?", want: null}
+- {buttons: *revenue, a: "doanh thu", want: null}
+- {buttons: *revenue, a: "chi phí", want: null}
+- {buttons: *all, a: "đối soát", want: null}
+- {buttons: *all, a: "roas", want: null}
+- {buttons: *months, a: "tháng 8", want: null}
+- {buttons: *months, a: "tháng 9 và tháng 10", want: null}
+- {buttons: *months, a: "trừ tháng 9 ra", want: null}
+- {buttons: *months, a: "không phải tháng 9", want: null}
+- {buttons: *months, a: "tháng 9/2025", want: null}
+- {buttons: *months, a: "9", want: null}
+- {buttons: *months, a: "tuần 10", want: null}
+- {buttons: *months, a: "tháng nào cũng được", want: null}
+- {buttons: ["Tháng 10/2026"], a: "không", want: null}
+- {buttons: ["Tháng 10/2026"], a: "ừ mà tháng 9 cơ", want: null}
+- {buttons: ["Vui lòng cung cấp kỳ cần phân tích."], a: "ừ", want: null}
+- {buttons: *top, a: "0", want: null}
+- {buttons: *top, a: "cao nhất", want: null}
+- {buttons: *top, a: "3 cái cao nhất và 3 cái thấp nhất", want: null}
+- {buttons: *top, a: "3 kênh cao nhất", want: null}

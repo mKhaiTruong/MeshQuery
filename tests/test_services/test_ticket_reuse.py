@@ -183,7 +183,7 @@ async def test_the_answers_are_part_of_the_question():
     same = await service.create(ASK, MGR, FakeConnector())  # chưa trả lời: chưa trúng, app hỏi lại như cũ
     assert same.ticket.status == "needs_clarification"
     same = await service.clarify(same.ticket.ticket_id, ClarificationAnswer(choice="tháng 10/2026"), MGR, FakeConnector())
-    assert same.ticket.status == "published" and same.clarifications == ["tháng 10/2026"]
+    assert same.ticket.status == "published" and same.clarifications == ["Tháng 10/2026"]  # gõ tay đúng ý nút = nút
     assert len(service._planner.tickets) == 3
 
     other = await service.create(ASK, MGR, FakeConnector())

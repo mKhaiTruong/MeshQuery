@@ -1,0 +1,24 @@
+# Như messy-answers/talks.yaml; rank = [số chiến dịch, desc / asc].
+clear:
+- {q: "roas t9/2026", a: ["doi soat"], want: ready, plan: {metric: reconciled_roas, start: 2026-09-01}}
+- {q: "roas google tháng 11/2026", a: ["bc"], want: ready, plan: {metric: reported_roas, start: 2026-11-01, channels: [google]}}
+- {q: "roas tháng 8/2026", a: ["lấy cái báo cáo nha"], want: ready, plan: {metric: reported_roas, start: 2026-08-01}}
+- {q: "doanh thu tháng 10/2026", a: ["đối soát đi"], want: ready, plan: {metric: reconciled_revenue, start: 2026-10-01}}
+- {q: "doanh thu tiktok t11/2026", a: ["quy gán"], want: ready, plan: {metric: attributed_revenue, start: 2026-11-01, channels: [tiktok]}}
+- {q: "dthu tháng 8/2026", a: ["loại quy gán ấy"], want: ready, plan: {metric: attributed_revenue, start: 2026-08-01}}
+- {q: "chi phí quảng cáo tiktok", a: ["t9"], want: ready, plan: {metric: ad_spend, start: 2026-09-01, channels: [tiktok]}}
+- {q: "chi phí quảng cáo", a: ["tháng 10 nhé"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo tháng 9", a: ["ừ"], want: ready, plan: {metric: ad_spend, start: 2026-09-01}}
+- {q: "top chiến dịch theo chi phí quảng cáo tháng 10/2026", a: ["3 cái cao nhất"], want: ready, plan: {metric: ad_spend, start: 2026-10-01, rank: [3, desc]}}
+- {q: "top chiến dịch theo chi phí quảng cáo tháng 11/2026", a: ["7 thằng thấp nhất"], want: ready, plan: {metric: ad_spend, start: 2026-11-01, rank: [7, asc]}}
+- {q: "roas tháng 10/2026", a: ["báo cáo, chỉ facebook thôi"], want: ready, plan: {metric: reported_roas, start: 2026-10-01, channels: [facebook]}}
+- {q: "doanh thu", a: ["đối soát", "tháng 11"], want: ready, plan: {metric: reconciled_revenue, start: 2026-11-01}}
+- {q: "roas", a: ["bao cao", "t10"], want: ready, plan: {metric: reported_roas, start: 2026-10-01}}
+trap:
+- {q: "roas tháng 9/2026", a: ["đối soát hay báo cáo cũng được"], want: ask}
+- {q: "doanh thu tháng 10/2026", a: ["đối soát là gì"], want: ask}
+- {q: "doanh thu tháng 10/2026", a: ["ừ"], want: ask}
+- {q: "chi phí quảng cáo", a: ["không phải tháng 9"], want: ask}
+- {q: "chi phí quảng cáo", a: ["tháng nào cũng được"], want: ask}
+- {q: "roas tháng 8/2026", a: ["báo cáo sai rồi"], want: ask}
+- {q: "roas tháng 9/2026", a: ["không phải đối soát"], want: either, plan: {metric: reported_roas, start: 2026-09-01}}

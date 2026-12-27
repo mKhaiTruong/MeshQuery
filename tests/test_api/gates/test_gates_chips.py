@@ -136,17 +136,16 @@ def test_k16_original_is_query_metric_on_first_turn_over_http(api):
 
 
 def test_free_text_roas_clarification_over_http(api):
-    """Kiểm tra Manager tự gõ "lấy roas báo cáo nhé" (không phải chip) → Planner hiểu là ROAS báo cáo → ready."""
+    """Kiểm tra Manager tự gõ "lấy roas báo cáo nhé" (không phải chip) → tính là đã bấm chip ROAS báo cáo → ready."""
     fake = RecordingPlannerLLM(_query_metric("reported_roas", ["marketing"]), "reported_roas", "ROAS")
     _use_llm(fake)
     ticket_id = _create(api, {"question": PLAIN_ROAS})
     assert api.get(_url(ticket_id), headers=MANAGER).json()["ticket"]["status"] == "needs_clarification"
 
-    free_text = "lấy roas báo cáo nhé"
-    body = _clarify(api, ticket_id, free_text)
+    body = _clarify(api, ticket_id, "lấy roas báo cáo nhé")
 
     assert body["ticket"]["status"] == "awaiting_plan_approval", body.get("error")
-    assert body["clarifications"] == [free_text]
+    assert body["clarifications"] == ["Dùng ROAS báo cáo."]
     assert _planned_metric(api, ticket_id) == "reported_roas"
 
 
