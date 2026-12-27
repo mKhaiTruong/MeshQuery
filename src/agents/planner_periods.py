@@ -8,9 +8,15 @@ from decimal import Decimal
 from typing import Literal
 
 from src.agents.bare_periods import only_filler
-from src.agents.capability_parameters import is_full_grain_period
+from src.agents.capability_parameters import is_full_grain_period, trend_windows
 from src.agents.planner_channels import sales_channel_filter_issue
-from src.agents.planner_metrics import _metric_label_matches, _metric_text, _MetricVocabulary, _outside_single_metric
+from src.agents.planner_metrics import (
+    _metric_label_matches,
+    _metric_text,
+    _metric_vocabulary,
+    _MetricVocabulary,
+    _outside_single_metric,
+)
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import (
     _DATE_TOKEN,
@@ -18,10 +24,14 @@ from src.agents.planner_patterns import (
     _METRIC_REQUEST_WORDS,
     COMPARE_WORDS,
     PERIOD_TOKEN,
+    WEEKLY,
     Period,
     _short_year,
+    _strip_accents,
+    folded_regex,
 )
 from src.agents.query_registry import (
+    CHANNEL_ALIASES,
     METRIC_REGISTRY,
     Domain,
     data_coverage,
@@ -57,10 +67,11 @@ _CUMULATIVE_WORDS = re.compile(
     re.IGNORECASE,
 )
 _PER_PERIOD_WORDS = re.compile(
-    rf"(?<!\w)(?:{COMPARE_WORDS}|biến\s+động|xu\s+hướng|tăng|giảm"
+    rf"(?<!\w)(?:{COMPARE_WORDS}|chênh|thay\s+đổi|biến\s+động|xu\s+hướng|tăng|giảm"
     r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
     re.IGNORECASE,
 )
+_PER_PERIOD_WORDS_FOLDED = folded_regex(_PER_PERIOD_WORDS)  # "tang bao nhieu": người gõ không dấu
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
 # (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
 # "giữa tháng 8 và tháng 11/2026" là GIỮA HAI KỲ (so sánh), không phải nửa tháng 8 (AR12) → không tính là kỳ lẻ.
@@ -70,8 +81,15 @@ _PARTIAL_MONTH = re.compile(
     r"|\d+\s+(?:ngày|ngay)\s+(?:đầu|cuối|dau|cuoi))\b",
     re.IGNORECASE,
 )
-_TREND_MONTH_RANGE = re.compile(r"\btháng\s+(\d{1,2})\s+(đến|tới)\s+(tháng\s+\d{1,2}/(\d{4}))\b", re.IGNORECASE)
-_RANGE_SEPARATOR = re.compile(r"\s*(?:đến|tới|to|[-–—])\s*", re.IGNORECASE)
+_TREND_MONTH_RANGE = re.compile(
+    r"\btháng\s+(\d{1,2})\s+((?:cho\s+)?(?:đến|tới)(?:\s+hết)?)\s+(tháng\s+\d{1,2}/(\d{4}))\b", re.IGNORECASE,
+)
+_MONEY_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})  # cộng dồn được; ROAS thì không
+_RANGE_FILLER = _METRIC_REQUEST_WORDS | {*CHANNEL_ALIASES, *CHANNEL_ALIASES.values()} | frozenset(
+    "từ tu của cua kênh kenh các cac tất tat cả ca toàn toan bộ bo ở bên ben trên tren được nhé nhe nha ạ a với".split()
+)
+# Chữ nối 2 đầu của một khoảng, đọc trên bản bỏ dấu: "đến", "tới hết", "cho đến", "den het", "-".
+_RANGE_SEPARATOR = re.compile(r"\s*(?:(?:cho\s+)?(?:den|toi|to)(?:\s+het)?|[-–—])\s*", re.IGNORECASE)
 
 
 def _calendar_window(year: int, kind: str, number: int) -> Period:
@@ -270,8 +288,43 @@ def _with_covered_year(period: str) -> str:
     return f"tháng {partial[0][1]}/{years.pop()}" if len(years) == 1 else period
 
 
+def asks_in_weeks(question: str) -> bool:
+    """Return whether the question talks in weeks: "theo tuần", "từng tuần", or every period it names is a week.
+
+    The ticket's own grain is "month" unless somebody picks another one, and the Manager screen has nothing to pick
+    it with, so "doanh thu tuần 40/2026" arrives as a month ticket. What the question says wins.
+    """
+    if WEEKLY.search(_strip_accents(question)):
+        return True
+    tokens = list(PERIOD_TOKEN.finditer(question))
+    return bool(tokens) and all(
+        (token["kind"] or "").casefold() == "tuần" or (token["iso_period"] or "").upper().startswith("W") for token in tokens
+    )
+
+
+def joins_range(text: str) -> bool:
+    """Return whether the words between two periods make them one range: "đến", "tới hết", "cho đến", "-"."""
+    return _RANGE_SEPARATOR.fullmatch(_strip_accents(text)) is not None
+
+
+def range_ends(question: str, windows: list[Period]) -> tuple[Period, Period] | None:
+    """Return the first and last period of "tháng 8/2026 đến tháng 10/2026", None when the question is not one such range."""
+    tokens = list(PERIOD_TOKEN.finditer(question))
+    if len(tokens) != 2 or len(windows) != 2:
+        return None
+    return (windows[0], windows[1]) if joins_range(question[tokens[0].end():tokens[1].start()]) else None
+
+
+def _with_range_year(ticket: PlannerTicket) -> PlannerTicket:
+    """Give the first month of "tháng 8 đến tháng 10/2026" the year written after the last one."""
+    return ticket.model_copy(update={"question": _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)})
+
+
 def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | None, Period | None]:
     windows, partial, hint, roles = ticket_periods(ticket, comparing)
+    if partial and not comparing and not _PARTIAL_MONTH.search(ticket.question):  # "từ giữa tháng 8 đến…" không phải cả tháng 8
+        ticket = _with_range_year(ticket)
+        windows, partial, hint, roles = ticket_periods(ticket, comparing)
     if not comparing:
         if partial:
             if hint is not None:
@@ -279,6 +332,10 @@ def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | No
             return None, None
         if not windows:
             return hint, None
+        # "đến" giữa 2 kỳ = lấy cả đoạn giữa. Câu hỏi thay đổi ("… tăng bao nhiêu") thì tổng là số sai → vẫn hỏi lại.
+        ends = range_ends(ticket.question, windows)
+        if ends and ends[0][0] < ends[1][0] and not _speaks_per_period(ticket.question):
+            windows = [(ends[0][0], ends[1][1])]
         windows.sort()
         if any(previous[1] != current[0] for previous, current in zip(windows, windows[1:])):
             raise ValueError("non_contiguous_periods")
@@ -316,9 +373,33 @@ def resolve_periods(ticket: PlannerTicket, comparing: bool) -> tuple[Period | No
     return target, base
 
 
+def _speaks_per_period(question: str) -> bool:
+    """Return whether the question compares periods or wants them one by one ("so với", "tăng", "theo từng tháng")."""
+    return bool(_PER_PERIOD_WORDS.search(question) or _PER_PERIOD_WORDS_FOLDED.search(question))
+
+
 def _cumulative_wording(question: str) -> bool:
     """Return whether the question uses an aggregation word without a comparison / per-period word."""
-    return bool(_CUMULATIVE_WORDS.search(question)) and not _PER_PERIOD_WORDS.search(question)
+    return bool(_CUMULATIVE_WORDS.search(question)) and not _speaks_per_period(question)
+
+
+def _only_names_a_range(question: str) -> bool:
+    """Return whether the question is one money metric + "<period> đến <period>", channels and filler words, nothing else.
+
+    The LLM reads such a question as a trend one time and as a total the next (eval/weeks W02). Any other word
+    ("diễn biến", "theo dõi", "ra sao") may ask for the values one by one → False, the LLM's reading stands.
+    """
+    text = _metric_text(_TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", question))
+    tokens = list(PERIOD_TOKEN.finditer(text))
+    if len(tokens) != 2 or not joins_range(text[tokens[0].end():tokens[1].start()]):
+        return False
+    text = f"{text[:tokens[0].start()]} {text[tokens[1].end():]}"
+    metrics, spans = _metric_label_matches(text, _metric_vocabulary(None))
+    if len(metrics) != 1 or not metrics <= _MONEY_METRICS:
+        return False
+    for start, end in sorted(spans, reverse=True):
+        text = f"{text[:start]} {text[end:]}"
+    return set(re.findall(r"\w+", text)) <= _RANGE_FILLER
 
 
 def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
@@ -333,13 +414,14 @@ def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
 
 
 def asks_cumulative_range(ticket: PlannerTicket) -> bool:
-    """Return whether the question wants one summed value over several whole months.
+    """Return whether the question wants one summed value over several whole months or weeks.
 
     True for "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng" or
     "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
-    "biến động", "theo từng tháng"…), and a code-read period longer than one month.
+    "biến động", "theo từng tháng"…), and a code-read period longer than one month (one week when it talks in weeks).
+    Also for a money metric + a range and nothing else ("doanh thu đối soát tuần 36/2026 đến tuần 38/2026").
     """
-    if not _cumulative_wording(ticket.question):
+    if not _cumulative_wording(ticket.question) and not _only_names_a_range(ticket.question):
         return False
     try:
         target, _ = resolve_periods(ticket, False)
@@ -347,23 +429,40 @@ def asks_cumulative_range(ticket: PlannerTicket) -> bool:
         return False
     if target is None:
         return False
-    start, end = target
-    return start.day == end.day == 1 and (end.year - start.year) * 12 + end.month - start.month > 1
+    grain = "week" if asks_in_weeks(ticket.question) else "month"
+    return len(trend_windows(*target, grain, minimum=2, maximum=2000)) > 1
 
 
 def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
-    question = _TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", ticket.question)
-    normalized = ticket.model_copy(update={"question": question})
-    tokens = list(PERIOD_TOKEN.finditer(question))
+    normalized = _with_range_year(ticket)
+    question = normalized.question
     windows, partial, hint, _ = ticket_periods(normalized, False)
     if partial:
         return None
-    if len(tokens) == len(windows) == 2 and _RANGE_SEPARATOR.fullmatch(question[tokens[0].end():tokens[1].start()]):
-        first, last = windows
+    if ends := range_ends(question, windows):
+        first, last = ends
         if first[0] >= last[0] or (hint is not None and hint != last):
             raise ValueError("ambiguous_trend_range")
         return first[0], last[1]
     return resolve_periods(normalized, False)[0]
+
+
+def trend_range_hint(target: Period, grain: Literal["month", "week"]) -> str:
+    """Say what a trend needs, with a range the Manager can copy when ``target`` holds 3 whole weeks or more.
+
+    Example: "theo tuần trong tháng 10/2026" → "… 3 đến 12 tuần đầy đủ, liên tiếp, ví dụ tuần 41/2026 đến tuần 43/2026."
+    """
+    if grain == "month":
+        return "Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp."
+    first = target[0] + timedelta(days=-target[0].weekday() % 7)  # thứ Hai đầu tiên trong khoảng
+    weeks = (target[1] - first).days // 7
+    text = "Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp"
+    if weeks < 3:
+        return f"{text}."
+    last = first + timedelta(weeks=weeks - 1)
+    first = max(first, last - timedelta(weeks=11))  # dài quá thì lấy 12 tuần gần nhất
+    (year, week, _), (last_year, last_week, _) = first.isocalendar(), last.isocalendar()
+    return f"{text}, ví dụ tuần {week}/{year} đến tuần {last_week}/{last_year}."
 
 
 def explicit_low_ratio(question: str) -> float | None:

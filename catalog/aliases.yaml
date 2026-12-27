@@ -30,7 +30,7 @@ metrics:
   # "đối sát" / "doi sat": lỗi gõ thiếu chữ o hay gặp (HO1 K02).
   # Bench VTDD (eval/viettat_vs_daydu, 2026-12-15): "ds" / "bc" chỉ đổi trong cụm có ngữ cảnh — "ds" đứng một mình
   # còn là "danh sách", "dt" còn là "điện thoại" ("số dt khách" phải tới guard dữ liệu nhạy cảm).
-  doanh thu đối soát: [dt đs, dt doi soat, doanh thu doi soat, doanh thu đối sát, doanh thu doi sat, dt đối sát,
+  doanh thu đối soát: [dt đs, dt đối soát, dt doi soat, doanh thu doi soat, doanh thu đối sát, doanh thu doi sat, dt đối sát,
                        dt ds, dt sau ds, dt sau đối soát, doanh thu sau ds]
   doanh thu quy gán: [dt quy gán, dt qg, dt quy gan, doanh thu quy gan,
                       doanh thu nền tảng báo cáo, doanh thu nen tang bao cao,
@@ -41,7 +41,7 @@ metrics:
   ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te, roas đối sát, roas doi sat,
                  roas sau ds]
   chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
-                      cp qc, cp ads, cp quang cao, chi phi ads, chi phí ads]
+                      cp qc, cpqc, cp ads, cp quang cao, chi phi ads, chi phí ads, chi phí qc, chi phi qc]
 
 # Phủ định / loại trừ: tên chuẩn -> alias. Thay vô điều kiện.
 negations:

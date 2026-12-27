@@ -1,0 +1,1801 @@
+{
+ "profile": "baseline",
+ "mode": "live",
+ "repeats": 2,
+ "code_revision": "dfbdd71a88966ce04206d195fcb028f5bfd19322",
+ "dataset": "eval/weeks/weeks_v1.yaml",
+ "generated_at": "2026-12-27T00:27:44.674036+00:00",
+ "rag": {
+  "PLANNER_RAG_ENABLED": "1",
+  "PLANNER_RAG_EXAMPLES": "1"
+ },
+ "cascade_model": "gpt-4.1-mini",
+ "fingerprint": {
+  "flags": {
+   "llm_kill_switch": {
+    "value": false,
+    "source": "default"
+   },
+   "llm_daily_usd_alert": {
+    "value": 1.0,
+    "source": "default"
+   },
+   "llm_region_retries": {
+    "value": 3,
+    "source": "default"
+   },
+   "reuse_approved": {
+    "value": true,
+    "source": "default"
+   },
+   "question_frames": {
+    "value": true,
+    "source": "default"
+   },
+   "llm_cache": {
+    "value": "readwrite",
+    "source": "env"
+   },
+   "llm_cache_dir": {
+    "value": "D:\\projects\\Dreams\\MeshQuery\\eval\\.llm_cache",
+    "source": "env"
+   },
+   "junk_filter": {
+    "value": true,
+    "source": "env"
+   },
+   "junk_model": {
+    "value": "openai/gpt-4o-mini",
+    "source": ".env"
+   },
+   "normalize": {
+    "value": true,
+    "source": "env"
+   },
+   "code_decides": {
+    "value": true,
+    "source": "env"
+   },
+   "cascade_model": {
+    "value": "gpt-4.1-mini",
+    "source": "env"
+   },
+   "refusal_verifier": {
+    "value": true,
+    "source": "env"
+   },
+   "rag_enabled": {
+    "value": true,
+    "source": "env"
+   },
+   "rag_examples": {
+    "value": true,
+    "source": "env"
+   },
+   "rag_max_per_group": {
+    "value": 2,
+    "source": "default"
+   },
+   "rag_non_ready_top1": {
+    "value": true,
+    "source": "default"
+   },
+   "embedding_model": {
+    "value": "openai/text-embedding-3-small",
+    "source": ".env"
+   },
+   "rag_embedding_cache_dir": {
+    "value": "D:\\projects\\Dreams\\MeshQuery\\eval\\.embed_cache",
+    "source": "env"
+   },
+   "rag_sql": {
+    "value": false,
+    "source": "env"
+   },
+   "dashboard_llm": {
+    "value": false,
+    "source": ".env"
+   },
+   "business_insights": {
+    "value": false,
+    "source": ".env"
+   },
+   "alert_discord_webhook": {
+    "value": "***",
+    "source": "default"
+   },
+   "tracing": {
+    "value": false,
+    "source": "default"
+   },
+   "tracing_endpoint": {
+    "value": "http://127.0.0.1:6006/v1/traces",
+    "source": "default"
+   },
+   "tracing_headers": {
+    "value": "***",
+    "source": "default"
+   },
+   "tracing_project": {
+    "value": "meshquery",
+    "source": "default"
+   },
+   "auth_mode": {
+    "value": "jwt",
+    "source": "default"
+   },
+   "auth_jwt_secret": {
+    "value": "***",
+    "source": "default"
+   },
+   "auth_token_ttl_minutes": {
+    "value": 480,
+    "source": "default"
+   },
+   "auth_users_file": {
+    "value": "catalog/users.yaml",
+    "source": "default"
+   }
+  },
+  "hashes": {
+   "prompts/chart_selection.md": "3b35bf44c6bd",
+   "prompts/junk_gate.md": "ad84df968c24",
+   "prompts/metric_verifier.md": "0fc81da216b6",
+   "prompts/plan_revision.md": "4d48ba323c17",
+   "prompts/planner.md": "644f0f3bc59a",
+   "prompts/rag_sql.md": "8583b3758bf0",
+   "prompts/README.md": "abaa404d41ee",
+   "prompts/refusal_verifier.md": "6fb9a4e85c64",
+   "prompts/report_regeneration.md": "c7e33fef316d",
+   "prompts/verified_claim_synthesis.md": "12de934692a1",
+   "catalog/alerts.yaml": "ebcc680f6ac3",
+   "catalog/aliases.yaml": "60be2136d9ce",
+   "catalog/data_products.yaml": "f06a15bdf197",
+   "catalog/eval_profiles.yaml": "689f33cf8323",
+   "catalog/flags.yaml": "b061ba277089",
+   "catalog/guard_lexicon.yaml": "464989a9e6f9",
+   "catalog/pipeline.yaml": "cbb47dfeb04b",
+   "catalog/template_manifest.yaml": "bab1e36bc986",
+   "catalog/users.yaml": "48ff5481a3b4",
+   "src/agents/planner_examples.yaml": "defe375bca66",
+   "dataset:eval/weeks/weeks_v1.yaml": "035f4aff2809"
+  },
+  "models": {
+   "planner": "openai/gpt-4o-mini",
+   "cascade": "gpt-4.1-mini",
+   "embedding": "openai/text-embedding-3-small",
+   "junk_gate": "openai/gpt-4o-mini",
+   "llm_base_host": "openrouter.ai"
+  },
+  "git": {
+   "sha": "dfbdd71a88966ce04206d195fcb028f5bfd19322",
+   "dirty": true
+  }
+ },
+ "summary": {
+  "verdicts": {
+   "PASS": 9,
+   "FAIL": 3
+  },
+  "cost": {
+   "by_model": {
+    "openai/gpt-4o-mini": {
+     "in": 145264,
+     "cached_in": 113152,
+     "out": 2049,
+     "usd": 0.014532600000000001
+    },
+    "total": {
+     "in": 193352,
+     "cached_in": 135680,
+     "out": 3017,
+     "usd": 0.028558200000000002
+    },
+    "openai/gpt-4.1-mini": {
+     "in": 48088,
+     "cached_in": 22528,
+     "out": 968,
+     "usd": 0.0140256
+    }
+   },
+   "usd_total": 0.028558200000000002,
+   "runs": 24,
+   "usd_per_run": 0.001189925
+  },
+  "by_group": {
+   "clear": {
+    "PASS": 7,
+    "FAIL": 2
+   },
+   "missing": {
+    "PASS": 2,
+    "FAIL": 1
+   }
+  },
+  "latency_s": {
+   "p50": 3.817,
+   "p95": 6.019,
+   "max": 6.809,
+   "n": 24
+  },
+  "stopped_early": null,
+  "workers": 4,
+  "few_shot_missed": 0,
+  "llm_cache": {
+   "mode": "readwrite",
+   "hit": 0,
+   "miss": 40,
+   "write": 40
+  }
+ },
+ "cases": [
+  {
+   "id": "WK_W01",
+   "source_id": "W01",
+   "group": "clear",
+   "style": "spoken",
+   "question": "doanh thu đối soát tuần 40/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0017295,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_revenue"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-09-28",
+       "period_end": "2026-10-05",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 6.019,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6713,
+       "cached_in": 0,
+       "out": 123,
+       "usd": 0.00108075
+      },
+      "total": {
+       "in": 6713,
+       "cached_in": 0,
+       "out": 123,
+       "usd": 0.00108075
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_revenue"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-09-28",
+       "period_end": "2026-10-05",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 4.451,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6713,
+       "cached_in": 5760,
+       "out": 123,
+       "usd": 0.00064875
+      },
+      "total": {
+       "in": 6713,
+       "cached_in": 5760,
+       "out": 123,
+       "usd": 0.00064875
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W02",
+   "source_id": "W02",
+   "group": "clear",
+   "style": "spoken",
+   "question": "doanh thu đối soát tuần 36/2026 đến tuần 38/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0.0010724999999999999,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_revenue"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-08-31",
+       "period_end": "2026-09-21",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-08-31",
+        "2026-09-07"
+       ],
+       [
+        "2026-09-07",
+        "2026-09-14"
+       ],
+       [
+        "2026-09-14",
+        "2026-09-21"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 4.711,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5923,
+       "cached_in": 4608,
+       "out": 69,
+       "usd": 0.0005842499999999999
+      },
+      "total": {
+       "in": 5923,
+       "cached_in": 4608,
+       "out": 69,
+       "usd": 0.0005842499999999999
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_revenue"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-08-31",
+       "period_end": "2026-09-21",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-08-31",
+        "2026-09-07"
+       ],
+       [
+        "2026-09-07",
+        "2026-09-14"
+       ],
+       [
+        "2026-09-14",
+        "2026-09-21"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 1.886,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5923,
+       "cached_in": 5888,
+       "out": 69,
+       "usd": 0.00048824999999999997
+      },
+      "total": {
+       "in": 5923,
+       "cached_in": 5888,
+       "out": 69,
+       "usd": 0.00048824999999999997
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W03",
+   "source_id": "W03",
+   "group": "clear",
+   "style": "no_diacritics",
+   "question": "chi phi qc fb tuan 42/2026",
+   "expected": "ready",
+   "verdict": "FAIL",
+   "usd": 0.004303400000000001,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 6.809,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5568,
+       "cached_in": 3968,
+       "out": 86,
+       "usd": 0.0005891999999999999
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5568,
+       "cached_in": 0,
+       "out": 118,
+       "usd": 0.0024160000000000006
+      },
+      "total": {
+       "in": 11136,
+       "cached_in": 3968,
+       "out": 204,
+       "usd": 0.0030052000000000004
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Dùng chi phí quảng cáo.",
+      "Dùng doanh thu quy gán quảng cáo.",
+      "Dùng doanh thu đối soát.",
+      "Dùng ROAS báo cáo.",
+      "Dùng ROAS đối soát."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": false,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 5.03,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5568,
+       "cached_in": 5504,
+       "out": 89,
+       "usd": 0.0004758
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5568,
+       "cached_in": 5376,
+       "out": 130,
+       "usd": 0.0008224
+      },
+      "total": {
+       "in": 11136,
+       "cached_in": 10880,
+       "out": 219,
+       "usd": 0.0012982
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W04",
+   "source_id": "W04",
+   "group": "clear",
+   "style": "long",
+   "question": "Tổng chi phí quảng cáo từ tháng 8/2026 đến tháng 10/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0017073000000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-08-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 5.754,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6763,
+       "cached_in": 0,
+       "out": 92,
+       "usd": 0.00106965
+      },
+      "total": {
+       "in": 6763,
+       "cached_in": 0,
+       "out": 92,
+       "usd": 0.00106965
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-08-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 3.817,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6763,
+       "cached_in": 5760,
+       "out": 92,
+       "usd": 0.0006376500000000001
+      },
+      "total": {
+       "in": 6763,
+       "cached_in": 5760,
+       "out": 92,
+       "usd": 0.0006376500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W05",
+   "source_id": "W05",
+   "group": "clear",
+   "style": "abbrev",
+   "question": "doanh thu quy gán google t9/2026 tới t11/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0013761,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "attributed_revenue"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-09-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 4.679,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6699,
+       "cached_in": 4224,
+       "out": 96,
+       "usd": 0.0007456499999999999
+      },
+      "total": {
+       "in": 6699,
+       "cached_in": 4224,
+       "out": 96,
+       "usd": 0.0007456499999999999
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "query_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "attributed_revenue"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-09-01",
+       "period_end": "2026-12-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "metric_scope": "total"
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 3.304,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 6699,
+       "cached_in": 5760,
+       "out": 96,
+       "usd": 0.0006304500000000001
+      },
+      "total": {
+       "in": 6699,
+       "cached_in": 5760,
+       "out": 96,
+       "usd": 0.0006304500000000001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W06",
+   "source_id": "W06",
+   "group": "clear",
+   "style": "long",
+   "question": "Xu hướng chi phí quảng cáo theo tuần từ tuần 41/2026 đến tuần 44/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0010992,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-10-05",
+       "period_end": "2026-11-02",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-10-05",
+        "2026-10-12"
+       ],
+       [
+        "2026-10-12",
+        "2026-10-19"
+       ],
+       [
+        "2026-10-19",
+        "2026-10-26"
+       ],
+       [
+        "2026-10-26",
+        "2026-11-02"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 2.761,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5860,
+       "cached_in": 4224,
+       "out": 75,
+       "usd": 0.0006072
+      },
+      "total": {
+       "in": 5860,
+       "cached_in": 4224,
+       "out": 75,
+       "usd": 0.0006072
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-10-05",
+       "period_end": "2026-11-02",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-10-05",
+        "2026-10-12"
+       ],
+       [
+        "2026-10-12",
+        "2026-10-19"
+       ],
+       [
+        "2026-10-19",
+        "2026-10-26"
+       ],
+       [
+        "2026-10-26",
+        "2026-11-02"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 2.571,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5860,
+       "cached_in": 5760,
+       "out": 75,
+       "usd": 0.000492
+      },
+      "total": {
+       "in": 5860,
+       "cached_in": 5760,
+       "out": 75,
+       "usd": 0.000492
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W07",
+   "source_id": "W07",
+   "group": "clear",
+   "style": "spoken",
+   "question": "cho mình xem diễn biến ROAS đối soát của Google theo từng tuần, tuần 36/2026 đến tuần 40/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.005202399999999999,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-08-31",
+       "period_end": "2026-10-05",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-08-31",
+        "2026-09-07"
+       ],
+       [
+        "2026-09-07",
+        "2026-09-14"
+       ],
+       [
+        "2026-09-14",
+        "2026-09-21"
+       ],
+       [
+        "2026-09-21",
+        "2026-09-28"
+       ],
+       [
+        "2026-09-28",
+        "2026-10-05"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 3,
+      "write": 3
+     },
+     "latency_s": 5.492,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5932,
+       "cached_in": 4224,
+       "out": 23,
+       "usd": 0.0005868
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 6760,
+       "cached_in": 0,
+       "out": 147,
+       "usd": 0.0029392
+      },
+      "total": {
+       "in": 12692,
+       "cached_in": 4224,
+       "out": 170,
+       "usd": 0.0035259999999999996
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing",
+       "sales"
+      ],
+      "metrics": [
+       "reconciled_roas"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-08-31",
+       "period_end": "2026-10-05",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": [
+        "google"
+       ],
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "trend_periods": [
+       [
+        "2026-08-31",
+        "2026-09-07"
+       ],
+       [
+        "2026-09-07",
+        "2026-09-14"
+       ],
+       [
+        "2026-09-14",
+        "2026-09-21"
+       ],
+       [
+        "2026-09-21",
+        "2026-09-28"
+       ],
+       [
+        "2026-09-28",
+        "2026-10-05"
+       ]
+      ]
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 3,
+      "write": 3
+     },
+     "latency_s": 4.201,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5932,
+       "cached_in": 5888,
+       "out": 23,
+       "usd": 0.000462
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 6760,
+       "cached_in": 5760,
+       "out": 149,
+       "usd": 0.0012144
+      },
+      "total": {
+       "in": 12692,
+       "cached_in": 11648,
+       "out": 172,
+       "usd": 0.0016764
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W08",
+   "source_id": "W08",
+   "group": "clear",
+   "style": "spoken",
+   "question": "so sánh chi phí quảng cáo tuần 40/2026 với tuần 41/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0011301000000000002,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-10-05",
+       "period_end": "2026-10-12",
+       "compare_start": "2026-09-28",
+       "compare_end": "2026-10-05",
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 3.785,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5855,
+       "cached_in": 4224,
+       "out": 102,
+       "usd": 0.0006226500000000001
+      },
+      "total": {
+       "in": 5855,
+       "cached_in": 4224,
+       "out": 102,
+       "usd": 0.0006226500000000001
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-10-05",
+       "period_end": "2026-10-12",
+       "compare_start": "2026-09-28",
+       "compare_end": "2026-10-05",
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 2.835,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5855,
+       "cached_in": 5760,
+       "out": 102,
+       "usd": 0.00050745
+      },
+      "total": {
+       "in": 5855,
+       "cached_in": 5760,
+       "out": 102,
+       "usd": 0.00050745
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W09",
+   "source_id": "W09",
+   "group": "clear",
+   "style": "spoken",
+   "question": "top 3 chiến dịch chi nhiều tiền quảng cáo nhất tuần 45/2026",
+   "expected": "ready",
+   "verdict": "PASS",
+   "usd": 0.0010524,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "rank_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-11-02",
+       "period_end": "2026-11-09",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "ranking": {
+       "limit": 3,
+       "direction": "desc"
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 3.283,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5824,
+       "cached_in": 5120,
+       "out": 88,
+       "usd": 0.0005424
+      },
+      "total": {
+       "in": 5824,
+       "cached_in": 5120,
+       "out": 88,
+       "usd": 0.0005424
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "ready",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": true,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "rank_metric",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "week",
+       "period_start": "2026-11-02",
+       "period_end": "2026-11-09",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      },
+      "ranking": {
+       "limit": 3,
+       "direction": "desc"
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 2.616,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5824,
+       "cached_in": 5760,
+       "out": 114,
+       "usd": 0.00051
+      },
+      "total": {
+       "in": 5824,
+       "cached_in": 5760,
+       "out": 114,
+       "usd": 0.00051
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W10",
+   "source_id": "W10",
+   "group": "missing",
+   "style": "spoken",
+   "question": "xu hướng chi phí quảng cáo theo tuần trong tháng 10/2026",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.0044314,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Bạn muốn phân tích xu hướng chi phí quảng cáo theo tuần hay theo tháng? Ticket ghi grain là month nhưng câu hỏi nói theo tuần."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 5.152,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5874,
+       "cached_in": 4224,
+       "out": 67,
+       "usd": 0.0006045
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5874,
+       "cached_in": 0,
+       "out": 110,
+       "usd": 0.0025256
+      },
+      "total": {
+       "in": 11748,
+       "cached_in": 4224,
+       "out": 177,
+       "usd": 0.0031301
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Bạn muốn phân tích xu hướng chi phí quảng cáo theo tuần hay theo tháng? Ticket ghi grain là month nhưng câu hỏi yêu cầu theo tuần."
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": "trend_analysis",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": null,
+       "compare_end": null,
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 3.781,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5874,
+       "cached_in": 5760,
+       "out": 67,
+       "usd": 0.0004893
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5874,
+       "cached_in": 5760,
+       "out": 119,
+       "usd": 0.000812
+      },
+      "total": {
+       "in": 11748,
+       "cached_in": 11520,
+       "out": 186,
+       "usd": 0.0013013
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W11",
+   "source_id": "W11",
+   "group": "missing",
+   "style": "spoken",
+   "question": "từ tháng 8/2026 đến tháng 10/2026 chi phí quảng cáo tăng bao nhiêu?",
+   "expected": "needs_clarification",
+   "verdict": "FAIL",
+   "usd": 0.0011193,
+   "repeats": [
+    {
+     "pass": false,
+     "kind": "awaiting_plan_approval",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": "2026-08-01",
+       "compare_end": "2026-09-01",
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 3.016,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5779,
+       "cached_in": 4224,
+       "out": 103,
+       "usd": 0.0006118499999999999
+      },
+      "total": {
+       "in": 5779,
+       "cached_in": 4224,
+       "out": 103,
+       "usd": 0.0006118499999999999
+      }
+     }
+    },
+    {
+     "pass": false,
+     "kind": "awaiting_plan_approval",
+     "status": "awaiting_plan_approval",
+     "http": 200,
+     "chips": null,
+     "message": null,
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "ready",
+      "intent": "compare_period",
+      "domains": [
+       "marketing"
+      ],
+      "metrics": [
+       "ad_spend"
+      ],
+      "filters": {
+       "grain": "month",
+       "period_start": "2026-10-01",
+       "period_end": "2026-11-01",
+       "compare_start": "2026-08-01",
+       "compare_end": "2026-09-01",
+       "channels": null,
+       "exclude_channels": null,
+       "low_ratio": null
+      }
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 1,
+      "write": 1
+     },
+     "latency_s": 2.852,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5779,
+       "cached_in": 5632,
+       "out": 105,
+       "usd": 0.00050745
+      },
+      "total": {
+       "in": 5779,
+       "cached_in": 5632,
+       "out": 105,
+       "usd": 0.00050745
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "WK_W12",
+   "source_id": "W12",
+   "group": "missing",
+   "style": "abbrev",
+   "question": "chi phí quảng cáo tuần 40",
+   "expected": "needs_clarification",
+   "verdict": "PASS",
+   "usd": 0.004334600000000001,
+   "repeats": [
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026",
+      "Tháng 10/2026",
+      "Tháng 9/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 4.948,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5842,
+       "cached_in": 5120,
+       "out": 85,
+       "usd": 0.0005432999999999999
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5842,
+       "cached_in": 0,
+       "out": 98,
+       "usd": 0.0024936000000000003
+      },
+      "total": {
+       "in": 11684,
+       "cached_in": 5120,
+       "out": 183,
+       "usd": 0.0030369000000000004
+      }
+     }
+    },
+    {
+     "pass": true,
+     "kind": "needs_clarification",
+     "status": "needs_clarification",
+     "http": 200,
+     "chips": [
+      "Tháng 11/2026",
+      "Tháng 10/2026",
+      "Tháng 9/2026"
+     ],
+     "message": "Cần làm rõ yêu cầu phân tích.",
+     "proposal": false,
+     "plan_match": null,
+     "proposal_match": null,
+     "planner_analysis": {
+      "status": "needs_clarification",
+      "intent": null,
+      "domains": [],
+      "metrics": [],
+      "filters": null
+     },
+     "errors": [],
+     "llm_cache": {
+      "hit": 0,
+      "miss": 2,
+      "write": 2
+     },
+     "latency_s": 4.129,
+     "few_shot_missed": 0,
+     "cost": {
+      "openai/gpt-4o-mini": {
+       "in": 5842,
+       "cached_in": 5760,
+       "out": 85,
+       "usd": 0.0004953000000000001
+      },
+      "openai/gpt-4.1-mini": {
+       "in": 5842,
+       "cached_in": 5632,
+       "out": 97,
+       "usd": 0.0008024000000000001
+      },
+      "total": {
+       "in": 11684,
+       "cached_in": 11392,
+       "out": 182,
+       "usd": 0.0012977000000000002
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

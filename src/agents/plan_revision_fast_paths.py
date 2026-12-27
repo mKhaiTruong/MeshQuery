@@ -35,6 +35,7 @@ from src.agents.planner import (
     resolve_trend_range,
 )
 from src.agents.planner_patterns import _strip_accents
+from src.agents.planner_periods import asks_in_weeks, joins_range
 from src.agents.query_registry import (
     CHANNEL_ALIASES,
     METRIC_REGISTRY,
@@ -47,7 +48,7 @@ from src.agents.query_registry import (
 _EDIT_VERBS = ("đổi", "thành", "sang")
 # So trên bản bỏ dấu ("doi sang thang 11/2026"): cả câu chỉ còn mấy chữ này + 1 kỳ thì thiếu dấu cũng không hiểu khác được.
 _FAST_PERIOD_FILLER = _filler(
-    "doi", "thanh", "sang", "qua", "chuyen", "sua", r"ky(?:\s+chinh)?", r"thoi\s+gian", "ve", "tu", "den", "lai", "cho", "lay", "xem",
+    "doi", "thanh", "sang", "qua", "chuyen", "sua", r"ky(?:\s+chinh)?", r"thoi\s+gian", "ve", "tu", "den", "het", "lai", "cho", "lay", "xem",
     "minh", "giup", "nhe", "nha", "di", "a", "change", "to",
 )
 _FAST_EXCLUDE_FILLER = _filler(r"bỏ(?:\s+qua)?", "loại", r"không\s+tính", "ra", "kênh", punct=False)
@@ -98,9 +99,7 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
         return None
     # 1 token kỳ, hoặc 2 token dạng khoảng "X đến / tới Y". "từ X sang / thành Y" là đổi cũ → mới: để LLM.
     tokens = list(PERIOD_TOKEN.finditer(feedback))
-    if len(tokens) > 2 or (
-        len(tokens) == 2 and not re.fullmatch(r"\s*(?:đến|tới)\s*", feedback[tokens[0].end():tokens[1].start()])
-    ):
+    if len(tokens) > 2 or (len(tokens) == 2 and not joins_range(feedback[tokens[0].end():tokens[1].start()])):
         return None
     try:
         ticket = PlannerTicket(question=feedback)
@@ -113,7 +112,10 @@ def _period_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalys
         return None
     if target is None:
         return None
-    return _with_filters(baseline, period_start=target[0], period_end=target[1])
+    # Plan tháng đổi sang tuần (hoặc ngược lại) → đổi luôn đơn vị; khoảng ngày lẻ giữ đơn vị của plan đang mở.
+    whole_months = target[0].day == target[1].day == 1
+    grain = "week" if asks_in_weeks(feedback) else "month" if whole_months else baseline.filters.grain
+    return _with_filters(baseline, grain=grain, period_start=target[0], period_end=target[1])
 
 
 def _exclusion_fast_path(feedback: str, baseline: PlannerAnalysis) -> PlannerAnalysis | None:

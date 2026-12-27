@@ -97,7 +97,7 @@ documents:
     capabilities: ["UC03","compare_period"]
     source_refs:
       - {"path":"prompts/planner.md","locator":"hai kỳ dùng bộ lọc khác nhau"}
-      - {"path":"src/agents/plan_builder.py","locator":"Mỗi khoảng ngày phải nằm trong một kỳ"}
+      - {"path":"src/agents/plan_builder.py","locator":"Câu này chỉ tính được trên đúng 1"}
       - {"path":"docs/api_contract.md","locator":"low_ratio"}
 
   - document_id: policy.template_scope

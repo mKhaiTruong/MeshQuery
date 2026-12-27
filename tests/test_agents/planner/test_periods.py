@@ -687,7 +687,7 @@ async def test_month_range_with_trend_wording_stays_trend_over_four_months():
 async def test_month_range_without_cumulative_word_still_reads_the_span():
     """Khóa hành vi #109: "chi phí từ tháng 8 đến tháng 11/2026" (không có chữ tổng) vẫn đọc ra kỳ 08–11.
 
-    Code chỉ đưa kỳ, LLM chọn intent: ở đây LLM trả query_metric → plan cộng dồn 4 tháng.
+    Từ 2026-12-27 code quyết luôn là 1 số tổng (chỉ số tiền + khoảng, không chữ nào khác), không để LLM chọn intent.
     Trước khi có nhánh khoảng tháng, "tháng 8" thiếu năm nên câu này bị hỏi lại.
     """
     question = "chi phí quảng cáo từ tháng 8 đến tháng 11/2026"
@@ -698,7 +698,7 @@ async def test_month_range_without_cumulative_word_still_reads_the_span():
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
-    assert not asks_cumulative_range(PlannerTicket(question=question))
+    assert asks_cumulative_range(PlannerTicket(question=question))
     analysis = run.analysis
     assert analysis.status == "ready", analysis.suggestions
     assert analysis.intent == "query_metric"
