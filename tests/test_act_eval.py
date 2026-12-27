@@ -133,6 +133,21 @@ def test_live_defaults_to_baseline_profile_echo_to_none():
     assert act_eval.resolve_profile("echo", "baseline") == "baseline"
 
 
+@pytest.mark.parametrize(("reason", "missed"), [
+    ("timeout", "timeout"), ("error", "error"), ("invalid_context", "invalid_context"),
+    ("no_eligible_match", None), ("context_budget", None), (None, None),
+])
+def test_a_skipped_business_context_lookup_is_recorded(reason, missed):
+    trace = {"http_status": 200, "response": {}, "retrieval": {"status": "fallback", "fallback_reason": reason}}
+    assert act_eval.outcome(_case(1), trace)["knowledge_missed"] == missed
+
+
+def test_strict_says_the_lookup_was_skipped_when_a_replay_misses():
+    summary = {"verdicts": {"PASS": 1, "FAIL": 1}, "llm_cache": {"faithful": False, "miss": 1}}
+    assert "knowledge_missed" not in act_eval.strict_failure(summary)
+    assert "'knowledge_missed': 1" in act_eval.strict_failure({**summary, "knowledge_missed": 1})
+
+
 def test_few_shot_miss_counter(monkeypatch):
     from src.agents import planner
 

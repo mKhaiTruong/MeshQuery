@@ -2,6 +2,7 @@
 
 from collections.abc import Set
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 import yaml
@@ -92,3 +93,18 @@ def load_knowledge_base(
             documents[document.document_id] = document
     assert bundle_version is not None
     return KnowledgeBase(bundle_version, tuple(documents[key] for key in sorted(documents)))
+
+
+@lru_cache(maxsize=1)
+def _snapshot(signature: tuple[tuple[str, int, int], ...]) -> KnowledgeBase:
+    return load_knowledge_base()
+
+
+def shared_knowledge_base() -> KnowledgeBase:
+    """The repository bundle, parsed once per process and again when one of its YAML files changes.
+
+    Parsing costs ~40 ms (500+ ms on a busy machine, over the Planner's retrieval timeout, which then
+    dropped the context without a word); a look in memory costs ~1 ms. Errors are not kept: the next call retries.
+    """
+    stats = [(path.name, path.stat()) for path in sorted(KNOWLEDGE_DIR.glob("*.yaml"))]
+    return _snapshot(tuple((name, stat.st_mtime_ns, stat.st_size) for name, stat in stats))

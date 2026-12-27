@@ -43,7 +43,8 @@ flag is read (beats .env; --workers children get it too) and checked; a mismatch
 
 Few-shot misses: with PLANNER_RAG_EXAMPLES on, a slow embedding (over planner._RAG_EXAMPLES_TIMEOUT_SECONDS) silently falls back to the base prompt.
 Each repeat records few_shot_missed (Planner prompts built without examples); summary.few_shot_missed totals them,
-so a noisy run can be told apart from a real regression.
+so a noisy run can be told apart from a real regression. knowledge_missed does the same for the business-context
+lookup (timeout / error, not "nothing relevant"): that prompt differs, so a replay reports a miss for it.
 
 Latency: wall time of each repeat (whole API path: guards, Planner, cascade, verifier); summary.latency_s has
 p50 / p95 / max over all repeats (nearest rank).
@@ -77,7 +78,7 @@ from eval.fingerprint import config_diff_lines, fingerprint  # noqa: E402
 from eval.planner_runtime import run_runtime_case  # noqa: E402
 from eval.profiles import ProfileError, apply_profile  # noqa: E402
 from eval.run_ticket_semantics import load_cases, plan_snapshot  # noqa: E402
-from src.agents.agentic_rag.planner_context import RetrievalScope  # noqa: E402
+from src.agents.agentic_rag.planner_context import LOOKUP_FAILURES, RetrievalScope  # noqa: E402
 from src.agents.query_registry import DOMAIN_REGISTRY  # noqa: E402
 from src.flags import flag  # noqa: E402
 from src.services import llm_cache  # noqa: E402
@@ -182,6 +183,7 @@ def outcome(case, trace):
         ok = status == "unsupported" or 400 <= trace.get("http_status", 0) < 500
         kind = status
     planner = trace.get("planner_run")
+    lookup = (trace.get("retrieval") or {}).get("fallback_reason")
     got = planner.analysis.model_dump(mode="json", exclude={"suggestions"}) if planner else None
     return {
         "pass": bool(ok), "kind": kind, "status": status, "http": trace.get("http_status"),
@@ -189,6 +191,7 @@ def outcome(case, trace):
         "plan_match": plan == exp_plan if exp_plan else None,
         "proposal_match": pplan == exp_plan if (exp_plan and pplan) else None,
         "planner_analysis": got, "errors": [type(e).__name__ + ":" + str(e)[:200] for e in trace.get("errors", [])],
+        "knowledge_missed": lookup if lookup in LOOKUP_FAILURES else None,
     }
 
 
@@ -340,6 +343,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         "stopped_early": {"reason": stopped, "cases_done": len(rows), "cases_total": total_cases} if stopped else None,
         "workers": getattr(args, "workers", 1),
         "few_shot_missed": sum(rep.get("few_shot_missed", 0) for r in rows for rep in r["repeats"]),
+        "knowledge_missed": sum(bool(rep.get("knowledge_missed")) for r in rows for rep in r["repeats"]),
         "llm_cache": cache_summary(rows) if flag("llm_cache") else None,
     }
     report = {"profile": getattr(args, "profile", None), "mode": args.mode, "repeats": args.repeats, "code_revision": rev, "dataset": args.dataset,
@@ -356,6 +360,7 @@ def write_report(args, rows, run_cost, latencies, stopped, total_cases):
         print(f"verdicts={summary['verdicts']} runs={calls} usd_total={total_usd or 0:.4f}"
               f" usd_per_run={usd or 0:.5f} p50={lat.get('p50')}s p95={lat.get('p95')}s"
               f"{' few_shot_missed=' + str(summary['few_shot_missed']) if summary['few_shot_missed'] else ''}"
+              f"{' knowledge_missed=' + str(summary['knowledge_missed']) if summary['knowledge_missed'] else ''}"
               f"{' llm_cache=' + json.dumps(summary['llm_cache']) if summary['llm_cache'] else ''}"
               f"{' STOPPED_EARLY' if stopped else ''} -> {args.output}")
     else:
@@ -383,6 +388,8 @@ def strict_failure(summary):
         bad["stopped_early"] = summary["stopped_early"]["reason"]
     if (summary.get("llm_cache") or {}).get("faithful") is False:
         bad["replay_misses"] = summary["llm_cache"]["miss"]
+        if summary.get("knowledge_missed"):  # why the prompts differ: the lookup was skipped, the code did not change them
+            bad["knowledge_missed"] = summary["knowledge_missed"]
     return f"--strict: not all PASS {bad}" if bad else None
 
 
@@ -420,6 +427,9 @@ def compare(args):
             print(f"⏱ {label}: p50 {lat['p50']}s · p95 {lat['p95']}s · max {lat['max']}s ({lat['n']} lượt)")
         if summary.get("few_shot_missed"):
             print(f"⚠️ {label}: few-shot missed in {summary['few_shot_missed']} Planner prompt(s) (embedding over the few-shot budget)")
+        if summary.get("knowledge_missed"):
+            print(f"⚠️ {label}: business context missed in {summary['knowledge_missed']} run(s) (lookup too slow or broken): "
+                  "prompts differ from the recording, not a regression")
         if summary.get("stopped_early"):
             print(f"⚠️ {label}: STOPPED EARLY {summary['stopped_early']}")
         if cache := summary.get("llm_cache"):

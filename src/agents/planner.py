@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from src.agents import input_shift
 from src.agents import planner_fewshot as fewshot
-from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
+from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, shared_knowledge_base
 from src.agents.agentic_rag.planner_context import (
     CONTEXT_INSTRUCTIONS,
     KnowledgeRetriever,
@@ -427,7 +427,7 @@ async def _verify_query_metric(
         return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=chips or [_METRIC_CLARIFICATION])
 
     try:
-        knowledge = await asyncio.to_thread(load_knowledge_base)
+        knowledge = await asyncio.to_thread(shared_knowledge_base)
         documents = knowledge.documents_for_indexing(
             role=scope.role if scope else "manager",
             allowed_domains=scope.domains if scope else DOMAIN_REGISTRY,

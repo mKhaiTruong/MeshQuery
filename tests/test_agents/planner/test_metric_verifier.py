@@ -298,13 +298,13 @@ async def test_approved_metric_alias_can_disagree_with_classifier(monkeypatch):
     from src.agents import planner
     from src.agents.agentic_rag.schemas import KnowledgeAlias
 
-    knowledge = planner.load_knowledge_base()
+    knowledge = planner.shared_knowledge_base()
     documents = tuple(
         doc.model_copy(update={"aliases": (KnowledgeAlias(text="thu nhập truyền thông", ambiguous=False),)})
         if doc.document_id == "metric.attributed_revenue" else doc
         for doc in knowledge.documents
     )
-    monkeypatch.setattr(planner_metrics, "load_knowledge_base", lambda: replace(knowledge, documents=documents))
+    monkeypatch.setattr(planner_metrics, "shared_knowledge_base", lambda: replace(knowledge, documents=documents))
     monkeypatch.setattr(
         planner_metrics, "_approved_metric_vocabulary", planner_metrics._approved_metric_vocabulary.__wrapped__,
     )

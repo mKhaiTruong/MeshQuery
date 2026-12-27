@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 import yaml
 
-from src.agents.agentic_rag import KnowledgeBaseError, load_knowledge_base
+from src.agents.agentic_rag import KnowledgeBaseError, knowledge_base, load_knowledge_base, shared_knowledge_base
 from src.agents.agentic_rag.knowledge_base import REPOSITORY_ROOT
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.query_registry import DOMAIN_REGISTRY, METRIC_REGISTRY, Domain
@@ -65,6 +65,42 @@ def test_repository_bundle_covers_registered_knowledge():
     )
     ambiguous = {alias.text for doc in kb.documents for alias in doc.aliases if alias.ambiguous}
     assert {"ROAS", "doanh thu"} <= ambiguous
+
+
+@pytest.fixture
+def own_bundle(tmp_path, document, monkeypatch):
+    """shared_knowledge_base() reading a bundle of its own, with a count of real loads."""
+    write_bundle(tmp_path, document)
+    loads = []
+
+    def load():
+        loads.append(1)
+        return load_knowledge_base(tmp_path)
+
+    monkeypatch.setattr(knowledge_base, "KNOWLEDGE_DIR", tmp_path)
+    monkeypatch.setattr(knowledge_base, "load_knowledge_base", load)
+    knowledge_base._snapshot.cache_clear()
+    yield tmp_path, loads
+    knowledge_base._snapshot.cache_clear()
+
+
+def test_shared_bundle_is_parsed_once_and_again_after_an_edit(own_bundle, document):
+    directory, loads = own_bundle
+    assert shared_knowledge_base() is shared_knowledge_base()
+    assert len(loads) == 1
+    write_bundle(directory, {**document, "title": "Chiến dịch quảng cáo mới"})
+    assert shared_knowledge_base().documents[0].title == "Chiến dịch quảng cáo mới"
+    assert len(loads) == 2
+
+
+def test_shared_bundle_retries_after_an_error(own_bundle, document):
+    directory, _ = own_bundle
+    (directory / "knowledge.yaml").write_text("documents: [", encoding="utf-8")
+    for _ in range(2):
+        with pytest.raises(KnowledgeBaseError):
+            shared_knowledge_base()
+    write_bundle(directory, document)
+    assert len(shared_knowledge_base().documents) == 1
 
 
 def test_loading_normalizes_and_orders_documents_by_id(tmp_path, document):

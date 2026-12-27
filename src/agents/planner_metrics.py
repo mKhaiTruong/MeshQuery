@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 from unicodedata import normalize
 
-from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, load_knowledge_base
+from src.agents.agentic_rag.knowledge_base import KnowledgeBaseError, shared_knowledge_base
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.capability_parameters import UNIT_WORDS
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
@@ -57,7 +57,7 @@ def _metric_text(value: str) -> str:
 def _approved_metric_vocabulary(scope: RetrievalScope | None) -> _MetricVocabulary:
     # The deployed KB is a versioned read-only bundle. Cache successful loads
     # per scope; errors are not cached so the next ticket can recover.
-    documents = load_knowledge_base().documents_for_indexing(
+    documents = shared_knowledge_base().documents_for_indexing(
         role=scope.role if scope else "manager",
         allowed_domains=scope.domains if scope else DOMAIN_REGISTRY,
     )

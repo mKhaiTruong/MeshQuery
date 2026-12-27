@@ -182,6 +182,18 @@ def test_context_budget_accounts_for_alias_bytes(documents):
     assert build_business_context((oversized,)) == (None, ())
 
 
+async def test_questions_share_one_parsed_bundle(monkeypatch):
+    """39 ms of YAML per question went over the 0.5 s limit on a busy machine: one parse has to serve every question."""
+    from src.agents.agentic_rag import knowledge_base
+
+    loads, load = [], knowledge_base.load_knowledge_base
+    monkeypatch.setattr(knowledge_base, "load_knowledge_base", lambda: loads.append(1) or load())
+    knowledge_base._snapshot.cache_clear()
+    for month in (8, 9, 10):
+        assert await LexicalKnowledgeRetriever().retrieve(f"Tổng chi phí quảng cáo tháng {month}/2026", ALL)
+    assert len(loads) == 1
+
+
 @pytest.mark.parametrize(
     ("reason", "mode"),
     [
