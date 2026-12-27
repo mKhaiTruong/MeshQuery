@@ -219,11 +219,11 @@ from src.agents.planner_periods import _parse_date as _parse_date
 from src.agents.planner_periods import _partial_grain_period as _partial_grain_period
 from src.agents.planner_periods import _period_chips as _period_chips
 from src.agents.planner_periods import _unsupported_period_coverage_issue as _unsupported_period_coverage_issue
-from src.agents.planner_periods import asks_cumulative_range as asks_cumulative_range
 from src.agents.planner_periods import asks_in_weeks
 from src.agents.planner_periods import explicit_low_ratio as explicit_low_ratio
 from src.agents.planner_periods import explicit_period_roles as explicit_period_roles
 from src.agents.planner_periods import period_coverage_issue as period_coverage_issue
+from src.agents.planner_periods import range_intent as range_intent
 from src.agents.planner_periods import replace_by_answered_range as replace_by_answered_range
 from src.agents.planner_periods import replace_uncovered_period as replace_uncovered_period
 from src.agents.planner_periods import resolve_periods as resolve_periods
@@ -259,6 +259,7 @@ from src.agents.query_registry import (
 )
 from src.agents.question_aliases import normalize_question
 from src.agents.question_frames import forget, frame_version, read_frame, recall, remember
+from src.agents.range_signs import read_range_sign
 from src.agents.second_opinion import MATCH, UNLISTED, metric_opinion, refusal_opinion
 from src.flags import flag, registry
 from src.models.manager_amount import ManagerAmount
@@ -538,7 +539,7 @@ def _working_copy(ticket: PlannerTicket) -> tuple[PlannerTicket, ManagerAmount |
     question = ticket.question
     with node("planner.normalize", input=question) as step:
         if flag("normalize"):
-            question = normalize_question(question)
+            question = read_range_sign(question, normalize_question)
         # Nở năm ngắn sau normalize để "thang 11 nam 26" (không dấu) cũng thành "năm 2026".
         # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
         question = resolve_this_year(question, as_of_date().year)

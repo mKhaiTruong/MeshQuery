@@ -99,6 +99,8 @@ def _period_rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object]
     units = _alternation({*catalog.money_units, *map(_key, catalog.money_units.values()), "nghìn", "nghin", "ngàn", "ngan", "ty", "k", "%"})
     loose_period = re.compile(rf"{_LOOSE_PERIOD}(?:\.|-(?!\d+\s*(?:{units})(?!\w))){_LOOSE_PERIOD_YEAR}", re.IGNORECASE)
     return (
+        (_ARROW_BETWEEN_PERIODS, " đến "),
+        (_SPACED_YEAR, r"\1/\2"),
         # "t11.26", "tháng 11-2026" → viết bằng "/" trước tiên, để mọi luật kỳ bên dưới chỉ phải đọc 1 kiểu.
         (loose_period, r"\g<period>/\g<year>"),
         # Tháng trơn nối với tháng có năm ("t8 den t10/2026", "t8-t11/26") chạy trước khi "t10/2026" bị nở.
@@ -162,6 +164,9 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
 # (như short_year) nên "t8-11" vẫn là tháng 8 đến 11; phải có chữ tháng / quý đứng trước nên "ROAS 3.26" không bị đụng.
 _LOOSE_PERIOD = r"(?<!\w)(?P<period>(?:t|(?:tháng|thang)\s+)(?:1[0-2]|0?[1-9])|(?:q|(?:quý|quy)\s+)[1-4])"
 _LOOSE_PERIOD_YEAR = r"(?P<year>(?:20)?[23]\d)(?!\w)(?![/.-]\d)"
+# "t8 -> t11 2026" (Khuê gõ 2026-12-27): mũi tên giữa 2 kỳ là "đến"; "t11 2026" cách năm bằng dấu cách, đủ 4 số mới nhận.
+_ARROW_BETWEEN_PERIODS = re.compile(r"(?<=\d)\s*(?:[-–—=]+>|→)\s*(?=(?:t|q|(?:tháng|thang|tuần|tuan|quý|quy)\s+)\d)", re.IGNORECASE)
+_SPACED_YEAR = re.compile(r"(?<!\w)([tq](?:1[0-2]|0?[1-9]))\s+(20[23]\d)(?![\w/])(?![.,-]\d)", re.IGNORECASE)
 # Kỳ viết tắt có năm mà Planner đã đọc chắc (PERIOD_TOKEN: t_month / q_number): "T9/26", "t10/2026",
 # "Q4/26". Không nở "T10" thiếu năm ("T10k" mơ hồ) hay ngày "T9/26/1".
 _ABBREVIATED_PERIOD = re.compile(

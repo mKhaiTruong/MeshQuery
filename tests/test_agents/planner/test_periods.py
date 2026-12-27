@@ -12,8 +12,8 @@ from src.agents.planner import (
     PlannerTicket,
     _expand_short_years,
     analyze_ticket,
-    asks_cumulative_range,
     explicit_low_ratio,
+    range_intent,
     resolve_periods,
     ticket_periods,
 )
@@ -516,8 +516,8 @@ def test_code_reads_quarters_and_short_months(text, window):
         ("Tổng chi phí quảng cáo tháng 10/2026", False),  # một tháng
     ],
 )
-def test_asks_cumulative_range(question, expected):
-    assert asks_cumulative_range(PlannerTicket(question=question)) is expected
+def test_one_sum_over_a_range(question, expected):
+    assert (range_intent(PlannerTicket(question=question)) == "query_metric") is expected
 
 
 @pytest.mark.parametrize(
@@ -668,7 +668,7 @@ def test_month_range_and_until_end_of_day_read_as_one_cumulative_span(question, 
     ticket = PlannerTicket(question=question)
 
     assert resolve_periods(ticket, False) == (window, None)
-    assert asks_cumulative_range(ticket) is True
+    assert range_intent(ticket) == "query_metric"
 
 
 async def test_month_range_with_trend_wording_stays_trend_over_four_months():
@@ -678,7 +678,7 @@ async def test_month_range_with_trend_wording_stays_trend_over_four_months():
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
-    assert not asks_cumulative_range(PlannerTicket(question=question))
+    assert range_intent(PlannerTicket(question=question)) is None
     assert run.analysis.status == "ready", run.analysis.suggestions
     assert run.analysis.intent == "trend_analysis"
     assert [start for start, _ in run.analysis.trend_periods] == [date(2026, month, 1) for month in (8, 9, 10, 11)]
@@ -687,7 +687,7 @@ async def test_month_range_with_trend_wording_stays_trend_over_four_months():
 async def test_month_range_without_cumulative_word_still_reads_the_span():
     """Khóa hành vi #109: "chi phí từ tháng 8 đến tháng 11/2026" (không có chữ tổng) vẫn đọc ra kỳ 08–11.
 
-    Từ 2026-12-27 code quyết luôn là 1 số tổng (chỉ số tiền + khoảng, không chữ nào khác), không để LLM chọn intent.
+    Từ 2026-12-27 code quyết: từng tháng + dòng cộng (Khuê), dù LLM chọn 1 số tổng.
     Trước khi có nhánh khoảng tháng, "tháng 8" thiếu năm nên câu này bị hỏi lại.
     """
     question = "chi phí quảng cáo từ tháng 8 đến tháng 11/2026"
@@ -698,10 +698,10 @@ async def test_month_range_without_cumulative_word_still_reads_the_span():
 
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
-    assert asks_cumulative_range(PlannerTicket(question=question))
+    assert range_intent(PlannerTicket(question=question)) == "trend_analysis"
     analysis = run.analysis
     assert analysis.status == "ready", analysis.suggestions
-    assert analysis.intent == "query_metric"
+    assert analysis.intent == "trend_analysis" and len(analysis.trend_periods) == 4
     assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 8, 1), date(2026, 12, 1))
     plan = build_query_plan(analysis, validator=DevQueryValidator(), max_rows_scanned=100)
     assert plan.status == "ready", plan.error

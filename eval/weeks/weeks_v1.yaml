@@ -68,7 +68,7 @@ expectations:
   WK_E_W02:
     analysis:
       status: ready
-      intent: query_metric
+      intent: trend_analysis
       domains:
       - sales
       metrics:
@@ -83,7 +83,13 @@ expectations:
         channels: null
         exclude_channels: null
         low_ratio: null
-      metric_scope: total
+      trend_periods:
+      - - '2026-08-31'
+        - '2026-09-07'
+      - - '2026-09-07'
+        - '2026-09-14'
+      - - '2026-09-14'
+        - '2026-09-21'
     plan:
       status: awaiting_approval
       revision: 1
@@ -97,11 +103,13 @@ expectations:
           by:
           - period
           - campaign_id
-      - op: query_metric
+      - op: trend_analysis
         args:
           metric: reconciled_revenue
-          scope: total
-          period: W36–W38/2026
+          periods:
+          - 2026-W36
+          - 2026-W37
+          - 2026-W38
       params:
         grain: week
         period_start: '2026-08-31'
@@ -305,7 +313,7 @@ expectations:
   WK_E_W05:
     analysis:
       status: ready
-      intent: query_metric
+      intent: trend_analysis
       domains:
       - marketing
       metrics:
@@ -321,7 +329,13 @@ expectations:
         - google
         exclude_channels: null
         low_ratio: null
-      metric_scope: total
+      trend_periods:
+      - - '2026-09-01'
+        - '2026-10-01'
+      - - '2026-10-01'
+        - '2026-11-01'
+      - - '2026-11-01'
+        - '2026-12-01'
     plan:
       status: awaiting_approval
       revision: 1
@@ -335,11 +349,13 @@ expectations:
           by:
           - period
           - campaign_id
-      - op: query_metric
+      - op: trend_analysis
         args:
           metric: attributed_revenue
-          scope: total
-          period: 09–11/2026
+          periods:
+          - 2026-09
+          - 2026-10
+          - 2026-11
       params:
         grain: month
         period_start: '2026-09-01'
@@ -931,95 +947,10 @@ expectations:
           period_end: '2026-09-01'
           channels: null
           exclude_channels: null
-  WK_E_W13:
-    analysis:
-      status: ready
-      intent: query_metric
-      domains:
-      - sales
-      metrics:
-      - reconciled_revenue
-      suggestions: []
-      filters:
-        grain: month
-        period_start: '2026-08-01'
-        period_end: '2026-11-01'
-        compare_start: null
-        compare_end: null
-        channels: null
-        exclude_channels: null
-        low_ratio: null
-      metric_scope: total
-    plan:
-      status: awaiting_approval
-      revision: 1
-      domains:
-      - sales
-      metrics:
-      - reconciled_revenue
-      operations:
-      - op: aggregate
-        args:
-          by:
-          - period
-          - campaign_id
-      - op: query_metric
-        args:
-          metric: reconciled_revenue
-          scope: total
-          period: 08–10/2026
-      params:
-        grain: month
-        period_start: '2026-08-01'
-        period_end: '2026-11-01'
-        compare_start: null
-        compare_end: null
-        channels: null
-        exclude_channels: null
-        attribution: linear
-        low_ratio: null
-        currency: VND
-      queries:
-      - query_id: q_sales_1
-        domain: sales
-        period: 2026-08
-        source: postgres
-        template_id: sales_net_sales_by_campaign_linear
-        template_version: 1
-        kind: template
-        bindings:
-          grain: month
-          period_start: '2026-08-01'
-          period_end: '2026-09-01'
-          as_of_date: '2026-12-05'
-      - query_id: q_sales_2
-        domain: sales
-        period: 2026-09
-        source: postgres
-        template_id: sales_net_sales_by_campaign_linear
-        template_version: 1
-        kind: template
-        bindings:
-          grain: month
-          period_start: '2026-09-01'
-          period_end: '2026-10-01'
-          as_of_date: '2026-12-05'
-      - query_id: q_sales_3
-        domain: sales
-        period: 2026-10
-        source: postgres
-        template_id: sales_net_sales_by_campaign_linear
-        template_version: 1
-        kind: template
-        bindings:
-          grain: month
-          period_start: '2026-10-01'
-          period_end: '2026-11-01'
-          as_of_date: '2026-12-05'
   WK_E_W14:
     analysis:
       status: ready
-      intent: query_metric
+      intent: trend_analysis
       domains:
       - marketing
       metrics:
@@ -1035,7 +966,15 @@ expectations:
         - google
         exclude_channels: null
         low_ratio: null
-      metric_scope: total
+      trend_periods:
+      - - '2026-09-28'
+        - '2026-10-05'
+      - - '2026-10-05'
+        - '2026-10-12'
+      - - '2026-10-12'
+        - '2026-10-19'
+      - - '2026-10-19'
+        - '2026-10-26'
     plan:
       status: awaiting_approval
       revision: 1
@@ -1049,11 +988,14 @@ expectations:
           by:
           - period
           - campaign_id
-      - op: query_metric
+      - op: trend_analysis
         args:
           metric: ad_spend
-          scope: total
-          period: W40–W43/2026
+          periods:
+          - 2026-W40
+          - 2026-W41
+          - 2026-W42
+          - 2026-W43
       params:
         grain: week
         period_start: '2026-09-28'
@@ -1256,7 +1198,7 @@ cases:
   ticket:
     question: doanh thu đối soát tuần 36/2026 đến tuần 38/2026
   expected_status: ready
-  label_reason: 3 tuần liền, cộng dồn
+  label_reason: '3 tuần liền: từng tuần + dòng cộng'
   expectation: WK_E_W02
 - id: WK_W03
   split: held_out
@@ -1369,14 +1311,13 @@ cases:
 - id: WK_W13
   split: held_out
   family: WK_W13
-  category: clear
+  category: missing
   style: abbrev
   source_id: W13
   ticket:
     question: dt đối soát t8-t10/2026
-  expected_status: ready
-  label_reason: năm chỉ ghi ở cuối, không có chữ xu hướng
-  expectation: WK_E_W13
+  expected_status: needs_clarification
+  label_reason: 'dấu ''-'' không kèm chữ nào: từ tháng 8 đến 10, hay so tháng 8 với 10? → 2 nút'
 - id: WK_W14
   split: held_out
   family: WK_W14

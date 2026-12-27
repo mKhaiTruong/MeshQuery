@@ -158,6 +158,7 @@ def test_render_lists_series_in_period_order_and_says_why_a_value_is_missing():
     assert text == (
         "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
         "- Tổng: 100 → 200 → 90 VND\n"
+        "- Cộng 3 tháng: 390 VND\n"
         "- FB A mới: 100 → 120 VND → không chạy\n"
         "- GG B: không chạy → 80 → 90 VND"
     )
@@ -172,12 +173,27 @@ def test_a_long_trend_names_the_period_next_to_each_value():
     table = TrendTable(metric="ad_spend", unit="VND", periods=weeks, totals=row, rows=[
         {"campaign_id": "gg", "campaign_name": "GG", "values": row}, {"campaign_id": "fb", "campaign_name": "FB", "values": [Decimal(week) for week in range(1, 13)]},
     ])
-    header, total, gg, fb = render_trend_summary(table).split("\n")
+    header, total, added, gg, fb = render_trend_summary(table).split("\n")
     assert header == "Chi phí quảng cáo các kỳ 2026-W37 đến 2026-W48:"
     assert total == "- Tổng: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không có số liệu"
+    assert added == "- Cộng 12 tuần: 850 VND"
     assert gg == "- GG: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không chạy"
     assert fb.startswith("- FB: 2026-W37: 1 → 2026-W38: 2 → ") and fb.endswith("2026-W48: 12 VND")
-    assert validate_trend_summary("\n".join([header, total, gg, fb]), table).passed
+    assert validate_trend_summary("\n".join([header, total, added, gg, fb]), table).passed
+
+
+def test_the_whole_range_is_added_up_only_where_a_sum_means_something():
+    """Khuê 2026-12-27: "chi phí từ t8 -> t11" = từng tháng + tổng. ROAS không cộng được; so sánh 2 kỳ thì không cần."""
+    def text(metric, unit, totals, **options):
+        periods = [f"2026-{month:02d}" for month in range(8, 8 + len(totals))]
+        rows = [{"campaign_id": "a", "values": totals}]
+        return render_trend_summary(TrendTable(metric=metric, unit=unit, periods=periods, totals=totals, rows=rows), **options)
+
+    assert "- Cộng 2 tháng: 300 VND" in text("ad_spend", "VND", [Decimal(100), Decimal(200)])
+    assert "- Cộng 3 tháng: 300 VND" in text("ad_spend", "VND", [Decimal(100), None, Decimal(200)])
+    for silent in (text("reported_roas", "ratio", [Decimal(1), Decimal(2)]), text("ad_spend", "VND", [None, None]), text("ad_spend", "VND", [Decimal(5)]),
+                   text("ad_spend", "VND", [Decimal(100), Decimal(200)], add_up=False)):
+        assert "Cộng" not in silent
 
 
 def test_render_empty_trend():

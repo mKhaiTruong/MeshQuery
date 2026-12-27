@@ -47,16 +47,26 @@ def _named_series(periods: list[str], values: list[Decimal | None], unit: str, m
     return f"{text} {unit}{f'; các kỳ khác {missing}' if len(found) < len(values) else ''}"
 
 
-def render_trend_summary(table: TrendTable) -> str:
+def _sum_line(table: TrendTable, unit: str) -> list[str]:
+    """Add the whole range up ("- Cộng 4 tháng: 3.475.000.000 VND"); ROAS and an empty range have no sum."""
+    known = [value for value in table.totals if value is not None]
+    if table.metric in RATIO_METRICS or not known or len(table.periods) < 2:
+        return []
+    word = "tuần" if "W" in table.periods[0] else "tháng"
+    return [f"- Cộng {len(table.periods)} {word}: {format_value(sum(known), unit)} {unit}"]
+
+
+def render_trend_summary(table: TrendTable, *, add_up: bool = True) -> str:
     """Render the trend summary from build_trend_table.
 
     Args:
         table: Trend table; rows sorted by campaign_id, values in `periods` order.
+        add_up: Also give the sum of the whole range, for money metrics. A comparison leaves it out.
 
     Returns:
-        A header with the periods, a "Tổng" line, then one line per campaign.
+        A header with the periods, a "Tổng" line, the sum of the range, then one line per campaign.
         Example: "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\\n"
-        "- Tổng: 300 → 320 → 250 VND\\n- FB A: 100 → không chạy → 90 VND"
+        "- Tổng: 300 → 320 → 250 VND\\n- Cộng 3 tháng: 870 VND\\n- FB A: 100 → không chạy → 90 VND"
         Over LONG_SERIES periods nobody can count positions any more: the header gives the first and last
         period and every value carries its own period.
     """
@@ -71,6 +81,7 @@ def render_trend_summary(table: TrendTable) -> str:
         return _named_series(table.periods, values, unit, missing) if long else _series(values, unit, missing)
 
     lines = [f"{header}:", f"- Tổng: {series(table.totals, NO_SPEND if table.metric in RATIO_METRICS else NO_DATA)}"]
+    lines += _sum_line(table, unit) if add_up else []
     lines += [
         f"- {name}: {series(row.values, _missing(table.metric))}"
         for name, row in zip(campaign_labels(table.rows), table.rows)

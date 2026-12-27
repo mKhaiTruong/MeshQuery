@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
-from src.agents.capability_parameters import is_full_grain_period, trend_windows
+from src.agents.capability_parameters import SHORTEST_SERIES, is_full_grain_period, trend_windows
 from src.agents.capability_proposal import CapabilityProposal, ProposalWindow
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.planner import PlannerAnalysis, channel_filter_issue
@@ -287,7 +287,7 @@ def build_query_plan(
     if capability.max_periods is not None:
         windows = trend_windows(
             params.period_start, params.period_end, params.grain,
-            minimum=capability.periods, maximum=capability.max_periods,
+            minimum=SHORTEST_SERIES, maximum=capability.max_periods,
         )
         if not windows or windows != analysis.trend_periods:
             raise PlanBuildError("invalid_trend_periods")

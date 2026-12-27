@@ -8,8 +8,8 @@ from decimal import Decimal
 from typing import Literal
 
 from src.agents.bare_periods import only_filler
-from src.agents.capability_parameters import is_full_grain_period, trend_windows
-from src.agents.channel_split import without_split_words
+from src.agents.capability_parameters import SHORTEST_SERIES, is_full_grain_period, trend_windows
+from src.agents.channel_split import splits_by_channel, without_split_words
 from src.agents.planner_channels import sales_channel_filter_issue
 from src.agents.planner_metrics import (
     _metric_label_matches,
@@ -35,6 +35,7 @@ from src.agents.query_registry import (
     CHANNEL_ALIASES,
     METRIC_REGISTRY,
     Domain,
+    PlannerIntent,
     as_of_date,
     data_coverage,
 )
@@ -75,6 +76,7 @@ _PER_PERIOD_WORDS = re.compile(
     r"|(?:theo|từng|mỗi|qua\s+các)\s+(?:từng\s+)?(?:tháng|tuần|kỳ))(?!\w)",
     re.IGNORECASE,
 )
+_SERIES_WORDS = re.compile(r"(?<!\w)(?:trend|dien\s+bien|theo\s+doi|weekly|monthly|cumulative\w*)(?!\w)", re.IGNORECASE)
 _PER_PERIOD_WORDS_FOLDED = folded_regex(_PER_PERIOD_WORDS)  # "tang bao nhieu": người gõ không dấu
 # "nửa đầu / nửa cuối / nửa / giữa / đầu / cuối tháng", "tuần đầu / cuối tháng", "<số> ngày đầu / cuối"
 # (kể cả không dấu "10 ngay cuoi t9/26"): resolver vẫn trả cả tháng → phải hỏi lại, không báo cả tháng.
@@ -90,8 +92,9 @@ _TREND_MONTH_RANGE = re.compile(
 )
 _MONEY_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})  # cộng dồn được; ROAS thì không
 _RANGE_FILLER = _METRIC_REQUEST_WORDS | {*CHANNEL_ALIASES, *CHANNEL_ALIASES.values()} | frozenset(
-    "từ tu của cua kênh kenh các cac tất tat cả ca toàn toan bộ bo ở bên ben trên tren được nhé nhe nha ạ a với".split()
+    "từ tu của cua kênh kenh các cac tất tat cả ca toàn toan bộ bo và va ở bên ben trên tren được nhé nhe nha ạ a với".split()
 )
+_UNSETTLED_METRIC = re.compile(r"(?<!\w)(?:doanh\s+(?:thu|số)|revenue|roas|dt|cp)(?!\w)")
 _SPEND_WORDS = re.compile(r"(?<!\w)(?:chi\s+ph[íi]|chi|tiêu(?:\s+tốn)?|tốn|ngốn)(?:\s+(?:hết|tiền))*(?!\w)")
 # Chữ nối 2 đầu của một khoảng, đọc trên bản bỏ dấu: "đến", "tới hết", "cho đến", "den het", "-".
 _RANGE_SEPARATOR = re.compile(r"\s*(?:(?:cho\s+)?(?:den|toi|to)(?:\s+het)?|[-–—])\s*", re.IGNORECASE)
@@ -404,16 +407,22 @@ def _speaks_per_period(question: str) -> bool:
     return bool(_PER_PERIOD_WORDS.search(question) or _PER_PERIOD_WORDS_FOLDED.search(question))
 
 
+def speaks_of_a_series(question: str) -> bool:
+    """Return whether a word says how several periods are read: compared, one by one, or added up."""
+    return _speaks_per_period(question) or _cumulative_wording(question) or bool(_SERIES_WORDS.search(_strip_accents(question)))
+
+
 def _cumulative_wording(question: str) -> bool:
     """Return whether the question uses an aggregation word without a comparison / per-period word."""
     return bool(_CUMULATIVE_WORDS.search(question)) and not _speaks_per_period(question)
 
 
-def _only_names_a_range(question: str) -> bool:
+def only_names_a_range(question: str, any_metric: bool = False) -> bool:
     """Return whether the question is one money metric + "<period> đến <period>", channels and filler words, nothing else.
 
     "2 tháng gần đây" answered with "Tháng 10/2026 đến tháng 11/2026" is such a question. So is "chi phí" or "chi bao nhiêu"
     without "quảng cáo": the only spend here is ad spend, and any other word ("nhân sự") fails the check at the end.
+    ``any_metric`` also takes ROAS and a metric not settled yet ("doanh thu t9 - t10/2026").
 
     The LLM reads such a question as a trend one time and as a total the next (eval/weeks W02). Any other word
     ("diễn biến", "theo dõi", "ra sao") may ask for the values one by one → False, the LLM's reading stands.
@@ -428,7 +437,9 @@ def _only_names_a_range(question: str) -> bool:
     metrics, spans = _metric_label_matches(text, _metric_vocabulary(None))
     if not metrics and (spend := _SPEND_WORDS.search(text)):
         metrics, spans = {"ad_spend"}, [spend.span()]
-    if len(metrics) != 1 or (whole == question and not metrics <= _MONEY_METRICS):
+    if any_metric and not metrics and (family := _UNSETTLED_METRIC.search(text)):
+        metrics, spans = {"any"}, [family.span()]
+    if len(metrics) != 1 or (whole == question and not any_metric and not metrics <= _MONEY_METRICS):
         return False
     for start, end in sorted(spans, reverse=True):
         text = f"{text[:start]} {text[end:]}"
@@ -446,24 +457,28 @@ def _non_contiguous_periods(ticket: PlannerTicket) -> bool:
     return False
 
 
-def asks_cumulative_range(ticket: PlannerTicket) -> bool:
-    """Return whether the question wants one summed value over several whole months or weeks.
+def range_intent(ticket: PlannerTicket) -> PlannerIntent | None:
+    """Return what a question over several whole months or weeks wants, None when its words do not settle it.
 
-    True for "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng" or
-    "tổng T8 + T9/2026": an aggregation word, no comparison / per-period word ("so với",
-    "biến động", "theo từng tháng"…), and a code-read period longer than one month (one week when it talks in weeks).
-    Also for a money metric + a range and nothing else ("doanh thu đối soát tuần 36/2026 đến tuần 38/2026").
+    QUERY_METRIC, one summed value: "Gộp số liệu tháng 8 và tháng 9 năm 2026… tổng", "Q3/2026… tổng cộng", "tổng T8 + T9/2026":
+    an aggregation word, no comparison / per-period word ("so với", "biến động", "theo từng tháng"…).
+    TREND_ANALYSIS, every period and their sum: a money metric + a range and nothing else ("chi phí từ t8 đến t11/2026", Khuê
+    2026-12-27). One row per channel is still one sum.
     """
-    if not _cumulative_wording(ticket.question) and not _only_names_a_range(ticket.question):
-        return False
+    adds_up = _cumulative_wording(ticket.question)
+    if not adds_up and not only_names_a_range(ticket.question):
+        return None
     try:
         target, _ = resolve_periods(ticket, False)
     except (ValueError, OverflowError):
-        return False
+        return None
     if target is None:
-        return False
+        return None
     grain = "week" if asks_in_weeks(ticket.question) else "month"
-    return len(trend_windows(*target, grain, minimum=2, maximum=2000)) > 1
+    count = len(trend_windows(*target, grain, minimum=SHORTEST_SERIES, maximum=2000))
+    if count == 0:
+        return None
+    return PlannerIntent.QUERY_METRIC if adds_up or splits_by_channel(ticket.question) else PlannerIntent.TREND_ANALYSIS
 
 
 def resolve_trend_range(ticket: PlannerTicket) -> Period | None:

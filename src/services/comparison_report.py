@@ -28,7 +28,7 @@ def render_comparison_summary(plan: QueryPlan, domain_results: Sequence[DomainRe
     Raises:
         MetricEvidenceError: The results do not match the plan.
     """
-    return "\n\n".join(render_trend_summary(table) for table in build_comparison_tables(plan, domain_results))
+    return "\n\n".join(render_trend_summary(table, add_up=False) for table in build_comparison_tables(plan, domain_results))
 
 
 def validate_comparison_summary(summary: str, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> GroundingResult:

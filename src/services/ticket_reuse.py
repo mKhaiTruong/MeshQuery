@@ -21,6 +21,7 @@ from src.agents.bare_periods import bare_period_chips
 from src.agents.planner_patterns import MOVING_TIME, _expand_short_years, _strip_accents
 from src.agents.query_registry import as_of_date
 from src.agents.question_aliases import normalize_question
+from src.agents.range_signs import range_sign_buttons, read_range_sign
 from src.agents.template_selector import BindValue
 from src.flags import flag
 from src.models.report_context import AnalystChange, ReportContext
@@ -57,7 +58,7 @@ def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequ
     """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
     said = "\n".join([ticket.question, *answers])
     # "10/2026" chưa rõ tháng hay tuần: hỏi đã, kể cả khi từng duyệt đúng chữ này lúc app còn tự hiểu là tháng.
-    if MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said):
+    if MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said) or range_sign_buttons(read_range_sign(said, normalize_question)):
         return None
     key = _key(ticket, answers)
     for record in records:  # mới nhất đứng trước

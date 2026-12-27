@@ -8,6 +8,7 @@ from datetime import date
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.ask_back_buttons import spending_without_period
 from src.agents.capability_parameters import (
+    SHORTEST_SERIES,
     extract_ranking,
     extract_threshold,
     trend_windows,
@@ -72,11 +73,11 @@ from src.agents.planner_periods import (
     _partial_grain_period,
     _period_chips,
     _unsupported_period_coverage_issue,
-    asks_cumulative_range,
     asks_in_weeks,
     explicit_low_ratio,
     latest_periods,
     period_coverage_issue,
+    range_intent,
     resolve_periods,
     resolve_trend_range,
     ticket_periods,
@@ -415,17 +416,17 @@ def _validate_analysis(
         )
 
     if (
-        result.status == PlannerStatus.READY
-        and result.intent in {PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
-        and len(result.metrics) == 1
-        and asks_cumulative_range(ticket)
+        result.status == PlannerStatus.READY and len(result.metrics) == 1
+        and result.intent in {PlannerIntent.QUERY_METRIC, PlannerIntent.COMPARE_PERIOD, PlannerIntent.TREND_ANALYSIS}
+        and (meant := range_intent(ticket)) and meant != result.intent
     ):
-        # "Gộp tháng 8 và tháng 9… tổng" / "Q3… tổng cộng": một giá trị cộng dồn trên cả khoảng.
-        # LLM hay chọn compare_period (chỉ lấy tháng sau) hoặc trend → ra số sai; kỳ do code đọc lại ở dưới.
-        logger.info("planner_cumulative_range intent=%s->query_metric", result.intent.value)
+        # "Gộp tháng 8 và tháng 9… tổng": một giá trị cộng dồn. "chi phí từ t8 đến t11": từng tháng + tổng.
+        # Cùng một câu, LLM lúc chọn so sánh (chỉ lấy tháng sau), lúc trend, lúc tổng; kỳ do code đọc lại ở dưới.
+        logger.info("planner_range intent=%s->%s", result.intent.value, meant.value)
         previous = result.filters or AnalysisFilters()
         result = result.model_copy(update={
-            "intent": PlannerIntent.QUERY_METRIC,
+            "intent": meant,
+            "metric_scope": None,
             "filters": previous.model_copy(update={"compare_start": None, "compare_end": None}),
             "trend_periods": None,
         })
@@ -623,7 +624,7 @@ def _validate_analysis(
                 series, asked_range = latest
                 target = series[0][0], series[-1][1]
             else:
-                series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
+                series = trend_windows(*target, grain, minimum=SHORTEST_SERIES if range_intent(ticket) else capability.periods, maximum=capability.max_periods)
             if not series or (asked_range is None and result.trend_periods is not None and result.trend_periods != series):
                 suggestions.append(trend_range_hint(target, grain))
     except (ValueError, OverflowError) as exc:

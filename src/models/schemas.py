@@ -419,8 +419,8 @@ class QueryPlan(BaseModel):
         if comparing:
             period_count_ok = len(periods) == 2
         elif OperationType.TREND_ANALYSIS in operations:
-            # Khớp CAPABILITY_REGISTRY[TREND_ANALYSIS]: periods=3, max_periods=12.
-            period_count_ok = 3 <= len(periods) <= 12
+            # Khớp capability_parameters.SHORTEST_SERIES và CAPABILITY_REGISTRY[TREND_ANALYSIS].max_periods.
+            period_count_ok = 2 <= len(periods) <= 12
         elif OperationType.QUERY_METRIC in operations:
             # query_metric cộng dồn ("Q3/2026", "gộp T8 + T9", "tuần 36 đến 38"): mỗi kỳ 1 query, tối đa 12 kỳ liên tiếp.
             period_count_ok = 1 <= len(periods) <= 12

@@ -232,6 +232,9 @@ def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
     )
 
 
+SHORTEST_SERIES = 2  # "chi phí t10 đến t11": từng tháng + tổng (Khuê 2026-12-27); câu "xu hướng" vẫn cần 3 (capability.periods)
+
+
 def trend_windows(
     start: date, end: date, grain: Literal["month", "week"], *, minimum: int, maximum: int
 ) -> list[tuple[date, date]]:

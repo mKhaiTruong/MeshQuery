@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from src.agents.capability_parameters import (
+    SHORTEST_SERIES,
     RankingParameters,
     ThresholdParameters,
     trend_windows,
@@ -55,7 +56,7 @@ def _trend_periods(capability: CapabilityDefinition, filters: AnalysisFilters) -
         return None
     return trend_windows(
         filters.period_start, filters.period_end, filters.grain,
-        minimum=capability.periods, maximum=capability.max_periods,
+        minimum=SHORTEST_SERIES, maximum=capability.max_periods,
     ) or None
 
 
@@ -251,7 +252,7 @@ def _merge_revision(
 
     Returns:
         ``needs_clarification`` when nothing changed or a trend range no longer forms
-        3–12 buckets; otherwise a copy of ``baseline`` where fields not edited
+        2–12 buckets; otherwise a copy of ``baseline`` where fields not edited
         (ranking, threshold, scope) stay untouched.
     """
     if (

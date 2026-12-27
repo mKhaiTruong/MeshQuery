@@ -232,7 +232,7 @@ export type Operation =
   | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign" | "channel"; adjustment?: ManagerAmount } }
   | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc"; scope?: "channel" } } // limit 1–100
   | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit; scope?: "channel" } }
-  | { op: "trend_analysis"; args: { metric: MetricName; periods: string[]; scope?: "channel" } }; // 3–12 kỳ tăng dần, khớp query.period
+  | { op: "trend_analysis"; args: { metric: MetricName; periods: string[]; scope?: "channel" } }; // 2–12 kỳ tăng dần, khớp query.period
 
 /** Op cuối của 4 capability INT-02: báo cáo dùng `metric_table` / `trend_table`, `evidence.rows = []`. */
 export type MetricOp = "query_metric" | "rank_metric" | "filter_metric" | "trend_analysis";

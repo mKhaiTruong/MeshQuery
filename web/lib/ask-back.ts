@@ -18,6 +18,7 @@ const isPrompt = (x: string) => /\?\s*$|^(bạn|xin|hãy|vui lòng|cung cấp|ch
 /** Message chung chung mà chỉ có nút: đoán câu hỏi theo nội dung nút. */
 const BY_CHIPS: [RegExp, string][] = [
   [/^so với /i, "Compared with when?"],
+  [/^(từ|so sánh) (tháng|tuần|quý|t|q) ?\d/i, "The whole range, or one against the other?"], // "t9 - t10", "t9 > t10"
   [/^(cao|thấp) nhất$/i, "Highest or lowest first?"],
   [/^(\d+ chiến dịch )?(cao|thấp) nhất$/i, "Which campaigns should be listed?"],
   [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Which period?"],

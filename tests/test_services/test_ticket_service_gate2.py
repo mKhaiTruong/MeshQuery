@@ -478,6 +478,7 @@ TREND_CONNECTOR_DATA = (
             {"status": "ready", "intent": "trend_analysis", "metrics": ["ad_spend"], "domains": ["marketing"]},
             "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
             "- Tổng: 100 → 200 → 90 VND\n"
+            "- Cộng 3 tháng: 390 VND\n"
             "- FB A: 100 → 120 VND → không chạy\n"
             "- GG B: không chạy → 80 → 90 VND",
         ),

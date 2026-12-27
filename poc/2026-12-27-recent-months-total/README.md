@@ -1,18 +1,21 @@
-# "chi phí 2 tháng gần đây" → luôn 1 tổng: ✅ GO (2026-12-27)
+# "chi phí từ t8 -> t11 2026" → từng tháng + tổng cả khoảng: ✅ GO (2026-12-27, issue #6)
 
-**Vấn đề:** cùng một kiểu câu mà ra 3 loại báo cáo tuỳ LLM: "chi phí quảng cáo 2 tháng gần đây" ra so sánh, "3 tháng gần nhất" ra xu hướng, "doanh thu quy gán 2 tháng vừa qua" ra tổng.
-"chi phí từ tháng 8 đến tháng 11/2026" cũng ra xu hướng, trong khi "chi phí **quảng cáo** từ…" ra tổng.
-**Cách làm:** luật "chỉ số tiền + một khoảng, không nói gì thêm = 1 tổng" đã có (`planner_periods._only_names_a_range`), nay bỏ qua cụm "N tháng gần đây" khi Manager đã bấm kỳ,
-và hiểu "chi phí" / "chi bao nhiêu" trơn là chi phí quảng cáo. Thêm bất kỳ chữ nào ("xu hướng", "so sánh", "ra sao", "nhân sự") → luật không chạm vào.
+**Vấn đề:** cùng một kiểu câu mà LLM lúc đọc là so sánh, lúc xu hướng, lúc 1 tổng. "chi phí quảng cáo 2 tháng gần đây" ra so sánh, "3 tháng gần nhất" ra xu hướng.
+**Bản đầu (c7f2f64):** luôn ra 1 tổng. Đo thì đạt (8/18 → 17/18) nhưng **sai ý Khuê**: hỏi một khoảng là muốn thấy số của từng tháng 8, 9, 10, 11, kèm tổng. Nhãn của bộ đo do Claude tự đặt nên điểm cao không nói lên gì.
+**Bản này:** chỉ số tiền + khoảng 2–12 kỳ, không nói gì thêm → báo cáo từng kỳ + dòng "Cộng 4 tháng". Code quyết (`planner_periods.range_intent`), không tuỳ LLM. Nói rõ "tổng / gộp" → 1 số. Dài hơn 12 kỳ → 12 kỳ gần nhất, báo cáo nói phần bị cắt (trước đó: từ chối).
 
-**Cách đo** (`run.py`, AI thật, luôn bấm nút đầu): đúng = đúng loại báo cáo **và** đúng ngày. Câu, nhãn, ngưỡng viết trước khi sửa; nửa B chỉ xem điểm tổng trước khi sửa.
+**Dấu giữa 2 kỳ** (`src/agents/range_signs.py`): `->`, `→`, `=>`, "đến" là khoảng. `t9 - t10` và `t9 > t10` có thể là khoảng hoặc so sánh → hỏi bằng 2 nút, trước khi gọi LLM, trừ khi câu có chữ nói rõ ("gộp t8–t11", "trend … t8-t11"). "Trừ nhau" đi cùng nút so sánh, vì báo cáo so sánh có sẵn số chênh.
+
+**Cách đo** (`run.py`, luôn bấm nút đầu; lần này phát lại, $0): đúng = đúng loại báo cáo **và** đúng ngày.
 
 | | Trước | Ngưỡng | Sau |
 |---|---|---|---|
-| Nửa A: phải ra 1 tổng (8) | 3 | ≥ 7 | **8** |
-| Nửa B, để riêng (10) | 5 | ≥ 9 | **9** |
-| Bẫy: so sánh, xu hướng, chi phí nhân sự (5 + 4) | 5 + 3 | không tệ hơn | 5 + 3 |
+| Khoảng → từng kỳ (16) | 0 | ≥ 15 | **16** |
+| Câu nói rõ "tổng" → 1 số (2) | 2 | 2 | 2 |
+| Bẫy: so sánh, xu hướng, chi phí nhân sự (9) | 8 | không tệ hơn | 8 |
 | AR12 · HO1 · tuần · theo kênh · tiêu tiền · campaign | 107 · 105 (K76 FLAKY) · 15 · 20 + 20 · 23 (A06 FLAKY) · 19 | 0 🟢 rớt | y hệt |
 
-Còn sai: "chi phí **Google và Facebook** 2 tháng gần đây" vẫn ra so sánh 2 tháng (muốn 1 tổng hay mỗi kênh 1 số thì chưa rõ); "theo từng tuần 4 tuần gần nhất" bị hỏi lại mà không có nút, từ trước đã vậy.
-UI: 3 tháng gần nhất = 2.925.000.000, tháng 8 đến 11 = 3.475.000.000, cả hai khớp SQL viết riêng.
+Bộ tuần đổi 4 nhãn theo quyết định của Khuê: W02, W05, W14 (1 tổng → từng kỳ), W13 "dt đối soát t8-t10/2026" (→ hỏi lại).
+Câu b10 ("Google **và** Facebook") được sửa sau khi đã xem nửa B, nên con số 16 không hoàn toàn là "chưa nhìn thấy".
+Bộ đo bắt được 1 lỗi mà test không thấy: lược đồ plan đòi ít nhất 3 kỳ nên khoảng đúng 2 tháng làm app sập khi dựng plan. Đã sửa, có test.
+UI: "chi phí từ t8 -> t11 2026" = 550 → 875 → 1.000 → 1.050 triệu, cộng 3.475.000.000; "tháng 10/2026 > tháng 11/2026" + nút khoảng = 2.050.000.000; khớp SQL viết riêng. Nút "So sánh…" mới có test, chưa bấm trên UI (cần gọi AI trả tiền).

@@ -36,6 +36,7 @@ test("chỉ có nút: câu hỏi chung chung được thay bằng câu hỏi đ�
   const cases: [string[], string][] = [
     [["Tháng 11/2026", "Tháng 10/2026"], "Which period?"],
     [["Tháng 3/2026", "Tuần 3/2026", "Quý 3/2026"], "Month, week or quarter?"], // "chi phí 3/2026"
+    [["Từ tháng 9 đến tháng 10/2026", "So sánh tháng 9 với tháng 10/2026"], "The whole range, or one against the other?"], // "chi phí t9 > t10/2026"
     [["Tháng 8 đến tháng 10/2026", "Tuần 8/2026 đến tuần 10/2026"], "Month or week?"],
     [["Tuần 37/2026"], "Which period?"],
     [["Dùng ROAS đối soát.", "Dùng ROAS báo cáo."], "Which ROAS?"],
