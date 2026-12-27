@@ -442,7 +442,9 @@ async def test_unsupported_outside_coverage_asks_period(question):
     """Kiểm tra LLM trả unsupported cho câu chỉ metric + kỳ ngoài coverage (08–11/2026) → hỏi lại kỳ hợp lệ."""
     analysis = await _analyze(question, _UNSUPPORTED)
     assert analysis.status == "needs_clarification"
-    assert analysis.suggestions == ["Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này."]
+    assert analysis.suggestions == [
+        "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này.", "Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026",
+    ]
 
 
 @pytest.mark.real_coverage

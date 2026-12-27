@@ -174,6 +174,17 @@ def extract_ranking(question: str) -> RankingParameters | None:
     return RankingParameters(limit=int(limits[0]), direction="asc" if ascending else "desc")
 
 
+def ranking_buttons(question: str) -> list[str]:
+    """Answers that complete a ranking whose size or direction is missing; only those that then read as one clear ranking.
+
+    Example: "xếp hạng campaign" → "5 chiến dịch cao nhất", …; "chi phí thấp nhất" → only "… thấp nhất"; "xếp hạng 7" → "Cao nhất", "Thấp nhất".
+    """
+    if extract_ranking(question) is not None:
+        return []
+    sized = [f"{size} chiến dịch {direction} nhất" for size, direction in ((5, "cao"), (5, "thấp"), (10, "cao"), (10, "thấp"))]
+    return [answer for answer in ("Cao nhất", "Thấp nhất", *sized) if extract_ranking(f"{question}\n{answer}") is not None][:4]
+
+
 def extract_threshold(question: str, metric: str) -> ThresholdParameters | None:
     """Extract a single value threshold for a metric from a Ticket question.
 

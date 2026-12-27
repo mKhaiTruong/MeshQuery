@@ -13,6 +13,7 @@ import re
 from datetime import date
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.ask_back_buttons import with_buttons
 from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
 from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
@@ -245,4 +246,4 @@ def _read_answer(content: str, ticket: PlannerTicket, knowledge_scope: Retrieval
         return proposed  # chỉ thiếu năm, data có đúng 1 năm → "Ý bạn là: … tháng 11/2026?" (HO1 K08)
     if code_decides and (chips := missing_period_chips(raw, result, ticket, knowledge_scope)):
         return chips  # chỉ thiếu kỳ → chip tháng thay câu "Vui lòng cung cấp kỳ…" của LLM
-    return result
+    return with_buttons(result, ticket, knowledge_scope, raw) if code_decides else result

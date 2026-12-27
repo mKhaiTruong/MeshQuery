@@ -34,9 +34,19 @@ test("chỉ có nút: câu hỏi chung chung được thay bằng câu hỏi đ�
     [["Dùng doanh thu quy gán quảng cáo.", "Dùng doanh thu đối soát."], "Which metric?"],
     [["Dùng chi phí quảng cáo.", "Dùng ROAS báo cáo."], "Which metric?"],
     [["Không tính Google", "Chỉ lấy Google", "Tất cả kênh"], "Which channels should count?"],
+    [["So với tháng 10/2026", "So với tháng 9/2026"], "Compared with when?"],
+    [["5 chiến dịch cao nhất", "5 chiến dịch thấp nhất"], "Which campaigns should be listed?"],
+    [["Cao nhất", "Thấp nhất"], "Which campaigns should be listed?"],
   ];
   for (const [chips, ask] of cases) assert.deepEqual(askBack(err(chips)), { ask, chips });
   assert.deepEqual(askBack(err(["Gộp cả 2"])), { ask: "Could you be more specific?", chips: ["Gộp cả 2"] }); // không đoán bừa
+});
+
+test("câu nhắc của code đi kèm nút: câu nhắc thành lời tiếng Anh, nút giữ nguyên", () => {
+  assert.deepEqual(askBack(err(["Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này.", "Tháng 11/2026"])),
+    { ask: "The data runs from 08/2026 to 11/2026. Pick a period inside it.", chips: ["Tháng 11/2026"] });
+  assert.deepEqual(askBack(err(["Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp, ví dụ tuần 41/2026 đến tuần 43/2026.", "Tuần 41/2026 đến tuần 43/2026"])),
+    { ask: "A trend needs 3 to 12 whole weeks in a row.", chips: ["Tuần 41/2026 đến tuần 43/2026"] });
 });
 
 test("backend đã hỏi rõ thì dùng câu của backend", () => {

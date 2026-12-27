@@ -26,6 +26,7 @@ from src.agents.agentic_rag.planner_context import (
     log_retrieval,
     retrieve_business_context,
 )
+from src.agents.ask_back_buttons import with_buttons
 from src.agents.capability_registry import CAPABILITY_REGISTRY
 from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
@@ -222,6 +223,7 @@ from src.agents.planner_periods import asks_in_weeks
 from src.agents.planner_periods import explicit_low_ratio as explicit_low_ratio
 from src.agents.planner_periods import explicit_period_roles as explicit_period_roles
 from src.agents.planner_periods import period_coverage_issue as period_coverage_issue
+from src.agents.planner_periods import replace_by_answered_range as replace_by_answered_range
 from src.agents.planner_periods import replace_uncovered_period as replace_uncovered_period
 from src.agents.planner_periods import resolve_periods as resolve_periods
 from src.agents.planner_periods import resolve_trend_range as resolve_trend_range
@@ -533,7 +535,7 @@ def _working_copy(ticket: PlannerTicket) -> tuple[PlannerTicket, ManagerAmount |
         # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
         question = resolve_this_year(question, as_of_date().year)
         # Kỳ ngoài dữ liệu + dòng trả lời chọn kỳ khác → thay kỳ cũ, không để LLM đọc thành so sánh 2 kỳ.
-        question, amount = split_manager_amount(replace_uncovered_period(_expand_short_years(question)))
+        question, amount = split_manager_amount(replace_by_answered_range(replace_uncovered_period(_expand_short_years(question))))
         ticket = ticket.model_copy(update={"question": question})
         step.output(ticket.question)
     return ticket, amount
@@ -558,7 +560,7 @@ async def _analyze_normalized(
             issue = run_pre_llm_guards(ticket.question, knowledge_scope)
             step.output(issue or "pass")
         if issue:
-            return PlannerRun(issue, 0, ())
+            return PlannerRun(with_buttons(issue, ticket), 0, ())
         # Câu nhảm (không có yêu cầu dữ liệu) → unsupported chung; đo trên câu gốc như POC junk-input-filter.
         if junk_filter_enabled():
             with node("planner.junk_gate", kind=GUARDRAIL, input=raw_question) as step:

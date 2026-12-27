@@ -16,6 +16,8 @@ const isPrompt = (x: string) => /\?\s*$|^(bạn|xin|hãy|vui lòng|cung cấp|ch
 
 /** Message chung chung mà chỉ có nút: đoán câu hỏi theo nội dung nút. */
 const BY_CHIPS: [RegExp, string][] = [
+  [/^so với /i, "Compared with when?"],
+  [/^(\d+ chiến dịch )?(cao|thấp) nhất$/i, "Which campaigns should be listed?"],
   [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Which period?"],
   [/kênh|^(chỉ lấy|không tính) /i, "Which channels should count?"],
   [/roas/i, "Which ROAS?"],
@@ -65,6 +67,9 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép (“.*”), (“.*”)\. Hãy hỏi thành 2 câu\.$/s,
     "One question uses the same channels for every period, but this one pairs $1 with $2. Ask them as two questions."],
   [/^Không tính được (“.*”): chỉ cộng .*$/s, "I can’t work out $1. I can only add or subtract one amount, on one spend or revenue total, for one period."],
+  [/^Dữ liệu hiện có từ (\S+) đến (\S+) — chọn kỳ nằm trong khoảng này\.$/, "The data runs from $1 to $2. Pick a period inside it."],
+  [/^Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp\.$/, "A trend needs 3 to 12 whole months in a row."],
+  [/^Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp(, ví dụ .*)?\.$/, "A trend needs 3 to 12 whole weeks in a row."],
   [/^Câu này không hỏi số liệu nào\.$/, "That doesn’t ask for any numbers."],
   [/^Chưa có dữ liệu kênh (.+?)\. Dữ liệu hiện có: (.+)\.$/s, "There’s no data for $1. The channels here are $2."],
 ];

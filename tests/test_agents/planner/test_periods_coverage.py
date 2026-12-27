@@ -241,7 +241,11 @@ async def test_period_outside_coverage_asks_back(caplog, question, output):
     run = await analyze_ticket(PlannerTicket(question=question), llm=client)
 
     assert run.analysis.status == "needs_clarification"
-    assert run.analysis.suggestions == [COVERAGE_ASK_BACK]
+    # Guard trước LLM bắt được (tháng 11/2030, năm 2019) thì kèm nút tháng. Q3 và câu so sánh đi qua LLM, mà nút ở đường đó
+    # thuộc cờ code_decides, thư mục này ghim tắt (có cờ: tests/test_agents/test_ask_back_buttons.py).
+    guarded = "2030" in question or "2019" in question
+    months = ["Tháng 11/2026", "Tháng 10/2026", "Tháng 9/2026"] if guarded else []
+    assert run.analysis.suggestions == [COVERAGE_ASK_BACK, *months]
     assert run.analysis.proposed is None
     records = [record for record in caplog.records if "period_outside_coverage" in record.getMessage()]
     assert len(records) == 1

@@ -249,7 +249,13 @@ def _resolved_by_clarification(
         return False
     clarified, _ = _metric_label_matches(_metric_text(" ".join(clarifications)), vocabulary)
     metric = result.metrics[0]
-    return clarified == {metric} and all(_metric_in_family(metric, term, vocabulary) for term in terms)
+    if clarified != {metric}:
+        return False
+    # Bấm đúng nút "Dùng <chỉ số>." = đã chọn, kể cả khi câu đầu lẫn 2 họ ("top55 roast doanh thu ds"): hỏi nữa là lặp (HO1 K32).
+    pressed = _metric_text(f"Dùng {vocabulary.display_names.get(metric)}.")
+    if any(_metric_text(line) == pressed for line in clarifications):
+        return True
+    return all(_metric_in_family(metric, term, vocabulary) for term in terms)
 
 
 # Dấu vết định danh còn sót trong câu gõ sai / viết tắt (sau normalize_question), theo metric LLM chọn.

@@ -280,6 +280,27 @@ def replace_uncovered_period(question: str) -> str:
     return "\n".join(lines)
 
 
+def replace_by_answered_range(question: str) -> str:
+    """Let an answer that is only a range ("tuần 41/2026 đến tuần 43/2026") replace the one period asked before it.
+
+    "xu hướng … theo tuần trong tháng 10/2026" → app: "Ghi rõ khoảng …, ví dụ tuần 41/2026 đến tuần 43/2026." → the Manager sends
+    that example. Joined as is, the month and the range conflict and the app asked again, for ever (2026-12-27).
+    """
+    lines = question.split("\n")
+    for index in range(len(lines) - 1, 0, -1):
+        before, answer = "\n".join(lines[:index]), lines[index]
+        old, new = list(PERIOD_TOKEN.finditer(before)), list(PERIOD_TOKEN.finditer(answer))
+        if len(old) != 1 or len(new) != 2 or not joins_range(answer[new[0].end():new[1].start()]):
+            continue
+        if not only_filler(answer[:new[0].start()] + answer[new[1].end():]):
+            continue
+        logger.info("planner_period_replaced_by_range")
+        picked = answer[new[0].start():new[1].end()]
+        merged = before[:old[0].start()] + picked[0].lower() + picked[1:] + before[old[0].end():]
+        return "\n".join([merged, *lines[index + 1:]])
+    return question
+
+
 def _with_covered_year(period: str) -> str:
     """Return "tháng 10/2026" for "Tháng 10" when the data holds that month in exactly one year, else ``period`` as typed."""
     windows, partial, _, _ = ticket_periods(PlannerTicket(question=period), comparing=False)

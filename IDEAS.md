@@ -38,7 +38,7 @@ Sổ ý tưởng chung của Khuê và Claude: đọc lại trước mỗi lần
 - [ ] `cost` **OpenAI Batch API** cho full eval (~50% giá, chờ lâu, chạy qua đêm). _(2026-12-13)_
 - [ ] `cost` **Ollama local** để test luồng (không đo chất lượng; Surface không GPU → model ~3B). _(2026-12-13)_
 - [ ] `feature` **"Ý bạn là '…'" + Tab để nhận câu gợi ý**: khi hỏi lại, đưa câu đã sửa lỗi gõ/viết tắt; Tab chèn vào ô nhập, user gõ nối phần còn thiếu. _(2026-12-14)_
-- [ ] `feature` **UI chỉ rõ còn thiếu gì** khi hỏi lại (ví dụ chip trống: kỳ? · loại ROAS? · năm?). _(2026-12-14)_
+- [x] ✅ `feature` **UI chỉ rõ còn thiếu gì** khi hỏi lại (ví dụ chip trống: kỳ? · loại ROAS? · năm?). Xong 2026-12-27: mỗi lần hỏi đúng 1 thứ, có nút bấm (`src/agents/ask_back_buttons.py`). Lần hỏi không có nút 26% → 5%; 26 câu mù mờ bấm bằng AI thật: 20 ra plan, 0 lần hỏi lặp, 0 plan sai nút. Còn lại: thiếu ngưỡng lọc thì Manager phải tự gõ số. `poc/2026-12-27-ask-back-buttons/` _(2026-12-14)_
 - [ ] `quality` **Policy năm/kỳ tương đối có làm khó user thật?** 17/20 câu Khuê tự viết bị hỏi lại, chủ yếu vì thiếu năm ("tháng 10") hoặc kỳ tương đối ("tuần rồi"). Thử tự điền 2026 / tính theo as_of_date. Làm SAU khi đo HO1. _(2026-12-14)_
 - [ ] `quality` **Phân biệt "từ chối vì thiếu thông tin" vs "từ chối thật"** (sau ❌ cascade-khi-từ-chối): chỉ leo thang `unsupported` khi câu KHÔNG có dấu hiệu ngoài phạm vi/nhạy cảm (danh sách khách hàng, SQL, export, 2 kỳ khác kênh); hoặc guard trước LLM cho các dấu hiệu đó rồi mới bật cascade. _(2026-12-14)_
 - [ ] `feature` **Tách câu "2 kỳ khác bộ lọc" thành 2 truy vấn** (vd FB T10 vs TikTok T11): hiện contract từ chối; có thể trả 2 số riêng. _(2026-12-14)_
