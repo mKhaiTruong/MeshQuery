@@ -289,3 +289,36 @@ def test_metric_clarification_falls_back_to_planner_metric(planner_metric, expec
     analysis = planner._metric_clarification(set(), vocabulary, planner.PlannerIntent.QUERY_METRIC, planner_metric)
 
     assert analysis.suggestions == expected
+
+
+def _guess(metric):
+    domains = ["marketing"] if metric in ("ad_spend", "attributed_revenue", "reported_roas") else ["sales"]
+    return {
+        "status": "ready", "intent": "query_metric", "domains": domains, "metrics": [metric], "metric_scope": "total",
+        "filters": {"grain": "month", "period_start": "2026-10-01", "period_end": "2026-11-01"},
+    }
+
+
+@pytest.mark.parametrize(("question", "metric", "words"), [
+    ("cần d.thu t10/2026", "attributed_revenue", "doanh thu"),
+    ("dthu tháng 10/2026 bn", "reconciled_revenue", "doanh thu"),
+    ("tiền về tháng 10/2026 được nhiêu", "reconciled_revenue", "doanh thu"),
+    ("r.o.a.s tháng 10/2026", "reported_roas", "ROAS"),
+])
+async def test_llm_cannot_pick_between_two_kinds_without_a_trace_in_the_question(question, metric, words):
+    # HO1 K80 "cần d.thu gg t9/2026." (2026-12-27): the LLM picked one revenue and the number went out unasked.
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_guess(metric)))
+    assert run.analysis.status == "needs_clarification"
+    assert len(run.analysis.suggestions) == 2 and all(words in chip for chip in run.analysis.suggestions)
+
+
+@pytest.mark.parametrize(("question", "metric"), [
+    ("tiền chạy ads tháng 10/2026", "ad_spend"),  # chỉ có 1 loại chi phí → tin LLM như cũ
+    ("cần d.thu qg t10/2026", "attributed_revenue"),
+    ("cần d.thu t10/2026\nDùng doanh thu đối soát.", "reconciled_revenue"),
+    ("net revenue của tháng 10/2026", "reconciled_revenue"),  # net / thuần = đã trừ huỷ, hoàn = đối soát
+])
+async def test_a_trace_or_an_answer_is_enough(question, metric):
+    accepted = {"verdict": "match", "metric": metric, "quote": question.split()[0]}
+    run = await analyze_ticket(PlannerTicket(question=question), llm=provider(_guess(metric), accepted))
+    assert (run.analysis.status, run.analysis.metrics) == ("ready", [metric])

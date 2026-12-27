@@ -254,8 +254,8 @@ def _resolved_by_clarification(
 
 # Dấu vết định danh còn sót trong câu gõ sai / viết tắt (sau normalize_question), theo metric LLM chọn.
 _METRIC_HINTS = {
-    "reconciled_revenue": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled)(?!\w)"),
-    "reconciled_roas": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled)(?!\w)"),
+    "reconciled_revenue": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled|net|thuần|thuan)(?!\w)"),
+    "reconciled_roas": re.compile(r"(?<!\w)(?:đối\s*s\w*|doi\s*s\w*|\w*soát|\w*soat|ds|thực\s+tế|khớp|khop|reconciled|net|thuần|thuan)(?!\w)"),
     "attributed_revenue": re.compile(r"(?<!\w)(?:quy\s*g\w*|qg|nền\s+tảng|ghi\s+nhận|attributed)(?!\w)"),
     "reported_roas": re.compile(r"(?<!\w)(?:báo\s*c\w*|bao\s*c\w*|bc|nền\s+tảng|reported)(?!\w)"),
 }
@@ -288,6 +288,10 @@ def _query_metric_issue(
         # ("roas đối sát", "doanh thu dio691 soát"); không có → hỏi lại (HO1 K79 K82 K83: tự chọn quy gán / báo cáo).
         metric = result.metrics[0]
         hint = _METRIC_HINTS.get(metric)
+        if hint is not None and not terms and not hint.search(question):
+            # Chữ viết tắt lạ ("d.thu gg t9"): không từ họ nào khớp nên trước đây tin luôn loại LLM chọn → số có thể sai loại
+            # (HO1 K80, 2026-12-27). Coi như câu nói họ của metric đó → hỏi loại nào.
+            terms = {"roas" if metric in ROAS_METRICS else "doanh thu"}
         if PERIOD_TOKEN.sub(" ", question).strip(" ,.!?") and all(
             _metric_in_family(metric, term, vocabulary) for term in terms
         ) and (not terms or (hint is not None and hint.search(question))):
