@@ -38,6 +38,8 @@ python eval/ar12/act_eval.py run --dataset eval/human_ladder/ladder_v1.yaml --mo
 Luật dựng: intent `ready` mà câu không có năm → `needs_clarification` (`derived: missing_year`, 10 câu); bậc khác giữ
 nhãn của intent. Q01 (`beyond_template`) mang plan giả → luôn FAIL tới khi có template. Q10 có plan thật từ 2026-12-27 (12 tuần gần nhất + `asked_range`): echo 152/160.
 
+**Live @ee29e1b (AI thật, 2 lượt, 2026-12-27): 114/160 (71%)**, 1 câu ra kế hoạch khi lẽ ra phải từ chối → chưa đạt H7. Phân loại câu rớt: `poc/2026-12-27-ladder-live/`.
+
 **Echo @ladder_v1 ($0): 147/160.** 13 FAIL:
 | Câu | App làm | Loại |
 |---|---|---|

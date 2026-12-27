@@ -8,7 +8,7 @@
 
 | # | Nhóm | Trạng thái | Chặn go-live vì |
 |---|---|---|---|
-| 1 | Chất lượng | 🟡 | AR12 + HO1 đều đã thành dev set, chưa có held-out mới |
+| 1 | Chất lượng | 🟡 | AR12 + HO1 đều đã thành dev set; bộ người gõ (ladder) chạy live lần đầu chỉ **114/160 (71%)**, gate cần 90% |
 | 2 | Dữ liệu | 🟡 | Chỉ có dữ liệu tổng hợp; chưa có owner nghiệp vụ duyệt template |
 | 3 | Bảo mật | 🟡 | Có đăng nhập JWT; còn thiếu file user thật trên bản deploy, khoá sai mật khẩu chỉ trong RAM |
 | 4 | Quyền của agent | 🟢 | |
@@ -18,7 +18,7 @@
 | 8 | Con người / pháp lý | 🟡 | Chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
-**Kết luận hiện tại: NO-GO** cho người dùng thật: không còn 🔴, nhưng H7 (held-out mới) chưa có. Đủ cho demo / pilot có người hướng dẫn như v1.
+**Kết luận hiện tại: NO-GO** cho người dùng thật: không còn 🔴, nhưng H7 (held-out mới) chưa đạt: 71% (2026-12-27). Đủ cho demo / pilot có người hướng dẫn như v1.
 
 ## 1. Chất lượng 🟡
 
@@ -32,7 +32,7 @@
 | Không bịa số trong insight ([bẫy](eval/gr06_numbers/), `src/services/insight_numbers.py`) | bắt 17/21, chặn nhầm 0/27 |
 | Hạn chế đã biết | [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) |
 
-**Hở:** AR12 và HO1 đã được sửa theo nhiều vòng → số trên là dev set, không phải generalization. Mỗi lượt full live còn 1–3 câu FLAKY do LLM.
+**Hở:** AR12 và HO1 đã được sửa theo nhiều vòng → số trên là dev set, không phải generalization. Mỗi lượt full live còn 1–3 câu FLAKY do LLM. Đo generalization 2026-12-27 bằng ladder (câu mới, nhãn phần lớn Claude nháp): 114/160, 34 câu rớt vì hỏi lại thứ app không có thay vì từ chối, 1 câu hỏi theo ngày ra số cả tháng ([chi tiết](poc/2026-12-27-ladder-live/README.md)).
 **Gate GO:** bộ held-out mới (≥ 50 câu, người ngoài viết) live ≥ 90% act-as-expected, 0 câu ra **số sai** khi lẽ ra phải từ chối / hỏi lại.
 
 ## 2. Dữ liệu 🟡
