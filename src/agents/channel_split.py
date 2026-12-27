@@ -31,7 +31,7 @@ _WHICH = re.compile(
 _CAMPAIGN = re.compile(r"(?<!\w)(?:chiến\s+dịch|chien\s+dich|campaigns?|camps?)(?!\w)", re.IGNORECASE)
 # Ba mẫu dưới chạy trên bản bỏ dấu.
 _RANKED = re.compile(r"(?<!\w)(?:nhat|top|bottom|xep hang)(?!\w)", re.IGNORECASE)
-_HIGHEST = re.compile(r"(?<!\w)(?:cao nhat|lon nhat|giam dan|(?:nhieu|ton)(?: \w+){0,4} nhat)(?!\w)", re.IGNORECASE)
+_HIGHEST = re.compile(r"(?<!\w)(?:cao nhat|lon nhat|giam dan|(?:nhieu|(?:ton|ngon|dot)(?! it ))(?: \w+){0,4} nhat)(?!\w)", re.IGNORECASE)
 _LOWEST = re.compile(r"(?<!\w)(?:thap nhat|nho nhat|tang dan|bottom|it(?: \w+){0,4} nhat(?! \d))(?!\w)", re.IGNORECASE)
 _COUNT = re.compile(r"(?<!\w)(?:top|bottom|xep hang)\s+(\d{1,2})(?!\w)|(?<!\w)(\d{1,2})\s+(?:kenh|channels)(?!\w)", re.IGNORECASE)
 _CHANGE = re.compile(r"(?<!\w)(?:tang|giam|so voi|thay doi|chenh)(?!\w)", re.IGNORECASE)

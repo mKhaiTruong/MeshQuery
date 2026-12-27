@@ -11,7 +11,7 @@ from eval.run_ticket_semantics import load_cases
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize(("folder", "dataset", "count"), [("weeks", "weeks_v1", 15), ("channels", "channels_v1", 20), ("channels", "channels_v2", 20)])
+@pytest.mark.parametrize(("folder", "dataset", "count"), [("weeks", "weeks_v1", 15), ("channels", "channels_v1", 20), ("channels", "channels_v2", 20), ("spending", "spending_v1", 24)])
 def test_dataset_is_fresh_and_loads(folder, dataset, count):
     script = ROOT / "eval" / folder / "build_dataset.py"
     check = subprocess.run([sys.executable, str(script), "--check"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")

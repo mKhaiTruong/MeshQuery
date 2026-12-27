@@ -279,20 +279,40 @@ _AFTER_PLAIN_SPEND = re.compile(
     rf"|(?:(?:trong|tu|den|toi|hon|tren|duoi)\s*)?(?:{_TIME}|[\d,])|(?:tu|den|toi)\s+(?:dau|cuoi)\s+{_TIME}"
     r"|(?:theo|tung|hang|moi|theo\s+tung)\s+(?:thang|tuan|quy|nam|kenh|campaign|chien\s+dich)(?!\w))"
 )
-_CAMPAIGN_WORD = re.compile(r"(?<!\w)(?:campaigns?|camps?|chien\s+dich)(?!\w)")
+_CAMPAIGN_WORD = re.compile(r"(?<!\w)(?:campaigns?|camps?|chien\s+dich|kenh\s+(?:quang\s+cao\s+)?(?:nao|co|theo|chi|tieu|ton))(?!\w)")
+# Câu không nói "chi phí" mà kể chuyện tiêu tiền: "chi hơn 200 triệu", "rót tiền nhiều nhất", "tiêu tốn nhất" (2026-12-27: 6/32 cách nói
+# bị từ chối dù LLM đọc đúng). Đọc trên câu CÒN dấu để "chỉ", "đợt", "tồn" không lẫn; "mục tiêu" / "chỉ tiêu" không phải tiêu tiền.
+_SPENDING = re.compile(
+    r"(?<!\w)(?:chi(?!\s+(?:phí|phi|tiết|tiet|nhánh|nhanh)(?!\w))|(?<!mục )(?<!muc )(?<!chỉ )(?<!chi )(?:tiêu|tieu)|tốn|ton|ngốn|đốt|dot|xài|xai"
+    r"|đầu\s+tư|dau\s+tu|tiền|tien|spend|spent)(?!\w)"
+)
+# Sau động từ: vài chữ đệm (đọc hết, không lùi lại: "chi nhiều tiền lương" phải dừng ở "lương"), rồi như sau "chi phí" trơn, hoặc "nhất".
+_AFTER_SPENDING = re.compile(
+    r"(?:\s+(?:tieu|ton|ra|het|cho|vao|chay|tien|ngan\s+sach|quang\s+cao|ads|nhieu|it)(?!\w))*+"
+    rf"(?:\s+nhat(?=\s*(?:$|[,.?!;:\d]|(?:trong|cua|o|tren|la|theo|kenh|tu)(?!\w)|{_TIME}))"
+    rf"|\s+(?:khong\s+)?(?:qua|vuot\s+qua|duoi|hon)\s*[\d,]|{_AFTER_PLAIN_SPEND.pattern})"
+)
+_EARNING = re.compile(r"(?<!\w)(?:kiem|(?:mang|dem|thu|keo)\s+(?:ve|lai|duoc)|sinh\s+loi|loi\s+nhuan|ban\s+duoc)(?!\w)")
 
 
 def _plain_ad_spend(question: str, intent: PlannerIntent | None) -> bool:
-    """Whether every "chi phí" of the question stands alone, so it can only be the ad spend.
+    """Whether every "chi phí" (or, without one, every spending verb) of the question stands alone, so it can only be the ad spend.
 
     "top 5 campaign chi phí cao nhất tháng 9/2026", "xu hướng chi phí Facebook" → True. "chi phí nhân sự", "chi phí trên mỗi đơn
-    hàng", "phòng ban nào chi phí cao nhất" (a list of something the app does not have) → False.
+    hàng", "phòng ban nào chi phí cao nhất" (a list of something the app does not have) → False. "chiến dịch chi hơn 200 triệu",
+    "3 chiến dịch rót tiền nhiều nhất" → True; "tốn nhân sự nhất", "kiếm nhiều tiền nhất" → False.
     """
-    text = _strip_accents(_CHANNEL_MENTION.sub(" , ", PERIOD_TOKEN.sub(" , ", question)))
+    typed = _CHANNEL_MENTION.sub(" , ", PERIOD_TOKEN.sub(" , ", question))
+    text = _strip_accents(typed)
     if intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC} and not _CAMPAIGN_WORD.search(text):
         return False
     spots = list(re.finditer(r"(?<!\w)chi\s+phi(?!\w)", text))
-    return bool(spots) and all(_AFTER_PLAIN_SPEND.match(text, spot.end()) for spot in spots)
+    if spots:
+        return all(_AFTER_PLAIN_SPEND.match(text, spot.end()) for spot in spots)
+    if len(text) != len(typed) or _EARNING.search(text):
+        return False
+    verbs = list(_SPENDING.finditer(typed))
+    return bool(verbs) and all(_AFTER_SPENDING.match(text, verb.end()) for verb in verbs)
 
 
 def _query_metric_issue(
@@ -331,7 +351,7 @@ def _query_metric_issue(
         ) and (not terms or (hint is not None and hint.search(question))):
             return None
     if not single_value and not matches and not terms and result.metrics == ["ad_spend"] and _plain_ad_spend(question, result.intent):
-        logger.info("planner_plain_ad_spend")  # hỏi 1 con số đã hiểu "chi phí" trơn từ trước (nhánh single_value ở trên)
+        logger.info("planner_plain_ad_spend")  # hỏi 1 con số đã hiểu "chi phí" trơn / động từ tiêu tiền từ trước (nhánh single_value ở trên)
         return None
     if matches or terms or single_value:
         terms.update(term for term, family in vocabulary.ambiguous.items() if matches.intersection(family))

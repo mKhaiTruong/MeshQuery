@@ -59,7 +59,7 @@ junk_signal:
 # KHÔNG thêm: "cac" (= "các" sau khi bỏ dấu), "roi" (user hay dùng thay ROAS → để LLM / hỏi lại),
 # "view" / "luot xem" (= "xem báo cáo"), "tan suat" (đa nghĩa).
 unsupported_metric:
-  cost_per: [cpm, ctr, cpc, cpa, cpl, cpi, cpv, cvr]
+  cost_per: [cpm, ctr, cpc, cpa, cpl, cpi, cpv, cvr, 1 khach hang moi, mot khach hang moi, moi khach hang moi]
   impression: [impression(s), luot hien thi]
   click: [click(s), luot click, luot nhap, luot nhan, "t[iy] le click", "t[iy] le nhap", click through rate]
   conversion: [conversion rate, conversions, luot chuyen doi, "t[iy] le chuyen doi"]

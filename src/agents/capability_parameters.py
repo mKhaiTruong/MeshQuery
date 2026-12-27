@@ -144,8 +144,8 @@ class ThresholdParameters(BaseModel):
 
 # "chiến dịch nào chi nhiều nhất": số ít + so sánh nhất = top 1. "những / các chiến dịch nào" là số nhiều → vẫn hỏi số lượng.
 _ONE_CAMPAIGN = re.compile(r"(?<!những )(?<!các )(?<!mấy )\b(?:chiến dịch|campaign|camp)(?: quảng cáo)? nào\b")
-# "nhiều / ít … nhất" ("tiêu nhiều tiền quảng cáo nhất"); "ít nhất 5 triệu" là ngưỡng, không phải chiều xếp.
-_MOST = re.compile(r"\b(?:top|cao nhất|lớn nhất|giảm dần|nhiều(?: \w+){0,3} nhất)\b")
+# "nhiều / ít … nhất" ("tiêu nhiều tiền quảng cáo nhất"), "tốn / ngốn / đốt (tiền) nhất"; "ít nhất 5 triệu" là ngưỡng, không phải chiều xếp.
+_MOST = re.compile(r"\b(?:top|cao nhất|lớn nhất|giảm dần|nhiều(?: \w+){0,3} nhất|(?:tốn|ngốn|đốt)(?: (?!ít\b)\w+){0,2} nhất)\b")
 _LEAST = re.compile(r"\b(?:bottom|thấp nhất|nhỏ nhất|tăng dần|ít(?: \w+){0,3} nhất(?! \d))\b")
 
 
