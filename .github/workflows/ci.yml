@@ -81,6 +81,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Install the SQL parser only the eval validator uses
+        run: pip install pglast==8.9
+
       - name: Start the three databases of docker-compose.yml
         run: |
           touch .env .env.db  # service backend khai báo 2 file này, compose đòi có dù không chạy backend
