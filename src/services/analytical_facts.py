@@ -273,6 +273,8 @@ def build_analytical_facts(plan: QueryPlan, evidence: EvidenceBundle) -> Analyti
     if operation not in METRIC_REPORT_OPS | {OperationType.COMPARE_PERIOD, OperationType.FLAG_ROAS_GAP}:
         raise AnalyticalEvidenceError("unsupported_fact_intent")
     args = plan.operations[-1].args
+    if args.get("scope") == "channel":  # facts name campaigns; one row per channel has no campaign to point at
+        raise AnalyticalEvidenceError("unsupported_fact_intent")
     plan_key = _digest((
         plan.revision, plan.metrics, sorted(plan.domains), plan.params.model_dump(mode="json"),
         [op.model_dump(mode="json") for op in plan.operations],

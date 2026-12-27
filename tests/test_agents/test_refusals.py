@@ -6,10 +6,13 @@ from unicodedata import normalize
 
 import pytest
 
+from src.agents.manager_amount import AMOUNT_NOT_SUPPORTED
+from src.agents.planner_channels import SALES_CHANNEL_FILTER_MESSAGE
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.junk_input import junk_input_issue
 from src.agents.refusals import TEMPLATES
 
+PLAN_BUILDER = Path(__file__).resolve().parents[2] / "src" / "agents" / "plan_builder.py"
 ASK_BACK_TS = Path(__file__).resolve().parents[2] / "web" / "lib" / "ask-back.ts"
 
 
@@ -20,6 +23,7 @@ ASK_BACK_TS = Path(__file__).resolve().parents[2] / "web" / "lib" / "ask-back.ts
     ("xuất danh sách khách hàng kèm sđt", ["danh sách khách hàng", "sđt"]),
     ("so sánh chi phí T10 của Facebook với TikTok t11", ["T10 của Facebook", "TikTok t11"]),
     ("chi phí tháng 10/2026 cộng thêm 10% thuế", ["cộng thêm 10%"]),
+    ("Tỉ trọng chi phí từng kênh tháng 10/2026, tính theo %", ["Tỉ trọng", "%"]),
 ])
 def test_refusal_quotes_the_words_as_typed(question, quoted):
     issue = run_pre_llm_guards(question)
@@ -46,3 +50,12 @@ def test_every_template_has_an_english_line(template):
     head = template.split("{words}")[0].rstrip()
     source = ASK_BACK_TS.read_text(encoding="utf-8").replace("\\", "")
     assert f"/^{head}" in source, f"add an English line for {template!r} to web/lib/ask-back.ts"
+
+
+def test_every_fixed_refusal_has_an_english_line():
+    """Lời không trích chữ nào của câu hỏi, gồm mọi ``_unsupported("…")`` ở plan_builder (2026-12-27: 4 lời hiện tiếng Việt)."""
+    built = re.findall(r'_unsupported\(f?"([^"]+)"', PLAN_BUILDER.read_text(encoding="utf-8"))
+    assert len(built) >= 3
+    source = ASK_BACK_TS.read_text(encoding="utf-8").replace("\\", "")
+    for text in [SALES_CHANNEL_FILTER_MESSAGE, AMOUNT_NOT_SUPPORTED, *built]:
+        assert text.split("{")[0].rstrip() in source, f"add an English line for {text!r} to web/lib/ask-back.ts"

@@ -197,7 +197,7 @@ function Face({ chart, index, stars }: { chart: DashChart; index: number; stars:
   const { icon: Icon, label } = KIND[chart.kind];
   const { main, period } = splitTitle(chart.title);
   const shown = chart.kind === "hbar" || chart.kind === "column" ? facePoints(chart, stars).length : chart.data.length;
-  const under = [period && scopeText({ periods: period.split(" và ") }), shown < chart.data.length && `${shown}/${chart.data.length} campaign`].filter(Boolean).join(" · ");
+  const under = [period && scopeText({ periods: period.split(" và ") }), shown < chart.data.length && `${shown}/${chart.data.length} ${chart.id.includes("_by_channel:") ? "kênh" : "campaign"}`].filter(Boolean).join(" · ");
   return (
     <span className={`${s.face} ${s.chartFace}`}>
       <span className={s.logo}>

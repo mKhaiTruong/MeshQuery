@@ -133,6 +133,15 @@ def _metric_charts(table: MetricTable) -> list[AllowedChart]:
     charts = [_option("metric:kpi", "kpi", ("single_value",), label)]
     if len(items) < MIN_CATEGORIES:
         return charts
+    if table.group == "channel":
+        title = f"{label} theo kênh"
+        charts.append(_option(
+            f"{table.metric}_by_channel:hbar", "hbar", ("ranking", "comparison", "part_to_whole"), title, len(items),
+        ))
+        paid = [value for _, value in items if value != 0]
+        if table.metric in ADDITIVE_METRICS and MIN_CATEGORIES <= len(paid) <= DONUT_MAX_SLICES and min(paid) > 0:
+            charts.append(_option(f"{table.metric}_by_channel:donut", "donut", ("part_to_whole",), title))
+        return charts
     charts.append(_option(
         "metric_by_campaign:hbar", "hbar", ("ranking", "comparison"), f"{label} theo campaign", len(items),
     ))

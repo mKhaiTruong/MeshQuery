@@ -5,7 +5,7 @@
  * Hàm thuần, chỉ cộng trừ nhân chia số Analyst đã duyệt; không có số để nói → null.
  */
 import type { Comparison, EvidenceRow, MetricTable, PublishedReport, TrendTable } from "./contract";
-import { isAdditive, isWholeTable, mainPeriod, type DashCard, type DashUnit } from "./dashboard-rules";
+import { isAdditive, isWholeTable, mainPeriod, rowWord, type DashCard, type DashUnit } from "./dashboard-rules";
 import { format } from "./dash-format";
 import { decimalNumber, metricLabel } from "./metric";
 import { sayPeriods } from "./period-text";
@@ -111,6 +111,8 @@ function movers(t: TrendTable, first: number, last: number, total: number): Stor
 /** Đủ campaign + cộng được → tổng; xếp hạng / lọc → dòng đầu (là câu trả lời, dù xếp cao xuống hay thấp lên). */
 function table(t: MetricTable): Answer | null {
   const label = metricLabel(t.metric);
+  const word = rowWord(t);
+  const count = `Số ${word}`; // nhãn thẻ đếm dòng ở dashboard-rules
   const items = t.rows.flatMap((x) => {
     const value = decimalNumber(x.value);
     return value === null ? [] : [{ name: x.campaign_name ?? x.campaign_id, value }];
@@ -121,15 +123,15 @@ function table(t: MetricTable): Answer | null {
   // cao nhất / thấp nhất nằm ở dải số bên dưới.
   const total = decimalNumber(t.total);
   if (total !== null && t.rows.length > 1 && !isAdditive(t.metric)) {
-    const all = `Chung ${t.rows.length} campaign`;
+    const all = `Chung ${t.rows.length} ${word}`;
     const best = [...items].sort((a, b) => b.value - a.value);
-    return { name: label, unit: t.unit, figures: [{ value: total, label: all }], said: ["Số campaign"], story: perCoin(t.metric, [{ name: all, value: total }, ...best]) };
+    return { name: label, unit: t.unit, figures: [{ value: total, label: all }], said: [count], story: perCoin(t.metric, [{ name: all, value: total }, ...best]) };
   }
-  if (items.length === 1) return { name: items[0].name, unit: t.unit, figures: [{ value: items[0].value, label }], said: [label, "Số campaign"], story: perCoin(t.metric, items) };
+  if (items.length === 1) return { name: items[0].name, unit: t.unit, figures: [{ value: items[0].value, label }], said: [label, count], story: perCoin(t.metric, items) };
   const whole = isWholeTable(t);
   if (whole && isAdditive(t.metric)) {
     const total = items.reduce((sum, x) => sum + x.value, 0);
-    return { name: label, unit: t.unit, figures: [{ value: total, label: `Tổng ${items.length} campaign` }], said: ["Tổng", "Số campaign"], story: shares(items, total) };
+    return { name: label, unit: t.unit, figures: [{ value: total, label: `Tổng ${items.length} ${word}` }], said: ["Tổng", count], story: shares(items, total, word) };
   }
   const ranked = whole ? [...items].sort((a, b) => b.value - a.value) : items;
   const [top, second] = ranked;
@@ -139,8 +141,8 @@ function table(t: MetricTable): Answer | null {
   return {
     name: top.name,
     unit: t.unit,
-    figures: [{ value: top.value, label: `${label}, ${edge.toLowerCase()} trong ${items.length} campaign` }],
-    said: [edge, "Số campaign"],
+    figures: [{ value: top.value, label: `${label}, ${edge.toLowerCase()} trong ${items.length} ${word}` }],
+    said: [edge, count],
     story: perCoin(t.metric, ranked) ?? {
       title: gap ? `${low ? "Kém" : "Hơn"} ${second.name} ${format(gap, "VND")}` : `Ngang với ${second.name}`,
       unit: "VND",
@@ -173,12 +175,12 @@ function adjusted(t: MetricTable, label: string): Answer | null {
 }
 
 /** Số tổng gồm những phần nào; ngoài STORY_MAX − 1 campaign lớn nhất thì gộp lại. */
-function shares(items: Item[], total: number): Story | null {
+function shares(items: Item[], total: number, word: string): Story | null {
   if (total <= 0 || items.some((x) => x.value < 0)) return null;
   const sorted = [...items].sort((a, b) => b.value - a.value);
   const shown = sorted.length > STORY_MAX ? sorted.slice(0, STORY_MAX - 1) : sorted;
   const others = sorted.slice(shown.length);
-  if (others.length) shown.push({ name: `${others.length} campaign khác`, value: others.reduce((sum, x) => sum + x.value, 0) });
+  if (others.length) shown.push({ name: `${others.length} ${word} khác`, value: others.reduce((sum, x) => sum + x.value, 0) });
   const pct = (v: number) => `${Math.round((v / total) * 100)}%`;
   return {
     title: `${sorted[0].name} chiếm ${pct(sorted[0].value)}`,

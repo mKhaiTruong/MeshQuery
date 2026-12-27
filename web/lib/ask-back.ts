@@ -42,6 +42,11 @@ const ENGLISH: Record<string, string> = {
   "Yêu cầu nằm ngoài phạm vi phân tích hiện tại.": "MeshQuery can’t answer this from the marketing and sales data it has.",
   "Chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ.":
     "I can only add or subtract one amount, on one spend or revenue total, for one period.",
+  "Doanh thu đối soát chưa lọc được theo kênh (dữ liệu Sales chưa gắn kênh quảng cáo). Bỏ điều kiện kênh để xem toàn bộ, hoặc hỏi doanh thu quy gán / ROAS đối soát theo kênh.":
+    "The sales data has no channels, so reconciled revenue only comes as one total. Attributed revenue and reconciled ROAS do split by channel.",
+  "SQL mẫu phải là một câu SELECT chỉ đọc.": "This plan tried to change data, so it was stopped. MeshQuery only reads.",
+  "SQL mẫu Marketing chưa hỗ trợ loại trừ kênh.": "I can’t leave channels out of this one. Name the channels to keep instead.",
+  "SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.": "The sales data has no channels, so I can’t filter it by channel.",
   // Lỗi của app, không phải của câu hỏi
   "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
   "App đang chạy ở chế độ phát lại nên không gọi AI, mà câu này chưa có bản ghi.":
@@ -67,6 +72,11 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép (“.*”), (“.*”)\. Hãy hỏi thành 2 câu\.$/s,
     "One question uses the same channels for every period, but this one pairs $1 with $2. Ask them as two questions."],
   [/^Không tính được (“.*”): chỉ cộng .*$/s, "I can’t work out $1. I can only add or subtract one amount, on one spend or revenue total, for one period."],
+  [/^Chưa tính được (“.*”) cho từng kênh: chỉ có .*$/s, "I can’t work out $1 for each channel, only spend, attributed revenue and ROAS over the whole period."],
+  [/^Khoảng cộng dồn tối đa (\d+) tháng\.$/, "I can add up $1 months at most. Ask for a shorter range."],
+  [/^Khoảng cộng dồn tối đa (\d+) tuần\.$/, "I can add up $1 weeks at most. Ask for a shorter range."],
+  [/^Câu này chỉ tính được trên đúng 1 tháng trọn vẹn, .*$/s, "This one works on one whole month at a time. Ask month by month."],
+  [/^Câu này chỉ tính được trên đúng 1 tuần trọn vẹn, .*$/s, "This one works on one whole week at a time. Ask week by week."],
   [/^Dữ liệu hiện có từ (\S+) đến (\S+) — chọn kỳ nằm trong khoảng này\.$/, "The data runs from $1 to $2. Pick a period inside it."],
   [/^Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp\.$/, "A trend needs 3 to 12 whole months in a row."],
   [/^Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp(, ví dụ .*)?\.$/, "A trend needs 3 to 12 whole weeks in a row."],

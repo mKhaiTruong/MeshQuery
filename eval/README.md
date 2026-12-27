@@ -10,6 +10,7 @@ Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng
 | `codau_vs_khongdau/` | Cùng câu có dấu vs không dấu |
 | `viettat_vs_daydu/` | Cùng câu viết tắt vs đầy đủ |
 | `weeks/` | Hỏi theo tuần + khoảng nhiều tháng / tuần, 15 câu, như màn Manager gửi (`grain` luôn là tháng) |
+| `channels/` | Hỏi "từng kênh" → 1 số mỗi kênh, 20 câu gồm 8 bẫy (%, CPA, cuối tuần, lọc 1 kênh…) |
 | `junk/` | Câu nhảm cho junk gate |
 | `rag_sql_guard/` | Bộ bẫy SQL cho `rag_sql_guard` |
 | `FLAKY_MAP.md` (`flaky_map.py`) | Câu nào lật kết quả giữa các lượt live |

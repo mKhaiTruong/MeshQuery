@@ -61,7 +61,7 @@ export function metricOperation(ops: Operation[]): MetricOperation | null {
 export function metricOpText(o: Operation): string | null {
   switch (o.op) {
     case "query_metric":
-      return `${metricLabel(o.args.metric)} · ${o.args.scope === "total" ? "tổng" : "theo campaign"}`;
+      return `${metricLabel(o.args.metric)} · ${{ total: "tổng", campaign: "theo campaign", channel: "theo kênh" }[o.args.scope]}`;
     case "rank_metric":
       return `Top ${o.args.limit} ${metricLabel(o.args.metric)} · ${o.args.direction === "desc" ? "cao nhất" : "thấp nhất"}`;
     case "filter_metric":

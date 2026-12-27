@@ -12,6 +12,7 @@ from src.agents.capability_parameters import (
     trend_windows,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
+from src.agents.channel_split import channel_split_issue, splits_by_channel
 from src.agents.planner_channels import (
     _ascii_tru_before_channel,
     _channel_scope_chips,
@@ -547,6 +548,10 @@ def _validate_analysis(
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope)):
             return issue
         scope = "campaign" if _CAMPAIGN_SCOPE.search(ticket.question.casefold()) else "total"
+        if scope == "total" and splits_by_channel(ticket.question):
+            if issue := channel_split_issue(ticket.question, result.metrics):
+                return issue
+            scope = "channel"
     elif result.metric_scope is not None:
         raise ValueError("metric_scope_requires_query_metric")
 

@@ -29,6 +29,7 @@ test("tổng 1 tháng, xếp hạng, lọc", () => {
     period: "October 2026 | ",
     channels: "All channels | ",
   });
+  assert.equal(say(plan({ op: "query_metric", args: { metric: "ad_spend", scope: "channel" } }, ["2026-10"])).metric, "Ad spend | What the ads cost. For each channel.");
   const minus: Operation = { op: "query_metric", args: { metric: "ad_spend", scope: "total", adjustment: { op: "subtract", amount: "20000000", note: "dự phòng" } } };
   assert.equal(say(plan(minus, ["2026-10"])).rule, "Subtract 20.000.000 ₫ | The Manager’s own amount (dự phòng), not in the data.");
   const rank = say(plan({ op: "rank_metric", args: { metric: "reconciled_roas", direction: "asc", limit: 3 } } as Operation, ["2026-10"]));

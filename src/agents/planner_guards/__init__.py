@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.channel_split import channel_split_issue
 from src.agents.planner_channels import missing_channel_issue
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
@@ -70,6 +71,8 @@ BUSINESS_RULES: tuple[Guard, ...] = (
     Guard("forecast", lambda q, _s: forecast_issue(q), kind="unsupported"),  # "dự báo …"
     # Chỉ số ngành QC catalog chưa có (CPM, CTR, click, reach…) → từ chối, mini hay hỏi lại (HO1 L10).
     Guard("unsupported_metric", lambda q, _s: unsupported_metric_issue(q), "unsupported"),
+    # "mỗi kênh chiếm bao nhiêu %", "doanh thu đối soát từng kênh": bảng theo kênh không có → từ chối (eval/channels T01 T02 T04).
+    Guard("channel_split", lambda q, _s: channel_split_issue(q), "unsupported"),
     # "chi phí 3/2026": tháng, tuần hay quý? → 3 nút (Khuê 2026-12-25). Sau các luật từ chối, trước các luật hỏi khác: bấm xong
     # câu trả lời nhập vào câu hỏi nên các luật dưới vẫn đọc đủ câu.
     Guard("period_unit", lambda q, _s: period_unit_issue(q), "ask"),

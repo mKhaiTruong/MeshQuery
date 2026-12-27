@@ -207,5 +207,23 @@
     "cards": 4,
     "selected_id": "ad_spend_by_channel:donut",
     "primary_id": "ad_spend_by_channel:donut"
+  },
+  {
+    "name": "channel_table_has_one_bar_per_channel_and_the_share_on_request",
+    "report": {
+      "rows": [],
+      "metric_table": {
+        "metric": "ad_spend", "unit": "VND", "period": "2026-10", "group": "channel", "total": "600",
+        "rows": [
+          { "campaign_id": "email", "campaign_name": "Email", "channel": "email", "value": "0" },
+          { "campaign_id": "facebook", "campaign_name": "Facebook", "channel": "facebook", "value": "400" },
+          { "campaign_id": "google", "campaign_name": "Google", "channel": "google", "value": "200" }
+        ]
+      }
+    },
+    "visual_ids": ["ad_spend_by_channel:hbar", "ad_spend_by_channel:donut"],
+    "kpi_ids": ["metric:kpi"],
+    "cards": 4,
+    "primary_id": "ad_spend_by_channel:hbar"
   }
 ]

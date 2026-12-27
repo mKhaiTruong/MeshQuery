@@ -57,7 +57,7 @@ _TARGET = re.compile(rf"^\s*(?:khoi|vao|tu)\s+(?!{_PERIOD})(?:(?:ket qua|con so|
 _HEAD_JOINT = re.compile(r"(?:(?:^|[\s,;]+)(?:sau khi(?: da)?|roi|va|xong|nhung|thi|neu|khi|hay))*[\s,;]*$")
 _REST_JOINT = re.compile(r"^\s*(?:thi\s+)?(?:con(?:\s+lai)?\s+(?=bao nhieu))?")
 _OTHER_SHAPE = re.compile(rf"(?<!\w)(?:roas|{_strip_accents(COMPARE_WORDS)})(?!\w)")
-_CAMPAIGNS = re.compile(r"(?<!\w)(?:chien dich|campaign|camp)(?!\w)")
+_CAMPAIGNS = re.compile(r"(?<!\w)(?:chien dich|campaign|camp|(?:tung|theo) kenh)(?!\w)")  # hỏi theo nhóm: không có 1 con số để cộng / trừ
 _M_CHIP = re.compile(r"Đúng, (?P<number>[\d.,]+)m là [\d.,]+ triệu")  # guard money_m_unit.M_UNIT_CHIP
 
 _MAX_WORDS = 8

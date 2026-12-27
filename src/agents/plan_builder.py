@@ -267,7 +267,7 @@ def build_query_plan(
     channel_issue = channel_filter_issue(channels, excluded)
     if channel_issue:
         return _refused_analysis(channel_issue)
-    if (channels or excluded) and capability.channel_domain not in expected_domains:
+    if (channels or excluded or analysis.metric_scope == "channel") and capability.channel_domain not in expected_domains:
         return _unsupported("SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.")
 
     windows = [(params.period_start, params.period_end)]
@@ -404,7 +404,8 @@ def build_query_plan(
     if not capability.allows_low_ratio:
         description += f" {metrics[0]}"
     period_text = f"{span_label} (cộng dồn {len(periods)} tháng)" if span_label else " và ".join(periods)
-    summary = f"{description} theo chiến dịch, kỳ {period_text}{f', {analysis.amount.phrase}' if analysis.amount else ''}."
+    split = "kênh" if analysis.metric_scope == "channel" else "chiến dịch"
+    summary = f"{description} theo {split}, kỳ {period_text}{f', {analysis.amount.phrase}' if analysis.amount else ''}."
     plan = QueryPlan(
         status=status,
         revision=revision,

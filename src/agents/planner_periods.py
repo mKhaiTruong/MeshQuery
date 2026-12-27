@@ -9,6 +9,7 @@ from typing import Literal
 
 from src.agents.bare_periods import only_filler
 from src.agents.capability_parameters import is_full_grain_period, trend_windows
+from src.agents.channel_split import without_split_words
 from src.agents.planner_channels import sales_channel_filter_issue
 from src.agents.planner_metrics import (
     _metric_label_matches,
@@ -410,14 +411,16 @@ def _only_names_a_range(question: str) -> bool:
 
     The LLM reads such a question as a trend one time and as a total the next (eval/weeks W02). Any other word
     ("diễn biến", "theo dõi", "ra sao") may ask for the values one by one → False, the LLM's reading stands.
+    "theo từng kênh" is one row per channel over the whole range (eval/channels C07), ROAS included.
     """
-    text = _metric_text(_TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", question))
+    whole = without_split_words(question)
+    text = _metric_text(_TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", whole))
     tokens = list(PERIOD_TOKEN.finditer(text))
     if len(tokens) != 2 or not joins_range(text[tokens[0].end():tokens[1].start()]):
         return False
     text = f"{text[:tokens[0].start()]} {text[tokens[1].end():]}"
     metrics, spans = _metric_label_matches(text, _metric_vocabulary(None))
-    if len(metrics) != 1 or not metrics <= _MONEY_METRICS:
+    if len(metrics) != 1 or (whole == question and not metrics <= _MONEY_METRICS):
         return False
     for start, end in sorted(spans, reverse=True):
         text = f"{text[:start]} {text[end:]}"

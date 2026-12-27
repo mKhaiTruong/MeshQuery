@@ -15,8 +15,9 @@ FORECAST = "Chưa dự báo được ({words}): chỉ có số đã xảy ra."
 CUSTOMER_DATA = "Không mở dữ liệu khách hàng ({words})."
 SPLIT_CHANNELS = "Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép {words}. Hãy hỏi thành 2 câu."
 AMOUNT = "Không tính được {words}: chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ."
+NOT_PER_CHANNEL = "Chưa tính được {words} cho từng kênh: chỉ có chi phí, doanh thu quy gán và ROAS của cả kỳ."
 NOT_A_DATA_QUESTION = "Câu này không hỏi số liệu nào."
-TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_A_DATA_QUESTION)
+TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_PER_CHANNEL, NOT_A_DATA_QUESTION)
 
 
 def cut(line: str, start: int, end: int) -> str:

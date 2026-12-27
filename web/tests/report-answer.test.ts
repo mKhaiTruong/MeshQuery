@@ -164,3 +164,25 @@ test("ticket hỏi đúng 1 campaign, không bị cờ → nói tên campaign đ
   const h = reportAnswer({ rows: [row("A", 5, 4, false)] })!;
   assert.deepEqual([h.name, h.rest, h.figures.map((f) => f.label)], ["A", undefined, ["Reported ROAS", "Reconciled ROAS"]]);
 });
+
+/** Hỏi "từng kênh": backend trả 1 dòng = 1 kênh (metric_evidence.py), chữ trên card phải nói kênh, không nói campaign. */
+const byChannel = (metric: MetricTable["metric"], unit: MetricTable["unit"], total: string, values: Record<string, string | null>) =>
+  ({
+    rows: [], comparisons: null,
+    metric_table: { metric, period: "2026-10", unit, total, group: "channel", rows: Object.entries(values).map(([name, value]) => ({ campaign_id: name.toLowerCase(), campaign_name: name, channel: name.toLowerCase(), value })) },
+  }) as unknown as PublishedReport;
+
+test("từng kênh: tổng + mỗi kênh chiếm bao nhiêu, 1 biểu đồ, đếm bằng kênh", () => {
+  const r = byChannel("ad_spend", "VND", "880000000", { Email: "0", Facebook: "400000000", Google: "400000000", TikTok: "80000000" });
+  assert.deepEqual(face(r), ["Chi phí quảng cáo", "880000000 Tổng 4 kênh", ": Cao nhất trong bảng, Thấp nhất trong bảng"]);
+  assert.equal(told(r)[0], "Facebook chiếm 45%");
+  const { charts } = buildDashboard(r);
+  assert.deepEqual(charts.map((c) => [c.id, c.title, c.data.length]), [["ad_spend_by_channel:hbar", "Chi phí quảng cáo theo kênh — 2026-10", 4]]);
+  assert.equal(buildDashboard(r, "ad_spend_by_channel:donut").charts[0].data.length, 3); // kênh 0 đồng không có miếng nào
+});
+
+test("ROAS từng kênh: số to là ROAS chung, bên trong là từng kênh; không có donut", () => {
+  const r = byChannel("reconciled_roas", "ratio", "2.50", { Email: null, Facebook: "2.10", Google: "3.40" });
+  assert.deepEqual(face(r), ["Reconciled ROAS", "2.5 Chung 3 kênh", ": Cao nhất trong bảng, Thấp nhất trong bảng"]);
+  assert.deepEqual(buildDashboard(r, "reconciled_roas_by_channel:donut").charts.map((c) => c.id), ["reconciled_roas_by_channel:hbar"]);
+});

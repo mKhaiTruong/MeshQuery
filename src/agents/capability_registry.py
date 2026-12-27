@@ -7,7 +7,7 @@ from typing import Literal
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
 
-MetricScope = Literal["total", "campaign"]
+MetricScope = Literal["total", "campaign", "channel"]  # channel: chỉ code chọn (channel_split.py), schema gửi LLM không có
 CapabilityOperation = Literal[
     "flag_roas_gap", "compare_period", "query_metric", "rank_metric", "filter_metric", "trend_analysis",
 ]
@@ -54,7 +54,7 @@ CAPABILITY_REGISTRY = MappingProxyType({
         runtime_domains=frozenset({frozenset({Domain.MARKETING}), frozenset({Domain.SALES}), frozenset(Domain)}),
     ),
     PlannerIntent.QUERY_METRIC: CapabilityDefinition(
-        1, 1, "query_metric", "Truy vấn", metric_scopes=frozenset({"total", "campaign"}),
+        1, 1, "query_metric", "Truy vấn", metric_scopes=frozenset({"total", "campaign", "channel"}),
         runtime_domains=frozenset({frozenset({Domain.MARKETING}), frozenset({Domain.SALES}), frozenset(Domain)}),
     ),
     PlannerIntent.RANK_METRIC: CapabilityDefinition(

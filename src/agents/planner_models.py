@@ -60,6 +60,13 @@ class AnalysisFilters(BaseModel):
         return self
 
 
+def _llm_scopes(schema: dict) -> None:
+    """Schema dán vào prompt chỉ có 2 lựa chọn cũ: "channel" do code đọc từ câu hỏi (channel_split.py), LLM không chọn."""
+    for option in schema.get("anyOf", []):
+        if "enum" in option:
+            option["enum"] = [scope for scope in option["enum"] if scope != "channel"]
+
+
 class PlannerAnalysis(BaseModel):
     """Internal B03 input when ready, or a business outcome for the Ticket."""
 
@@ -76,6 +83,7 @@ class PlannerAnalysis(BaseModel):
         description="Phạm vi tổng hợp chỉ cho query_metric: campaign lấy từng chiến dịch, "
         "total lấy một giá trị tổng hợp trong kỳ. Dùng null khi không áp dụng hoặc chưa rõ.",
         exclude_if=lambda value: value is None,
+        json_schema_extra=_llm_scopes,
     )
     ranking: RankingParameters | None = Field(default=None, exclude_if=lambda value: value is None)
     threshold: ThresholdParameters | None = Field(default=None, exclude_if=lambda value: value is None)

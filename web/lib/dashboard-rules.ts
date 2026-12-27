@@ -116,6 +116,8 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const notNull = <T extends { value: number | null }>(x: T): x is T & { value: number } => x.value !== null;
 const limitNote = (total: number, what = "campaign") => (total > LIMIT ? `${LIMIT}/${total} ${what}` : undefined);
 const byValue = (a: { value: number }, b: { value: number }) => b.value - a.value;
+/** 1 dòng của bảng là gì: hỏi "từng kênh" thì mỗi dòng là 1 kênh. */
+export const rowWord = (t: Pick<MetricTable, "group">) => (t.group === "channel" ? "kênh" : "campaign");
 const campaignName = (r: { campaign_name?: string | null; campaign_id: string }) => r.campaign_name ?? r.campaign_id;
 
 type Item = { name: string; channel?: string | null; value: number };
@@ -168,6 +170,13 @@ function channelCharts(all: Item[], metric: string, period: string): DashChart[]
   };
   if (data.length <= DONUT_MAX_SLICES && data.every((d) => d.value > 0)) return [{ ...base, id: `${metric}_by_channel:donut`, kind: "donut", data, color: colorOf(metric) }, bars];
   return [bars];
+}
+
+/** Donut của bảng đã chia sẵn theo kênh: bỏ kênh 0 đồng, cần 2–5 kênh cùng dương. */
+function shareDonut(items: Item[], metric: string, period: string): DashChart[] {
+  const data = items.filter((x) => x.value !== 0).map(({ name, value }) => ({ name, value })).sort(byValue);
+  if (!isAdditive(metric) || data.length < MIN_CATEGORIES || data.length > DONUT_MAX_SLICES || data.some((d) => d.value < 0)) return [];
+  return [{ id: `${metric}_by_channel:donut`, kind: "donut", title: `${metricLabel(metric)} theo kênh — ${period}`, unit: "VND", data, color: colorOf(metric) }];
 }
 
 const present = (charts: (DashChart | null)[]) => charts.filter((c): c is DashChart => c !== null);
@@ -377,15 +386,18 @@ function metricDashboard(t: MetricTable): Built {
   const scope: DashScope = { metric: t.metric, periods: [t.period] };
   const items = t.rows.map((r) => ({ name: campaignName(r), channel: r.channel, value: decimalNumber(r.value) })).filter(notNull);
   const missing = t.rows.length - items.length;
-  const count: DashCard = { label: "Số campaign", value: t.rows.length, unit: "count", note: missing ? `${missing} campaign không tính được` : "trong bảng" };
+  const word = rowWord(t);
+  const count: DashCard = { label: `Số ${word}`, value: t.rows.length, unit: "count", note: missing ? `${missing} ${word} không tính được` : "trong bảng" };
   if (items.length === 0) return { ...EMPTY, cards: t.rows.length ? [count] : [], scope };
   const sorted = [...items].sort(byValue);
   const [top, low] = [sorted[0], sorted[sorted.length - 1]];
   if (items.length === 1) return { cards: [{ label: metricLabel(t.metric), value: top.value, unit: t.unit, note: top.name }, count], charts: [], extra: [], scope };
-  const channel = channelCharts(items, t.metric, t.period);
-  const spread = histogram("metric_distribution:histogram", items, t.metric);
+  // Bảng theo kênh: 1 biểu đồ thanh, kể cả kênh 0 đồng; donut vẽ lại đúng số đó nên chỉ hiện khi được chọn. Id như biểu đồ theo kênh của bảng campaign.
+  const byChannel = t.group === "channel";
+  const channel = byChannel ? shareDonut(items, t.metric, t.period) : channelCharts(items, t.metric, t.period);
+  const spread = byChannel ? null : histogram("metric_distribution:histogram", items, t.metric);
   // Tỷ trọng theo kênh chỉ đúng khi bảng có đủ campaign; bảng top N / đã lọc → chỉ hiện khi được chọn.
-  const second = isWholeTable(t) ? 1 : 0;
+  const second = isWholeTable(t) && !byChannel ? 1 : 0;
   return {
     scope,
     cards: [
@@ -395,7 +407,7 @@ function metricDashboard(t: MetricTable): Built {
       count,
       ...(isAdditive(t.metric) ? [{ label: "Tổng trong bảng", value: sum(items.map((x) => x.value)), unit: t.unit, note: metricLabel(t.metric) }] : []),
     ],
-    charts: present([campaignBars("metric_by_campaign:hbar", ordered(items), t.metric, `${metricLabel(t.metric)} theo campaign — ${t.period}`), ...channel.slice(0, second)]),
+    charts: present([campaignBars(byChannel ? `${t.metric}_by_channel:hbar` : "metric_by_campaign:hbar", byChannel ? sorted : ordered(items), t.metric, `${metricLabel(t.metric)} theo ${word} — ${t.period}`), ...channel.slice(0, second)]),
     extra: present([...channel.slice(second), spread]),
   };
 }

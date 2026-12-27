@@ -344,3 +344,15 @@ async def test_llm_capability_value_must_be_copied_from_feedback(guard):
     built = await revise(guard, metric_plan(guard, PlannerIntent.RANK_METRIC), "Cho mình xem 7 cái thôi", llm)
     assert llm.ainvoke.await_count == 2
     assert built.status == PlannerStatus.NEEDS_CLARIFICATION
+
+
+@pytest.mark.parametrize(("feedback", "changes"), [
+    ("Đổi kỳ sang 2026-09", {"period": "2026-09"}),
+    ("Loại thêm Facebook", {"exclude_channels": {"action": "add", "channels": ["Facebook"]}}),
+])
+async def test_a_plan_per_channel_stays_per_channel(guard, feedback, changes):
+    plan = metric_plan(guard, PlannerIntent.QUERY_METRIC, metric_scope="channel")
+    built = await revise(guard, plan, feedback, classifier(**changes))
+    assert built.status == PlannerStatus.READY, built.error
+    assert built.plan.operations[-1].args == {"metric": "ad_spend", "scope": "channel"} == plan.operations[-1].args
+    assert "theo kênh" in built.plan.summary

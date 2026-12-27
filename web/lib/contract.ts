@@ -228,7 +228,7 @@ export type Operation =
   | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } }
   // INT-02 (PR #55–#66): op cuối của plan; số do code backend tính, `summary_text` render tất định.
   // `adjustment`: số tiền Manager tự cộng / trừ vào số tổng ("trừ đi 20 triệu dự phòng"), code đọc từ câu hỏi; chỉ khi scope = "total", chỉ số tiền
-  | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign"; adjustment?: ManagerAmount } }
+  | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign" | "channel"; adjustment?: ManagerAmount } }
   | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc" } } // limit 1–100
   | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit } }
   | { op: "trend_analysis"; args: { metric: MetricName; periods: string[] } }; // 3–12 kỳ tăng dần, khớp query.period
@@ -348,6 +348,7 @@ export interface MetricTable {
   period: string;
   unit: MetricUnit;
   rows: MetricRow[];
+  group?: "campaign" | "channel"; // vắng = campaign. "channel" (hỏi "từng kênh"): 1 dòng = 1 kênh, campaign_id = mã kênh, campaign_name = tên kênh
   total?: DecimalString | null; // số chung của cả bảng khi hỏi 1 con số (query_metric scope "total"); ROAS không cộng từ rows được
   adjustment?: (ManagerAmount & { result: DecimalString }) | null; // số tiền Manager đưa vào; result = total ± amount, là câu trả lời
 }

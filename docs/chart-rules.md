@@ -152,6 +152,7 @@ Bảng 2 kỳ đến từ câu so sánh 1 nguồn (`compare_period`, 1 chỉ s�
 | `metric:kpi` | kpi | single_value | ≥ 1 giá trị |
 | `metric_by_campaign:hbar` | hbar | ranking, comparison | ≥ 2 giá trị |
 | `{metric}_by_channel:donut` / `:hbar` | donut / hbar | part_to_whole | Luật tỷ trọng theo kênh |
+| Bảng 1 dòng = 1 kênh (`group = "channel"`, hỏi "từng kênh") | | | Chỉ có `{metric}_by_channel:hbar` (mặc định, kể cả ROAS và kênh 0 đồng) và `:donut` (chỉ số cộng được, 2–5 kênh cùng dương); không có biểu đồ theo campaign, không histogram |
 | `metric_distribution:histogram` | histogram | distribution | ≥ 6 giá trị, ≥ 2 khoảng |
 
 Bảng xếp hạng / lọc **giữ thứ tự của bảng**; bảng chưa xếp thì vẽ từ cao xuống thấp.

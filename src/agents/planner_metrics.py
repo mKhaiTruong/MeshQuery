@@ -35,7 +35,7 @@ _PLANNED_METRIC_REQUEST = re.compile(r"\b(?:dự báo|dự kiến|forecast|proje
 _OUTSIDE_METRIC_SCOPE = re.compile(
     r"\b(?:toàn (?:doanh nghiệp|công ty)|tất cả (?:các )?đơn hàng|không phân bổ|enterprise[- ]wide|"
     r"top\s*\d+|xếp hạng|cao nhất|thấp nhất|xu hướng|tăng trưởng|so sánh|đối chiếu|lợi nhuận|đơn(?: hàng)?\s+từ|"
-    r"từng (?:đơn(?: hàng)?|kênh|sản phẩm)|theo (?:kênh|sản phẩm)|"
+    r"từng (?:đơn(?: hàng)?|sản phẩm)|theo sản phẩm|"  # "từng kênh" → channel_split.py
     r"(?:của|cho|riêng) (?:chiến dịch|campaign)\s+\w|xóa|xoá|ghi dữ liệu)\b"
     r"|\b(?:từ|trên|dưới|vượt|tối thiểu|tối đa|lớn hơn|nhỏ hơn)\s+\d+(?:[.,]\d+)*\s*"
     rf"(?:(?:{UNIT_WORDS})\b|%)|[<>]=?\s*\d"

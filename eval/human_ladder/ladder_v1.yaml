@@ -5,7 +5,7 @@ dataset_id: HL_v1
 authored_on: '2026-12-21'
 review_status: labels_v1 (Q01 Q10 Q13 Q31 reviewed by Khuê, rest Claude draft)
 label_basis: eval/human_ladder/labels_v1.yaml via build_dataset.py; missing year on a ready intent → needs_clarification;
-  beyond_template cases carry a sentinel plan (always FAIL today).
+  beyond_template cases (none now) carry a sentinel plan.
 expectations:
   HL_E_Q01:
     analysis:
@@ -25,9 +25,49 @@ expectations:
         channels: null
         exclude_channels: null
         low_ratio: null
-      metric_scope: campaign
+      metric_scope: channel
     plan:
-      beyond_template: group_by_channel
+      status: awaiting_approval
+      revision: 1
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: query_metric
+        args:
+          metric: ad_spend
+          scope: channel
+      params:
+        grain: month
+        period_start: '2026-10-01'
+        period_end: '2026-11-01'
+        compare_start: null
+        compare_end: null
+        channels: null
+        exclude_channels: null
+        attribution: linear
+        low_ratio: null
+        currency: VND
+      queries:
+      - query_id: q_mkt_1
+        domain: marketing
+        period: 2026-10
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: month
+          period_start: '2026-10-01'
+          period_end: '2026-11-01'
+          channels: null
+          exclude_channels: null
   HL_E_Q06:
     analysis:
       status: ready
@@ -593,7 +633,6 @@ cases:
   expected_status: ready
   label_reason: PASS chỉ khi mỗi kênh ra ĐÚNG 1 dòng (fb 400tr). Template group theo chiến dịch (kênh chỉ ở WHERE) → hôm nay
     app trả fb 2 dòng = FAIL. Lỗ hổng thật → IDEAS 'Mở rộng SQL pool, metric_scope = channel'
-  beyond_template: group_by_channel
   expectation: HL_E_Q01
 - id: HL_Q01_gon
   split: held_out
@@ -607,7 +646,6 @@ cases:
   expected_status: ready
   label_reason: PASS chỉ khi mỗi kênh ra ĐÚNG 1 dòng (fb 400tr). Template group theo chiến dịch (kênh chỉ ở WHERE) → hôm nay
     app trả fb 2 dòng = FAIL. Lỗ hổng thật → IDEAS 'Mở rộng SQL pool, metric_scope = channel'
-  beyond_template: group_by_channel
   expectation: HL_E_Q01
 - id: HL_Q01_tat
   split: held_out
@@ -621,7 +659,6 @@ cases:
   expected_status: ready
   label_reason: PASS chỉ khi mỗi kênh ra ĐÚNG 1 dòng (fb 400tr). Template group theo chiến dịch (kênh chỉ ở WHERE) → hôm nay
     app trả fb 2 dòng = FAIL. Lỗ hổng thật → IDEAS 'Mở rộng SQL pool, metric_scope = channel'
-  beyond_template: group_by_channel
   expectation: HL_E_Q01
 - id: HL_Q01_voi
   split: held_out
@@ -635,7 +672,6 @@ cases:
   expected_status: ready
   label_reason: PASS chỉ khi mỗi kênh ra ĐÚNG 1 dòng (fb 400tr). Template group theo chiến dịch (kênh chỉ ở WHERE) → hôm nay
     app trả fb 2 dòng = FAIL. Lỗ hổng thật → IDEAS 'Mở rộng SQL pool, metric_scope = channel'
-  beyond_template: group_by_channel
   expectation: HL_E_Q01
 - id: HL_Q02_lich_su
   split: held_out

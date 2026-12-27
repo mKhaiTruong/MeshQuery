@@ -747,16 +747,16 @@ class MetricRow(BaseModel):
 
 
 class MetricTable(BaseModel):
-    """Mô tả bảng 1 metric theo campaign của 1 kỳ (query / rank / filter).
+    """Mô tả bảng 1 metric theo campaign (hoặc theo kênh, xem `group`) của 1 kỳ (query / rank / filter).
     Không dùng `EvidenceRow` vì nó bắt điền đủ cột của cả 2 domain, kể cả domain không được query."""
 
     metric: str = Field(..., min_length=1)
     period: str = Field(..., min_length=1)
     unit: Literal["VND", "ratio"]
     rows: list[MetricRow]
-    # Số chung khi Manager hỏi 1 con số (scope = total; ROAS không cộng từ `rows` được) + số tiền Manager tự cộng / trừ vào nó.
-    total: Decimal | None = Field(default=None, allow_inf_nan=False)
+    total: Decimal | None = Field(default=None, allow_inf_nan=False)  # số chung khi hỏi 1 con số / từng kênh; ROAS không cộng từ `rows` được
     adjustment: AdjustedTotal | None = None
+    group: Literal["campaign", "channel"] = "campaign"  # 1 dòng = 1 kênh ("từng kênh"): campaign_id = mã kênh, campaign_name = tên kênh
 
 
 class TrendRow(BaseModel):

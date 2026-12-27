@@ -86,7 +86,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
   const unit = params.grain === "week" ? "weeks" : "months";
 
   const names = metricNames(plan);
-  const scope = last?.op === "query_metric" && last.args.scope === "total" ? "One total" : "For each campaign";
+  const scope = last?.op === "query_metric" ? { total: "One total", campaign: "For each campaign", channel: "For each channel" }[last.args.scope] : "For each campaign";
   const metric: PlanCard = {
     key: "metric",
     label: "Number",

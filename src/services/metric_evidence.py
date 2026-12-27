@@ -1,7 +1,7 @@
 """Turn a runtime query / rank / filter metric or trend_analysis plan and its raw domain results into report evidence.
 
     build_metric_evidence   totals for the summary writer (MetricReportInput)
-    build_metric_table      one row per campaign (MetricTable), same join / ROAS rules
+    build_metric_table      one row per campaign (MetricTable), or per channel when scope is "channel"; same join / ROAS rules
     build_rank_table        build_metric_table sorted by value and cut to the plan's limit
     build_filter_table      build_metric_table rows meeting the plan's threshold, highest first
     build_trend_table       one metric per campaign × period (+ totals), each period by the same rules
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
+from src.agents.question_aliases import CHANNEL_DISPLAY
 from src.models.manager_amount import AdjustedTotal, ManagerAmount
 from src.models.schemas import (
     DomainResult,
@@ -26,7 +27,7 @@ from src.models.schemas import (
     TrendRow,
     TrendTable,
 )
-from src.services.metric_report import MetricReportInput
+from src.services.metric_report import ChannelValue, MetricReportInput
 
 RAW_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
 RATIO_METRICS = frozenset({"reported_roas", "reconciled_roas"})
@@ -139,7 +140,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
             key, or a negative ad_spend.
     """
     loaded = _load(plan, domain_results, frozenset({OperationType.QUERY_METRIC}))
-    total_value = loaded.total() if loaded.scope == "total" else None
+    total_value = loaded.total() if loaded.scope != "campaign" else None
 
     return MetricReportInput(
         metric=loaded.metric,
@@ -147,6 +148,7 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
         scope=loaded.scope,
         coverage=_coverage(METRIC_REGISTRY[loaded.metric].domains),
         campaign_count=len(loaded.campaigns),
+        by_channel=_channel_values(loaded),
         total_value=total_value,
         adjustment=_adjusted_total(plan, total_value),
         source_query_ids=loaded.query_ids,
@@ -187,10 +189,20 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
             MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=loaded.metric_value(campaign_id))
         )
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
-    total = loaded.total() if loaded.scope == "total" else None
+    total = loaded.total() if loaded.scope != "campaign" else None
     return MetricTable(
-        metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total, adjustment=_adjusted_total(plan, total),
+        metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total,
+        group="channel" if loaded.scope == "channel" else "campaign", adjustment=_adjusted_total(plan, total),
     )
+
+
+def _channel_values(loaded: "_Loaded") -> tuple[ChannelValue, ...]:
+    """Channels of a per-channel plan, highest value first; a ROAS without spend goes last."""
+    if loaded.scope != "channel":
+        return ()
+    values = [(loaded.labels[key][0] or key, loaded.metric_value(key)) for key in loaded.campaigns]
+    values.sort(key=lambda item: (item[1] is None, -(item[1] or 0), item[0]))
+    return tuple(ChannelValue(name=name, value=value) for name, value in values)
 
 
 def _adjusted_total(plan: QueryPlan, total: Decimal | None) -> AdjustedTotal | None:
@@ -432,7 +444,10 @@ def _ratio(numerator: Decimal, denominator: Decimal) -> Decimal | None:
 
 @dataclass(frozen=True)
 class _Loaded:
-    """Validated query_metric inputs shared by the summary and the table."""
+    """Validated query_metric inputs shared by the summary and the table.
+
+    ``campaigns`` holds the row keys: campaign ids, or channel names when ``scope`` is "channel".
+    """
 
     metric: str
     scope: str
@@ -484,6 +499,27 @@ def _labels(result: DomainResult) -> dict[str, tuple[str | None, str | None]]:
     return {row[campaign_index]: (text_at(row, name_index), text_at(row, channel_index)) for row in result.rows}
 
 
+_NO_CHANNEL = "Không rõ kênh"
+
+
+def _roll_up(
+    values: dict[Domain, dict[str, dict[str, Decimal]]], labels: dict[str, tuple[str | None, str | None]],
+) -> tuple[dict[Domain, dict[str, dict[str, Decimal]]], dict[str, tuple[str | None, str | None]]]:
+    """Add campaign rows up per channel; Sales rows of a campaign Marketing does not list stay out, as in the table per campaign."""
+    if Domain.MARKETING not in values:
+        raise MetricEvidenceError("channel_scope_requires_marketing")
+    channel_of = {campaign: labels.get(campaign, (None, None))[1] or _NO_CHANNEL for campaign in values[Domain.MARKETING]}
+    rolled: dict[Domain, dict[str, dict[str, Decimal]]] = {}
+    for domain, rows in values.items():
+        channels = rolled.setdefault(domain, {})
+        for campaign, row in rows.items():
+            if campaign in channel_of:
+                summed = channels.setdefault(channel_of[campaign], dict.fromkeys(row, Decimal(0)))
+                for name, value in row.items():
+                    summed[name] += value
+    return rolled, {channel: (CHANNEL_DISPLAY.get(channel, channel), channel) for channel in channel_of.values()}
+
+
 def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: frozenset[OperationType]) -> _Loaded:
     """Validate a metric plan (last op in `operations`) against its results and index rows by domain and campaign."""
     operation = plan.operations[-1]
@@ -525,6 +561,8 @@ def _load(plan: QueryPlan, domain_results: Sequence[DomainResult], operations: f
         if query.domain == Domain.MARKETING:
             labels.update(_labels(result))
 
+    if scope == "channel":
+        values, labels = _roll_up(values, labels)
     base = Domain.MARKETING if Domain.MARKETING in values else Domain.SALES
     return _Loaded(
         metric=metric,

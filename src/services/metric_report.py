@@ -49,6 +49,14 @@ def format_value(value: Decimal, unit: str) -> str:
     return f"{sign}{grouped},{fraction}" if fraction else f"{sign}{grouped}"
 
 
+class ChannelValue(BaseModel):
+    """One channel of a per-channel report; ``value`` is None for a ROAS without spend."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    name: str = Field(min_length=1)
+    value: Decimal | None = Field(default=None, allow_inf_nan=False)
+
+
 class MetricReportInput(BaseModel):
     """Input proposed for C/A. The writer consumes evidence and performs no aggregation."""
 
@@ -62,7 +70,8 @@ class MetricReportInput(BaseModel):
     )
     scope: MetricScope
     coverage: Literal["marketing_campaigns", "sales_attributed_campaigns", "marketing_left_join_sales"]
-    campaign_count: int = Field(ge=0)
+    campaign_count: int = Field(ge=0)  # số dòng của bảng; scope "channel" thì là số kênh
+    by_channel: tuple[ChannelValue, ...] = ()  # chỉ khi scope = "channel", theo thứ tự viết trong lời
     total_value: Decimal | None = Field(default=None, allow_inf_nan=False)
     adjustment: AdjustedTotal | None = None  # số tiền Manager đưa vào + kết quả sau khi cộng / trừ vào total_value
     source_query_ids: tuple[str, ...] = Field(min_length=1)
@@ -90,7 +99,9 @@ class MetricReportInput(BaseModel):
             raise ValueError("Incompatible metric coverage")
         if (self.scope == "campaign" or self.campaign_count == 0) and self.total_value is not None:
             raise ValueError("Unexpected total value")
-        if self.scope == "total" and self.campaign_count and not metric.inputs and self.total_value is None:
+        if len(self.by_channel) != (self.campaign_count if self.scope == "channel" else 0):
+            raise ValueError("Channel values do not match the scope")
+        if self.scope != "campaign" and self.campaign_count and not metric.inputs and self.total_value is None:
             raise ValueError("Missing total value")
         if self.adjustment is not None and (
             self.total_value is None or metric.inputs or self.adjustment.result != self.adjustment.applied_to(self.total_value)
@@ -105,10 +116,24 @@ def render_metric_summary(evidence: MetricReportInput) -> str:
         return f"{prefix} Không có dữ liệu."
     if evidence.scope == "campaign":
         return f"{prefix} Bảng kết quả có {evidence.campaign_count} chiến dịch."
+    if evidence.scope == "channel":
+        return f"{prefix} {_per_channel(evidence)}"
     if evidence.total_value is None:
         return f"{prefix} Không xác định được giá trị tổng hợp."
     unit = "lần" if METRIC_REGISTRY[evidence.metric].inputs else "VND"
     return f"{prefix} Giá trị tổng hợp là {format_value(evidence.total_value, unit)} {unit}.{_adjusted(evidence.adjustment, unit)}"
+
+
+def _per_channel(evidence: MetricReportInput) -> str:
+    """"Từng kênh: Facebook 400.000.000 VND, Email 0 VND. Tổng 880.000.000 VND."; ROAS: "Chung 2.50 lần" (Σ / Σ, không cộng các kênh)."""
+    ratio = bool(METRIC_REGISTRY[evidence.metric].inputs)
+    unit = "lần" if ratio else "VND"
+
+    def say(value: Decimal | None) -> str:
+        return "không chi tiền" if value is None else f"{format_value(value, unit)} {unit}"
+
+    listed = ", ".join(f"{item.name} {say(item.value)}" for item in evidence.by_channel)
+    return f"Từng kênh: {listed}. {'Chung' if ratio else 'Tổng'} {say(evidence.total_value)}."
 
 
 def _adjusted(change: AdjustedTotal | None, unit: str) -> str:
