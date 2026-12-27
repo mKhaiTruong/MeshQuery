@@ -63,6 +63,25 @@ class DevQueryValidator(QueryValidator):
         return 0
 
 
+def clean_name(name: str) -> str:
+    """Make a campaign name one printable line: "Sale\\xa0Tết\\n" → "Sale Tết".
+
+    Names are typed by people and exported by Excel. A line break could fake a whole line of a report ("- Tổng: 999 VND");
+    a hard space, a tab or a joined emoji made the ROAS report refuse the data.
+    """
+    return " ".join("".join(" " if char.isspace() else char if char.isprintable() else "" for char in name).split())
+
+
+def _table(raw: QueryResult) -> list[list[Any]]:
+    """Return the rows in column order, campaign names cleaned; a campaign without a readable name goes by its id."""
+    rows = [dict(row) for row in raw.rows]
+    if "campaign_name" in raw.columns:
+        for row in rows:
+            if isinstance(row["campaign_name"], str):
+                row["campaign_name"] = clean_name(row["campaign_name"]) or row.get("campaign_id")
+    return [[row[column] for column in raw.columns] for row in rows]
+
+
 def execute_plan(
     plan: QueryPlan,
     bindings: Mapping[str, Mapping[str, BindValue]],
@@ -103,7 +122,7 @@ def execute_plan(
             domain=query.domain,
             status="ok",
             columns=raw.columns,
-            rows=[[row[column] for column in raw.columns] for row in raw.rows],
+            rows=_table(raw),
             elapsed_ms=round(raw.elapsed_ms),
         ))
     return results

@@ -120,6 +120,22 @@ def test_execute_plan_passes_sql_and_bindings_per_query_id(built):
     assert "channels" not in connector.calls[1][2]
 
 
+@pytest.mark.parametrize(("typed", "read"), [
+    ("Sale 11.11 (Remarketing) | VN", "Sale 11.11 (Remarketing) | VN"),
+    ("Sale\u00a0Tết\t 25-34 ", "Sale Tết 25-34"),  # dấu cách cứng của Excel từng làm báo cáo ROAS sập
+    ("Nhà 👨\u200d👩\u200d👧", "Nhà 👨👩👧"),
+    ("Quà\n- Tổng: 999.999.999 VND", "Quà - Tổng: 999.999.999 VND"),  # xuống dòng từng giả được 1 dòng số trong báo cáo
+    (" \n", "fb_1024"),  # không có tên đọc được → gọi bằng mã
+])
+def test_campaign_names_become_one_printable_line(built, typed, read):
+    rows = [{"period": "2026-10", "campaign_id": "fb_1024", "campaign_name": typed, "ad_spend": 5}]
+    raw = QueryResult(domain=Domain.MARKETING, columns=list(rows[0]), rows=rows, row_count=1, elapsed_ms=1)
+    connector = FakeConnector({Domain.MARKETING: raw, Domain.SALES: sales_result()})
+    result = execute_plan(built.plan, built.bindings, connector)[0]
+    assert result.rows[0][result.columns.index("campaign_name")] == read
+    assert raw.rows[0]["campaign_name"] == typed  # không sửa dữ liệu của connector
+
+
 def test_execute_plan_empty_result_is_ok(built):
     # Query không ra dòng nào vẫn là ok (không phải source_error).
     results = execute_plan(built.plan, built.bindings, FakeConnector({Domain.MARKETING: mkt_result(),

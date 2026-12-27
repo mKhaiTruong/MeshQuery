@@ -7,6 +7,7 @@ Like the query_metric writer, every number in the text comes from the ranked tab
 so the only valid edit is the exact rendered text.
 """
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 from typing import Literal
@@ -20,20 +21,20 @@ RankDirection = Literal["asc", "desc"]
 _DIRECTION_LABELS = {"desc": "cao nhất", "asc": "thấp nhất"}
 _ORDER_LABELS = {"desc": "từ cao xuống thấp", "asc": "từ thấp lên cao"}
 ROW_WORDS = {"campaign": "chiến dịch", "channel": "kênh"}  # 1 dòng của bảng là gì
+_SUM_LINE = re.compile(r"tổng|cộng \d+ (?:tháng|tuần)", re.IGNORECASE)  # đầu dòng do trend_report tự viết
 UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
 
 
 def campaign_labels(rows: Sequence[MetricRow | TrendRow]) -> list[str]:
     """Return one label per row: the campaign name, the id when Marketing gave no name.
 
-    A name shared by several rows keeps its id ("Sale (fb_1)"), so no two lines look the same.
+    A name shared by several rows keeps its id ("Sale (fb_1)"), so no two lines look the same. So does a campaign
+    called "Tổng" or "Cộng 2 tháng": its line would read as a sum of the report.
     """
-    names = Counter(row.campaign_name for row in rows)
+    names = Counter(row.campaign_name or row.campaign_id for row in rows)
     return [
-        row.campaign_id if not row.campaign_name
-        else row.campaign_name if names[row.campaign_name] == 1
-        else f"{row.campaign_name} ({row.campaign_id})"
-        for row in rows
+        name if names[name] == 1 and not _SUM_LINE.fullmatch(name) else f"{name} ({row.campaign_id})"
+        for row in rows for name in [row.campaign_name or row.campaign_id]
     ]
 
 

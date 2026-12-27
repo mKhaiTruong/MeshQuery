@@ -4,9 +4,9 @@ from decimal import Decimal
 
 import pytest
 
-from src.models.schemas import QueryPlan
+from src.models.schemas import MetricRow, QueryPlan
 from src.services.metric_evidence import MetricEvidenceError, build_rank_table
-from src.services.rank_report import render_rank_summary, validate_rank_summary
+from src.services.rank_report import campaign_labels, render_rank_summary, validate_rank_summary
 from tests.test_services.test_metric_evidence import SALES_ROWS, make_plan, marketing_result, sales_result
 
 # fb_1 và gg_1 cùng ROAS 3.00 (tie); zz_0 spend 0 → ROAS None, nhưng ad_spend 0 vẫn là giá trị hợp lệ.
@@ -119,3 +119,9 @@ def test_validate_accepts_exact_render_and_rejects_changed_number_or_order():
     lines = text.split("\n")
     swapped = "\n".join([lines[0], lines[2], lines[1]])
     assert not validate_rank_summary(swapped, table, limit=2, direction="desc").passed
+
+
+def test_a_campaign_called_like_a_sum_keeps_its_id():
+    """"- Tổng: 5 VND" của một chiến dịch tên "Tổng" đọc y như dòng tổng của báo cáo."""
+    rows = [MetricRow(campaign_id=f"c{index}", campaign_name=name) for index, name in enumerate(["Tổng", "Cộng 2 tháng", "Tổng lực 11.11", "Sale", "Sale"])]
+    assert campaign_labels(rows) == ["Tổng (c0)", "Cộng 2 tháng (c1)", "Tổng lực 11.11", "Sale (c3)", "Sale (c4)"]

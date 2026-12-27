@@ -42,6 +42,9 @@ export function formatMoneyFull(n: number | null | undefined, currency = "VND"):
   return `${nfInt.format(n)} ${currency === "VND" ? "₫" : currency}`;
 }
 
+/** Tên đọc như dòng tổng của báo cáo ("- Tổng: …"): backend kèm mã cho khỏi nhầm (rank_report.campaign_labels), giữ nguyên. */
+const READS_AS_SUM = /^(tổng|cộng \d+ (tháng|tuần))$/i;
+
 /** "TikTok Awareness (tt_awareness): …" → "TikTok Awareness: …" cho Manager đọc; 2 campaign trùng tên thì giữ mã.
  *  Báo cáo đánh cờ ROAS còn mã trong lời gốc vì Gate 2 dò từng dòng theo mã. */
 export function withoutIds<R extends Pick<PublishedReport, "summary_text" | "rows" | "metric_table" | "trend_table">>(report: R): R {
@@ -49,7 +52,7 @@ export function withoutIds<R extends Pick<PublishedReport, "summary_text" | "row
   for (const x of [...report.rows, ...(report.metric_table?.rows ?? []), ...(report.trend_table?.rows ?? [])])
     if (x.campaign_name) idsOf.set(x.campaign_name, (idsOf.get(x.campaign_name) ?? new Set()).add(x.campaign_id));
   let text = report.summary_text;
-  for (const [name, ids] of idsOf) if (ids.size === 1) text = text.replaceAll(`${name} (${[...ids][0]})`, name);
+  for (const [name, ids] of idsOf) if (ids.size === 1 && !READS_AS_SUM.test(name)) text = text.replaceAll(`${name} (${[...ids][0]})`, name);
   return text === report.summary_text ? report : { ...report, summary_text: text };
 }
 

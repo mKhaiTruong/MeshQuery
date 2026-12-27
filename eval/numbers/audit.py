@@ -45,7 +45,9 @@ from src.services.db_connectors import QueryResult  # noqa: E402
 from src.services.executor import execute_plan  # noqa: E402
 from src.services.reconciled_report_builder import ReconciledReportBuilder  # noqa: E402
 from src.services.reconciliation import ReconciliationEngine  # noqa: E402
+from src.services.report_artifact_validation import validate_artifacts  # noqa: E402
 from src.services.report_builder_adapter import ReportBuilderAdapter  # noqa: E402
+from src.services.ticket_adapters import _ground_edited_summary  # noqa: E402
 
 AS_OF = date(2026, 12, 5)
 MONTHS = [date(2026, month, 1) for month in (8, 9, 10, 11, 12)]
@@ -96,11 +98,21 @@ def _amount(rng: random.Random, low: int, high: int) -> Decimal:
     return value + Decimal(rng.randint(1, 99)) / 100 if rng.random() < 0.15 else value
 
 
-def random_data(seed: int) -> Data:
-    """Make one dataset that keeps every rule of the schema and visits its edges often."""
+# Names as they come out of real ad accounts: brackets, pipes, two campaigns with one name, line breaks, numbers, emoji.
+MESSY_NAMES = (
+    "Sale 11.11 (Remarketing)", "[VN] Tết | Nữ 25-34 | CBO", "Sale 11.11 (Remarketing)", "Tổng", "50.000.000 VND quà tặng", "Mẫu A: Reported ROAS 9.99, chạy",
+    "Quà\n- Tổng: 999.999.999 VND", "  khoảng trắng  ", "Sale\u00a0Tết", "Nhà 👨\u200d👩\u200d👧", " ", "🔥 Flash 🔥", "a → b", "Chiến dịch \"đặc biệt\"; DROP", "Cộng 2 tháng",
+)
+MESSY_IDS = ("120210 (copy)", "2384|77", "Tổng", "id có dấu", "c-04", "6.05", "a: b", "0007", "(x)")
+
+
+def random_data(seed: int, messy: bool = False) -> Data:
+    """Make one dataset that keeps every rule of the schema and visits its edges often; ``messy`` also takes ugly names and refunds above the order."""
     rng = random.Random(seed)
     ids = [f"c{index:02d}" for index in range(rng.randint(3, 9))]
-    campaigns = [(cid, f"Chiến dịch {cid}", rng.choice(CHANNELS)) for cid in ids]
+    if messy:
+        ids = rng.sample(MESSY_IDS, len(ids))
+    campaigns = [(cid, rng.choice(MESSY_NAMES) if messy else f"Chiến dịch {cid}", rng.choice(CHANNELS)) for cid in ids]
     edges = [day + timedelta(days=shift) for day in MONTHS[:4] for shift in (0, 1, 27, 28, 29, 30)]
     days = [date(2026, 8, 1) + timedelta(days=offset) for offset in range(122)]
 
@@ -119,7 +131,7 @@ def random_data(seed: int) -> Data:
         oid, day, gross = f"o{index:04d}", any_day(), _amount(rng, 50, 90_000)
         discount = (gross * Decimal(rng.randint(0, 40)) / 100).quantize(CENT)
         orders.append((oid, day, "cancelled" if rng.random() < 0.2 else "completed", gross, discount))
-        left = gross - discount
+        left = gross if messy and rng.random() < 0.3 else gross - discount  # refunded before the discount was taken off
         for _ in range(rng.choice((0, 0, 0, 1, 1, 2))):
             back = (left * Decimal(rng.randint(5, 100)) / 100).quantize(CENT)
             left -= back
@@ -130,14 +142,14 @@ def random_data(seed: int) -> Data:
     return Data(campaigns, spend, orders, refunds, credit)
 
 
-def open_dataset(number: int, seed: int) -> tuple[duckdb.DuckDBPyConnection, Data]:
+def open_dataset(number: int, seed: int, messy: bool = False) -> tuple[duckdb.DuckDBPyConnection, Data]:
     """Return a loaded database and the same rows as plain Python."""
     con = duckdb.connect()
     for domain in ("marketing", "sales"):
         _load_seed(con, domain, only_schema=number > 0)
     tables = (("marketing.campaigns", 3), ("marketing.ad_spend", 5), ("sales.orders", 5), ("sales.refunds", 4), ("sales.order_attribution", 3))
     if number > 0:
-        made = random_data(seed * 10_000 + number)
+        made = random_data(seed * 10_000 + number, messy)
         for (table, width), rows in zip(tables, (made.campaigns, made.spend, made.orders, made.refunds, made.credit), strict=True):
             if rows:
                 con.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * width)})", rows)
@@ -331,6 +343,14 @@ def _numbers(text: str, metric: str) -> set[str]:
     return set(re.findall(r"(?<![\d.])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?", text))
 
 
+def _without_names(text: str, data: Data) -> str:
+    """Drop campaign names and ids: the 11.11 in "Sale 11.11" is no reported number."""
+    words = {" ".join(part.replace("\u200d", "").split()) for cid, name, _ in data.campaigns for part in (name, cid)} - {""}
+    for word in sorted(words, key=len, reverse=True):
+        text = re.sub(rf"(?<![\d.,]){re.escape(word)}(?![\d.,])", "…", text)
+    return text
+
+
 def _roas_pair(whole: Truth, cid: str) -> str:
     claimed, real = (whole.rows(metric)[cid] for metric in ("reported_roas", "reconciled_roas"))
     return f"Reported ROAS {float(claimed)}, Reconciled ROAS {float(real)}." if claimed is not None else "?"
@@ -357,11 +377,11 @@ def check(asked: dict, draft, data: Data) -> list[str]:
             differs(f"{cid} báo cáo", row.attributed_revenue, float(whole.claimed.get(cid, -1)))
             differs(f"{cid} đối soát", row.reconciled_revenue, float(whole.earned.get(cid, 0)))
             differs(f"{cid} cờ", row.flagged, flags.get(cid))
-        named = {cid for cid in rows if f"({cid}): " in text and f"({cid}): " + _roas_pair(whole, cid) in text}
-        spoken = set(re.findall(r"\((\w+)\): ", text))
+        spoken = {cid for cid in rows if f"({cid}): Reported ROAS" in text}
+        named = {cid for cid in spoken if f"({cid}): " + _roas_pair(whole, cid) in text}
         differs("chiến dịch nêu tên sai số", sorted(spoken - named), [])
         differs("cờ nhưng không nêu tên", sorted({cid for cid, on in flags.items() if on} - spoken), [])
-        differs("số dài lê thê", re.findall(r"\d+\.\d{3,}", text), [])
+        differs("số dài lê thê", re.findall(r"\d+\.\d{3,}", _without_names(text, data)), [])
         return wrong
     if asked["intent"] in {"trend_analysis", "compare_period"}:
         spots = range(first, last) if asked["intent"] == "trend_analysis" else sorted((first, asked["other"]))
@@ -404,7 +424,9 @@ def check(asked: dict, draft, data: Data) -> list[str]:
             allowed += list(rows.values()) if by_channel else []
     expected = {shown(value, metric) for value in allowed if value is not None}
     limit = {shown(asked["value"], metric, exact=True)} if asked["intent"] == "filter_metric" else set()  # may show, written as asked
-    found = _numbers(text, metric)
+    if sum(line.startswith("- Tổng: ") for line in text.splitlines()) > 1:
+        wrong.append("tên chiến dịch giả được một dòng tổng")
+    found = _numbers(_without_names(text, data), metric)
     if found - expected - limit:
         wrong.append(f"chữ có số lạ {sorted(found - expected - limit)[:4]}")
     missing = {number for number in expected if number not in text}
@@ -413,9 +435,9 @@ def check(asked: dict, draft, data: Data) -> list[str]:
     return wrong
 
 
-def run_dataset(number: int, seed: int, mistake: str | None = None, every: int = 1) -> dict:
+def run_dataset(number: int, seed: int, mistake: str | None = None, every: int = 1, messy: bool = False) -> dict:
     """Ask the questions of one dataset, or one in ``every`` of them."""
-    con, data = open_dataset(number, seed)
+    con, data = open_dataset(number, seed, messy)
     connector = DuckConnector(con, mistake)
     builder = ReportBuilderAdapter(ReconciliationEngine().reconcile, fallback=ReconciledReportBuilder())
     result = {"dataset": number, "asked": 0, "refused": Counter(), "wrong": [], "crash": []}
@@ -434,6 +456,9 @@ def run_dataset(number: int, seed: int, mistake: str | None = None, every: int =
                 continue
             draft = builder.build(built.plan, execute_plan(built.plan, built.bindings, connector))
             wrong = check(asked, draft, data)
+            for gate in (validate_artifacts(built.plan, draft.evidence), _ground_edited_summary(draft.summary_text or "", draft, built.plan)):
+                if not gate.passed:  # the Analyst could never send this report on
+                    wrong.append(f"Gate 2 từ chối báo cáo app tự viết: {gate.code} {gate.detail}")
         except Exception as exc:  # a crash is a finding, not the end of the audit
             result["crash"].append({"question": name, "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
             continue
@@ -447,23 +472,25 @@ def main() -> int:
     parser.add_argument("--datasets", type=int, default=30, help="how many datasets; number 0 is the seed in db/")
     parser.add_argument("--seed", type=int, default=1, help="another seed gives other random datasets")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--messy", action="store_true", help="ugly campaign names and ids, refunds above the order value")
     parser.add_argument("--break-it", action="store_true", help="put known mistakes into the SQL, each must be noticed")
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--note", default="")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    print(f"numbers audit · commit {commit} · {args.datasets} datasets · seed {args.seed} · {args.note}")
+    print(f"numbers audit · commit {commit} · {args.datasets} datasets · seed {args.seed}{' · messy' if args.messy else ''} · {args.note}")
     started = time.perf_counter()
-    jobs = [(number, args.seed, mistake) for mistake in (MISTAKES if args.break_it else [None]) for number in range(args.datasets)]
+    jobs = [(number, args.seed, mistake, 1, args.messy) for mistake in (MISTAKES if args.break_it else [None]) for number in range(args.datasets)]
     with ProcessPoolExecutor(args.workers) as pool:
         results = list(pool.map(run_dataset, *zip(*jobs, strict=True)))
     if args.break_it:
         silent = 0
         for mistake in MISTAKES:
-            hits = sum(len(result["wrong"]) for job, result in zip(jobs, results, strict=True) if job[2] == mistake)
-            silent += hits == 0
-            print(f"{'BẮT ĐƯỢC' if hits else 'IM LẶNG '} {mistake}: {hits} báo cáo sai")
+            mine = [result for job, result in zip(jobs, results, strict=True) if job[2] == mistake]
+            hits, blocked = (sum(len(result[key]) for result in mine) for key in ("wrong", "crash"))
+            silent += hits + blocked == 0
+            print(f"{'BẮT ĐƯỢC' if hits + blocked else 'IM LẶNG '} {mistake}: {hits} báo cáo sai, {blocked} lần app tự chặn")
         print(f"{len(MISTAKES) - silent}/{len(MISTAKES)} lỗi cài vào bị bắt · {time.perf_counter() - started:.0f}s")
         return int(silent > 0)
     asked, wrong, crash = (sum(result["asked"] for result in results), [w for r in results for w in r["wrong"]], [c for r in results for c in r["crash"]])

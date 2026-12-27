@@ -4,7 +4,9 @@
 
 - **Dữ liệu:** bộ 0 = seed trong `db/`; các bộ khác sinh ngẫu nhiên, cố ý nhiều ca ở mép: hoàn tiền ngày 29 / 30 / 31, hoàn sau ngày chốt, đơn ngày cuối tháng, 1 đơn chia nhiều chiến dịch, đơn không của chiến dịch nào, chi phí 0, số lẻ.
 - **Câu hỏi:** 5 chỉ số × (1 số, từng chiến dịch, từng kênh, xếp hạng, lọc, so sánh, chuỗi kỳ) × tháng / tuần × lọc kênh, và báo cáo chênh ROAS. ~310 báo cáo mỗi bộ.
-- **`--break-it`:** cài 9 lỗi đã biết vào SQL, mỗi lần 1 lỗi. Bộ soát phải bắt đủ 9; im lặng trước SQL hỏng thì im lặng trước SQL thật cũng không nói lên gì.
+- **`--messy`:** tên chiến dịch như ngoài đời: ngoặc, `|`, trùng tên, xuống dòng, dấu cách cứng của Excel, emoji ghép, tên là "Tổng"; hoàn tiền nhiều hơn giá trị đơn.
+- Mỗi báo cáo cũng phải qua được Gate 2 nguyên văn; không thì Analyst không gửi đi được.
+- **`--break-it`:** cài 9 lỗi đã biết vào SQL, mỗi lần 1 lỗi. Bộ soát phải bắt đủ 9; im lặng trước SQL hỏng thì im lặng trước SQL thật cũng không nói lên gì. "App tự chặn" cũng tính là bắt được.
 
 ```bash
 python eval/numbers/audit.py --datasets 40 --seed 3 --workers 7 --note "trước khi sửa X"   # ~1 phút
@@ -26,5 +28,18 @@ Không có phép tính nào sai. 460 báo cáo kia là do 2 lỗi ở phần ch�
 2. Báo cáo chênh ROAS in `38.09378487616059`. Seed toàn số tròn nên chưa ai thấy. Nay 2 chữ số thập phân.
 
 Nhìn ảnh lúc bấm thử thì thấy thêm: tiền in cả phần lẻ (`37.703.218,91634585 VND`) → nay làm tròn tới đồng. Bảng số vẫn giữ nguyên độ chính xác.
+
+## Tên chiến dịch bẩn (cùng ngày)
+
+| 24 bộ, seed 1, 7.453 báo cáo | @8bf129d | Sau khi sửa |
+|---|---|---|
+| Báo cáo có vấn đề | 420 | **0** |
+| Lần sập | 37 | **0** |
+
+- Dấu cách cứng, tab, emoji ghép, tên trống → báo cáo chênh ROAS sập.
+- Tên có xuống dòng → giả được dòng `- Tổng: 999.999.999 VND` trong báo cáo.
+- Chiến dịch tên "Tổng" đọc y như dòng tổng → nay kèm mã.
+
+Sửa ở `src/services/executor.py::clean_name`, lúc kết quả SQL đi vào app. Dữ liệu mới (30 bộ, seed 4): 9.357 báo cáo, 0 và 0. Đã bấm thử trên UI với các tên này.
 
 **Chưa kiểm được ở đây:** Planner đọc câu hỏi có đúng không (các bộ `ar12`, `ho1`… lo), khác biệt giữa DuckDB và Postgres, biểu đồ trên web.
