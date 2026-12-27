@@ -14,7 +14,7 @@
 | 4 | Quyền của agent | 🟢 | |
 | 5 | Hiệu năng | 🟢 | |
 | 6 | Chi phí | 🟢 | |
-| 7 | Vận hành | 🟡 | Trần lượt + $ / ngày đã đếm ở Postgres; monitor còn trong RAM, chưa export metric |
+| 7 | Vận hành | 🟡 | Trần lượt + $ / ngày đã đếm ở Postgres; có `GET /metrics` cho Prometheus, chưa dựng server Prometheus |
 | 8 | Con người / pháp lý | 🟡 | Chưa có trang điều khoản / dữ liệu |
 | 9 | Gate | 🟡 | Có tiêu chí pilot v1; chưa chốt tiêu chí pilot v2 |
 
@@ -104,8 +104,8 @@
 | Trace từng node (`src/services/tracing.py`, Phoenix) | debug 1 câu $0 bằng `scripts/trace_question.py` |
 | CI GitHub: ruff + pytest + echo eval + test web ([ci.yml](.github/workflows/ci.yml)) | |
 
-**Hở:** monitor (đếm theo stage) nằm trong RAM 1 process (restart về 0); lượt LLM (`llm_daily_usage`) và $ (`llm_daily_spend`, 2026-12-27) đã đếm chung ở Postgres khi có `TICKET_DB_URL`; chưa export metric (Prometheus / OTel); runbook chưa có lệnh Railway CLI.
-**Gate GO:** 1 instance + webhook Discord đã cấu hình là đủ cho pilot; scale ngang thì còn bộ đếm của monitor, khoá sai mật khẩu và chống bấm trùng phải ra khỏi RAM trước.
+**Hở:** số đếm từng tầng + thời gian trả lời xuất ở `GET /metrics` (`src/services/metrics_export.py`, 2026-12-27, mở bằng `METRICS_TOKEN`), nhưng chưa có server Prometheus nào đọc nên restart vẫn mất lịch sử; lượt LLM (`llm_daily_usage`) và $ (`llm_daily_spend`, 2026-12-27) đã đếm chung ở Postgres khi có `TICKET_DB_URL`; runbook chưa có lệnh Railway CLI.
+**Gate GO:** 1 instance + webhook Discord đã cấu hình là đủ cho pilot; scale ngang thì Prometheus đọc từng instance rồi cộng lại, còn khoá sai mật khẩu và chống bấm trùng phải ra khỏi RAM trước.
 
 ## 8. Con người / pháp lý 🟡
 

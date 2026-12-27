@@ -185,6 +185,15 @@ alert_discord_webhook:
   what: "Discord webhook nhận cảnh báo tầng 6 (luật ở catalog/alerts.yaml). Rỗng = chỉ log + đếm stage 'alert'. Bí mật: /monitor/flags chỉ hiện ***."
   runbook: "Kênh bị spam → chỉnh threshold / cooldown_s trong catalog/alerts.yaml; webhook lộ → xoá webhook trên Discord, tạo cái mới, đổi biến."
 
+metrics_token:
+  env: METRICS_TOKEN
+  type: str
+  default: ""
+  allow_empty: true
+  secret: true
+  what: "Token để Prometheus đọc `GET /metrics` (`Authorization: Bearer <token>`): số đếm từng tầng, $ và lượt AI hôm nay, thời gian trả lời từng route (`src/services/metrics_export.py`). Rỗng = trang này trả 404."
+  runbook: "Token lộ → đổi METRICS_TOKEN + restart, sửa lại bên Prometheus. Nghi trang này làm chậm app → để trống."
+
 tracing:
   env: TRACING_ENABLED
   type: bool

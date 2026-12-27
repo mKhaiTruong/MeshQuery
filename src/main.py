@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import secrets
 import sys
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.agents.planner import warm_example_bank
@@ -11,7 +13,7 @@ from src.agents.question_frames import FRAMES
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
 from src.flags import flag, validate_all
-from src.services import alerts
+from src.services import alerts, metrics_export
 from src.services.auth import auth_mode, check_production_ready
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
@@ -97,6 +99,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(metrics_export.RequestTimer)  # thêm sau cùng = lớp ngoài cùng: đo cả thời gian của CORS
+
 app.include_router(router, prefix="/api/v1")
 app.add_exception_handler(WrongRoleError, wrong_role_handler)
 
@@ -104,3 +108,14 @@ app.add_exception_handler(WrongRoleError, wrong_role_handler)
 @app.get("/health")
 async def health():
     return {"status": "ok", "env": settings.app_env}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(authorization: Annotated[str, Header()] = "") -> Response:
+    """Số đếm cho Prometheus (`src/services/metrics_export.py`). Chưa đặt cờ `metrics_token` → 404 như không có trang này."""
+    token = str(flag("metrics_token"))
+    if not token:
+        raise HTTPException(status_code=404)
+    if not secrets.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    return Response(metrics_export.render(), media_type=metrics_export.CONTENT_TYPE)
