@@ -186,3 +186,18 @@ test("ROAS từng kênh: số to là ROAS chung, bên trong là từng kênh; kh
   assert.deepEqual(face(r), ["Reconciled ROAS", "2.5 Chung 3 kênh", ": Cao nhất trong bảng, Thấp nhất trong bảng"]);
   assert.deepEqual(buildDashboard(r, "reconciled_roas_by_channel:donut").charts.map((c) => c.id), ["reconciled_roas_by_channel:hbar"]);
 });
+
+test("kênh nào nhất: số to là kênh đứng đầu, dù thứ tự xếp hạng trùng thứ tự chữ cái", () => {
+  const r = byChannel("ad_spend", "VND", "", { Facebook: "400000000", Google: "400000000", TikTok: "200000000" });
+  r.metric_table!.total = null; // xếp hạng: backend không kèm số chung
+  assert.equal(face(r)[0], "Facebook");
+  assert.equal(face(r)[1], "400000000 Chi phí quảng cáo, cao nhất trong 3 kênh, ngang với Google");
+  assert.equal(told(r)[0], "Ngang với Google");
+});
+
+test("xu hướng / so sánh từng kênh: chữ nói kênh", () => {
+  const rows = [["facebook", "Facebook", "300", "400"], ["google", "Google", "400", "350"]].map(([campaign_id, campaign_name, a, b]) => ({ campaign_id, campaign_name, channel: campaign_id, values: [a, b] }));
+  const r = { rows: [], comparisons: null, trend_table: { metric: "ad_spend", unit: "VND", periods: ["2026-09", "2026-10"], totals: ["700", "750"], group: "channel", rows } } as unknown as PublishedReport;
+  assert.equal(face(r)[0], "Chi phí quảng cáo (2 kênh)");
+  assert.equal(buildDashboard(r).charts[0].title, "Chi phí quảng cáo theo kênh — 2026-09 và 2026-10");
+});

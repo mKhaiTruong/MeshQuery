@@ -41,7 +41,9 @@ metrics:
   ROAS đối soát: [roas đs, roas doi soat, roas ds, roas doi soat thuc te, roas thuc te, roas đối sát, roas doi sat,
                  roas sau ds]
   chi phí quảng cáo: [tiền ads, tiền qc, tien ads, tien qc, ad spend, spend, chi phi quang cao,
-                      cp qc, cpqc, cp ads, cp quang cao, chi phi ads, chi phí ads, chi phí qc, chi phi qc]
+                      cp qc, cpqc, cp ads, cp quang cao, chi phi ads, chi phí ads, chi phí qc, chi phi qc,
+                      # "chiến dịch nào chi quảng cáo nhiều nhất": LLM từ chối cả câu (2026-12-27).
+                      chi quảng cáo, chi quang cao, chi tiền quảng cáo, chi tien quang cao]
 
 # Phủ định / loại trừ: tên chuẩn -> alias. Thay vô điều kiện.
 negations:

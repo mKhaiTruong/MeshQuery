@@ -12,7 +12,13 @@ from src.agents.capability_parameters import (
     trend_windows,
 )
 from src.agents.capability_registry import CAPABILITY_REGISTRY, ROAS_METRICS
-from src.agents.channel_split import channel_split_issue, splits_by_channel
+from src.agents.channel_split import (
+    asks_which_channel,
+    channel_ranking,
+    channel_split_issue,
+    per_channel,
+    splits_by_channel,
+)
 from src.agents.planner_channels import (
     _ascii_tru_before_channel,
     _channel_scope_chips,
@@ -548,12 +554,16 @@ def _validate_analysis(
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope)):
             return issue
         scope = "campaign" if _CAMPAIGN_SCOPE.search(ticket.question.casefold()) else "total"
-        if scope == "total" and splits_by_channel(ticket.question):
+        if scope == "total" and (splits_by_channel(ticket.question) or asks_which_channel(ticket.question)):
             if issue := channel_split_issue(ticket.question, result.metrics):
                 return issue
             scope = "channel"
     elif result.metric_scope is not None:
         raise ValueError("metric_scope_requires_query_metric")
+    elif capability.accepts_scope("channel") and per_channel(ticket.question):
+        if issue := channel_split_issue(ticket.question, result.metrics):
+            return issue
+        scope = "channel"
 
     grain = "week" if asks_in_weeks(ticket.question) else ticket.grain or filters.grain or "month"
     suggestions = []
@@ -566,8 +576,10 @@ def _validate_analysis(
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope), single_value=False):
             return issue
     if result.intent == PlannerIntent.RANK_METRIC:
-        ranking = extract_ranking(ticket.question)
-        if ranking is None or (result.ranking is not None and result.ranking != ranking):
+        ranking = channel_ranking(ticket.question) if scope == "channel" else extract_ranking(ticket.question)
+        # Theo kênh: LLM đọc câu "chiến dịch nào … nhất" nên trả top 1; số kênh do code quyết, chỉ chiều xếp phải khớp.
+        agrees = result.ranking is None or (result.ranking.direction == ranking.direction if scope and ranking else result.ranking == ranking)
+        if ranking is None or not agrees:
             suggestions.append("Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất.")
     if result.intent == PlannerIntent.FILTER_METRIC:
         threshold = extract_threshold(ticket.question, result.metrics[0])

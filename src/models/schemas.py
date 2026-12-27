@@ -773,16 +773,15 @@ class TrendRow(BaseModel):
 
 
 class TrendTable(BaseModel):
-    """Mô tả bảng 1 metric theo campaign × kỳ (trend_analysis), kèm dòng tổng mỗi kỳ.
-
-    Mỗi kỳ tính bằng đúng luật của `MetricTable` (join theo period × campaign_id, thiếu Sales → 0).
-    """
+    """Mô tả bảng 1 metric theo campaign (hoặc kênh, xem `group`) × kỳ, kèm dòng tổng mỗi kỳ.
+    Mỗi kỳ tính bằng đúng luật của `MetricTable` (join theo period × campaign_id, thiếu Sales → 0)."""
 
     metric: str = Field(..., min_length=1)
     unit: Literal["VND", "ratio"]
     periods: list[str] = Field(min_length=1)
     rows: list[TrendRow]
     totals: list[Decimal | None] = Field(description="Tổng mỗi kỳ trên campaign của kỳ đó; ROAS = Σ doanh thu / Σ spend")
+    group: Literal["campaign", "channel"] = "campaign"
 
     @model_validator(mode="after")
     def _check_shape(self) -> Self:

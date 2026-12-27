@@ -225,13 +225,14 @@ export type Operation =
   | { op: "join"; args: { on: string[]; how: "left" } }
   | { op: "ratio"; args: { name: string; num: string; den: string } }
   | { op: "flag_roas_gap"; args: Record<string, never> }
-  | { op: "compare_period"; args: { base: string; target: string; metrics: string[] } }
+  | { op: "compare_period"; args: { base: string; target: string; metrics: string[]; scope?: "channel" } }
   // INT-02 (PR #55–#66): op cuối của plan; số do code backend tính, `summary_text` render tất định.
+  // `scope: "channel"` ở 4 op kia: mỗi dòng báo cáo là 1 kênh ("kênh nào tốn nhất", "so từng kênh"); vắng = từng campaign.
   // `adjustment`: số tiền Manager tự cộng / trừ vào số tổng ("trừ đi 20 triệu dự phòng"), code đọc từ câu hỏi; chỉ khi scope = "total", chỉ số tiền
   | { op: "query_metric"; args: { metric: MetricName; scope: "total" | "campaign" | "channel"; adjustment?: ManagerAmount } }
-  | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc" } } // limit 1–100
-  | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit } }
-  | { op: "trend_analysis"; args: { metric: MetricName; periods: string[] } }; // 3–12 kỳ tăng dần, khớp query.period
+  | { op: "rank_metric"; args: { metric: MetricName; limit: number; direction: "desc" | "asc"; scope?: "channel" } } // limit 1–100
+  | { op: "filter_metric"; args: { metric: MetricName; operator: FilterOperator; value: DecimalString; unit: MetricUnit; scope?: "channel" } }
+  | { op: "trend_analysis"; args: { metric: MetricName; periods: string[]; scope?: "channel" } }; // 3–12 kỳ tăng dần, khớp query.period
 
 /** Op cuối của 4 capability INT-02: báo cáo dùng `metric_table` / `trend_table`, `evidence.rows = []`. */
 export type MetricOp = "query_metric" | "rank_metric" | "filter_metric" | "trend_analysis";
@@ -366,6 +367,7 @@ export interface TrendTable {
   unit: MetricUnit;
   periods: string[]; // tăng dần
   rows: TrendRow[]; // theo campaign_id
+  group?: "campaign" | "channel"; // như MetricTable.group
   totals: (DecimalString | null)[]; // tổng mỗi kỳ (ROAS = Σ doanh thu / Σ spend); kỳ rỗng → null
 }
 

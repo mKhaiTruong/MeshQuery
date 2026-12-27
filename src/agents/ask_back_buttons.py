@@ -13,6 +13,7 @@ import re
 from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.capability_parameters import ranking_buttons
 from src.agents.capability_registry import CAPABILITY_REGISTRY
+from src.agents.channel_split import channel_ranking, per_channel
 from src.agents.planner_metrics import (
     _METRIC_HINTS,
     _PUBLIC_AMBIGUOUS_METRIC_TERMS,
@@ -146,7 +147,9 @@ def _missing_value_buttons(
     if buttons is None:
         return []
     return buttons or _base_period_buttons(ticket, raw, domains) or (
-        ranking_buttons(ticket.question) if raw.intent == PlannerIntent.RANK_METRIC else []
+        [] if raw.intent != PlannerIntent.RANK_METRIC
+        else [chip for chip in ("Cao nhất", "Thấp nhất") if channel_ranking(f"{ticket.question}\n{chip}")] if per_channel(ticket.question)
+        else ranking_buttons(ticket.question)
     )
 
 

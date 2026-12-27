@@ -59,16 +59,17 @@ export function metricOperation(ops: Operation[]): MetricOperation | null {
 
 /** Nhãn dễ đọc cho op INT-02 ở ô "Phép tính" của plan; null với op khác. */
 export function metricOpText(o: Operation): string | null {
+  const by = "scope" in o.args && o.args.scope === "channel" ? " · theo kênh" : "";
   switch (o.op) {
     case "query_metric":
       return `${metricLabel(o.args.metric)} · ${{ total: "tổng", campaign: "theo campaign", channel: "theo kênh" }[o.args.scope]}`;
     case "rank_metric":
-      return `Top ${o.args.limit} ${metricLabel(o.args.metric)} · ${o.args.direction === "desc" ? "cao nhất" : "thấp nhất"}`;
+      return `Top ${o.args.limit} ${metricLabel(o.args.metric)} · ${o.args.direction === "desc" ? "cao nhất" : "thấp nhất"}${by}`;
     case "filter_metric":
-      return `Lọc ${metricLabel(o.args.metric)} ${formatThreshold(o.args.operator, o.args.value, o.args.unit)}`;
+      return `Lọc ${metricLabel(o.args.metric)} ${formatThreshold(o.args.operator, o.args.value, o.args.unit)}${by}`;
     case "trend_analysis": {
       const ps = o.args.periods;
-      return `Xu hướng ${metricLabel(o.args.metric)} · ${ps.length} kỳ (${ps[0]} → ${ps[ps.length - 1]})`;
+      return `Xu hướng ${metricLabel(o.args.metric)} · ${ps.length} kỳ (${ps[0]} → ${ps[ps.length - 1]})${by}`;
     }
     default:
       return null;

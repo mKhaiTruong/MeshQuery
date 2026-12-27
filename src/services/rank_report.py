@@ -11,12 +11,15 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Literal
 
+from src.agents.question_aliases import CHANNEL_DISPLAY
 from src.models.schemas import MetricRow, MetricTable, TrendRow
 from src.services.metric_report import METRIC_LABELS, format_value
 from src.services.report_grounding import GroundingResult
 
 RankDirection = Literal["asc", "desc"]
 _DIRECTION_LABELS = {"desc": "cao nhất", "asc": "thấp nhất"}
+_ORDER_LABELS = {"desc": "từ cao xuống thấp", "asc": "từ thấp lên cao"}
+ROW_WORDS = {"campaign": "chiến dịch", "channel": "kênh"}  # 1 dòng của bảng là gì
 UNIT_LABELS = {"VND": "VND", "ratio": "lần"}
 
 
@@ -48,17 +51,19 @@ def render_rank_summary(table: MetricTable, *, limit: int, direction: RankDirect
         "Chi phí quảng cáo kỳ 2026-10, 2 chiến dịch cao nhất:\\n"
         "1. GG Search: 200 VND\\n2. FB Q4: 1.200.100 VND"
     """
-    label = METRIC_LABELS[table.metric]
+    label, word = METRIC_LABELS[table.metric], ROW_WORDS[table.group]
     if not table.rows:
-        return f"{label} kỳ {table.period}: không có chiến dịch nào có giá trị để xếp hạng."
+        return f"{label} kỳ {table.period}: không có {word} nào có giá trị để xếp hạng."
     unit = UNIT_LABELS[table.unit]
-    lines = [f"{label} kỳ {table.period}, {limit} chiến dịch {_DIRECTION_LABELS[direction]}:"]
+    everyone = table.group == "channel" and limit >= len(CHANNEL_DISPLAY)  # "kênh nào … nhất": xếp hết các kênh
+    asked = f"các kênh {_ORDER_LABELS[direction]}" if everyone else f"{limit} {word} {_DIRECTION_LABELS[direction]}"
+    lines = [f"{label} kỳ {table.period}, {asked}:"]
     lines += [
         f"{rank}. {name}: {format_value(row.value, unit)} {unit}"
         for rank, (name, row) in enumerate(zip(campaign_labels(table.rows), table.rows), 1)
     ]
-    if len(table.rows) < limit:
-        lines.append(f"Chỉ {len(table.rows)} chiến dịch có giá trị để xếp hạng.")
+    if len(table.rows) < limit and not everyone:
+        lines.append(f"Chỉ {len(table.rows)} {word} có giá trị để xếp hạng.")
     return "\n".join(lines)
 
 

@@ -66,9 +66,9 @@ export function axisNames(names: string[], slot: number, px = 7.2): string[] {
 
 /** Các thẻ số nói về cái gì: "Tháng 9/2026 · 3 campaign" · "Tháng 10/2026 so với tháng 9/2026 · 4 campaign" ·
  *  "Chi phí quảng cáo · tháng 8 – 10/2026 · 4 campaign". */
-export function scopeText({ metric, periods, base, campaigns }: DashScope): string {
+export function scopeText({ metric, periods, base, campaigns, rows = "campaign" }: DashScope): string {
   const span = periodTitle(periods.join(" và ")).replace(/\/(\d{4})(?= – \d+\/\1$)/, ""); // cùng năm → năm viết 1 lần
   const when = span + (base ? ` so với ${periodTitle(base)}` : "");
-  const text = [metric && metricLabel(metric), when, campaigns !== undefined && `${campaigns} campaign`].filter(Boolean).join(" · ");
+  const text = [metric && metricLabel(metric), when, campaigns !== undefined && `${campaigns} ${rows}`].filter(Boolean).join(" · ");
   return text[0].toUpperCase() + text.slice(1);
 }

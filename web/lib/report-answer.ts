@@ -79,7 +79,7 @@ function trend(t: TrendTable): Answer | null {
   const pct = isAdditive(t.metric) && first.value > 0 ? Math.round((last.value / first.value - 1) * 100) : null;
   return {
     name: metricLabel(t.metric),
-    note: `${t.rows.length} campaign`,
+    note: `${t.rows.length} ${rowWord(t)}`,
     unit: t.unit,
     figures: [first, { ...last, label: pct === null ? last.label : `${last.label} · ${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%` }].map(({ value, label }) => ({ value, label })),
     said: ["Kỳ mới nhất"],
@@ -138,10 +138,13 @@ function table(t: MetricTable): Answer | null {
   const low = top.value < ranked[ranked.length - 1].value;
   const edge = low ? "Thấp nhất" : "Cao nhất";
   const gap = Math.abs(top.value - second.value);
+  // Cùng số với dòng đứng đầu → nói ra, để không ai tưởng dòng này thắng một mình.
+  const ties = ranked.slice(1).filter((x) => x.value === top.value);
+  const tied = ties.length > 1 ? `, ngang với ${ties.length} ${word} khác` : ties.length ? `, ngang với ${ties[0].name}` : "";
   return {
     name: top.name,
     unit: t.unit,
-    figures: [{ value: top.value, label: `${label}, ${edge.toLowerCase()} trong ${items.length} ${word}` }],
+    figures: [{ value: top.value, label: `${label}, ${edge.toLowerCase()} trong ${items.length} ${word}${tied}` }],
     said: [edge, count],
     story: perCoin(t.metric, ranked) ?? {
       title: gap ? `${low ? "Kém" : "Hơn"} ${second.name} ${format(gap, "VND")}` : `Ngang với ${second.name}`,

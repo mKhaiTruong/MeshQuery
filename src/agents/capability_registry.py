@@ -38,7 +38,9 @@ class CapabilityDefinition:
         )
 
     def accepts_scope(self, scope: MetricScope | None) -> bool:
-        return scope in self.metric_scopes if self.metric_scopes else scope is None
+        if self.metric_scopes:
+            return scope in self.metric_scopes
+        return scope is None or (scope == "channel" and not self.required_metrics)  # so sánh / xu hướng / xếp hạng / lọc theo kênh
 
     def availability(self, domains: set[Domain]) -> CapabilityAvailability:
         return "runtime_supported" if frozenset(domains) in self.runtime_domains else "integration_pending"

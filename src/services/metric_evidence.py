@@ -49,16 +49,20 @@ def metric_operation(plan: QueryPlan) -> Operation | None:
     A compare_period plan with one metric from one domain has nothing to reconcile, so it
     reads as a trend_analysis over its two periods: "ROAS báo cáo tháng 11 so với tháng 10"
     gets the same table, summary and Gate 2 check as a trend. Until 2026-12-23 such a plan
-    ran its queries but the report never contained the metric.
+    ran its queries but the report never contained the metric. Per channel, two domains read the
+    same way: the reconciled rows of UC03 are campaigns.
     """
     operation = plan.operations[-1] if plan.operations else None
-    if operation is None or operation.op != OperationType.COMPARE_PERIOD or len(plan.domains) != 1:
+    if operation is None or operation.op != OperationType.COMPARE_PERIOD:
+        return operation
+    scope = {"scope": "channel"} if operation.args.get("scope") == "channel" else {}
+    if len(plan.domains) != 1 and not scope:
         return operation
     metrics = operation.args.get("metrics") or []
     if len(metrics) != 1:
         return operation
     periods = sorted([operation.args["base"], operation.args["target"]])
-    return Operation(op=OperationType.TREND_ANALYSIS, args={"metric": metrics[0], "periods": periods})
+    return Operation(op=OperationType.TREND_ANALYSIS, args={"metric": metrics[0], "periods": periods, **scope})
 
 
 def _coverage(domains: Collection[Domain]) -> str:
@@ -189,7 +193,8 @@ def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) 
             MetricRow(campaign_id=campaign_id, campaign_name=name, channel=channel, value=loaded.metric_value(campaign_id))
         )
     unit = "ratio" if loaded.metric in RATIO_METRICS else "VND"
-    total = loaded.total() if loaded.scope != "campaign" else None
+    # Xếp hạng / lọc theo kênh có thể chỉ còn một phần các kênh → không kèm số chung.
+    total = loaded.total() if loaded.scope != "campaign" and plan.operations[-1].op == OperationType.QUERY_METRIC else None
     return MetricTable(
         metric=loaded.metric, period=loaded.period, unit=unit, rows=rows, total=total,
         group="channel" if loaded.scope == "channel" else "campaign", adjustment=_adjusted_total(plan, total),
@@ -432,6 +437,7 @@ def _trend_table(plan: QueryPlan, domain_results: Sequence[DomainResult], operat
         periods=periods,
         rows=rows,
         totals=[loaded.total() for loaded in loaded_by_period],
+        group="channel" if loaded_by_period[0].scope == "channel" else "campaign",
     )
 
 

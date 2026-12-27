@@ -23,7 +23,7 @@ from eval.run_ticket_semantics import plan_snapshot  # noqa: E402
 from src.agents.planner_models import PlannerAnalysis  # noqa: E402
 from src.services.ticket_adapters import LlmPlanner  # noqa: E402
 
-OUT = Path(__file__).resolve().parent / "channels_v1.yaml"
+HERE = Path(__file__).resolve().parent
 
 
 ASK, REFUSE = "needs_clarification", "unsupported"
@@ -64,18 +64,68 @@ CASES = [
 ]
 
 
-def build() -> str:
+def grouped(intent, metric, start, end, *, base=(None, None), scope="channel", channels=None, **extra):
+    """Compare / trend / rank / filter read per channel."""
+    return {**reading(metric, start, end, scope, channels=channels), "intent": intent, **extra,
+            "filters": {**reading(metric, start, end, channels=channels)["filters"], "compare_start": base[0], "compare_end": base[1]}}
+
+
+def months(first, last):
+    return [[f"2026-{m:02d}-01", f"2026-{m + 1:02d}-01"] for m in range(first, last + 1)]
+
+
+EVERY = 4  # "kênh nào … nhất" không nói mấy kênh → xếp hết các kênh, 2 kênh bằng nhau thì thấy ngay
+TOP, LOW = {"limit": EVERY, "direction": "desc"}, {"limit": EVERY, "direction": "asc"}
+# v2: so sánh / xu hướng / xếp hạng / lọc theo kênh. Trước khi làm (2026-12-27, AI thật): 0/10 câu P01–P10 đúng, 6 câu ra từng chiến dịch mà không báo.
+CASES_V2 = [
+    ("P01", "clear", "spoken", "So sánh chi phí quảng cáo từng kênh tháng 10/2026 với tháng 9/2026",
+     grouped("compare_period", "ad_spend", *OCT, base=SEP), "so 2 tháng, 1 nguồn"),
+    ("P02", "clear", "spoken", "ROAS đối soát theo từng kênh tháng 10/2026 so với tháng 9/2026",
+     grouped("compare_period", "reconciled_roas", *OCT, base=SEP), "so 2 tháng, 2 nguồn"),
+    ("P03", "clear", "spoken", "Xu hướng chi phí quảng cáo theo từng kênh từ tháng 8/2026 đến tháng 11/2026",
+     grouped("trend_analysis", "ad_spend", "2026-08-01", "2026-12-01", trend_periods=months(8, 11)), "xu hướng 4 tháng"),
+    ("P04", "clear", "spoken", "diễn biến ROAS báo cáo của từng kênh từ tháng 8 đến tháng 10/2026",
+     grouped("trend_analysis", "reported_roas", "2026-08-01", "2026-11-01", trend_periods=months(8, 10)), "'diễn biến'"),
+    ("P05", "clear", "spoken", "doanh thu quy gán mỗi kênh tháng 11/2026 tăng hay giảm so với tháng 10/2026",
+     grouped("compare_period", "attributed_revenue", *NOV, base=OCT), "'tăng hay giảm'"),
+    ("P06", "clear", "spoken", "kênh nào tốn nhiều chi phí quảng cáo nhất tháng 10/2026?", grouped("rank_metric", "ad_spend", *OCT, ranking=TOP), "Facebook = Google = 400tr"),
+    ("P07", "clear", "spoken", "kênh nào có ROAS báo cáo thấp nhất tháng 9/2026?", grouped("rank_metric", "reported_roas", *SEP, ranking=LOW), "thấp nhất"),
+    ("P08", "clear", "spoken", "top 2 kênh doanh thu quy gán cao nhất tháng 10/2026",
+     grouped("rank_metric", "attributed_revenue", *OCT, ranking={"limit": 2, "direction": "desc"}), "nói rõ 2 kênh"),
+    ("P09", "clear", "spoken", "kênh nào chi quảng cáo trên 300 triệu tháng 10/2026",
+     grouped("filter_metric", "ad_spend", *OCT, threshold={"operator": "gt", "value": "300000000", "unit": "VND"}), "lọc theo ngưỡng"),
+    ("P10", "clear", "spoken", "xếp hạng các kênh theo ROAS đối soát tháng 10/2026", grouped("rank_metric", "reconciled_roas", *OCT, ranking=TOP), "không nói mấy kênh → hết"),
+    ("P11", "clear", "no_diacritics", "kenh nao chi nhieu tien quang cao nhat thang 11/2026", grouped("rank_metric", "ad_spend", *NOV, ranking=TOP), "không dấu"),
+    ("P12", "missing", "spoken", "kênh nào có doanh thu quy gán cao nhất", ASK, "thiếu kỳ"),
+    ("P13", "missing", "spoken", "kênh nào có ROAS thấp nhất tháng 10/2026", ASK, "ROAS nào?"),
+    ("P14", "clear", "long", "Trong Facebook và Google, kênh nào chi quảng cáo nhiều nhất tháng 10/2026?",
+     grouped("rank_metric", "ad_spend", *OCT, channels=["facebook", "google"], ranking=TOP), "chỉ xếp trong 2 kênh"),
+    ("U01", "trap", "spoken", "kênh nào có doanh thu đối soát cao nhất tháng 10/2026?", REFUSE, "Sales không có kênh"),
+    ("U02", "trap", "spoken", "chiến dịch nào tốn chi phí quảng cáo nhất ở mỗi kênh tháng 10/2026", REFUSE, "xếp hạng trong từng nhóm: chưa có"),
+    ("U03", "trap", "spoken", "Xu hướng chi phí quảng cáo kênh Google từ tháng 8/2026 đến tháng 11/2026",
+     grouped("trend_analysis", "ad_spend", "2026-08-01", "2026-12-01", scope=None, channels=["google"], trend_periods=months(8, 11)), "lọc 1 kênh, vẫn từng chiến dịch"),
+    ("U04", "trap", "spoken", "So sánh chi phí quảng cáo tháng 9/2026 và tháng 10/2026 của tất cả các kênh",
+     grouped("compare_period", "ad_spend", *OCT, base=SEP, scope=None), "'tất cả các kênh' = không lọc (như AR12 N07)"),
+    ("U05", "trap", "spoken", "chiến dịch nào có ROAS báo cáo cao nhất kênh Facebook tháng 10/2026",
+     grouped("rank_metric", "reported_roas", *OCT, scope=None, channels=["facebook"], ranking={"limit": 1, "direction": "desc"}), "hỏi chiến dịch"),
+    ("U06", "trap", "spoken", "kênh nào có CPM thấp nhất tháng 10/2026", REFUSE, "chỉ số không có"),
+]
+DATASETS = {"channels_v1": ("CH", CASES), "channels_v2": ("CG", CASES_V2)}
+
+
+def build(name: str) -> str:
     builder, expectations, cases = LlmPlanner(None), {}, []
-    for sid, category, style, question, analysis, reason in CASES:
-        case = {"id": f"CH_{sid}", "split": "held_out", "family": f"CH_{sid}", "category": category, "style": style, "source_id": sid,
+    prefix, rows = DATASETS[name]
+    for sid, category, style, question, analysis, reason in rows:
+        case = {"id": f"{prefix}_{sid}", "split": "held_out", "family": f"{prefix}_{sid}", "category": category, "style": style, "source_id": sid,
                 "ticket": {"question": question}, "expected_status": analysis if isinstance(analysis, str) else "ready", "label_reason": reason}
         if not isinstance(analysis, str):
             built = builder._build(PlannerAnalysis.model_validate_json(json.dumps(analysis)), 1)
             assert built.plan is not None, (sid, built)
-            expectations[f"CH_E_{sid}"] = {"analysis": analysis, "plan": plan_snapshot(built.plan, built.bindings)}
-            case["expectation"] = f"CH_E_{sid}"
+            expectations[f"{prefix}_E_{sid}"] = {"analysis": analysis, "plan": plan_snapshot(built.plan, built.bindings)}
+            case["expectation"] = f"{prefix}_E_{sid}"
         cases.append(case)
-    data = {"version": 1, "dataset_id": "CH_v1", "authored_on": "2026-12-27", "review_status": "labels by Claude, not reviewed by Khuê yet",
+    data = {"version": 1, "dataset_id": f"{prefix}_{name[-2:]}", "authored_on": "2026-12-27", "review_status": "labels by Claude, not reviewed by Khuê yet",
             "expectations": expectations, "cases": cases}
     return ("# Per channel: evaluation-only. Never index these questions/labels in RAG or tune prompts on them.\n"
             "# GENERATED by eval/channels/build_dataset.py, do not edit by hand.\n"
@@ -84,17 +134,20 @@ def build() -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--check", action="store_true", help="exit 1 if channels_v1.yaml differs from a fresh build")
+    parser.add_argument("--check", action="store_true", help="exit 1 if a dataset differs from a fresh build")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    text = build()
-    if args.check:
-        fresh = OUT.exists() and OUT.read_text(encoding="utf-8") == text
-        print("channels_v1.yaml fresh" if fresh else "channels_v1.yaml STALE: python eval/channels/build_dataset.py")
-        return 0 if fresh else 1
-    OUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {OUT.relative_to(ROOT).as_posix()} cases={len(CASES)}")
-    return 0
+    stale = 0
+    for name, (_, rows) in DATASETS.items():
+        out, text = HERE / f"{name}.yaml", build(name)
+        if args.check:
+            fresh = out.exists() and out.read_text(encoding="utf-8") == text
+            print(f"{name}.yaml fresh" if fresh else f"{name}.yaml STALE: python eval/channels/build_dataset.py")
+            stale += not fresh
+            continue
+        out.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {out.relative_to(ROOT).as_posix()} cases={len(rows)}")
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":

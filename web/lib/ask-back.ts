@@ -17,6 +17,7 @@ const isPrompt = (x: string) => /\?\s*$|^(bạn|xin|hãy|vui lòng|cung cấp|ch
 /** Message chung chung mà chỉ có nút: đoán câu hỏi theo nội dung nút. */
 const BY_CHIPS: [RegExp, string][] = [
   [/^so với /i, "Compared with when?"],
+  [/^(cao|thấp) nhất$/i, "Highest or lowest first?"],
   [/^(\d+ chiến dịch )?(cao|thấp) nhất$/i, "Which campaigns should be listed?"],
   [/^(tháng|quý|tuần|năm|\d{1,2}\/\d{4})/i, "Which period?"],
   [/kênh|^(chỉ lấy|không tính) /i, "Which channels should count?"],
@@ -73,6 +74,7 @@ const ENGLISH_LIKE: [RegExp, string][] = [
     "One question uses the same channels for every period, but this one pairs $1 with $2. Ask them as two questions."],
   [/^Không tính được (“.*”): chỉ cộng .*$/s, "I can’t work out $1. I can only add or subtract one amount, on one spend or revenue total, for one period."],
   [/^Chưa tính được (“.*”) cho từng kênh: chỉ có .*$/s, "I can’t work out $1 for each channel, only spend, attributed revenue and ROAS over the whole period."],
+  [/^Chưa xếp hạng được chiến dịch trong từng nhóm \((“.*”)\)\..*$/s, "I can’t rank campaigns inside each group ($1). Ask about one channel at a time."],
   [/^Khoảng cộng dồn tối đa (\d+) tháng\.$/, "I can add up $1 months at most. Ask for a shorter range."],
   [/^Khoảng cộng dồn tối đa (\d+) tuần\.$/, "I can add up $1 weeks at most. Ask for a shorter range."],
   [/^Câu này chỉ tính được trên đúng 1 tháng trọn vẹn, .*$/s, "This one works on one whole month at a time. Ask month by month."],

@@ -105,6 +105,8 @@ def _baseline_analysis(intent: PlannerIntent, args: dict[str, Any], current_plan
             parameters["threshold"] = ThresholdParameters(
                 operator=args["operator"], value=Decimal(args["value"]), unit=args["unit"]
             )
+        if args.get("scope") == "channel":
+            parameters["metric_scope"] = "channel"
         if capability.max_periods is not None:
             parameters["trend_periods"] = _trend_periods(capability, filters)
         return PlannerAnalysis(

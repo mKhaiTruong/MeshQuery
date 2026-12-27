@@ -160,13 +160,14 @@ def _trend_charts(table: TrendTable) -> list[AllowedChart]:
         return []
     label = _LABELS.get(table.metric, table.metric)
     charts = [_option("trend_latest:kpi", "kpi", ("single_value",), f"{label} kỳ mới nhất")]
+    word = "kênh" if table.group == "channel" else "campaign"
     enough_periods = len(table.periods) >= LINE_MIN_POINTS
     has_totals = len(table.rows) >= MIN_CATEGORIES
     known_totals = sum(value is not None for value in totals)
     latest = [(row.channel, value) for row in table.rows if (value := _number(row.values[-1])) is not None]
     if enough_periods and drawable_rows:
         charts.append(_option(
-            "trend_by_campaign:line", "line", ("change_over_time",), f"{label} theo campaign",
+            "trend_by_campaign:line", "line", ("change_over_time",), f"{label} theo {word}",
             drawable_rows, limit=LINE_MAX_SERIES,
         ))
     # Exactly two periods is a comparison: each campaign's old and new value side by side.
@@ -175,7 +176,7 @@ def _trend_charts(table: TrendTable) -> list[AllowedChart]:
     if pairs:
         charts.append(_option(
             "trend_by_campaign:column_grouped", "column_grouped", ("comparison", "change_over_time"),
-            f"{label} theo campaign qua hai kỳ", drawable_rows,
+            f"{label} theo {word} qua hai kỳ", drawable_rows,
         ))
     totals_option = [_option(
         "trend_total:column", "column", () if pairs else ("change_over_time", "comparison"), f"{label} chung mỗi kỳ",

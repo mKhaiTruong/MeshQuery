@@ -30,6 +30,10 @@ test("tổng 1 tháng, xếp hạng, lọc", () => {
     channels: "All channels | ",
   });
   assert.equal(say(plan({ op: "query_metric", args: { metric: "ad_spend", scope: "channel" } }, ["2026-10"])).metric, "Ad spend | What the ads cost. For each channel.");
+  const channels = say(plan({ op: "rank_metric", args: { metric: "ad_spend", direction: "desc", limit: 4, scope: "channel" } }, ["2026-10"]));
+  assert.deepEqual([channels.metric, channels.rule], ["Ad spend | What the ads cost. For each channel.", "Highest first | Every channel is listed."]);
+  const compared: Operation = { op: "compare_period", args: { base: "2026-10", target: "2026-11", metrics: ["ad_spend"], scope: "channel" } };
+  assert.equal(say(plan(compared, ["2026-10", "2026-11"])).metric, "Ad spend | What the ads cost. For each channel.");
   const minus: Operation = { op: "query_metric", args: { metric: "ad_spend", scope: "total", adjustment: { op: "subtract", amount: "20000000", note: "dự phòng" } } };
   assert.equal(say(plan(minus, ["2026-10"])).rule, "Subtract 20.000.000 ₫ | The Manager’s own amount (dự phòng), not in the data.");
   const rank = say(plan({ op: "rank_metric", args: { metric: "reconciled_roas", direction: "asc", limit: 3 } } as Operation, ["2026-10"]));

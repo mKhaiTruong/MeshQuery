@@ -51,7 +51,8 @@ export interface DashScope {
   periods: string[];
   /** So sánh: kỳ gốc. */
   base?: string;
-  /** Bỏ trống khi đã có thẻ "Số campaign". */
+  /** Bỏ trống khi đã có thẻ "Số campaign". `rows`: các dòng đó là gì (vắng = campaign). */
+  rows?: string;
   campaigns?: number;
 }
 
@@ -117,7 +118,7 @@ const notNull = <T extends { value: number | null }>(x: T): x is T & { value: nu
 const limitNote = (total: number, what = "campaign") => (total > LIMIT ? `${LIMIT}/${total} ${what}` : undefined);
 const byValue = (a: { value: number }, b: { value: number }) => b.value - a.value;
 /** 1 dòng của bảng là gì: hỏi "từng kênh" thì mỗi dòng là 1 kênh. */
-export const rowWord = (t: Pick<MetricTable, "group">) => (t.group === "channel" ? "kênh" : "campaign");
+export const rowWord = (t: Pick<MetricTable | TrendTable, "group">) => (t.group === "channel" ? "kênh" : "campaign");
 const campaignName = (r: { campaign_name?: string | null; campaign_id: string }) => r.campaign_name ?? r.campaign_id;
 
 type Item = { name: string; channel?: string | null; value: number };
@@ -379,8 +380,9 @@ function ordered(items: Item[]): Item[] {
   return sorted(1) || sorted(-1) ? items : [...items].sort(byValue);
 }
 
-/** query_metric xếp theo campaign_id = đủ mọi campaign; xếp hạng / lọc xếp theo giá trị = chỉ một phần (docs/chart-rules.md 8.2). */
-export const isWholeTable = (t: MetricTable) => t.rows.every((r, i) => i === 0 || t.rows[i - 1].campaign_id <= r.campaign_id);
+/** query_metric xếp theo campaign_id = đủ mọi campaign; xếp hạng / lọc xếp theo giá trị = chỉ một phần (docs/chart-rules.md 8.2).
+ *  Theo kênh chỉ có vài dòng nên thứ tự dễ trùng: bảng đủ mọi kênh là bảng có số chung (`total`). */
+export const isWholeTable = (t: MetricTable) => (t.group === "channel" ? t.total != null : true) && t.rows.every((r, i) => i === 0 || t.rows[i - 1].campaign_id <= r.campaign_id);
 
 function metricDashboard(t: MetricTable): Built {
   const scope: DashScope = { metric: t.metric, periods: [t.period] };
@@ -421,9 +423,9 @@ function twoPeriods(rows: { row: TrendTable["rows"][number]; values: (number | n
   return {
     id: "trend_by_campaign:column_grouped",
     kind: "column",
-    title: `${label} theo campaign — ${base} và ${target}`,
+    title: `${label} theo ${rowWord(t)} — ${base} và ${target}`,
     unit: t.unit,
-    note: limitNote(items.length),
+    note: limitNote(items.length, rowWord(t)),
     data: items.slice(0, LIMIT).map(({ row, values }) => ({ name: campaignName(row), base: values[0], target: values[1] })),
     series: [
       { key: "base", name: base, color: `color-mix(in srgb, ${colorOf(t.metric)} 45%, white)` },
@@ -479,7 +481,7 @@ function trendDashboard(t: TrendTable): Built {
   const repeats = pairs !== null && !isAdditive(t.metric);
 
   return {
-    scope: { metric: t.metric, periods: last > 0 ? [t.periods[0], t.periods[last]] : [t.periods[0]], campaigns: t.rows.length },
+    scope: { metric: t.metric, periods: last > 0 ? [t.periods[0], t.periods[last]] : [t.periods[0]], campaigns: t.rows.length, rows: rowWord(t) },
     cards: [
       { label: `Kỳ mới nhất (${t.periods[last]})`, value: now, unit: t.unit, note: label },
       ...(last > 0
@@ -505,9 +507,9 @@ function trendDashboard(t: TrendTable): Built {
         : {
             id: "trend_by_campaign:line",
             kind: "line",
-            title: `${label} theo campaign`,
+            title: `${label} theo ${rowWord(t)}`,
             unit: t.unit,
-            note: drawable.length > LINE_MAX_SERIES ? `${LINE_MAX_SERIES}/${drawable.length} campaign` : undefined,
+            note: drawable.length > LINE_MAX_SERIES ? `${LINE_MAX_SERIES}/${drawable.length} ${rowWord(t)}` : undefined,
             data: t.periods.map((p, i) => ({ name: p, ...Object.fromEntries(lines.map((series, k) => [`c${k}`, series.values[i]])) })),
             series: lines.map(({ row }, k) => ({
               key: `c${k}`,

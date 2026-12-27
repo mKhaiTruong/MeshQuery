@@ -36,7 +36,7 @@ test("chỉ có nút: câu hỏi chung chung được thay bằng câu hỏi đ�
     [["Không tính Google", "Chỉ lấy Google", "Tất cả kênh"], "Which channels should count?"],
     [["So với tháng 10/2026", "So với tháng 9/2026"], "Compared with when?"],
     [["5 chiến dịch cao nhất", "5 chiến dịch thấp nhất"], "Which campaigns should be listed?"],
-    [["Cao nhất", "Thấp nhất"], "Which campaigns should be listed?"],
+    [["Cao nhất", "Thấp nhất"], "Highest or lowest first?"],
   ];
   for (const [chips, ask] of cases) assert.deepEqual(askBack(err(chips)), { ask, chips });
   assert.deepEqual(askBack(err(["Gộp cả 2"])), { ask: "Could you be more specific?", chips: ["Gộp cả 2"] }); // không đoán bừa

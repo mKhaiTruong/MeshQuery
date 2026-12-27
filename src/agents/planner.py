@@ -28,6 +28,7 @@ from src.agents.agentic_rag.planner_context import (
 )
 from src.agents.ask_back_buttons import with_buttons
 from src.agents.capability_registry import CAPABILITY_REGISTRY
+from src.agents.channel_split import as_campaign_question
 from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
 from src.agents.manager_amount import split_manager_amount, with_manager_amount
@@ -571,7 +572,7 @@ async def _analyze_normalized(
         # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
         # Màn Manager luôn gửi grain "month": câu nói theo tuần mà để nguyên thì LLM thấy mâu thuẫn và hỏi lại (ladder Q10).
         grain = "week" if asks_in_weeks(ticket.question) else ticket.grain
-        llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question), "grain": grain})
+        llm_ticket = ticket.model_copy(update={"question": _llm_question(as_campaign_question(ticket.question)), "grain": grain})
         context = None
         trace = RetrievalTrace("disabled")
         if flag("rag_enabled"):

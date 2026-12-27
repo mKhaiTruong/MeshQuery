@@ -86,7 +86,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
   const unit = params.grain === "week" ? "weeks" : "months";
 
   const names = metricNames(plan);
-  const scope = last?.op === "query_metric" ? { total: "One total", campaign: "For each campaign", channel: "For each channel" }[last.args.scope] : "For each campaign";
+  const scope = { total: "One total", campaign: "For each campaign", channel: "For each channel" }[(last ?? compare)?.args.scope ?? "campaign"];
   const metric: PlanCard = {
     key: "metric",
     label: "Number",
@@ -129,6 +129,10 @@ function ruleCard(plan: QueryPlan, last: ReturnType<typeof metricOperation>, fla
       hint: `The Manager’s own amount${extra.note ? ` (${extra.note})` : ""}, not in the data.`,
       fixes: [],
     };
+  if (last?.op === "rank_metric" && last.args.scope === "channel") {
+    const every = last.args.limit >= Object.keys(CHANNEL).length; // "kênh nào … nhất": xếp hết các kênh
+    return { key: "rule", label: every ? "Sort" : "Keep", value: every ? (last.args.direction === "desc" ? "Highest first" : "Lowest first") : `Top ${last.args.limit}`, hint: every ? "Every channel is listed." : last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: [last.args.limit === 2 ? "Lấy top 3" : "Lấy top 2"] };
+  }
   if (last?.op === "rank_metric")
     return { key: "rule", label: "Keep", value: `Top ${last.args.limit}`, hint: last.args.direction === "desc" ? "Highest first." : "Lowest first.", fixes: [last.args.limit === 5 ? "Lấy top 3" : "Lấy top 5"] };
   if (last?.op === "filter_metric")

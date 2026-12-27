@@ -4,9 +4,21 @@ from decimal import Decimal
 
 import pytest
 
+from src.models.schemas import OperationType
 from src.services.chart_rules import allowed_charts
-from src.services.metric_evidence import MetricEvidenceError, build_metric_evidence, build_metric_table
+from src.services.filter_report import render_filter_summary
+from src.services.metric_evidence import (
+    MetricEvidenceError,
+    build_filter_table,
+    build_metric_evidence,
+    build_metric_table,
+    build_rank_table,
+    build_trend_table,
+    metric_operation,
+)
 from src.services.metric_report import render_metric_summary, validate_metric_summary
+from src.services.rank_report import render_rank_summary
+from src.services.trend_report import render_trend_summary
 from tests.test_services.test_chart_rules import evidence
 from tests.test_services.test_metric_evidence import make_plan, marketing_result, sales_result
 
@@ -56,3 +68,52 @@ def test_charts_are_the_ones_the_web_draws_for_a_channel_table():
 
     assert ids("ad_spend") == ["metric:kpi", "ad_spend_by_channel:hbar", "ad_spend_by_channel:donut", "detail:table"]
     assert ids("reconciled_roas") == ["metric:kpi", "reconciled_roas_by_channel:hbar", "detail:table"]
+
+
+def op_plan(op, metric="ad_spend", **args):
+    plan = make_plan(metric)
+    operation = plan.operations[-1].model_copy(update={"op": OperationType(op), "args": {"metric": metric, "scope": "channel", **args}})
+    return plan.model_copy(update={"operations": [*plan.operations[:-1], operation]})
+
+
+def test_ranked_channels_keep_ties_in_sight_and_carry_no_total():
+    table = build_rank_table(op_plan("rank_metric", limit=4, direction="desc"), results("ad_spend"))
+    assert [(row.campaign_name, row.value) for row in table.rows] == [("Facebook", 400), ("Google", 200), ("Email", 0)]
+    assert (table.group, table.total) == ("channel", None)
+    assert render_rank_summary(table, limit=4, direction="desc") == (
+        "Chi phí quảng cáo kỳ 2026-10, các kênh từ cao xuống thấp:\n1. Facebook: 400 VND\n2. Google: 200 VND\n3. Email: 0 VND"
+    )
+    top = build_rank_table(op_plan("rank_metric", limit=2, direction="asc"), results("ad_spend"))
+    assert render_rank_summary(top, limit=2, direction="asc").startswith("Chi phí quảng cáo kỳ 2026-10, 2 kênh thấp nhất:\n1. Email")
+
+
+def test_filtered_channels():
+    plan = op_plan("filter_metric", operator="gt", value="200", unit="VND")
+    table = build_filter_table(plan, results("ad_spend"))
+    said = render_filter_summary(table, operator="gt", threshold=Decimal(200))
+    assert [row.campaign_id for row in table.rows] == ["facebook"]  # từng chiến dịch thì FB B (300) mới đạt; cộng theo kênh là 400
+    assert ", 1 kênh có giá trị" in said and said.endswith("- Facebook: 400 VND")
+
+
+@pytest.mark.parametrize("metric", ["ad_spend", "reconciled_roas"])
+def test_two_months_per_channel_read_as_a_two_period_table(metric):
+    """ROAS đối soát cần 2 nguồn: từng chiến dịch thì đi đường UC03, theo kênh thì cùng bảng 2 kỳ với chỉ số 1 nguồn."""
+    plan, loaded = make_plan(metric), []
+    queries = []
+    for month, factor in (("2026-09", 2), ("2026-10", 1)):
+        for query in plan.queries:
+            query_id = f"{query.query_id}_{month}"
+            queries.append(query.model_copy(update={"query_id": query_id, "period": month}))
+            source = marketing_result(MKT) if query.domain == "marketing" else sales_result(SALES)
+            rows = [[month, *(cell * factor if name in {"ad_spend"} else cell for name, cell in zip(source.columns[1:], row[1:]))] for row in source.rows]
+            loaded.append(source.model_copy(update={"query_id": query_id, "rows": rows}))
+    compare = plan.operations[-1].model_copy(update={
+        "op": OperationType.COMPARE_PERIOD, "args": {"base": "2026-09", "target": "2026-10", "metrics": [metric], "scope": "channel"},
+    })
+    plan = plan.model_copy(update={"queries": queries, "operations": [*plan.operations[:-1], compare]})
+    assert metric_operation(plan).args == {"metric": metric, "periods": ["2026-09", "2026-10"], "scope": "channel"}
+    table = build_trend_table(plan, loaded)
+    facebook = next(row for row in table.rows if row.campaign_id == "facebook")
+    assert table.group == "channel" and [row.campaign_id for row in table.rows] == ["email", "facebook", "google"]
+    assert facebook.values == ([800, 400] if metric == "ad_spend" else [Decimal("0.50"), Decimal("1.00")])
+    assert "- Facebook: " in render_trend_summary(table)

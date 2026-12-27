@@ -352,6 +352,8 @@ def build_query_plan(
         operation_args = {
             "metric": metrics[0], "operator": threshold.operator, "value": format(threshold.value, "f"), "unit": threshold.unit,
         }
+    if analysis.metric_scope == "channel":
+        operation_args["scope"] = "channel"  # mọi loại câu: cộng dòng theo kênh; vắng = từng chiến dịch như trước
     operations.append(Operation(op=OperationType(capability.operation), args=operation_args))
 
     selector = selector if selector is not None else TemplateSelector()
