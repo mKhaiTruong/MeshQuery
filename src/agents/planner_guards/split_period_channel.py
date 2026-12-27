@@ -10,7 +10,7 @@ import re
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _strip_accents
 from src.agents.question_aliases import load_aliases
-from src.models.schemas import PlannerStatus
+from src.agents.refusals import SPLIT_CHANNELS, cut, refuse
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -29,7 +29,8 @@ def _channel_pattern() -> re.Pattern[str]:
 
 def split_period_channel_issue(question: str) -> "PlannerAnalysis | None":
     """Refuse when ≥2 (period, channel) pairs differ in both period and channel; 1 channel or 1 period passes."""
-    first = _strip_accents(question.split("\n", 1)[0]).casefold()
+    line = question.split("\n", 1)[0]
+    first = _strip_accents(line).casefold()
     channels = load_aliases().channels
     marks = sorted(
         [(m.start(), m.end(), "P", ("month" if m["month"] else "quarter", int(m["n"])))
@@ -42,9 +43,12 @@ def split_period_channel_issue(question: str) -> "PlannerAnalysis | None":
         if a[2] == b[2] or i in used or len(first[a[1]:b[0]].split()) > _MAX_GAP_WORDS:
             continue
         period, channel = (a[3], b[3]) if a[2] == "P" else (b[3], a[3])
-        pairs.append((period, channel))
+        pairs.append((period, channel, cut(line, a[0], b[1])))
         used.update({i, i + 1})
-    if not any(p1 != p2 and c1 != c2 for k, (p1, c1) in enumerate(pairs) for p2, c2 in pairs[k + 1:]):
+    clash = next(
+        ([w1, w2] for k, (p1, c1, w1) in enumerate(pairs) for p2, c2, w2 in pairs[k + 1:] if p1 != p2 and c1 != c2), None
+    )
+    if clash is None:
         return None
     logger.info("planner_split_period_channel")
-    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    return refuse(SPLIT_CHANNELS, clash)

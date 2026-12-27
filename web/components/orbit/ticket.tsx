@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import { useTickets } from "@/hooks/tickets";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
-import { answersOf, askBack } from "@/lib/ask-back";
+import { answersOf, askBack, CAN_ANSWER } from "@/lib/ask-back";
 import type { TicketView } from "@/lib/contract";
 import { withoutIds } from "@/lib/format";
 import { Answer } from "./answer";
@@ -70,6 +70,7 @@ function Pending({ v }: { v: TicketView }) {
     <div className={`${s.pending} ${p.rise}`} style={rise(2)} aria-live="polite">
       <p className={s.lead}>{lead}</p>
       <p className={s.main}>{main}</p>
+      {status === "unsupported" && <p className={s.can}>{CAN_ANSWER}</p>}
       {asking && <Answer view={v} />}
       {said.length > 0 && (
         <div className={s.said}>

@@ -2,8 +2,9 @@
 
 import logging
 
-from src.agents.manager_amount import ADJUSTMENT, AMOUNT_NOT_SUPPORTED, fold
+from src.agents.manager_amount import ADJUSTMENT, fold
 from src.agents.planner_models import PlannerAnalysis
+from src.agents.refusals import AMOUNT, cut, refuse
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -14,7 +15,9 @@ def arithmetic_adjustment_issue(question: str) -> "PlannerAnalysis | None":
     The simple form ("trừ đi 20 triệu dự phòng" from one total) never gets here: the Planner has already taken the amount
     out of the question, see ``src/agents/manager_amount.py``. Without this rule the LLM drops the calculation silently.
     """
-    if not ADJUSTMENT.search(fold(question.split("\n", 1)[0])):
+    line = question.split("\n", 1)[0]
+    hits = [cut(line, *hit.span()) for hit in ADJUSTMENT.finditer(fold(line))]
+    if not hits:
         return None
     logger.info("planner_arithmetic_adjustment")
-    return PlannerAnalysis.unsupported(AMOUNT_NOT_SUPPORTED)
+    return refuse(AMOUNT, hits)

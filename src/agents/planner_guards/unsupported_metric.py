@@ -15,7 +15,7 @@ import yaml
 from src.agents.planner_guards.lexicon import _lexicon, compile_words
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _strip_accents
-from src.models.schemas import PlannerStatus
+from src.agents.refusals import NO_METRIC, matched_words, refuse
 
 logger = logging.getLogger("ai20k.planner")
 
@@ -58,8 +58,8 @@ def unsupported_metric_issue(question: str) -> "PlannerAnalysis | None":
     pattern = _pattern()
     if pattern is None:
         return None
-    hit = pattern.search(_strip_accents(question.split("\n", 1)[0]))
-    if hit is None:
+    words = matched_words(pattern, question.split("\n", 1)[0])
+    if not words:
         return None
-    logger.info("planner_unsupported_metric term=%s", hit.group(0).casefold())
-    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    logger.info("planner_unsupported_metric term=%s", _fold(words[0]))
+    return refuse(NO_METRIC, words)

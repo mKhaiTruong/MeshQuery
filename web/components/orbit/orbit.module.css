@@ -300,6 +300,13 @@
 }
 
 /* Chữ chờ: dải sáng quét qua chữ xám. */
+/* Dưới lời từ chối: app trả lời được gì. */
+.can {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chat-ink) 62%, transparent);
+}
 .shimmer {
   color: transparent;
   background: linear-gradient(90deg, var(--shim-base) 0%, var(--shim-base) 40%, var(--shim-peak) 50%, var(--shim-base) 60%, var(--shim-base) 100%) 0 0 / 250% 100%;

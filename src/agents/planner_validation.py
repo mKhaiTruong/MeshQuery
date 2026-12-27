@@ -21,10 +21,9 @@ from src.agents.planner_channels import (
     _unverified_include_matches,
     _validate_channel_scope,
     channel_filter_issue,
+    missing_channel_issue,
     read_channel_scope,
     sales_channel_filter_issue,
-    unavailable_channel_message,
-    unavailable_channels,
 )
 from src.agents.planner_guards.roas_gap_threshold import (
     _has_roas_gap_evidence,
@@ -348,8 +347,8 @@ def _validate_analysis(
     llm_result = result  # bản gốc của LLM, để chạy lại khi dựng ứng viên đề xuất
     # Kênh chưa có dữ liệu: đọc từ câu gốc, không phụ thuộc output LLM (kể cả output lỗi) → kiểm đầu tiên.
     # Không map về kênh gần nhất, không hỏi lại — báo thẳng là chưa có.
-    if missing := unavailable_channels(ticket.question):
-        return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
+    if issue := missing_channel_issue(ticket.question):
+        return issue
     # LLM hỏi lại câu Sales-only + lọc kênh: chip nào cũng dẫn tới cùng lời từ chối của builder → báo luôn (AR12).
     # LLM READY giữ luồng cũ (builder từ chối) trừ khi guard bên dưới sắp hỏi lại.
     if (

@@ -120,6 +120,12 @@ def unavailable_channel_message(names: list[str]) -> str:
     return f"Chưa có dữ liệu kênh {', '.join(names)}. {AVAILABLE_CHANNELS_NOTE}"
 
 
+def missing_channel_issue(text: str) -> PlannerAnalysis | None:
+    """Refuse a question naming a channel without data: no nearest-channel guess, no ask-back. None when all are known."""
+    missing = unavailable_channels(text)
+    return PlannerAnalysis.unsupported(unavailable_channel_message(missing)) if missing else None
+
+
 def channel_wording_issue(text: str) -> PlannerAnalysis | None:
     """Refuse or ask back when ``text`` names a channel the data cannot answer for.
 
@@ -132,8 +138,8 @@ def channel_wording_issue(text: str) -> PlannerAnalysis | None:
         ``unsupported`` with a reason for a channel without data ("Chỉ lấy Zalo"),
         ``needs_clarification`` for a bare "tt", otherwise None.
     """
-    if missing := unavailable_channels(text):
-        return PlannerAnalysis.unsupported(unavailable_channel_message(missing))
+    if issue := missing_channel_issue(text):
+        return issue
     if _AMBIGUOUS_TT.search(text):
         return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=[_AMBIGUOUS_TT_SUGGESTION])
     return None

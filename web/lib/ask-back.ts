@@ -58,7 +58,18 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^(Ticket đang ở |Ticket không còn |Kế hoạch đã đổi sang revision |Báo cáo đã đổi sang revision ).*$/s, "Someone already moved this ticket on. You’re looking at the latest version now."],
   [/^Đã làm rõ \d+ lần, .*$/s, "No answers left for this one. Ask it again as a new question."],
   [/^Ý bạn là: /, "Did you mean: "],
+  // Từ chối có lý do: src/agents/refusals.py (chữ trong “ ” là chữ của Manager, giữ nguyên) + planner_channels.py
+  [/^Chưa có số liệu cho (“.*”)\.$/s, "There’s no data for $1."],
+  [/^Chưa dự báo được \((“.*”)\): chỉ có số đã xảy ra\.$/s, "No forecasts here ($1), only numbers that already happened."],
+  [/^Không mở dữ liệu khách hàng \((“.*”)\)\.$/s, "Customer data stays closed ($1)."],
+  [/^Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép (“.*”), (“.*”)\. Hãy hỏi thành 2 câu\.$/s,
+    "One question uses the same channels for every period, but this one pairs $1 with $2. Ask them as two questions."],
+  [/^Không tính được (“.*”): chỉ cộng .*$/s, "I can’t work out $1. I can only add or subtract one amount, on one spend or revenue total, for one period."],
+  [/^Câu này không hỏi số liệu nào\.$/, "That doesn’t ask for any numbers."],
+  [/^Chưa có dữ liệu kênh (.+?)\. Dữ liệu hiện có: (.+)\.$/s, "There’s no data for $1. The channels here are $2."],
 ];
+/** Dưới mỗi lời từ chối: app trả lời được gì (Khuê 2026-12-14: từ chối thì phải nói luôn app có gì). */
+export const CAN_ANSWER = "Ask about ad spend, revenue or ROAS, by campaign, channel, week or month.";
 export const english = (message: string | null | undefined): string | undefined =>
   message ? (ENGLISH[message.trim()] ?? ENGLISH_LIKE.reduce((x, [vi, en]) => x.replace(vi, en), message.trim())) : undefined;
 

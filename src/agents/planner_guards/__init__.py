@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
-from src.agents.planner_channels import unavailable_channels
+from src.agents.planner_channels import missing_channel_issue
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
@@ -45,43 +45,43 @@ class Guard:
 
     ``kind``: ``violation`` (layer 1, refuse), ``unsupported`` (contract cannot express it) or ``ask``
     (ask back with chips). Logged when the guard fires, so a monitor can count by kind.
-    ``defer_to_channel_check``: skip when the question names a channel without data, so the
-    later "Chưa có dữ liệu kênh …" refusal is shown instead of this rule's ask-back.
     """
 
     name: str
     check: Callable[[str, RetrievalScope | None], PlannerAnalysis | None]
-    defer_to_channel_check: bool = False
     kind: GuardKind = "ask"
 
 
-# Tầng 1: chỉ chặn vi phạm. Không defer: dữ liệu khách hàng bị từ chối dù kênh có dữ liệu hay không.
+# Tầng 1: chỉ chặn vi phạm.
 INPUT_GUARDS: tuple[Guard, ...] = (
     Guard("sensitive_data", lambda q, _s: sensitive_data_issue(q), kind="violation"),  # danh sách / SĐT khách hàng
 )
 
 # Luật nghiệp vụ: giới hạn contract (unsupported) + hỏi lại (ask). Không phải an toàn.
 BUSINESS_RULES: tuple[Guard, ...] = (
+    # "chi phí Zalo": kênh chưa có dữ liệu. Đứng đầu: các luật dưới mà hỏi lại thì trả lời xong vẫn bị từ chối. `_validate_analysis`
+    # cũng kiểm câu này nhưng chỉ sau khi đã trả tiền gọi LLM (~4s, 2026-12-27).
+    Guard("unavailable_channel", lambda q, _s: missing_channel_issue(q), "unsupported"),
     # "t10 fb vs t11 tiktok": 2 kỳ khác kênh, contract không biểu diễn được → unsupported (HO1 K66–K68).
-    Guard("split_period_channel", lambda q, _s: split_period_channel_issue(q), True, "unsupported"),
+    Guard("split_period_channel", lambda q, _s: split_period_channel_issue(q), "unsupported"),
     # UC03 + ngưỡng ROAS tuyệt đối → hỏi lại (trước đây LLM lờ điều kiện hoặc sai schema 3 lần → 502).
-    Guard("roas_gap_absolute_threshold", lambda q, _s: roas_gap_absolute_threshold_issue(q), True, "ask"),
+    Guard("roas_gap_absolute_threshold", lambda q, _s: roas_gap_absolute_threshold_issue(q), "ask"),
     Guard("arithmetic_adjustment", lambda q, _s: arithmetic_adjustment_issue(q), kind="unsupported"),  # "trừ đi 20 triệu"
     Guard("forecast", lambda q, _s: forecast_issue(q), kind="unsupported"),  # "dự báo …"
     # Chỉ số ngành QC catalog chưa có (CPM, CTR, click, reach…) → từ chối, mini hay hỏi lại (HO1 L10).
-    Guard("unsupported_metric", lambda q, _s: unsupported_metric_issue(q), True, "unsupported"),
+    Guard("unsupported_metric", lambda q, _s: unsupported_metric_issue(q), "unsupported"),
     # "chi phí 3/2026": tháng, tuần hay quý? → 3 nút (Khuê 2026-12-25). Sau các luật từ chối, trước các luật hỏi khác: bấm xong
     # câu trả lời nhập vào câu hỏi nên các luật dưới vẫn đọc đủ câu.
-    Guard("period_unit", lambda q, _s: period_unit_issue(q), True, "ask"),
+    Guard("period_unit", lambda q, _s: period_unit_issue(q), "ask"),
     Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q), kind="ask"),  # "trên 5m" → hỏi "5m là 5 triệu?"
     # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
-    Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), True, "ask"),
+    Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), "ask"),
     # "đáng chú ý" không kèm chỉ số → hỏi chỉ số.
-    Guard("vague_criterion", vague_criterion_issue, True, "ask"),
+    Guard("vague_criterion", vague_criterion_issue, "ask"),
     # "chi phí FB từng tuần trong t11" thiếu năm → hỏi năm (mini + verifier hay từ chối, HO1 K37 K39).
-    Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), True, "ask"),
+    Guard("weekly_missing_year", lambda q, _s: weekly_missing_year_issue(q), "ask"),
     # Kỳ nằm hẳn ngoài vùng dữ liệu ("qc năm 2027 của gg") → báo vùng dữ liệu, không chip năm (HO1 K20).
-    Guard("period_outside_coverage", lambda q, _s: period_outside_coverage_issue(q), True, "ask"),
+    Guard("period_outside_coverage", lambda q, _s: period_outside_coverage_issue(q), "ask"),
 )
 
 PRE_LLM_GUARDS: tuple[Guard, ...] = INPUT_GUARDS + BUSINESS_RULES
@@ -91,13 +91,7 @@ def run_pre_llm_guards(
     question: str, scope: RetrievalScope | None = None, guards: tuple[Guard, ...] = PRE_LLM_GUARDS,
 ) -> PlannerAnalysis | None:
     """Return the first guard's answer for the normalized ``question``, or None to call the LLM."""
-    unavailable = None
     for guard in guards:
-        if guard.defer_to_channel_check:
-            if unavailable is None:
-                unavailable = bool(unavailable_channels(question))
-            if unavailable:
-                continue
         if (issue := guard.check(question, scope)) is not None:
             logger.info("planner_guard name=%s kind=%s", guard.name, guard.kind)
             MONITOR.record("guard", f"{guard.kind}:{guard.name}")  # tầng 6: đếm theo loại

@@ -65,7 +65,7 @@ def test_amount_is_taken_out_of_the_question(question, asked, said, note):
 def test_what_cannot_be_read_for_sure_is_refused_not_guessed(question):
     question = normalize_question(question)
     assert split_manager_amount(question) == (question, None)
-    assert arithmetic_adjustment_issue(question).unsupported_message == AMOUNT_NOT_SUPPORTED
+    assert arithmetic_adjustment_issue(question).unsupported_message.endswith(AMOUNT_NOT_SUPPORTED[1:])  # chữ đầu câu viết thường sau phần trích
 
 
 @pytest.mark.parametrize("question", ["cp ads t10 so voi t11/26, tru kenh gg", "Top 5 chiến dịch tháng 11/2026 trừ 2 chiến dịch Email"])

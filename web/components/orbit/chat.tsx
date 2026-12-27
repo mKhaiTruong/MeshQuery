@@ -13,7 +13,7 @@ import { useCreateTicket } from "@/hooks/mutations";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
-import { askBack, english } from "@/lib/ask-back";
+import { askBack, CAN_ANSWER, english } from "@/lib/ask-back";
 import { Answer } from "./answer";
 import { stoppedWhy } from "./panels";
 import { ReportView } from "./report";
@@ -154,6 +154,17 @@ function lineOf({ error }: Turn, v: TicketView | undefined): { k: string; status
   const { status } = v.ticket;
   if (status === "published" && v.published_report) return { k: status, status, body: <ReportView report={v.published_report} context={v.report_context} /> };
   const text = replyText(v);
+  if (status === "unsupported")
+    return {
+      k: `${status}:${text}`,
+      status,
+      body: (
+        <>
+          <Words text={text} />
+          <p className={s.can}>{CAN_ANSWER}</p>
+        </>
+      ),
+    };
   if (status !== "needs_clarification") return { k: `${status}:${text}`, status, body: <Words text={text} /> };
   return {
     k: `${status}:${text}`,

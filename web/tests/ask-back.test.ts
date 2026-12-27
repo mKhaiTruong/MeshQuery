@@ -47,6 +47,22 @@ test("backend đã hỏi rõ thì dùng câu của backend", () => {
   assert.deepEqual(askBack(null), { ask: undefined, chips: [] });
 });
 
+test("từ chối: nói lại đúng chữ bị vướng, bằng tiếng Anh", () => {
+  // Câu thật của src/agents/refusals.py và planner_channels.py (tests/test_agents/test_refusals.py canh phía Python).
+  const cases: [string, string][] = [
+    ["Chưa có số liệu cho “CPM”, “CTR”.", "There’s no data for “CPM”, “CTR”."],
+    ["Chưa dự báo được (“dự báo”): chỉ có số đã xảy ra.", "No forecasts here (“dự báo”), only numbers that already happened."],
+    ["Không mở dữ liệu khách hàng (“sđt”).", "Customer data stays closed (“sđt”)."],
+    ["Mỗi câu chỉ dùng 1 nhóm kênh cho mọi kỳ, mà câu này ghép “t10 fb”, “t11 tiktok”. Hãy hỏi thành 2 câu.",
+      "One question uses the same channels for every period, but this one pairs “t10 fb” with “t11 tiktok”. Ask them as two questions."],
+    ["Không tính được “cộng thêm 10%”: chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ.",
+      "I can’t work out “cộng thêm 10%”. I can only add or subtract one amount, on one spend or revenue total, for one period."],
+    ["Câu này không hỏi số liệu nào.", "That doesn’t ask for any numbers."],
+    ["Chưa có dữ liệu kênh Zalo. Dữ liệu hiện có: Facebook, Google, TikTok, Email.", "There’s no data for Zalo. The channels here are Facebook, Google, TikTok, Email."],
+  ];
+  for (const [vi, en] of cases) assert.equal(english(vi), en);
+});
+
 test("câu đã trả lời: bấm Yes thì hiện điều đã xác nhận, câu tự gõ giữ nguyên", () => {
   const said = ["dạo này?", "Tháng 10/2026", "Xác nhận: Ý bạn là: ROAS đối soát tháng 10/2026?", " "];
   assert.deepEqual(answersOf({ clarifications: said }), ["dạo này?", "Tháng 10/2026", "ROAS đối soát tháng 10/2026"]);

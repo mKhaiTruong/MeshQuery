@@ -25,8 +25,8 @@ from src.agents.planner_guards.lexicon import word_pattern
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _strip_accents
 from src.agents.prompts import load_prompt
+from src.agents.refusals import NOT_A_DATA_QUESTION, refuse
 from src.flags import flag, registry
-from src.models.schemas import PlannerStatus
 from src.services.pipeline_monitor import MONITOR
 
 logger = logging.getLogger("ai20k.planner")
@@ -127,4 +127,4 @@ async def junk_input_issue(question: str, llm: Runnable | None = None) -> Planne
         return None
     logger.info("planner_junk_input stage=%s", stage)
     MONITOR.record("guard", f"junk:{stage}")
-    return PlannerAnalysis(status=PlannerStatus.UNSUPPORTED)
+    return refuse(NOT_A_DATA_QUESTION)
