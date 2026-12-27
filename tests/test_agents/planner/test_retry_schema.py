@@ -225,6 +225,21 @@ async def test_top_level_channels_do_not_overwrite_filters():
     assert run.analysis.filters.exclude_channels == ["facebook"]
 
 
+async def test_intent_name_in_status_is_read_as_ready():
+    # 2026-12-27: 6/116 recorded gpt-4.1-mini answers wrote the intent name in "status"; each one cost a second paid call.
+    run = await analyze_ticket(
+        PlannerTicket(question=_LIVE_FILTER_QUESTION), llm=provider(_filter_output(exclude_channels=["Facebook"], status="filter_metric"))
+    )
+    assert (run.analysis.status, run.attempts, run.analysis.intent) == ("ready", 1, "filter_metric")
+
+
+@pytest.mark.parametrize("status", ["trend_analysis", "requires_replan", ["filter_metric"], None])
+async def test_any_other_wrong_status_is_still_retried(status):
+    good = _filter_output(exclude_channels=["Facebook"])
+    run = await analyze_ticket(PlannerTicket(question=_LIVE_FILTER_QUESTION), llm=provider({**good, "status": status}, good))
+    assert (run.analysis.status, run.attempts) == ("ready", 2)
+
+
 async def test_missing_metric_domains_filled_from_registry():
     # Live 502: the LLM returned domains ["sales"] for reconciled_roas, which needs marketing + sales.
     output = {

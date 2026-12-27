@@ -654,7 +654,7 @@ def _relocate_misplaced_fields(content: str) -> str:
     The model often understands the request but places channel filters next to
     ``threshold`` instead of inside ``filters``, adds ``metric_scope`` to a
     non-query intent, or lists only part of a metric's domains (``["sales"]`` for
-    ``reconciled_roas``). These are rejected by the strict schema / validation
+    ``reconciled_roas``), or repeats the intent name as ``status``. These are rejected by the strict schema / validation
     (``extra_forbidden`` / ``metric_scope_requires_query_metric`` /
     ``missing_metric_domains``) and surfaced as a 502. Output that is not a JSON
     object is returned unchanged so the normal validation error applies.
@@ -663,7 +663,7 @@ def _relocate_misplaced_fields(content: str) -> str:
         content: Raw JSON text returned by the LLM.
 
     Returns:
-        JSON text with top-level ``channels`` / ``exclude_channels`` moved into
+        JSON text with ``status`` "ready" when it only repeated ``intent``, top-level ``channels`` / ``exclude_channels`` moved into
         ``filters`` (a non-null value already in ``filters`` wins),
         ``metric_scope`` dropped when ``intent`` is not ``query_metric``, and
         ``domains`` extended with each known metric's registry domains, e.g.
@@ -675,6 +675,8 @@ def _relocate_misplaced_fields(content: str) -> str:
         return content
     if not isinstance(data, dict):
         return content
+    if data.get("status") in list(PlannerIntent) and data["status"] == data.get("intent"):
+        data["status"] = PlannerStatus.READY.value  # gpt-4.1-mini, 5% số câu: ghi tên intent vào status
     misplaced = {name: data.pop(name) for name in _FILTER_FIELDS if name in data}
     if misplaced:
         filters = data.get("filters")

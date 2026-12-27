@@ -34,3 +34,10 @@ rag_off:
   flags:
     rag_enabled: off
     rag_examples: off
+
+strong_planner:
+  what: "POC 2026-12-27: gpt-4.1-mini làm Planner chính (đặt thêm MODEL_CLASSIFY=gpt-4.1-mini), không cascade, không refusal verifier. Không so màu với baseline."
+  extends: baseline
+  flags:
+    cascade_model: ""
+    refusal_verifier: off
