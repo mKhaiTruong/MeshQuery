@@ -211,8 +211,14 @@ def test_label_of_a_span_of_weeks(start, end, label):
     ("doanh thu đối soát tuần 36/2026 đến tuần 38/2026", "reconciled_revenue", W36_TO_W38),
     ("dt đối soát t8-t10/2026", "reconciled_revenue", AUG_TO_OCT),
     ("cho mình xem chi phi qc từ tháng 8 tới hết tháng 10/2026 nhé", "ad_spend", AUG_TO_OCT),
+    # "chi phí" trơn = chi phí quảng cáo
+    ("chi phí từ tháng 8 đến tháng 10/2026", "ad_spend", AUG_TO_OCT),
+    # kỳ tương đối + nút đã bấm (poc/2026-12-27-recent-months-total)
+    ("chi phí quảng cáo 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026", "ad_spend", AUG_TO_OCT),
+    ("doanh thu đối soát 3 tháng gần đây\nTháng 8/2026 đến tháng 10/2026", "reconciled_revenue", AUG_TO_OCT),
+    ("TikTok chi bao nhiêu trong 3 tháng qua\nTháng 8/2026 đến tháng 10/2026", "ad_spend", AUG_TO_OCT),
 ])
-@pytest.mark.parametrize("intent", ["query_metric", "trend_analysis"])
+@pytest.mark.parametrize("intent", ["query_metric", "trend_analysis", "compare_period"])
 async def test_a_bare_range_is_one_total_whatever_the_llm_picks(question, metric, period, intent):
     analysis = await ask(question, intent, metric)
     assert (analysis.status, analysis.intent) == (PlannerStatus.READY, "query_metric")
@@ -226,6 +232,16 @@ async def test_a_bare_range_is_one_total_whatever_the_llm_picks(question, metric
     "ROAS đối soát tháng 8/2026 đến tháng 10/2026",  # tỉ lệ, không cộng dồn được
     "doanh thu quy gán và chi phí quảng cáo tháng 8/2026 đến tháng 10/2026",
     "chi phí quảng cáo tháng 8/2026 và tháng 10/2026",
+    "xu hướng chi phí 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "diễn biến chi phí 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "chi phí từng tháng trong 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "so sánh chi phí 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "chi phí 3 tháng gần nhất ra sao\nTháng 8/2026 đến tháng 10/2026",
+    "chi phí nhân sự 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "chi tiết chi phí 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "chỉ tiêu 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "ROAS báo cáo 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
+    "doanh thu 3 tháng gần nhất\nTháng 8/2026 đến tháng 10/2026",
 ])
 def test_any_other_word_leaves_the_llm_reading_alone(question):
     assert not asks_cumulative_range(PlannerTicket(question=question))

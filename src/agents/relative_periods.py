@@ -79,6 +79,13 @@ def relative_period_buttons(question: str, as_of: date, covers: Callable[[date, 
     return []
 
 
+def without_relative_span(text: str) -> str:
+    """Drop "2 tháng gần đây", "last 3 weeks" from ``text``, for a question whose dates were already answered below it."""
+    if span := _SPAN.search(_strip_accents(text).casefold()):
+        return f"{text[:span.start()]} {text[span.end():]}"
+    return text
+
+
 def _next(unit: str, start: date) -> date:
     """First day after the unit starting on ``start``."""
     return _start(unit, start + timedelta(days={"tuần": 7, "tháng": 31, "quý": 92}[unit]))

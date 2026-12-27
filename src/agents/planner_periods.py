@@ -39,7 +39,7 @@ from src.agents.query_registry import (
     data_coverage,
 )
 from src.agents.question_aliases import CHANNEL_DISPLAY
-from src.agents.relative_periods import relative_period_buttons
+from src.agents.relative_periods import relative_period_buttons, without_relative_span
 from src.models.report_context import AskedRange
 from src.models.schemas import PlannerStatus
 
@@ -92,6 +92,7 @@ _MONEY_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenu
 _RANGE_FILLER = _METRIC_REQUEST_WORDS | {*CHANNEL_ALIASES, *CHANNEL_ALIASES.values()} | frozenset(
     "từ tu của cua kênh kenh các cac tất tat cả ca toàn toan bộ bo ở bên ben trên tren được nhé nhe nha ạ a với".split()
 )
+_SPEND_WORDS = re.compile(r"(?<!\w)(?:chi\s+ph[íi]|chi|tiêu(?:\s+tốn)?|tốn|ngốn)(?:\s+(?:hết|tiền))*(?!\w)")
 # Chữ nối 2 đầu của một khoảng, đọc trên bản bỏ dấu: "đến", "tới hết", "cho đến", "den het", "-".
 _RANGE_SEPARATOR = re.compile(r"\s*(?:(?:cho\s+)?(?:den|toi|to)(?:\s+het)?|[-–—])\s*", re.IGNORECASE)
 
@@ -411,17 +412,22 @@ def _cumulative_wording(question: str) -> bool:
 def _only_names_a_range(question: str) -> bool:
     """Return whether the question is one money metric + "<period> đến <period>", channels and filler words, nothing else.
 
+    "2 tháng gần đây" answered with "Tháng 10/2026 đến tháng 11/2026" is such a question. So is "chi phí" or "chi bao nhiêu"
+    without "quảng cáo": the only spend here is ad spend, and any other word ("nhân sự") fails the check at the end.
+
     The LLM reads such a question as a trend one time and as a total the next (eval/weeks W02). Any other word
     ("diễn biến", "theo dõi", "ra sao") may ask for the values one by one → False, the LLM's reading stands.
     "theo từng kênh" is one row per channel over the whole range (eval/channels C07), ROAS included.
     """
     whole = without_split_words(question)
-    text = _metric_text(_TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", whole))
+    text = without_relative_span(_metric_text(_TREND_MONTH_RANGE.sub(r"tháng \1/\4 \2 \3", whole)))
     tokens = list(PERIOD_TOKEN.finditer(text))
     if len(tokens) != 2 or not joins_range(text[tokens[0].end():tokens[1].start()]):
         return False
     text = f"{text[:tokens[0].start()]} {text[tokens[1].end():]}"
     metrics, spans = _metric_label_matches(text, _metric_vocabulary(None))
+    if not metrics and (spend := _SPEND_WORDS.search(text)):
+        metrics, spans = {"ad_spend"}, [spend.span()]
     if len(metrics) != 1 or (whole == question and not metrics <= _MONEY_METRICS):
         return False
     for start, end in sorted(spans, reverse=True):
