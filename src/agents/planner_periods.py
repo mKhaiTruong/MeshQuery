@@ -276,6 +276,30 @@ def ticket_periods(
     return list(dict.fromkeys([*periods, *date_ranges])), partial, hint, roles
 
 
+# "nhầm, tháng 10/2026", "à không, tháng 9/2026", "đổi sang tháng 8/2026". "không tháng 9" (thiếu dấu phẩy) là loại trừ, không nhận.
+_CHANGES_MIND = re.compile(
+    r"^\s*(?:à\s+)?(?:không|ko)\s*,|(?<!\w)(?:à|ờ|nhầm|nham|lộn|lon|cơ|(?:đổi|doi|chuyển|chuyen)\s+(?:sang|qua|thành|thanh))(?!\w)", re.IGNORECASE,
+)
+_PART_OF_A_RANGE = re.compile(r"(?<!\w)(?:từ|tu|đến|den|tới|toi|hết|trước|sau|đầu|giữa|cuối|from|to|since)\s*$", re.IGNORECASE)
+
+
+def _is_another_period(before: str, old: re.Match[str], partial: tuple[str, int], picked: str, rest: str) -> bool:
+    """Whether an answer moves the question to another month / week instead of giving the missing year.
+
+    "chi phí tháng 10" → app: "Tháng 10/2026?" → "à thôi tháng 11/2026 đi": it kept asking for month 10. Not for one end of a range or
+    a trend, where a second period adds to the first ("xu hướng từ tháng 8" → "tháng 11/2026").
+    """
+    if not only_filler(_CHANGES_MIND.sub("", rest)) or _PART_OF_A_RANGE.search(before[:old.start()]) or speaks_of_a_series(before):
+        return False
+    windows, _, date_range, _ = ticket_periods(PlannerTicket(question=picked), comparing=False)
+    if len(windows) != 1 or date_range:
+        return False
+    [(start, end)], (kind, number) = windows, partial
+    if kind == "tuần":
+        return (end - start).days == 7 and start.isocalendar().week != number
+    return kind == "tháng" and 28 <= (end - start).days <= 31 and start.month != number
+
+
 def replace_uncovered_period(question: str) -> str:
     """Put the period a Manager re-picked in place of the one the data does not hold.
 
@@ -285,7 +309,8 @@ def replace_uncovered_period(question: str) -> str:
     data, the app has just said which months those are. An answer line that says more than the period stays.
 
     Only when an answer line names exactly one period, the lines before it name exactly one, that one is not
-    fully covered by any domain, and no line compares anything. Everything else is returned unchanged.
+    fully covered by any domain (or lacks its year and the answer names another one, ``_is_another_period``), and no line
+    compares anything. Everything else is returned unchanged.
     """
     lines = question.split("\n")
     index = 0
@@ -298,11 +323,13 @@ def replace_uncovered_period(question: str) -> str:
             windows, partial, _, _ = ticket_periods(PlannerTicket(question=old[0][0]), comparing=False)
         except (ValueError, OverflowError):
             continue
-        if partial or len(windows) != 1 or any(item.covers(*windows[0]) for item in data_coverage().values()):
-            continue
-        logger.info("planner_uncovered_period_replaced")
         rest = answer[:new[0].start()] + answer[new[0].end():]
         picked = new[0][0] if re.search(r"\d", rest) else _with_covered_year(new[0][0])  # "tháng 10 và 11": không chỉ là tháng 10
+        if len(partial) == 1 and not windows and _is_another_period(before, old[0], partial[0], picked, rest):
+            rest = ""
+        elif partial or len(windows) != 1 or any(item.covers(*windows[0]) for item in data_coverage().values()):
+            continue
+        logger.info("planner_uncovered_period_replaced")
         lines[:index] = (before[:old[0].start()] + picked + before[old[0].end():]).split("\n")
         if only_filler(rest):
             del lines[index]

@@ -26,7 +26,8 @@ def judge(want: str, meant: dict | None, status: str, plan: dict | None) -> str:
         return "guess"
     f = plan["params"]
     # A ROAS plan also lists the spend and revenue it divides: the metric asked for is the one its last operation names.
-    asked = next((op["args"]["metric"] for op in reversed(plan["operations"]) if "metric" in op["args"]), None)
+    args = plan["operations"][-1]["args"]
+    asked = args.get("metric") or (args["metrics"][0] if len(args.get("metrics", [])) == 1 else None)
     got = {"metric": asked, "start": f.get("period_start"), "channels": f.get("channels") or [], "exclude": f.get("exclude_channels") or [], "base": f.get("compare_start")}
     same = got["metric"] == meant["metric"] and got["start"] == str(meant["start"]) and got["base"] == (str(meant["base"]) if "base" in meant else None)
     ranking = next((op["args"] for op in plan["operations"] if "limit" in op["args"]), {})
@@ -44,7 +45,7 @@ def show(paths: list[str], talks: str) -> None:
     rows = [row for path in paths for row in json.loads(Path(path).read_text(encoding="utf-8"))]
     for row in rows:
         last, case = row["steps"][-1], meant[row["id"]]
-        row["verdict"] = judge(case["want"], case.get("plan"), last["status"], last.get("plan")) if len(row["steps"]) > 1 else "not_asked"
+        row["verdict"] = judge(case["want"], case.get("plan"), last["status"], last.get("plan")) if len(row["steps"]) > 1 or not case["a"] else "not_asked"
     table = collections.defaultdict(collections.Counter)
     for row in sorted(rows, key=lambda r: r["id"]):
         table[row["group"]][row["verdict"]] += 1

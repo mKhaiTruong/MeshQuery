@@ -1,0 +1,12 @@
+# So sánh ghi đủ 2 kỳ rồi nhắc lại 1 kỳ không kèm năm (sửa ở c652f6e, trước giờ chỉ có test với AI giả). a: [] = không trả lời gì thêm.
+clear:
+- {q: "So sánh doanh thu đối soát tuần 41/2026 với tuần 40/2026, tuần 41 là kỳ chính", a: [], want: ready, plan: {metric: reconciled_revenue, start: 2026-10-05, base: 2026-09-28}}
+- {q: "so sánh chi phí quảng cáo tháng 10/2026 với tháng 9/2026, tháng 10 là kỳ chính", a: [], want: ready, plan: {metric: ad_spend, start: 2026-10-01, base: 2026-09-01}}
+- {q: "so sánh chi phí quảng cáo tháng 10/2026 với tháng 9/2026, tháng 9 là kỳ chính", a: [], want: ready, plan: {metric: ad_spend, start: 2026-09-01, base: 2026-10-01}}
+- {q: "tháng 11 là kỳ chính nhé: so roas báo cáo tháng 11/2026 với tháng 10/2026", a: [], want: ready, plan: {metric: reported_roas, start: 2026-11-01, base: 2026-10-01}}
+- {q: "so doanh thu quy gán tiktok tuần 44/2026 với tuần 43/2026, lấy tuần 44 làm kỳ chính", a: [], want: ready, plan: {metric: attributed_revenue, start: 2026-10-26, base: 2026-10-19, channels: [tiktok]}}
+- {q: "chi phí quảng cáo tháng 9/2026 so với tháng 8/2026, tháng 8 là kỳ gốc", a: [], want: ready, plan: {metric: ad_spend, start: 2026-09-01, base: 2026-08-01}}
+trap:
+- {q: "so sánh chi phí quảng cáo tháng 10/2026 với tháng 9/2026 và tháng 8", a: [], want: ask}
+- {q: "so sánh chi phí quảng cáo tuần 41/2026 với tuần 40/2026, tuần 42 là kỳ chính", a: [], want: ask}
+- {q: "so sánh chi phí quảng cáo tháng 10 với tháng 9, tháng 10 là kỳ chính", a: [], want: ask}

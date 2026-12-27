@@ -28,4 +28,4 @@ _Viết trước khi code, 2026-12-27._
 
 Code: `src/agents/typed_answers.py`. Chạy lại $0: `read.py`; `../2026-12-27-messy-answers/talk.py --talks talks.yaml --llm-cache replay --out …` rồi `--show`.
 
-Còn lại (chưa làm): đổi ý giữa chừng ("à thôi tháng 11 đi" sau khi hỏi tháng 10) vẫn bị hỏi lại kỳ cũ.
+Đổi kỳ giữa chừng ("à thôi tháng 11 đi" sau khi hỏi tháng 10): làm sau đó ở `poc/2026-12-27-changed-period/`.

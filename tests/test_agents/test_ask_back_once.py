@@ -133,6 +133,37 @@ def test_period_answer_replaces_the_uncovered_one(answer, expected):
     assert _period_answer(f"ROAS báo cáo tháng 5/2026\n{answer}") == expected
 
 
+@pytest.mark.parametrize(("question", "answer", "expected"), [
+    ("chi phí tháng 10", "à thôi tháng 11/2026 đi", "chi phí tháng 11/2026"),
+    ("chi phí tháng 9", "nhầm, tháng 10/2026", "chi phí tháng 10/2026"),
+    ("chi phí tháng 11", "à không, t9/2026", "chi phí tháng 9/2026"),
+    ("chi phí tháng 10", "à tháng 11 cơ", "chi phí tháng 11/2026"),  # dữ liệu chỉ có 1 tháng 11
+    ("chi phí tuần 41", "lộn, tuần 42/2026", "chi phí tuần 42/2026"),
+    ("ROAS tháng 8\nDùng ROAS báo cáo.", "đổi sang tháng 10/2026", "ROAS tháng 10/2026\nDùng ROAS báo cáo."),
+])
+def test_another_period_replaces_the_one_that_lacked_its_year(question, answer, expected):
+    """ "à thôi tháng 11/2026 đi" từng bị hỏi lại "Tháng 10/2026?" mãi (poc/2026-12-27-changed-period)."""
+    assert replace_uncovered_period(normalize_question(f"{question}\n{answer}")).replace("t9/", "tháng 9/") == expected
+
+
+@pytest.mark.parametrize(("question", "answer"), [
+    ("chi phí tháng 10", "tháng 10/2026"),  # chỉ thêm năm: đường cũ
+    ("chi phí tháng 10", "không tháng 9/2026"),
+    ("chi phí tháng 10", "không phải tháng 9/2026"),
+    ("chi phí tháng 10", "và tháng 11/2026"),
+    ("chi phí tháng 10", "trừ tháng 11/2026"),
+    ("chi phí tháng 10", "tuần 42/2026"),
+    ("chi phí tháng 10", "hình như tháng 11/2026 cao hơn"),
+    ("so sánh chi phí tháng 10", "tháng 9/2026"),
+    ("xu hướng chi phí từ tháng 8", "tháng 11/2026"),
+    ("chi phí từ tháng 8", "tháng 11/2026"),
+    ("chi phí đầu tháng 10", "tháng 11/2026"),
+])
+def test_a_second_period_that_adds_or_excludes_is_not_a_replacement(question, answer):
+    text = f"{question}\n{answer}"
+    assert replace_uncovered_period(text) == text
+
+
 def _period_answer(question):
     text = replace_uncovered_period(normalize_question(question))
     return text if text.count("\n") else text.replace("Tháng", "tháng")

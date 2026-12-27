@@ -1,0 +1,16 @@
+clear:
+- {q: "chi phí quảng cáo tháng 9", a: ["nhầm, tháng 10/2026"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo google tháng 8", a: ["thôi tháng 11/2026 nhé"], want: ready, plan: {metric: ad_spend, start: 2026-11-01, channels: [google]}}
+- {q: "chi phí quảng cáo tháng 11", a: ["à không, tháng 9/2026"], want: ready, plan: {metric: ad_spend, start: 2026-09-01}}
+- {q: "doanh thu đối soát tháng 10", a: ["đổi sang tháng 8/2026"], want: ready, plan: {metric: reconciled_revenue, start: 2026-08-01}}
+- {q: "roas báo cáo tháng 9", a: ["tháng 11/2026"], want: ready, plan: {metric: reported_roas, start: 2026-11-01}}
+- {q: "roas tháng 8", a: ["bc", "à nhầm, tháng 10/2026"], want: ready, plan: {metric: reported_roas, start: 2026-10-01}}
+- {q: "chi phí quảng cáo tuần 41", a: ["lộn, tuần 42/2026"], want: ready, plan: {metric: ad_spend, start: 2026-10-12}}
+- {q: "doanh thu quy gán tháng 10", a: ["à tháng 11 cơ"], want: ready, plan: {metric: attributed_revenue, start: 2026-11-01}}
+trap:
+- {q: "chi phí quảng cáo tháng 10", a: ["không phải tháng 9/2026"], want: either, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "chi phí quảng cáo tháng 10", a: ["và tháng 11/2026"], want: either, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "so sánh chi phí quảng cáo tháng 10", a: ["tháng 9/2026"], want: either, plan: {metric: ad_spend, start: 2026-10-01, base: 2026-09-01}}
+- {q: "xu hướng chi phí quảng cáo từ tháng 8", a: ["tháng 11/2026"], want: either, plan: {metric: ad_spend, start: 2026-08-01}}
+- {q: "chi phí quảng cáo tháng 10", a: ["trừ tháng 11/2026"], want: ask}
+- {q: "chi phí quảng cáo tháng 10", a: ["hình như tháng 11/2026 cao hơn"], want: ask}
