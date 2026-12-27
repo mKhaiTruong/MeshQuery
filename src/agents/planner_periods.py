@@ -145,12 +145,29 @@ def explicit_period_roles(question: str, match: re.Match[str]) -> set[str]:
     return {"target" if label in TARGET_LABELS else "base" for label in labels}
 
 
+def _repeated_period(kind: str, number: int, dated: list[Period]) -> Period | None:
+    """Return the dated period that a bare "tuần 41" repeats in "tuần 41/2026 với tuần 40/2026, tuần 41 là kỳ chính".
+
+    Only when the comparison already names its periods in one single year: with "tháng 10/2025 … tháng 9/2026, tháng 10"
+    the bare month may be a third period, so the question is still asked back.
+    """
+    years = {start.isocalendar().year if kind == "tuần" else start.year for start, _ in dated}
+    if len(set(dated)) < 2 or len(years) != 1:
+        return None
+    try:
+        window = _calendar_window(years.pop(), kind, number)
+    except ValueError:
+        return None
+    return window if window in dated else None
+
+
 def ticket_periods(
     ticket: PlannerTicket, comparing: bool
 ) -> tuple[list[Period], list[tuple[str, int]], Period | None, dict[str, Period]]:
     periods: list[Period] = []
     date_ranges: list[Period] = []
     partial: list[tuple[str, int]] = []
+    bare: list[tuple[str, int, set[str]]] = []
     roles: dict[str, Period] = {}
     hint_match = _HINT_TOKEN.fullmatch(ticket.period_hint or "")
     if ticket.period_hint and hint_match is None:
@@ -223,7 +240,7 @@ def ticket_periods(
             ):
                 window = hint
             else:
-                partial.append((kind, number))
+                bare.append((kind, number, explicit_period_roles(ticket.question, match)))
                 continue
             periods.append(window)
         if comparing:
@@ -231,6 +248,14 @@ def ticket_periods(
                 if role in roles and roles[role] != window:
                     raise ValueError("conflicting_comparison_roles")
                 roles[role] = window
+    for kind, number, named_roles in bare:
+        repeated = _repeated_period(kind, number, [*periods, *date_ranges]) if comparing else None
+        if repeated is None:
+            partial.append((kind, number))
+            continue
+        for role in named_roles:
+            if roles.setdefault(role, repeated) != repeated:
+                raise ValueError("conflicting_comparison_roles")
     if not comparing and date_ranges:
         periods = [
             period
