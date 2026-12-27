@@ -35,9 +35,11 @@ from src.agents.query_registry import (
     CHANNEL_ALIASES,
     METRIC_REGISTRY,
     Domain,
+    as_of_date,
     data_coverage,
 )
 from src.agents.question_aliases import CHANNEL_DISPLAY
+from src.agents.relative_periods import relative_period_buttons
 from src.models.report_context import AskedRange
 from src.models.schemas import PlannerStatus
 
@@ -654,13 +656,24 @@ def _covered_months(domains: Iterable[str]) -> list[date]:
     return months
 
 
+def relative_chips(question: str, months: list[date]) -> list[str]:
+    """Buttons for "tuần trước", "3 tháng gần nhất"… inside ``months`` (covered months, newest first); ``[]`` when none is named."""
+    if not months:
+        return []
+    end = (months[0].replace(day=28) + timedelta(days=4)).replace(day=1)
+    return relative_period_buttons(question, as_of_date(), lambda first, last: months[-1] <= first and last <= end)
+
+
 def _period_chips(ticket: PlannerTicket, domains: Iterable[str]) -> list[str]:
     """Build month chips from the domains' data coverage, e.g. ``["Tháng 11/2026", "Tháng 10/2026"]``.
 
     A month the question names without a year ("Tháng 10 thế nào?") gives only that month in
-    each covered year; otherwise the ``_MAX_PERIOD_CHIPS`` newest covered months. Newest first.
+    each covered year; a relative period ("tuần trước", "3 tháng gần nhất") gives that period first, in
+    its own unit; otherwise the ``_MAX_PERIOD_CHIPS`` newest covered months. Newest first.
     """
     months = _covered_months(domains)
+    if chips := relative_chips(ticket.question, months):
+        return chips
     try:
         _, partial, _, _ = ticket_periods(ticket, comparing=False)
     except (ValueError, OverflowError):

@@ -9,7 +9,7 @@ import { ArrowUp } from "lucide-react";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
 import { useClarify } from "@/hooks/mutations";
 import { ApiRequestError } from "@/lib/api-error";
-import { askBack, english } from "@/lib/ask-back";
+import { askBack, english, weekDates } from "@/lib/ask-back";
 import { FEEDBACK_MAX, type ClarificationAnswer, type TicketView } from "@/lib/contract";
 import s from "./answer.module.css";
 
@@ -55,6 +55,7 @@ export function Answer({ view }: { view: TicketView }) {
         {chips.map((x) => (
           <button key={x} type="button" className={s.pill} data-picked={picked === x} disabled={busy} onClick={() => send({ choice: x }, x)}>
             {x}
+            {weekDates(x) && <span className={s.days}> {weekDates(x)}</span>}
           </button>
         ))}
         <form className={s.own} onSubmit={onSubmit}>

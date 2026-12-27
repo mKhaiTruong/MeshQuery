@@ -6,6 +6,7 @@ import re
 from datetime import date
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.ask_back_buttons import spending_without_period
 from src.agents.capability_parameters import (
     extract_ranking,
     extract_threshold,
@@ -195,6 +196,8 @@ def _missing_slot_clarification(
         threshold and other cases).
     """
     matches, _ = _metric_label_matches(question, vocabulary)
+    if not matches and spending_without_period(ticket, result.metrics, question):
+        matches = {"ad_spend"}
     if not matches:
         accepts = CAPABILITY_REGISTRY[PlannerIntent.QUERY_METRIC].accepts_metrics
         terms = {

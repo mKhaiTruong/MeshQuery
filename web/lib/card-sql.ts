@@ -75,7 +75,7 @@ const conditions = (sql: string) =>
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Ngày đầu của kỳ và ngày đầu kỳ sau: "2026-10" → 2026-10-01, 2026-11-01 · tuần ISO tính từ thứ Hai. */
-function bounds(period: string): [string, string] | null {
+export function bounds(period: string): [string, string] | null {
   const m = /^(\d{4})-(W?)(\d{2})$/.exec(period);
   if (!m) return null;
   const [y, n] = [Number(m[1]), Number(m[3])];

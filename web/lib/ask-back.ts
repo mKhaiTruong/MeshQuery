@@ -1,4 +1,5 @@
 import { RATE_LIMITED_MESSAGE } from "./api-error";
+import { bounds } from "./card-sql";
 import type { ApiError, TicketView } from "./contract";
 
 /**
@@ -93,6 +94,17 @@ export const english = (message: string | null | undefined): string | undefined 
 /** Những gì Manager đã trả lời, theo thứ tự. Bấm Yes được lưu là "Xác nhận: Ý bạn là: X?" → chỉ lấy X. */
 export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>
   (view.clarifications ?? []).map((x) => x.replace(/^Xác nhận: (?:Ý bạn là: )?(.*?)\??$/s, "$1").trim()).filter(Boolean);
+
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+/** Không ai nhớ "tuần 48" là ngày nào: nút tuần ghi thêm ngày. "Tuần 48/2026" → "23 – 29 Nov"; nút khác → undefined. */
+export function weekDates(chip: string): string | undefined {
+  const m = /^tuần (\d{1,2})\/(\d{4})(?: đến tuần (\d{1,2})\/(\d{4}))?$/i.exec(chip.trim());
+  if (!m) return undefined;
+  const from = bounds(`${m[2]}-W${m[1].padStart(2, "0")}`), to = bounds(`${m[4] ?? m[2]}-W${(m[3] ?? m[1]).padStart(2, "0")}`);
+  if (!from || !to) return undefined;
+  const [a, b] = [DAY.format(Date.parse(from[0])), DAY.format(Date.parse(to[1]) - 864e5)];
+  return a.slice(-3) === b.slice(-3) ? `${a.slice(0, -4)} – ${b}` : `${a} – ${b}`;
+}
 
 export function askBack(error: ApiError | null | undefined): { ask: string | undefined; chips: string[] } {
   const all = error?.suggestions ?? [];

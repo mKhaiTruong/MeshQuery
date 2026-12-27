@@ -45,7 +45,7 @@ async def test_prose_becomes_buttons_for_the_first_missing_thing(question, readi
 
 
 @pytest.mark.parametrize("question", [
-    "cp trong tuần vừa rồi",                          # không có nút tuần đúng
+    "cp trong tuần này",                              # tuần chưa hết: dữ liệu chưa có
     "cp mấy tháng gần đây của năm 2026",               # đã nói kỳ, code không đọc được
     "campaign nào có chi phí quảng cáo cao tháng 10/2026",  # thiếu ngưỡng: Manager phải tự gõ số
 ])

@@ -4,7 +4,7 @@ Live (2026-12-27, AR12 + HO1 + weeks): 63 of 239 ask-backs were a long sentence 
 của tháng 9 và tháng 10…") with nothing to press. Code reads what is missing itself, one thing at a time: metric, then period
 (or only its year), base period, ranking, and offers values the data holds. A button that was already pressed is never asked again.
 The coverage note and the trend range hint keep their sentence and get buttons under it. Other prompts written by code rules stay
-as they are: they name a real conflict. When code cannot tell what is missing (a threshold, "tuần vừa rồi") the LLM's sentence stays.
+as they are: they name a real conflict. When code cannot tell what is missing (a threshold, "mấy tháng gần đây") the LLM's sentence stays.
 """
 
 import logging
@@ -26,7 +26,7 @@ from src.agents.planner_metrics import (
 )
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import COMPARE_WORDS, PERIOD_TOKEN
-from src.agents.planner_periods import _covered_months, _period_chips, ticket_periods
+from src.agents.planner_periods import _covered_months, _period_chips, relative_chips, ticket_periods
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
 from src.agents.question_aliases import normalize_question
 from src.models.schemas import PlannerStatus
@@ -129,7 +129,7 @@ def _missing_value_buttons(
     vocabulary = _metric_vocabulary(scope)
     question = _metric_text(ticket.question)
     metrics = _metric_label_matches(_metric_text(pressed) if pressed else question, vocabulary)[0]
-    if not metrics and raw.metrics and all(_has_trace(name, question) for name in raw.metrics):
+    if not metrics and raw.metrics and all(has_trace(name, question) for name in raw.metrics):
         metrics = set(raw.metrics)  # "roas: bc cao, ds thấp", "ngốn nhất": không đủ tên, nhưng câu có dấu vết của đúng loại LLM đọc
     if not metrics and pressed is None:
         families = {
@@ -153,10 +153,24 @@ def _missing_value_buttons(
     )
 
 
-def _has_trace(metric: str, question: str) -> bool:
+def has_trace(metric: str, question: str) -> bool:
     """Whether the question holds a word of this metric's kind, so the LLM read it rather than guessed it."""
     pattern = _SPENDING if metric == "ad_spend" else _METRIC_HINTS.get(metric)
     return pattern is not None and bool(pattern.search(question))
+
+
+def spending_without_period(ticket: PlannerTicket, metrics: list[str], question: str) -> bool:
+    """ "tháng trước TikTok tiêu bao nhiêu tiền": the metric is clear without its name, so only the period is asked.
+
+    With a period the question lacks something else (HO1 K76 "Fb ngốn hơn tiktok… tình hình 10/2026"): it keeps the metric buttons.
+    """
+    if metrics != ["ad_spend"] or not has_trace("ad_spend", question):
+        return False
+    try:
+        periods, _, date_range, _ = ticket_periods(ticket, comparing=False)
+    except (ValueError, OverflowError):
+        return False
+    return not periods and not date_range
 
 
 def _missing_period_buttons(ticket: PlannerTicket, raw: PlannerAnalysis, domains: set[str]) -> list[str] | None:
@@ -164,6 +178,8 @@ def _missing_period_buttons(ticket: PlannerTicket, raw: PlannerAnalysis, domains
     periods, partial, date_range, _ = ticket_periods(ticket, comparing=False)
     if periods or date_range:
         return []
+    if not partial and (chips := relative_chips(ticket.question, _covered_months(domains))):
+        return chips
     if _WEEK.search(ticket.question) or any(kind != "tháng" for kind, _ in partial):
         return None
     if not partial:

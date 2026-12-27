@@ -17,7 +17,7 @@ from src.agents.ask_back_buttons import with_buttons
 from src.agents.planner_guards.roas_gap_threshold import _has_roas_gap_evidence
 from src.agents.planner_metrics import named_metrics
 from src.agents.planner_models import PlannerAnalysis, PlannerTicket
-from src.agents.planner_periods import _covered_months, _period_chips, ticket_periods
+from src.agents.planner_periods import _covered_months, _period_chips, relative_chips, ticket_periods
 from src.agents.planner_validation import _relocate_misplaced_fields, _validate_analysis
 from src.agents.query_registry import METRIC_REGISTRY, PlannerIntent
 from src.flags import flag
@@ -198,13 +198,14 @@ def missing_period_chips(
         validated.status != PlannerStatus.NEEDS_CLARIFICATION or validated.proposed is not None
         or validated.suggestions != raw.suggestions or raw.intent is None or not raw.metrics
         or any(metric not in METRIC_REGISTRY for metric in raw.metrics)
-        or re.search(r"\btuần\b", ticket.question, re.IGNORECASE)
     ):
         return None
     try:
         if any(ticket_periods(ticket, comparing=False)[:3]):
             return None
         domains = {str(domain) for metric in raw.metrics for domain in METRIC_REGISTRY[metric].domains}
+        if re.search(r"\btuần\b", ticket.question, re.IGNORECASE) and not relative_chips(ticket.question, _covered_months(domains)):
+            return None
         chips = _period_chips(ticket, domains)
         if not chips:
             return None

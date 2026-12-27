@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RATE_LIMITED_MESSAGE } from "../lib/api-error";
-import { answersOf, askBack, english } from "../lib/ask-back";
+import { answersOf, askBack, english, weekDates } from "../lib/ask-back";
 
 const GENERIC = "Cần làm rõ yêu cầu phân tích.";
 const err = (suggestions: string[], message = GENERIC) => ({ code: "needs_clarification" as const, message, suggestions });
@@ -22,6 +22,14 @@ test("gợi ý là câu hỏi / lời nhắc thì thành câu hỏi, không thà
     "Dữ liệu hiện có từ 08/2026 đến 11/2026 — chọn kỳ nằm trong khoảng này.",
   ])
     assert.deepEqual(askBack(err([x])), { ask: english(x), chips: [] });
+});
+
+test("nút tuần ghi thêm ngày, nút khác thì không", () => {
+  assert.equal(weekDates("Tuần 48/2026"), "23 – 29 Nov");
+  assert.equal(weekDates("Tuần 49/2026"), "30 Nov – 6 Dec");
+  assert.equal(weekDates("Tuần 45/2026 đến tuần 48/2026"), "2 – 29 Nov");
+  assert.equal(weekDates("Tuần 1/2027"), "4 – 10 Jan"); // 2026 có 53 tuần
+  for (const x of ["Tháng 11/2026", "Quý 3/2026", "Dùng chi phí quảng cáo."]) assert.equal(weekDates(x), undefined);
 });
 
 test("chỉ có nút: câu hỏi chung chung được thay bằng câu hỏi đúng loại nút", () => {
