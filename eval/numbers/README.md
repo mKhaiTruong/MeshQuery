@@ -49,6 +49,6 @@ Sửa ở `src/services/executor.py::clean_name`, lúc kết quả SQL đi vào 
 |---|---|---|
 | ROAS đối soát bỏ doanh thu ra mà không nói | 490 | **0** |
 
-Dữ liệu mới (36 bộ, seed 21 + 22): 11.069 báo cáo, 0 sai, 0 sập. Bộ soát nhớ truy vấn đã chạy (9/10 câu lặp lại y hệt) nên nhanh hơn ~5 lần.
+Dữ liệu mới (36 bộ, seed 21 + 22): 11.069 báo cáo, 0 sai, 0 sập. Bộ soát nhớ truy vấn đã chạy (9/10 câu lặp lại y hệt) nên nhanh hơn ~2 lần (7 bộ: 11 → 6 giây).
 
 **Chưa kiểm được ở đây:** Planner đọc câu hỏi có đúng không (các bộ `ar12`, `ho1`… lo), khác biệt giữa DuckDB và Postgres, biểu đồ trên web.
