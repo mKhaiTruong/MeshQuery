@@ -25,7 +25,7 @@ from src.services.ticket_adapters import LlmPlanner  # noqa: E402
 
 ASK, REFUSE = "needs_clarification", "unsupported"
 DOMAINS = {"ad_spend": ["marketing"], "attributed_revenue": ["marketing"], "reported_roas": ["marketing"],
-           "reconciled_roas": ["marketing", "sales"]}
+           "reconciled_roas": ["marketing", "sales"], "reconciled_revenue": ["sales"]}
 
 
 def reading(metric, start, end, scope="channel", *, grain="month", channels=None, without=None):

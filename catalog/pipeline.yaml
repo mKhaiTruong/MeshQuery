@@ -79,8 +79,15 @@ nodes:
     stage: plan
     file: src/agents/planner_code_decides.py
     flag: code_decides
+  refusal_decision:
+    label: "Kiểm từ chối: chọn 1 đáp án (Jev)"
+    kind: llm
+    stage: plan
+    file: src/services/decisions.py
+    prompt: refusal_decision.md
+    model: typesafe/jev-1.16
   refusal_verifier:
-    label: "Kiểm từ chối"
+    label: "Kiểm từ chối (dự phòng)"
     kind: llm
     stage: plan
     file: src/agents/planner.py
@@ -93,8 +100,15 @@ nodes:
     stage: plan
     file: src/agents/planner.py
     model: gpt-4.1-mini
+  metric_decision:
+    label: "Kiểm metric: chọn 1 đáp án (Jev)"
+    kind: llm
+    stage: plan
+    file: src/services/decisions.py
+    prompt: metric_decision.md
+    model: typesafe/jev-1.16
   metric_verifier:
-    label: "Kiểm metric của plan"
+    label: "Kiểm metric của plan (dự phòng)"
     kind: llm
     stage: plan
     file: src/agents/planner.py
@@ -186,10 +200,15 @@ edges:
   - [planner, code_decides]
   - [planner, cascade, "hỏi lại / lỗi"]
   - [cascade, code_decides]
-  - [code_decides, refusal_verifier, "từ chối"]
+  - [code_decides, refusal_decision, "từ chối"]
+  - [refusal_decision, cascade, "thiếu thông tin"]
+  - [refusal_decision, clarify, "ngoài phạm vi → từ chối"]
+  - [refusal_decision, refusal_verifier, "lỗi / tắt"]
   - [refusal_verifier, cascade, "thiếu thông tin"]
   - [refusal_verifier, clarify, "ngoài phạm vi → từ chối"]
-  - [code_decides, metric_verifier, "ready"]
+  - [code_decides, metric_decision, "ready"]
+  - [metric_decision, gate1]
+  - [metric_decision, metric_verifier, "lỗi / tắt"]
   - [code_decides, clarify, "hỏi lại: thiếu / mơ hồ slot"]
   - [clarify, question, "Manager trả lời"]
   - [clarify, sql_examples, "unsupported"]

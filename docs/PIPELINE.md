@@ -2,7 +2,7 @@
 
 <!-- Sinh từ catalog/pipeline.yaml: python -m src.pipeline_map. Đừng sửa tay. -->
 
-**10 node LLM** (7 bật mặc định) · **3 node RAG** (2 bật mặc định). Nét đứt = tắt mặc định. 🤖 LLM · 📚 RAG · 🛡️ guard · ⚙️ code · 🧑 người duyệt · 💬 vào / ra.
+**12 node LLM** (9 bật mặc định) · **3 node RAG** (2 bật mặc định). Nét đứt = tắt mặc định. 🤖 LLM · 📚 RAG · 🛡️ guard · ⚙️ code · 🧑 người duyệt · 💬 vào / ra.
 
 ```mermaid
 flowchart TD
@@ -16,9 +16,11 @@ flowchart TD
     n_business_context[("📚 Ngữ cảnh nghiệp vụ (từ khoá)")]
     n_planner(["🤖 Planner: trích slot<br/><small>gpt-4o-mini</small>"])
     n_code_decides["⚙️ Code phán: ready / hỏi lại / từ chối"]
-    n_refusal_verifier(["🤖 Kiểm từ chối<br/><small>gpt-4.1-mini</small>"])
+    n_refusal_decision(["🤖 Kiểm từ chối: chọn 1 đáp án (Jev)<br/><small>typesafe/jev-1.16</small>"])
+    n_refusal_verifier(["🤖 Kiểm từ chối (dự phòng)<br/><small>gpt-4.1-mini</small>"])
     n_cascade(["🤖 Cascade: hỏi lại model mạnh<br/><small>gpt-4.1-mini</small>"])
-    n_metric_verifier(["🤖 Kiểm metric của plan<br/><small>gpt-4o-mini</small>"])
+    n_metric_decision(["🤖 Kiểm metric: chọn 1 đáp án (Jev)<br/><small>typesafe/jev-1.16</small>"])
+    n_metric_verifier(["🤖 Kiểm metric của plan (dự phòng)<br/><small>gpt-4o-mini</small>"])
     n_clarify("💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối")
     n_rag_sql(["🤖 RAG-SQL: nháp SQL cho câu lạ<br/><small>tắt mặc định</small>"])
     n_sql_examples[("📚 SQL mẫu đã kiểm (từ khoá)<br/><small>tắt mặc định</small>")]
@@ -53,10 +55,15 @@ flowchart TD
   n_planner --> n_code_decides
   n_planner -->|"hỏi lại / lỗi"| n_cascade
   n_cascade --> n_code_decides
-  n_code_decides -->|"từ chối"| n_refusal_verifier
+  n_code_decides -->|"từ chối"| n_refusal_decision
+  n_refusal_decision -->|"thiếu thông tin"| n_cascade
+  n_refusal_decision -->|"ngoài phạm vi → từ chối"| n_clarify
+  n_refusal_decision -->|"lỗi / tắt"| n_refusal_verifier
   n_refusal_verifier -->|"thiếu thông tin"| n_cascade
   n_refusal_verifier -->|"ngoài phạm vi → từ chối"| n_clarify
-  n_code_decides -->|"ready"| n_metric_verifier
+  n_code_decides -->|"ready"| n_metric_decision
+  n_metric_decision --> n_gate1
+  n_metric_decision -->|"lỗi / tắt"| n_metric_verifier
   n_code_decides -->|"hỏi lại: thiếu / mơ hồ slot"| n_clarify
   n_clarify -->|"Manager trả lời"| n_question
   n_clarify -->|"unsupported"| n_sql_examples
@@ -88,8 +95,10 @@ flowchart TD
   class n_business_context rag
   class n_planner llm
   class n_code_decides code
+  class n_refusal_decision llm
   class n_refusal_verifier llm
   class n_cascade llm
+  class n_metric_decision llm
   class n_metric_verifier llm
   class n_clarify io
   class n_rag_sql llm
@@ -121,9 +130,11 @@ flowchart TD
 | 📚 Ngữ cảnh nghiệp vụ (từ khoá) | rag |  | `rag_enabled` | `src/agents/agentic_rag/planner_context.py` |
 | 🤖 Planner: trích slot | llm | gpt-4o-mini |  | `src/agents/planner.py` |
 | ⚙️ Code phán: ready / hỏi lại / từ chối | code |  | `code_decides` | `src/agents/planner_code_decides.py` |
-| 🤖 Kiểm từ chối | llm | gpt-4.1-mini | `refusal_verifier` | `src/agents/planner.py` |
+| 🤖 Kiểm từ chối: chọn 1 đáp án (Jev) | llm | typesafe/jev-1.16 |  | `src/services/decisions.py` |
+| 🤖 Kiểm từ chối (dự phòng) | llm | gpt-4.1-mini | `refusal_verifier` | `src/agents/planner.py` |
 | 🤖 Cascade: hỏi lại model mạnh | llm | gpt-4.1-mini |  | `src/agents/planner.py` |
-| 🤖 Kiểm metric của plan | llm | gpt-4o-mini |  | `src/agents/planner.py` |
+| 🤖 Kiểm metric: chọn 1 đáp án (Jev) | llm | typesafe/jev-1.16 |  | `src/services/decisions.py` |
+| 🤖 Kiểm metric của plan (dự phòng) | llm | gpt-4o-mini |  | `src/agents/planner.py` |
 | 💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối | io |  |  | `src/services/ticket_service.py` |
 | 🤖 RAG-SQL: nháp SQL cho câu lạ | llm |  | `rag_sql` · tắt | `src/agents/rag_sql.py` |
 | 📚 SQL mẫu đã kiểm (từ khoá) | rag |  | `rag_sql` · tắt | `src/agents/rag_sql.py` |

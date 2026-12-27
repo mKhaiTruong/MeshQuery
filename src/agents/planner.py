@@ -259,6 +259,7 @@ from src.agents.query_registry import (
 )
 from src.agents.question_aliases import normalize_question
 from src.agents.question_frames import forget, frame_version, read_frame, recall, remember
+from src.agents.second_opinion import MATCH, UNLISTED, metric_opinion, refusal_opinion
 from src.flags import flag, registry
 from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus
@@ -392,6 +393,7 @@ async def _verify_query_metric(
     analysis: PlannerAnalysis,
     llm: Runnable | None,
     scope: RetrievalScope | None,
+    asked: str,
 ) -> PlannerAnalysis:
     """Check that a ready query_metric asks for the metric the Planner chose.
 
@@ -406,6 +408,7 @@ async def _verify_query_metric(
         analysis: Ready query_metric analysis from the Planner.
         llm: Injected runnable, or None for the "classify" model (temperature 0).
         scope: Caller's Knowledge scope, which limits the definitions sent.
+        asked: The Manager's own words, for the decision model: aliases turn "chi tiền thuê văn phòng" into ad spend.
 
     Returns:
         ``analysis`` unchanged on a ``match`` verdict naming the same metric, otherwise
@@ -446,6 +449,10 @@ async def _verify_query_metric(
     if metric not in definitions:
         return clarification
     shown = [metric, *_confusable_metrics(metric, vocabulary, definitions)]
+    if llm is None and (choice := await metric_opinion(asked, metric, shown[1:], definitions)):
+        if choice == MATCH:
+            return analysis
+        return ask([metric, choice] if choice in definitions else [metric, *(n for n in definitions if n != metric)] if choice == UNLISTED else shown)
     payload = {
         "question": ticket.question.strip(),
         "planner_metric": metric,
@@ -598,7 +605,7 @@ async def _analyze_normalized(
         return read_answer(content, ticket, knowledge_scope)
 
     async def classify() -> PlannerRun:
-        return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope)
+        return await _classify_and_verify(list(messages), llm, decode, observe_response, llm_ticket, knowledge_scope, raw_question)
 
     strong = flag("cascade_model")
     if not strong or llm is not None:  # cascade chỉ áp cho provider thật; llm inject (test/eval echo) giữ nguyên
@@ -612,7 +619,7 @@ async def _analyze_normalized(
         current_step().event("cascade_escalate", reason=str(exc), model=strong)
         return await _escalate(classify, strong)
     if run.analysis.status == PlannerStatus.UNSUPPORTED and flag("refusal_verifier"):
-        return await _review_refusal(run, ticket.question, classify, strong)
+        return await _review_refusal(run, ticket.question, classify, strong, raw_question)
     if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
         return run
     logger.info("planner_cascade_escalate reason=needs_clarification model=%s", strong)
@@ -642,26 +649,30 @@ def _cascade_error(reason: str) -> bool:
 
 @traced("planner.review_refusal", inputs=lambda run, question, *_: run.analysis, output=lambda run: run.analysis)
 async def _review_refusal(
-    run: PlannerRun, question: str, classify: Callable[[], Awaitable[PlannerRun]], strong: str,
+    run: PlannerRun, question: str, classify: Callable[[], Awaitable[PlannerRun]], strong: str, asked: str,
 ) -> PlannerRun:
     """Cheap model refused: a narrow verifier on ``strong`` decides out_of_scope (keep) vs needs_info (re-plan).
 
+    The one-pass decision model is asked first (on ``asked``, the Manager's own words), the ``strong`` LLM only when that one is off or failed.
     Any verifier / strong-model failure keeps the cheap refusal.
     """
-    messages = [
-        SystemMessage(content=load_prompt("refusal_verifier.md")),
-        HumanMessage(content=json.dumps({"question": question.strip()}, ensure_ascii=False)),
-    ]
     token = _classify_model.set(strong)
     try:
-        decision, _, _ = await run_classifier(messages, None, RefusalVerification.model_validate_json, max_attempts=1)
+        verdict = await refusal_opinion(asked)
+        if verdict is None:
+            messages = [
+                SystemMessage(content=load_prompt("refusal_verifier.md")),
+                HumanMessage(content=json.dumps({"question": question.strip()}, ensure_ascii=False)),
+            ]
+            decision, _, _ = await run_classifier(messages, None, RefusalVerification.model_validate_json, max_attempts=1)
+            verdict = decision.verdict
+            logger.info("planner_refusal_verifier verdict=%s reason=%s", verdict, decision.reason)
     except (PlannerError, LLMBudgetExceededError) as exc:
         logger.warning("planner_refusal_verifier_failed reason=%s", type(exc).__name__)
         return run
     finally:
         _classify_model.reset(token)
-    logger.info("planner_refusal_verifier verdict=%s reason=%s", decision.verdict, decision.reason)
-    if decision.verdict == "out_of_scope":
+    if verdict == "out_of_scope":
         return run
     try:
         return await _escalate(classify, strong)
@@ -686,6 +697,7 @@ async def _classify_and_verify(
     observe_response: Callable[[object, float], None] | None,
     llm_ticket: PlannerTicket,
     knowledge_scope: RetrievalScope | None,
+    asked: str,
 ) -> PlannerRun:
     accepted = ""
 
@@ -696,13 +708,13 @@ async def _classify_and_verify(
 
     analysis, attempts, errors = await run_classifier(messages, llm, keep, observe_response=observe_response)
     if analysis.status == PlannerStatus.READY and analysis.intent == PlannerIntent.QUERY_METRIC:
-        analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope)
+        analysis = await _verify_query_metric(llm_ticket, analysis, llm, knowledge_scope, asked)
     elif analysis.proposed is not None and analysis.proposed.intent != PlannerIntent.QUERY_METRIC:
         pass  # verifier chỉ chấm query_metric; ứng viên khác (UC03 đoán năm) đã qua full READY validation
     elif analysis.proposed is not None:
         # Ứng viên đề xuất qua cùng verifier như query_metric READY; verifier bác → bỏ, chỉ hỏi lại như cũ.
         try:
-            verified = await _verify_query_metric(llm_ticket, analysis.proposed, llm, knowledge_scope)
+            verified = await _verify_query_metric(llm_ticket, analysis.proposed, llm, knowledge_scope, asked)
         except LLMBudgetExceededError:
             # Hết trần LLM/ngày ở lượt verifier phụ: không biến câu hỏi lại đã có thành 429.
             logger.info("planner_proposal_dropped reason=llm_budget")

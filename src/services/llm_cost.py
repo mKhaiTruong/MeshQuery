@@ -30,6 +30,7 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "gpt-4o": (2.50, 1.25, 10.00),
     "gpt-4.1-mini": (0.40, 0.10, 1.60),
     "gpt-4.1": (2.00, 0.50, 8.00),
+    "typesafe/jev-1.16": (0.021, 0.021, 0.0),  # https://openrouter.ai/typesafe/jev-1.16 (2026-12-27)
 }
 _VN = timezone(timedelta(hours=7))
 

@@ -50,6 +50,8 @@ from src.agents.planner_metrics import (
     _query_metric_issue,
     _rank_without_metric,
     _unqualified_metric_terms,
+    names_both_roas,
+    picks_campaigns,
 )
 from src.agents.planner_models import AnalysisFilters, PlannerAnalysis, PlannerTicket
 from src.agents.planner_patterns import (
@@ -108,6 +110,7 @@ _ROAS_GAP_CHOICES = (
 )
 
 
+_RANKING_CLARIFICATION = "Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất."
 _CAMPAIGN_SCOPE = re.compile(r"\b(?:theo(?: từng)?|từng|mỗi|per|by)\s+(?:campaigns?|camps?|chiến dịch)\b")
 
 
@@ -453,6 +456,19 @@ def _validate_analysis(
             "filters": previous.model_copy(update={"compare_start": None, "compare_end": None, "low_ratio": None}),
         })
 
+    if result.status == PlannerStatus.READY and result.intent == PlannerIntent.QUERY_METRIC and result.metrics and picks_campaigns(ticket.question):
+        # "liệt kê campaign ROAS trên 4", "chiến dịch nào … nhất" mà LLM chọn 1 số tổng: trả lời sai câu hỏi mà không ai thấy.
+        # Câu có đúng 1 ngưỡng / 1 chiều xếp thì code đọc được → lọc / xếp hạng; không thì hỏi lại. Nhắc cả 2 loại ROAS
+        # ("báo cáo đẹp hơn thực tế nhiều nhất") là hỏi độ chênh: xếp theo 1 loại vẫn sai ý.
+        both = _has_roas_gap_evidence(ticket.question) or names_both_roas(ticket.question)
+        intent = None if both else PlannerIntent.FILTER_METRIC if extract_threshold(ticket.question, result.metrics[0]) else (
+            PlannerIntent.RANK_METRIC if extract_ranking(ticket.question) else None)
+        logger.info("planner_total_for_picked_campaigns metric=%s intent=%s", result.metrics[0], intent)
+        if intent is None:
+            choices = _ROAS_GAP_CHOICES if both else [_RANKING_CLARIFICATION]
+            return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=list(choices))
+        result = result.model_copy(update={"intent": intent, "metric_scope": None})
+
     filters = result.filters or AnalysisFilters()
     folded_question = ticket.question.casefold()
     # Câu đã qua normalize_question ("kênh gg" → "kênh Google") mà LLM vẫn chép alias "gg": alias không còn
@@ -580,7 +596,7 @@ def _validate_analysis(
         # Theo kênh: LLM đọc câu "chiến dịch nào … nhất" nên trả top 1; số kênh do code quyết, chỉ chiều xếp phải khớp.
         agrees = result.ranking is None or (result.ranking.direction == ranking.direction if scope and ranking else result.ranking == ranking)
         if ranking is None or not agrees:
-            suggestions.append("Ghi rõ số chiến dịch từ 1 đến 100 và xếp theo giá trị cao nhất hay thấp nhất.")
+            suggestions.append(_RANKING_CLARIFICATION)
     if result.intent == PlannerIntent.FILTER_METRIC:
         threshold = extract_threshold(ticket.question, result.metrics[0])
         if roas_filter_chip:

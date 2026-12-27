@@ -219,7 +219,7 @@ async def test_verifier_receives_chosen_and_confusable_definitions(metric, shown
         {"status": "ready", "intent": "query_metric", "domains": ["marketing", "sales"], "metrics": [metric]}
     ))
     client = provider({"verdict": "match", "metric": metric, "quote": None})
-    result = await _verify_query_metric(PlannerTicket(question="Chỉ số này tháng 10/2026"), analysis, client, None)
+    result = await _verify_query_metric(PlannerTicket(question="Chỉ số này tháng 10/2026"), analysis, client, None, "")
     sent = json.loads(client.ainvoke.await_args.args[0][-1].content)
     assert list(sent["definitions"])[0] == metric
     assert set(sent["definitions"]) == set(shown)
@@ -402,7 +402,7 @@ async def test_verifier_sees_channel_and_keeps_ready():
     ))
     client = provider({"verdict": "match", "metric": "ad_spend", "quote": "chi phí quảng cáo"})
 
-    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None)
+    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None, question)
 
     assert json.loads(client.ainvoke.await_args.args[0][-1].content)["question"] == question
     assert result == analysis
@@ -463,7 +463,7 @@ async def test_heldout7_verifier_passes_correct_planner_metric(case):
     ))
     client = provider({"verdict": "match", "metric": metric, "quote": quote})
 
-    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None)
+    result = await _verify_query_metric(PlannerTicket(question=question), analysis, client, None, question)
 
     sent = json.loads(client.ainvoke.await_args.args[0][-1].content)
     assert (sent["question"], sent["planner_metric"]) == (question, metric)

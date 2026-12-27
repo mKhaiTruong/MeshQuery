@@ -280,6 +280,28 @@ _AFTER_PLAIN_SPEND = re.compile(
     r"|(?:theo|tung|hang|moi|theo\s+tung)\s+(?:thang|tuan|quy|nam|kenh|campaign|chien\s+dich)(?!\w))"
 )
 _CAMPAIGN_WORD = re.compile(r"(?<!\w)(?:campaigns?|camps?|chien\s+dich|kenh\s+(?:quang\s+cao\s+)?(?:nao|co|theo|chi|tieu|ton))(?!\w)")
+# Hỏi ĐÚNG những chiến dịch nào, trên bản bỏ dấu: "chiến dịch nào", "lọc / liệt kê campaign", "campaign ROAS dưới 2", "chiến dịch tệ nhất".
+# "các chiến dịch TikTok chi bao nhiêu", "tất cả chiến dịch", "chỉ tính các chiến dịch trên Google" vẫn là hỏi 1 số tổng.
+_A_CAMPAIGN = r"(?:campaigns?|camps?|chien\s+dich)(?!\w)"
+_PICKS_CAMPAIGNS = re.compile(
+    rf"(?<!\w)(?:{_A_CAMPAIGN}(?:\s+quang\s+cao)?\s+nao(?!\w)|which\s+{_A_CAMPAIGN}"
+    rf"|(?:loc|liet\s+ke|tim|chi\s+ra|list|top|bottom|xep\s+hang)(?!\w)(?:\s+(?!theo(?!\w))\w+){{0,4}}?\s+{_A_CAMPAIGN}"
+    rf"|{_A_CAMPAIGN}[^.;?\n]{{0,60}}?(?<!\w)(?:nhat(?!\w)|(?:duoi|tren|hon|vuot|below|above|over|under)\s+\d[\d.,]*(?!\s*(?:kenh|channels?)(?!\w))))"
+)
+
+
+def picks_campaigns(question: str) -> bool:
+    """Return whether the question asks for certain campaigns, so one total for all of them is not an answer."""
+    line = question.split("\n", 1)[0]
+    return bool(_PICKS_CAMPAIGNS.search(_strip_accents(PERIOD_TOKEN.sub(" , ", line)).casefold()))
+
+
+def names_both_roas(question: str) -> bool:
+    """Return whether the first line carries traces of the reported and of the reconciled ROAS ("ROAS báo cáo đẹp hơn thực tế")."""
+    text = _metric_text(question.split("\n", 1)[0])
+    return "roas" in text and all(_METRIC_HINTS[name].search(text) for name in ("reported_roas", "reconciled_roas"))
+
+
 # Câu không nói "chi phí" mà kể chuyện tiêu tiền: "chi hơn 200 triệu", "rót tiền nhiều nhất", "tiêu tốn nhất" (2026-12-27: 6/32 cách nói
 # bị từ chối dù LLM đọc đúng). Đọc trên câu CÒN dấu để "chỉ", "đợt", "tồn" không lẫn; "mục tiêu" / "chỉ tiêu" không phải tiêu tiền.
 _SPENDING = re.compile(

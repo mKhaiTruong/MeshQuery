@@ -65,6 +65,15 @@ def junk_gate_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def decision_model_off(monkeypatch):
+    """One-pass decision model off: it would read the real key from ``.env`` and go to the network.
+
+    Production default is on; tests/test_services/test_decisions.py turns it on with a fake endpoint.
+    """
+    monkeypatch.setenv("PLANNER_DECISION_MODEL", "")
+
+
+@pytest.fixture(autouse=True)
 def question_frames_off(monkeypatch):
     """Question-frame memory off: a reading remembered by one test must not answer the next one.
 

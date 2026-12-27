@@ -90,8 +90,8 @@ def _files_digest() -> str:
 def frame_version(base_prompt: str, scope: RetrievalScope | None) -> str:
     """Mọi thứ ngoài câu hỏi có thể đổi cách LLM hiểu: prompt + danh mục, model, cờ, định nghĩa, quyền xem."""
     parts = [
-        base_prompt, SLOT_INSTRUCTION, load_prompt("metric_verifier.md"), _files_digest(), get_settings().model_classify,
-        *(str(flag(name)) for name in ("cascade_model", "code_decides", "rag_enabled", "rag_examples")),
+        base_prompt, SLOT_INSTRUCTION, load_prompt("metric_verifier.md"), load_prompt("metric_decision.md"), _files_digest(), get_settings().model_classify,
+        *(str(flag(name)) for name in ("cascade_model", "decision_model", "code_decides", "rag_enabled", "rag_examples")),
         scope.role if scope else "", ",".join(sorted(scope.domains)) if scope else "",
     ]
     return hashlib.sha256("\0".join(parts).encode()).hexdigest()

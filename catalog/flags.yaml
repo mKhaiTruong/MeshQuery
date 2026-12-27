@@ -68,6 +68,14 @@ junk_filter:
   what: "Gate lọc câu nhảm (không có yêu cầu dữ liệu) trước Planner: lexicon + 1 lượt gpt-4o-mini trả 1 chữ."
   runbook: "Câu hợp lệ bị trả 'unsupported' tăng (monitor junk_gate) → tắt (=0)."
 
+decision_model:
+  env: PLANNER_DECISION_MODEL
+  type: str
+  default: typesafe/jev-1.16
+  allow_empty: true
+  what: "Model chọn 1 đáp án (OpenRouter Decisions API) cho kiểm metric + kiểm lời từ chối. Rỗng / lỗi / không qua OpenRouter = hỏi LLM như cũ."
+  runbook: "Kiểm metric / từ chối bỗng sai nhiều, hoặc stage `decision` toàn `error` → để rỗng, app quay về gpt-4o-mini / gpt-4.1-mini ngay."
+
 junk_model:
   env: PLANNER_JUNK_MODEL
   type: str
