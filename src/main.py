@@ -15,7 +15,8 @@ from src.services import alerts
 from src.services.auth import auth_mode, check_production_ready
 from src.services.db_connectors import check_data_coverage
 from src.services.llm import llm_budget
-from src.services.ticket_repository import PostgresFrameStore, PostgresLLMUsageStore
+from src.services.llm_cost import DAILY_SPEND
+from src.services.ticket_repository import PostgresFrameStore, PostgresLLMSpendStore, PostgresLLMUsageStore
 from src.services.tracing import setup_tracing, shutdown_tracing
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -61,6 +62,7 @@ async def lifespan(app: FastAPI):
     if settings.ticket_db_url:
         # LLM10: bộ đếm lượt LLM / ngày dùng chung Postgres với ticket → không về 0 khi redeploy.
         llm_budget.attach_store(PostgresLLMUsageStore(settings.ticket_db_url))
+        DAILY_SPEND.attach_store(PostgresLLMSpendStore(settings.ticket_db_url))  # $ / ngày: cảnh báo 80% / 100% không đếm lại từ 0
         if flag("question_frames"):
             FRAMES.attach_store(PostgresFrameStore(settings.ticket_db_url))  # khung câu sống qua redeploy
     # Coverage khai báo trong catalog/data_products.yaml vs tháng có dữ liệu thật: chạy nền, KHÔNG chặn startup,
@@ -72,6 +74,7 @@ async def lifespan(app: FastAPI):
     rag_warm.cancel()
     coverage_check.cancel()
     llm_budget.attach_store(None)
+    DAILY_SPEND.attach_store(None)
     FRAMES.attach_store(None)
     alerts.MONITOR.set_listener(None)
     shutdown_tracing()

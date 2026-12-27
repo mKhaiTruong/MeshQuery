@@ -1,6 +1,7 @@
 """Daily $ alert: real token cost of every chat call → monitor ``llm_spend`` 80pct / 100pct / unpriced."""
 
 from datetime import date
+from unittest.mock import Mock
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -46,6 +47,29 @@ def test_marks_fire_once_each_and_reset_next_day(monkeypatch):
     assert spend.usd == 0.0
     spend.add("gpt-4o-mini", {"input_tokens": 3_000_000, "output_tokens": 0})  # $0.45 on the new day
     assert MONITOR.snapshot()["llm_spend"] == {"80pct": 2, "100pct": 1}
+
+
+def test_a_raised_limit_alerts_again_at_its_own_marks(monkeypatch):
+    spend = DailySpend()
+    for limit in ("0.1", "1"):
+        monkeypatch.setenv("LLM_DAILY_USD_ALERT", limit)
+        for _ in range(3 if limit == "0.1" else 4):
+            spend.add("gpt-4o-mini", MILLION_IN)
+    assert spend.usd == pytest.approx(1.05)
+    assert MONITOR.snapshot()["llm_spend"] == {"80pct": 2, "100pct": 2}
+
+
+def test_a_dead_store_never_breaks_the_call_and_memory_takes_over(monkeypatch, caplog):
+    monkeypatch.setenv("LLM_DAILY_USD_ALERT", "0.3")
+    store = Mock()
+    store.add.side_effect = [(0.15, 0.0), OSError("db down"), OSError("db down")]
+    spend = DailySpend(store=store)
+    for _ in range(3):
+        spend.add("gpt-4o-mini", MILLION_IN)
+    assert caplog.text.count("llm_spend_store_failed") == 2
+    assert MONITOR.snapshot()["llm_spend"] == {"80pct": 1, "100pct": 1}  # $0.15 stored + $0.15 in memory
+    spend.attach_store(None)
+    assert spend.usd == pytest.approx(0.45)
 
 
 def test_one_big_call_crosses_both_marks(monkeypatch):

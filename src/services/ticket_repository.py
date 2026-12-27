@@ -6,6 +6,7 @@
     PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
     PostgresFrameStore                   khung câu đã hiểu (bảng `question_frames`) cho `question_frames.FRAMES`
     PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
+    PostgresLLMSpendStore                tiền LLM / ngày bền (bảng `llm_daily_spend`) cho DailySpend
 
 Vì sao tự gắn tag kiểu: field kiểu `Any` / union (`bindings` là `date | str | ...`,
 `DomainResult.rows` chứa `Decimal` từ DB) mà dump JSON thường thì đọc lại thành `str` → mất kiểu.
@@ -24,6 +25,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import Engine, create_engine, make_url, text
 
 from src.services.llm import LLMBudgetExceededError
+from src.services.llm_cost import highest_reached
 from src.services.ticket_service import TicketRecord
 
 logger = logging.getLogger("ai20k.tickets")
@@ -297,3 +299,49 @@ class PostgresLLMUsageStore:
                 text(f"SELECT used FROM {self._table} WHERE day = :day"), {"day": day}
             ).scalar_one_or_none()
         return used or 0
+
+
+class PostgresLLMSpendStore:
+    """`SpendStore` trên Postgres: 1 dòng / ngày = tổng $ + mốc cảnh báo cao nhất đã báo.
+
+    Câu upsert khoá dòng của ngày tới hết transaction, nên mọi instance cộng chung 1 tổng và mỗi mốc chỉ 1 lời gọi thấy
+    là "vừa vượt".
+
+    Args:
+        url: SQLAlchemy URL, vd `postgresql://user:pass@host:5432/app`.
+        engine: Engine có sẵn (test truyền vào); có thì bỏ qua `url`.
+        table: Tên bảng; chỉ chữ thường / số / `_` vì được ghép vào SQL.
+
+    Raises:
+        ValueError: Tên bảng không hợp lệ, hoặc thiếu cả `url` lẫn `engine`.
+    """
+
+    def __init__(self, url: str | None = None, *, engine: Engine | None = None, table: str = "llm_daily_spend"):
+        if not _TABLE_NAME.fullmatch(table):
+            raise ValueError(f"Tên bảng không hợp lệ: {table!r}")
+        if engine is None and not url:
+            raise ValueError("Cần url hoặc engine")
+        self._engine = engine if engine is not None else create_ticket_engine(url)
+        self._table = table
+        _create_table(self._engine, table, "day date PRIMARY KEY, usd double precision NOT NULL, alerted double precision NOT NULL")
+
+    def add(self, day: date, usd: float, marks: tuple[float, ...]) -> tuple[float, float]:
+        """Cộng `usd` vào `day`; trả tổng mới và mốc ($) cao nhất đã báo TRƯỚC lời gọi này."""
+        with self._engine.begin() as connection:
+            total, alerted = connection.execute(
+                text(f"""
+                    INSERT INTO {self._table} (day, usd, alerted) VALUES (:day, :usd, 0)
+                    ON CONFLICT (day) DO UPDATE SET usd = {self._table}.usd + :usd
+                    RETURNING usd, alerted
+                """),
+                {"day": day, "usd": usd},
+            ).one()
+            if (reached := highest_reached(total, marks, alerted)) > alerted:
+                connection.execute(text(f"UPDATE {self._table} SET alerted = :reached WHERE day = :day"), {"reached": reached, "day": day})
+        return total, alerted
+
+    def usd(self, day: date) -> float:
+        """Trả tổng $ của `day`, 0 nếu chưa có dòng."""
+        with self._engine.connect() as connection:
+            total = connection.execute(text(f"SELECT usd FROM {self._table} WHERE day = :day"), {"day": day}).scalar_one_or_none()
+        return total or 0.0

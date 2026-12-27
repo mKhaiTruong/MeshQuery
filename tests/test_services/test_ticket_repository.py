@@ -21,8 +21,11 @@ from src.config import Settings
 from src.models.schemas import PlanDecision, PlannerStatus, TicketCreate
 from src.services.db_connectors import QueryResult
 from src.services.llm import LLMBudgetExceededError, LLMDailyBudget
+from src.services.llm_cost import DailySpend
+from src.services.pipeline_monitor import MONITOR
 from src.services.ticket_repository import (
     PostgresFrameStore,
+    PostgresLLMSpendStore,
     PostgresLLMUsageStore,
     PostgresTicketRepository,
     create_ticket_engine,
@@ -314,6 +317,59 @@ def test_postgres_llm_budget_survives_restart(pg_engine, llm_table):
     with pytest.raises(LLMBudgetExceededError):
         restarted.consume()
     assert restarted_store.used(DAY) == 2
+
+
+# ----- Tiền LLM / ngày trên Postgres thật (skip khi không có DB) -----
+
+MILLION_IN = {"input_tokens": 1_000_000, "output_tokens": 0}  # gpt-4o-mini: $0.15
+
+
+@pytest.fixture
+def spend_marks(monkeypatch):
+    """Đếm mốc cảnh báo ghi vào MONITOR trong test này."""
+    monkeypatch.setenv("LLM_DAILY_USD_ALERT", "1")
+    MONITOR.reset()
+    yield lambda: dict(MONITOR.snapshot().get("llm_spend", {}))
+    MONITOR.reset()
+
+
+def test_spend_store_rejects_unsafe_table_name_before_touching_db():
+    engine = Mock()
+    with pytest.raises(ValueError, match="Tên bảng"):
+        PostgresLLMSpendStore(engine=engine, table="spend; DROP TABLE x")
+    engine.begin.assert_not_called()
+
+
+def test_postgres_spend_survives_restart_and_alerts_each_mark_once(pg_engine, llm_table, spend_marks):
+    """Restart giữa ngày: tổng giữ nguyên, mốc 80% đã báo thì không báo lại, mốc 100% vẫn báo; ngày mới về 0."""
+    day = [DAY]
+
+    def restarted():
+        return DailySpend(today=lambda: day[0], store=PostgresLLMSpendStore(engine=pg_engine, table=llm_table))
+
+    for expected in (0.15, 0.30, 0.45, 0.60, 0.75):
+        spend = restarted()  # mỗi lời gọi là 1 process mới
+        spend.add("gpt-4o-mini", MILLION_IN)
+        assert spend.usd == pytest.approx(expected)
+    assert spend_marks() == {}
+    restarted().add("gpt-4o-mini", MILLION_IN)  # $0.90
+    assert spend_marks() == {"80pct": 1}
+    for _ in range(3):
+        restarted().add("gpt-4o-mini", MILLION_IN)
+    assert spend_marks() == {"80pct": 1, "100pct": 1}
+    day[0] = DAY + timedelta(days=1)
+    assert restarted().usd == 0
+
+
+def test_postgres_spend_of_parallel_instances_adds_up(pg_engine, llm_table, spend_marks):
+    """8 instance cùng ghi 40 lời gọi: không mất đồng nào, mỗi mốc vẫn chỉ báo 1 lần."""
+    PostgresLLMSpendStore(engine=pg_engine, table=llm_table)
+    instances = [DailySpend(today=lambda: DAY, store=PostgresLLMSpendStore(engine=pg_engine, table=llm_table)) for _ in range(8)]
+    with ThreadPoolExecutor(8) as pool:
+        for job in [pool.submit(instances[i % 8].add, "gpt-4o-mini", MILLION_IN) for i in range(40)]:
+            job.result()
+    assert instances[0].usd == pytest.approx(40 * 0.15)
+    assert spend_marks() == {"80pct": 1, "100pct": 1}
 
 
 # ----- Khung câu đã nhớ trên Postgres thật (skip khi không có DB) -----

@@ -5,7 +5,9 @@ adds ``usage_metadata`` x ``PRICES`` to today's total (Vietnam day); crossing 80
 ``llm_daily_usd_alert`` records monitor stage ``llm_spend`` once each, which ``catalog/alerts.yaml`` turns into
 Discord alerts. An unpriced model records ``unpriced`` (fail loud: its spend is unknown, not zero).
 
-It only warns; blocking stays with ``LLM_DAILY_CAP``. In-memory per process (restart → 0), embeddings not counted.
+It only warns; blocking stays with ``LLM_DAILY_CAP``. With a store attached (``PostgresLLMSpendStore``, when
+``TICKET_DB_URL`` is set) the total survives a restart and is shared by every instance, and each mark is alerted once for all
+of them; without one, or while it fails, this process counts in memory. Embeddings are not counted.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import logging
 import threading
 from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Protocol
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
@@ -56,18 +58,48 @@ def _vn_today() -> date:
     return datetime.now(_VN).date()
 
 
-class DailySpend:
-    """Today's chat-LLM $ for this process; records ``llm_spend`` 80pct / 100pct once per day."""
+class SpendStore(Protocol):
+    """Durable $ counter, one total per day."""
 
-    def __init__(self, today: Callable[[], date] = _vn_today) -> None:
+    def add(self, day: date, usd: float, marks: tuple[float, ...]) -> tuple[float, float]:
+        """Book ``usd``; return the new total and the highest of ``marks`` ($) already alerted before this call."""
+        ...
+
+    def usd(self, day: date) -> float:
+        """Total of ``day``, 0 when nothing was booked."""
+        ...
+
+
+def highest_reached(total: float, marks: tuple[float, ...], alerted: float) -> float:
+    """The highest $ mark alerted once ``total`` is booked: a raised limit brings new, higher marks and alerts again."""
+    return max([alerted, *(mark for mark in marks if mark <= total)])
+
+
+class DailySpend:
+    """Today's chat-LLM $; records ``llm_spend`` 80pct / 100pct once per day.
+
+    Args:
+        today: Returns the current day (tests change it).
+        store: Durable counter; None counts in this process only.
+    """
+
+    def __init__(self, today: Callable[[], date] = _vn_today, store: SpendStore | None = None) -> None:
         self._today = today
+        self._store = store
         self._lock = threading.Lock()
         self._day = today()
         self._usd = 0.0
-        self._fired: set[str] = set()
+        self._alerted = 0.0
+
+    def attach_store(self, store: SpendStore | None) -> None:
+        """Attach the durable counter at startup, or detach it with None."""
+        with self._lock:
+            self._store = store
 
     @property
     def usd(self) -> float:
+        if self._store is not None:
+            return self._store.usd(self._today())
         with self._lock:
             self._roll_day()
             return self._usd
@@ -75,7 +107,22 @@ class DailySpend:
     def _roll_day(self) -> None:
         today = self._today()
         if today != self._day:
-            self._day, self._usd, self._fired = today, 0.0, set()
+            self._day, self._usd, self._alerted = today, 0.0, 0.0
+
+    def _book(self, cost: float, marks: tuple[float, ...]) -> tuple[float, float]:
+        """Add ``cost`` to today; return the total and the highest mark already alerted."""
+        store = self._store
+        booked = None
+        if store is not None:
+            try:
+                booked = store.add(self._today(), cost, marks)
+            except Exception:  # noqa: BLE001 — a dead database costs accuracy, never the LLM answer already paid for
+                logger.exception("llm_spend_store_failed usd=%.6f counted in memory only", cost)
+        with self._lock:
+            self._roll_day()
+            total, alerted = booked if booked is not None else (self._usd + cost, self._alerted)
+            self._usd, self._alerted = max(self._usd, total), max(self._alerted, highest_reached(total, marks, alerted))
+        return total, alerted
 
     def add(self, model: str, usage: Mapping[str, Any]) -> None:
         from src.services.pipeline_monitor import MONITOR  # late import: monitor → alerts → flags at startup
@@ -86,22 +133,17 @@ class DailySpend:
             logger.warning("llm_spend_unpriced model=%s", model)
             return
         limit = float(flag("llm_daily_usd_alert"))
-        with self._lock:
-            self._roll_day()
-            self._usd += cost
-            total = self._usd
-            crossed = [] if limit <= 0 else [
-                mark for mark, share in (("80pct", 0.8), ("100pct", 1.0))
-                if total >= limit * share and mark not in self._fired
-            ]
-            self._fired.update(crossed)
-        for mark in crossed:
-            MONITOR.record("llm_spend", mark)
-            logger.warning("llm_spend_%s usd=%.4f limit=%.2f", mark, total, limit)
+        marks = {"80pct": limit * 0.8, "100pct": limit} if limit > 0 else {}
+        total, alerted = self._book(cost, tuple(marks.values()))
+        for mark, usd in marks.items():
+            if alerted < usd <= total:
+                MONITOR.record("llm_spend", mark)
+                logger.warning("llm_spend_%s usd=%.4f limit=%.2f", mark, total, limit)
 
     def reset(self) -> None:
+        """Zero the in-memory count (tests); the store keeps its numbers."""
         with self._lock:
-            self._day, self._usd, self._fired = self._today(), 0.0, set()
+            self._day, self._usd, self._alerted = self._today(), 0.0, 0.0
 
 
 class SpendCallback(BaseCallbackHandler):
