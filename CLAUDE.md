@@ -27,6 +27,7 @@
 - Làm xong feature → **có UI tương ứng thì bấm thử trên UI thật trước** (Khuê 2026-12-25; `python .claude/memory/analyst-check/own_stack.py <thư mục tạm>` = app riêng cổng 3017, không đụng app của Khuê) → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
 
 @.claude/memory/meshquery-handoff.md
+@.claude/memory/auto-idea-loop.md
 @.claude/memory/meshquery-solo-continuation.md
 @.claude/memory/p168-eval-act-as-expected.md
 @.claude/memory/visual-design-taste.md
