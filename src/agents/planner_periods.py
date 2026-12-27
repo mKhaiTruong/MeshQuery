@@ -37,6 +37,7 @@ from src.agents.query_registry import (
     data_coverage,
 )
 from src.agents.question_aliases import CHANNEL_DISPLAY
+from src.models.report_context import AskedRange
 from src.models.schemas import PlannerStatus
 
 logger = logging.getLogger("ai20k.planner")
@@ -445,6 +446,23 @@ def resolve_trend_range(ticket: PlannerTicket) -> Period | None:
             raise ValueError("ambiguous_trend_range")
         return first[0], last[1]
     return resolve_periods(normalized, False)[0]
+
+
+def latest_periods(target: Period, grain: Literal["month", "week"], limit: int) -> tuple[list[Period], AskedRange] | None:
+    """Keep the ``limit`` latest whole periods of a range that holds more than that, None when it holds ``limit`` or fewer.
+
+    Example: "theo tuần từ tháng 8 đến tháng 11/2026" holds 17 whole weeks (W32 to W48) → W37 to W48, and the range as asked.
+    """
+    start, end = target
+    if grain == "week":
+        start += timedelta(days=-start.weekday() % 7)
+        end -= timedelta(days=end.weekday())
+    elif start.day != 1 or end.day != 1:
+        return None  # tháng lẻ đầu / cuối: hỏi lại như cũ
+    whole = trend_windows(start, end, grain, minimum=1, maximum=2000) if start < end else []
+    if len(whole) <= limit:
+        return None
+    return whole[-limit:], AskedRange(start=target[0], end=target[1], grain=grain, periods=len(whole), kept=limit)
 
 
 def trend_range_hint(target: Period, grain: Literal["month", "week"]) -> str:

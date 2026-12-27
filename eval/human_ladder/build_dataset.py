@@ -13,9 +13,10 @@ Expected status per question (the label is written for the `lich_su` level):
   year (with a one-click proposal when the data holds that month in one year), and act_eval passes any ask-back.
 - every other level keeps the intent's label. Unsupported stays unsupported without a year: nothing to ask when the
   app cannot answer anyway.
-- BEYOND_TEMPLATE (Q01 per-channel rows, Q10 more weeks than the trend cap + warning): the wanted plan does not exist
+- BEYOND_TEMPLATE (Q01 per-channel rows): the wanted plan does not exist
   in the template pool, so the expected plan is a sentinel no built plan can equal → FAIL until a template/feature
-  lands (IDEAS "Mở rộng SQL pool", "Warning mềm"); then replace the sentinel with the real plan.
+  lands (IDEAS "Mở rộng SQL pool"); then replace the sentinel with the real plan. Q10 left this list on 2026-12-27:
+  its plan holds the latest 12 whole weeks plus ``asked_range``.
 Ready plans are derived from the hand-written analysis by the plan builder, same as AR12 / HO1.
 """
 
@@ -23,6 +24,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
@@ -32,6 +34,7 @@ sys.path.insert(0, str(ROOT))
 
 from eval.run_ticket_semantics import plan_snapshot  # noqa: E402
 from src.agents.planner_models import PlannerAnalysis  # noqa: E402
+from src.models.report_context import AskedRange  # noqa: E402
 from src.services.ticket_adapters import LlmPlanner  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -58,10 +61,12 @@ READY = {
 BEYOND_TEMPLATE = {
     "Q01": ("group_by_channel", {"intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
                                  "filters": filters("2026-10-01", "2026-11-01"), "metric_scope": "campaign"}),
-    "Q10": ("trend_over_cap_with_warning", {"intent": "trend_analysis", "domains": ["marketing"],
-                                            "metrics": ["ad_spend"],
-                                            "filters": filters("2026-08-01", "2026-12-01", ["google"], grain="week")}),
 }
+WEEKS = [(date(2026, 9, 7) + timedelta(weeks=i), date(2026, 9, 14) + timedelta(weeks=i)) for i in range(12)]  # W37 to W48
+READY["Q10"] = {"intent": "trend_analysis", "domains": ["marketing"], "metrics": ["ad_spend"],
+                "filters": filters("2026-09-07", "2026-11-30", ["google"], grain="week"),
+                "trend_periods": [[start.isoformat(), end.isoformat()] for start, end in WEEKS]}
+ASKED_RANGE = {"Q10": AskedRange(start="2026-08-01", end="2026-12-01", grain="week", periods=17, kept=12)}
 
 
 def build() -> str:
@@ -75,7 +80,8 @@ def build() -> str:
         qid, label = intent["id"], labels[intent["id"]]
         if qid in READY:
             analysis = {"status": "ready", "suggestions": [], **READY[qid]}
-            built = builder._build(PlannerAnalysis.model_validate_json(json.dumps(analysis)), 1)
+            reading = PlannerAnalysis.model_validate_json(json.dumps(analysis)).with_asked_range(ASKED_RANGE.get(qid))
+            built = builder._build(reading, 1)
             assert built.plan is not None, (qid, built)
             expectations[f"HL_E_{qid}"] = {"analysis": analysis, "plan": plan_snapshot(built.plan, built.bindings)}
         elif qid in BEYOND_TEMPLATE:

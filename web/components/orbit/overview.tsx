@@ -12,10 +12,9 @@ import type { PublishedInsight, PublishedReport, ReportContext } from "@/lib/con
 import type { DashCard, DashChart, DashScope } from "@/lib/dashboard-rules";
 import { domainLabel } from "@/lib/copy";
 import { format } from "@/lib/dash-format";
-import { formatSummaryMoney } from "@/lib/format";
-import { sayPeriods, scopeText } from "@/lib/period-text";
+import { sayPeriods, scopeText, saySummary } from "@/lib/period-text";
 import { restCards, type Answer, type Story } from "@/lib/report-answer";
-import { analystNote, recheckNote, scopeLabel, sentence } from "@/lib/report-scope";
+import { analystNote, rangeNote, recheckNote, scopeLabel, sentence } from "@/lib/report-scope";
 import { TONE, faded, seriesColor } from "./charts";
 import { lineBreaks } from "./report";
 import c from "./charts.module.css";
@@ -129,16 +128,16 @@ function Insights({ items }: { items: PublishedInsight[] }) {
       <h3>{items.length > 1 ? "Insights" : "Insight"}</h3>
       <ul>
         {items.map((x) => (
-          <li key={x.insight_id}>{formatSummaryMoney(x.text)}</li>
+          <li key={x.insight_id}>{saySummary(x.text)}</li>
         ))}
       </ul>
     </section>
   );
 }
 
-/** Báo cáo không có số lớn để ghi chú cạnh (BigAnswer) thì vẫn phải nói Analyst đã đổi phạm vi. */
+/** Báo cáo không có số lớn để ghi chú cạnh (BigAnswer) thì vẫn phải nói Analyst đã đổi phạm vi, hay khoảng hỏi đã bị cắt. */
 function Changed({ context }: Pick<OverviewParts, "context">) {
-  const text = sentence([analystNote(context)]);
+  const text = sentence([rangeNote(context), analystNote(context)]);
   return text ? <span className={o.changed}>{text}</span> : null;
 }
 
@@ -165,7 +164,7 @@ function colorIn(charts: DashChart[], key: string | undefined): string | undefin
 /** Câu trả lời của ticket bằng 1 dòng số lớn: số của ai, từ bao nhiêu → bao nhiêu; dưới mỗi số là nó là gì (ô màu = màu của
  *  chuỗi đó trên biểu đồ bên cạnh). */
 function BigAnswer({ answer: { name, note, unit, figures }, charts, context }: { answer: Answer } & Pick<OverviewParts, "charts" | "context">) {
-  const changed = analystNote(context);
+  const changed = sentence([rangeNote(context), analystNote(context)]) || undefined;
   // Analyst đổi kênh thì câu của Analyst đã nói kênh nào → khỏi nói 2 lần.
   const about = [context?.changed_by_analyst.includes("channels") ? undefined : scopeLabel(context), note].filter(Boolean).join(" · ");
   const text = figures.map((f) => format(f.value, unit));
@@ -288,7 +287,7 @@ const LEAD_MAX = 220; // ký tự: lời tóm tắt ngắn hơn thì cả lời 
 
 /** Lời tóm tắt = [câu trả lời, các câu giải thích còn lại]. Giữ nguyên chữ Analyst đã duyệt, chỉ bỏ gạch đầu dòng. */
 function wordsOf(text: string, sentences: string[]): [React.ReactNode, string[]] {
-  const say = (t: string) => formatSummaryMoney(t.replace(/^-\s+/, ""));
+  const say = (t: string) => saySummary(t.replace(/^-\s+/, ""));
   const n = leadCount(sentences);
   const breaks = lineBreaks(text, sentences);
   const lead = sentences.slice(0, n).map((t, i) => (

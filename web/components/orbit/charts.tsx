@@ -17,7 +17,7 @@ import {
 import type { DashChart, DashPoint, DashSeries } from "@/lib/dashboard-rules";
 import type { SentenceLink } from "@/lib/sentence-charts";
 import { axisScale, format } from "@/components/report/dashboardFormat";
-import { sayName, sayPeriods } from "@/lib/period-text";
+import { axisNames, sayName, sayPeriods } from "@/lib/period-text";
 import s from "./charts.module.css";
 
 /* ───────────── màu (mã màu + kết quả kiểm mù màu: --c-* ở orbit.module.css) ───────────── */
@@ -385,6 +385,7 @@ function Lines({
       .map((d, i) => [i, num(d[sr.key])] as const)
       .filter((p): p is readonly [number, number] => p[1] !== null),
   );
+  const names = axisNames(chart.data.map((d) => d.name), (innerW - 48) / Math.max(1, chart.data.length - 1));
   const ends = spread(lines.map((pts) => (pts.length ? y(pts.at(-1)![1]) : 0)), 16, H - PAD.bottom);
   return (
     <svg
@@ -411,23 +412,29 @@ function Lines({
           textAnchor="middle"
           style={dim(lit.point(d.name))}
         >
-          {sayName(d.name)}
+          {names[i]}
         </text>
       ))}
       {chart.series.map((sr, si) => {
         const pts = lines[si];
         const last = pts.at(-1);
+        // Kỳ trống nằm giữa 2 điểm: nối bằng nét đứt mảnh, nét liền trông như kỳ đó vẫn có số.
+        const legs = pts.slice(1).map((to, i) => ({ from: pts[i], to, gap: to[0] - pts[i][0] > 1 }));
         return (
           <g key={sr.key} style={dim(lit.series(sr.key))} className={s.fade}>
-            <polyline
-              points={pts.map(([i, v]) => `${x(i)},${y(v)}`).join(" ")}
-              fill="none"
-              stroke={seriesColor(chart.series, si)}
-              strokeWidth={3}
-              strokeDasharray={dashed(sr, si) ? "6 6" : undefined}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {legs.map(({ from, to, gap }) => (
+              <line
+                key={`l${to[0]}`}
+                x1={x(from[0])}
+                y1={y(from[1])}
+                x2={x(to[0])}
+                y2={y(to[1])}
+                stroke={seriesColor(chart.series, si)}
+                strokeWidth={gap ? 1.5 : 3}
+                strokeDasharray={gap ? "2 7" : dashed(sr, si) ? "6 6" : undefined}
+                strokeLinecap="round"
+              />
+            ))}
             {pts.map(([i, v]) => (
               <circle
                 key={i}

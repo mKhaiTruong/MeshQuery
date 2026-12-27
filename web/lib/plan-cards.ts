@@ -98,7 +98,7 @@ export function planCards(plan: QueryPlan): PlanCard[] {
   const period: PlanCard = compare
     ? { key: "period", label: "Period", value: sayPeriod(compare.args.target), hint: `Against ${sayPeriod(compare.args.base)}.`, fixes: [] }
     : periods.length > 1
-      ? { key: "period", label: "Period", value: saySpan(periods), hint: `${periods.length} ${unit}, ${last?.op === "trend_analysis" ? "one by one" : "added up"}.`, fixes: [] }
+      ? { key: "period", label: "Period", value: saySpan(periods), hint: `${periods.length} ${unit}, ${last?.op === "trend_analysis" ? "one by one" : "added up"}.${plan.asked_range ? ` The latest of the ${plan.asked_range.periods} asked for.` : ""}`, fixes: [] }
       : { key: "period", label: "Period", value: sayPeriod(periods[0] ?? params.period_start), hint: undefined, fixes: otherMonths(periods[0] ?? "") };
 
   const only = params.channels?.length ? params.channels : null;

@@ -2,7 +2,7 @@
  * Báo cáo nói về phạm vi nào, ai đã đổi phạm vi đó, có phải bản đã duyệt từ trước không: viết bằng lời. Hàm thuần.
  * Vì sao có: cùng 1 câu hỏi mà 2 báo cáo ra 2 con số (Analyst thu hẹp 1 bản còn TikTok) thì phải nói ngay cạnh số.
  */
-import type { ReportContext } from "./contract";
+import type { AskedRange, ReportContext } from "./contract";
 import { channelNames } from "./plan-cards";
 
 /** "TikTok only" · "without Google"; mọi kênh → undefined. */
@@ -53,6 +53,25 @@ export function analystNote(c: ReportContext | null | undefined): string | undef
   const scope = c.channels?.length ? `${swapped(c) ? "switched" : "narrowed"} to ${channelNames(c.channels)}` : c.exclude_channels?.length ? `set to leave out ${channelNames(c.exclude_channels)}` : "widened to all channels";
   return `${scope} by the Analyst${others ? `, who also changed ${others}` : ""}`;
 }
+
+const day = (iso: string, back = 0, year = true) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) - back * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" });
+
+const askedDays = (r: AskedRange) => `${day(r.start, 0, r.start.slice(0, 4) !== r.end.slice(0, 4))} – ${day(r.end, 1)}`;
+
+/** Khoảng hỏi dài hơn 1 báo cáo chứa được: nói phần nào có, phần nào bị cắt, đọc TRƯỚC con số. Đủ khoảng → undefined. */
+export function rangeNotice(c: ReportContext | null | undefined): { what: string; before: string } | undefined {
+  const r = c?.asked_range;
+  if (!r) return;
+  return {
+    what: `Only the latest ${r.kept} ${r.grain}s are here.`,
+    before: `You asked for ${askedDays(r)}, which is ${r.periods} full ${r.grain}s, and one report holds ${r.kept}. Ask for a shorter range to see the earlier ones.`,
+  };
+}
+
+/** Bản ngắn, đứng cạnh số: "latest 12 of the 17 weeks asked for". */
+export const rangeNote = (c: ReportContext | null | undefined): string | undefined =>
+  c?.asked_range ? `latest ${c.asked_range.kept} of the ${c.asked_range.periods} ${c.asked_range.grain}s asked for` : undefined;
 
 const JUST_NOW = 10 * 60_000;
 const pad = (n: number) => String(n).padStart(2, "0");

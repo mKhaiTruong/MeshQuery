@@ -6,12 +6,13 @@
 import { useMemo, useState } from "react";
 import { useReportDecision } from "@/hooks/mutations";
 import { EDITED_SUMMARY_MAX, type DomainResult, type DraftReport, type PublishedReport, type TicketView } from "@/lib/contract";
-import { cellNumber, formatCell, formatSummaryMoney, withoutIds } from "@/lib/format";
+import { cellNumber, formatCell, withoutIds } from "@/lib/format";
 import { settleInsights } from "@/lib/insight-review";
 import { format } from "@/lib/dash-format";
 import { sayPeriod } from "@/lib/plan-cards";
 import { reportAnswer } from "@/lib/report-answer";
 import { canApproveReport, reportSummaryMode } from "@/lib/ticket-selectors";
+import { saySummary } from "@/lib/period-text";
 import { Shelf } from "@/components/orbit/shelf";
 import { DecisionBar, type Asking, type Decide } from "./decide";
 import { InsightTable, type InsightVerdicts } from "./insights";
@@ -135,11 +136,11 @@ export function ReportTable({ view, draft, decide }: { view: TicketView; draft: 
           <div className={s.versus}>
             <section>
               <h3>{stamp(before.published_at)}</h3>
-              <p>{formatSummaryMoney(before.summary_text)}</p>
+              <p>{saySummary(before.summary_text)}</p>
             </section>
             <section>
               <h3>Now</h3>
-              <p>{formatSummaryMoney(report.summary_text)}</p>
+              <p>{saySummary(report.summary_text)}</p>
             </section>
           </div>
         </Sheet>

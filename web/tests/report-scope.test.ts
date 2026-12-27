@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { english } from "../lib/ask-back";
 import type { DemoUser, ReportContext } from "../lib/contract";
 import { engine, resetStore } from "../lib/mock/engine";
-import { analystNote, analystNotice, recheckNote, scopeLabel, sentence } from "../lib/report-scope";
+import { analystNote, analystNotice, rangeNote, rangeNotice, recheckNote, scopeLabel, sentence } from "../lib/report-scope";
 
 const context = (x: Partial<ReportContext>): ReportContext => ({ channels: null, exclude_channels: null, changed_by_analyst: [], rechecked_at: null, ...x });
 const mgr: DemoUser = { id: "mgr_01", role: "manager", label: "", domains: [] };
@@ -50,6 +50,16 @@ test("vừa chạy lại hay chạy lại lúc nào", () => {
   assert.equal(recheckNote(context({})), undefined);
   assert.equal(sentence([undefined, recheckNote(c, at.getTime()), "approved by ana_all"]), "Rechecked just now, same numbers · approved by ana_all");
   assert.equal(sentence([undefined]), "");
+});
+
+test("khoảng hỏi dài hơn 1 báo cáo: nói phần nào bị cắt", () => {
+  const c = context({ asked_range: { start: "2026-08-01", end: "2026-12-01", grain: "week", periods: 17, kept: 12 } });
+  const notice = rangeNotice(c)!;
+  assert.equal(notice.what, "Only the latest 12 weeks are here.");
+  assert.match(notice.before, /^You asked for 1 Aug – 30 Nov 2026, which is 17 full weeks, and one report holds 12\./);
+  assert.equal(rangeNote(c), "latest 12 of the 17 weeks asked for");
+  assert.match(rangeNotice(context({ asked_range: { start: "2025-11-01", end: "2027-01-01", grain: "month", periods: 14, kept: 12 } }))!.before, /1 Nov 2025 – 31 Dec 2026/);
+  for (const x of [context({}), null, undefined]) assert.deepEqual([rangeNotice(x), rangeNote(x)], [undefined, undefined]);
 });
 
 test("lời lỗi của backend sang tiếng Anh", () => {

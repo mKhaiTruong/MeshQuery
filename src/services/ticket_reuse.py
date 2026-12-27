@@ -115,8 +115,11 @@ def report_context(record: TicketRecord) -> ReportContext | None:
     """Phạm vi của báo cáo đang có (nháp hoặc đã gửi) + phần Analyst đã đổi; `None` khi chưa có plan."""
     if record.plan is None:
         return None
-    asked = (record.plan_history[0] if record.plan_history else record.plan).params
+    first, now = record.plan_history[0] if record.plan_history else record.plan, record.plan.params
+    asked = first.params
+    same_range = (asked.grain, asked.period_start, asked.period_end) == (now.grain, now.period_start, now.period_end)
     return ReportContext(
+        asked_range=first.asked_range if same_range else None,  # Analyst đổi kỳ rồi thì câu "chỉ có 12 tuần gần nhất" hết đúng
         asked_channels=asked.channels or None,
         asked_exclude_channels=asked.exclude_channels or None,
         channels=record.plan.params.channels or None,

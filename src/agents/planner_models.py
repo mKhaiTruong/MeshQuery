@@ -18,6 +18,7 @@ from src.agents.query_registry import (
     PlannerIntent,
 )
 from src.models.manager_amount import ManagerAmount
+from src.models.report_context import AskedRange
 from src.models.schemas import PlannerStatus
 
 
@@ -86,6 +87,8 @@ class PlannerAnalysis(BaseModel):
     _proposed: "PlannerAnalysis | None" = PrivateAttr(default=None)
     # Số tiền Manager muốn cộng / trừ, code đọc từ câu hỏi (manager_amount.py). Private → LLM không tự thêm được phép tính.
     _amount: ManagerAmount | None = PrivateAttr(default=None)
+    # Khoảng Manager hỏi dài hơn trần 1 báo cáo: kỳ trong `filters` là phần gần nhất còn giữ. Code điền, không phải LLM.
+    _asked_range: AskedRange | None = PrivateAttr(default=None)
 
     @classmethod
     def unsupported(cls, message: str) -> Self:
@@ -128,6 +131,17 @@ class PlannerAnalysis(BaseModel):
     def amount(self) -> ManagerAmount | None:
         """Return the amount the Manager adds to / subtracts from the result, or None."""
         return self._amount
+
+    @property
+    def asked_range(self) -> AskedRange | None:
+        """Return the range the Manager asked for when only its latest periods were kept, or None."""
+        return self._asked_range
+
+    def with_asked_range(self, asked: AskedRange | None) -> Self:
+        """Return a copy carrying ``asked``; fields and other private state are unchanged."""
+        copy = self.model_copy()
+        copy._asked_range = asked
+        return copy
 
     def with_amount(self, amount: ManagerAmount | None) -> Self:
         """Return a copy carrying ``amount``; fields and other private state are unchanged."""

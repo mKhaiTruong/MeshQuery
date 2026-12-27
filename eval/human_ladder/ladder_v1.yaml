@@ -118,16 +118,255 @@ expectations:
       - ad_spend
       filters:
         grain: week
-        period_start: '2026-08-01'
-        period_end: '2026-12-01'
+        period_start: '2026-09-07'
+        period_end: '2026-11-30'
         compare_start: null
         compare_end: null
         channels:
         - google
         exclude_channels: null
         low_ratio: null
+      trend_periods:
+      - - '2026-09-07'
+        - '2026-09-14'
+      - - '2026-09-14'
+        - '2026-09-21'
+      - - '2026-09-21'
+        - '2026-09-28'
+      - - '2026-09-28'
+        - '2026-10-05'
+      - - '2026-10-05'
+        - '2026-10-12'
+      - - '2026-10-12'
+        - '2026-10-19'
+      - - '2026-10-19'
+        - '2026-10-26'
+      - - '2026-10-26'
+        - '2026-11-02'
+      - - '2026-11-02'
+        - '2026-11-09'
+      - - '2026-11-09'
+        - '2026-11-16'
+      - - '2026-11-16'
+        - '2026-11-23'
+      - - '2026-11-23'
+        - '2026-11-30'
     plan:
-      beyond_template: trend_over_cap_with_warning
+      status: awaiting_approval
+      revision: 1
+      domains:
+      - marketing
+      metrics:
+      - ad_spend
+      operations:
+      - op: aggregate
+        args:
+          by:
+          - period
+          - campaign_id
+      - op: trend_analysis
+        args:
+          metric: ad_spend
+          periods:
+          - 2026-W37
+          - 2026-W38
+          - 2026-W39
+          - 2026-W40
+          - 2026-W41
+          - 2026-W42
+          - 2026-W43
+          - 2026-W44
+          - 2026-W45
+          - 2026-W46
+          - 2026-W47
+          - 2026-W48
+      params:
+        grain: week
+        period_start: '2026-09-07'
+        period_end: '2026-11-30'
+        compare_start: null
+        compare_end: null
+        channels:
+        - google
+        exclude_channels: null
+        attribution: linear
+        low_ratio: null
+        currency: VND
+      queries:
+      - query_id: q_mkt_1
+        domain: marketing
+        period: 2026-W37
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-07'
+          period_end: '2026-09-14'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_2
+        domain: marketing
+        period: 2026-W38
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-14'
+          period_end: '2026-09-21'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_3
+        domain: marketing
+        period: 2026-W39
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-21'
+          period_end: '2026-09-28'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_4
+        domain: marketing
+        period: 2026-W40
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-09-28'
+          period_end: '2026-10-05'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_5
+        domain: marketing
+        period: 2026-W41
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-05'
+          period_end: '2026-10-12'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_6
+        domain: marketing
+        period: 2026-W42
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-12'
+          period_end: '2026-10-19'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_7
+        domain: marketing
+        period: 2026-W43
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-19'
+          period_end: '2026-10-26'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_8
+        domain: marketing
+        period: 2026-W44
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-10-26'
+          period_end: '2026-11-02'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_9
+        domain: marketing
+        period: 2026-W45
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-02'
+          period_end: '2026-11-09'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_10
+        domain: marketing
+        period: 2026-W46
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-09'
+          period_end: '2026-11-16'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_11
+        domain: marketing
+        period: 2026-W47
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-16'
+          period_end: '2026-11-23'
+          channels:
+          - google
+          exclude_channels: null
+      - query_id: q_mkt_12
+        domain: marketing
+        period: 2026-W48
+        source: postgres
+        template_id: mkt_spend_by_campaign
+        template_version: 1
+        kind: template
+        bindings:
+          grain: week
+          period_start: '2026-11-23'
+          period_end: '2026-11-30'
+          channels:
+          - google
+          exclude_channels: null
+      asked_range:
+        start: '2026-08-01'
+        end: '2026-12-01'
+        grain: week
+        periods: 17
+        kept: 12
   HL_E_Q13:
     analysis:
       status: ready
@@ -783,7 +1022,6 @@ cases:
   label_reason: 8–11/2026 ≈ 17 tuần > trần 12 kỳ của trend_analysis → trả 12 tuần ISO ĐẦY ĐỦ gần nhất (W37 7/9 → W48 23–29/11)
     + warning nêu phần bị cắt (27/7–6/9 và tuần 30/11 chưa trọn). Tuần không chi = 0 để chuỗi trend liền. Hôm nay app hỏi
     lại = FAIL → IDEAS 'Warning mềm'
-  beyond_template: trend_over_cap_with_warning
   expectation: HL_E_Q10
 - id: HL_Q10_gon
   split: held_out
@@ -798,7 +1036,6 @@ cases:
   label_reason: 8–11/2026 ≈ 17 tuần > trần 12 kỳ của trend_analysis → trả 12 tuần ISO ĐẦY ĐỦ gần nhất (W37 7/9 → W48 23–29/11)
     + warning nêu phần bị cắt (27/7–6/9 và tuần 30/11 chưa trọn). Tuần không chi = 0 để chuỗi trend liền. Hôm nay app hỏi
     lại = FAIL → IDEAS 'Warning mềm'
-  beyond_template: trend_over_cap_with_warning
   expectation: HL_E_Q10
 - id: HL_Q10_tat
   split: held_out
@@ -814,7 +1051,6 @@ cases:
     + warning nêu phần bị cắt (27/7–6/9 và tuần 30/11 chưa trọn). Tuần không chi = 0 để chuỗi trend liền. Hôm nay app hỏi
     lại = FAIL → IDEAS 'Warning mềm'
   derived: missing_year
-  beyond_template: trend_over_cap_with_warning
 - id: HL_Q10_voi
   split: held_out
   family: HL_Q10
@@ -829,7 +1065,6 @@ cases:
     + warning nêu phần bị cắt (27/7–6/9 và tuần 30/11 chưa trọn). Tuần không chi = 0 để chuỗi trend liền. Hôm nay app hỏi
     lại = FAIL → IDEAS 'Warning mềm'
   derived: missing_year
-  beyond_template: trend_over_cap_with_warning
 - id: HL_Q11_lich_su
   split: held_out
   family: HL_Q11

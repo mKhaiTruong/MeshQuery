@@ -16,6 +16,7 @@ from src.services.metric_report import METRIC_LABELS, format_value
 from src.services.rank_report import UNIT_LABELS, campaign_labels
 from src.services.report_grounding import GroundingResult
 
+LONG_SERIES = 4  # nhiều kỳ hơn thế này thì gọi tên kỳ cạnh từng số
 NO_SPEND = "không chi tiền"  # ROAS: không có dòng Marketing hoặc spend = 0, cả 2 đều là không chi đồng nào
 NOT_RUNNING = "không chạy"  # chi phí / doanh thu quy gán: campaign không có dòng Marketing ở kỳ đó
 NO_DATA = "không có số liệu"  # doanh thu đối soát (có thể chỉ hỏi Sales), hoặc cả kỳ trống
@@ -37,6 +38,15 @@ def _series(values: list[Decimal | None], unit: str, missing: str) -> str:
     )
 
 
+def _named_series(periods: list[str], values: list[Decimal | None], unit: str, missing: str) -> str:
+    """List only the periods that have a value, each with its name: "2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không chạy"."""
+    found = [(period, value) for period, value in zip(periods, values) if value is not None]
+    if not found:
+        return missing
+    text = " → ".join(f"{period}: {format_value(value, unit)}" for period, value in found)
+    return f"{text} {unit}{f'; các kỳ khác {missing}' if len(found) < len(values) else ''}"
+
+
 def render_trend_summary(table: TrendTable) -> str:
     """Render the trend summary from build_trend_table.
 
@@ -47,15 +57,22 @@ def render_trend_summary(table: TrendTable) -> str:
         A header with the periods, a "Tổng" line, then one line per campaign.
         Example: "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\\n"
         "- Tổng: 300 → 320 → 250 VND\\n- FB A: 100 → không chạy → 90 VND"
+        Over LONG_SERIES periods nobody can count positions any more: the header gives the first and last
+        period and every value carries its own period.
     """
     label = METRIC_LABELS[table.metric]
-    header = f"{label} các kỳ {' → '.join(table.periods)}"
+    long = len(table.periods) > LONG_SERIES
+    header = f"{label} các kỳ {f'{table.periods[0]} đến {table.periods[-1]}' if long else ' → '.join(table.periods)}"
     if not table.rows:
         return f"{header}: không có dữ liệu."
     unit = UNIT_LABELS[table.unit]
-    lines = [f"{header}:", f"- Tổng: {_series(table.totals, unit, NO_SPEND if table.metric in RATIO_METRICS else NO_DATA)}"]
+
+    def series(values: list[Decimal | None], missing: str) -> str:
+        return _named_series(table.periods, values, unit, missing) if long else _series(values, unit, missing)
+
+    lines = [f"{header}:", f"- Tổng: {series(table.totals, NO_SPEND if table.metric in RATIO_METRICS else NO_DATA)}"]
     lines += [
-        f"- {name}: {_series(row.values, unit, _missing(table.metric))}"
+        f"- {name}: {series(row.values, _missing(table.metric))}"
         for name, row in zip(campaign_labels(table.rows), table.rows)
     ]
     return "\n".join(lines)

@@ -6,8 +6,8 @@
 import { useRef } from "react";
 import { useInsightEvidence } from "@/hooks/tickets";
 import type { DraftReport } from "@/lib/contract";
-import { formatSummaryMoney } from "@/lib/format";
 import { proofOf } from "@/lib/insight-review";
+import { saySummary } from "@/lib/period-text";
 import type { Decide } from "./decide";
 import { Veil } from "./sheet";
 import { Judge, Tide, type Verdict } from "./slot";
@@ -64,7 +64,7 @@ export function InsightTable({
                   <article className={c.insight} data-verdict={verdict}>
                     <h3 className={c.title}>Insight {i + 1}</h3>
                     <div className={c.insightBody}>
-                      <p className={c.claim}>{formatSummaryMoney(x.text)}</p>
+                      <p className={c.claim}>{saySummary(x.text)}</p>
                       {wrong && <p className={c.clash}>The numbers say otherwise, so it can only be dropped.</p>}
                       {claims ? (
                         proofOf(x, claims, names).map(({ who, rows }) => (
@@ -83,7 +83,7 @@ export function InsightTable({
                       )}
                       {x.next_analysis && (
                         <p className={c.next}>
-                          <b>Next step</b> {formatSummaryMoney(x.next_analysis)}
+                          <b>Next step</b> {saySummary(x.next_analysis)}
                         </p>
                       )}
                     </div>

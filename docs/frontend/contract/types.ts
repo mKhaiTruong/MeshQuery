@@ -163,12 +163,22 @@ export interface TicketView {
 export type AnalystChange = "channels" | "period" | "metric" | "grain" | "threshold";
 
 /** Báo cáo nói về phạm vi nào và vì sao (backend src/models/report_context.py). */
+/** Khoảng đã hỏi dài hơn 1 báo cáo chứa được: chỉ lấy `kept` kỳ trọn gần nhất trong `periods` kỳ. `end` = ngày đầu tiên không tính. */
+export interface AskedRange {
+  start: string;
+  end: string;
+  grain: "week" | "month";
+  periods: number;
+  kept: number;
+}
+
 export interface ReportContext {
   channels: string[] | null; // chỉ tính các kênh này; null = mọi kênh
   exclude_channels: string[] | null;
   changed_by_analyst: AnalystChange[];
   asked_channels?: string[] | null; // như channels, nhưng của kế hoạch đầu tiên (trước khi Analyst sửa)
   asked_exclude_channels?: string[] | null;
+  asked_range?: AskedRange | null; // có = báo cáo chỉ có các kỳ gần nhất của khoảng đã hỏi
   rechecked_at: string | null; // câu đã duyệt trước đó: lúc app chạy lại SQL và ra đúng số cũ
 }
 
@@ -200,6 +210,7 @@ export interface QueryPlan {
   params: PlanParams;
   summary: string;
   queries: PreparedQuery[]; // 1 phần tử / domain × kỳ
+  asked_range?: AskedRange | null; // vắng = lấy đủ khoảng đã hỏi
 }
 
 /** Số tiền Manager đưa vào, KHÔNG có trong dữ liệu. `note` = chữ Manager gọi số đó ("ngân sách dự phòng"). */

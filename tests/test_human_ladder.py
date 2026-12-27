@@ -55,4 +55,4 @@ def test_act_eval_dataset_is_fresh_and_loads():
     cases = load_cases(LADDER / "ladder_v1.yaml")
     assert len(cases) == 160
     beyond = {c["source_id"] for c in cases if c.get("beyond_template")}
-    assert beyond == {"Q01", "Q10"}
+    assert beyond == {"Q01"}

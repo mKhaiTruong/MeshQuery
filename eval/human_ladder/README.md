@@ -36,7 +36,7 @@ python eval/ar12/act_eval.py run --dataset eval/human_ladder/ladder_v1.yaml --mo
     --output eval/human_ladder/results/echo_ladder_v1.json
 ```
 Luật dựng: intent `ready` mà câu không có năm → `needs_clarification` (`derived: missing_year`, 10 câu); bậc khác giữ
-nhãn của intent. Q01 / Q10 (`beyond_template`) mang plan giả → luôn FAIL tới khi có template / tính năng.
+nhãn của intent. Q01 (`beyond_template`) mang plan giả → luôn FAIL tới khi có template. Q10 có plan thật từ 2026-12-27 (12 tuần gần nhất + `asked_range`): echo 152/160.
 
 **Echo @ladder_v1 ($0): 147/160.** 13 FAIL:
 | Câu | App làm | Loại |

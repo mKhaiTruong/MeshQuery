@@ -1,5 +1,6 @@
 /** Kỳ và phạm vi số liệu viết bằng chữ cho người đọc. Hàm thuần. */
 import type { DashScope } from "./dashboard-rules";
+import { formatSummaryMoney } from "./format";
 import { metricLabel } from "./metric";
 
 /** Kỳ viết bằng chữ: "2026-10" → "tháng 10/2026" · "2026-W40" → "tuần 40/2026". Dạng khác giữ nguyên. */
@@ -18,16 +19,50 @@ export function periodTitle(period: string): string {
   return parts.map((x) => word(x.kind) + x.text).join(" – ");
 }
 
+const NB = "\u00a0"; // dấu cách không ngắt dòng: chữ và số của 1 kỳ dính nhau, card hẹp không bẻ đôi kỳ
+const CODE = "\\d{4}-(?:W\\d{2}|\\d{2})(?![\\p{L}\\p{N}-])";
+const LIST = new RegExp(`(?:(?:các )?kỳ )?(?<![\\p{L}\\p{N}-])(${CODE}(?:(?: → | và )${CODE})*)`, "gu");
+const SPAN = /(?:kỳ )?(?<![\p{L}\p{N}/–-])(W?)(\d{2})(\/\d{4})?–W?(\d{2})\/(\d{4})(?![\p{L}\p{N}/–-])/gu;
+const QUARTER = /(?:kỳ )?(?<![\p{L}\p{N}/–-])Q([1-4])\/(\d{4})(?![\p{L}\p{N}/–-])/gu;
+
+/** "2026-08 → 2026-09" → "tháng 8 → 9/2026": loại kỳ viết 1 lần, năm viết 1 lần khi cùng năm. */
+function sayList(list: string): string {
+  const parts = list.split(/( → | và )/);
+  const words = parts.filter((_, i) => i % 2 === 0).map((x) => ({ week: x[5] === "W", n: Number(x.slice(-2)), year: x.slice(0, 4) }));
+  return words
+    .map((x, i) => {
+      const next = words[i + 1];
+      const kind = i && words[i - 1].week === x.week ? "" : `${x.week ? "tuần" : "tháng"}${NB}`;
+      const year = next?.year === x.year && next.week === x.week ? "" : `/${x.year}`;
+      return kind + x.n + year + (parts[i * 2 + 1] ?? "").replace("và ", `và${NB}`);
+    })
+    .join("");
+}
+
 /**
- * Kỳ trong nhãn rule dựng → cách Manager viết: "… — 2026-09" → "tháng 9/2026", "2026-09 và 2026-10" → "tháng 9 và 10/2026".
- * Chữ và số của 1 kỳ dính nhau (dấu cách không ngắt dòng) → card hẹp không bẻ đôi kỳ.
+ * Kỳ do code viết → cách Manager viết, trong nhãn biểu đồ và lời báo cáo: "kỳ 2026-09" → "tháng 9/2026" ·
+ * "2026-09 và 2026-10" → "tháng 9 và 10/2026" · "kỳ 2026-W42" → "tuần 42/2026" · "W36–W38/2026" → "tuần 36–38/2026" · "Q3/2026" → "quý 3/2026".
  */
 export const sayPeriods = (text: string) =>
-  text.replace(/(?<![\p{L}\p{N}-])(\d{4})-(\d{2})(?: và (\d{4})-(\d{2}))?(?![\p{L}\p{N}-])/gu, (_, y1, m1, y2, m2) =>
-    y2 ? `tháng\u00a0${Number(m1)}${y1 === y2 ? "" : `/${y1}`} và\u00a0${Number(m2)}/${y2}` : `tháng\u00a0${Number(m1)}/${y1}`,
-  );
+  text
+    .replace(LIST, (_, list: string) => sayList(list))
+    .replace(SPAN, (_, week, a, y1, b, y2) => `${week ? "tuần" : "tháng"}${NB}${Number(a)}${y1 ?? ""}–${Number(b)}/${y2}`)
+    .replace(QUARTER, (_, q, y) => `quý${NB}${q}/${y}`);
+
+/** Lời báo cáo cho người đọc: tiền có dấu chấm, kỳ viết bằng chữ. Lời gốc (Gate 2 so từng chữ) giữ nguyên. */
+export const saySummary = (text: string) => sayPeriods(formatSummaryMoney(text));
+
 /** Tên điểm / chuỗi: chỉ đổi khi cả tên là 1 kỳ, tên campaign giữ nguyên. */
-export const sayName = (name: string) => (/^\d{4}-\d{2}$/.test(name) ? sayPeriods(name) : name);
+export const sayName = (name: string) => (/^\d{4}-(?:W\d{2}|\d{2})$/.test(name) ? sayPeriods(name) : name);
+
+/** Nhãn trục thời gian, mỗi nhãn có `slot` px. Không đủ chỗ thì bỏ năm ("tuần 37"), vẫn thiếu thì chỉ còn số, chữ "tuần" ở nhãn đầu. */
+export function axisNames(names: string[], slot: number, px = 7.2): string[] {
+  const full = names.map(sayName);
+  const fits = (all: string[]) => all.every((x) => x.length * px <= slot);
+  if (fits(full) || !names.every((x) => sayName(x) !== x)) return full;
+  const short = full.map((x) => x.replace(/\/\d{4}$/, ""));
+  return fits(short) ? short : short.map((x, i) => (i ? x.replace(/^\D+/, "") : x));
+}
 
 /** Các thẻ số nói về cái gì: "Tháng 9/2026 · 3 campaign" · "Tháng 10/2026 so với tháng 9/2026 · 4 campaign" ·
  *  "Chi phí quảng cáo · tháng 8 – 10/2026 · 4 campaign". */

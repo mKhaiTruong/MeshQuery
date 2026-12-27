@@ -165,6 +165,21 @@ def test_render_lists_series_in_period_order_and_says_why_a_value_is_missing():
     assert not any(word in text.lower() for word in ("tăng", "giảm", "xu hướng"))
 
 
+def test_a_long_trend_names_the_period_next_to_each_value():
+    """12 tuần mà chỉ 2 tuần có chi: trước đây là "không chạy → không chạy → …" phải đếm mới biết tuần nào."""
+    weeks = [f"2026-W{week}" for week in range(37, 49)]
+    row = [None] * 4 + [Decimal("400"), None, None, None, Decimal("450"), None, None, None]
+    table = TrendTable(metric="ad_spend", unit="VND", periods=weeks, totals=row, rows=[
+        {"campaign_id": "gg", "campaign_name": "GG", "values": row}, {"campaign_id": "fb", "campaign_name": "FB", "values": [Decimal(week) for week in range(1, 13)]},
+    ])
+    header, total, gg, fb = render_trend_summary(table).split("\n")
+    assert header == "Chi phí quảng cáo các kỳ 2026-W37 đến 2026-W48:"
+    assert total == "- Tổng: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không có số liệu"
+    assert gg == "- GG: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không chạy"
+    assert fb.startswith("- FB: 2026-W37: 1 → 2026-W38: 2 → ") and fb.endswith("2026-W48: 12 VND")
+    assert validate_trend_summary("\n".join([header, total, gg, fb]), table).passed
+
+
 def test_render_empty_trend():
     results = [mkt(1, "2026-08", []), mkt(2, "2026-09", []), mkt(3, "2026-10", [])]
     text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), results))

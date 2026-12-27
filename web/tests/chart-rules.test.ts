@@ -3,7 +3,7 @@ import { test } from "node:test";
 import fixtures from "../../tests/fixtures/chart-rules.json";
 import { allowedCharts, buildDashboard } from "../lib/dashboard-rules";
 import { decimalNumber } from "../lib/metric";
-import { sayName, sayPeriods, scopeText } from "../lib/period-text";
+import { axisNames, sayName, sayPeriods, saySummary, scopeText } from "../lib/period-text";
 
 for (const fixture of fixtures) {
   test(fixture.name, () => {
@@ -55,7 +55,25 @@ test("the numbers say what they are about: metric, period, number of campaigns",
   assert.equal(said("ROAS theo campaign — 2026-09"), "ROAS theo campaign — tháng 9/2026");
   assert.equal(said("ROAS theo campaign — 2026-09 và 2026-10"), "ROAS theo campaign — tháng 9 và 10/2026");
   assert.equal(said("ROAS theo campaign — 2026-12 và 2027-01"), "ROAS theo campaign — tháng 12/2026 và 1/2027");
-  assert.deepEqual(["2026-09", "Sale 2026-09"].map(sayName), ["tháng\u00a09/2026", "Sale 2026-09"]);
+  assert.deepEqual(["2026-09", "Sale 2026-09", "2026-W41"].map(sayName), ["tháng\u00a09/2026", "Sale 2026-09", "tuần\u00a041/2026"]);
+  // Lời báo cáo: chữ "kỳ" + mã kỳ → tháng / tuần / quý, năm và loại kỳ chỉ viết 1 lần.
+  assert.equal(said("Chi phí quảng cáo kỳ 2026-W42 trên tập"), "Chi phí quảng cáo tuần 42/2026 trên tập");
+  assert.equal(said("Chi phí các kỳ 2026-08 → 2026-09 → 2026-10:"), "Chi phí tháng 8 → 9 → 10/2026:");
+  assert.equal(said("Chi phí các kỳ 2026-12 → 2027-01"), "Chi phí tháng 12/2026 → 1/2027");
+  assert.equal(said("Chi phí các kỳ 2026-W37 đến 2026-W48:"), "Chi phí tuần 37/2026 đến tuần 48/2026:");
+  assert.equal(said("kỳ W36–W38/2026"), "tuần 36–38/2026");
+  assert.equal(said("kỳ W52/2026–W02/2027"), "tuần 52/2026–2/2027");
+  assert.equal(said("kỳ 08–10/2026, kỳ 11/2026–01/2027, kỳ Q3/2026"), "tháng 8–10/2026, tháng 11/2026–1/2027, quý 3/2026");
+  for (const same of ["ngày 2026-10-05", "từ 01/10–16/10/2026", "FB Q4 Retarget", "CAMP-2026-10"]) assert.equal(said(same), same);
+  assert.equal(saySummary("Chi phí kỳ 2026-10. Tổng 1000000 VND").replace(/\u00a0/g, " "), "Chi phí tháng 10/2026. Tổng 1.000.000 VND");
+});
+
+test("nhãn trục thời gian không đè lên nhau", () => {
+  const weeks = Array.from({ length: 12 }, (_, i) => `2026-W${37 + i}`), plain = (all: string[]) => all.map((x) => x.replace(/\u00a0/g, " "));
+  assert.deepEqual(plain(axisNames(weeks.slice(0, 3), 200)), ["tuần 37/2026", "tuần 38/2026", "tuần 39/2026"]);
+  assert.equal(plain(axisNames(weeks, 66)).at(-1), "tuần 48");
+  assert.deepEqual(plain(axisNames(weeks, 30)).slice(0, 3), ["tuần 37", "38", "39"]);
+  assert.deepEqual(axisNames(["FB Q4 Retarget", "Google Search Brand"], 20), ["FB Q4 Retarget", "Google Search Brand"]); // tên campaign giữ nguyên
 });
 
 test("old tickets, unsupported IDs, KPI and table keep the dashboard order", () => {

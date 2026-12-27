@@ -66,6 +66,7 @@ from src.agents.planner_periods import (
     asks_cumulative_range,
     asks_in_weeks,
     explicit_low_ratio,
+    latest_periods,
     period_coverage_issue,
     resolve_periods,
     resolve_trend_range,
@@ -542,7 +543,7 @@ def _validate_analysis(
         return PlannerAnalysis(status=PlannerStatus.NEEDS_CLARIFICATION, suggestions=list(_ROAS_GAP_CHOICES))
     scope = None
     ranking = threshold = None
-    series = None
+    series = asked_range = None
     if capability.metric_scopes:
         if issue := _query_metric_issue(ticket, result, _metric_vocabulary(knowledge_scope)):
             return issue
@@ -582,8 +583,13 @@ def _validate_analysis(
         else:
             target, base = resolve_periods(ticket, comparing)
         if target is not None and capability.max_periods is not None:
-            series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
-            if not series or (result.trend_periods is not None and result.trend_periods != series):
+            if latest := latest_periods(target, grain, capability.max_periods):
+                # Dài hơn trần: trả phần gần nhất + nói rõ phần bị cắt, thay vì bắt hỏi lại (Khuê 2026-12-21).
+                series, asked_range = latest
+                target = series[0][0], series[-1][1]
+            else:
+                series = trend_windows(*target, grain, minimum=capability.periods, maximum=capability.max_periods)
+            if not series or (asked_range is None and result.trend_periods is not None and result.trend_periods != series):
                 suggestions.append(trend_range_hint(target, grain))
     except (ValueError, OverflowError) as exc:
         target = base = None
@@ -636,7 +642,7 @@ def _validate_analysis(
             "threshold": threshold,
             "trend_periods": series or None,
         }
-    )
+    ).with_asked_range(asked_range)
 
 
 _FILTER_FIELDS = ("channels", "exclude_channels")

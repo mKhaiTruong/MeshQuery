@@ -17,11 +17,13 @@ from src.agents.planner import PlannerTicket, analyze_ticket
 from src.agents.planner_periods import (
     asks_cumulative_range,
     asks_in_weeks,
+    latest_periods,
     resolve_periods,
     resolve_trend_range,
     trend_range_hint,
 )
 from src.agents.query_registry import METRIC_REGISTRY
+from src.models.report_context import AskedRange
 from src.models.schemas import PlannerStatus
 
 LABELS = {"ad_spend": "chi phí quảng cáo", "reconciled_revenue": "doanh thu đối soát"}
@@ -139,8 +141,51 @@ async def test_more_weeks_than_a_plan_holds_are_refused_in_weeks():
 async def test_weekly_trend_over_months_is_never_drawn_by_month():
     """Trước đây "theo tuần từ tháng 8 đến tháng 11" ra 4 cột tháng mà không báo gì."""
     analysis = await ask("xu hướng chi phí quảng cáo theo tuần từ tháng 8 đến tháng 11/2026", "trend_analysis")
-    assert analysis.status == PlannerStatus.NEEDS_CLARIFICATION
-    assert analysis.suggestions == ["Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp, ví dụ tuần 37/2026 đến tuần 48/2026."]
+    assert analysis.filters.grain == "week"
+
+
+@pytest.mark.parametrize(("question", "sent"), [
+    ("chi phí quảng cáo tuần 40/2026", "week"), ("xu hướng chi phí quảng cáo theo tuần từ tháng 8 đến tháng 11/2026", "week"),
+    ("chi phí quảng cáo tháng 10/2026", "month"),
+])
+async def test_the_llm_is_told_the_grain_of_the_words(question, sent):
+    """Trước đây LLM nhận "theo tuần" + grain "month" và hỏi lại "yêu cầu mâu thuẫn về grain"."""
+    llm = Mock(ainvoke=AsyncMock(return_value=AIMessage(content='{"status": "unsupported"}')))
+    await analyze_ticket(PlannerTicket(question=question, grain="month"), llm=llm)
+    payload = json.loads(llm.ainvoke.await_args_list[0].args[0][-1].content)
+    assert (payload.get("ticket") or payload)["grain"] == sent
+
+
+# ----- Khoảng dài hơn trần 12 kỳ: trả 12 kỳ gần nhất + nói rõ phần bị cắt (Khuê 2026-12-21, human ladder Q10) -----
+
+
+@pytest.mark.parametrize(("words", "asked"), [
+    ("từ tháng 8 đến tháng 11/2026", (date(2026, 8, 1), date(2026, 12, 1))),
+    ("từ tuần 32/2026 đến tuần 48/2026", (date(2026, 8, 3), date(2026, 11, 30))),
+])
+@pytest.mark.parametrize("extra", [{}, {"trend_periods": [["2026-08-03", "2026-08-10"], ["2026-08-10", "2026-08-17"]]}])  # LLM tự điền sai
+async def test_a_trend_over_the_cap_keeps_the_latest_weeks_and_says_so(words, asked, extra):
+    analysis = await ask(f"xu hướng chi phí quảng cáo theo tuần {words}", "trend_analysis", **extra)
+    assert analysis.status == PlannerStatus.READY
+    assert (analysis.filters.period_start, analysis.filters.period_end) == (date(2026, 9, 7), date(2026, 11, 30))
+    plan = build(analysis).plan
+    assert [query.period for query in plan.queries] == [f"2026-W{week}" for week in range(37, 49)]
+    assert plan.asked_range == AskedRange(start=asked[0], end=asked[1], grain="week", periods=17, kept=12)
+
+
+async def test_a_range_that_fits_is_not_marked_as_cut():
+    plan = build(await ask("xu hướng chi phí quảng cáo từ tuần 37/2026 đến tuần 48/2026", "trend_analysis")).plan
+    assert plan.asked_range is None
+    assert "asked_range" not in plan.model_dump()
+
+
+def test_latest_periods_edges():
+    assert latest_periods((date(2026, 9, 7), date(2026, 11, 30)), "week", 12) is None  # vừa đúng 12
+    assert latest_periods((date(2026, 10, 1), date(2026, 10, 3)), "week", 12) is None  # không có tuần trọn nào
+    assert latest_periods((date(2025, 1, 15), date(2026, 12, 1)), "month", 12) is None  # tháng lẻ đầu: hỏi lại như cũ
+    kept, asked = latest_periods((date(2025, 11, 1), date(2027, 1, 1)), "month", 12)
+    assert (kept[0], kept[-1]) == ((date(2026, 1, 1), date(2026, 2, 1)), (date(2026, 12, 1), date(2027, 1, 1)))
+    assert (asked.periods, asked.kept) == (14, 12)
 
 
 def test_trend_hint_only_offers_whole_weeks_inside_the_range():

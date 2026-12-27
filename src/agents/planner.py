@@ -218,6 +218,7 @@ from src.agents.planner_periods import _partial_grain_period as _partial_grain_p
 from src.agents.planner_periods import _period_chips as _period_chips
 from src.agents.planner_periods import _unsupported_period_coverage_issue as _unsupported_period_coverage_issue
 from src.agents.planner_periods import asks_cumulative_range as asks_cumulative_range
+from src.agents.planner_periods import asks_in_weeks
 from src.agents.planner_periods import explicit_low_ratio as explicit_low_ratio
 from src.agents.planner_periods import explicit_period_roles as explicit_period_roles
 from src.agents.planner_periods import period_coverage_issue as period_coverage_issue
@@ -566,7 +567,9 @@ async def _analyze_normalized(
             if issue:
                 return PlannerRun(issue, 0, ())
         # #127: câu có chip kênh → gửi LLM bản 1 dòng; check bằng code (decode / _validate_analysis) vẫn dùng `ticket`.
-        llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question)})
+        # Màn Manager luôn gửi grain "month": câu nói theo tuần mà để nguyên thì LLM thấy mâu thuẫn và hỏi lại (ladder Q10).
+        grain = "week" if asks_in_weeks(ticket.question) else ticket.grain
+        llm_ticket = ticket.model_copy(update={"question": _llm_question(ticket.question), "grain": grain})
         context = None
         trace = RetrievalTrace("disabled")
         if flag("rag_enabled"):

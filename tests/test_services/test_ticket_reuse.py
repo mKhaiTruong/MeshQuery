@@ -6,13 +6,14 @@ from types import SimpleNamespace
 import pytest
 
 from src.agents.query_registry import as_of_date
+from src.models.report_context import AskedRange
 from src.models.schemas import ClarificationAnswer, PlanDecision, ReportDecision, TicketCreate
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.metric_evidence import build_metric_table
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import metric_definition
 from src.services.ticket_repository import record_from_json, record_to_json
-from src.services.ticket_reuse import same_numbers
+from src.services.ticket_reuse import report_context, same_numbers
 from tests.test_services.test_metric_evidence import MKT_ROWS, make_plan, marketing_result
 from tests.test_services.ticket_support import (
     ANA,
@@ -251,6 +252,21 @@ async def test_what_the_analyst_changed_is_told_to_the_manager_and_kept_on_reuse
         context = service.view(one, MGR).report_context
         assert (context.channels, context.exclude_channels, context.changed_by_analyst) == (["tiktok"], None, ["channels"])
         assert (context.asked_channels, context.asked_exclude_channels) == (None, None)  # Manager hỏi mọi kênh
+
+
+@pytest.mark.parametrize("moved", [False, True])
+async def test_the_manager_hears_that_the_asked_range_was_cut_until_the_analyst_moves_the_period(moved):
+    asked = AskedRange(start="2026-08-01", end="2026-12-01", grain="month", periods=17, kept=12)
+    first, second = ready(), ready(revision=2)
+    first.plan.asked_range = asked
+    second.plan.params.channels = ["tiktok"]
+    if moved:
+        second.plan.params.period_start = second.plan.params.period_start.replace(day=2)
+    service = _service(first, second)
+    ticket_id = (await service.create(ASK, MGR, FakeConnector())).ticket.ticket_id
+    await service.decide_plan(ticket_id, PlanDecision(action="revise", revision=1, feedback="Chỉ lấy TikTok"), ANA, FakeConnector())
+    assert report_context(service.get(ticket_id, ANA)).asked_range == (None if moved else asked)
+    assert record_from_json(record_to_json(service.get(ticket_id, ANA))).plan_history[0].asked_range == asked
 
 
 def test_a_report_saved_before_totals_existed_is_reused_only_when_the_raw_numbers_match():

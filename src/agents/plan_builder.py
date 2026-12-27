@@ -414,6 +414,7 @@ def build_query_plan(
         params=params,
         summary=summary,
         queries=queries,
+        asked_range=analysis.asked_range,
     )
     error = Error(
         code="too_broad",

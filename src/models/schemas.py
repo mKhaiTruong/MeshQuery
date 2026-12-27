@@ -11,7 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.manager_amount import AdjustedTotal
-from src.models.report_context import InsightGate, ReportContext
+from src.models.report_context import AskedRange, InsightGate, ReportContext
 
 # ---------------------------------------------------------------------------
 # API contract MeshQuery — Ticket flow (docs/api_contract.md mục 3–5, MVP1)
@@ -251,9 +251,7 @@ class TicketView(BaseModel):
     draft_report: "DraftReport | None" = Field(default=None, description="Chỉ analyst, khi awaiting_report_review")
     published_report: "PublishedReport | None" = Field(default=None, description="Khi published")
     error: Error | None = None
-    clarifications: list[str] = Field(
-        default_factory=list, description="Câu Manager đã trả lời ở /clarification, theo thứ tự (mọi role)"
-    )
+    clarifications: list[str] = Field(default_factory=list, description="Câu Manager đã trả lời ở /clarification, theo thứ tự")
     insight_gate: InsightGate | None = Field(default=None, description="Chỉ khi draft_report có business_insights")
     report_context: ReportContext | None = Field(default=None, description="Phạm vi của báo cáo, khi có báo cáo")
     previous_report: "PublishedReport | None" = Field(default=None, description="Chỉ analyst: bản đã duyệt lần trước, số cũ")
@@ -389,6 +387,7 @@ class QueryPlan(BaseModel):
     params: PlanParams
     summary: str
     queries: list[PreparedQuery]
+    asked_range: AskedRange | None = Field(default=None, exclude_if=lambda value: value is None)  # chỉ có khi khoảng hỏi bị cắt
 
     @model_validator(mode="after")
     def _check_metrics(self) -> Self:
