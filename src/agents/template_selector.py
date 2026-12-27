@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -68,11 +69,18 @@ class Manifest(BaseModel):
         return self
 
 
+@lru_cache(maxsize=8)
+def _read_manifest(path: Path, _modified_ns: int, _size: int) -> Manifest:
+    """Parse a manifest once per process and again when the file changes; errors are not kept, the next call retries."""
+    return Manifest.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
 class TemplateSelector:
     def __init__(self, manifest_path: Path = DEFAULT_MANIFEST, *, root: Path = ROOT):
         self.root = root.resolve()
         try:
-            self.manifest = Manifest.model_validate(yaml.safe_load(manifest_path.read_text(encoding="utf-8")))
+            stat = manifest_path.stat()
+            self.manifest = _read_manifest(manifest_path, stat.st_mtime_ns, stat.st_size)
         except (OSError, UnicodeError, yaml.YAMLError, ValidationError) as exc:
             raise TemplateError("invalid_template_manifest") from exc
 
