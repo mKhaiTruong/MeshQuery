@@ -1,4 +1,4 @@
-"""Câu đã được duyệt rồi thì hỏi lại không bắt Analyst làm lại (Khuê 2026-12-24), cờ `reuse_approved`.
+"""Câu đã được duyệt, hoặc còn đang ở Analyst, thì hỏi lại không bắt Analyst làm lại (Khuê 2026-12-24), cờ `reuse_approved`.
 
 Khoá so = câu hỏi + mọi câu Manager đã trả lời, đúng thứ tự (+ grain, period_hint), so trên bản đã chuẩn hoá mà Planner
 đọc: "t11/26" = "T11.2026" = "tháng 11/2026" (Khuê 2026-12-25). Trúng → chạy lại SQL đã duyệt:
@@ -7,14 +7,18 @@ Khoá so = câu hỏi + mọi câu Manager đã trả lời, đúng thứ tự (
     số khác    → thẳng Gate 2, `previous_report` = báo cáo cũ để Analyst so; Manager chưa thấy số mới
     chạy lỗi   → coi như không trúng, đi đường thường (Planner → Gate 1)
 
-Mọi SQL và mọi con số Manager thấy vẫn đều từng được người duyệt. Chỉ lấy ticket đã gửi của chính Manager đó.
+Chưa duyệt nhưng ticket y hệt còn ở Gate 1 / Gate 2 → trả lại chính ticket đó, không tạo cái thứ hai (Khuê 2026-12-27: gửi 1 câu
+2 lần, Analyst duyệt 1 cái, từ chối cái kia → chat chỉ hiện cái bị từ chối). 0 lời gọi LLM.
+
+Mọi SQL và mọi con số Manager thấy vẫn đều từng được người duyệt. Chỉ lấy ticket của chính Manager đó.
 """
 
 import asyncio
 import logging
 import unicodedata
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from contextlib import AbstractAsyncContextManager, nullcontext
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from src.agents.bare_periods import bare_period_chips
@@ -35,6 +39,8 @@ from src.services.ticket_records import TicketRecord, _with
 logger = logging.getLogger("ai20k.tickets")
 
 _NUMBERS = ("rows", "comparisons", "thresholds", "trend_table")
+_WITH_ANALYST = ("awaiting_plan_approval", "awaiting_report_review")
+_VN = timezone(timedelta(hours=7))
 
 
 def _text(value: str) -> str:
@@ -54,17 +60,45 @@ def _key(ticket: Ticket, answers: Sequence[str]) -> tuple[object, ...]:
     return ticket.grain, ticket.period_hint, *_meaning(ticket.question, answers)
 
 
+def _moving(ticket: Ticket, answers: Sequence[str]) -> bool:
+    return bool(MOVING_TIME.search(_strip_accents(_text("\n".join([ticket.question, *answers])))))
+
+
+def _unclear(ticket: Ticket, answers: Sequence[str]) -> bool:
+    """ "10/2026" chưa rõ tháng hay tuần: hỏi đã, kể cả khi từng duyệt đúng chữ này lúc app còn tự hiểu là tháng."""
+    said = "\n".join([ticket.question, *answers])
+    return bool(bare_period_chips(said) or range_sign_buttons(read_range_sign(said, normalize_question)))
+
+
 def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
     """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
-    said = "\n".join([ticket.question, *answers])
-    # "10/2026" chưa rõ tháng hay tuần: hỏi đã, kể cả khi từng duyệt đúng chữ này lúc app còn tự hiểu là tháng.
-    if MOVING_TIME.search(_strip_accents(_text(said))) or bare_period_chips(said) or range_sign_buttons(read_range_sign(said, normalize_question)):
+    if _moving(ticket, answers) or _unclear(ticket, answers):
         return None
     key = _key(ticket, answers)
     for record in records:  # mới nhất đứng trước
         if (
             record.ticket.status == "published" and record.plan is not None and record.published_report is not None
             and record.ticket.created_by == ticket.created_by and _key(record.ticket, record.clarifications) == key
+        ):
+            return record
+    return None
+
+
+def find_open(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
+    """Ticket y hệt của cùng Manager còn ở Gate 1 / Gate 2.
+
+    Khác `find_approved`: "tháng này" vẫn là cùng 1 câu nếu hỏi trong cùng ngày (giờ Việt Nam). Khác `priority` thì không
+    nhập, vì lần gửi gấp sẽ nằm im trong ticket thường.
+    """
+    if _unclear(ticket, answers):
+        return None
+    key, moving = _key(ticket, answers), _moving(ticket, answers)
+    for record in records:
+        other = record.ticket
+        if (
+            other.status in _WITH_ANALYST and other.created_by == ticket.created_by and other.ticket_id != ticket.ticket_id
+            and other.priority == ticket.priority and _key(other, record.clarifications) == key
+            and (not moving or other.created_at.astimezone(_VN).date() == ticket.created_at.astimezone(_VN).date())
         ):
             return record
     return None
@@ -131,34 +165,59 @@ def report_context(record: TicketRecord) -> ReportContext | None:
 
 
 class TicketReuseMixin:
-    """Phần dùng lại của `TicketService` (cần `store`, `_now`, `_report_builder`, `_finish_draft`)."""
+    """Phần dùng lại của `TicketService` (cần `store`, `_now`, `_locks`, `_report_builder`, `_finish_draft`)."""
 
-    async def _reuse_approved(
+    def _asking(
+        self, ticket: Ticket, answers: Sequence[str], connector: Connector | None
+    ) -> AbstractAsyncContextManager[object]:
+        """Khoá theo câu hỏi, giữ tới khi ticket đã lưu: gửi 2 lần sát nhau thì lần sau chờ rồi thấy ticket của lần trước."""
+        if connector is None or not flag("reuse_approved"):
+            return nullcontext()
+        return self._locks[f"asking:{ticket.created_by}:{_key(ticket, answers)!r}"]
+
+    async def _already_asked(
         self, record: TicketRecord, connector: Connector | None, answers: Sequence[str] = ()
-    ) -> bool:
-        """Đưa `record` thẳng tới `published` / Gate 2 nếu câu này đã được duyệt.
+    ) -> TicketRecord | None:
+        """Câu này đã được duyệt hoặc còn đang ở Analyst thì trả ticket để dùng, `None` = phải hỏi Planner.
 
         Args:
-            record: Ticket đang hỏi; chỉ bị sửa khi trả `True` (nơi gọi tự `save`).
+            record: Ticket đang hỏi; chỉ bị sửa khi chính nó được trả về (nơi gọi tự `save`).
             connector: `None` (eval, test không có DB) = không dùng lại.
             answers: Câu trả lời đang gửi, chưa nằm trong `record.clarifications`.
+
+        Returns:
+            Chính `record`, đã tới `published` / Gate 2 bằng SQL từng duyệt; hoặc 1 ticket KHÁC còn đang chờ Analyst
+            (`record` thành thừa, nơi gọi bỏ nó đi).
         """
         if connector is None or not flag("reuse_approved"):
-            return False
+            return None
         said = [*record.clarifications, *answers]
-        source = await asyncio.to_thread(lambda: find_approved(self.store.list_newest_first(), record.ticket, said))
-        if source is None:
-            return False
-        bindings = _today(source.bindings)
-        results = await asyncio.to_thread(execute_plan, source.plan, bindings, connector)
-        draft = self._rebuild(source.plan, results)
+
+        def look() -> tuple[TicketRecord | None, TicketRecord | None]:
+            records = self.store.list_newest_first()
+            return find_approved(records, record.ticket, said), find_open(records, record.ticket, said)
+
+        source, waiting = await asyncio.to_thread(look)
+        bindings: dict[str, dict[str, BindValue]] = {}
+        results: list[DomainResult] = []
+        draft: DraftReport | None = None
+        if source is not None:
+            bindings = _today(source.bindings)
+            results = await asyncio.to_thread(execute_plan, source.plan, bindings, connector)
+            draft = self._rebuild(source.plan, results)
+            if draft is None:
+                MONITOR.record("reuse", "recheck_failed")
+                logger.warning("ticket reuse failed id=%s source=%s", record.ticket.ticket_id, source.ticket.ticket_id)
+        same = draft is not None and same_numbers(source, draft, results)
+        # Số y hệt thì trả ngay còn nhanh hơn chờ; số đã đổi mà Analyst đang xem đúng câu này thì đừng đưa thêm thẻ thứ hai.
+        if waiting is not None and not same:
+            MONITOR.record("reuse", "joined_open")
+            logger.info("ticket joined id=%s open=%s", record.ticket.ticket_id, waiting.ticket.ticket_id)
+            return waiting
         if draft is None:
-            MONITOR.record("reuse", "recheck_failed")
-            logger.warning("ticket reuse failed id=%s source=%s", record.ticket.ticket_id, source.ticket.ticket_id)
-            return False
+            return None
 
         now: datetime = self._now()
-        same = same_numbers(source, draft, results)
         record.plan = source.plan.model_copy()
         record.plan_history = list(source.plan_history)
         record.bindings, record.domain_results, record.draft_report = bindings, results, draft
@@ -182,7 +241,7 @@ class TicketReuseMixin:
         logger.info(
             "ticket reused id=%s source=%s same_numbers=%s", record.ticket.ticket_id, source.ticket.ticket_id, same,
         )
-        return True
+        return record
 
     def _rebuild(self, plan: QueryPlan, results: list[DomainResult]) -> DraftReport | None:
         if any(result.status != "ok" for result in results):

@@ -5,7 +5,7 @@
  * mọi số liệu / lời / metadata nằm trong đĩa (Khuê 2026-12-22). result-div (kho "perfect ticket" ở kênh Result của menu-div) làm riêng sau (Khuê 2026-12-22).
  */
 import { useMemo } from "react";
-import { useTickets } from "@/hooks/tickets";
+import { currentTicket, useTickets } from "@/hooks/tickets";
 import { MAX_CLARIFICATIONS } from "@/components/manager/ticketStyles";
 import { answersOf, askBack, CAN_ANSWER } from "@/lib/ask-back";
 import type { TicketView } from "@/lib/contract";
@@ -19,7 +19,7 @@ import s from "./ticket.module.css";
 /** 1 ticket ở bất kỳ trạng thái nào, mở sau màn lụa từ History. */
 export function TicketFocus({ id, onBack }: { id: string; onBack: () => void }) {
   const { data } = useTickets();
-  const v = data?.find((x) => x.ticket.ticket_id === id);
+  const v = data?.find((x) => x.ticket.ticket_id === currentTicket(id));
   const raw = v?.published_report;
   const report = useMemo(() => raw && withoutIds(raw), [raw]);
   return (

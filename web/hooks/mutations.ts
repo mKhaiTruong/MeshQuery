@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { reachedAnalyst } from "@/lib/ticket-selectors";
 import { useDemoUser } from "./useDemoUser";
-import { keys } from "./tickets";
+import { joinTicket, keys } from "./tickets";
 
 /** Sau mỗi mutation: ghi TicketView server trả về vào cache (cả dòng trong danh sách: chờ tải lại thì nút cũ còn bấm được)
  *  + làm mới danh sách. */
@@ -44,9 +44,18 @@ export function useCreateTicket({ toast: notify = true }: { toast?: boolean } = 
 
 export function useClarify(id: string) {
   const apply = useApply();
+  const qc = useQueryClient();
+  const { user } = useDemoUser();
   return useMutation({
     mutationFn: (b: ClarificationAnswer) => api.clarify(id, b),
-    onSuccess: (v) => apply(v),
+    onSuccess: (v) => {
+      if (v.ticket.ticket_id !== id) {
+        joinTicket(id, v.ticket.ticket_id);
+        qc.setQueryData(keys.ticket(user?.id, id), v); // chỗ đang nghe id cũ vẽ lại rồi tự chuyển sang id mới
+        qc.setQueryData<TicketView[]>(keys.tickets(user?.id), (list) => list?.filter((x) => x.ticket.ticket_id !== id));
+      }
+      apply(v);
+    },
   });
 }
 

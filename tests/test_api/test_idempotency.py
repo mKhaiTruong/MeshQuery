@@ -41,10 +41,13 @@ def test_same_key_twice_returns_same_ticket_without_llm_call(api, llm):
     assert _ticket_count(api) == 1
 
 
-def test_without_key_behaviour_is_unchanged(api, llm):
-    assert _post(api, key=None).status_code == 200
-    assert _post(api, key=None).status_code == 200
-    assert _ticket_count(api) == 2
+def test_without_key_the_question_still_waiting_is_joined_not_replayed(api, llm):
+    first = _post(api, key=None)
+    calls = _planner_calls(llm)
+    second = _post(api, key=None)
+    assert second.json()["ticket"]["ticket_id"] == first.json()["ticket"]["ticket_id"]  # ticket_reuse.find_open
+    assert "Idempotent-Replayed" not in second.headers
+    assert _planner_calls(llm) == calls and _ticket_count(api) == 1
 
 
 def test_same_key_different_body_is_422_and_creates_nothing(api, llm):

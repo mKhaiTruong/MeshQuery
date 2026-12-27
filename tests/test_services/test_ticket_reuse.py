@@ -1,4 +1,7 @@
-"""Câu đã được duyệt thì hỏi lại không bắt Analyst làm lại (ticket_reuse.py): trúng khi nào, số đổi thì đi đâu."""
+"""Câu đã được duyệt thì hỏi lại không bắt Analyst làm lại (ticket_reuse.py): trúng khi nào, số đổi thì đi đâu.
+
+Câu còn đang ở Analyst mà gửi lại: test_ticket_join.py.
+"""
 
 from datetime import date
 from types import SimpleNamespace

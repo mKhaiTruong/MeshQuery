@@ -205,7 +205,9 @@ def test_list_newest_first_even_with_same_timestamp(api, monkeypatch):
     frozen = datetime(2026, 11, 19, tzinfo=UTC)
     monkeypatch.setattr(routes, "_now", lambda: frozen)
 
-    ids_created = [_create(api).json()["ticket"]["ticket_id"] for _ in range(3)]
+    # 3 câu khác nhau: câu y hệt còn đang chờ thì nhập vào ticket cũ, không ra ticket mới.
+    bodies = [{**CLEAR_BODY, "priority": "high"}, CLEAR_BODY, {**CLEAR_BODY, "question": CLEAR_BODY["question"] + " Chỉ kênh TikTok."}]
+    ids_created = [_create(api, body).json()["ticket"]["ticket_id"] for body in bodies]
 
     ids = [v["ticket"]["ticket_id"] for v in api.get("/api/v1/tickets", headers=ANALYST).json()]
     assert ids == ids_created[::-1]
@@ -291,12 +293,16 @@ def test_flow_created_ticket_fields_round_trip(api, fake_clock):
     assert created["assigned_analyst"] is None and created["feedback"] is None
 
 
-def test_flow_same_question_twice_creates_two_tickets(api):
-    """Kiểm tra gửi lại cùng câu hỏi tạo ticket mới (id khác), không ghi đè ticket cũ."""
+def test_flow_same_question_twice_is_one_ticket_until_the_analyst_decides(api):
+    """Gửi lại câu còn đang chờ → đúng ticket cũ, Analyst chỉ có 1 thẻ; bị từ chối rồi thì gửi lại ra ticket mới."""
     first = _create(api).json()["ticket"]["ticket_id"]
-    second = _create(api).json()["ticket"]["ticket_id"]
+    assert _create(api).json()["ticket"]["ticket_id"] == first
+    assert _ids(api.get("/api/v1/tickets", headers=ANALYST).json()) == [first]
 
-    assert first != second
+    reject = {"action": "reject", "revision": 1, "feedback": "Trùng"}
+    assert api.post(f"/api/v1/tickets/{first}/plan/decision", json=reject, headers=ANALYST).status_code == 200
+    second = _create(api).json()["ticket"]["ticket_id"]
+    assert second != first
     assert set(_ids(api.get("/api/v1/tickets", headers=MANAGER).json())) == {first, second}
 
 

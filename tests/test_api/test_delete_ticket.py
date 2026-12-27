@@ -21,7 +21,7 @@ def _listed(api, headers):
 
 @http
 def test_owner_deletes_ticket_for_everyone(api, llm):
-    kept, gone = _create(api), _create(api)
+    kept, gone = _create(api), _create(api, {"question": QUESTION, "priority": "high"})  # câu y hệt sẽ nhập vào ticket đầu
     response = api.delete(_url(gone), headers=MANAGER)
     assert (response.status_code, response.content) == (204, b"")
     assert _listed(api, MANAGER) == [kept]

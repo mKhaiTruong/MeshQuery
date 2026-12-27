@@ -24,9 +24,16 @@ export function useTickets() {
   });
 }
 
+/** Trả lời 1 câu hoá ra đang nằm ở Analyst trong ticket khác: server trả ticket đó và bỏ ticket vừa trả lời (docs/api_contract.md).
+ *  Chỗ nào còn giữ id cũ (lượt chat, trang ticket) thì đi theo id mới. */
+const joined = new Map<string, string>();
+export const joinTicket = (from: string, to: string) => void joined.set(from, to);
+export const currentTicket = (id: string) => joined.get(id) ?? id;
+
 /** `id` rỗng = chưa có ticket (câu đang gửi) → không gọi. */
-export function useTicket(id: string) {
+export function useTicket(asked: string) {
   const { user } = useDemoUser();
+  const id = currentTicket(asked);
   return useQuery({
     queryKey: keys.ticket(user?.id, id),
     queryFn: () => api.getTicket(id),

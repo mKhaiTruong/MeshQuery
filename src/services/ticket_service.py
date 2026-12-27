@@ -283,7 +283,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
     async def create(self, request: TicketCreate, viewer: Viewer, connector: Connector | None = None) -> TicketRecord:
         """Tạo ticket và chạy Planner đồng bộ; Planner lỗi thì không lưu gì.
 
-        Có `connector` và câu này đã được duyệt → dùng lại, không gọi Planner (ticket_reuse.py).
+        Có `connector` và câu này đã được duyệt, hoặc còn đang ở Analyst → dùng lại, không gọi Planner (ticket_reuse.py).
 
         Returns:
             Record ở `awaiting_plan_approval` (plan có thể `too_broad` + error), `needs_clarification`
@@ -305,15 +305,17 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             updated_at=now,
         )
         record = TicketRecord(ticket=ticket)
-        if await self._reuse_approved(record, connector):
+        async with self._asking(ticket, (), connector):
+            if (found := await self._already_asked(record, connector)) is not None:
+                if found is record:
+                    self.store.save(record)
+                return found
+            built = await self._planner.plan(
+                PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
+                knowledge_scope=_knowledge_scope(viewer),
+            )
+            self._apply_plan(record, built, now)
             self.store.save(record)
-            return record
-        built = await self._planner.plan(
-            PlannerTicket(question=request.question, grain=request.grain, period_hint=request.period_hint),
-            knowledge_scope=_knowledge_scope(viewer),
-        )
-        self._apply_plan(record, built, now)
-        self.store.save(record)
         if record.ticket.status == "unsupported" and self._rag_sql is not None:
             await self._rag_sql.draft(request.question)
         logger.info("ticket created id=%s by=%s status=%s", ticket.ticket_id, viewer.user_id, record.ticket.status)
@@ -332,7 +334,8 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
           (độ dài / ký tự ẩn đã chặn ở schema). Ghép câu gốc + các lượt trước + `choice` rồi chạy
           lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
-        - Cả 2 nhánh: câu hỏi + các câu trả lời giống hệt 1 ticket đã duyệt → dùng lại (ticket_reuse.py).
+        - Cả 2 nhánh: câu hỏi + các câu trả lời giống hệt 1 ticket đã duyệt → dùng lại; giống 1 ticket còn ở Analyst → trả
+          ticket ĐÓ (khác `ticket_id`) và xoá ticket đang trả lời, vì Analyst chưa từng thấy nó (ticket_reuse.py).
 
         Raises:
             TicketNotFoundError: Không tồn tại / không phải ticket của Manager này.
@@ -350,32 +353,39 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
                 raise TicketConflictError(CLARIFICATION_LIMIT_MESSAGE)
             if answer.confirm:
                 self._confirm_proposal(record)
-                await self._reuse_approved(record, connector)
-                self.store.save(record)
-                return record
+                async with self._asking(record.ticket, record.clarifications, connector):
+                    return self._settle(record, await self._already_asked(record, connector) or record)
             if answer.choice is None:  # schema đã chặn (confirm=false → choice bắt buộc); phòng gọi trực tiếp
                 raise InvalidTicketRequestError("Thiếu câu trả lời làm rõ")
 
             question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
-            if await self._reuse_approved(record, connector, [answer.choice]):
+            async with self._asking(record.ticket, [*record.clarifications, answer.choice], connector):
+                if (found := await self._already_asked(record, connector, [answer.choice])) is not None:
+                    return self._settle(record, found)
+                built = await self._planner.plan(
+                    PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
+                    knowledge_scope=_knowledge_scope(viewer),
+                )
+                record.clarifications.append(answer.choice)
+                self._apply_plan(record, built, self._now())
+                if len(record.clarifications) >= MAX_CLARIFICATIONS and record.pending_plan is not None:
+                    # Lượt cuối: [Đúng] sẽ bị 409 giới hạn → không đưa ra đề xuất không bấm được.
+                    record.error = _without_proposal(record.error)
+                    record.pending_plan, record.pending_bindings = None, {}
+                    logger.info("planner_proposal_dropped reason=clarification_limit id=%s", ticket_id)
                 self.store.save(record)
-                return record
-            built = await self._planner.plan(
-                PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint),
-                knowledge_scope=_knowledge_scope(viewer),
-            )
-            record.clarifications.append(answer.choice)
-            self._apply_plan(record, built, self._now())
-            if len(record.clarifications) >= MAX_CLARIFICATIONS and record.pending_plan is not None:
-                # Lượt cuối: [Đúng] sẽ bị 409 giới hạn → không đưa ra đề xuất không bấm được.
-                record.error = _without_proposal(record.error)
-                record.pending_plan, record.pending_bindings = None, {}
-                logger.info("planner_proposal_dropped reason=clarification_limit id=%s", ticket_id)
-            self.store.save(record)
             logger.info("ticket clarified id=%s status=%s", ticket_id, record.ticket.status)
             return record
+
+    def _settle(self, record: TicketRecord, found: TicketRecord) -> TicketRecord:
+        """Lưu ticket vừa trả lời; nó trùng 1 ticket đang chờ Analyst thì xoá nó, giữ ticket kia."""
+        if found is record:
+            self.store.save(record)
+        else:
+            self.store.delete(record.ticket.ticket_id)
+        return found
 
     async def delete(self, ticket_id: str, viewer: Viewer) -> None:
         """Xoá hẳn 1 ticket (mọi trạng thái), cả khỏi hàng đợi của Analyst; không khôi phục được.
