@@ -1,5 +1,7 @@
 """Đăng nhập JWT (src/services/auth.py + /api/v1/auth/*): shipping AUTH_MODE=jwt chỉ nhận Bearer."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -171,3 +173,19 @@ def test_demo_users_file_matches_web_demo_users():
         uid: (u.role, u.domains) for uid, u in directory.users.items()
     }
     assert all(auth.verify_password("demo123", h) for h in directory.password_hashes.values())
+
+
+def test_two_first_logins_at_once_sign_with_the_same_random_secret(monkeypatch):
+    # Mở /manager và /analyst cùng lúc trên máy local (không đặt AUTH_JWT_SECRET): mỗi luồng từng sinh 1 khoá riêng → 1 tab bị 401.
+    monkeypatch.setenv("AUTH_JWT_SECRET", "")
+    slow = auth.secrets.token_urlsafe
+
+    def slow_token(size):
+        time.sleep(0.05)
+        return slow(size)
+
+    monkeypatch.setattr(auth.secrets, "token_urlsafe", slow_token)
+    auth._ephemeral_secret.cache_clear()
+    with ThreadPoolExecutor(4) as pool:
+        assert len(set(pool.map(lambda _: auth._secret(), range(4)))) == 1
+    auth._ephemeral_secret.cache_clear()

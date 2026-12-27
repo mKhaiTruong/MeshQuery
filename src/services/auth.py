@@ -168,8 +168,14 @@ def _ephemeral_secret() -> str:
     return secrets.token_urlsafe(MIN_SECRET_BYTES)
 
 
+_ephemeral_lock = threading.Lock()
+
+
 def _secret() -> str:
-    return str(flag("auth_jwt_secret")) or _ephemeral_secret()
+    if configured := str(flag("auth_jwt_secret")):
+        return configured
+    with _ephemeral_lock:  # 2 tab đăng nhập cùng lúc: cache không khoá nên mỗi bên sinh 1 khoá, token của bên đầu bị 401 (2026-12-27)
+        return _ephemeral_secret()
 
 
 def check_production_ready(app_env: str) -> None:
