@@ -20,6 +20,7 @@ from src.agents.planner_patterns import (
     _QUERY_METRIC_COMPATIBILITY_LABELS,
     PERIOD_TOKEN,
     _first,
+    _strip_accents,
 )
 from src.agents.query_registry import (
     DOMAIN_REGISTRY,
@@ -267,6 +268,33 @@ _METRIC_HINTS = {
 }
 
 
+# "chi phí" trơn = chi phí quảng cáo, vì app chỉ có loại chi phí này. Danh sách là những gì được đứng NGAY SAU nó (câu đã bỏ dấu, kỳ
+# và tên kênh đã thành dấu phẩy); từ khác ("nhân sự", "vận hành", "trên mỗi đơn") = loại chi phí khác → vẫn từ chối. Bỏ dấu làm
+# trùng chữ nên phải đọc cả cụm: "IT" / "ít", "tư vấn" / "từ", "cố định" / "có", "bao bì" / "bao nhiêu", "thang máy" / "tháng".
+_TIME = r"(?:thang|tuan|quy|nam|ky)\s*(?:\d|,|$|nay|truoc|vua|nao|gan)"
+_AFTER_PLAIN_SPEND = re.compile(
+    r"\s*(?:(?:cua|tren|ben|cho|o|kenh)\s+)*(?:$|[,.?!;:<>=\d])"
+    r"|\s+(?:(?:la|co|da|dang|rat|bi)\s+)?(?:"
+    r"(?:cao|thap|lon|nho|nhieu|vuot|tang(?!\s+ca)|giam(?!\s+gia)|it\s+(?:nhat|hon)|thay\s+doi|bien\s+dong|bao\s+nhieu|toi\s+(?:thieu|da))(?!\w)"
+    rf"|(?:(?:trong|tu|den|toi|hon|tren|duoi)\s*)?(?:{_TIME}|[\d,])|(?:tu|den|toi)\s+(?:dau|cuoi)\s+{_TIME}"
+    r"|(?:theo|tung|hang|moi|theo\s+tung)\s+(?:thang|tuan|quy|nam|kenh|campaign|chien\s+dich)(?!\w))"
+)
+_CAMPAIGN_WORD = re.compile(r"(?<!\w)(?:campaigns?|camps?|chien\s+dich)(?!\w)")
+
+
+def _plain_ad_spend(question: str, intent: PlannerIntent | None) -> bool:
+    """Whether every "chi phí" of the question stands alone, so it can only be the ad spend.
+
+    "top 5 campaign chi phí cao nhất tháng 9/2026", "xu hướng chi phí Facebook" → True. "chi phí nhân sự", "chi phí trên mỗi đơn
+    hàng", "phòng ban nào chi phí cao nhất" (a list of something the app does not have) → False.
+    """
+    text = _strip_accents(_CHANNEL_MENTION.sub(" , ", PERIOD_TOKEN.sub(" , ", question)))
+    if intent in {PlannerIntent.RANK_METRIC, PlannerIntent.FILTER_METRIC} and not _CAMPAIGN_WORD.search(text):
+        return False
+    spots = list(re.finditer(r"(?<!\w)chi\s+phi(?!\w)", text))
+    return bool(spots) and all(_AFTER_PLAIN_SPEND.match(text, spot.end()) for spot in spots)
+
+
 def _query_metric_issue(
     ticket: PlannerTicket, result: PlannerAnalysis, vocabulary: _MetricVocabulary, *, single_value: bool = True,
 ) -> PlannerAnalysis | None:
@@ -302,6 +330,9 @@ def _query_metric_issue(
             _metric_in_family(metric, term, vocabulary) for term in terms
         ) and (not terms or (hint is not None and hint.search(question))):
             return None
+    if not single_value and not matches and not terms and result.metrics == ["ad_spend"] and _plain_ad_spend(question, result.intent):
+        logger.info("planner_plain_ad_spend")  # hỏi 1 con số đã hiểu "chi phí" trơn từ trước (nhánh single_value ở trên)
+        return None
     if matches or terms or single_value:
         terms.update(term for term, family in vocabulary.ambiguous.items() if matches.intersection(family))
         return _metric_clarification(terms, vocabulary, result.intent, _first(result.metrics))
