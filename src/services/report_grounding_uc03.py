@@ -26,6 +26,7 @@ _CAMPAIGN = re.compile(
     rf"[-*] (?P<name>.+) \((?P<campaign>[^()]+)\): "
     rf"(?P<first>{_METRIC})\s*[:=]?\s+(?P<first_value>{_NUMBER})[,;]\s+"
     rf"(?P<second>{_METRIC})\s*[:=]?\s+(?P<second_value>{_NUMBER})\."
+    rf"(?P<widest> Chênh lớn nhất, nhưng không đánh cờ vì (?:{_METRIC}) dưới trung vị\.)?"
 )
 _THRESHOLD = re.compile(
     rf"Đánh cờ khi Reported ROAS từ trung vị (?P<median>{_NUMBER}) trở lên và Reconciled ROAS "
@@ -56,10 +57,23 @@ def _decimal(value: str) -> Decimal:
     return Decimal(value.replace(",", "."))
 
 
+def _widest_unflagged(evidence: EvidenceBundle, period: str) -> str | None:
+    """Campaign whose reconciled ROAS falls furthest below the reported one, when the flag leaves it out. Read from the money, not the flags' text."""
+    gaps = {
+        row.campaign_id: (Decimal(str(row.attributed_revenue)) - Decimal(str(row.reconciled_revenue))) / Decimal(str(row.ad_spend))
+        for row in evidence.rows if row.period == period and row.reconciled_low and row.ad_spend > 0
+    }
+    top = max(gaps.values(), default=None)
+    leaders = {row.campaign_id for row in evidence.rows if row.period == period and gaps.get(row.campaign_id) == top and top is not None}
+    flagged = {row.campaign_id for row in evidence.rows if row.period == period and row.flagged}
+    return min(leaders) if leaders and not leaders & flagged else None
+
+
 def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: list[str]) -> GroundingResult:
     rows = {(row.period, row.campaign_id): row for row in evidence.rows if row.flagged is True}
+    every_row = {(row.period, row.campaign_id): row for row in evidence.rows}
     thresholds = evidence.thresholds or {}
-    seen_rows = set()
+    seen_rows, seen_widest = set(), set()
     seen_periods = set()
     seen_thresholds = set()
     no_flags = set()
@@ -89,14 +103,20 @@ def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: l
                 ),
             )
             key = (claim.period, claim.campaign_id)
-            row = rows.get(key)
+            widest = bool(campaign["widest"])
+            if widest and (period in seen_widest or claim.campaign_id != _widest_unflagged(evidence, period)):
+                return GroundingResult(False, "unsupported_claim", f"Line {number} does not name the widest gap left without a flag.")
+            row = (every_row if widest else rows).get(key)
             if row is not None and key not in seen_rows and claim.campaign_name == row.campaign_name:
                 expected = {
                     "reported_roas": Decimal(str(row.reported_roas)),
                     "reconciled_roas": Decimal(str(row.reconciled_roas)),
                 }
                 if dict(claim.metrics) == expected:
-                    seen_rows.add(key)
+                    if widest:
+                        seen_widest.add(period)
+                    else:
+                        seen_rows.add(key)
                     continue
         elif threshold:
             claim = _ThresholdClaim(period, _decimal(threshold["median"]), _decimal(threshold["ratio"]))

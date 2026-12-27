@@ -108,6 +108,11 @@ def _bundle(rows, *, median=None, campaigns_with_spend=0):
     )
 
 
+_WIDEST_LINE = (
+    "- Fb Prospect (fb_prospect): Reported ROAS 5.0, Reconciled ROAS 0.0. Chênh lớn nhất, nhưng không đánh cờ vì Reported ROAS dưới trung vị."
+)
+
+
 @pytest.fixture
 def october():
     # Precomputed October values and flags from the UC03 specification and B04_01.
@@ -130,7 +135,7 @@ def test_one_flagged_campaign_and_provenance(plan, october):
     assert draft.summary_text == (
         "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS "
         "nhỏ hơn 0.7 × Reported ROAS.\n"
-        "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+        "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.\n" + _WIDEST_LINE
     )
     assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})
     assert draft.evidence.checks.number == "pass"
@@ -157,8 +162,33 @@ def test_no_matching_campaigns_with_facebook_filter(plan, october):
     draft = build_draft(plan, evidence)
 
     assert draft.evidence.checks.number == "pass"
-    assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
-    assert "(fb_" not in draft.summary_text
+    assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.\n" + _WIDEST_LINE)
+    assert "(fb_ret)" not in draft.summary_text
+
+
+@pytest.mark.parametrize(("rows", "says"), [
+    # chênh lớn nhất đã có cờ → không thêm dòng nào
+    ([("a", 700, 100, True, True), ("b", 500, 100, False, True)], None),
+    # chênh lớn nhất nhưng đối soát vẫn ≥ 0,7 lần: không phải chuyện đáng báo
+    ([("a", 500, 420, False, False), ("b", 400, 390, True, False)], None),
+    ([("a", 600, 300, True, True), ("b", 500, 100, False, True), ("c", 450, 200, False, True)], "(b)"),
+    # bằng nhau: có cờ thì thôi
+    ([("a", 600, 200, True, True), ("b", 500, 100, False, True)], None),
+])
+def test_the_widest_gap_is_named_when_it_has_no_flag(plan, rows, says):
+    made = [_row(name, "facebook", 100, r, d, r / 100, d / 100, high=high, low=low, flagged=high and low) for name, r, d, high, low in rows]
+    text = build_draft(plan, _bundle(made, median=5.5, campaigns_with_spend=len(made))).summary_text
+    widest = [line for line in text.split("\n") if "Chênh lớn nhất" in line]
+    assert (len(widest) == 0) if says is None else (len(widest) == 1 and says in widest[0])
+
+
+def test_every_rewrite_keeps_the_widest_gap_and_passes_the_check(plan, october):
+    from src.services.report_regeneration import _Presentation, _render_regenerated_summary
+
+    for language in ("technical", "plain"):
+        text = _render_regenerated_summary(october, _Presentation(detail="concise", language=language, layout="bullets"))
+        draft = build_draft(plan, october).model_copy(update={"summary_text": text})
+        assert "Chênh lớn nhất" in text and validate_report_grounding(draft, october, plan=plan).passed
 
 
 def test_strict_threshold_boundary_uses_supplied_flags(plan):
@@ -314,7 +344,7 @@ async def test_regenerates_concise_summary_without_database_or_executor(plan, oc
     assert result.draft.report_id != draft.report_id
     assert len(result.draft.summary_text) < len(draft.summary_text)
     assert result.draft.summary_text == (
-        "Kỳ 2026-10:\n- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6."
+        "Kỳ 2026-10:\n- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.\n" + _WIDEST_LINE
     )
     assert result.draft.evidence == october == draft.evidence
     assert result.draft.evidence is not october
@@ -515,6 +545,10 @@ async def test_grounding_accepts_regenerated_report_with_or_without_plan(plan, o
         ("Reported ROAS 6.5, Reconciled ROAS 2.6", "Reported ROAS 999, Reconciled ROAS 2.6"),
         ("trung vị 5.5", "trung vị 6.5"),
         ("Tt Awareness (tt_awareness)", "Fb Ret (fb_ret)"),
+        # dòng "chênh lớn nhất": sai số, sai chiến dịch, bỏ câu giải thích (thành ra khoe có cờ)
+        ("Reported ROAS 5.0, Reconciled ROAS 0.0", "Reported ROAS 5.0, Reconciled ROAS 4.0"),
+        ("Fb Prospect (fb_prospect): Reported ROAS 5.0, Reconciled ROAS 0.0", "Fb Ret (fb_ret): Reported ROAS 6.0, Reconciled ROAS 4.67"),
+        (" Chênh lớn nhất, nhưng không đánh cờ vì Reported ROAS dưới trung vị.", ""),
     ],
 )
 def test_initial_generator_marks_unsupported_generated_text_failed(plan, october, monkeypatch, before, after):

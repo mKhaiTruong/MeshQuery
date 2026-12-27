@@ -152,6 +152,22 @@ def _campaign_line(row: EvidenceRow, *, plain: bool = False) -> str:
     )
 
 
+def _widest_line(evidence: EvidenceBundle, period: str, *, plain: bool = False) -> list[str]:
+    """One line for the campaign with the widest gap when the flag rule leaves it out, else nothing.
+
+    The flag asks for a Reported ROAS at or above the median. In 10/2026 FB Prospecting (5.0 reported, 0 reconciled, median 5.5) was
+    the worst case, sat in the table without a flag, and the text only named a smaller gap.
+    """
+    rows = [row for row in evidence.rows if row.period == period and row.reconciled_low and None not in (row.reported_roas, row.reconciled_roas)]
+    if not rows:
+        return []
+    widest = min(rows, key=lambda row: (row.reconciled_roas - row.reported_roas, not row.flagged, row.campaign_id))
+    if widest.flagged:
+        return []
+    reported = "ROAS nền tảng báo cáo" if plain else "Reported ROAS"
+    return [f"{_campaign_line(widest, plain=plain)} Chênh lớn nhất, nhưng không đánh cờ vì {reported} dưới trung vị."]
+
+
 def _threshold_line(threshold: Threshold) -> str:
     return (
         "Đánh cờ khi Reported ROAS từ trung vị "
@@ -170,6 +186,7 @@ def _summary_lines(evidence: EvidenceBundle, periods: list[str]) -> list[str]:
             lines.append(_threshold_line(threshold))
         campaigns = [_campaign_line(row) for row in flagged if row.period == period]
         lines.extend(campaigns or ["Không có campaign thỏa tiêu chí UC03."])
+        lines.extend(_widest_line(evidence, period))
     return lines
 
 

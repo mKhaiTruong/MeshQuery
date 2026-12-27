@@ -44,4 +44,4 @@ Ghép xong mới lộ 3 thứ POC không thấy:
 UI: 1 câu lọc, 1 câu hỏi lại rồi bấm nút, 2 câu từ chối; số khớp SQL viết riêng.
 
 **Còn lại:** báo cáo "ROAS báo cáo cao, đối soát thấp" chỉ đánh cờ chiến dịch có ROAS báo cáo từ trung vị trở lên, nên FB Prospecting (5,0 và 0, chênh lớn nhất) nằm trong bảng
-mà không có cờ.
+mà không có cờ. → Đã sửa cùng ngày: lời tóm tắt có thêm 1 dòng cho chiến dịch chênh lớn nhất.

@@ -14,7 +14,7 @@ from src.agents.prompts import load_prompt
 from src.models.schemas import DraftReport, EvidenceBundle
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.llm_transport import BUSY, region_refused
-from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line
+from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line, _widest_line
 from src.services.report_grounding import validate_report_grounding
 
 ReportRegenerationStatus = Literal["ready", "requires_replan", "needs_clarification"]
@@ -129,6 +129,8 @@ def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Present
             if presentation.layout == "paragraph":
                 campaigns = [" ".join(line.removeprefix("- ") for line in campaigns)] if campaigns else []
             lines.extend(campaigns or ["Không có chiến dịch được đánh dấu trong bằng chứng."])
+            if presentation.layout != "paragraph":
+                lines.extend(_widest_line(evidence, period, plain=plain))
         if threshold and presentation.detail == "explain":
             lines.extend(
                 ["", f"Bằng chứng dùng {threshold.campaigns_with_spend} chiến dịch có chi tiêu để xác định trung vị."]

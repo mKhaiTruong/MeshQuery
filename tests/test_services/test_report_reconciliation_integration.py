@@ -143,8 +143,9 @@ def test_uc03_golden_reconciliation_handoff(golden_handoff, reconcile):
     if flagged_ids:
         assert "TikTok Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6." in draft.summary_text
         for row in expected_evidence.rows:
-            if row.campaign_id not in flagged_ids:
-                assert f"({row.campaign_id})" not in draft.summary_text
+            if row.campaign_id not in flagged_ids:  # chỉ được nhắc ở dòng "chênh lớn nhất", ghi rõ là không có cờ
+                told = [line for line in draft.summary_text.split("\n") if f"({row.campaign_id})" in line]
+                assert all("không đánh cờ" in line for line in told) and bool(told) == (row.campaign_id == "fb_prospect")
     else:
         assert "Không có campaign thỏa tiêu chí UC03." in draft.summary_text
     assert "(email_organic)" not in draft.summary_text
