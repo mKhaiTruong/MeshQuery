@@ -270,11 +270,12 @@ def report_truth(plan, raw):
                 value = row.pop("value")
                 entry = rows.setdefault(row["campaign_id"], {**row, "values": [None] * len(periods)})
                 entry["values"][index] = value
-        facts["trend_table"] = dict(metric=metric, unit=unit, periods=periods,
+        facts["trend_table"] = dict(metric=metric, unit=unit, periods=periods, group="campaign",
                                     rows=[rows[key] for key in sorted(rows)],
                                     totals=[total_metric(data[p], metric) for p in periods])
         return facts
-    rows = metric_rows(merged_periods(data.values()), metric)
+    merged = merged_periods(data.values())
+    rows = metric_rows(merged, metric)
     if intent in {"rank_metric", "filter_metric"}:
         rows = [row for row in rows if row["value"] is not None]
         if intent == "filter_metric":
@@ -283,5 +284,8 @@ def report_truth(plan, raw):
         sign = 1 if args.get("direction") == "asc" else -1
         rows.sort(key=lambda row: (sign * row["value"], row["campaign_id"]))
         rows = rows[:args.get("limit", len(rows))]
-    facts["metric_table"] = dict(metric=metric, unit=unit, period=args.get("period", plan["queries"][0]["period"]), rows=rows)
+    # One number asked → the table carries it; no case splits by channel or takes a campaign out of the total.
+    total = total_metric(merged, metric) if args.get("scope") == "total" else None
+    facts["metric_table"] = dict(metric=metric, unit=unit, period=args.get("period", plan["queries"][0]["period"]), rows=rows,
+                                 total=total, group="campaign", adjustment=None)
     return facts

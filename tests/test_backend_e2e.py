@@ -107,6 +107,43 @@ async def test_insight_lifecycle_through_ticket_api(cases, scenario):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("intent", ["query_metric", "compare_period", "rank_metric", "filter_metric", "trend_analysis", "UC03"])
+async def test_every_frozen_case_passes(cases, intent):
+    """The grader once fell behind the report contract unnoticed (25 of 30 failed, every number right): CI runs all of it."""
+    report = await runner.run_suite([case for case in cases if case["intent"] == intent], "mock", 1, 10)
+    failed = {row["id"]: [name for name, stage in row["stages"].items() if stage["verdict"] in {"FAIL", "ERROR"}]
+              for row in report["cases"] if row["verdict"] != "PASS"}
+    assert not failed
+    assert len(report["cases"]) == 5
+
+
+@pytest.mark.parametrize(("case_id", "right", "wrong"), [
+    ("E2E05", "Fixture TikTok: 277.000.000", "Fixture TikTok: 277.000.001"),  # one campaign, one period
+    ("E2E05", "Tổng: 277.000.000 → 270.000.000", "Tổng: 270.000.000 → 277.000.000"),  # the two periods swapped
+    ("E2E05", "2026-08 → 2026-09", "2026-08 → 2026-10"),  # heading names another month
+    ("E2E04", "Fixture Google: 0.75", "Fixture Google: 0.76"),
+    ("E2E04", "Fixture Email: không chi tiền → không chi tiền", "Fixture Email: 0.00 → không chi tiền"),
+    ("E2E04", "\n- Fixture TikTok: 0.00 → 0.00 lần", ""),  # a campaign left out
+])
+def test_comparison_text_is_graded_number_by_number(cases, case_id, right, wrong):
+    text = {
+        "E2E05": "Chi phí quảng cáo các kỳ 2026-08 → 2026-09:\n- Tổng: 277.000.000 → 270.000.000 VND\n"
+                 "- Fixture TikTok: 277.000.000 → 270.000.000 VND",
+        "E2E04": "Reconciled ROAS các kỳ 2026-08 → 2026-11:\n- Tổng: 0.76 → 0.76 lần\n- Fixture Email: không chi tiền → không chi tiền\n"
+                 "- Fixture Google: 0.75 → 0.75 lần\n- Fixture TikTok: 0.00 → 0.00 lần",
+    }[case_id]
+    case = next(case for case in cases if case["id"] == case_id)
+
+    def accepted(summary):
+        claims = runner.summary_claims(summary, case)
+        return claims["complete"] and claims["hits"] == claims["total"] > 0
+
+    assert accepted(text)
+    assert text.count(right) == 1
+    assert not accepted(text.replace(right, wrong))
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("failure", ["sql", "number"])
 async def test_downstream_stages_are_blocked(cases, failure):
     class ModifiedConnector(FixtureConnector):

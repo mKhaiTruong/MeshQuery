@@ -62,6 +62,8 @@ Live yêu cầu `PLANNER_LLM=openai` và `OPENAI_API_KEY`, có thể phát sinh 
 
 ## Findings
 
+> **2026-12-27: 30/30 PASS (mock, SQLite).** Hai mục đầu dưới đây đã sửa: câu nhắc lại 1 kỳ không kèm năm không còn bị hỏi lại, và báo cáo so sánh nay liệt kê từng chiến dịch qua 2 kỳ (bộ chấm so từng số). Đáp án có thêm `total`, `group`, `adjustment` theo hợp đồng báo cáo mới nên SHA-256 của oracle đã đổi. pytest chạy cả 30 câu.
+
 - Bốn case `E2E06`, `E2E18`, `E2E21`, `E2E30` có nhãn nghiệp vụ đầy đủ nhưng Planner hỏi lại kỳ trong câu dạng tuần. Các lượt đó dừng trước Gate 1. Báo cáo tổng hợp ghi riêng phân bố trạng thái khi tạo ticket.
 - `E2E04` chạy đủ Marketing và Sales, khớp raw data và đối soát, nhưng draft so sánh hai domain chưa có `summary_text`. Runner dừng trước Gate 2 thay vì tự tạo lời diễn giải thay Analyst. Nhánh so sánh một domain hiện publish lời tóm tắt số query và số dòng nguồn. Bảng so sánh chi tiết chưa xuất hiện trong báo cáo một domain.
 - `E2E08` và `E2E24` chỉ có một campaign quan sát được. Oracle xác định thiếu đối tượng để lập claim chênh lệch hoặc tỷ trọng so sánh. Insight là SKIPPED và báo cáo nghiệp vụ vẫn đi qua Gate 2.

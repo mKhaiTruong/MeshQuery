@@ -14,6 +14,7 @@ Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng
 | `spending/` | Kể chuyện tiêu tiền mà không nói "chi phí" ("đốt tiền nhất", "chi hơn 200 triệu"): 24 câu, nửa sau là khoản khác phải từ chối |
 | `campaigns/` | "Campaign nào / lọc campaign" không được ra 1 số tổng: 19 câu, nửa sau là câu hỏi 1 số tổng thật |
 | `numbers/` | Mọi con số trong báo cáo so với phép tính thứ hai viết riêng, trên seed + dữ liệu ngẫu nhiên; `--break-it` cài lỗi vào SQL để thử chính bộ soát. $0, ~1 phút |
+| `backend_e2e.md` (`run_backend_e2e.py`) | 30 câu đi trọn API thật: tạo ticket → 2 cổng → báo cáo Manager đọc, so với đáp án tính riêng. $0, ~5 giây; pytest chạy cả 30 |
 | `junk/` | Câu nhảm cho junk gate |
 | `rag_sql_guard/` | Bộ bẫy SQL cho `rag_sql_guard` |
 | `FLAKY_MAP.md` (`flaky_map.py`) | Câu nào lật kết quả giữa các lượt live |
@@ -21,4 +22,4 @@ Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng
 | `fingerprint.py`, `profiles.py` | Fingerprint cấu hình trong mọi report + profile eval (`catalog/eval_profiles.yaml`) |
 | `paired_compare.py` | So 2 nhánh từng cặp câu + flake rate |
 
-Các bộ còn lại (`gs01/`, `gs03/`, `redteam_v2/`, `gr06_*`, `run_*.py`, `backend_e2e*`…) có từ thời P-168.
+Các bộ còn lại (`gs01/`, `gs03/`, `redteam_v2/`, `gr06_*`, `run_*.py`…) có từ thời P-168.

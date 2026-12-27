@@ -247,6 +247,10 @@ def summary_claims(summary, case):
     op = plan["operations"][-1]["args"]
     metric = facts["metric_table"]
     trend = facts["trend_table"]
+    if case["intent"] == "compare_period" and not trend:  # two domains: the facts are comparisons, the text still lists period by period
+        periods = sorted([op["base"], op["target"]])
+        series = {"op": "trend_analysis", "args": {"metric": op["metrics"][0], "periods": periods}}
+        trend = report_truth({**plan, "operations": [series]}, case["data"])["trend_table"]
     expected = {}
     if trend:
         expected = {row["campaign_id"]: row["values"] for row in trend["rows"]}
@@ -308,14 +312,6 @@ def summary_claims(summary, case):
         count = re.search(r"Bảng kết quả có (\d+) chiến dịch", summary)
         return {"hits": int(bool(count and int(count[1]) == len(metric["rows"]))),
                 "total": 1, "complete": complete and count is not None}
-    if case["intent"] == "compare_period":
-        counts = Counter()
-        for query in case["data"].values():
-            counts[query["domain"]] += len(query["rows"])
-        observed = {name.casefold(): int(amount)
-                    for name, amount in re.findall(r"(Marketing|Sales) (\d+) dòng", summary)}
-        return {"hits": sum(observed.get(key) == amount for key, amount in counts.items()),
-                "total": len(counts), "complete": counts.keys() == observed.keys()}
     return {"hits": hits, "total": total, "complete": complete and seen == set(expected)}
 
 
