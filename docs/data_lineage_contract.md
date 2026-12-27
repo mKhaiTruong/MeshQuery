@@ -34,7 +34,7 @@ an A/B/C API contract decision; do not silently add them to `PublishedReport`.
 | Period | `spend_date` in `[period_start, period_end)` | `order_date` in the same half-open interval; refunds observed through `as_of_date` | `period` is `YYYY-MM` or ISO `YYYY-Www`, according to `grain` |
 | Key | `campaign_id` from `campaigns` | `campaign_id` from `order_attribution` | Join on `period × campaign_id`; `campaign_name` and `channel` are Marketing attributes, not join keys |
 | Revenue | `attributed_revenue = SUM(ad_spend.attributed_revenue)` | `reconciled_revenue = SUM((gross_amount − discount_amount − refund_30d) × credit_weight)` for completed orders | `reported_roas = attributed_revenue / ad_spend`; `reconciled_roas = reconciled_revenue / ad_spend` |
-| Missing side | A Marketing campaign can lack Sales | Sales-only campaigns can occur | Marketing left join: missing Sales becomes revenue `0`; Sales-only stays in raw evidence and has no ROAS row |
+| Missing side | A Marketing campaign can lack Sales | Sales-only campaigns can occur | Marketing left join: missing Sales becomes revenue `0`; Sales-only stays in raw evidence, has no ROAS row, and the report text says how much it is |
 
 Both source products declare VND. A zero `ad_spend` produces `null` for both
 ROAS values and is excluded from the median; a `null` numeric source value

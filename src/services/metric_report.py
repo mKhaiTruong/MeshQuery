@@ -68,6 +68,32 @@ class ChannelValue(BaseModel):
     value: Decimal | None = Field(default=None, allow_inf_nan=False)
 
 
+class LeftOut(BaseModel):
+    """Sales revenue a Reconciled ROAS does not count, because its sources ran no ads in the period.
+
+    ``values`` has one amount per period of the report, None where nothing is left out; ``sources`` go from most to least.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    values: tuple[Decimal | None, ...] = Field(min_length=1)
+    sources: tuple[str, ...] = Field(min_length=1)
+
+
+LEFT_OUT_REASON = "của nguồn không chạy quảng cáo trong kỳ"
+_SOURCES_SHOWN = 3
+
+
+def left_out_names(left_out: LeftOut) -> str:
+    """Name the biggest sources: "Email Organic, SEO, Zalo và 2 nguồn khác"."""
+    names, more = ", ".join(left_out.sources[:_SOURCES_SHOWN]), len(left_out.sources) - _SOURCES_SHOWN
+    return f"{names} và {more} nguồn khác" if more > 0 else names
+
+
+def left_out_sentence(left_out: LeftOut) -> str:
+    """Say what a one-period ROAS leaves out: "Chưa tính 150.000.000 VND doanh thu của nguồn không chạy quảng cáo trong kỳ: email_organic.\""""
+    return f"Chưa tính {format_value(left_out.values[0], 'VND')} VND doanh thu {LEFT_OUT_REASON}: {left_out_names(left_out)}."
+
+
 class MetricReportInput(BaseModel):
     """Input proposed for C/A. The writer consumes evidence and performs no aggregation."""
 
@@ -85,6 +111,7 @@ class MetricReportInput(BaseModel):
     by_channel: tuple[ChannelValue, ...] = ()  # chỉ khi scope = "channel", theo thứ tự viết trong lời
     total_value: Decimal | None = Field(default=None, allow_inf_nan=False)
     adjustment: AdjustedTotal | None = None  # số tiền Manager đưa vào + kết quả sau khi cộng / trừ vào total_value
+    left_out: LeftOut | None = None  # chỉ ROAS đối soát: doanh thu Sales không nằm trong ROAS
     source_query_ids: tuple[str, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -118,10 +145,17 @@ class MetricReportInput(BaseModel):
             self.total_value is None or metric.inputs or self.adjustment.result != self.adjustment.applied_to(self.total_value)
         ):
             raise ValueError("Adjustment does not match the total value")
+        if self.left_out is not None and (self.metric != "reconciled_roas" or len(self.left_out.values) != 1):
+            raise ValueError("Unexpected left-out revenue")
         return self
 
 
 def render_metric_summary(evidence: MetricReportInput) -> str:
+    note = f" {left_out_sentence(evidence.left_out)}" if evidence.left_out else ""
+    return f"{_answer(evidence)}{note}"
+
+
+def _answer(evidence: MetricReportInput) -> str:
     prefix = f"{METRIC_LABELS[evidence.metric]} kỳ {evidence.period} trên {COVERAGE_LABELS[evidence.coverage]}."
     if evidence.campaign_count == 0:
         return f"{prefix} Không có dữ liệu."
@@ -158,6 +192,7 @@ def _adjusted(change: AdjustedTotal | None, unit: str) -> str:
 
 
 def validate_metric_summary(summary: str, evidence: MetricReportInput) -> GroundingResult:
-    if summary.strip() == render_metric_summary(evidence):
+    # Without the left-out sentence too: drafts written before 2026-12-27 lack it, and the Analyst may drop it, never change it.
+    if summary.strip() in {render_metric_summary(evidence), _answer(evidence)}:
         return GroundingResult(True)
     return GroundingResult(False, "unsupported_claim", "Metric summary does not match its evidence.")

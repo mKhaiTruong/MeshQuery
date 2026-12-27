@@ -144,7 +144,7 @@ def random_data(seed: int, messy: bool = False) -> Data:
 
 def open_dataset(number: int, seed: int, messy: bool = False) -> tuple[duckdb.DuckDBPyConnection, Data]:
     """Return a loaded database and the same rows as plain Python."""
-    con = duckdb.connect()
+    con = duckdb.connect(config={"threads": 1})  # tiny tables, one process per worker: more threads only fight over the machine
     for domain in ("marketing", "sales"):
         _load_seed(con, domain, only_schema=number > 0)
     tables = (("marketing.campaigns", 3), ("marketing.ad_spend", 5), ("sales.orders", 5), ("sales.refunds", 4), ("sales.order_attribution", 3))
@@ -161,6 +161,7 @@ class DuckConnector:
 
     def __init__(self, con: duckdb.DuckDBPyConnection, mistake: str | None) -> None:
         self._con, self._mistake, self._ready = con, MISTAKES.get(mistake), {}
+        self._answers = {}  # the data never changes and 9 of 10 queries repeat an earlier one word for word
         self.touched = False
 
     def _translated(self, domain: str, sql: str) -> str:
@@ -175,12 +176,19 @@ class DuckConnector:
 
     def run_query(self, domain, sql, params=None, max_rows=None) -> QueryResult:
         text = self._translated(domain.value, sql)
+        asked = (domain.value, text, repr(sorted((params or {}).items())))
+        if asked not in self._answers:
+            self._answers[asked] = self._run(domain, text, params)
+        columns, rows = self._answers[asked]
+        rows = [dict(row) for row in rows]  # a copy: the app may change the rows it gets
+        return QueryResult(domain=domain, columns=list(columns), rows=rows, row_count=len(rows), elapsed_ms=0.0)
+
+    def _run(self, domain, text: str, params) -> tuple[list[str], list[dict]]:
         self._con.execute(f"SET schema = '{domain.value}'")
         names = set(re.findall(r"\$(\w+)", text))
         found = self._con.execute(text, {name: value for name, value in (params or {}).items() if name in names})
         columns = [column[0] for column in found.description]
-        rows = [dict(zip(columns, row, strict=True)) for row in found.fetchall()]
-        return QueryResult(domain=domain, columns=columns, rows=rows, row_count=len(rows), elapsed_ms=0.0)
+        return columns, [dict(zip(columns, row, strict=True)) for row in found.fetchall()]
 
 
 class AnyQuery:
@@ -247,6 +255,10 @@ class Truth:
             return None
         top = sum((part[0] for part in parts), Decimal(0))
         return ratio(top, sum((part[1] for part in parts), Decimal(0))) if metric.endswith("roas") else top
+
+    def left_out(self) -> dict[str, Decimal]:
+        """Return the revenue no ROAS counts: its source has no ads row in the window."""
+        return {cid: value for cid, value in self.earned.items() if cid not in self.spend and value}
 
     def flagged(self) -> dict[str, bool]:
         """Return UC03 flags: claimed ROAS at least the median, real revenue under 70% of the claimed one."""
@@ -356,6 +368,36 @@ def _roas_pair(whole: Truth, cid: str) -> str:
     return f"Reported ROAS {float(claimed)}, Reconciled ROAS {float(real)}." if claimed is not None else "?"
 
 
+_LEFT_OUT = re.compile(r"(?:- )?Chưa tính .*nguồn không chạy quảng cáo trong kỳ.*")
+
+
+def check_left_out(asked: dict, text: str, parts: list[Truth], data: Data) -> tuple[str, list[str]]:
+    """Check the sentence about revenue the ROAS leaves out; return the text without it, and what is wrong with it."""
+    said = _LEFT_OUT.findall(text)
+    text = _LEFT_OUT.sub("", text)
+    due = asked["metric"] in {"reconciled_roas", "roas_gap"} and not asked["filters"] and asked["intent"] not in {"rank_metric", "filter_metric"}
+    missed = [part.left_out() for part in parts] if due else []
+    if not any(missed):
+        return text, [f"câu 'chưa tính' thừa: {said[0][:80]}"] if said else []
+    if len(said) != 1:
+        return text, [f"im lặng về doanh thu không tính: {[str(sum(part.values())) for part in missed]}"]
+    expected = {shown(sum(part.values(), Decimal(0)), "ad_spend") for part in missed if part}
+    wrong = []
+    # Only the part with amounts: a source may be called "50.000.000 VND quà tặng".
+    amounts = said[0].rsplit("): ", 1)[-1] if said[0].startswith("- ") else said[0].split(" VND doanh thu")[0]
+    if _numbers(amounts, "ad_spend") - expected or any(number not in amounts for number in expected):
+        wrong.append(f"phần chưa tính sai số: {said[0][:120]} · đúng {sorted(expected)}")
+    whole: dict[str, Decimal] = {}
+    for part in missed:
+        for cid, value in part.items():
+            whole[cid] = whole.get(cid, Decimal(0)) + value
+    biggest = max(whole, key=lambda cid: whole[cid])
+    names = {" ".join(name.replace("\u200d", "").split()) for cid, name, _ in data.campaigns if cid == biggest} - {""} | {biggest}
+    if not any(name in said[0] for name in names):
+        wrong.append(f"phần chưa tính không nêu nguồn lớn nhất {biggest}: {said[0][:120]}")
+    return text, wrong
+
+
 def check(asked: dict, draft, data: Data) -> list[str]:
     """Compare one report with the second calculation; return what differs."""
     metric, marks, (first, last) = asked["metric"], asked["marks"], asked["span"]
@@ -368,6 +410,10 @@ def check(asked: dict, draft, data: Data) -> list[str]:
 
     whole = Truth(data, marks[first], marks[last], *filters)
     allowed: list[Decimal | None] = []
+    spots = {"trend_analysis": range(first, last), "compare_period": sorted((first, asked.get("other", first)))}.get(asked["intent"])
+    parts = [Truth(data, marks[spot], marks[spot + 1], *filters) for spot in spots] if spots else [whole]
+    text, about_left_out = check_left_out(asked, text, parts, data)
+    wrong += about_left_out
     if asked["intent"] == "UC03":
         rows, flags = {row.campaign_id: row for row in draft.evidence.rows}, whole.flagged()
         differs("chiến dịch", sorted(rows), sorted(whole.spend))
@@ -384,8 +430,6 @@ def check(asked: dict, draft, data: Data) -> list[str]:
         differs("số dài lê thê", re.findall(r"\d+\.\d{3,}", _without_names(text, data)), [])
         return wrong
     if asked["intent"] in {"trend_analysis", "compare_period"}:
-        spots = range(first, last) if asked["intent"] == "trend_analysis" else sorted((first, asked["other"]))
-        parts = [Truth(data, marks[spot], marks[spot + 1], *filters) for spot in spots]
         by_row = [part.rows(metric, by_channel) for part in parts]
         totals = [part.total(metric) for part in parts]
         table = draft.evidence.trend_table

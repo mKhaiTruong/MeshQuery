@@ -27,7 +27,9 @@ from src.models.schemas import (
     TrendRow,
     TrendTable,
 )
-from src.services.metric_report import ChannelValue, MetricReportInput
+from src.services.executor import clean_name
+from src.services.metric_report import ChannelValue, LeftOut, MetricReportInput
+from src.services.rank_report import campaign_labels
 
 RAW_METRICS = frozenset({"ad_spend", "attributed_revenue", "reconciled_revenue"})
 RATIO_METRICS = frozenset({"reported_roas", "reconciled_roas"})
@@ -155,8 +157,54 @@ def build_metric_evidence(plan: QueryPlan, domain_results: Sequence[DomainResult
         by_channel=_channel_values(loaded),
         total_value=total_value,
         adjustment=_adjusted_total(plan, total_value),
+        left_out=left_out_sales(plan, domain_results, [{query.period for query in plan.queries}]) if loaded.metric == "reconciled_roas" else None,
         source_query_ids=loaded.query_ids,
     )
+
+
+def left_out_sales(plan: QueryPlan, domain_results: Sequence[DomainResult], windows: Sequence[Collection[str]]) -> LeftOut | None:
+    """Return the Sales revenue a Reconciled ROAS does not count: its campaign has no Marketing row in the window.
+
+    The contract keeps it out of ROAS but wants it reported (``sales_without_marketing_spend`` in catalog/data_products.yaml).
+    Until 2026-12-27 nothing said so: 10/2026 read "doanh thu đối soát" 3.26 tỷ, "chi phí" 1 tỷ and "ROAS đối soát" 3.11.
+
+    Args:
+        plan: Approved plan the results belong to; the results must already have passed the report's own checks.
+        domain_results: One result per plan query.
+        windows: The periods behind each number of the report: every period at once for a span ("Q3/2026"), one each for a trend.
+
+    Returns:
+        One amount per window, or None when nothing is left out, Sales or Marketing was not asked, or the plan filters
+        channels: Sales rows carry no channel, so "ran no ads" and "filtered away" would look the same.
+    """
+    if plan.params.channels or plan.params.exclude_channels or {query.domain for query in plan.queries} != set(Domain):
+        return None
+    results = {result.query_id: result for result in domain_results}
+    names: dict[str, str | None] = {}
+    missed: list[dict[str, Decimal]] = []
+    for window in windows:
+        advertised: set[str] = set()
+        earned: dict[str, Decimal] = {}
+        for query in plan.queries:
+            if query.period not in window:
+                continue
+            result = results[query.query_id]
+            if query.domain == Domain.MARKETING:
+                advertised.update(campaign_id for campaign_id, _ in _read_rows(result, (), query.period))
+                names |= {campaign_id: name for campaign_id, (name, _) in _labels(result).items()}
+            else:
+                for campaign_id, row in _read_rows(result, ("reconciled_revenue",), query.period):
+                    earned[campaign_id] = earned.get(campaign_id, Decimal(0)) + row["reconciled_revenue"]
+        missed.append({campaign_id: value for campaign_id, value in earned.items() if value and campaign_id not in advertised})
+    if not any(missed):
+        return None
+    whole: dict[str, Decimal] = {}
+    for window_missed in missed:
+        for campaign_id, value in window_missed.items():
+            whole[campaign_id] = whole.get(campaign_id, Decimal(0)) + value
+    order = sorted(whole, key=lambda campaign_id: (-whole[campaign_id], campaign_id))
+    rows = [MetricRow(campaign_id=clean_name(campaign_id) or "?", campaign_name=names.get(campaign_id)) for campaign_id in order]
+    return LeftOut(values=tuple(sum(item.values(), Decimal(0)) if item else None for item in missed), sources=tuple(campaign_labels(rows)))
 
 
 def build_metric_table(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> MetricTable:

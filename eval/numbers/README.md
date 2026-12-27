@@ -5,6 +5,7 @@
 - **Dữ liệu:** bộ 0 = seed trong `db/`; các bộ khác sinh ngẫu nhiên, cố ý nhiều ca ở mép: hoàn tiền ngày 29 / 30 / 31, hoàn sau ngày chốt, đơn ngày cuối tháng, 1 đơn chia nhiều chiến dịch, đơn không của chiến dịch nào, chi phí 0, số lẻ.
 - **Câu hỏi:** 5 chỉ số × (1 số, từng chiến dịch, từng kênh, xếp hạng, lọc, so sánh, chuỗi kỳ) × tháng / tuần × lọc kênh, và báo cáo chênh ROAS. ~310 báo cáo mỗi bộ.
 - **`--messy`:** tên chiến dịch như ngoài đời: ngoặc, `|`, trùng tên, xuống dòng, dấu cách cứng của Excel, emoji ghép, tên là "Tổng"; hoàn tiền nhiều hơn giá trị đơn.
+- ROAS đối soát: phần doanh thu không tính (nguồn không chạy quảng cáo) cũng được tính lại; báo cáo im lặng, nói sai số hay nói thừa đều bị bắt.
 - Mỗi báo cáo cũng phải qua được Gate 2 nguyên văn; không thì Analyst không gửi đi được.
 - **`--break-it`:** cài 9 lỗi đã biết vào SQL, mỗi lần 1 lỗi. Bộ soát phải bắt đủ 9; im lặng trước SQL hỏng thì im lặng trước SQL thật cũng không nói lên gì. "App tự chặn" cũng tính là bắt được.
 
@@ -41,5 +42,13 @@ Nhìn ảnh lúc bấm thử thì thấy thêm: tiền in cả phần lẻ (`37.
 - Chiến dịch tên "Tổng" đọc y như dòng tổng → nay kèm mã.
 
 Sửa ở `src/services/executor.py::clean_name`, lúc kết quả SQL đi vào app. Dữ liệu mới (30 bộ, seed 4): 9.357 báo cáo, 0 và 0. Đã bấm thử trên UI với các tên này.
+
+## Doanh thu không nằm trong ROAS (issue #7, cùng ngày)
+
+| 28 bộ, seed 11 + 12, 8.717 báo cáo | @88afec6 | Sau khi sửa |
+|---|---|---|
+| ROAS đối soát bỏ doanh thu ra mà không nói | 490 | **0** |
+
+Dữ liệu mới (36 bộ, seed 21 + 22): 11.069 báo cáo, 0 sai, 0 sập. Bộ soát nhớ truy vấn đã chạy (9/10 câu lặp lại y hệt) nên nhanh hơn ~5 lần.
 
 **Chưa kiểm được ở đây:** Planner đọc câu hỏi có đúng không (các bộ `ar12`, `ho1`… lo), khác biệt giữa DuckDB và Postgres, biểu đồ trên web.

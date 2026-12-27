@@ -154,7 +154,7 @@ def test_trend_table_rejects_rows_of_wrong_width():
 
 
 def test_render_lists_series_in_period_order_and_says_why_a_value_is_missing():
-    text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), SPEND), add_up=True)
+    text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), SPEND), add_up=True, left_out=None)
     assert text == (
         "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10:\n"
         "- Tổng: 100 → 200 → 90 VND\n"
@@ -173,43 +173,43 @@ def test_a_long_trend_names_the_period_next_to_each_value():
     table = TrendTable(metric="ad_spend", unit="VND", periods=weeks, totals=row, rows=[
         {"campaign_id": "gg", "campaign_name": "GG", "values": row}, {"campaign_id": "fb", "campaign_name": "FB", "values": [Decimal(week) for week in range(1, 13)]},
     ])
-    header, total, added, gg, fb = render_trend_summary(table, add_up=True).split("\n")
+    header, total, added, gg, fb = render_trend_summary(table, add_up=True, left_out=None).split("\n")
     assert header == "Chi phí quảng cáo các kỳ 2026-W37 đến 2026-W48:"
     assert total == "- Tổng: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không có số liệu"
     assert added == "- Cộng 12 tuần: 850 VND"
     assert gg == "- GG: 2026-W41: 400 → 2026-W45: 450 VND; các kỳ khác không chạy"
     assert fb.startswith("- FB: 2026-W37: 1 → 2026-W38: 2 → ") and fb.endswith("2026-W48: 12 VND")
-    assert validate_trend_summary("\n".join([header, total, added, gg, fb]), table, add_up=True).passed
+    assert validate_trend_summary("\n".join([header, total, added, gg, fb]), table, add_up=True, left_out=None).passed
 
 
 def test_the_whole_range_is_added_up_only_where_a_sum_means_something():
     """Khuê 2026-12-27: "chi phí từ t8 -> t11" = từng tháng + tổng. ROAS không cộng được; so sánh 2 kỳ thì không cần."""
-    def text(metric, unit, totals, add_up=True):
+    def text(metric, unit, totals, add_up=True, left_out=None):
         periods = [f"2026-{month:02d}" for month in range(8, 8 + len(totals))]
         rows = [{"campaign_id": "a", "values": totals}]
-        return render_trend_summary(TrendTable(metric=metric, unit=unit, periods=periods, totals=totals, rows=rows), add_up=add_up)
+        return render_trend_summary(TrendTable(metric=metric, unit=unit, periods=periods, totals=totals, rows=rows), add_up=add_up, left_out=left_out)
 
     assert "- Cộng 2 tháng: 300 VND" in text("ad_spend", "VND", [Decimal(100), Decimal(200)])
     assert "- Cộng 3 tháng: 300 VND" in text("ad_spend", "VND", [Decimal(100), None, Decimal(200)])
     for silent in (text("reported_roas", "ratio", [Decimal(1), Decimal(2)]), text("ad_spend", "VND", [None, None]), text("ad_spend", "VND", [Decimal(5)]),
-                   text("ad_spend", "VND", [Decimal(100), Decimal(200)], add_up=False)):
+                   text("ad_spend", "VND", [Decimal(100), Decimal(200)], add_up=False, left_out=None)):
         assert "Cộng" not in silent
 
 
 def test_render_empty_trend():
     results = [mkt(1, "2026-08", []), mkt(2, "2026-09", []), mkt(3, "2026-10", [])]
-    text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), results), add_up=True)
+    text = render_trend_summary(build_trend_table(trend_plan("ad_spend"), results), add_up=True, left_out=None)
     assert text == "Chi phí quảng cáo các kỳ 2026-08 → 2026-09 → 2026-10: không có dữ liệu."
 
 
 def test_validate_accepts_exact_render_and_rejects_changed_value_or_dash():
     table = build_trend_table(trend_plan("ad_spend"), SPEND)
-    text = render_trend_summary(table, add_up=True)
-    assert validate_trend_summary(f"\n{text}\n", table, add_up=True).passed
-    wrong = validate_trend_summary(text.replace("120", "130"), table, add_up=True)
+    text = render_trend_summary(table, add_up=True, left_out=None)
+    assert validate_trend_summary(f"\n{text}\n", table, add_up=True, left_out=None).passed
+    wrong = validate_trend_summary(text.replace("120", "130"), table, add_up=True, left_out=None)
     assert (wrong.passed, wrong.code) == (False, "unsupported_claim")
     # Điền số vào chỗ "không chạy" (bịa giá trị cho kỳ không có dữ liệu) cũng bị chặn.
-    assert not validate_trend_summary(text.replace("120 VND → không chạy", "120 → 0 VND"), table, add_up=True).passed
+    assert not validate_trend_summary(text.replace("120 VND → không chạy", "120 → 0 VND"), table, add_up=True, left_out=None).passed
 
 
 # ----- so sánh 2 kỳ trên 1 nguồn = xu hướng 2 kỳ -----
@@ -236,7 +236,7 @@ def test_single_source_comparison_reports_the_metric_of_both_periods():
     table = draft.evidence.trend_table
     assert (table.metric, table.periods, table.totals) == ("reported_roas", ["2026-10", "2026-11"], [Decimal("5.00"), Decimal("7.00")])
     assert _rows(table) == [("fb_1", "FB A", [Decimal("5.00"), Decimal("7.00")]), ("gg_1", "GG B", [None, None])]
-    assert draft.summary_text == render_trend_summary(table, add_up=True)
+    assert draft.summary_text == render_trend_summary(table, add_up=True, left_out=None)
     # Gate 2: đúng lời đã sinh thì qua, sửa số thì chặn.
     assert validate_artifacts(plan, draft.evidence).passed
     assert _ground_edited_summary(draft.summary_text, draft, plan).passed

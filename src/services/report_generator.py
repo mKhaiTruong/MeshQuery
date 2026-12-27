@@ -6,7 +6,8 @@ from uuid import uuid4
 
 from src.agents.query_registry import Domain
 from src.models.schemas import DraftReport, EvidenceBundle, EvidenceRow, OperationType, QueryPlan, Threshold
-from src.services.metric_report import shown_roas
+from src.services.metric_evidence import MetricEvidenceError, left_out_sales
+from src.services.metric_report import left_out_sentence, shown_roas
 from src.services.report_grounding import validate_report_grounding
 
 RAW_COLUMNS = {
@@ -169,6 +170,17 @@ def _widest_line(evidence: EvidenceBundle, period: str, *, plain: bool = False) 
     return [f"{_campaign_line(widest, plain=plain)} Chênh lớn nhất, nhưng không đánh cờ vì {reported} dưới trung vị."]
 
 
+def _left_out_line(evidence: EvidenceBundle, period: str, plan: QueryPlan | None) -> list[str]:
+    """One line for the Sales revenue the period's ROAS does not count, else nothing. Only the plan knows whether channels were filtered."""
+    if plan is None:
+        return []
+    try:
+        left_out = left_out_sales(plan, evidence.domain_results, [{period}])
+    except MetricEvidenceError as exc:
+        raise InvalidEvidenceError(str(exc)) from exc
+    return [left_out_sentence(left_out)] if left_out else []
+
+
 def _threshold_line(threshold: Threshold) -> str:
     return (
         "Đánh cờ khi Reported ROAS từ trung vị "
@@ -177,7 +189,7 @@ def _threshold_line(threshold: Threshold) -> str:
     )
 
 
-def _summary_lines(evidence: EvidenceBundle, periods: list[str]) -> list[str]:
+def _summary_lines(evidence: EvidenceBundle, periods: list[str], plan: QueryPlan) -> list[str]:
     flagged = sorted((row for row in evidence.rows if row.flagged is True), key=lambda row: row.campaign_id)
     lines = []
     for period in periods:
@@ -188,11 +200,12 @@ def _summary_lines(evidence: EvidenceBundle, periods: list[str]) -> list[str]:
         campaigns = [_campaign_line(row) for row in flagged if row.period == period]
         lines.extend(campaigns or ["Không có campaign thỏa tiêu chí UC03."])
         lines.extend(_widest_line(evidence, period))
+        lines.extend(_left_out_line(evidence, period, plan))
     return lines
 
 
-def _render_summary(evidence: EvidenceBundle, periods: list[str]) -> str:
-    return "\n".join(_summary_lines(evidence, periods))
+def _render_summary(evidence: EvidenceBundle, periods: list[str], plan: QueryPlan) -> str:
+    return "\n".join(_summary_lines(evidence, periods, plan))
 
 
 def build_draft(plan: QueryPlan, evidence: EvidenceBundle) -> DraftReport:
@@ -211,7 +224,7 @@ def build_draft(plan: QueryPlan, evidence: EvidenceBundle) -> DraftReport:
     periods = _validate_evidence(plan, evidence)
     if evidence.checks.number == "fail":
         raise InvalidEvidenceError("Evidence failed the Number Check")
-    summary = _render_summary(evidence, periods)
+    summary = _render_summary(evidence, periods, plan)
     snapshot = evidence.model_copy(deep=True)
     candidate = DraftReport(
         report_id=f"rp_{uuid4().hex[:12]}",

@@ -32,6 +32,9 @@ B có thể gọi engine rồi dùng EvidenceBundle tạo lời báo cáo; C kh�
   thiếu campaign ở một kỳ hoặc tỷ lệ null thì diff=null.
 - Plan đơn domain giữ RawReportBuilder: schema EvidenceRow bắt buộc cột Marketing;
   không suy ra doanh thu đối soát khi chưa query Sales.
+- Từ 2026-12-27 (issue #7) lời của báo cáo có ROAS đối soát nói phần doanh thu Sales-only bị bỏ ra: số tiền + nguồn
+  (`metric_evidence.left_out_sales`). Có lọc kênh thì im lặng, vì dòng Sales không ghi kênh nên không phân biệt được
+  "không chạy quảng cáo" với "bị lọc ra". Analyst bỏ câu này được, sửa số trong câu thì Gate 2 chặn.
 - Không thêm field API unmatched/coverage/unexplained_difference khi schema chưa có.
   Không suy diễn nguyên nhân chênh lệch Marketing reported revenue và Sales net revenue.
 

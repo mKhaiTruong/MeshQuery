@@ -11,11 +11,17 @@ from pydantic import BaseModel, ConfigDict
 
 from src.agents.guardrails import guardrails
 from src.agents.prompts import load_prompt
-from src.models.schemas import DraftReport, EvidenceBundle
+from src.models.schemas import DraftReport, EvidenceBundle, QueryPlan
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.llm_transport import BUSY, region_refused
 from src.services.metric_report import shown_roas
-from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line, _widest_line
+from src.services.report_generator import (
+    InvalidEvidenceError,
+    _campaign_line,
+    _left_out_line,
+    _threshold_line,
+    _widest_line,
+)
 from src.services.report_grounding import validate_report_grounding
 
 ReportRegenerationStatus = Literal["ready", "requires_replan", "needs_clarification"]
@@ -96,7 +102,8 @@ def _evidence_periods(evidence: EvidenceBundle) -> list[str]:
     return sorted(periods)
 
 
-def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Presentation) -> str:
+def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Presentation, plan: QueryPlan | None = None) -> str:
+    """Render the evidence in the asked style; the revenue left out of the ROAS is only told when the ``plan`` is known."""
     if not evidence.rows and not evidence.thresholds:
         return _EMPTY_SUMMARY
 
@@ -132,6 +139,9 @@ def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Present
             lines.extend(campaigns or ["Không có chiến dịch được đánh dấu trong bằng chứng."])
             if presentation.layout != "paragraph":
                 lines.extend(_widest_line(evidence, period, plain=plain))
+        note = _left_out_line(evidence, period, plan)
+        if note:
+            lines.extend(["", *note] if presentation.layout == "table" else note)
         if threshold and presentation.detail == "explain":
             lines.extend(
                 ["", f"Bằng chứng dùng {threshold.campaigns_with_spend} chiến dịch có chi tiêu để xác định trung vị."]
@@ -147,10 +157,12 @@ async def regenerate_report(
     *,
     revision: int,
     current_revision: int = 1,
+    plan: QueryPlan | None = None,
     llm: Runnable | None = None,
 ) -> ReportRegenerationResult:
     """Return a draft for Gate 2 and its workflow revision, separate from plan_revision.
 
+    Pass the approved plan, or the new text loses the sentence about revenue its ROAS does not count.
     The workflow supplies current_revision for drafts that have already been regenerated.
     Nothing is persisted here. Invalid revision/evidence and provider errors raise.
     """
@@ -180,10 +192,10 @@ async def regenerate_report(
         )
     draft = DraftReport(
         report_id=f"rp_{uuid4().hex[:12]}",
-        summary_text=_render_regenerated_summary(snapshot, decision.presentation),
+        summary_text=_render_regenerated_summary(snapshot, decision.presentation, plan),
         evidence=snapshot,
     )
-    grounding = validate_report_grounding(draft, snapshot)
+    grounding = validate_report_grounding(draft, snapshot, plan=plan)
     if not grounding.passed:
         raise InvalidEvidenceError(f"{grounding.code}: {grounding.detail}")
     return ReportRegenerationResult(status="ready", draft=draft, revision=revision)

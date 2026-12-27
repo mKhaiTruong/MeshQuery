@@ -644,7 +644,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         locked = operation is not None and operation.op in LOCKED_SUMMARY_OPS
         try:
             result = await self._report_reviser.regenerate(
-                draft, feedback, revision=draft.revision + 1, current_revision=draft.revision
+                draft, feedback, revision=draft.revision + 1, current_revision=draft.revision, plan=plan
             )
         except InvalidEvidenceError as exc:
             logger.warning("report regenerate refused ticket=%s reason=%s", record.ticket.ticket_id, exc)

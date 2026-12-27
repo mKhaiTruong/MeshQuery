@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from src.models.schemas import DomainResult, OperationType, QueryPlan
 from src.services.metric_evidence import build_comparison_tables
 from src.services.report_grounding import GroundingResult
-from src.services.trend_report import render_trend_summary
+from src.services.trend_report import left_out_of, render_trend_summary
 
 
 def is_comparison_report(plan: QueryPlan) -> bool:
@@ -22,21 +22,24 @@ def is_comparison_report(plan: QueryPlan) -> bool:
     return bool(operations) and operations[-1] == OperationType.COMPARE_PERIOD and OperationType.FLAG_ROAS_GAP not in operations
 
 
-def render_comparison_summary(plan: QueryPlan, domain_results: Sequence[DomainResult]) -> str:
-    """Render both periods of every compared metric, one block per metric.
+def render_comparison_summary(plan: QueryPlan, domain_results: Sequence[DomainResult], *, with_left_out: bool = True) -> str:
+    """Render both periods of every compared metric, one block per metric; ``with_left_out`` False = without the revenue no ROAS counts.
 
     Raises:
         MetricEvidenceError: The results do not match the plan.
     """
-    return "\n\n".join(render_trend_summary(table, add_up=False) for table in build_comparison_tables(plan, domain_results))
+    return "\n\n".join(
+        render_trend_summary(table, add_up=False, left_out=left_out_of(table, plan, domain_results) if with_left_out else None)
+        for table in build_comparison_tables(plan, domain_results)
+    )
 
 
 def validate_comparison_summary(summary: str, plan: QueryPlan, domain_results: Sequence[DomainResult]) -> GroundingResult:
-    """Check that an edited comparison summary is exactly the rendered text (outer whitespace ignored).
+    """Check that an edited comparison summary is exactly the rendered text (outer whitespace ignored; see validate_trend_summary).
 
     Raises:
         MetricEvidenceError: The results do not match the plan.
     """
-    if summary.strip() == render_comparison_summary(plan, domain_results):
+    if summary.strip() in {render_comparison_summary(plan, domain_results, with_left_out=note) for note in (True, False)}:
         return GroundingResult(True)
     return GroundingResult(False, "unsupported_claim", "Comparison summary does not match its evidence.")

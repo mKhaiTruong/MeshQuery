@@ -108,6 +108,7 @@ def _bundle(rows, *, median=None, campaigns_with_spend=0):
     )
 
 
+_LEFT_OUT_LINE = "Chưa tính 100 VND doanh thu của nguồn không chạy quảng cáo trong kỳ: email_organic."
 _WIDEST_LINE = (
     "- Fb Prospect (fb_prospect): Reported ROAS 5.0, Reconciled ROAS 0.0. Chênh lớn nhất, nhưng không đánh cờ vì Reported ROAS dưới trung vị."
 )
@@ -135,7 +136,7 @@ def test_one_flagged_campaign_and_provenance(plan, october):
     assert draft.summary_text == (
         "Kỳ 2026-10:\nĐánh cờ khi Reported ROAS từ trung vị 5.5 trở lên và Reconciled ROAS "
         "nhỏ hơn 0.7 × Reported ROAS.\n"
-        "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.\n" + _WIDEST_LINE
+        "- Tt Awareness (tt_awareness): Reported ROAS 6.5, Reconciled ROAS 2.6.\n" + _WIDEST_LINE + "\n" + _LEFT_OUT_LINE
     )
     assert draft.evidence.model_dump(exclude={"checks"}) == october.model_dump(exclude={"checks"})
     assert draft.evidence.checks.number == "pass"
@@ -228,7 +229,7 @@ def test_zero_spend_has_no_roas_claim(plan):
     draft = build_draft(plan, evidence)
 
     assert draft.evidence.checks.number == "pass"
-    assert draft.summary_text == "Kỳ 2026-10:\nKhông có campaign thỏa tiêu chí UC03."
+    assert draft.summary_text == f"Kỳ 2026-10:\nKhông có campaign thỏa tiêu chí UC03.\n{_LEFT_OUT_LINE}"
     assert draft.evidence.rows[0].reported_roas is None
     assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
 
@@ -237,7 +238,7 @@ def test_empty_marketing_is_valid_evidence(plan):
     draft = build_draft(plan, _bundle([]))
 
     assert draft.evidence.checks.number == "pass"
-    assert draft.summary_text.endswith("Không có campaign thỏa tiêu chí UC03.")
+    assert draft.summary_text.endswith(f"Không có campaign thỏa tiêu chí UC03.\n{_LEFT_OUT_LINE}")
     assert validate_final_report_grounding(draft.summary_text, draft, plan=plan).passed
 
 
@@ -569,7 +570,7 @@ def test_initial_generator_marks_unsupported_generated_text_failed(plan, october
     monkeypatch.setattr(
         report_generator,
         "_render_summary",
-        lambda evidence, periods: original_render(evidence, periods).replace(before, after),
+        lambda *args: original_render(*args).replace(before, after),
     )
     draft = build_draft(plan, october)
     assert draft.summary_text is None

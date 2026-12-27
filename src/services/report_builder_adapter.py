@@ -31,7 +31,7 @@ from src.services.metric_report import render_metric_summary
 from src.services.rank_report import render_rank_summary
 from src.services.report_builder import RawReportBuilder, ReportBuilder
 from src.services.report_generator import InvalidEvidenceError, build_draft
-from src.services.trend_report import render_trend_summary
+from src.services.trend_report import left_out_of, render_trend_summary
 
 BuildEvidence = Callable[[QueryPlan, Sequence[DomainResult]], EvidenceBundle]
 
@@ -125,9 +125,11 @@ class ReportBuilderAdapter(ReportBuilder):
         """Render a trend_analysis draft from the campaign × period table."""
         try:
             trend = build_trend_table(plan, domain_results)
+            left_out = left_out_of(trend, plan, domain_results)
         except MetricEvidenceError as exc:
             raise InvalidEvidenceError(str(exc)) from exc
-        return _deterministic_draft(plan, domain_results, render_trend_summary(trend, add_up=not is_comparison_report(plan)), trend_table=trend)
+        summary = render_trend_summary(trend, add_up=not is_comparison_report(plan), left_out=left_out)
+        return _deterministic_draft(plan, domain_results, summary, trend_table=trend)
 
     def sources(self, plan: QueryPlan) -> list[SourceRef]:
         """List the source references for a query plan.

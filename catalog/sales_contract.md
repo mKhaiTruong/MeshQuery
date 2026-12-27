@@ -26,5 +26,7 @@
 - Lineage: the approved `PreparedQuery` records the template ID/version,
   `query_id`, reporting period and `as_of_date`; the Sales `DomainResult`
   retains its source aggregate values. A Sales-only campaign stays in raw
-  evidence, but has no Marketing-led ROAS row or public unmatched flag.
+  evidence and has no Marketing-led ROAS row. A report with Reconciled ROAS says
+  in its text how much revenue that leaves out and from which sources, unless the
+  question filters channels (Sales rows carry no channel).
   See [UC03 lineage review](../docs/data_lineage_contract.md).

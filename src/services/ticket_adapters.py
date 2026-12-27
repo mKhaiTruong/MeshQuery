@@ -57,7 +57,7 @@ from src.services.report_grounding import GroundingResult, validate_final_report
 from src.services.report_regeneration import ReportRegenerationResult, regenerate_report
 from src.services.revise_examples import revise_examples
 from src.services.ticket_errors import InvalidTicketRequestError
-from src.services.trend_report import validate_trend_summary
+from src.services.trend_report import left_out_of, validate_trend_summary
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -170,7 +170,10 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
             filtered = build_filter_table(plan, results)
             return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
         if last_op == OperationType.TREND_ANALYSIS:
-            return validate_trend_summary(edited, build_trend_table(plan, results), add_up=not is_comparison_report(plan))
+            trend = build_trend_table(plan, results)
+            return validate_trend_summary(
+                edited, trend, add_up=not is_comparison_report(plan), left_out=left_out_of(trend, plan, results),
+            )
         if is_comparison_report(plan):
             return validate_comparison_summary(edited, plan, results)
     except MetricEvidenceError as exc:
@@ -349,7 +352,7 @@ class ReportReviser(Protocol):
     """Tạo lại draft Gate 2 từ feedback (test thay bằng bản giả trả `ReportRegenerationResult`)."""
 
     async def regenerate(
-        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
+        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int, plan: QueryPlan | None = None
     ) -> ReportRegenerationResult:
         """Trình bày lại `draft` theo feedback, giữ nguyên evidence.
 
@@ -376,11 +379,11 @@ class LlmReportReviser:
         self._stub = stub
 
     async def regenerate(
-        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int
+        self, draft: DraftReport, feedback: str, *, revision: int, current_revision: int, plan: QueryPlan | None = None
     ) -> ReportRegenerationResult:
         """Gọi `regenerate_report` trên evidence của chính draft hiện tại."""
         if self._stub:
             return ReportRegenerationResult(status="ready", draft=draft, revision=revision)
         return await regenerate_report(
-            draft, draft.evidence, feedback, revision=revision, current_revision=current_revision, llm=self._llm,
+            draft, draft.evidence, feedback, revision=revision, current_revision=current_revision, plan=plan, llm=self._llm,
         )

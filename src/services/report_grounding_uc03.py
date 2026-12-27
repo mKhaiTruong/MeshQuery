@@ -75,11 +75,13 @@ def _widest_unflagged(evidence: EvidenceBundle, period: str) -> str | None:
     return min(leaders) if leaders and not leaders & flagged else None
 
 
-def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: list[str]) -> GroundingResult:
+def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: list[str], plan: QueryPlan | None) -> GroundingResult:
+    from src.services.report_generator import _left_out_line
+
     rows = {(row.period, row.campaign_id): row for row in evidence.rows if row.flagged is True}
     every_row = {(row.period, row.campaign_id): row for row in evidence.rows}
     thresholds = evidence.thresholds or {}
-    seen_rows, seen_widest = set(), set()
+    seen_rows, seen_widest, seen_left_out = set(), set(), set()
     seen_periods = set()
     seen_thresholds = set()
     no_flags = set()
@@ -137,6 +139,9 @@ def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: l
                 continue
         elif line in _NO_FLAGS and period not in no_flags:
             no_flags.add(period)
+            continue
+        elif period not in seen_left_out and [line] == _left_out_line(evidence, period, plan):
+            seen_left_out.add(period)  # may be missing (drafts from before 2026-12-27), never different
             continue
         return GroundingResult(False, "unsupported_claim", f"Line {number} does not match a supported evidence claim.")
     if (
@@ -227,7 +232,7 @@ def validate_uc03_summary(
     except InvalidEvidenceError as exc:
         return GroundingResult(False, "invalid_evidence", str(exc))
 
-    controlled = _check_controlled_summary(summary, evidence, periods)
+    controlled = _check_controlled_summary(summary, evidence, periods, plan)
     if controlled.passed:
         return controlled
     if require_all_periods and evidence.rows and set(_evidence_periods(evidence)) != set(periods):
@@ -240,6 +245,6 @@ def validate_uc03_summary(
         ("concise", "standard", "explain"), ("technical", "plain"), ("bullets", "paragraph", "table")
     ):
         presentation = _Presentation(detail=detail, language=language, layout=layout)
-        if summary == _render_regenerated_summary(evidence, presentation):
+        if summary in {_render_regenerated_summary(evidence, presentation, known) for known in (plan, None)}:
             return GroundingResult(True)
     return controlled

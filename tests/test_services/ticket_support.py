@@ -153,7 +153,7 @@ class FakeReviser:
         self.outcomes = list(outcomes)
         self.calls = []  # (report_id, feedback, revision, current_revision)
 
-    async def regenerate(self, draft, feedback, *, revision, current_revision):
+    async def regenerate(self, draft, feedback, *, revision, current_revision, plan=None):
         self.calls.append((draft.report_id, feedback, revision, current_revision))
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):

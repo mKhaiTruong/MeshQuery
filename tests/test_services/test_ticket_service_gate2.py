@@ -522,7 +522,7 @@ async def test_trend_analysis_runtime_end_to_end_with_real_registry(question, an
     assert len(connector.calls) == len(plan.queries)
     draft = record.draft_report
     table = build_trend_table(plan, draft.evidence.domain_results)
-    assert draft.summary_text == render_trend_summary(table, add_up=True)
+    assert draft.summary_text == render_trend_summary(table, add_up=True, left_out=None)
     assert draft.summary_text == summary
     assert draft.evidence.trend_table == table
     assert draft.evidence.metric_table is None

@@ -116,4 +116,4 @@ def test_two_months_per_channel_read_as_a_two_period_table(metric):
     facebook = next(row for row in table.rows if row.campaign_id == "facebook")
     assert table.group == "channel" and [row.campaign_id for row in table.rows] == ["email", "facebook", "google"]
     assert facebook.values == ([800, 400] if metric == "ad_spend" else [Decimal("0.50"), Decimal("1.00")])
-    assert "- Facebook: " in render_trend_summary(table, add_up=True)
+    assert "- Facebook: " in render_trend_summary(table, add_up=True, left_out=None)
