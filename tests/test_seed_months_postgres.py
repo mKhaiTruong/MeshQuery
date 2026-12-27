@@ -17,9 +17,10 @@ from src.agents.query_registry import METRIC_REGISTRY, Domain
 from src.models.schemas import QueryPlan
 from src.services.db_connectors import ConnectorRegistry
 from src.services.executor import execute_plan
+from src.services.metric_report import LeftOut
 from src.services.reconciliation import ReconciliationEngine
 from src.services.report_builder_adapter import ReportBuilderAdapter
-from src.services.trend_report import validate_trend_summary
+from src.services.trend_report import render_trend_summary, validate_trend_summary
 
 pytestmark = pytest.mark.skipif(
     os.getenv("P168_SEED_INTEGRATION") != "1",
@@ -94,7 +95,12 @@ def test_actual_four_month_trend_and_summary_match_independent_totals(metric, to
     assert table.periods == PERIODS
     assert table.totals == [Decimal(value) for value in totals]
     assert draft.evidence.checks.grain == draft.evidence.checks.number == "pass"
-    assert validate_trend_summary(draft.summary_text, table, add_up=True, left_out=None).passed
+    # email_organic sells without ads: a reconciled ROAS says so, no other metric does.
+    organic = LeftOut(values=[Decimal(n) for n in (100_000_000, 120_000_000, 150_000_000, 180_000_000)], sources=["email_organic"])
+    left_out = organic if metric == "reconciled_roas" else None
+    assert draft.summary_text == render_trend_summary(table, add_up=True, left_out=left_out)
+    assert ("(email_organic): 100.000.000 → 120.000.000 → 150.000.000 → 180.000.000 VND" in draft.summary_text) == (left_out is not None)
+    assert validate_trend_summary(draft.summary_text, table, add_up=True, left_out=left_out).passed
     rows = {row.campaign_id: row for row in table.rows}
     if metric != "reconciled_revenue":
         assert "email_organic" not in rows
