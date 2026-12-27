@@ -13,6 +13,7 @@ Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng
 | `channels/` | Hỏi "từng kênh" → 1 số mỗi kênh. `channels_v1`: 20 câu gồm 8 bẫy (%, CPA, cuối tuần, lọc 1 kênh…). `channels_v2`: 20 câu so sánh, xu hướng, "kênh nào … nhất", "kênh nào trên 300 triệu", gồm 6 bẫy |
 | `spending/` | Kể chuyện tiêu tiền mà không nói "chi phí" ("đốt tiền nhất", "chi hơn 200 triệu"): 24 câu, nửa sau là khoản khác phải từ chối |
 | `campaigns/` | "Campaign nào / lọc campaign" không được ra 1 số tổng: 19 câu, nửa sau là câu hỏi 1 số tổng thật |
+| `numbers/` | Mọi con số trong báo cáo so với phép tính thứ hai viết riêng, trên seed + dữ liệu ngẫu nhiên; `--break-it` cài lỗi vào SQL để thử chính bộ soát. $0, ~1 phút |
 | `junk/` | Câu nhảm cho junk gate |
 | `rag_sql_guard/` | Bộ bẫy SQL cho `rag_sql_guard` |
 | `FLAKY_MAP.md` (`flaky_map.py`) | Câu nào lật kết quả giữa các lượt live |

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from src.agents.query_registry import Domain
 from src.models.schemas import DraftReport, EvidenceBundle, EvidenceRow, OperationType, QueryPlan, Threshold
+from src.services.metric_report import shown_roas
 from src.services.report_grounding import validate_report_grounding
 
 RAW_COLUMNS = {
@@ -147,8 +148,8 @@ def _campaign_line(row: EvidenceRow, *, plain: bool = False) -> str:
     reported = "ROAS nền tảng báo cáo" if plain else "Reported ROAS"
     reconciled = "ROAS sau đối soát" if plain else "Reconciled ROAS"
     return (
-        f"- {row.campaign_name} ({row.campaign_id}): {reported} {row.reported_roas}, "
-        f"{reconciled} {row.reconciled_roas}."
+        f"- {row.campaign_name} ({row.campaign_id}): {reported} {shown_roas(row.reported_roas)}, "
+        f"{reconciled} {shown_roas(row.reconciled_roas)}."
     )
 
 
@@ -171,7 +172,7 @@ def _widest_line(evidence: EvidenceBundle, period: str, *, plain: bool = False) 
 def _threshold_line(threshold: Threshold) -> str:
     return (
         "Đánh cờ khi Reported ROAS từ trung vị "
-        f"{threshold.reported_roas_median} trở lên và Reconciled ROAS "
+        f"{shown_roas(threshold.reported_roas_median)} trở lên và Reconciled ROAS "
         f"nhỏ hơn {threshold.low_ratio} × Reported ROAS."
     )
 

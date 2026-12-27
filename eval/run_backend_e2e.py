@@ -10,7 +10,7 @@ import traceback
 from collections import Counter, defaultdict
 from contextlib import contextmanager, nullcontext
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from time import perf_counter
 
@@ -234,6 +234,11 @@ def numeric_text(text, unit):
     return [Decimal(match.replace(",", ".")) for match in re.findall(r"(?<!\w)-?\d+(?:[.,]\d+)?", text)]
 
 
+def two_decimals(value):
+    """A report writes ROAS with two decimals; the evidence keeps the full value."""
+    return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def summary_claims(summary, case):
     """Check numeric claims against the fixture-backed structured facts."""
     if not summary:
@@ -246,10 +251,14 @@ def summary_claims(summary, case):
     if trend:
         expected = {row["campaign_id"]: row["values"] for row in trend["rows"]}
         expected["Tổng"] = trend["totals"]
+        known = [Decimal(str(value)) for value in trend["totals"] if value is not None]
+        if case["intent"] == "trend_analysis" and trend["unit"] == "VND" and known and len(trend["periods"]) > 1:
+            unit_word = "tuần" if "W" in trend["periods"][0] else "tháng"
+            expected[f"Cộng {len(trend['periods'])} {unit_word}"] = [sum(known)]
     elif metric and case["intent"] in {"rank_metric", "filter_metric"}:
         expected = {row["campaign_id"]: [row["value"]] for row in metric["rows"]}
     elif case["intent"] == "UC03":
-        expected = {row["campaign_id"]: [row["reported_roas"], row["reconciled_roas"]]
+        expected = {row["campaign_id"]: [two_decimals(row["reported_roas"]), two_decimals(row["reconciled_roas"])]
                     for row in facts["rows"] if row["flagged"]}
     unit = (metric or trend or {}).get("unit", "ratio")
     ids = {row["campaign_name"]: row["campaign_id"] for row in (metric or trend or {}).get("rows", []) if row.get("campaign_name")}
@@ -267,7 +276,7 @@ def summary_claims(summary, case):
         headings = {line.removeprefix("Kỳ ").rstrip(":") for line in lines if line.startswith("Kỳ ")}
         complete = headings == periods
         threshold_lines = [line for line in lines if line.startswith("Đánh cờ khi")]
-        values = [[row["reported_roas_median"], row["low_ratio"]] for row in facts["thresholds"].values()]
+        values = [[two_decimals(row["reported_roas_median"]), row["low_ratio"]] for row in facts["thresholds"].values()]
         total += max(len(values), len(threshold_lines))
         hits += sum(compare(want, numeric_text(line, "ratio")) for want, line in zip(values, threshold_lines))
         for line in lines:

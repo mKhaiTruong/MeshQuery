@@ -182,6 +182,17 @@ def test_the_widest_gap_is_named_when_it_has_no_flag(plan, rows, says):
     assert (len(widest) == 0) if says is None else (len(widest) == 1 and says in widest[0])
 
 
+def test_uneven_roas_is_written_with_two_decimals_and_older_full_numbers_still_pass(plan):
+    """Dữ liệu mẫu toàn số tròn nên trước đây không ai thấy "Reported ROAS 38.09378487616059"."""
+    made = [_row("a", "facebook", 300, 2000, 100, 2000 / 300, 100 / 300, high=True, low=True, flagged=True)]
+    bundle = _bundle(made, median=2000 / 300, campaigns_with_spend=1)
+    draft = build_draft(plan, bundle)
+    assert "trung vị 6.67 trở lên" in draft.summary_text and "Reported ROAS 6.67, Reconciled ROAS 0.33." in draft.summary_text
+    older = draft.summary_text.replace("6.67", str(2000 / 300)).replace("0.33", str(100 / 300))
+    for text, passes in ((draft.summary_text, True), (older, True), (draft.summary_text.replace("6.67", "6.66"), False)):
+        assert validate_report_grounding(draft.model_copy(update={"summary_text": text}), bundle, plan=plan).passed is passes
+
+
 def test_every_rewrite_keeps_the_widest_gap_and_passes_the_check(plan, october):
     from src.services.report_regeneration import _Presentation, _render_regenerated_summary
 

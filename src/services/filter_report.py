@@ -39,7 +39,7 @@ def render_filter_summary(table: MetricTable, *, operator: str, threshold: Decim
     """
     label, word = METRIC_LABELS[table.metric], ROW_WORDS[table.group]
     unit = UNIT_LABELS[table.unit]
-    condition = CONDITION_TEMPLATES[operator].format(v=f"{format_value(threshold, unit)} {unit}")
+    condition = CONDITION_TEMPLATES[operator].format(v=f"{format_value(threshold, unit, exact=True)} {unit}")
     if not table.rows:
         return f"{label} kỳ {table.period}: không có {word} nào có giá trị {condition}."
     lines = [f"{label} kỳ {table.period}, {len(table.rows)} {word} có giá trị {condition}:"]

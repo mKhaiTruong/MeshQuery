@@ -106,7 +106,7 @@ def test_empty_period_has_zero_campaigns_and_no_total(scope):
 def test_rendered_summary_validates_against_evidence():
     evidence = build_metric_evidence(make_plan("ad_spend"), [marketing_result(MKT_ROWS)])
     text = render_metric_summary(evidence)
-    assert "300,1 VND" in text
+    assert "300 VND" in text
     assert validate_metric_summary(text, evidence).passed
 
 
@@ -420,7 +420,8 @@ def test_table_rejects_same_rows_as_evidence(rows, message):
         ("1000", "VND", "1.000"),
         ("999", "VND", "999"),
         ("0.00", "VND", "0"),
-        ("1234.50", "VND", "1.234,5"),  # phần lẻ dùng ",", bỏ số 0 cuối
+        ("1234.50", "VND", "1.235"),  # VND không có xu: đơn chia 3 chiến dịch từng ra "37.703.218,91634585 VND"
+        ("-0.40", "VND", "0"),
         ("-1500000", "VND", "-1.500.000"),
         ("2.50", "lần", "2.50"),  # ROAS / tỷ lệ giữ nguyên format cũ
         ("1234.5", "lần", "1234.5"),
@@ -428,6 +429,10 @@ def test_table_rejects_same_rows_as_evidence(rows, message):
 )
 def test_format_value_groups_only_vnd_amounts(value, unit, expected):
     assert format_value(Decimal(value), unit) == expected
+
+
+def test_a_number_the_manager_typed_keeps_its_decimals():
+    assert format_value(Decimal("1234.50"), "VND", exact=True) == "1.234,5"
 
 
 def test_large_vnd_total_renders_grouped_and_still_validates():

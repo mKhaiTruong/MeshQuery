@@ -127,7 +127,7 @@ class ReportBuilderAdapter(ReportBuilder):
             trend = build_trend_table(plan, domain_results)
         except MetricEvidenceError as exc:
             raise InvalidEvidenceError(str(exc)) from exc
-        return _deterministic_draft(plan, domain_results, render_trend_summary(trend), trend_table=trend)
+        return _deterministic_draft(plan, domain_results, render_trend_summary(trend, add_up=not is_comparison_report(plan)), trend_table=trend)
 
     def sources(self, plan: QueryPlan) -> list[SourceRef]:
         """List the source references for a query plan.

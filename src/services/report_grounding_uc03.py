@@ -9,6 +9,7 @@ from math import isfinite
 
 from src.agents.query_registry import Domain
 from src.models.schemas import EvidenceBundle, OperationType, QueryPlan
+from src.services.metric_report import shown_roas
 from src.services.report_grounding import GroundingResult
 
 _PERIOD = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2]|W(?:0[1-9]|[1-4][0-9]|5[0-3]))")
@@ -55,6 +56,11 @@ class _ThresholdClaim:
 
 def _decimal(value: str) -> Decimal:
     return Decimal(value.replace(",", "."))
+
+
+def _states(claimed: Decimal, value: float) -> bool:
+    """Tell whether a number in the text is this ROAS: rounded as the report writes it, or in full as older drafts did."""
+    return claimed in (Decimal(str(value)), Decimal(str(shown_roas(value))))
 
 
 def _widest_unflagged(evidence: EvidenceBundle, period: str) -> str | None:
@@ -108,11 +114,8 @@ def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: l
                 return GroundingResult(False, "unsupported_claim", f"Line {number} does not name the widest gap left without a flag.")
             row = (every_row if widest else rows).get(key)
             if row is not None and key not in seen_rows and claim.campaign_name == row.campaign_name:
-                expected = {
-                    "reported_roas": Decimal(str(row.reported_roas)),
-                    "reconciled_roas": Decimal(str(row.reconciled_roas)),
-                }
-                if dict(claim.metrics) == expected:
+                stated = dict(claim.metrics)
+                if len(stated) == 2 and all(_states(value, getattr(row, name)) for name, value in stated.items()):
                     if widest:
                         seen_widest.add(period)
                     else:
@@ -126,7 +129,7 @@ def _check_controlled_summary(summary: str, evidence: EvidenceBundle, periods: l
                 and observed.campaigns_with_spend
                 and claim.period not in seen_thresholds
                 and (
-                    claim.median == Decimal(str(observed.reported_roas_median))
+                    _states(claim.median, observed.reported_roas_median)
                     and claim.low_ratio == Decimal(str(observed.low_ratio))
                 )
             ):

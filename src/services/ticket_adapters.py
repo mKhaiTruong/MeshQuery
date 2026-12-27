@@ -170,7 +170,7 @@ def _ground_edited_summary(edited: str, draft: DraftReport, plan: QueryPlan) -> 
             filtered = build_filter_table(plan, results)
             return validate_filter_summary(edited, filtered, operator=operator, threshold=threshold)
         if last_op == OperationType.TREND_ANALYSIS:
-            return validate_trend_summary(edited, build_trend_table(plan, results))
+            return validate_trend_summary(edited, build_trend_table(plan, results), add_up=not is_comparison_report(plan))
         if is_comparison_report(plan):
             return validate_comparison_summary(edited, plan, results)
     except MetricEvidenceError as exc:

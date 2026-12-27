@@ -46,6 +46,14 @@ def test_two_source_comparison_gets_a_summary_the_analyst_can_approve():
     assert not _ground_edited_summary(draft.summary_text.replace("2.75", "3.75"), draft, plan).passed
 
 
+def test_a_comparison_never_adds_its_two_periods_up():
+    """766ea40 in thêm "Cộng 2 tháng" vào so sánh 1 nguồn (tháng 9 với tháng 11): số đúng mà vô nghĩa. Bộ soát số bắt được."""
+    plan = compare("ad_spend", ["ad_spend"])
+    draft = build(plan, [RESULTS[0], RESULTS[2]])
+    assert "- Tổng: 400 → 300 VND" in draft.summary_text and "Cộng" not in draft.summary_text
+    assert _ground_edited_summary(draft.summary_text, draft, plan).passed
+
+
 def test_every_compared_metric_is_reported_from_its_own_sources():
     text = build(compare("reconciled_roas", ["reported_roas", "reconciled_roas"]), RESULTS).summary_text
     assert "Reported ROAS các kỳ 2026-10 → 2026-11:\n- Tổng: 3.50 → 4.00 lần" in text

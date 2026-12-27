@@ -1,7 +1,7 @@
 """B's standalone writer and grounding policy for proposed metric evidence."""
 
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -25,28 +25,39 @@ COVERAGE_LABELS = {
 }
 
 
-def format_value(value: Decimal, unit: str) -> str:
+def format_value(value: Decimal, unit: str, *, exact: bool = False) -> str:
     """Format one summary number; VND amounts get Vietnamese thousand separators, ratios stay as is.
 
-    Proposal pending B's sign-off. Only money changes: "." groups thousands, "," marks
-    decimals and trailing zero decimals are dropped. Ratios ("lần") keep ``f"{value:f}"``.
+    Money is written to the đồng, "." groups thousands: an order shared by three campaigns used to read
+    "37.703.218,91634585 VND". The table next to the text keeps the full value. Ratios ("lần") keep ``f"{value:f}"``.
 
     Args:
         value: Number from the evidence (never float).
         unit: Unit label shown after the number, e.g. "VND" or "lần".
+        exact: Keep the decimals ("," marks them): for a number the Manager typed, not one the app worked out.
 
     Returns:
         The number text without the unit, e.g. ``Decimal("400000000.00")`` with "VND"
-        → "400.000.000", ``Decimal("1234.50")`` → "1.234,5", ``Decimal("2.50")`` with "lần" → "2.50".
+        → "400.000.000", ``Decimal("1234.50")`` → "1.235" ("1.234,5" when exact), ``Decimal("2.50")`` with "lần" → "2.50".
     """
     if unit != "VND":
         return f"{value:f}"
+    if not exact:
+        value = value.quantize(Decimal(1), rounding=ROUND_HALF_UP) + 0  # + 0: no "-0"
     text = f"{value.normalize() if value == value.to_integral_value() else value:f}"
     sign, text = ("-", text[1:]) if text.startswith("-") else ("", text)
     whole, _, fraction = text.partition(".")
     fraction = fraction.rstrip("0")
     grouped = f"{int(whole):,}".replace(",", ".")
     return f"{sign}{grouped},{fraction}" if fraction else f"{sign}{grouped}"
+
+
+def shown_roas(value: float) -> float:
+    """Round a stored ROAS for the text, the way every other report rounds it: 38.09378487616059 → 38.09, 5.0 → 5.0.
+
+    The evidence keeps the full value; the seed has round ROAS only, so the long ones showed up with uneven amounts.
+    """
+    return float(Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 class ChannelValue(BaseModel):
@@ -142,7 +153,7 @@ def _adjusted(change: AdjustedTotal | None, unit: str) -> str:
         return ""
     verb, becomes = ("Cộng", "thành") if change.op == "add" else ("Trừ", "còn")
     note = f" ({change.note})" if change.note else ""
-    amount, result = format_value(change.amount, unit), format_value(change.result, unit)
+    amount, result = format_value(change.amount, unit, exact=True), format_value(change.result, unit)
     return f" {verb} {amount} {unit} do Manager đưa vào{note}, {becomes} {result} {unit}."
 
 

@@ -14,6 +14,7 @@ from src.agents.prompts import load_prompt
 from src.models.schemas import DraftReport, EvidenceBundle
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.llm_transport import BUSY, region_refused
+from src.services.metric_report import shown_roas
 from src.services.report_generator import InvalidEvidenceError, _campaign_line, _threshold_line, _widest_line
 from src.services.report_grounding import validate_report_grounding
 
@@ -111,7 +112,7 @@ def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Present
         if threshold and threshold.campaigns_with_spend and presentation.detail != "concise":
             if plain:
                 lines.append(
-                    f"Mốc so sánh của ROAS nền tảng là {threshold.reported_roas_median} (trung vị). "
+                    f"Mốc so sánh của ROAS nền tảng là {shown_roas(threshold.reported_roas_median)} (trung vị). "
                     "Chiến dịch được đánh dấu khi đạt mốc này và ROAS sau đối soát "
                     f"thấp hơn {threshold.low_ratio} lần ROAS nền tảng."
                 )
@@ -123,7 +124,7 @@ def _render_regenerated_summary(evidence: EvidenceBundle, presentation: _Present
             lines.extend(["", f"| Chiến dịch | {reported} | {reconciled} |", "| --- | --- | --- |"])
             for row in flagged:
                 name = f"{row.campaign_name} ({row.campaign_id})".replace("|", r"\|")
-                lines.append(f"| {name} | {row.reported_roas} | {row.reconciled_roas} |")
+                lines.append(f"| {name} | {shown_roas(row.reported_roas)} | {shown_roas(row.reconciled_roas)} |")
         else:
             campaigns = [_campaign_line(row, plain=plain) for row in flagged]
             if presentation.layout == "paragraph":

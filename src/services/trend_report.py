@@ -56,12 +56,13 @@ def _sum_line(table: TrendTable, unit: str) -> list[str]:
     return [f"- Cộng {len(table.periods)} {word}: {format_value(sum(known), unit)} {unit}"]
 
 
-def render_trend_summary(table: TrendTable, *, add_up: bool = True) -> str:
+def render_trend_summary(table: TrendTable, *, add_up: bool) -> str:
     """Render the trend summary from build_trend_table.
 
     Args:
         table: Trend table; rows sorted by campaign_id, values in `periods` order.
-        add_up: Also give the sum of the whole range, for money metrics. A comparison leaves it out.
+        add_up: Also give the sum of the whole range, for money metrics. False for a comparison: its two periods may lie
+            far apart, and their sum answers nothing. No default, so that every caller has to decide.
 
     Returns:
         A header with the periods, a "Tổng" line, the sum of the range, then one line per campaign.
@@ -89,13 +90,13 @@ def render_trend_summary(table: TrendTable, *, add_up: bool = True) -> str:
     return "\n".join(lines)
 
 
-def validate_trend_summary(summary: str, table: TrendTable) -> GroundingResult:
+def validate_trend_summary(summary: str, table: TrendTable, *, add_up: bool) -> GroundingResult:
     """Check that an edited trend summary is exactly the rendered text (outer whitespace ignored).
 
     Returns:
         GroundingResult(True) on a match, otherwise a failed result with code
         "unsupported_claim".
     """
-    if summary.strip() == render_trend_summary(table):
+    if summary.strip() == render_trend_summary(table, add_up=add_up):
         return GroundingResult(True)
     return GroundingResult(False, "unsupported_claim", "Trend summary does not match its evidence.")

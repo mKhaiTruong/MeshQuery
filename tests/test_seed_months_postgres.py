@@ -94,7 +94,7 @@ def test_actual_four_month_trend_and_summary_match_independent_totals(metric, to
     assert table.periods == PERIODS
     assert table.totals == [Decimal(value) for value in totals]
     assert draft.evidence.checks.grain == draft.evidence.checks.number == "pass"
-    assert validate_trend_summary(draft.summary_text, table).passed
+    assert validate_trend_summary(draft.summary_text, table, add_up=True).passed
     rows = {row.campaign_id: row for row in table.rows}
     if metric != "reconciled_revenue":
         assert "email_organic" not in rows
