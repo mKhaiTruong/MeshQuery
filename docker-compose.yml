@@ -49,7 +49,8 @@ services:
       - marketing_data_v2:/var/lib/postgresql/data
       - ./db/marketing/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U marketing_loader -d marketing"]
+      # -h 127.0.0.1: lúc còn nạp schema + seed, Postgres chỉ nghe socket nội bộ; thiếu -h là báo "khoẻ" quá sớm.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U marketing_loader -d marketing"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -68,7 +69,7 @@ services:
       - sales_data_v2:/var/lib/postgresql/data
       - ./db/sales/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sales_loader -d sales"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sales_loader -d sales"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -86,7 +87,7 @@ services:
     volumes:
       - tickets_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tickets_app -d tickets"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tickets_app -d tickets"]
       interval: 5s
       timeout: 5s
       retries: 20

@@ -55,3 +55,51 @@ jobs:
       - name: Test chart rules and mock report flow
         working-directory: web
         run: npm run test:charts
+
+  # Các test mà job trên bỏ qua vì cần Postgres thật: ticket store, dữ liệu mẫu 4 tháng, golden SQL, e2e 2 domain.
+  postgres-tests:
+    runs-on: ubuntu-latest
+    env:
+      # Mật khẩu chỉ sống trong runner này, database bị bỏ sau khi chạy.
+      MARKETING_DB_PASSWORD: ci_only
+      MARKETING_DB_READER_USER: marketing_reader
+      MARKETING_DB_READER_PASSWORD: ci_only
+      SALES_DB_PASSWORD: ci_only
+      SALES_DB_READER_USER: sales_reader
+      SALES_DB_READER_PASSWORD: ci_only
+      TICKETS_DB_PASSWORD: ci_only
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start the three databases of docker-compose.yml
+        run: |
+          touch .env .env.db  # service backend khai báo 2 file này, compose đòi có dù không chạy backend
+          docker pull -q postgres:16-alpine  # eval/backend_e2e_postgres.py chạy với --pull=never
+          docker compose up -d --wait --wait-timeout 120 marketing_db sales_db tickets_db
+
+      - name: Run every test that needs Postgres (a skip is a failure)
+        shell: bash
+        run: |
+          pytest -q -rs --tb=short tests/test_services/test_ticket_repository.py tests/test_seed_months_postgres.py \
+            tests/test_b04_evaluation.py tests/test_backend_e2e.py | tee /tmp/postgres.txt
+          if grep -q "^SKIPPED" /tmp/postgres.txt; then echo "::error::A Postgres test was skipped"; exit 1; fi
+        env:
+          APP_ENV: test
+          OPENAI_API_KEY: test-key
+          MARKETING_DB_HOST: 127.0.0.1
+          MARKETING_DB_PORT: "5433"
+          SALES_DB_HOST: 127.0.0.1
+          SALES_DB_PORT: "5434"
+          TICKET_DB_URL: postgresql://tickets_app:ci_only@127.0.0.1:5435/tickets
+          P168_SEED_INTEGRATION: "1"
+          DATA08_E2E_POSTGRES_TEST: "1"
