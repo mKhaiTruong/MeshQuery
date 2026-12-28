@@ -1,0 +1,151 @@
+{
+ "shops": {
+  "sea": {
+   "campaigns": 49,
+   "fees": {
+    "0.0": {
+     "losing": 17,
+     "shop margin": {
+      "blamed": [],
+      "caught": 11,
+      "missed": 6
+     },
+     "ceiling": {
+      "blamed": [],
+      "caught": 7,
+      "missed": 10
+     },
+     "campaign mix": {
+      "blamed": [
+       "CD025"
+      ],
+      "caught": 11,
+      "missed": 6
+     }
+    },
+    "0.12": {
+     "losing": 27,
+     "shop margin": {
+      "blamed": [],
+      "caught": 16,
+      "missed": 11
+     },
+     "ceiling": {
+      "blamed": [],
+      "caught": 8,
+      "missed": 19
+     },
+     "campaign mix": {
+      "blamed": [],
+      "caught": 16,
+      "missed": 11
+     }
+    },
+    "0.2": {
+     "losing": 40,
+     "shop margin": {
+      "blamed": [],
+      "caught": 24,
+      "missed": 16
+     },
+     "ceiling": {
+      "blamed": [],
+      "caught": 13,
+      "missed": 27
+     },
+     "campaign mix": {
+      "blamed": [],
+      "caught": 22,
+      "missed": 18
+     }
+    }
+   },
+   "sheet": {
+    "lines": 282,
+    "placed": 257,
+    "unread": [
+     "Móc dán tường chịu lực - gói 3",
+     "Hộp quà hoa sáp (mẫu - trắng",
+     "Rổ nhựa đa năng (mẫu - đen",
+     "Nến thơm tinh dầu (mẫu - mẫu a",
+     "Móc dán tường chịu lực - gói 5",
+     "Túi zip bảo quản TP - gói 3",
+     "Thảm chùi chân thấm nước - trắng",
+     "Túi zip bảo quản TP - gói 3",
+     "Đèn ngủ cảm ứng (mẫu - trắng",
+     "Đèn bàn gỗ decor (mẫu",
+     "Câu đối đỏ treo tường - mẫu b",
+     "Đèn bàn gỗ decor (mẫu",
+     "Nến thơm tinh dầu (mẫu - mẫu a",
+     "Thảm chùi chân thấm nước - hồng",
+     "Móc dán tường chịu lực - gói 3",
+     "móc dán tường chịu lực gói 1",
+     "Móc dán tường chịu lực - gói 1",
+     "bo dao nhat 5 mon",
+     "Bộ dao Nhật 5 món",
+     "bo dua inox 10 doi",
+     "Bộ đũa inox 10 đôi",
+     "bàn chải vệ sinh nhà tắm xanh",
+     "Bàn chải vệ sinh nhà - xanh",
+     "Giá  phơi  đồ  gấp  gọn",
+     "Giá phơi đồ gấp gọn"
+    ],
+    "wrong": [
+     "BANCHAI-HONG",
+     "CAUDOI-A",
+     "CHAO-NHO",
+     "CHAO-VUA",
+     "CHAO4-NHO",
+     "DANHTRUNG3-HONG",
+     "DANHTRUNG4-DEN",
+     "DENNGU5-DEN",
+     "DENNGU5-XANH",
+     "GAUBONG3-NHO",
+     "HOPMYPHAM-XANH",
+     "HOPTT2-750",
+     "HOPTT3-750",
+     "KEGIAVI2-TRANG",
+     "KEGIAVI2-XANH",
+     "KEGIAVI5-HONG",
+     "LEDCUON2-5M",
+     "LYTT4-750",
+     "MOCKHOA3-A",
+     "MOCKHOA3-B",
+     "QUATMINI-DEN",
+     "QUATMINI-HONG",
+     "RONHUA3-XANH",
+     "THAM2-DEN",
+     "THAM3-XANH",
+     "TUIZIP-G1",
+     "TUIZIP6-G3"
+    ],
+    "remarked_and_different": 2
+   },
+   "names": {
+    "whole": 21,
+    "wrong": [],
+    "asks": 28,
+    "lost": [
+     "Nồi chiên mini"
+    ]
+   }
+  }
+ },
+ "total": {
+  "shop margin": {
+   "caught": 51,
+   "missed": 33,
+   "blamed": 0
+  },
+  "ceiling": {
+   "caught": 28,
+   "missed": 56,
+   "blamed": 0
+  },
+  "campaign mix": {
+   "caught": 49,
+   "missed": 35,
+   "blamed": 1
+  }
+ }
+}
