@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 
-AnalystChange = Literal["channels", "period", "metric", "grain", "threshold"]
+AnalystChange = Literal["channels", "period", "metric", "grain", "threshold", "ranking"]
 
 
 class InsightGate(BaseModel):

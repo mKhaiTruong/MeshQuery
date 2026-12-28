@@ -1,0 +1,122 @@
+[
+ {
+  "orders": 100000,
+  "domain": "marketing",
+  "window": "1 tháng",
+  "seconds": 0.01,
+  "explain_ms_p95": 2.06,
+  "guess_rows": 2743,
+  "cost": 444,
+  "read_rows": 2742
+ },
+ {
+  "orders": 100000,
+  "domain": "marketing",
+  "window": "4 tháng",
+  "seconds": 0.029,
+  "explain_ms_p95": 1.47,
+  "guess_rows": 10200,
+  "cost": 1347,
+  "read_rows": 10200
+ },
+ {
+  "orders": 100000,
+  "domain": "sales",
+  "window": "1 tháng",
+  "seconds": 0.12,
+  "explain_ms_p95": 1.86,
+  "guess_rows": 254165,
+  "cost": 9933,
+  "read_rows": 255863
+ },
+ {
+  "orders": 100000,
+  "domain": "sales",
+  "window": "4 tháng",
+  "seconds": 0.282,
+  "explain_ms_p95": 2.09,
+  "guess_rows": 322517,
+  "cost": 13532,
+  "read_rows": 332500
+ },
+ {
+  "orders": 1000000,
+  "domain": "marketing",
+  "window": "1 tháng",
+  "seconds": 0.034,
+  "explain_ms_p95": 0.62,
+  "guess_rows": 26102,
+  "cost": 4622,
+  "read_rows": 25611
+ },
+ {
+  "orders": 1000000,
+  "domain": "marketing",
+  "window": "4 tháng",
+  "seconds": 0.176,
+  "explain_ms_p95": 1.21,
+  "guess_rows": 100200,
+  "cost": 19167,
+  "read_rows": 100200
+ },
+ {
+  "orders": 1000000,
+  "domain": "sales",
+  "window": "1 tháng",
+  "seconds": 1.145,
+  "explain_ms_p95": 1.19,
+  "guess_rows": 1948611,
+  "cost": 85749,
+  "read_rows": 2808611
+ },
+ {
+  "orders": 1000000,
+  "domain": "sales",
+  "window": "4 tháng",
+  "seconds": 1.187,
+  "explain_ms_p95": 1.41,
+  "guess_rows": 1988700,
+  "cost": 127302,
+  "read_rows": 5523102
+ },
+ {
+  "orders": 3000000,
+  "domain": "marketing",
+  "window": "1 tháng",
+  "seconds": 0.191,
+  "explain_ms_p95": 1.21,
+  "guess_rows": 75940,
+  "cost": 17141,
+  "read_rows": 76429
+ },
+ {
+  "orders": 3000000,
+  "domain": "marketing",
+  "window": "4 tháng",
+  "seconds": 0.746,
+  "explain_ms_p95": 1.31,
+  "guess_rows": 300200,
+  "cost": 59865,
+  "read_rows": 300200
+ },
+ {
+  "orders": 3000000,
+  "domain": "sales",
+  "window": "1 tháng",
+  "seconds": 5.438,
+  "explain_ms_p95": 1.94,
+  "guess_rows": 5755973,
+  "cost": 258315,
+  "read_rows": 7675816
+ },
+ {
+  "orders": 3000000,
+  "domain": "sales",
+  "window": "4 tháng",
+  "seconds": 10.048,
+  "explain_ms_p95": 1.4,
+  "guess_rows": 7791787,
+  "cost": 390325,
+  "read_rows": 9975000
+ }
+]

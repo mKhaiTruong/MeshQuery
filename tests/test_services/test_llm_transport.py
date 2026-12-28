@@ -8,7 +8,7 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 from src.services import llm_transport
-from src.services.llm_transport import RegionRetryClient, region_refused, region_retry_client
+from src.services.llm_transport import UNPAID, RegionRetryClient, refusal, region_refused, region_retry_client
 from src.services.pipeline_monitor import MONITOR
 
 REGION = "This model is not available in your region."
@@ -113,3 +113,24 @@ def test_only_openrouter_gets_the_client():
     assert region_retry_client("https://api.openai.com/v1") is None
     url = "https://openrouter.ai/api/v1"
     assert region_retry_client(url) is region_retry_client(url) is not None
+
+
+@pytest.mark.parametrize(
+    ("status", "message", "reason"),
+    [
+        (403, "Workspace lifetime budget of $5.00 exceeded. Contact your org admin. $5.03 of $5.00 used; does not reset.", UNPAID),  # seen 2026-12-28
+        (403, "Key limit exceeded (total limit).", UNPAID),
+        (402, "This request requires more credits, or fewer max_tokens.", UNPAID),
+        (429, "You exceeded your current quota, please check your plan and billing details.", UNPAID),
+        (429, "Rate limit exceeded: 20 requests per minute", None),  # passes by itself
+        (403, "Your input was flagged by moderation", None),
+        (401, "User not found.", None),
+        (500, "budget of $5.00 exceeded", None),
+    ],
+)
+async def test_out_of_money_is_told_apart_and_not_sent_again(status, message, reason):
+    edge = Edge((status, {"error": {"message": message}}), OPEN)
+    with pytest.raises(openai.APIStatusError) as exc:
+        await edge.ask()
+    assert refusal(exc.value) == reason
+    assert edge.requests == 1

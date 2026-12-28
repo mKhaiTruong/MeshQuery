@@ -61,7 +61,7 @@ from src.services.llm import (
     stub_planner_llm,
 )
 from src.services.llm_cache import NOT_RECORDED
-from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES
+from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES, UNPAID, UNPAID_MESSAGE
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
@@ -359,6 +359,10 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
         return JSONResponse(
             status_code=503, content={"code": BUSY, "message": BUSY_MESSAGE}, headers={"Retry-After": str(BUSY_MINUTES * 60)}
         )
+    if isinstance(exc, (PlannerError, ReportRegenerationError)) and str(exc) == UNPAID:
+        # Gửi lại vô ích cho tới khi có người nạp tiền / nâng trần: cảnh báo `provider_unpaid` kêu ngay lần đầu (catalog/alerts.yaml).
+        logger.error("llm provider out of money ticket=%s", ticket_id)
+        return JSONResponse(status_code=503, content={"code": UNPAID, "message": UNPAID_MESSAGE})
     if isinstance(exc, ReportRegenerationError):
         logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(
@@ -435,15 +439,19 @@ async def get_flags(user: Analyst) -> dict[str, bool | str | int]:
 
 
 @router.get("/tickets", response_model=list[TicketView])
-async def list_tickets(user: AnyUser, service: Service, status: TicketStatus | None = None) -> list[TicketView]:
+async def list_tickets(user: AnyUser, service: Service, response: Response, status: TicketStatus | None = None) -> Response:
     """Liệt kê ticket mới tạo trước: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
+
+    Mỗi tab hỏi route này 3 giây một lần và nó nặng theo số ticket → chạy ở luồng phụ để request khác không phải chờ.
 
     Args:
         user: User lấy từ header.
         service: Ticket service.
+        response: Mang header do dependency đặt (`X-Planner-Mode`).
         status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
     """
-    return [service.view(record, user) for record in service.list_tickets(user, status)]
+    body = await asyncio.to_thread(service.tickets_json, user, status)
+    return Response(body, media_type="application/json", headers=dict(response.headers))
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketView)

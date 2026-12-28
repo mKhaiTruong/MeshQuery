@@ -1,6 +1,7 @@
 """Gửi lại câu còn đang ở Analyst → đúng ticket cũ, không có thẻ thứ hai (ticket_reuse.find_open, Khuê 2026-12-27)."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -37,7 +38,7 @@ REJECT = PlanDecision(action="reject", revision=1, feedback="Trùng")
 
 
 def _ids(service, viewer=ANA):
-    return [record.ticket.ticket_id for record in service.list_tickets(viewer)]
+    return [view["ticket"]["ticket_id"] for view in json.loads(service.tickets_json(viewer))]
 
 
 async def _answer(service, record, choice):

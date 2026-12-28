@@ -266,7 +266,7 @@ from src.models.manager_amount import ManagerAmount
 from src.models.schemas import PlannerStatus
 from src.services.llm import LLMBudgetExceededError, get_llm, llm_budget
 from src.services.llm_cache import NOT_RECORDED, LLMCacheMissError
-from src.services.llm_transport import BUSY, region_refused
+from src.services.llm_transport import refusal
 from src.services.tracing import GUARDRAIL, current_step, node, traced
 
 logger = logging.getLogger("ai20k.planner")
@@ -758,7 +758,7 @@ async def run_classifier(
         try:
             response = await llm.ainvoke(messages)  # Gửi message đến llm và đợi phản hồi
         except APIStatusError as exc:
-            reason = BUSY if region_refused(exc) else f"provider_http_{exc.status_code}"
+            reason = refusal(exc) or f"provider_http_{exc.status_code}"
             raise PlannerError(reason, attempt, tuple(errors)) from None
         except LLMCacheMissError:
             raise PlannerError(NOT_RECORDED, attempt, tuple(errors)) from None

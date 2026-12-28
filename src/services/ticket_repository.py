@@ -3,7 +3,7 @@
 `TicketService` chỉ thấy `TicketRepository` (Protocol ở `ticket_service.py`); file này thêm:
 
     record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
-    PostgresTicketRepository             get / list_newest_first / save trên 1 bảng Postgres
+    PostgresTicketRepository             get / list_newest_first / list_written / save trên 1 bảng Postgres
     PostgresFrameStore                   khung câu đã hiểu (bảng `question_frames`) cho `question_frames.FRAMES`
     PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
     PostgresLLMSpendStore                tiền LLM / ngày bền (bảng `llm_daily_spend`) cho DailySpend
@@ -17,8 +17,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
+from threading import Lock
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -34,6 +37,9 @@ _RECORD = TypeAdapter(TicketRecord)
 # 1 key duy nhất, tên không trùng field nào của schema → không lẫn với dict dữ liệu thật.
 _TAGS = {"__datetime__": datetime.fromisoformat, "__date__": date.fromisoformat, "__decimal__": Decimal}
 _TABLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+# 2 cột hệ thống Postgres tự đổi ở mọi lần ghi dòng, kể cả ghi từ instance khác.
+_VERSION = "xmin::text || ctid::text"
+_READ_AT_ONCE = 50
 
 
 def _encode(value: Any) -> Any:
@@ -82,6 +88,17 @@ def record_from_json(data: dict[str, Any]) -> TicketRecord:
     return _RECORD.validate_python(_decode(data))
 
 
+def _readable(ticket_id: str, data: dict[str, Any]) -> TicketRecord | None:
+    """Dựng record cho danh sách; dòng không còn đọc được → log `ticket_id`, trả `None`."""
+    try:
+        return record_from_json(data)
+    # ValidationError là ValueError; tag hỏng: date sai → ValueError, Decimal sai → ArithmeticError.
+    # Chỉ log tên lỗi: message của ValidationError chứa giá trị input (nội dung ticket).
+    except (ValueError, TypeError, ArithmeticError) as exc:
+        logger.warning("skip unreadable ticket id=%s error=%s", ticket_id, type(exc).__name__)
+        return None
+
+
 def create_ticket_engine(url: str) -> Engine:
     """Tạo engine cho ticket store, mặc định driver psycopg2 (driver duy nhất trong requirements).
 
@@ -128,6 +145,10 @@ class PostgresTicketRepository:
             raise ValueError("Cần url hoặc engine")
         self._engine = engine if engine is not None else create_ticket_engine(url)
         self._table = table
+        # kind → ticket_id → (phiên bản, JSON đã viết; None = dòng hỏng). Nhớ bytes chứ không nhớ record: nghìn record sống
+        # lâu làm mỗi lượt dọn rác của Python đứng cả process ~150 ms.
+        self._written: defaultdict[str, dict[str, tuple[str, bytes | None]]] = defaultdict(dict)
+        self._writing = Lock()
         _create_table(self._engine, table, """
             ticket_id  text PRIMARY KEY,
             seq        bigserial NOT NULL,
@@ -153,15 +174,39 @@ class PostgresTicketRepository:
         """
         with self._engine.connect() as connection:
             rows = connection.execute(text(f"SELECT ticket_id, data FROM {self._table} ORDER BY seq DESC")).all()
-        records = []
-        for ticket_id, data in rows:
-            try:
-                records.append(record_from_json(data))
-            # ValidationError là ValueError; tag hỏng: date sai → ValueError, Decimal sai → ArithmeticError.
-            # Chỉ log tên lỗi: message của ValidationError chứa giá trị input (nội dung ticket).
-            except (ValueError, TypeError, ArithmeticError) as exc:
-                logger.warning("skip unreadable ticket id=%s error=%s", ticket_id, type(exc).__name__)
-        return records
+        records = (_readable(ticket_id, data) for ticket_id, data in rows)
+        return [record for record in records if record is not None]
+
+    def list_written(
+        self, kind: str, write: Callable[[TicketRecord], bytes], *, created_by: str | None = None, status: str | None = None
+    ) -> list[bytes]:
+        """Như `list_newest_first` rồi `write` từng record, nhưng chỉ đọc và viết lại dòng đã đổi từ lần trước.
+
+        Web hỏi danh sách 3 giây một lần và gần như lần nào cũng y như lần trước.
+        """
+        written = self._written[kind]
+        # Khoá: 2 lượt cùng lúc thì lượt sau chờ rồi dùng luôn những gì lượt trước vừa viết.
+        # REPEATABLE READ: cả 2 câu SELECT thấy cùng 1 thời điểm, nên dòng vừa đổi trạng thái không lọt sai bộ lọc.
+        with self._writing, self._engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
+            versions = connection.execute(
+                text(f"""
+                    SELECT ticket_id, {_VERSION} FROM {self._table}
+                    WHERE created_by = COALESCE(:created_by, created_by) AND status = COALESCE(:status, status)
+                    ORDER BY seq DESC
+                """),
+                {"created_by": created_by, "status": status},
+            ).all()
+            changed = [ticket_id for ticket_id, version in versions if written.get(ticket_id, ("",))[0] != version]
+            for start in range(0, len(changed), _READ_AT_ONCE):
+                rows = connection.execute(
+                    text(f"SELECT ticket_id, {_VERSION}, data::text FROM {self._table} WHERE ticket_id = ANY(:some)"),
+                    {"some": changed[start:start + _READ_AT_ONCE]},
+                )
+                for ticket_id, version, data in rows.all():
+                    record = _readable(ticket_id, json.loads(data))
+                    written[ticket_id] = (version, None if record is None else write(record))
+            answers = [written[ticket_id][1] for ticket_id, _ in versions]
+        return [answer for answer in answers if answer is not None]
 
     def save(self, record: TicketRecord) -> None:
         """Upsert theo `ticket_id`; ticket đã có thì giữ nguyên `seq` (thứ tự tạo)."""
@@ -190,6 +235,9 @@ class PostgresTicketRepository:
         """Xoá hẳn dòng của ticket; không có thì thôi."""
         with self._engine.begin() as connection:
             connection.execute(text(f"DELETE FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id})
+        with self._writing:
+            for written in self._written.values():
+                written.pop(ticket_id, None)
 
 
 class PostgresFrameStore:

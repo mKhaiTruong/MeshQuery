@@ -22,7 +22,7 @@ function askedLabel(c: ReportContext): string | undefined {
 const swapped = (c: ReportContext) =>
   !!c.channels?.some((x) => (c.asked_channels?.length && !c.asked_channels.includes(x)) || c.asked_exclude_channels?.includes(x));
 
-const PART = { period: "the period", metric: "the metric", grain: "weeks or months", threshold: "the threshold" } as const;
+const PART = { period: "the period", metric: "the metric", grain: "weeks or months", threshold: "the threshold", ranking: "the ranking" } as const;
 
 /** Các phần Analyst đã đổi ngoài kênh: "the period and the metric". */
 function otherParts(c: ReportContext): string | undefined {

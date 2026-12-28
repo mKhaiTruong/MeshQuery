@@ -19,6 +19,7 @@ import unicodedata
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any
 
 from src.agents.bare_periods import bare_period_chips
@@ -133,15 +134,31 @@ def same_numbers(source: TicketRecord, draft: DraftReport, results: Sequence[Dom
     return True
 
 
+def _operation(plan: QueryPlan, *names: str) -> tuple[Any, ...] | None:
+    """Return the named arguments of the plan's main operation, None when it has none of them."""
+    return next((tuple(op.args[name] for name in names) for op in plan.operations if set(names) <= op.args.keys()), None)
+
+
+def _channel_scope(plan: QueryPlan) -> tuple[set[str], set[str]]:
+    return set(plan.params.channels or ()), set(plan.params.exclude_channels or ())
+
+
+def _limit(plan: QueryPlan) -> tuple[Any, ...]:
+    """Return what decides which campaigns are flagged or kept: the ROAS gap ratio, or the filter's "trên 100 triệu"."""
+    kept = _operation(plan, "operator", "value")
+    return plan.params.low_ratio, kept and (kept[0], Decimal(kept[1]))
+
+
 def _changes(first: QueryPlan, now: QueryPlan) -> list[AnalystChange]:
     a, b = first.params, now.params
     parts: dict[AnalystChange, bool] = {
-        "channels": (a.channels, a.exclude_channels) != (b.channels, b.exclude_channels),
+        "channels": _channel_scope(first) != _channel_scope(now),
         "period": (a.period_start, a.period_end, a.compare_start, a.compare_end)
         != (b.period_start, b.period_end, b.compare_start, b.compare_end),
         "metric": first.metrics != now.metrics,
         "grain": a.grain != b.grain,
-        "threshold": a.low_ratio != b.low_ratio,
+        "threshold": _limit(first) != _limit(now),
+        "ranking": _operation(first, "limit", "direction") != _operation(now, "limit", "direction"),
     }
     return [name for name, changed in parts.items() if changed]
 

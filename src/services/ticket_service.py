@@ -255,18 +255,19 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             raise TicketNotFoundError("Không tìm thấy ticket")
         return record
 
-    def list_tickets(self, viewer: Viewer, status: TicketStatus | None = None) -> list[TicketRecord]:
-        """Liệt kê ticket mới tạo trước; Manager chỉ thấy ticket mình tạo.
+    def tickets_json(self, viewer: Viewer, status: TicketStatus | None = None) -> bytes:
+        """Viết danh sách `TicketView` thành JSON, ticket mới tạo trước; Manager chỉ thấy ticket mình tạo.
 
         Sort theo thứ tự chèn, không theo `created_at`: trên Windows 2 ticket tạo sát nhau
         có thể trùng timestamp.
         """
-        return [
-            record
-            for record in self.store.list_newest_first()
-            if (viewer.role == "analyst" or record.ticket.created_by == viewer.user_id)
-            and (status is None or record.ticket.status == status)
-        ]
+        views = self.store.list_written(
+            f"{viewer.role}:{','.join(sorted(viewer.domains))}",  # đúng những gì `view` xét ở người xem
+            lambda record: self.view(record, viewer).model_dump_json(by_alias=True).encode(),
+            created_by=None if viewer.role == "analyst" else viewer.user_id,
+            status=status,
+        )
+        return b"[" + b",".join(views) + b"]"
 
     def get_plan(self, ticket_id: str, viewer: Viewer) -> QueryPlan:
         """Trả plan hiện tại cho Analyst sau khi kiểm RBAC (contract mục 1 #15).
