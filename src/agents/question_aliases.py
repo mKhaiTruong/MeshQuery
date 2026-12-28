@@ -98,8 +98,12 @@ def _period_rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object]
     # Dấu "-" còn có thể là phép trừ tiền: "tháng 10-20 triệu" không phải tháng 10/2020 → giữ nguyên.
     units = _alternation({*catalog.money_units, *map(_key, catalog.money_units.values()), "nghìn", "nghin", "ngàn", "ngan", "ty", "k", "%"})
     loose_period = re.compile(rf"{_LOOSE_PERIOD}(?:\.|-(?!\d+\s*(?:{units})(?!\w))){_LOOSE_PERIOD_YEAR}", re.IGNORECASE)
+    # Số sau dấu ngăn là tiền / số lượng ("tháng 10 - 2030 triệu", "tháng 10, 2026 đơn") thì không phải năm.
+    counted = rf"(?!\s*(?:{units}|{_COUNTED})(?!\w))"
     return (
         (_ARROW_BETWEEN_PERIODS, " đến "),
+        (re.compile(rf"{_PERIOD_HEAD}(?:{_ODD_JOINT}(?P<year>20[23]\d)(?!\w)(?![/.-]\d){counted}\)?|\s*[-–—]\s*(?P<short>[23]\d)(?!\w)(?![/.-]\d)(?!\s*tháng|\s*thang){counted})", re.IGNORECASE), _join_year),
+        (_ODD_HEAD, r"tháng \g<number>"),
         (_SPACED_YEAR, r"\1/\2"),
         # "t11.26", "tháng 11-2026" → viết bằng "/" trước tiên, để mọi luật kỳ bên dưới chỉ phải đọc 1 kiểu.
         (loose_period, r"\g<period>/\g<year>"),
@@ -163,6 +167,13 @@ def _rules(catalog: AliasCatalog) -> tuple[tuple[re.Pattern[str], object], ...]:
 # Kỳ có năm nhưng ngăn bằng "." / "-" ("t11.26", "Q3.2026", "thang 10-26"), viết dính nhau. Chỉ nhận năm 20–39 / 2020–2039
 # (như short_year) nên "t8-11" vẫn là tháng 8 đến 11; phải có chữ tháng / quý đứng trước nên "ROAS 3.26" không bị đụng.
 _LOOSE_PERIOD = r"(?<!\w)(?P<period>(?:t|(?:tháng|thang)\s+)(?:1[0-2]|0?[1-9])|(?:q|(?:quý|quy)\s+)[1-4])"
+# "tháng 10 - 2026", "t10, 2026", "quý 4 (2026)", "tháng 10 của năm 2026": dấu ngăn nào cũng là "/" (Khuê gõ 2026-12-28, app hỏi
+# lại năm dù năm nằm ngay đó). 4 số của năm nói rõ rồi; 2 số thì chỉ nhận sau dấu gạch. "tháng 10 năm 2026", "tháng 10/2026" vốn đọc được, giữ nguyên.
+_PERIOD_HEAD = r"(?<!\w)(?P<period>(?:(?:tháng|thang|thg|th|t\.?)\s*(?:1[0-2]|0?[1-9])|(?:quý|quy|q)\s*[1-4]|(?:tuần|tuan)\s*(?:5[0-3]|[1-4]\d|0?[1-9]))(?!\d))"
+_ODD_JOINT = r"(?:(?!\s+\d)[\s.,:;|()\\_–—-]{1,4}|(?:\s*,\s*|\s+(?=của|cua))(?:(?:của|cua)\s+)?(?:năm|nam)\s+)"
+_COUNTED = r"đơn|don|chiến\s+dịch|chien\s+dich|campaigns?|khách|khach|sản\s+phẩm|san\s+pham|sp|cái|cai|lượt|luot|người|nguoi|đồng|dong|đ|vnd|vnđ"
+# "tháng10/2026", "th10/2026", "thg 10 2026", "T.10 năm 2026": viết dính / viết tắt lạ, có năm đi kèm thì chắc là tháng.
+_ODD_HEAD = re.compile(r"(?<!\w)(?:(?:tháng|thang)(?=\d)|(?:thg|th|t\.)\s*)(?P<number>1[0-2]|0?[1-9])(?=(?:\s*/\s*|\s+|\s+(?:năm|nam)\s+)20[23]\d(?!\w))", re.IGNORECASE)
 _LOOSE_PERIOD_YEAR = r"(?P<year>(?:20)?[23]\d)(?!\w)(?![/.-]\d)"
 # "t8 -> t11 2026" (Khuê gõ 2026-12-27): mũi tên giữa 2 kỳ là "đến"; "t11 2026" cách năm bằng dấu cách, đủ 4 số mới nhận.
 _ARROW_BETWEEN_PERIODS = re.compile(r"(?<=\d)\s*(?:[-–—=]+>|→)\s*(?=(?:t|q|(?:tháng|thang|tuần|tuan|quý|quy)\s+)\d)", re.IGNORECASE)
@@ -215,6 +226,10 @@ _CHANNEL_FILLERS = ("kenh", "kênh", "cac", "các", "ben", "bên", "cua", "của
 
 def _channel_names(catalog: AliasCatalog) -> set[str]:
     return set(catalog.channels) | set(catalog.channels.values()) | {name.casefold() for name in CHANNEL_DISPLAY.values()}
+
+
+def _join_year(match: re.Match[str]) -> str:
+    return f"{match['period']}/{match['year'] or '20' + match['short']}"
 
 
 def _expand_bare_t(match: re.Match[str]) -> str:
