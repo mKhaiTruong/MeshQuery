@@ -19,6 +19,7 @@ from src.models.schemas import (
 )
 from src.services.llm import stub_planner_llm
 from src.services.llm_cache import LLMCacheMissError
+from src.services.pipeline_monitor import MONITOR
 from src.services.report_regeneration import ReportRegenerationError
 
 MANAGER = {"X-Role": "manager", "X-User": "mgr_01"}
@@ -402,6 +403,28 @@ def test_flow_blocked_route_returns_503_with_a_wait_time(api):
     assert resp.status_code == 503 and resp.headers["Retry-After"] == "120"
     assert resp.json() == {"code": "provider_busy", "message": "Đường tới AI đang kẹt xe, vui lòng thử lại sau 2 phút."}
     assert routes._TICKETS == {}
+
+
+def test_flow_an_ai_account_without_money_does_not_say_try_again(api):
+    """Hết tiền ở nhà cung cấp: gửi lại vô ích, nên không được bảo "thử lại"; không lưu ticket."""
+
+    def unpaid_llm(_messages):
+        request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+        raise openai.PermissionDeniedError(
+            "Error code: 403 - Workspace lifetime budget of $5.00 exceeded. Contact your org admin.",
+            response=httpx.Response(403, request=request), body=None,
+        )
+
+    app.dependency_overrides[routes.get_planner_llm] = lambda: RunnableLambda(unpaid_llm)
+    counted = MONITOR.snapshot().get("api_error", {}).get("provider_unpaid", 0)
+
+    resp = api.post("/api/v1/tickets", json=CLEAR_BODY, headers=MANAGER)
+
+    assert resp.status_code == 503 and "Retry-After" not in resp.headers
+    assert resp.json()["code"] == "provider_unpaid" and "hết hạn mức" in resp.json()["message"]
+    assert routes._TICKETS == {}
+    assert MONITOR.snapshot()["api_error"]["provider_unpaid"] == counted + 1  # what the alert rule listens to
+    assert b"provider_unpaid" in routes._build_error_response(ReportRegenerationError("provider_unpaid"), "t1").body
 
 
 def test_blocked_route_while_rewording_a_report_is_not_called_a_report_error():
