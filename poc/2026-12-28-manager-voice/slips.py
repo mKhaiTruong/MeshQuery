@@ -39,6 +39,19 @@ def _double(word: str, rng: random.Random) -> str:
     return word[:i] + word[i] + word[i:]
 
 
+def slip2(text: str, rng: random.Random) -> str:
+    """Round 2: 12 % of the lines get a VNI slip on an accented word, another 12 % any other slip."""
+    words, dice = list(re.finditer(r"[^\W\d_]{3,}", text)), rng.random()
+    accented = [w for w in words if _keys(w[0])[1]]
+    if dice < 0.12 and accented:
+        hit, make = rng.choice(accented), swap
+    elif 0.12 <= dice < 0.24 and words:
+        hit, make = rng.choice(words), rng.choice([_drop, _double])
+    else:
+        return text
+    return text[:hit.start()] + make(hit[0], rng) + text[hit.end():]
+
+
 def slip(text: str, rng: random.Random) -> str:
     """Return ``text`` with one slip in about one line out of four, otherwise as it is."""
     words = [m for m in re.finditer(r"[^\W\d_]{3,}", text)]

@@ -17,11 +17,11 @@ _Viết trước khi chạy, 2026-12-28._
 **Thêm nữa, vẫn trước khi sinh câu thi:** lượt AI soát để lọt câu lạc ý, nên có thêm `meaning.py` (code, $0) so kênh / tháng / năm trước khi hỏi AI. Trên câu tập nó bắt 9 câu lạc, chặn oan 1 / 28 câu thật ("tiktoke", chỉ tốn thêm 1 lần gõ).
 **Lố ngân sách:** phần tập đã tốn ~$0.18 (83.695 token vào, 1.280 ra, gpt-4.1), quá mức $0.15 ở trên vì mỗi lần gõ phải gửi lại 40 câu mẫu. Mức mới cho cả POC: $0.30, dừng ở đó.
 
-## Kết quả (thi mù chưa làm)
+## Kết quả giữ ý (vòng 1)
 
 | | Số | Ngưỡng |
 |---|---|---|
-| Khuê nhận ra câu của mình | chờ | ≤ 13 / 20 |
+| Khuê nhận ra câu của mình | 15 / 20 (xem dưới) | ≤ 13 / 20 |
 | Câu máy giữ đúng ý (Claude đọc) | **17 / 20** ❌ | ≥ 18 |
 | Chép nguyên câu mẫu | 0 ✅ | 0 |
 
@@ -37,3 +37,41 @@ Khuê tự để ý khi gõ bộ câu mới (2026-12-28):
 2. Câu = chủ từ + động từ + nội dung chính, chủ từ và động từ hay bị bỏ. → Bốc thăm bằng code phần nào bị bỏ, thay vì để AI tự quyết.
 
 Làm vòng sau = POC mới, đề mới, ngưỡng cũ.
+
+## Kết quả thi mù (vòng 1)
+
+**Khuê đúng 15 / 20** → vùng "chưa kết luận" (14–15), nghiêng về phía lộ: 2 trong 5 lần Khuê lầm rơi vào câu máy lạc ý (cặp 2, 8); chỉ tính 17 cặp có câu máy đúng ý thì Khuê nhận ra 14. Kết luận: 🔁 ITERATE.
+
+| Dấu hiệu (`marks.py`) | Khuê, câu 1–2 mỗi ý | Khuê, câu 3 trở đi | Khuê trong đề | Máy |
+|---|---|---|---|---|
+| Chen tiếng Anh | 50% | 52% | 55% | **5%** |
+| Từ lóng | 23% | 9% | 15% | 5% |
+| Có chủ từ | 42% | 3% | 30% | 5% |
+| Lỗi VNI ("dio691") | 12% | 0% | 15% | 0% |
+
+Trong 15 cặp bị nhận ra, 9 cặp có tiếng Anh chỉ ở câu Khuê, 2 cặp có từ lóng chỉ ở câu Khuê.
+
+## Vòng 2 (thẻ viết trước khi chạy)
+
+- **Một thay đổi**: code bốc thăm gia vị cho từng câu theo tỉ lệ ở cột "câu 1–2", máy chỉ lo gõ cho trơn. Câu mẫu chỉ lấy câu 1–2 của mỗi tình huống. `meaning.py` thêm 2 luật cho 3 câu lạc ý của vòng 1.
+- **Metric đổi, vì**: Khuê nói nhiều câu máy vẫn là câu người ta gõ thật. Mục đích là đề đủ khó cho app, không phải lừa được Khuê, nên bỏ thi mù.
+- **GO**: (1) ≥ 18 / 20 câu giữ đúng ý, đọc bằng mắt · (2) tiếng Anh, từ lóng, chủ từ lệch ≤ 15 điểm % so với Khuê · (3) trên bộ HO2, app đúng trên câu máy và câu Khuê lệch ≤ 10 điểm % (vòng 1 HO1: câu ChatGPT lệch 18). (3) chờ Khuê gõ xong HO2.
+- **Ngân sách**: ≤ $0.10, lời dặn sửa tối đa 1 lần.
+
+### Kết quả vòng 2 trên câu tập (2026-12-28)
+
+| | Vòng 1 | Vòng 2 (16 câu) | Khuê, câu 1–2 |
+|---|---|---|---|
+| Giữ đúng ý (Claude đọc) | 17 / 20 | **16 / 16** | |
+| Chen tiếng Anh | 5% | **56%** | 50% |
+| Từ lóng | 5% | **12%** | 23% |
+| Có chủ từ | 5% | **38%** | 42% |
+
+- Lần sửa duy nhất: bốc thăm rời từng câu → chia bài theo lô (16 câu đầu chỉ 25% có chủ từ, 2 câu lạc ý vì từ lóng thành vế mới). Bảng trên là 16 câu sau khi sửa.
+- Điều kiện (2) đạt trên câu tập. (1) cần 20 câu mới, (3) cần câu Khuê gõ → cả hai làm trên HO2.
+- Tiền vòng 2: ~$0.09. Cả POC: ~$0.33.
+
+```bash
+python poc/2026-12-28-manager-voice/generate.py --round 2 --split dev --model openai/gpt-4.1 --examples 40 --seed 3 --out <file.yaml>
+python poc/2026-12-28-manager-voice/marks.py <file.yaml>
+```

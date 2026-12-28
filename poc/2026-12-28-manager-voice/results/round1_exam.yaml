@@ -1,0 +1,260 @@
+- number: 2
+  idea: ROAS đối soát của Email, tháng 11 năm nay
+  real: tôi muốn check roas đối sát của email t11 năm nay
+  machine: roas ds của emial t11 năm nay nhé, bỏ mấy cái khác đi
+  before_slip: roas ds của email t11 năm nay nhé, bỏ mấy cái khác đi
+  mood: FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.
+  closest_example: 0.53
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1338
+  - 20
+- number: 4
+  idea: So sánh hai loại ROAS (báo cáo và đối soát) của Facebook, tháng 10/2026
+  real: compare 2 loại roas của fb vào t10.2026
+  machine: so sánh roas bc, ds fb t10/2026
+  before_slip: so sánh roas bc, ds fb t10/2026
+  mood: chiến dịch, chi phí, 10 -> 50 mil
+  closest_example: 0.49
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1318
+  - 17
+- number: 6
+  idea: ROAS đối soát tháng 10 là bao nhiêu, không ghi năm
+  real: Roas dio691 soát tháng 10 là nhiêu?
+  machine: cái roas ds t10 bn nhỉ
+  before_slip: cái roas ds t10 bn nhỉ
+  mood: tôi cần top 5 chiến dịch có doanh thu đối soát cao nhất t11 để khen ngợi các team hoàn thành xuất sắc.
+  closest_example: 0.67
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1392
+  - 13
+- number: 7
+  idea: ROAS của Email tháng 4/2026, không nói loại ROAS nào
+  real: anh cần thêm thông tin về roas tháng 4 năm 2026 bên email.
+  machine: coh tôi roas email t4.2026
+  before_slip: cho tôi roas email t4.2026
+  mood: FB vs EMail, à thôi bo 3 email đi, tôi cần mỗi cái kia thôi. đưa chi phí t10.2026 nhé.
+  closest_example: 0.42
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1426
+  - 13
+- number: 8
+  idea: So ROAS báo cáo với ROAS đối soát của các kênh trừ TikTok, tháng 11, không ghi năm
+  real: so raos bc và roas ds t11 của các kênh, trừ tiktok.
+  machine: so raos bc vs ds các kênh trừ tiktok t11
+  before_slip: so roas bc vs ds các kênh trừ tiktok t11
+  mood: chiến dịch > 5 củ = ? ?
+  closest_example: 0.44
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1342
+  - 19
+- number: 9
+  idea: Kênh nào tốn nhiều chi phí nhất trong tuần vừa rồi
+  real: trong tuần vừa rồi thì kênh nào tốn nhất?
+  machine: kênh nào chi nhiều nhất tuần này?
+  before_slip: kênh nào chi nhiều nhất tuần này?
+  mood: cộng dồn dt ds t8 đến t10 = ?
+  closest_example: 0.4
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1362
+  - 13
+- number: 10
+  idea: Tuần vừa rồi Facebook có tốn nhiều chi phí không
+  real: tôi cần biết tuần rồi kênh fb tốn nhiều ko?
+  machine: fb tuần rồi tốn bn chi phí
+  before_slip: fb tuần rồi tốn bn chi phí
+  mood: dthu gg t9o/ 2026
+  closest_example: 0.47
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1388
+  - 11
+- number: 11
+  idea: Tuần trước TikTok tốn bao nhiêu chi phí
+  real: last week tiktok ngốn nhiêu vậy?
+  machine: tiktok tuần trc chi phí bn
+  before_slip: tiktok tuần trc chi phí bn
+  mood: FB t10/2026
+  closest_example: 0.49
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1369
+  - 11
+- number: 15
+  idea: Doanh thu tháng 10 đã có số chưa, không ghi năm, không nói loại doanh thu nào
+  real: revenue t10 có kết quả chưa?
+  machine: doanh tu t10 có số chưa
+  before_slip: doanh thu t10 có số chưa
+  mood: tôi cần các chiến dịch mà chi phí trên 5 củ.
+  closest_example: 0.43
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1336
+  - 11
+- number: 17
+  idea: Tháng trước ROAS của Google là bao nhiêu, không nói loại ROAS nào
+  real: lasts month gg có roas bằng bn?
+  machine: google roas tháng trc bn
+  before_slip: google roas tháng trc bn
+  mood: tôi cần check ROAS báo cáo và ROAS đối soát để xem nền tảng nào đang nổ số.
+  closest_example: 0.44
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1386
+  - 10
+- number: 25
+  idea: Nghi TikTok đang phí tiền nên cần chi phí TikTok tháng 9 và tháng 10 để kiểm tra, không ghi năm
+  real: tôi đang nghi ngờ tiktok đốt tiền, so bn send tôi chi phí t9 và t10 để tôi check
+  machine: cho a xin chi phí tiktok t9 với t10 nhé
+  before_slip: cho a xin chi phí tiktok t9 với t10 nhé
+  mood: a muốn biết doanh thu google t9 năm 2026 nhé.
+  closest_example: 0.43
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1393
+  - 16
+- number: 28
+  idea: So TikTok tháng 9 với tháng 10, không nói chỉ số nào, không ghi năm
+  real: tiktoke t9 versus t10
+  machine: so sánh tiktok t9 vs t10
+  before_slip: so sánh tiktok t9 vs t10
+  mood: roas ds < 1 t10 năm nay
+  closest_example: 0.41
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1304
+  - 13
+- number: 38
+  idea: Chi phí Facebook từng tuần trong tháng 11 để xem xu hướng, không ghi năm
+  real: check facebook trong tu722ng tuần Novem để chck trend.
+  machine: facebook t11 weekly cost, show trend
+  before_slip: facebook t11 weekly cost, show trend
+  mood: cmopare 2 raos of tiktok
+  closest_example: 0.32
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1402
+  - 11
+- number: 39
+  idea: Chi phí Facebook từng tuần trong tháng 11 để xem xu hướng, không ghi năm
+  real: fb, chi phí từng tuần, t11 --> trend.
+  machine: chi phí fb từng tuần t11 đi
+  before_slip: chi phí fb từng tuần t11 đi
+  mood: dthu gg t9o/ 2026
+  closest_example: 0.42
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1377
+  - 11
+- number: 55
+  idea: So tháng 9 với tháng 10, chỉ Facebook và Google, không cần kênh khác, không nói chỉ số nào, không ghi năm
+  real: a cần so sánh t9 và t10 nhưng chỉ cần fb và gg thôi, ko cna62 các kênh khác.
+  machine: so sánh fb vs gg t9 t10
+  before_slip: so sánh fb vs gg t9 t10
+  mood: need comparin t10 fb vs t11 tiktok.
+  closest_example: 0.45
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1316
+  - 13
+- number: 57
+  idea: So tháng 9 với tháng 10, chỉ Facebook và Google, không nói chỉ số nào, không ghi năm
+  real: chỉ cần fb và gg thôi, gom t9 và t10 để so sánh.
+  machine: so sánh fb vs gg t9 t10
+  before_slip: so sánh fb vs gg t9 t10
+  mood: tôi cần biết tổng chi phí every kênh để tính toán nhưng bỏ email đi nhé vì nó basically free.
+  closest_example: 0.45
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1380
+  - 13
+- number: 64
+  idea: Chi phí và doanh thu của toàn bộ công ty, không nói tháng nào
+  real: chi phí & doanh thu, every thing.
+  machine: tôi cần chi phí với doanh thu toàn bộ công ty nhé
+  before_slip: tôi cần chi phí với doanh thu toàn bộ công ty nhé
+  mood: tôi cần tình hình facebook của tháng 10 năm 2026 này
+  closest_example: 0.51
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1422
+  - 16
+- number: 65
+  idea: Chi phí và doanh thu, không nói tháng nào
+  real: chi phí & dth = ?
+  machine: chi phí với dthu các kênh đi bn
+  before_slip: chi phí với dthu các kênh đi bn
+  mood: Fb hình như ngốn hơn tiktok hay sao ấy, bn đưa tôi tình hình tháng này đi (10/2026).
+  closest_example: 0.43
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1352
+  - 14
+- number: 82
+  idea: Thấy TikTok đáng ngờ, cần ROAS TikTok tháng 11/2026 ngay, không nói loại ROAS nào
+  real: a thấy tiktok nó láo láo sao ấy, cần e đưa roas tiktok tháng 11/2026 ngay cho a.
+  machine: tiktok dạo này lạ lắm, bn cho tôi roas t11.2026 luôn nhé
+  before_slip: tiktok dạo này lạ lắm, bn cho tôi roas t11.2026 luôn nhé
+  mood: tình hình dạo này fb sao rồi? à t10 năm 2026 nhé.
+  closest_example: 0.5
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1420
+  - 25
+- number: 84
+  idea: ROAS TikTok tháng 11/2026, không nói loại ROAS nào
+  real: need roas tik-tok t11.2026.
+  machine: roas tiktok t11/2026
+  before_slip: roas tiktok t11/2026
+  mood: chiến dịch, chi phí, 10 -> 50 mil
+  closest_example: 0.52
+  tries: 1
+  first_try: true
+  kept: true
+  tokens:
+  - 1293
+  - 12

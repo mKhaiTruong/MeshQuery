@@ -1,0 +1,266 @@
+- before_slip: a muốn biết tổng chi phí qc của cty tháng 11
+  closest_example: 0.47
+  first_try: true
+  idea: Tổng chi phí quảng cáo của công ty, tháng 11, không ghi năm
+  kept: true
+  machine: a muốn biết tổng chi phí qc của cty tháng 11
+  mood: 'tôi sắp chết đến nơi r, số liệu tệ quá, but i have this idea: bn đưa tôi data fb t10 và data tiktok t11 rồi gửi lại cho tôi, bỏ data về tháng đi, chỉ cần con số thôi.'
+  number: 22
+  real: cty tôi t11 đạt bn tền adversetisement?
+  recipe:
+  - mở đầu đúng bằng "a muốn biết"
+  - không chen tiếng Anh
+  tokens:
+  - 1294
+  - 16
+  tries: 1
+- before_slip: cần biết tổng chi phí qc tháng 11 để tính tiếp
+  closest_example: 0.51
+  first_try: true
+  idea: Tổng chi phí quảng cáo, tháng 11, không ghi năm
+  kept: true
+  machine: cần biết tổng chi phí qc tháng 11 để tính tiếp
+  mood: cmopare 2 raos of tiktok
+  number: 24
+  real: sum adv t11
+  recipe:
+  - bỏ chủ từ
+  - không chen tiếng Anh
+  - 'đổi 1 chữ có sẵn trong ý thành từ lóng, đừng thêm vế mới; chọn từ hợp nghĩa: ngốn hoặc đốt (thay cho tốn, chi); củ (thay cho triệu); láo láo (thay cho đáng ngờ); nổ số (thay cho báo số cao hơn thật); nhiêu (thay cho bao nhiêu)'
+  - thêm vài chữ nói cần để làm gì, không nhắc chỉ số hay việc nào khác
+  tokens:
+  - 1387
+  - 16
+  tries: 1
+- before_slip: cần list chiến dịch roas dio691 soát dưới 1 t10
+  closest_example: 0.51
+  first_try: true
+  idea: Tìm chiến dịch thua lỗ, tức ROAS đối soát dưới 1, tháng 10, không ghi năm
+  kept: true
+  machine: cần list chiến dịch roas dio691 soát dưới 1 t10
+  mood: tôi cần các chiến dịch mà chi phí trên 5 củ.
+  number: 33
+  real: tôi muốn tìm các chiến dịch thua lỗ bằng cách check ROAS ds dưới 1 trong t10.
+  recipe:
+  - bỏ chủ từ
+  - không chen tiếng Anh
+  - 'đổi 1 chữ có sẵn trong ý thành từ lóng, đừng thêm vế mới; chọn từ hợp nghĩa: ngốn hoặc đốt (thay cho tốn, chi); củ (thay cho triệu); láo láo (thay cho đáng ngờ); nổ số (thay cho báo số cao hơn thật); nhiêu (thay cho bao nhiêu)'
+  tokens:
+  - 1395
+  - 19
+  tries: 1
+- before_slip: a muốn biết campaign nào có roas đối soát dưới 1 t10 so
+  closest_example: 0.52
+  first_try: true
+  idea: Chiến dịch có ROAS đối soát dưới 1, tháng 10, không ghi năm
+  kept: true
+  machine: a muốn biết campaign nào có roas đối soát dưới 1 t10 so
+  mood: check nhanh roas của gg cái
+  number: 35
+  real: roas ds < 1 in october.
+  recipe:
+  - mở đầu đúng bằng "a muốn biết"
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: so (= nên), find, remove, send, but'
+  tokens:
+  - 1333
+  - 20
+  tries: 1
+- before_slip: tôi muốn filter campaign chi phí = 10 -> 50 triệu
+  closest_example: 0.45
+  first_try: true
+  idea: Lọc chiến dịch có chi phí từ 10 đến 50 triệu, không nói tháng nào
+  kept: true
+  machine: tôi muốn filter campaign chi phí = 10 -> 50 triệu
+  mood: 'tôi sắp chết đến nơi r, số liệu tệ quá, but i have this idea: bn đưa tôi data fb t10 và data tiktok t11 rồi gửi lại cho tôi, bỏ data về tháng đi, chỉ cần con số thôi.'
+  number: 70
+  real: tôi cần bn lọc tất cả chiến dịch nào đã ngốn hết của cty từ 10 đến 50 chục triệu ngay cho cho tôi.
+  recipe:
+  - mở đầu đúng bằng "tôi muốn"
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: total, revenue, check, need, compare'
+  - dùng ký hiệu = hoặc -> thay cho chữ
+  tokens:
+  - 1337
+  - 17
+  tries: 1
+- before_slip: need lọc campaign chi money 10 đến 50 triệu để check danh sách
+  closest_example: 0.44
+  first_try: true
+  idea: Lọc chiến dịch có chi phí từ 10 đến 50 triệu, không nói tháng nào
+  kept: true
+  machine: need lọc campaign chi money 10 đến 50 triệu để check danh sách
+  mood: đợt rồi roas gg là bn đấy?
+  number: 72
+  real: chiến dịch, chi phí, 10 -> 50 mil
+  recipe:
+  - bỏ chủ từ, bỏ luôn động từ
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: sum, only, so (= nên), money, total'
+  - thêm vài chữ nói cần để làm gì, không nhắc chỉ số hay việc nào khác
+  tokens:
+  - 1350
+  - 19
+  tries: 1
+- before_slip: doanh thu gg t9.2026 bao nhiêu
+  closest_example: 0.41
+  first_try: true
+  idea: Doanh thu Google tháng 9/2026, không nói loại doanh thu nào
+  kept: true
+  machine: doanh thu gg t9.2026 bao niheu6
+  mood: 'tôi sắp chết đến nơi r, số liệu tệ quá, but i have this idea: bn đưa tôi data fb t10 và data tiktok t11 rồi gửi lại cho tôi, bỏ data về tháng đi, chỉ cần con số thôi.'
+  number: 79
+  real: a muốn biết doanh thu google t9 năm 2026 nhé.
+  recipe:
+  - bỏ chủ từ
+  - không chen tiếng Anh
+  tokens:
+  - 1291
+  - 15
+  tries: 1
+- before_slip: revenue gg t9.2026
+  closest_example: 0.62
+  first_try: true
+  idea: Doanh thu Google tháng 9/2026, không nói loại doanh thu nào
+  kept: true
+  machine: revenue gg t9.2026
+  mood: trong tuần vừa rồi thì kênh nào tốn nhất?
+  number: 81
+  real: dthu gg t9o/ 2026
+  recipe:
+  - bỏ chủ từ, bỏ luôn động từ
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: revenue, every, send, so (= nên), remove'
+  tokens:
+  - 1319
+  - 11
+  tries: 1
+- before_slip: tôi muốn biết tổng chi phí quảng cáo tháng 11 đi, mệt quá
+  closest_example: 0.46
+  first_try: true
+  idea: Tổng chi phí quảng cáo của công ty, tháng 11, không ghi năm
+  kept: true
+  machine: tôi muốn biết tổng chi phí quảng cáo tháng 11 đi, mệt quá
+  mood: qc năm 2027 của gg có kết quả chưa, nếu chưa thì đưa tôi available data cx đc
+  number: 22
+  real: cty tôi t11 đạt bn tền adversetisement?
+  recipe:
+  - mở đầu đúng bằng "tôi muốn"
+  - không chen tiếng Anh
+  - thêm vài chữ than mệt, không nhắc chỉ số hay việc nào khác
+  tokens:
+  - 1317
+  - 20
+  tries: 1
+- before_slip: tổng chi phí quảng cáo t11
+  closest_example: 0.49
+  first_try: true
+  idea: Tổng chi phí quảng cáo, tháng 11, không ghi năm
+  kept: true
+  machine: tổng chi phí quảng cáo t11
+  mood: chi phí & doanh thu, every thing.
+  number: 24
+  real: sum adv t11
+  recipe:
+  - bỏ chủ từ, bỏ luôn động từ
+  - không chen tiếng Anh
+  tokens:
+  - 1284
+  - 11
+  tries: 1
+- before_slip: chiến dịch roas đối soát dưới 1 tháng 10
+  closest_example: 0.54
+  first_try: true
+  idea: Tìm chiến dịch thua lỗ, tức ROAS đối soát dưới 1, tháng 10, không ghi năm
+  kept: true
+  machine: chến dịch roas đối soát dưới 1 tháng 10
+  mood: so sánh nhanh roas đối soát và raos báo cáo
+  number: 33
+  real: tôi muốn tìm các chiến dịch thua lỗ bằng cách check ROAS ds dưới 1 trong t10.
+  recipe:
+  - bỏ chủ từ, bỏ luôn động từ
+  - không chen tiếng Anh
+  tokens:
+  - 1315
+  - 17
+  tries: 1
+- before_slip: need every chiến dịch roas đối soát dưới 1 t10
+  closest_example: 0.55
+  first_try: true
+  idea: Chiến dịch có ROAS đối soát dưới 1, tháng 10, không ghi năm
+  kept: true
+  machine: need every chiến dịch roas đối soát dưới 1 t10
+  mood: lasts month gg có roas bằng bn?
+  number: 35
+  real: roas ds < 1 in october.
+  recipe:
+  - bỏ chủ từ
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: money, every, sum, need, remove'
+  tokens:
+  - 1324
+  - 17
+  tries: 1
+- before_slip: lọc ra mấy chiến dịch đốt từ 10 củ tới 50 củ lẹ đi
+  closest_example: 0.43
+  first_try: true
+  idea: Lọc chiến dịch có chi phí từ 10 đến 50 triệu, không nói tháng nào
+  kept: true
+  machine: lọc ra mấy chiến dịch đốt từ 10 củ tới 50 củ lẹ đi
+  mood: revneue gg = ?
+  number: 70
+  real: tôi cần bn lọc tất cả chiến dịch nào đã ngốn hết của cty từ 10 đến 50 chục triệu ngay cho cho tôi.
+  recipe:
+  - bỏ chủ từ
+  - không chen tiếng Anh
+  - 'đổi 1 chữ có sẵn trong ý thành từ lóng, đừng thêm vế mới; chọn từ hợp nghĩa: ngốn hoặc đốt (thay cho tốn, chi); củ (thay cho triệu); láo láo (thay cho đáng ngờ); nổ số (thay cho báo số cao hơn thật); nhiêu (thay cho bao nhiêu)'
+  - thêm vài chữ giục, không nhắc chỉ số hay việc nào khác
+  tokens:
+  - 1401
+  - 22
+  tries: 1
+- before_slip: t cần lọc campaign money ngốn từ 10 tới 50 củ
+  closest_example: 0.46
+  first_try: true
+  idea: Lọc chiến dịch có chi phí từ 10 đến 50 triệu, không nói tháng nào
+  kept: true
+  machine: t cần lọc campaign money nogn61 từ 10 tới 50 củ
+  mood: a cần so sánh t9 và t10 nhưng chỉ cần fb và gg thôi, ko cna62 các kênh khác.
+  number: 72
+  real: chiến dịch, chi phí, 10 -> 50 mil
+  recipe:
+  - mở đầu đúng bằng "t cần"
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: last week / last month, so (= nên), money, send, sum'
+  - 'đổi 1 chữ có sẵn trong ý thành từ lóng, đừng thêm vế mới; chọn từ hợp nghĩa: ngốn hoặc đốt (thay cho tốn, chi); củ (thay cho triệu); láo láo (thay cho đáng ngờ); nổ số (thay cho báo số cao hơn thật); nhiêu (thay cho bao nhiêu)'
+  tokens:
+  - 1415
+  - 18
+  tries: 1
+- before_slip: a muốn biết revenue google t9.2026 = ?
+  closest_example: 0.49
+  first_try: true
+  idea: Doanh thu Google tháng 9/2026, không nói loại doanh thu nào
+  kept: true
+  machine: a muốnn biết revenue google t9.2026 = ?
+  mood: revenue t10 có kết quả chưa?
+  number: 79
+  real: a muốn biết doanh thu google t9 năm 2026 nhé.
+  recipe:
+  - mở đầu đúng bằng "a muốn biết"
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: but, compare, last week / last month, sum, find'
+  - dùng ký hiệu = hoặc -> thay cho chữ
+  tokens:
+  - 1335
+  - 15
+  tries: 1
+- before_slip: need doanh thu gg t9.2026
+  closest_example: 0.48
+  first_try: true
+  idea: Doanh thu Google tháng 9/2026, không nói loại doanh thu nào
+  kept: true
+  machine: need doanh thu gg t9.2026
+  mood: cần tổng chi phí mọi kênh but exclude email.
+  number: 81
+  real: dthu gg t9o/ 2026
+  recipe:
+  - bỏ chủ từ
+  - 'chen 1 hoặc 2 từ tiếng Anh thay cho từ tiếng Việt cùng nghĩa, chọn trong: need, check, total, but, only'
+  tokens:
+  - 1313
+  - 12
+  tries: 1

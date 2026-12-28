@@ -13,6 +13,10 @@ _YEAR = re.compile(r"2026|nam nay")
 # Khai ra chỗ mình bỏ trống: "ko cần năm", "bỏ loại doanh thu ra", "tháng nào cũng được"
 _TELLS = re.compile(r"(?:ko|k|khong|hong|khoi)\s+(?:can|phai)\s+(?:\w+\s+){0,2}(?:nam|thang|loai|chi so)(?!\w)|bo\s+(?:\w+\s+){0,4}(?:loai|thang|nam)(?!\w|\s?\d)|(?:nao|gi)\s+cung\s+(?:dc|duoc)")
 
+_LAST = re.compile(r"(?:tuan|thang|week|month|dot)\s+(?:vua\s+)?(?:truoc|trc|roi|r|qua)(?!\w)|last")
+_THIS = re.compile(r"(?:tuan|thang)\s+nay|this\s+(?:week|month)")
+_BETWEEN = re.compile(r"(?:{0})\s*(?:vs\.?|versus|voi|so voi)\s*(?:{0})(?!\w)".format("|".join(_CHANNELS.values())))
+
 
 def _fold(text: str) -> str:
     marks = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
@@ -32,4 +36,9 @@ def drift(idea: str, line: str) -> str | None:
     for name, want, got in zip(("channel", "month", "year"), wanted, facts(line), strict=True):
         if want != got:
             return name
+    want, got = _fold(idea), _fold(line)
+    if bool(_LAST.search(want)) != bool(_LAST.search(got)) or (_THIS.search(got) and not _THIS.search(want)):
+        return "relative period"
+    if want.startswith("so thang") and _BETWEEN.search(got):  # so hai tháng, không phải so hai kênh
+        return "compares channels"
     return "tells" if _TELLS.search(_fold(line)) else None
