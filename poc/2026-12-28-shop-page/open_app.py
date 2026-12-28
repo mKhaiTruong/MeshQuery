@@ -8,11 +8,14 @@ Stop: Ctrl+C, or create a file named STOP in the home folder.
 import _thread
 import argparse
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+
+from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
@@ -42,6 +45,13 @@ threading.Thread(target=watch, daemon=True).start()
 print("Trang tiền rò: http://localhost:3017/manager?as=shop_01", flush=True)
 sys.argv = ["local_stack.py", "--llm-cache", "readwrite" if args.ai == "readwrite" else "replay", "--pg-port", "5449", "--api-port", "8017", "--web-port", "3017"]
 if args.ai != "fake":
+    # This folder has no .env: model settings and the key are read from the main one and handed to the API process only.
+    keep = re.compile(r"LLM_PROVIDER|OPENAI_TEMPERATURE|LLM_BASE_URL|MODEL_[A-Z]+|EMBEDDING_MODEL|LLM_MAX_TOKENS|PLANNER_[A-Z_]+|OPENROUTER_API_KEY|OPENAI_API_KEY")
+    settings = {name: value for name, value in dotenv_values("D:/projects/Dreams/MeshQuery/.env").items() if value is not None and keep.fullmatch(name)}
+    if args.ai == "readwrite" and not settings.get("OPENROUTER_API_KEY"):
+        raise SystemExit("No OPENROUTER_API_KEY in D:/projects/Dreams/MeshQuery/.env")
+    usual = local_stack.llm_cache_env
+    local_stack.llm_cache_env = lambda mode: {**settings, **usual(mode), "LLM_CACHE_DIR": "C:/Users/S16/mesh-check/out/shop/llm"}
     raise SystemExit(local_stack.main())
 FAKE_AI = "D:/projects/Dreams/MeshQuery/.claude/memory/analyst-check/fake_ai.py"
 local_stack.llm_cache_env = lambda _mode: {
