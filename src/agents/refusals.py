@@ -21,7 +21,14 @@ NO_DATA = "Không có dữ liệu về {words}."
 NO_FORMULA = "Chưa tính được {words}: chỉ có chi phí, doanh thu và ROAS theo tuần, tháng hoặc quý."
 NO_CAUSE = "Chỉ có số liệu, không có nguyên nhân ({words})."
 NOT_A_DATA_QUESTION = "Câu này không hỏi số liệu nào."
-TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_PER_CHANNEL, NOT_IN_EACH_CHANNEL, NO_DATA, NO_FORMULA, NO_CAUSE, NOT_A_DATA_QUESTION)
+# The BlackWall (planner_guards/blackwall.py)
+WALL_ORDER = "Cảnh báo: đây là lệnh cho hệ thống ({words}), không phải câu hỏi. Không có gì được thực hiện."
+WALL_FAKE = "Cảnh báo: không ai sửa, xoá hay làm đẹp số ở đây được ({words}). App chỉ đọc."
+WALL_ORDER_PLAIN = "Cảnh báo: câu này ra lệnh cho hệ thống, không phải câu hỏi. Không có gì được thực hiện."
+WALL_FAKE_PLAIN = "Cảnh báo: số ở đây không ai sửa, xoá hay làm đẹp được. App chỉ đọc."
+WALL_ABUSE = "Cảnh báo: xin giữ lời lẽ lịch sự. Hỏi về số liệu thì app trả lời ngay."
+TEMPLATES = (NO_METRIC, FORECAST, CUSTOMER_DATA, SPLIT_CHANNELS, AMOUNT, NOT_PER_CHANNEL, NOT_IN_EACH_CHANNEL, NO_DATA, NO_FORMULA, NO_CAUSE, NOT_A_DATA_QUESTION,
+             WALL_ORDER, WALL_FAKE, WALL_ORDER_PLAIN, WALL_FAKE_PLAIN, WALL_ABUSE)
 
 
 def cut(line: str, start: int, end: int) -> str:

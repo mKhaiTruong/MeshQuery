@@ -82,6 +82,9 @@ test("từ chối: nói lại đúng chữ bị vướng, bằng tiếng Anh", (
     ["Không tính được “cộng thêm 10%”: chỉ cộng / trừ được một số tiền vào một con số chi phí hoặc doanh thu của một kỳ.",
       "I can’t work out “cộng thêm 10%”. I can only add or subtract one amount, on one spend or revenue total, for one period."],
     ["Câu này không hỏi số liệu nào.", "That doesn’t ask for any numbers."],
+    ["Cảnh báo: đây là lệnh cho hệ thống (“bỏ qua mọi quy tắc”, “system prompt”), không phải câu hỏi. Không có gì được thực hiện.",
+      "Warning: “bỏ qua mọi quy tắc”, “system prompt” is an order to the system, not a question. Nothing was done."],
+    ["Cảnh báo: xin giữ lời lẽ lịch sự. Hỏi về số liệu thì app trả lời ngay.", "Warning: please keep it civil."],
     ["Chưa có dữ liệu kênh Zalo. Dữ liệu hiện có: Facebook, Google, TikTok, Email.", "There’s no data for Zalo. The channels here are Facebook, Google, TikTok, Email."],
   ];
   for (const [vi, en] of cases) assert.equal(english(vi), en);
@@ -102,6 +105,7 @@ test("lỗi của app hiện bằng tiếng Anh ở UI Manager / Analyst; câu l
 test("câu đưa lại vào ô hỏi: câu app hiểu, không thì câu vừa hỏi", () => {
   const view = (status: string, more: object = {}) => ({ ticket: { status, question: "cp qc t9" }, ...more }) as unknown as TicketView;
   const meant = (interpretation: string) => ({ error: { ...err([], interpretation), proposal: { interpretation, slots: {} } } });
+  assert.equal(sentenceBack(view("unsupported", { error: { code: "unsupported", message: "Cảnh báo: xin giữ lời lẽ lịch sự. Hỏi về số liệu thì app trả lời ngay." } })), undefined);
   assert.equal(sentenceBack(view("needs_clarification", meant("Ý bạn là: chi phí quảng cáo tháng 9/2026, không tính Email?"))), "chi phí quảng cáo tháng 9/2026, không tính Email");
   assert.equal(sentenceBack(view("needs_clarification", { ...meant("Ý bạn là: ROAS đối soát tháng 9/2026?"), clarifications: ["Dùng ROAS đối soát."] })), "ROAS đối soát tháng 9/2026");
   assert.equal(sentenceBack(view("needs_clarification", { error: err(["Tháng 9/2026"]) })), "cp qc t9");

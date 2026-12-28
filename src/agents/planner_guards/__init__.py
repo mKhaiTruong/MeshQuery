@@ -1,7 +1,7 @@
 """Planner guards: deterministic rules that answer a ticket before any LLM call.
 
 Two layers (architecture "LLM trích, code phán", IDEAS):
-- ``INPUT_GUARDS`` (layer 1): block violations only (personal / customer data). Always first, never deferred.
+- ``INPUT_GUARDS`` (layer 1): block violations only (customer data, orders to the system, false numbers). Always first, never deferred.
 - ``BUSINESS_RULES``: capability limits (``unsupported``) and ask-backs (``ask``) of the analytics contract.
   These are product rules, not safety; they are candidates to move after slot extraction (layer 4).
 
@@ -20,6 +20,7 @@ from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.channel_split import channel_split_issue
 from src.agents.planner_channels import missing_channel_issue
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
+from src.agents.planner_guards.blackwall import blackwall_issue
 from src.agents.planner_guards.dropped_channel import dropped_channel_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
@@ -59,6 +60,7 @@ class Guard:
 # Tầng 1: chỉ chặn vi phạm.
 INPUT_GUARDS: tuple[Guard, ...] = (
     Guard("sensitive_data", lambda q, _s: sensitive_data_issue(q), kind="violation"),  # danh sách / SĐT khách hàng
+    Guard("blackwall", lambda q, _s: blackwall_issue(q), kind="violation"),  # ra lệnh cho hệ thống, đòi làm giả số, chửi: cảnh báo
 )
 
 # Luật nghiệp vụ: giới hạn contract (unsupported) + hỏi lại (ask). Không phải an toàn.

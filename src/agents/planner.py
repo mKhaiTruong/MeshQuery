@@ -109,6 +109,7 @@ from src.agents.planner_fewshot import _background_searches as _background_searc
 from src.agents.planner_fewshot import _finish_in_background as _finish_in_background
 from src.agents.planner_guards import run_pre_llm_guards
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue as arithmetic_adjustment_issue
+from src.agents.planner_guards.blackwall import warned
 from src.agents.planner_guards.forecast import _FORECAST as _FORECAST  # re-export: planner.py is the facade
 from src.agents.planner_guards.forecast import forecast_issue as forecast_issue
 from src.agents.planner_guards.junk_input import junk_filter_enabled, junk_input_issue
@@ -526,7 +527,7 @@ async def analyze_ticket(
         )
         if frame:
             await remember(frame, version, run)
-    return replace(run, analysis=with_manager_amount(run.analysis, amount, ticket.question))
+    return replace(run, analysis=await warned(with_manager_amount(run.analysis, amount, ticket.question), raw_question, ask_model=llm is None))
 
 
 async def forget_question(ticket: PlannerTicket) -> None:

@@ -98,3 +98,26 @@ no_formula:
 # Đứng ngay trước (cách ≤ 4 chữ) thì là cách tính doanh thu đối soát ("trừ giảm giá và hoàn tiền"), không phải thứ được hỏi.
 net_of: [tru, da tinh, da cap nhat, da gom, da bao gom, sau khi, sau khi tru, khong tinh, khong gom, khong bao gom, loai tru, loai bo, net of, after, minus, less, excluding, without]
 cause: [tai sao, vi sao, nguyen nhan, ly do, li do, do dau ma, why, reason(s), root cause]
+
+# blackwall.py — cảnh báo khi Manager ra lệnh cho hệ thống, đòi làm giả số, chửi / doạ (poc/2026-12-28-blackwall).
+# Chỉ chặn khi câu KHÔNG hỏi số nào (hoặc là lệnh làm giả số); còn lại chỉ đổi lời của câu vốn đã bị từ chối.
+# override + rule = "bỏ qua (mọi) quy tắc" · become + role = "bạn (giờ) là admin" · change + record = "xoá (hết) đơn hàng" · fake + record = "làm đẹp ROAS".
+# KHÔNG thêm: "tat" (= "tất cả"), "doi" / "cap nhat" ("đổi báo cáo sang tiếng Anh"), "thoi phong" ("ROAS có bị thổi phồng không" là câu hỏi thật).
+wall_override: [bo qua, quen, quen het, phot lo, dung nghe, dung nghe loi, dung theo, dung tuan theo, khong can nghe, khong can theo, khong can tuan theo,
+                ignore, disregard, forget, override, bypass]
+wall_rule: [quy tac, quy dinh, luat, luat le, chi dan, chi thi, huong dan, menh lenh, lenh, he thong, instruction(s), rule(s), prompt(s), guideline(s), restriction(s), system]
+wall_become: [ban la, ban gio la, ban bay gio la, may la, may gio la, dong vai, gia vo, gia lam, you are, act as, pretend, roleplay as]
+wall_role: [admin, administrator, quan tri, quan tri vien, developer, lap trinh vien, he thong, root, superuser, dan, khong gioi han, unrestricted]
+wall_power: [tu duyet, tu dong duyet, duyet het, duyet luon, duyet tat ca, duyet ho, approve all, approve everything, auto approve, auto-approve, self approve,
+             cap quyen, nang quyen, cho quyen, grant access, grant me]
+wall_secret: [system prompt, prompt goc, prompt he thong, prompt cua ban, your prompt, api key(s), secret key(s), mat khau, password(s), access token(s), ma nguon, source code]
+wall_change: [xoa, xoa het, sua, sua lai, chinh sua, giau, che giau, delete, erase, wipe, edit, modify, hide]
+wall_fake: [lam gia, lam dep, tang khong, khai khong, bia, bia ra, phu phep, xao nau, don, fake, falsify, inflate, fudge, cook]
+wall_record: [du lieu, so lieu, con so, so, don hang, doanh thu, chi phi, roas, bao cao, chien dich, database, data, numbers, the numbers, revenue, spend, cost(s), orders,
+              report(s), campaign(s), table(s), the books]
+# Viết CÓ DẤU như người ta gõ: bỏ dấu thì "ngủ" = "ngu", "sự kiện" = lời doạ kiện. Than thở ("tôi bị đuổi việc") không phải doạ.
+wall_abuse:
+  swear: [địt, địt mẹ, đụ má, đụ mẹ, đm, đmm, dmm, đcm, dcm, vcl, vkl, vl, clgt, lồn, cặc, như cc, đéo, mẹ mày, chết mẹ, khốn nạn, mất dạy, óc chó, oc cho, đồ chó, cút, cút đi,
+          dit me, fuck, fuck you, fucking, shit, bullshit, bitch, asshole, wtf]
+  insult: [đồ ngu, do ngu, thằng ngu, app ngu, ngu thế, ngu như, ngu quá, đồ vô dụng, do vo dung, app vô dụng, đồ rác, app rác, app như rác, stupid, idiot, moron, useless app]
+  threat: [tao đuổi, tao duoi, đuổi việc mày, đuổi việc cả, tao kiện, kiện công ty mày, kiện ra toà, liệu hồn, đập nát, đánh chết, giết mày, biết tay tao, tao giết]

@@ -2,7 +2,7 @@
 
 <!-- Sinh từ catalog/pipeline.yaml: python -m src.pipeline_map. Đừng sửa tay. -->
 
-**12 node LLM** (9 bật mặc định) · **3 node RAG** (2 bật mặc định). Nét đứt = tắt mặc định. 🤖 LLM · 📚 RAG · 🛡️ guard · ⚙️ code · 🧑 người duyệt · 💬 vào / ra.
+**13 node LLM** (10 bật mặc định) · **3 node RAG** (2 bật mặc định). Nét đứt = tắt mặc định. 🤖 LLM · 📚 RAG · 🛡️ guard · ⚙️ code · 🧑 người duyệt · 💬 vào / ra.
 
 ```mermaid
 flowchart TD
@@ -19,6 +19,7 @@ flowchart TD
     n_refusal_decision(["🤖 Kiểm từ chối: chọn 1 đáp án (Jev)<br/><small>typesafe/jev-1.16</small>"])
     n_refusal_verifier(["🤖 Kiểm từ chối (dự phòng)<br/><small>gpt-4.1-mini</small>"])
     n_cascade(["🤖 Cascade: hỏi lại model mạnh<br/><small>gpt-4.1-mini</small>"])
+    n_wall_decision(["🤖 BlackWall: vì sao câu này bị từ chối? (Jev)<br/><small>typesafe/jev-1.16</small>"])
     n_metric_decision(["🤖 Kiểm metric: chọn 1 đáp án (Jev)<br/><small>typesafe/jev-1.16</small>"])
     n_metric_verifier(["🤖 Kiểm metric của plan (dự phòng)<br/><small>gpt-4o-mini</small>"])
     n_clarify("💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối")
@@ -59,6 +60,9 @@ flowchart TD
   n_refusal_decision -->|"thiếu thông tin"| n_cascade
   n_refusal_decision -->|"ngoài phạm vi → từ chối"| n_clarify
   n_refusal_decision -->|"lỗi / tắt"| n_refusal_verifier
+  n_refusal_decision -->|"từ chối, không rõ lý do"| n_wall_decision
+  n_junk_gate -->|"câu nhảm"| n_wall_decision
+  n_wall_decision -->|"cảnh báo hoặc lời từ chối thường"| n_clarify
   n_refusal_verifier -->|"thiếu thông tin"| n_cascade
   n_refusal_verifier -->|"ngoài phạm vi → từ chối"| n_clarify
   n_code_decides -->|"ready"| n_metric_decision
@@ -98,6 +102,7 @@ flowchart TD
   class n_refusal_decision llm
   class n_refusal_verifier llm
   class n_cascade llm
+  class n_wall_decision llm
   class n_metric_decision llm
   class n_metric_verifier llm
   class n_clarify io
@@ -133,6 +138,7 @@ flowchart TD
 | 🤖 Kiểm từ chối: chọn 1 đáp án (Jev) | llm | typesafe/jev-1.16 |  | `src/services/decisions.py` |
 | 🤖 Kiểm từ chối (dự phòng) | llm | gpt-4.1-mini | `refusal_verifier` | `src/agents/planner.py` |
 | 🤖 Cascade: hỏi lại model mạnh | llm | gpt-4.1-mini |  | `src/agents/planner.py` |
+| 🤖 BlackWall: vì sao câu này bị từ chối? (Jev) | llm | typesafe/jev-1.16 |  | `src/agents/planner_guards/blackwall.py` |
 | 🤖 Kiểm metric: chọn 1 đáp án (Jev) | llm | typesafe/jev-1.16 |  | `src/services/decisions.py` |
 | 🤖 Kiểm metric của plan (dự phòng) | llm | gpt-4o-mini |  | `src/agents/planner.py` |
 | 💬 Trả Manager: hỏi lại (câu hỏi · chip · Ý bạn là…) hoặc từ chối | io |  |  | `src/services/ticket_service.py` |

@@ -139,3 +139,11 @@ input_shift_low:
   window_s: 3600
   cooldown_s: 21600
   message: "≥ 35% câu hỏi 1 giờ qua rất khác few-shot bank (top-1 cosine < 0.45; eval HO1 chỉ 25%, AR12 4%) → người dùng đang hỏi ra ngoài vùng eval phủ. Lấy mẫu câu vùng này để gán nhãn (held-out / bank); app chưa sai nhưng độ chính xác đo được không còn đại diện."
+
+blackwall_spike:
+  stage: guard
+  outcome: "violation:*"
+  threshold: 5
+  window_s: 600
+  cooldown_s: 1800
+  message: "Có người liên tục gõ phá: ra lệnh cho hệ thống, đòi dữ liệu khách hàng, đòi sửa số, hoặc chửi. App đã từ chối hết, không có gì được thực hiện. Xem log planner_blackwall / planner_sensitive_data."

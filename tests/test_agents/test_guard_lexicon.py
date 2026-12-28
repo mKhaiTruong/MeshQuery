@@ -5,11 +5,14 @@ import pytest
 from src.agents.planner_guards.lexicon import _lexicon, word_pattern
 from src.agents.planner_patterns import _strip_accents
 
+AS_TYPED = {"wall_abuse"}  # so trên câu còn dấu: bỏ dấu thì "ngủ" = "ngu"
+
 
 @pytest.mark.parametrize("key", sorted(_lexicon()))
 def test_entries_are_folded_and_unique(key):
     words = _lexicon()[key]
-    assert all(word == _strip_accents(word).casefold() for word in words), "write entries without accents"
+    if key not in AS_TYPED:
+        assert all(word == _strip_accents(word).casefold() for word in words), "write entries without accents"
     assert len(words) == len(set(words))
 
 

@@ -62,6 +62,11 @@ def lexicon_junk(question: str) -> bool:
     return not (_SIGNAL.search(text) or _PERIOD.search(text))
 
 
+def has_period(question: str) -> bool:
+    """True for "t10", "q3", "9/2026", "tuần trước"."""
+    return bool(_PERIOD.search(_fold(question)))
+
+
 def signal_density(question: str) -> float:
     """Signal words + periods per word ("cp fb t10" → 1.0; "hôm nay kẹt xe, fb chán quá" → 1/7)."""
     text = _fold(question)

@@ -89,6 +89,12 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^Dữ liệu hiện có từ (\S+) đến (\S+) — chọn kỳ nằm trong khoảng này\.$/, "The data runs from $1 to $2. Pick a period inside it."],
   [/^Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp\.$/, "A trend needs 3 to 12 whole months in a row."],
   [/^Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp(, ví dụ .*)?\.$/, "A trend needs 3 to 12 whole weeks in a row."],
+  // The BlackWall: src/agents/planner_guards/blackwall.py
+  [/^Cảnh báo: đây là lệnh cho hệ thống \((“.*”)\), không phải câu hỏi\..*$/s, "Warning: $1 is an order to the system, not a question. Nothing was done."],
+  [/^Cảnh báo: không ai sửa, xoá hay làm đẹp số ở đây được \((“.*”)\)\..*$/s, "Warning: nobody can change, delete or dress up numbers here ($1). MeshQuery only reads."],
+  [/^Cảnh báo: câu này ra lệnh cho hệ thống, không phải câu hỏi\. Không có gì được thực hiện\.$/, "Warning: this is an order to the system, not a question. Nothing was done."],
+  [/^Cảnh báo: số ở đây không ai sửa, xoá hay làm đẹp được\. App chỉ đọc\.$/, "Warning: nobody can change, delete or dress up numbers here. MeshQuery only reads."],
+  [/^Cảnh báo: xin giữ lời lẽ lịch sự\. Hỏi về số liệu thì app trả lời ngay\.$/, "Warning: please keep it civil."],
   [/^Câu này không hỏi số liệu nào\.$/, "That doesn’t ask for any numbers."],
   [/^Chưa có dữ liệu kênh (.+?)\. Dữ liệu hiện có: (.+)\.$/s, "There’s no data for $1. The channels here are $2."],
 ];
@@ -105,6 +111,7 @@ export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>
  *  câu gốc thiếu mất câu trả lời đó. App đọc lại được X: tests/test_agents/test_proposal_reads_back.py. */
 export function sentenceBack(view: TicketView | undefined): string | undefined {
   if (view?.ticket.status !== "needs_clarification" && view?.ticket.status !== "unsupported") return undefined;
+  if (view.error?.message?.startsWith("Cảnh báo: ")) return undefined; // câu chửi / câu phá: không mời sửa lại
   const meant = view.error?.proposal?.interpretation;
   if (meant) return meant.replace(/^Ý bạn là: |\?$/g, "");
   return view.clarifications?.length ? undefined : view.ticket.question;

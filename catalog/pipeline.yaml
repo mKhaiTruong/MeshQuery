@@ -100,6 +100,13 @@ nodes:
     stage: plan
     file: src/agents/planner.py
     model: gpt-4.1-mini
+  wall_decision:
+    label: "BlackWall: vì sao câu này bị từ chối? (Jev)"
+    kind: llm
+    stage: plan
+    file: src/agents/planner_guards/blackwall.py
+    prompt: wall_decision.md
+    model: typesafe/jev-1.16
   metric_decision:
     label: "Kiểm metric: chọn 1 đáp án (Jev)"
     kind: llm
@@ -204,6 +211,9 @@ edges:
   - [refusal_decision, cascade, "thiếu thông tin"]
   - [refusal_decision, clarify, "ngoài phạm vi → từ chối"]
   - [refusal_decision, refusal_verifier, "lỗi / tắt"]
+  - [refusal_decision, wall_decision, "từ chối, không rõ lý do"]
+  - [junk_gate, wall_decision, "câu nhảm"]
+  - [wall_decision, clarify, "cảnh báo hoặc lời từ chối thường"]
   - [refusal_verifier, cascade, "thiếu thông tin"]
   - [refusal_verifier, clarify, "ngoài phạm vi → từ chối"]
   - [code_decides, metric_decision, "ready"]
