@@ -10,7 +10,7 @@ import asyncio
 import json
 import logging
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Literal
@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from src.agents.plan_builder import PlanBuildError
 from src.agents.planner import PlannerError
+from src.agents.query_registry import DATA_SCOPE
 from src.agents.rag_sql import RagSqlDrafter, rag_sql_enabled
 from src.agents.template_selector import TemplateError
 from src.config import Settings, get_settings
@@ -78,6 +79,8 @@ from src.services.ticket_service import (
     TicketService,
     TicketServiceError,
 )
+from src.shop.database import ShopConnector
+from src.shop.store import ShopError, ShopStore, shop_store
 
 logger = logging.getLogger("ai20k.api")
 
@@ -198,12 +201,6 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def get_connector() -> Iterator[Connector]:
-    """Cấp `ConnectorRegistry` read-only cho 1 request, đóng pool khi xong (test override được)."""
-    with ConnectorRegistry() as registry:
-        yield registry
-
-
 def get_planner_llm(settings: Annotated[Settings, Depends(get_settings)]) -> Runnable | None:
     """Trả LLM cho Planner theo `PLANNER_LLM`.
 
@@ -227,6 +224,49 @@ def get_ticket_repository(settings: Annotated[Settings, Depends(get_settings)]) 
         `PostgresTicketRepository` khi có URL; rỗng thì `_TICKETS` (RAM). Test API override về `_TICKETS`.
     """
     return _postgres_tickets(settings.ticket_db_url) if settings.ticket_db_url else _TICKETS
+
+
+def get_shop_store(settings: Annotated[Settings, Depends(get_settings)]) -> ShopStore:
+    return shop_store(settings.shop_dir)
+
+
+async def data_scope(
+    request: Request,
+    user: Annotated[AuthUser, Depends(current_user)],
+    store: Annotated[TicketRepository, Depends(get_ticket_repository)],
+    shops: Annotated[ShopStore, Depends(get_shop_store)],
+) -> AsyncIterator[ShopConnector | None]:
+    """Đặt "data của ai" cho cả request theo CHỦ của ticket (không theo người bấm: Analyst duyệt câu của shop nào thì
+    đọc data của shop đó). Chủ dùng data công ty → None, mọi thứ như cũ.
+
+    Raises:
+        ShopError: chủ ticket chỉ dùng data riêng mà chưa có file nào (409 ``no_shop_data``).
+    """
+    ticket_id = request.path_params.get("ticket_id")
+    record = store.get(ticket_id) if ticket_id else None
+    owner = USERS.get(record.ticket.created_by) if record else user
+    if owner is None or not owner.own_data:
+        yield None
+        return
+    found = await asyncio.to_thread(shops.chat, owner.user_id) if flag("shop_page") else None
+    if found is None:
+        raise ShopError("no_shop_data", "Chưa có dữ liệu. Thả báo cáo quảng cáo và file đơn hàng vào trước.")
+    scope, connector = found
+    mark = DATA_SCOPE.set(scope)
+    try:
+        yield connector
+    finally:
+        connector.close()
+        DATA_SCOPE.reset(mark)
+
+
+def get_connector(own: Annotated[ShopConnector | None, Depends(data_scope)]) -> Iterator[Connector]:
+    """Cấp connector read-only cho 1 request: file của shop, hoặc `ConnectorRegistry` (đóng pool khi xong; test override được)."""
+    if own is not None:
+        yield own
+        return
+    with ConnectorRegistry() as registry:
+        yield registry
 
 
 def get_ticket_service(
@@ -543,7 +583,7 @@ async def get_insight_evidence(ticket_id: str, user: Analyst, service: Service) 
         return _error_response(exc, ticket_id)
 
 
-@router.post("/tickets/{ticket_id}/report/decision", response_model=TicketView)
+@router.post("/tickets/{ticket_id}/report/decision", response_model=TicketView, dependencies=[Depends(data_scope)])
 async def decide_report(
     ticket_id: str, decision: ReportDecision, user: Analyst, service: Service
 ) -> TicketView | JSONResponse:

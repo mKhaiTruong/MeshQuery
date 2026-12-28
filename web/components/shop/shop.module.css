@@ -1,9 +1,10 @@
 /* Trang tiền rò: trắng đen, đỏ chỉ dành cho tiền đang mất. */
-.root { --ink: #141414; --soft: #666; --hair: #dedede; --card: #fff; --loss: #c62828; min-height: 100dvh; background: #f4f4f4; color: var(--ink); padding: 24px max(20px, calc((100vw - 1040px) / 2)) 64px; font-size: 16px; line-height: 1.45; }
+/* Nằm trong chat-div của /manager: màu theo khung (kể cả khi Invert Color). */
+.root { --ink: var(--chat-ink); --paper: var(--chat-bg); --soft: color-mix(in srgb, var(--ink) 66%, var(--paper)); --hair: color-mix(in srgb, var(--ink) 16%, var(--paper)); --card: var(--chat-card); --loss: #dc3a3a; width: 100%; overflow-y: auto; scrollbar-width: none; color: var(--ink); padding: 72px 6% 64px; font-size: 16px; line-height: 1.45; }
+.root::-webkit-scrollbar { display: none; }
 .root button { font: inherit; color: inherit; cursor: pointer; }
 .root button:focus-visible, .root select:focus-visible, .root input:focus-visible, .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.top { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-bottom: 48px; }
-.tools { display: flex; gap: 20px; }
+.tools { display: flex; justify-content: flex-end; gap: 20px; margin: 0 0 12px; }
 .tools button, .link { border: 0; background: none; padding: 6px 0; color: var(--soft); }
 .tools button:hover, .link:hover { color: var(--ink); text-decoration: underline; }
 .quiet { color: var(--soft); font-size: 14px; margin: 20px 0 0; }
@@ -16,13 +17,13 @@
 .drop input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .drop b { font-size: 24px; }
 .drop span { color: var(--soft); }
-.drop:hover, .drop[data-over="true"], .drop[data-filled="true"] { background: var(--ink); color: #fff; }
-.drop:hover span, .drop[data-over="true"] span, .drop[data-filled="true"] span { color: #cfcfcf; }
-.root .go { border: 0; border-radius: 999px; background: var(--ink); color: #fff; padding: 14px 30px; font-weight: 600; margin-right: 20px; }
-.root .go:disabled { background: #cfcfcf; cursor: default; }
+.drop:hover, .drop[data-over="true"], .drop[data-filled="true"] { background: var(--ink); color: var(--paper); }
+.drop:hover span, .drop[data-over="true"] span, .drop[data-filled="true"] span { color: color-mix(in srgb, var(--paper) 78%, var(--ink)); }
+.root .go { border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); padding: 14px 30px; font-weight: 600; margin-right: 20px; }
+.root .go:disabled { background: var(--hair); color: var(--soft); cursor: default; }
 .options { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
 .options button { border: 0; border-radius: 999px; background: var(--card); padding: 13px 24px; font-weight: 600; }
-.options button:hover { background: var(--ink); color: #fff; }
+.options button:hover { background: var(--ink); color: var(--paper); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; color: var(--soft); font-size: 14px; margin-bottom: 36px; }
 .controls select { margin-left: 8px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--hair); border-radius: 10px; padding: 7px 10px; }
@@ -46,10 +47,10 @@
 .row small { display: block; color: var(--soft); font-weight: 400; font-size: 13px; }
 .track { position: relative; height: 48px; margin: 0 16px; background: linear-gradient(var(--hair), var(--hair)) center / 100% 1px no-repeat; }
 .track i { position: absolute; top: 50%; }
-.said { width: 12px; height: 12px; border-radius: 50%; background: #f4f4f4; border: 2px solid var(--soft); transform: translate(-50%, -50%); }
+.said { width: 12px; height: 12px; border-radius: 50%; background: var(--paper); border: 2px solid var(--soft); transform: translate(-50%, -50%); }
 .real { height: 14px; min-width: 14px; border-radius: 7px; background: var(--ink); transform: translate(-7px, -50%); }
 .track .even { top: 0; bottom: 0; border-left: 2px dashed var(--loss); }
-.up, .down { position: absolute; transform: translateX(-50%); font-size: 13px; line-height: 1.1; white-space: nowrap; background: #f4f4f4; padding: 0 3px; }
+.up, .down { position: absolute; transform: translateX(-50%); font-size: 13px; line-height: 1.1; white-space: nowrap; background: var(--paper); padding: 0 3px; }
 .up { top: -4px; color: var(--soft); }
 .down { bottom: -4px; font-weight: 600; }
 .money { text-align: right; font-weight: 600; font-size: 18px; }

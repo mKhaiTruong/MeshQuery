@@ -1,9 +1,10 @@
 "use client";
 /**
- * /shop: thả 2 file → trả lời vài câu chỉ chủ shop biết → trang tiền rò. Chữ của app = tiếng Anh; câu hỏi về file và
- * báo cáo = tiếng Việt (luật chung của app). Tính lời / lỗ ở lib/shop.ts.
+ * Mục Shop trong /manager, chỉ cho người tự mang data: thả 2 file → trả lời vài câu chỉ chủ shop biết → trang tiền rò.
+ * Chữ của app = tiếng Anh; câu hỏi về file và báo cáo = tiếng Việt (luật chung của app). Tính lời / lỗ ở lib/shop.ts.
  */
 import { useEffect, useState } from "react";
+import { USE_MOCK } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api-error";
 import { shopApi, type ReadResult, type Shop, type ShopQuestion } from "@/lib/shop";
 import { LeakPage } from "./LeakPage";
@@ -20,41 +21,42 @@ const ERRORS: Record<string, string> = {
 };
 const said = (error: unknown) => (error instanceof ApiRequestError ? (ERRORS[error.body.code] ?? "Something went wrong. Try again.") : "Something went wrong. Try again.");
 
-export function ShopScreen() {
+/** Data của người đang đăng nhập. `own` = họ chỉ hỏi trên file tự thả vào; Manager của công ty (data có sẵn) → false, UI không đổi. */
+export function useShop() {
+  const [own, setOwn] = useState(false);
   const [shop, setShop] = useState<Shop | null>(null);
-  const [state, setState] = useState<"opening" | "off" | "ready">("opening");
+  useEffect(() => {
+    if (USE_MOCK) return;
+    let here = true;
+    shopApi.get().then((found) => { if (here) { setOwn(found.own); setShop(found.shop); } }, () => undefined); // cờ tắt = 404 → như chưa có tính năng này
+    return () => { here = false; };
+  }, []);
+  return { own, shop, setShop };
+}
+
+/** Chưa có data → chỗ thả file; có rồi → trang tiền rò + thay / xoá file. */
+export function ShopScreen({ shop, onShop }: { shop: Shop | null; onShop: (shop: Shop | null) => void }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    shopApi.get().then(
-      (found) => { setShop(found.shop); setState("ready"); },
-      (failure) => { if (failure instanceof ApiRequestError && failure.status === 404) return setState("off"); setError(said(failure)); setState("ready"); },
-    );
-  }, []);
-
   const remove = async () => {
-    if (!window.confirm("Delete this shop's data? This cannot be undone.")) return;
-    try { await shopApi.remove(); setShop(null); setError(""); } catch (failure) { setError(said(failure)); }
+    if (!window.confirm("Delete this shop's data and its questions? This cannot be undone.")) return;
+    try { await shopApi.remove(); onShop(null); } catch (failure) { setError(said(failure)); }
   };
-
   return (
-    <main className={s.root}>
-      <header className={s.top}>
-        <b>MeshQuery</b>
-        {shop && !adding && (
-          <span className={s.tools}>
+    <section className={s.root} aria-label="Shop" data-shop>
+      {error && <p className={s.error} role="alert">{error}</p>}
+      {shop && !adding ? (
+        <>
+          <p className={s.tools}>
             <button type="button" onClick={() => setAdding(true)}>Replace files</button>
             <button type="button" onClick={remove}>Delete data</button>
-          </span>
-        )}
-      </header>
-      {error && <p className={s.error} role="alert">{error}</p>}
-      {state === "opening" ? <p className={s.quiet} role="status">Opening…</p>
-        : state === "off" ? <p className={s.quiet}>This page is turned off.</p>
-          : shop && !adding ? <LeakPage shop={shop} />
-            : <AddFiles onDone={(found) => { setShop(found); setAdding(false); setError(""); }} onCancel={shop ? () => setAdding(false) : undefined} />}
-    </main>
+          </p>
+          <LeakPage shop={shop} />
+        </>
+      ) : (
+        <AddFiles onDone={(found) => { setAdding(false); setError(""); onShop(found); }} onCancel={shop ? () => setAdding(false) : undefined} />
+      )}
+    </section>
   );
 }
 

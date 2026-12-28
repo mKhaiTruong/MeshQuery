@@ -37,7 +37,7 @@ def folder(tmp_path, monkeypatch) -> Path:
 
 @pytest.fixture
 def http(folder) -> TestClient:
-    return TestClient(app, headers=auth.bearer_headers("mgr_01"))
+    return TestClient(app, headers=auth.bearer_headers("shop_01"))
 
 
 def send(http: TestClient, ads: str = ADS, orders: str = ORDERS) -> None:
@@ -89,16 +89,16 @@ def test_nothing_of_a_customer_is_kept_or_sent_back(http, folder, caplog):
 def test_a_user_sees_only_their_own_shop_and_can_delete_it(http, folder, monkeypatch):
     send(http)
     answer(http, channel="shopee")
-    other = auth.AuthUser("mgr_02", "manager", frozenset())
+    other = auth.AuthUser("mgr_02", "manager", frozenset(), own_data=True)
     app.dependency_overrides[shop_routes.require_manager] = lambda: other
     try:
-        assert http.get("/api/v1/shop").json() == {"shop": None}
+        assert http.get("/api/v1/shop").json() == {"own": True, "shop": None}
         assert http.delete("/api/v1/shop").status_code == 204
     finally:
         app.dependency_overrides.pop(shop_routes.require_manager)
     assert http.get("/api/v1/shop").json()["shop"]
     assert http.delete("/api/v1/shop").status_code == 204
-    assert http.get("/api/v1/shop").json() == {"shop": None}
+    assert http.get("/api/v1/shop").json() == {"own": True, "shop": None}
     assert list(folder.rglob("*")) == []
 
 
@@ -157,8 +157,8 @@ def test_files_waiting_for_an_answer_are_forgotten_on_time(folder, monkeypatch):
 
     monkeypatch.setattr(module, "DRAFT_MINUTES", 0.0005)
     store = ShopStore(folder)
-    store.add_file("mgr_01", "ads", "a.csv", ADS.encode())
-    store._drafts["mgr_01"].timer.join(5)
+    store.add_file("shop_01", "ads", "a.csv", ADS.encode())
+    store._drafts["shop_01"].timer.join(5)
     assert store._drafts == {}
 
 
@@ -167,11 +167,11 @@ def test_files_of_everybody_together_have_a_limit(folder, monkeypatch):
 
     monkeypatch.setattr(module, "MAX_HELD_BYTES", 100)
     store = ShopStore(folder)
-    store.add_file("mgr_01", "ads", "a.csv", b"x" * 60)
+    store.add_file("shop_01", "ads", "a.csv", b"x" * 60)
     with pytest.raises(module.ShopError, match="nhiều người") as refused:
         store.add_file("mgr_02", "ads", "b.csv", b"x" * 60)
     assert refused.value.status == 503
-    store.drop_draft("mgr_01")
+    store.drop_draft("shop_01")
     store.add_file("mgr_02", "ads", "b.csv", b"x" * 60)
     store.drop_draft("mgr_02")
 

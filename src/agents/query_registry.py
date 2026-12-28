@@ -1,6 +1,7 @@
 """Planning catalog for the Marketing and Sales demo (API Contract v2.2)."""
 
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -138,8 +139,47 @@ class DataCoverage:
         return self.first_month <= start and end <= self.end
 
 
-@cache
+@dataclass(frozen=True)
+class DataScope:
+    """What one shop's own files hold, in place of what the catalog says about the company's databases.
+
+    Attributes:
+        as_of: Last day the files know about.
+        coverage: Whole months per domain; empty when the files hold no whole month.
+        channels: Ads channels in the files, casefolded.
+        no_sales: Why reconciled numbers cannot be given ("campaign", "range"), None when they can.
+    """
+
+    as_of: date
+    coverage: Mapping[Domain, DataCoverage]
+    channels: frozenset[str]
+    no_sales: str | None = None
+
+
+# Set per request (src/api/routes.py) from the OWNER of the ticket; None = the company's databases.
+DATA_SCOPE: ContextVar[DataScope | None] = ContextVar("data_scope", default=None)
+
+
+def channel_count() -> int:
+    """Return how many channels a question about "every channel" may have to list."""
+    scope = DATA_SCOPE.get()
+    return max(len(EXCLUSION_CHANNELS), len(scope.channels) if scope else 0)
+
+
 def as_of_date() -> date:
+    """Return the last day of the data being asked about: the shop's own files, else the catalog's snapshot date."""
+    scope = DATA_SCOPE.get()
+    return scope.as_of if scope else _catalog_as_of_date()
+
+
+def data_coverage() -> Mapping[Domain, DataCoverage]:
+    """Return the months of the data being asked about: the shop's own files, else the catalog's."""
+    scope = DATA_SCOPE.get()
+    return scope.coverage if scope else _catalog_coverage()
+
+
+@cache
+def _catalog_as_of_date() -> date:
     """Return the data snapshot date ``shared_dimensions.as_of_date`` from ``catalog/data_products.yaml``.
 
     "Năm nay" / "tháng 11 này" in a question resolve against this year (2026-12-05 → 2026), not the wall clock.
@@ -149,7 +189,7 @@ def as_of_date() -> date:
 
 
 @cache
-def data_coverage() -> Mapping[Domain, DataCoverage]:
+def _catalog_coverage() -> Mapping[Domain, DataCoverage]:
     """Load each domain's data coverage from ``catalog/data_products.yaml``.
 
     Returns:

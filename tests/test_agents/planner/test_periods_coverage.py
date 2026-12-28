@@ -201,9 +201,9 @@ COVERAGE_ASK_BACK = "Dữ liệu hiện có từ 08/2026 đến 11/2026 — ch�
 @pytest.mark.real_coverage
 def test_catalog_coverage_is_aug_to_nov_2026_for_every_domain():
     """Kiểm tra catalog thật đọc ra 2026-08 → 2026-11 cho marketing lẫn sales (fixture nới rộng không che lỗi yaml)."""
-    from src.agents.query_registry import data_coverage
+    from src.agents.query_registry import _catalog_coverage, data_coverage
 
-    data_coverage.cache_clear()
+    _catalog_coverage.cache_clear()
     expected = DataCoverage(date(2026, 8, 1), date(2026, 11, 1))
     assert dict(data_coverage()) == {Domain.MARKETING: expected, Domain.SALES: expected}
     assert expected.end == date(2026, 12, 1)

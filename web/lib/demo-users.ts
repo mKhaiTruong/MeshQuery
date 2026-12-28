@@ -12,8 +12,13 @@ export function findUser(id: string | null | undefined): DemoUser | null {
 /** Màn mặc định theo vai. */
 export const homePath = (u: DemoUser) => (u.role === "manager" ? "/manager" : "/analyst");
 
-/** User demo tự vào khi mở 1 đường dẫn (AUTO_LOGIN): màn của Analyst → Analyst đủ 2 domain, còn lại → Manager. */
-export const demoIdFor = (path: string) => (path.startsWith("/analyst") ? "ana_all" : "mgr_01");
+/** User demo tự vào khi mở 1 đường dẫn (AUTO_LOGIN): màn của Analyst → Analyst đủ 2 domain, còn lại → Manager.
+ * `/manager?as=shop_01` = vào bằng chủ shop chưa có data (chỉ khi chạy thử trên máy). */
+export function demoIdFor(path: string): string {
+  if (path.startsWith("/analyst")) return "ana_all";
+  const asked = typeof window === "undefined" ? null : findUser(new URLSearchParams(window.location.search).get("as"));
+  return asked?.role === "manager" ? asked.id : "mgr_01";
+}
 
 /**
  * Mã nhân viên (màn đăng nhập demo) → id user demo. Id giữ nguyên vì backend phân quyền theo id
@@ -23,6 +28,7 @@ export const EMPLOYEE_CODES: Readonly<Record<string, string>> = {
   "1111": "mgr_01", // Manager
   "2222": "ana_all", // Analyst · Marketing, Sales
   "3333": "ana_mkt", // Analyst · chỉ Marketing
+  "4444": "shop_01", // Chủ shop: chưa có data, tự thả file (backend bật cờ shop_page)
 };
 
 /**
@@ -33,6 +39,7 @@ export const DEMO_PASSWORDS: Readonly<Record<string, string>> = {
   mgr_01: "demo123",
   ana_all: "demo123",
   ana_mkt: "demo123",
+  shop_01: "demo123",
 };
 
 /** Mã đã dán / gõ (cho phép khoảng trắng thừa) → user demo, sai mã → null. */

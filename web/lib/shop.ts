@@ -1,4 +1,4 @@
-/** Trang tiền rò (/shop): kiểu dữ liệu của `/api/v1/shop` + phép tính lời / lỗ theo thanh lãi gộp. Số gốc đều do backend tính. */
+/** Data riêng của chủ shop (mục Shop trong /manager): kiểu dữ liệu của `/api/v1/shop` + phép tính lời / lỗ theo thanh lãi gộp. Số gốc đều do backend tính. */
 import { call } from "./api";
 
 export type ShopLine = { name: string; channel: string; spend: number; claimed: number; low: number | null; high: number };
@@ -19,7 +19,7 @@ export type ShopQuestion = { key: string; text: string; options: { value: string
 export type ReadResult = { question: ShopQuestion; shop?: undefined } | { shop: Shop; question?: undefined };
 
 export const shopApi = {
-  get: () => call<{ shop: Shop | null }>("/api/v1/shop"),
+  get: () => call<{ own: boolean; shop: Shop | null }>("/api/v1/shop"),
   addFile: (kind: "ads" | "orders", file: File) => call(`/api/v1/shop/files?kind=${kind}&name=${encodeURIComponent(file.name.slice(-200))}`, { method: "POST", body: file }),
   read: (answer?: { key: string; value: string }) => call<ReadResult>("/api/v1/shop/read", { method: "POST", body: JSON.stringify({ answer: answer ?? null }) }),
   forgetFiles: () => call("/api/v1/shop/files", { method: "DELETE" }),

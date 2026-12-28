@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -11,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from src.api.routes import require_manager
+from src.api.routes import Service, get_shop_store, require_manager
 from src.config import Settings, get_settings
 from src.flags import flag
 from src.services.auth import AuthUser
@@ -23,13 +21,11 @@ def _switched_on() -> None:
         raise HTTPException(status_code=404)
 
 
-@lru_cache(maxsize=1)
-def _store(folder: str) -> ShopStore:
-    return ShopStore(Path(folder))
-
-
-def get_shop_store(settings: Annotated[Settings, Depends(get_settings)]) -> ShopStore:
-    return _store(settings.shop_dir)
+def _owner(user: Annotated[AuthUser, Depends(require_manager)]) -> AuthUser:
+    """Let in only who brings their own data: files of a company Manager would never be read by their questions."""
+    if not user.own_data:
+        raise ShopError("company_data", "Tài khoản này dùng dữ liệu có sẵn của công ty, không cần thả file.", 403)
+    return user
 
 
 class Answer(BaseModel):
@@ -42,7 +38,7 @@ class ReadRequest(BaseModel):
 
 
 router = APIRouter(prefix="/shop", dependencies=[Depends(_switched_on)])
-Owner = Annotated[AuthUser, Depends(require_manager)]
+Owner = Annotated[AuthUser, Depends(_owner)]
 Store = Annotated[ShopStore, Depends(get_shop_store)]
 
 
@@ -79,13 +75,16 @@ def forget_files(owner: Owner, store: Store) -> Response:
 
 
 @router.get("")
-def get_shop(owner: Owner, store: Store) -> dict:
-    """Return the saved shop: ``{shop: null}`` when there is none yet."""
-    return {"shop": store.shop(owner.user_id)}
+def get_shop(user: Annotated[AuthUser, Depends(require_manager)], store: Store) -> dict:
+    """Return ``{own, shop}``: ``own`` = this Manager asks about their own files; ``shop`` is null until there are any."""
+    return {"own": user.own_data, "shop": store.shop(user.user_id) if user.own_data else None}
 
 
 @router.delete("", status_code=204, response_model=None)
-def delete_shop(owner: Owner, store: Store) -> Response:
-    """Delete the shop's database and pages."""
-    store.delete(owner.user_id)
+async def delete_shop(owner: Owner, store: Store, service: Service) -> Response:
+    """Delete the shop's database and pages, and its questions: their reports hold the shop's numbers too."""
+    await run_in_threadpool(store.delete, owner.user_id)
+    for record in service.store.list_newest_first():
+        if record.ticket.created_by == owner.user_id:
+            await service.delete(record.ticket.ticket_id, owner)
     return Response(status_code=204)

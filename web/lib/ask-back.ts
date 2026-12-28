@@ -59,6 +59,14 @@ const ENGLISH: Record<string, string> = {
   "Không tạo lại được báo cáo, vui lòng thử lại.": "The report couldn’t be rewritten. Try again.",
   "Lời báo cáo này cố định theo số liệu nên không viết lại được; hãy nêu dữ liệu cần đổi (kỳ, kênh, chỉ số).":
     "The words here follow the numbers, so they can’t be rewritten. Ask for different data instead: period, channel or metric.",
+  // Chủ shop hỏi trên file của mình: src/agents/own_data.py
+  "File của shop chưa có tháng nào trọn từ ngày đầu đến ngày cuối, nên chưa hỏi đáp được. Xem mục Shop.":
+    "Your files don’t hold one whole month yet, so there’s nothing to answer from. Open Shop to see what they show.",
+  "File đơn không ghi đơn nào đến từ chiến dịch nào, nên chưa tính được doanh thu và ROAS đối soát. Hỏi chi phí, doanh thu quy gán hoặc ROAS báo cáo.":
+    "Your order list doesn’t say which campaign an order came from, so reconciled revenue and ROAS can’t be worked out. Ask about ad spend, attributed revenue or reported ROAS.",
+  "File đơn thiếu cột nên doanh thu đối soát chỉ là một khoảng, không phải 1 con số. Xem mục Shop, hoặc hỏi chi phí, doanh thu quy gán, ROAS báo cáo.":
+    "Your order list is missing columns, so reconciled revenue is a range, not one number. Open Shop to see it, or ask about ad spend, attributed revenue or reported ROAS.",
+  "Chưa có dữ liệu. Thả báo cáo quảng cáo và file đơn hàng vào trước.": "There’s no data yet. Add your files first.",
   "Không kết nối được backend": "Can’t reach MeshQuery. Try again in a moment.",
   [RATE_LIMITED_MESSAGE]: "Today’s AI calls are used up. Try again tomorrow.",
   "Ước lượng số dòng quét vượt ngưỡng cho phép.": "This plan reads too much data. Narrow the period or the channels.",
@@ -90,6 +98,7 @@ const ENGLISH_LIKE: [RegExp, string][] = [
   [/^Ghi rõ khoảng từ 3 đến 12 tháng đầy đủ, liên tiếp\.$/, "A trend needs 3 to 12 whole months in a row."],
   [/^Ghi rõ khoảng từ 3 đến 12 tuần đầy đủ, liên tiếp(, ví dụ .*)?\.$/, "A trend needs 3 to 12 whole weeks in a row."],
   [/^Câu này không hỏi số liệu nào\.$/, "That doesn’t ask for any numbers."],
+  [/^Chưa lọc riêng được kênh (.+?)\. Bỏ tên kênh để hỏi cả shop\.$/s, "I can’t single out $1 yet. Leave the channel out to ask about the whole shop."],
   [/^Chưa có dữ liệu kênh (.+?)\. Dữ liệu hiện có: (.+)\.$/s, "There’s no data for $1. The channels here are $2."],
 ];
 /** Dưới mỗi lời từ chối: app trả lời được gì (Khuê 2026-12-14: từ chối thì phải nói luôn app có gì). */

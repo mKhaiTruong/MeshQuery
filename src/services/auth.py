@@ -68,6 +68,7 @@ class AuthUser:
     role: Role
     domains: frozenset[str]
     knowledge_domains: frozenset[str] = frozenset()
+    own_data: bool = False  # asks about the files they bring themselves (src/shop), never about the company's databases
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,9 @@ def load_directory(path: Path) -> UserDirectory:
         role = spec.get("role")
         if role not in ("manager", "analyst"):
             raise AuthConfigError(f"{path}: user {user_id!r} has unknown role {role!r}")
+        data = spec.get("data", "company")
+        if data not in ("company", "own") or (data == "own" and role != "manager"):
+            raise AuthConfigError(f"{path}: user {user_id!r} has data {data!r}: company, or own for a manager")
         if not str(spec.get("password_hash", "")).startswith("scrypt$"):
             raise AuthConfigError(f"{path}: user {user_id!r} needs a scrypt password_hash (python -m src.services.auth hash)")
         users[user_id] = AuthUser(
@@ -137,6 +141,7 @@ def load_directory(path: Path) -> UserDirectory:
             role,
             frozenset(spec.get("domains") or ()),
             knowledge_domains=frozenset(spec.get("knowledge_domains") or ()),
+            own_data=data == "own",
         )
         hashes[user_id] = spec["password_hash"]
     return UserDirectory(users, hashes, demo=bool(raw.get("demo", False)))

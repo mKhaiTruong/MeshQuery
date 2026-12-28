@@ -10,7 +10,7 @@ import { LoginGate } from "@/components/auth/LoginGate";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { USE_MOCK } from "@/lib/api";
 import { AUTO_LOGIN } from "@/lib/auth-token";
-import { homePath } from "@/lib/demo-users";
+import { demoIdFor, homePath } from "@/lib/demo-users";
 import type { Role } from "@/lib/contract";
 import { AnalystDesk } from "@/components/desk/AnalystDesk";
 import { ManagerOrbit } from "./ManagerOrbit";
@@ -27,7 +27,7 @@ export const AnalystGate = () => (
   </RoleGate>
 );
 
-export function RoleGate({ role, demoId, children }: { role: Role; demoId: string; children: ReactNode }) {
+function RoleGate({ role, demoId, children }: { role: Role; demoId: string; children: ReactNode }) {
   const { user, ready, switchUser } = useDemoUser();
   const router = useRouter();
   useEffect(() => {
@@ -38,6 +38,7 @@ export function RoleGate({ role, demoId, children }: { role: Role; demoId: strin
 
   const screen = user?.role === role ? children : <Opening />;
   if (USE_MOCK) return screen;
-  if (AUTO_LOGIN && user && user.role !== role) return <AutoLogin userId={demoId} />; // cùng tab, mở màn của vai kia → đổi vai
+  const wanted = role === "manager" ? demoIdFor("/manager") : demoId;
+  if (AUTO_LOGIN && user && user.id !== wanted) return <AutoLogin userId={wanted} />; // cùng tab, mở màn của người khác → đổi người
   return <LoginGate>{screen}</LoginGate>;
 }

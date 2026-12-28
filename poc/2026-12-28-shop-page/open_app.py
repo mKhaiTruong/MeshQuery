@@ -1,4 +1,4 @@
-"""Open the app of this branch with the shop page on: http://localhost:3017/shop. Own ports, own Postgres, $0 (no LLM key needed).
+"""Open the app of this branch with the shop page on: http://localhost:3017/manager?as=shop_01. Own ports, own Postgres, $0 (no LLM key needed).
 
     D:/projects/Dreams/MeshQuery/.venv/Scripts/python.exe poc/2026-12-28-shop-page/open_app.py [--home C:/Users/S16/mesh-check/shop-app]
 
@@ -35,6 +35,6 @@ def watch() -> None:
 
 
 threading.Thread(target=watch, daemon=True).start()
-print("Trang tiền rò: http://localhost:3017/shop", flush=True)
+print("Trang tiền rò: http://localhost:3017/manager?as=shop_01", flush=True)
 sys.argv = ["local_stack.py", "--llm-cache", "replay", "--pg-port", "5449", "--api-port", "8017", "--web-port", "3017"]
 raise SystemExit(local_stack.main())

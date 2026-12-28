@@ -13,12 +13,16 @@ import threading
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
+from time import sleep
 from typing import Literal
 from uuid import uuid4
 
+from src.agents.query_registry import DataCoverage, DataScope, Domain
 from src.shop import leaks, reader
+from src.shop.database import ShopConnector
 
 logger = logging.getLogger("ai20k.shop")
 
@@ -53,10 +57,44 @@ class Draft:
         return sum(len(raw) for _, raw in (*self.ads, *([self.orders] if self.orders else [])))
 
 
-def _months(first: date, last: date) -> list[tuple[date, date]]:
+def _months(first: date, last: date, shown: int = MONTHS_SHOWN) -> list[tuple[date, date]]:
     """Return the newest months from ``first`` to ``last``, oldest first, as [start, start of the next)."""
     marks = [date(number // 12, number % 12 + 1, 1) for number in range(first.year * 12 + first.month - 1, last.year * 12 + last.month + 1)]
-    return list(zip(marks, marks[1:], strict=False))[-MONTHS_SHOWN:]
+    return list(zip(marks, marks[1:], strict=False))[-shown:]
+
+
+def _whole_months(days: set[date]) -> list[str] | None:
+    """Return the first and last month that ``days`` spans from first to last day, or None: a half month must not pass for a month."""
+    whole = [start for start, end in _months(min(days), max(days), shown=0) if min(days) <= start and end - timedelta(days=1) <= max(days)]
+    return [whole[0].isoformat(), whole[-1].isoformat()] if whole else None
+
+
+def _chat(loaded: reader.Loaded) -> dict:
+    """Return what questions about these files can be answered with (``DataScope``, as JSON)."""
+    ads, orders = _whole_months(loaded.ads_days), _whole_months({order.day for order in loaded.orders})
+    no_sales = "campaign" if loaded.level != "campaign" else "range" if loaded.missing or loaded.open_below else None
+    sales = ads if no_sales else orders  # without real revenue only the ads report is asked, so only its months count
+    return {
+        "coverage": {"marketing": ads, "sales": sales} if ads and sales else {}, "no_sales": no_sales,
+        "channels": sorted({row[2].casefold() for row in (loaded.ads or loaded.tables())["marketing.campaigns"]}),
+    }
+
+
+def _swap(old: Path, new: Path | None) -> None:
+    """Put ``new`` in the place of ``old``. A folder in use cannot be renamed on Windows, so it is either whole or gone, never half."""
+    aside = old.with_name(f"{old.name}-{uuid4().hex}")
+    for left in range(10, -1, -1):
+        try:
+            if old.exists():
+                old.rename(aside)
+            break
+        except PermissionError:  # a question is being answered from it: that takes a moment
+            if not left:
+                raise ShopError("shop_busy", "Dữ liệu đang được dùng, thử lại sau vài giây.", 503) from None
+            sleep(0.2)
+    if new:
+        new.rename(old)
+    shutil.rmtree(aside, ignore_errors=True)
 
 
 class ShopStore:
@@ -142,6 +180,8 @@ class ShopStore:
                 raise ShopError("empty_file", "File không có dòng dữ liệu nào.", 422)
             try:
                 shop = self._save(user_id, loaded, [name for name, _ in draft.ads], draft.orders[0])
+            except ShopError:
+                raise
             except Exception as exc:  # noqa: BLE001 — disk full, a report that cannot be built: the old shop is still there
                 logger.error("shop_not_saved error=%s", type(exc).__name__)
                 raise ShopError("not_saved", "Đọc được file nhưng không dựng được trang. Dữ liệu cũ vẫn còn.", 500) from None
@@ -167,13 +207,11 @@ class ShopStore:
             whole = [f"{start:%m/%Y}" for start, end in months if first <= start and end - timedelta(days=1) <= last]
             shop = {
                 "ads_files": ads, "orders_file": orders, "read_at": datetime.now(UTC).isoformat(timespec="seconds"), "last_day": loaded.last_day.isoformat(),
-                "orders": len(loaded.orders), "level": loaded.level, "notes": loaded.notes, "months": list(pages), "pages": pages,
+                "orders": len(loaded.orders), "level": loaded.level, "notes": loaded.notes, "months": list(pages), "pages": pages, "chat": _chat(loaded),
                 "month": (whole or list(pages))[-1],  # the one to open on: the newest month both files cover from first to last day
             }
             (fresh / "shop.json").write_text(json.dumps(shop, ensure_ascii=False), encoding="utf-8")
-            if folder.exists():
-                shutil.rmtree(folder)
-            fresh.rename(folder)
+            _swap(folder, fresh)
         except BaseException:
             shutil.rmtree(fresh, ignore_errors=True)
             raise
@@ -187,8 +225,26 @@ class ShopStore:
         path = self._folder(user_id) / "shop.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
+    def chat(self, user_id: str) -> tuple[DataScope, ShopConnector] | None:
+        """Return what this user's questions may be about and the connector that answers them, or None without a shop."""
+        shop = self.shop(user_id)
+        if shop is None:
+            return None
+        coverage = {Domain(name): DataCoverage(*map(date.fromisoformat, months)) for name, months in shop["chat"]["coverage"].items()}
+        scope = DataScope(date.fromisoformat(shop["last_day"]), coverage, frozenset(shop["chat"]["channels"]), shop["chat"]["no_sales"])
+        folder = self._folder(user_id)
+        ads = folder / "ads.duckdb"  # there when the orders name no campaign: "high" then holds one made-up campaign
+        return scope, ShopConnector({Domain.MARKETING: ads if ads.exists() else folder / "high.duckdb", **({} if scope.no_sales else {Domain.SALES: folder / "high.duckdb"})})
+
     def delete(self, user_id: str) -> None:
         """Delete everything kept for this user."""
         self.drop_draft(user_id)
+        _swap(self._folder(user_id), None)
         for folder in self._root.glob(f"{self._folder(user_id).name}*"):
             shutil.rmtree(folder)
+
+
+@lru_cache(maxsize=1)
+def shop_store(folder: str) -> ShopStore:
+    """Return the one store of the app."""
+    return ShopStore(Path(folder))

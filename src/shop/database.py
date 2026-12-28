@@ -71,3 +71,27 @@ class ShopDatabase:
     def close(self) -> None:
         """Let go of the file; Windows cannot move or delete it while it is open."""
         self._con.close()
+
+
+class ShopConnector:
+    """The app's connector for one request about one shop: each domain has its file, opened read-only on first use."""
+
+    def __init__(self, files: Mapping[Domain, Path]) -> None:
+        self._files = files
+        self._open: dict[Path, ShopDatabase] = {}
+
+    def run_query(self, domain: Domain, sql: str, params: Mapping[str, Any] | None = None) -> QueryResult:
+        path = self._files.get(Domain(domain))
+        if path is None:  # own_data.py refuses these questions; this is the lock behind it
+            raise ConnectorError(f"this shop's files cannot answer {domain}")
+        if path not in self._open:
+            try:
+                self._open[path] = ShopDatabase(duckdb.connect(str(path), read_only=True, config={"threads": 1}))
+            except duckdb.Error as exc:
+                raise ConnectorError(f"shop data is gone: {type(exc).__name__}") from exc
+        return self._open[path].run_query(domain, sql, params)
+
+    def close(self) -> None:
+        for database in self._open.values():
+            database.close()
+        self._open.clear()
