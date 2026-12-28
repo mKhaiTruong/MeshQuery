@@ -21,6 +21,7 @@ test("Analyst đã đổi gì", () => {
   assert.equal(analystNote(context({ exclude_channels: ["facebook"], changed_by_analyst: ["channels"] })), "set to leave out Facebook by the Analyst");
   assert.equal(analystNote(context({ changed_by_analyst: ["channels"] })), "widened to all channels by the Analyst");
   assert.equal(analystNote(context({ changed_by_analyst: ["period"] })), "the period changed by the Analyst");
+  assert.equal(analystNote(context({ changed_by_analyst: ["period", "ranking"] })), "the period and the ranking changed by the Analyst"); // "top 5 tốn nhất" → "3 cái ít nhất"
   assert.equal(analystNote(context({ channels: ["tiktok"], changed_by_analyst: ["channels", "period", "metric"] })), "narrowed to TikTok by the Analyst, who also changed the period and the metric");
 });
 

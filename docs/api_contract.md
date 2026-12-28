@@ -201,7 +201,7 @@ Manager ──POST /tickets──▶ Ticket
 >
 > **Câu còn đang ở Analyst** (cùng cờ, `awaiting_plan_approval` / `awaiting_report_review`): trùng câu hỏi + câu trả lời + `grain` + `period_hint` + `priority` với ticket của chính Manager đó → trả **ticket đang chờ**, không tạo ticket mới, không gọi LLM. "Tháng này" chỉ tính là trùng trong cùng ngày (giờ Việt Nam). Với `/clarification`, `ticket.ticket_id` trả về **khác** id trên URL và ticket đang trả lời bị xoá (Analyst chưa từng thấy nó): client phải chuyển sang id mới.
 >
-> `TicketView.report_context` = `{channels, exclude_channels, asked_channels, asked_exclude_channels, asked_range, changed_by_analyst, rechecked_at}`: phạm vi thật của báo cáo, phạm vi app đọc ra từ câu hỏi (kế hoạch đầu tiên) và phần Analyst đã đổi. Manager thấy thông báo này trước con số. Không chứa nội dung góp ý của Analyst.
+> `TicketView.report_context` = `{channels, exclude_channels, asked_channels, asked_exclude_channels, asked_range, changed_by_analyst, rechecked_at}`: phạm vi thật của báo cáo, phạm vi app đọc ra từ câu hỏi (kế hoạch đầu tiên) và phần Analyst đã đổi (`channels`, `period`, `metric`, `grain`, `threshold` = ngưỡng cờ ROAS hoặc mức lọc, `ranking` = lấy mấy cái / từ đầu nào). Manager thấy thông báo này trước con số. Không chứa nội dung góp ý của Analyst.
 > `asked_range` (cũng có ở `QueryPlan`, vắng khi lấy đủ) = `{start, end, grain, periods, kept}`: xu hướng dài hơn trần 12 kỳ thì plan lấy 12 kỳ trọn gần nhất và nói rõ phần bị cắt, thay vì hỏi lại.
 > Tối đa **3 lượt** mỗi ticket; lượt thứ 4 → `409` (mục 2), không gọi LLM. Các `choice` đã gửi nằm ở `TicketView.clarifications`.
 >

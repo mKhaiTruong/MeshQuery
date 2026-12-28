@@ -159,8 +159,8 @@ export interface TicketView {
   previous_report?: PublishedReport | null; // chỉ analyst ở Gate 2: câu đã được duyệt trước đó nhưng số đã đổi
 }
 
-/** Phần Analyst đã đổi so với kế hoạch đầu tiên. */
-export type AnalystChange = "channels" | "period" | "metric" | "grain" | "threshold";
+/** Phần Analyst đã đổi so với kế hoạch đầu tiên. threshold = ngưỡng cờ ROAS hoặc mức lọc; ranking = lấy mấy cái, từ đầu nào. */
+export type AnalystChange = "channels" | "period" | "metric" | "grain" | "threshold" | "ranking";
 
 /** Báo cáo nói về phạm vi nào và vì sao (backend src/models/report_context.py). */
 /** Khoảng đã hỏi dài hơn 1 báo cáo chứa được: chỉ lấy `kept` kỳ trọn gần nhất trong `periods` kỳ. `end` = ngày đầu tiên không tính. */

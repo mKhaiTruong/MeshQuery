@@ -81,6 +81,7 @@ _Ý hay nhưng chưa có "bệnh" tương ứng trong app hoặc lợi ích hi�
 
 ## ✅❌ Đã làm
 
+- [x] ✅ `quality` 🐛 **Manager được báo đủ mọi thứ Analyst đã đổi** (2026-12-28, $0): hỏi "2 chiến dịch chi nhiều nhất", Analyst đổi thành "ít nhất" mà Manager không được báo; đổi mức lọc cũng im. Ngược lại, cùng 2 kênh viết ngược thứ tự thì báo oan. Thử 15 kiểu sửa ở Gate 1: báo sai **6/15 → 0/15**. Bấm trên UI (AI giả): xếp hạng, mức lọc, đổi hẳn kênh, đổi kỳ, đổi chỉ số, xu hướng + so sánh có doanh thu không tính, dữ liệu đổi số sau khi duyệt ("Last time vs now"): đúng cả. `src/services/ticket_reuse.py::_changes`. _(2026-12-28)_
 - [x] ✅ `quality` `feature` **Gõ tay câu trả lời cũng đi tiếp như bấm nút** (2026-12-27): app hỏi "ROAS đối soát hay báo cáo?", gõ "doi soat", "bc", "t10", "3 cái cao nhất", "ừ" trước đây bị hỏi lại y câu cũ. Nay code so câu gõ với đúng những nút vừa đưa, hiểu hết từng chữ mới nhận (dư 1 chữ lạ → đường cũ), không tốn thêm lượt AI. AI thật: **3/14 → 13/14** cuộc ra đúng kế hoạch, 0 trái ý, 7/7 bẫy vẫn hỏi lại. `src/agents/typed_answers.py`, `poc/2026-12-27-typed-answers/`.
 - [x] ✅ `quality` **Kiểm bằng AI thật: "… tuần 41 là kỳ chính"** (bản sửa c652f6e trước đó chỉ có test với AI giả): 6/6 câu đúng cả 2 kỳ, 3/3 bẫy vẫn hỏi lại. `poc/2026-12-27-restated-period/`. _(2026-12-27)_
 - [x] ❌ `quality` **Bộ câu người gõ (ladder) làm held-out H7** (2026-12-27, AI thật, $0.38): **114/160 (71%)**, gate cần 90% và 0 câu ra số sai (có 1). AR12 / HO1 gần 100% là do đã chỉnh theo. `poc/2026-12-27-ladder-live/`.

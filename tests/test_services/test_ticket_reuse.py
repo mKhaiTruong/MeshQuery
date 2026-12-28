@@ -10,7 +10,7 @@ import pytest
 
 from src.agents.query_registry import as_of_date
 from src.models.report_context import AskedRange
-from src.models.schemas import ClarificationAnswer, PlanDecision, ReportDecision, TicketCreate
+from src.models.schemas import ClarificationAnswer, Operation, PlanDecision, ReportDecision, TicketCreate
 from src.services.db_connectors import ConnectorError, QueryResult
 from src.services.metric_evidence import build_metric_table
 from src.services.pipeline_monitor import MONITOR
@@ -255,6 +255,29 @@ async def test_what_the_analyst_changed_is_told_to_the_manager_and_kept_on_reuse
         context = service.view(one, MGR).report_context
         assert (context.channels, context.exclude_channels, context.changed_by_analyst) == (["tiktok"], None, ["channels"])
         assert (context.asked_channels, context.asked_exclude_channels) == (None, None)  # Manager hỏi mọi kênh
+
+
+TOP_5 = {"metric": "ad_spend", "limit": 5, "direction": "desc"}
+OVER_100M = {"metric": "ad_spend", "operator": "gt", "value": "100000000", "unit": "VND"}
+
+
+@pytest.mark.parametrize(("op", "args", "change", "told"), [
+    ("rank_metric", TOP_5, {}, []),
+    ("rank_metric", TOP_5, {"limit": 3}, ["ranking"]),
+    ("rank_metric", TOP_5, {"direction": "asc"}, ["ranking"]),  # hỏi tốn nhất, nhận ít nhất
+    ("filter_metric", OVER_100M, {"value": "100000000.0"}, []),
+    ("filter_metric", OVER_100M, {"value": "50000000"}, ["threshold"]),
+    ("filter_metric", OVER_100M, {"operator": "lt"}, ["threshold"]),
+])
+def test_the_manager_hears_about_a_new_ranking_or_filter(op, args, change, told):
+    first, now = (ready().plan.model_copy(update={"operations": [Operation(op=op, args=one)]}) for one in (args, args | change))
+    assert report_context(SimpleNamespace(plan=now, plan_history=[first], rechecked_at=None)).changed_by_analyst == told
+
+
+def test_the_same_channels_in_another_order_are_no_change():
+    first, now = ready().plan, ready().plan
+    first.params.channels, now.params.channels = ["facebook", "tiktok"], ["tiktok", "facebook"]
+    assert report_context(SimpleNamespace(plan=now, plan_history=[first], rechecked_at=None)).changed_by_analyst == []
 
 
 @pytest.mark.parametrize("moved", [False, True])
