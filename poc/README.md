@@ -33,4 +33,4 @@ Cách nói quen thuộc: [từng kênh](2026-12-27-per-channel/README.md) · [k�
 
 ## ⏸️ Dở dang hoặc chỉ đo
 
-[Câu người thật gõ, AI thật](2026-12-27-ladder-live/README.md) · [Manager trả lời lộn xộn](2026-12-27-messy-answers/README.md) · [Nói rõ kỳ chính](2026-12-27-restated-period/README.md) · [Ước lượng câu quá nặng](2026-12-28-explain/README.md) · [MLflow tìm lỗi](2026-12-21-mlflow-issue-detection/README.md) · [Dạy model nhỏ thay Planner](2026-12-21-planner-distill-qwen/README.md)
+[Máy nhại giọng Manager](2026-12-28-manager-voice/README.md) · [Câu người thật gõ, AI thật](2026-12-27-ladder-live/README.md) · [Manager trả lời lộn xộn](2026-12-27-messy-answers/README.md) · [Nói rõ kỳ chính](2026-12-27-restated-period/README.md) · [Ước lượng câu quá nặng](2026-12-28-explain/README.md) · [MLflow tìm lỗi](2026-12-21-mlflow-issue-detection/README.md) · [Dạy model nhỏ thay Planner](2026-12-21-planner-distill-qwen/README.md)
