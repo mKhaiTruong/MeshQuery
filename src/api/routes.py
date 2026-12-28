@@ -435,15 +435,19 @@ async def get_flags(user: Analyst) -> dict[str, bool | str | int]:
 
 
 @router.get("/tickets", response_model=list[TicketView])
-async def list_tickets(user: AnyUser, service: Service, status: TicketStatus | None = None) -> list[TicketView]:
+async def list_tickets(user: AnyUser, service: Service, response: Response, status: TicketStatus | None = None) -> Response:
     """Liệt kê ticket mới tạo trước: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
+
+    Mỗi tab hỏi route này 3 giây một lần và nó nặng theo số ticket → chạy ở luồng phụ để request khác không phải chờ.
 
     Args:
         user: User lấy từ header.
         service: Ticket service.
+        response: Mang header do dependency đặt (`X-Planner-Mode`).
         status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
     """
-    return [service.view(record, user) for record in service.list_tickets(user, status)]
+    body = await asyncio.to_thread(service.tickets_json, user, status)
+    return Response(body, media_type="application/json", headers=dict(response.headers))
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketView)

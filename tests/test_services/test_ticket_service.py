@@ -5,6 +5,7 @@ Bản giả dùng chung ở tests/test_services/ticket_support.py.
 """
 
 import asyncio
+import json
 import logging
 
 import pytest
@@ -411,13 +412,13 @@ async def test_list_newest_first_with_role_and_status_filter():
     vague = (await service.create(TicketCreate(question="ROAS?"), MGR)).ticket.ticket_id
     other = (await service.create(TicketCreate(question=QUESTION), MGR_2)).ticket.ticket_id
 
-    def ids(records):
-        return [r.ticket.ticket_id for r in records]
+    def ids(viewer, status=None):
+        return [view["ticket"]["ticket_id"] for view in json.loads(service.tickets_json(viewer, status))]
 
-    assert ids(service.list_tickets(ANA)) == [other, vague, first]
-    assert ids(service.list_tickets(MGR)) == [vague, first]
-    assert ids(service.list_tickets(MGR_2, "awaiting_plan_approval")) == [other]
-    assert ids(service.list_tickets(ANA, "needs_clarification")) == [vague]
+    assert ids(ANA) == [other, vague, first]
+    assert ids(MGR) == [vague, first]
+    assert ids(MGR_2, "awaiting_plan_approval") == [other]
+    assert ids(ANA, "needs_clarification") == [vague]
 
 
 # ----- LlmPlanner + stub (bước 3b) -----

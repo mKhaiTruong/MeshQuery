@@ -1,5 +1,6 @@
 """Ticket records and repositories (split from ticket_service.py, which re-exports it)."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -47,7 +48,7 @@ class TicketRecord:
 
 
 class TicketRepository(Protocol):
-    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 4 method này.
+    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 5 method này.
 
     Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
     → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
@@ -59,6 +60,19 @@ class TicketRepository(Protocol):
 
     def list_newest_first(self) -> list[TicketRecord]:
         """Trả mọi record, ticket tạo sau đứng trước."""
+        ...
+
+    def list_written(
+        self, kind: str, write: Callable[[TicketRecord], bytes], *, created_by: str | None = None, status: str | None = None
+    ) -> list[bytes]:
+        """Trả `write(record)` của mọi ticket khớp bộ lọc, ticket tạo sau đứng trước.
+
+        Args:
+            kind: Tên của cách viết; cùng `kind` thì `write` phải cho cùng kết quả, để store được phép nhớ lại.
+            write: Hàm viết 1 record, chỉ phụ thuộc record.
+            created_by: Chỉ lấy ticket của user này; `None` = mọi người.
+            status: Chỉ lấy trạng thái này; `None` = mọi trạng thái.
+        """
         ...
 
     def save(self, record: TicketRecord) -> None:
@@ -80,6 +94,15 @@ class InMemoryTicketRepository(dict[str, TicketRecord]):
     def list_newest_first(self) -> list[TicketRecord]:
         """Trả record theo thứ tự chèn ngược (không theo `created_at`, xem `TicketService.list_tickets`)."""
         return list(reversed(self.values()))
+
+    def list_written(
+        self, kind: str, write: Callable[[TicketRecord], bytes], *, created_by: str | None = None, status: str | None = None
+    ) -> list[bytes]:
+        """Viết lại từ đầu mỗi lần: store này cho demo và test, record có thể bị sửa tại chỗ."""
+        return [
+            write(record) for record in self.list_newest_first()
+            if created_by in (None, record.ticket.created_by) and status in (None, record.ticket.status)
+        ]
 
     def save(self, record: TicketRecord) -> None:
         """Ghi record theo `ticket.ticket_id`."""

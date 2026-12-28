@@ -263,6 +263,48 @@ async def test_postgres_save_get_list_and_survive_restart(pg_engine, pg_table):
     assert restarted.list_newest_first() == [second]
 
 
+async def test_postgres_list_writes_only_the_rows_that_changed(pg_engine, pg_table):
+    """Web hỏi danh sách 3 giây một lần: dòng không đổi thì không viết lại, dòng instance khác sửa / xoá thì vẫn thấy."""
+    here, elsewhere = (PostgresTicketRepository(engine=pg_engine, table=pg_table) for _ in range(2))
+    first, second = await _published_record(), await _rejected_record()
+    here.save(first)
+    here.save(second)
+    written = []
+
+    def write(record):
+        written.append(record)
+        return f"{record.ticket.status} {len(record.clarifications)}".encode()
+
+    assert here.list_written("a", write) == here.list_written("a", write) == [b"rejected 0", b"published 0"]
+    assert len(written) == 2
+    assert here.list_written("a", write, status="published") == [b"published 0"]
+    assert here.list_written("a", write, created_by="người khác") == []
+    assert len(written) == 2
+    here.list_written("b", write)
+    assert len(written) == 4, "cách viết khác thì không được dùng chung"
+
+    elsewhere.save(replace(first, clarifications=["Tháng 10/2026"]))
+    assert here.list_written("a", write) == [b"rejected 0", b"published 1"]
+    assert len(written) == 5
+    elsewhere.delete(second.ticket.ticket_id)
+    assert here.list_written("a", write) == [b"published 1"]
+    here.delete(first.ticket.ticket_id)
+    assert here.list_written("a", write) == []
+    assert first.ticket.ticket_id not in here._written["a"], "ticket Manager đã xoá không được nằm lại trong RAM"
+
+
+async def test_postgres_unreadable_row_is_skipped_and_logged_once(pg_engine, pg_table, caplog):
+    repo = PostgresTicketRepository(engine=pg_engine, table=pg_table)
+    good = await _published_record()
+    repo.save(good)
+    with pg_engine.begin() as connection:
+        connection.execute(text(f"INSERT INTO {pg_table} (ticket_id, created_by, status, created_at, data) VALUES ('t_old', 'm', 'x', now(), '{{}}')"))
+    with caplog.at_level(logging.WARNING, logger="ai20k.tickets"):
+        for _ in range(3):
+            assert repo.list_written("a", lambda record: record.ticket.ticket_id.encode()) == [good.ticket.ticket_id.encode()]
+    assert caplog.text.count("t_old") == 1
+
+
 # ----- LLM daily budget trên Postgres thật (skip khi không có DB) -----
 
 DAY = date(2026, 11, 28)
