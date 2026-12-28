@@ -28,6 +28,7 @@ from src.agents.agentic_rag.planner_context import (
 )
 from src.agents.ask_back_buttons import with_buttons
 from src.agents.capability_registry import CAPABILITY_REGISTRY
+from src.agents.changed_subject import replace_changed_subject
 from src.agents.channel_split import as_campaign_question
 from src.agents.example_retriever import ExampleRetriever, default_embedder, format_examples, load_examples
 from src.agents.guardrails import guardrails
@@ -544,7 +545,7 @@ def _working_copy(ticket: PlannerTicket) -> tuple[PlannerTicket, ManagerAmount |
         # "năm nay" / "tháng 11 này" → năm của as_of_date (HO1: K02 K21 K36 K45), trước khi nở năm ngắn.
         question = resolve_this_year(question, as_of_date().year)
         # Kỳ ngoài dữ liệu + dòng trả lời chọn kỳ khác → thay kỳ cũ, không để LLM đọc thành so sánh 2 kỳ.
-        question, amount = split_manager_amount(replace_by_answered_range(replace_uncovered_period(_expand_short_years(question))))
+        question, amount = split_manager_amount(replace_by_answered_range(replace_uncovered_period(replace_changed_subject(_expand_short_years(question)))))
         ticket = ticket.model_copy(update={"question": question})
         step.output(ticket.question)
     return ticket, amount

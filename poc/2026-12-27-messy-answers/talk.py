@@ -67,6 +67,8 @@ async def talk(case: dict) -> list[dict]:
     steps = []
 
     async def read(client, view):
+        if "ticket" not in view:  # the AI could not be reached, or replay has no recording: not a verdict on the app
+            return {"status": "no_answer", "message": json.dumps(view, ensure_ascii=False)[:200], "chips": []}
         error, status = view.get("error") or {}, view["ticket"]["status"]
         step = {"status": status, "message": error.get("message"), "chips": error.get("suggestions") or []}
         if status == "awaiting_plan_approval":  # the plan the Analyst gets: a confirmed proposal is planned without a new Planner run
@@ -79,7 +81,7 @@ async def talk(case: dict) -> list[dict]:
         view = trace["response"]
         steps.append(await read(client, view))
         for answer in case["a"]:
-            if view["ticket"]["status"] != "needs_clarification":
+            if view.get("ticket", {}).get("status") != "needs_clarification":
                 break
             reply = await client.post(f"/api/v1/tickets/{view['ticket']['ticket_id']}/clarification", json={"choice": answer}, headers=bearer_headers(MANAGER_ID))
             if reply.status_code != 200:
