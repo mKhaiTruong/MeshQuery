@@ -29,3 +29,11 @@ _Viết trước khi chạy, 2026-12-28._
 - Lượt AI soát chấm cả 20 câu là đúng ý, kể cả 3 câu sai → không dùng nó làm người chấm được. Code soát kênh / tháng / năm cũng không thấy 3 câu này.
 - Claude đã đọc câu gốc của Khuê từ trước nên người chấm ý không mù.
 - Tiền: ~$0.18 tập + ~$0.06 câu thi = **~$0.24** (tính từ số token). Câu thi: gpt-4.1, 40 câu mẫu, seed 28, sinh 1 lần.
+
+## Vòng sau (ghi trước khi có kết quả thi mù)
+
+Khuê tự để ý khi gõ bộ câu mới (2026-12-28):
+1. Với mỗi ý, câu 1 và 2 mới là giọng thật; các câu sau là cố tìm cách viết tắt hay gặp. → Câu mẫu cho máy chỉ lấy 2 câu đầu của mỗi tình huống. Vòng này trộn cả hai loại.
+2. Câu = chủ từ + động từ + nội dung chính, chủ từ và động từ hay bị bỏ. → Bốc thăm bằng code phần nào bị bỏ, thay vì để AI tự quyết.
+
+Làm vòng sau = POC mới, đề mới, ngưỡng cũ.

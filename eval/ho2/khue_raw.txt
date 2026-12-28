@@ -1,0 +1,18 @@
+# HO2, phần Khuê gõ (từ 2026-12-28), giữ NGUYÊN VĂN kể cả lỗi gõ. Không sửa.
+# Bộ held-out: chưa chạy app trên câu nào; gán nhãn xong mới chạy, 1 lần. Không đưa vào prompt, RAG hay máy nhại giọng.
+# [Cx.y]: tình huống x, câu thứ y. Khuê: câu 1 và 2 là giọng tự nhiên, từ câu 3 là cố tìm cách viết tắt hay gặp.
+# (lời đề): chữ lấy từ tình huống Claude đưa, không tính là giọng của Khuê.
+[C1.1] Cho tôi biết tháng 10 cty đã đốt bao nhiêu tiền cho quảng cáo rồi?
+[C1.2] T10 đốt bao nhiêu tiền qcao r?
+[C1.3] t10 tiêu nhiêu tiền cho qcao
+[C1.4] t10 - tiền qcao = ?
+[C2.1] TIktok ngốn nhiêu tiền qcao cho t10 đấy?
+[C2.2] tiktok t10 = ? tiền quảng cáo
+[C2.3] cần money qcao cho t10, tiktok
+[C3.1] I need to know tiền qcao t10 đã hết nhiêu, à ko cần email đâu
+[C3.2] Trừ email thì tiền qcao hết bao nhiêu t10 vừa r
+[C3.3] Last t10, moeny for qcao = ?, but bỏ email ra
+[C4.1] (lời đề) Tiền bán hàng thật (đã đối chiếu với Sales) tháng 11
+[C5.1] (lời đề) Tôi cần Doanh thu mà quảng cáo tự nhận là của nó vào tháng 9
+[C5.2] (lời đề) Need dthu mà qcao self-proclaim là của nó t9
+[C5.3] (lời đề) Dthu mà Ad tự nhận là của nó vào t9
