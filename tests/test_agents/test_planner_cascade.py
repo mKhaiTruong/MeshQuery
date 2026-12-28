@@ -144,3 +144,17 @@ async def test_refusal_verifier_broken_output_keeps_refusal(models, monkeypatch)
     models["cheap"], models["strong"] = client(UNSUP), client("not json")
     run = await analyze_ticket(TICKET)
     assert run.analysis.status == "unsupported"
+
+
+@pytest.mark.real_coverage  # the data holds October in exactly one year
+async def test_a_did_you_mean_is_not_escalated(models, monkeypatch):
+    """Only the year is missing and code has filled it in: the strong model would end at the same question 3 s later."""
+    monkeypatch.setenv("PLANNER_CASCADE_MODEL", "strong")
+    monkeypatch.setenv("PLANNER_CODE_DECIDES", "1")
+    spend = {"status": "ready", "intent": "query_metric", "domains": ["marketing"], "metrics": ["ad_spend"],
+             "filters": {"period_start": "2026-10-01", "period_end": "2026-11-01"}}
+    match = {"verdict": "match", "metric": "ad_spend", "quote": None}
+    models["cheap"], models["strong"] = client(spend, match), client(spend, match)
+    run = await analyze_ticket(PlannerTicket(question="chi phí quảng cáo tháng 10"))
+    assert (run.analysis.status, run.analysis.proposed is not None) == ("needs_clarification", True)
+    models["strong"].ainvoke.assert_not_awaited()
