@@ -1,6 +1,6 @@
 # POC: giờ quảng cáo tắt có cho biết quảng cáo thật sự bán được bao nhiêu không?
 
-> Ngày: 2026-12-28 · Commit gốc: `08dbc8b` · Nhánh **chỉ ở máy** `local/csv-roundtrip` · Trạng thái: 🔄 đang chạy
+> Ngày: 2026-12-28 · Commit gốc: `08dbc8b` · Nhánh **chỉ ở máy** `local/csv-roundtrip` · Trạng thái: ❌ NO-GO
 
 ## 1. Thẻ (viết trước khi chạy, chưa nhìn kết quả nào)
 
@@ -23,3 +23,17 @@ Kết luận: cận trên × lãi gộp < 1 → **đang lỗ** · cận dưới 
 | 4 | Cỡ `nho` (chưa mở): oan + khen nhầm | 0 |
 
 **NO-GO:** hụt ngưỡng 2 hoặc 3. Hụt riêng ngưỡng 1: ghi số, không dùng.
+
+## 2. Kết quả (2026-12-28, $0): ❌ NO-GO
+
+| # | Ngưỡng | Kết quả |
+|---|---|---|
+| 1 | ≥ 27/36 | ❌ **20/36** (riêng nền tảng tự báo: 19; giờ tắt chỉ thêm được 1) |
+| 2 | 0 oan | ✅ 0 ở cả 4 mức lãi |
+| 3 | 0 khen nhầm ở 30%, tổng ≤ 1 | ❌ **5 ở 30%** (CD001, CD011, CD035, CD038, CD046), tổng 4 mức 8 |
+| 4 | Cỡ `nho` | Không mở: đã hụt ngưỡng 3 |
+
+Số đoán cao hơn thật (giữa: +1,48 đồng doanh thu / đồng quảng cáo), khoảng 95% chỉ chứa số thật 78% lần, sai số giữa ±1,42: vừa lệch vừa nhiễu.
+**Đoán nguyên nhân (chưa kiểm):** giờ nào đông khách thì vừa nhiều người bấm quảng cáo (tốn tiền hơn) vừa bán nhiều hơn, nên tiền chi "đi theo" doanh số chứ không chỉ tạo ra nó. Trừ mức riêng của ngày và khung giờ không gỡ được chuyện này.
+**Muốn làm lại:** cần tắt / bật có chủ đích (vd tắt ngẫu nhiên vài buổi), không phải ngồi chờ giờ hết ngân sách. Cỡ `nho` vẫn chưa ai xem, còn dùng được làm đề thi.
+Trang tiền rò giữ nguyên: chỉ dùng số nền tảng tự báo, không khen chiến dịch nào.
