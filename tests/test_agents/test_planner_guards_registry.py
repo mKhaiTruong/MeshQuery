@@ -57,6 +57,7 @@ _FIRING = {
     "unsupported_metric": "CPM và CTR của Google tháng 10/2026",
     "out_of_scope": "mặt hàng nào bán chạy nhất tháng 10/2026",
     "channel_split": "mỗi kênh chiếm bao nhiêu % chi phí tháng 10/2026",
+    "dropped_channel": "chi phí quảng cáo google tháng 8/2026\nchi phí quảng cáo tháng 9/2026",
     "period_unit": "chi phí quảng cáo 3/2026",
     "range_sign": "chi phí quảng cáo tháng 9 > tháng 10/2026",  # dấu còn lại sau read_range_sign
     "money_m_unit": "chi phí trên 5m tháng 10/2026",

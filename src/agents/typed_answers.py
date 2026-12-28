@@ -12,6 +12,7 @@ import re
 
 from src.agents.planner_metrics import named_metrics
 from src.agents.planner_patterns import _strip_accents
+from src.agents.whole_question import with_dropped_channel
 from src.models.schemas import ClarificationAnswer, Error
 
 logger = logging.getLogger("ai20k.planner")
@@ -53,7 +54,10 @@ def as_pressed(answer: ClarificationAnswer, asked: Error, *, can_confirm: bool) 
         return answer
     if can_confirm and says_yes(answer.choice):
         return ClarificationAnswer(confirm=True)
-    return ClarificationAnswer(choice=as_button(answer.choice, asked.suggestions or []))
+    choice = as_button(answer.choice, asked.suggestions or [])
+    if can_confirm and asked.proposal is not None:
+        choice = with_dropped_channel(choice, asked.proposal.slots)
+    return ClarificationAnswer(choice=choice)
 
 
 def says_yes(answer: str) -> bool:

@@ -10,6 +10,7 @@ Thử nhỏ trước khi làm thật. Mỗi thư mục 1 thẻ: giả thuyết, 
 | [Gõ tay câu trả lời như bấm nút](2026-12-27-typed-answers/README.md) | 3 → 13 / 14 cuộc |
 | [Đổi kỳ giữa lúc trả lời](2026-12-27-changed-period/README.md) | 0 → 8 / 8 |
 | [Đổi chỉ số, kênh giữa lúc trả lời](2026-12-28-changed-subject/README.md) | 0 → 12 / 12 |
+| [Gõ cả câu mới vào ô trả lời](2026-12-28-whole-question/README.md) | 8 → 24 / 28, kế hoạch sai ý 6 → 0 |
 | [Tab để sửa câu app hiểu](2026-12-28-tab-sentence/README.md) | 8 → 26 / 28, kế hoạch sai ý 6 → 0 |
 | [Hỏi thứ app không có thì nói thẳng](2026-12-27-out-of-scope/README.md) | 0 → 53 / 60 câu, chấm lần đầu |
 | [Model chọn 1 đáp án để kiểm AI](2026-12-27-one-pass-decisions/README.md) | đúng hơn, nhanh hơn 14–16% |

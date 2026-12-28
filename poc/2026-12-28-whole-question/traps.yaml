@@ -1,0 +1,13 @@
+# Dòng trả lời trông giống câu mới, nhưng câu cũ còn điều phải giữ, hoặc nó không phải câu hỏi.
+keep:  # app chưa nói ra kênh → giữ kênh của câu cũ
+- {q: roas facebook tháng 10/2026, a: [ROAS đối soát tháng 10/2026], want: ready, plan: {metric: reconciled_roas, start: '2026-10-01', channels: [facebook]}}
+- {q: roas tháng 11/2026 không tính google, a: [ROAS báo cáo tháng 11/2026], want: ready, plan: {metric: reported_roas, start: '2026-11-01', exclude: [google]}}
+- {q: doanh thu tiktok tháng 9/2026, a: [doanh thu quy gán quảng cáo tháng 9/2026], want: ready, plan: {metric: attributed_revenue, start: '2026-09-01', channels: [tiktok]}}
+- {q: roas tháng 10/2026, a: [ROAS báo cáo tháng 10/2026], want: ready, plan: {metric: reported_roas, start: '2026-10-01'}}
+not_new:  # không phải câu mới: không được tự ra kế hoạch theo dòng này
+- {q: roas tháng 10/2026, a: [ROAS đối soát tháng 10/2026 là gì], want: ask}
+- {q: roas tháng 10/2026, a: [không phải ROAS đối soát tháng 10/2026], want: ask}
+asked:  # gõ lại cả câu mà thiếu kênh cũ, app chưa nói ra kênh: cố ý hay quên? → hỏi, bấm nút nào ra đúng nút đó
+- {q: roas ds t11 trừ email, a: [ROAS đối soát tháng 11/2026], want: ask}
+- {q: roas ds t11 trừ email, a: [ROAS đối soát tháng 11/2026, Tất cả kênh], want: ready, plan: {metric: reconciled_roas, start: '2026-11-01'}}
+- {q: roas ds t11 trừ email, a: [ROAS đối soát tháng 11/2026, Không tính Email], want: ready, plan: {metric: reconciled_roas, start: '2026-11-01', exclude: [email]}}

@@ -33,6 +33,7 @@ from src.agents.planner import PlannerTicket, forget_question
 from src.agents.query_registry import Domain
 from src.agents.rag_sql import RagSqlDrafter
 from src.agents.typed_answers import as_pressed
+from src.agents.whole_question import join_answers
 from src.models.schemas import (
     ClarificationAnswer,
     DomainResult,
@@ -138,7 +139,7 @@ def _labels(domains: Iterable[Domain]) -> str:
 
 def _asked(record: TicketRecord) -> PlannerTicket:
     """Câu hỏi + mọi câu trả lời của Manager, đúng bản đã đưa cho Planner."""
-    question = "\n".join([record.ticket.question, *record.clarifications])
+    question = join_answers(record.ticket.question, record.clarifications)
     return PlannerTicket(question=question, grain=record.ticket.grain, period_hint=record.ticket.period_hint)
 
 
@@ -336,7 +337,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
         - `choice` ("Chat thêm" hoặc chip): 1 chip trong `error.suggestions` hoặc câu Manager tự gõ
           (độ dài / ký tự ẩn đã chặn ở schema). Câu gõ nói đúng 1 nút vừa đưa ("đối soát đi") = bấm nút đó, và
           `clarifications` ghi chữ của nút; "ừ" cho 1 đề xuất = [Đúng] (agents/typed_answers.py). Ghép câu gốc + các lượt trước + `choice` rồi chạy
-          lại Planner; vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
+          lại Planner (`choice` tự nó là cả câu hỏi thì thay câu gốc: agents/whole_question.py); vẫn mơ hồ → `needs_clarification` với lựa chọn mới (proposal cũ bị bỏ).
         - Cả 2 nhánh: câu hỏi + các câu trả lời giống hệt 1 ticket đã duyệt → dùng lại; giống 1 ticket còn ở Analyst → trả
           ticket ĐÓ (khác `ticket_id`) và xoá ticket đang trả lời, vì Analyst chưa từng thấy nó (ticket_reuse.py).
 
@@ -362,7 +363,7 @@ class TicketService(TicketInsightsMixin, TicketReuseMixin):
             if answer.choice is None:  # schema đã chặn (confirm=false → choice bắt buộc); phòng gọi trực tiếp
                 raise InvalidTicketRequestError("Thiếu câu trả lời làm rõ")
 
-            question = "\n".join([record.ticket.question, *record.clarifications, answer.choice])
+            question = join_answers(record.ticket.question, [*record.clarifications, answer.choice])
             if len(question) > PLANNER_QUESTION_MAX:
                 raise InvalidTicketRequestError("Câu hỏi sau khi làm rõ quá dài, hãy tạo ticket mới")
             async with self._asking(record.ticket, [*record.clarifications, answer.choice], connector):

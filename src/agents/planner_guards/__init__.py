@@ -20,6 +20,7 @@ from src.agents.agentic_rag.planner_context import RetrievalScope
 from src.agents.channel_split import channel_split_issue
 from src.agents.planner_channels import missing_channel_issue
 from src.agents.planner_guards.arithmetic import arithmetic_adjustment_issue
+from src.agents.planner_guards.dropped_channel import dropped_channel_issue
 from src.agents.planner_guards.forecast import forecast_issue
 from src.agents.planner_guards.money_m_unit import money_m_unit_issue
 from src.agents.planner_guards.out_of_scope import out_of_scope_issue
@@ -81,6 +82,7 @@ BUSINESS_RULES: tuple[Guard, ...] = (
     # câu trả lời nhập vào câu hỏi nên các luật dưới vẫn đọc đủ câu.
     Guard("period_unit", lambda q, _s: period_unit_issue(q), "ask"),
     Guard("range_sign", lambda q, _s: range_sign_issue(q), "ask"),  # "t9 - t10", "t9 > t10": khoảng hay so sánh? (Khuê 2026-12-27)
+    Guard("dropped_channel", lambda q, _s: dropped_channel_issue(q), "ask"),  # gõ lại cả câu mà thiếu kênh cũ: cố ý hay quên?
     Guard("money_m_unit", lambda q, _s: money_m_unit_issue(q), kind="ask"),  # "trên 5m" → hỏi "5m là 5 triệu?"
     # "chiến dịch chi phí trên 5 triệu" không có kỳ → hỏi kỳ (mini hay từ chối, HO1 K59 K61).
     Guard("threshold_missing_period", lambda q, _s: threshold_missing_period_issue(q), "ask"),
