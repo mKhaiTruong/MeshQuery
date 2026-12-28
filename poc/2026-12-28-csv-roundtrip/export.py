@@ -7,8 +7,9 @@ import io
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zlib import crc32
 
 PEOPLE = ("Nguyễn Thị Hồng Bí Mật", "0909123456", "12 Đường Kín, Quận 3", "bimat@khach.vn")  # must never leave the file
 
@@ -29,6 +30,7 @@ def us(value: Decimal) -> str:
 class Style:
     """How one export looks."""
 
+    hourly: bool = False  # the ads report has one line per hour, in UTC, and does not say so
     number: Callable[[Decimal], str] = digits
     day: str = "%Y-%m-%d"
     mark: str = ","
@@ -71,7 +73,12 @@ def ads_files(data, style: Style, rng: random.Random) -> tuple[list[bytes], dict
         rows = []
         for _, day, cid, cost, claimed in spend:
             cell = {"day": day.strftime(style.day), "id": cid, "name": of[cid][0], "channel": of[cid][1], "spend": style.number(cost), "claimed": style.number(claimed)}
-            rows.append([cell[key] for key in columns])
+            if not style.hourly:
+                rows.append([cell[key] for key in columns])
+                continue
+            for hour, share in ((3, (cost // 2, claimed // 3)), (15, (cost - cost // 2, claimed - claimed // 3))):  # 03:00 in Vietnam is still the day before in UTC
+                at = datetime(day.year, day.month, day.day, hour) - timedelta(hours=7)
+                rows.append([(cell | {"day": f"{at:%Y-%m-%d %H:%M}", "spend": style.number(share[0]), "claimed": style.number(share[1])})[key] for key in columns])
         total = {"spend": style.number(sum((row[3] for row in spend), Decimal(0))), "claimed": style.number(sum((row[4] for row in spend), Decimal(0)))}
         total |= {"day": "Total: Campaigns"} if style.title else {}
         total_line = [total.get(key, "") for key in columns]
@@ -81,6 +88,8 @@ def ads_files(data, style: Style, rng: random.Random) -> tuple[list[bytes], dict
         ))
         if channel:
             answers[f"ads{number}.channel"] = channel
+        if style.hourly:
+            answers[f"ads{number}.clock"] = "utc"
     return files, answers
 
 
@@ -101,7 +110,7 @@ def orders_file(data, style: Style, rng: random.Random, lack: str = "") -> bytes
             touched = touched[:1]
         cell = {
             "id": oid, "day": day.strftime(style.day), "gross": style.number(gross), "paid": style.number(gross - discount), "discount": style.number(discount),
-            "status": style.cancelled if status == "cancelled" else style.returned if back and lack == "refund" else style.done,
+            "status": "Đang giao" if lack == "open" and crc32(oid.encode()) % 4 == 0 else style.cancelled if status == "cancelled" else style.returned if back and lack == "refund" else style.done,
             "refund": "; ".join(style.number(row[3]) for row in back), "refund_day": "; ".join(row[2].strftime(style.day) for row in back),
             "campaign": "; ".join(cid if style.ids or cid not in of else of[cid][0] for cid in touched),
             "channel": "; ".join(of[cid][1] if cid in of else "khác" for cid in touched),
@@ -132,6 +141,7 @@ STYLES = {
     "Shopify, đơn nhiều dòng trống": Style(lines="blank", paid=True, orders=SHOPIFY, done="paid", cancelled="voided", returned="refunded"),
     "đơn lặp lại tiền mỗi dòng": Style(number=viet, day="%d/%m/%Y %H:%M", lines="repeat"),
     "chỉ có tên chiến dịch": Style(ids=False, totals="bottom"),
+    "ads theo giờ UTC": Style(hourly=True),
 }
 
 
@@ -155,7 +165,9 @@ def traps(data, rng: random.Random) -> dict[str, tuple[list[bytes], bytes]]:
         "ngày 05/10 đọc được 2 cách": (ads_files(early, Style(day="%d/%m/%Y"), rng)[0], orders),
         "báo cáo bằng USD": ([change(ads[0], ("Chi phí", "Chi phí (USD)"))], orders),
         "\"Tổng tiền\" trước hay sau giảm giá": (ads, change(orders, ("Tổng tiền hàng", "Tổng tiền"))),
-        "trạng thái lạ \"Đang giao\"": (ads, change(orders, ("Hoàn thành", "Đang giao"))),
+        "trạng thái lạ \"Giao thất bại\"": (ads, change(orders, ("Hoàn thành", "Giao thất bại"))),
+        "báo cáo theo giờ, không ghi múi giờ": ([change(ads[0], (f"{data.spend[0][1]:%Y-%m-%d}", f"{data.spend[0][1]:%Y-%m-%d} 17:00"))], orders),
+        "đơn đang giao mà đã hoàn quá tiền": (ads, orders + "zy,2026-10-01,Đang giao,9000,0,9500,2026-10-02,,,a,b,c,d,e\r\n".encode()),
         "dòng tổng không khớp": ([ads[0] + b",,,,123,456\r\n"], orders),
         "1 đơn 2 dòng khác tiền": (ads, orders + orders_file(data, plain, rng).split(b"\r\n")[1].replace(b",0,", b",7,", 1).replace(b"0,", b"1,", 1) + b"\r\n"),
         "2 khoản hoàn, 1 ngày hoàn": (ads, orders + "zz,2026-10-01,Hoàn thành,9000,0,1000; 2000,2026-10-02,,,a,b,c,d,e\r\n".encode()),

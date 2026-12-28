@@ -20,26 +20,29 @@ input[type=range]{width:150px;accent-color:var(--ink);vertical-align:middle}b{co
 .n{background:var(--bg);padding:0 3px;line-height:1.2;position:absolute;font-size:13px;transform:translateX(-50%);white-space:nowrap}.up{top:-8px;color:var(--soft)}.down{bottom:-9px;font-weight:650}
 .key{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;color:var(--soft);margin:0 0 14px}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px;border:2px solid var(--soft)}
 .key .k2::before{background:var(--ink);border-color:var(--ink)}.key .k3::before{border:0;border-left:2px dashed var(--loss);border-radius:0;width:4px}
+[hidden]{display:none!important}summary{cursor:pointer}
 .foot{color:var(--soft);font-size:14px;border-top:1px solid var(--hair);padding-top:18px}
 @media(max-width:700px){.row{grid-template-columns:1fr 130px}.track{grid-column:1/-1;grid-row:2;margin:6px 14px}.big{font-size:46px}}
 </style></head><body><main>
 <div class="bar"><label>File đơn <select id="file"></select></label><label>Tháng <select id="month"></select></label>
 <label>Lãi gộp trên 100đ bán ra <input id="margin" type="range" min="10" max="70" value="30"> <b id="shown"></b></label></div>
-<div class="hero"><div><div class="big red" id="loss"></div><p>quảng cáo đang lỗ</p></div><div><div class="mid" id="extra"></div><p>nền tảng nhận dư, chắc chắn</p></div><div><div class="mid" id="spent"></div><p>đã chi quảng cáo</p></div></div>
+<div class="hero"><div><div class="big red" id="loss"></div><p id="losstext"></p></div><div><div class="mid" id="extra"></div><p id="extratext"></p></div><div><div class="mid" id="spent"></div><p>đã chi quảng cáo</p></div></div>
 <div id="miss"></div>
-<div class="key"><span>ROAS nền tảng báo</span><span class="k2">ROAS thật</span><span class="k3">hoà vốn</span></div><div id="rows"></div><p class="foot" id="foot"></p>
+<div class="key"><span>ROAS nền tảng báo</span><span class="k2" id="k2">ROAS thật</span><span class="k3">hoà vốn</span></div><div id="rows"></div><p class="foot" id="foot"></p>
 </main><script>
 const D=/*DATA*/;const $=id=>document.getElementById(id);
 const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const tr=v=>v>=1e9?(v/1e9).toLocaleString("vi",{maximumFractionDigits:2})+" tỉ":(v/1e6).toLocaleString("vi",{maximumFractionDigits:1})+" triệu";
 const span=(a,b)=>b===null?"ít nhất "+tr(a):a===b?tr(a):(tr(a).split(" ")[1]===tr(b).split(" ")[1]||!a?tr(a).split(" ")[0]:tr(a))+"–"+tr(b);
 $("file").innerHTML=Object.entries(D.files).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
-$("month").innerHTML=["08/2026","09/2026","10/2026","11/2026"].map(m=>`<option ${m=="10/2026"?"selected":""}>${m}</option>`).join("");
+$("month").innerHTML=D.months.map(m=>`<option ${m=="10/2026"?"selected":""}>${m}</option>`).join("");
 function draw(){const m=$("margin").value/100,p=D.pages[$("file").value+"|"+$("month").value];$("shown").textContent=$("margin").value+"đ";
+ $("miss").innerHTML=p.missing.map(t=>`<p class="miss">${esc(t)}</p>`).join("");$("spent").textContent=tr(p.spend);
+ if(p.claims.length&&p.level==="total")return byClaim(p,m);
+ $("loss").className="big red";$("losstext").textContent="quảng cáo đang lỗ";$("extratext").textContent="nền tảng nhận dư, chắc chắn";$("k2").hidden=false;
  const loss=l=>[Math.max(0,l[2]-m*l[5]),l[4]===null?null:Math.max(0,l[2]-m*l[4])];
  const all=p.lines.map(loss),lo=all.reduce((s,x)=>s+x[0],0),hi=all.some(x=>x[1]===null)?null:all.reduce((s,x)=>s+x[1],0);
- $("loss").textContent=span(lo,hi);$("extra").textContent=tr(Math.max(0,p.claimed-p.high));$("spent").textContent=tr(p.spend);
- $("miss").innerHTML=p.missing.map(t=>`<p class="miss">${esc(t)}</p>`).join("");
+ $("loss").textContent=span(lo,hi);$("extra").textContent=tr(Math.max(0,p.claimed-p.high));
  const top=Math.max(1/m,...p.lines.filter(l=>l[2]>0).flatMap(l=>[l[3]/l[2],l[5]/l[2]]))*1.06,x=v=>Math.min(100,v/top*100)+"%";
  $("rows").innerHTML=p.lines.map((l,i)=>{const[n,c,s,k,a,b]=l;if(!s)return`<div class="row"><div><b>${esc(n)}</b><small>${esc(c)}</small></div><div>Không chi đồng nào trong tháng.</div><div class="money">0</div></div>`;
   const low=(a??0)/s,high=b/s,[x1,x2]=all[i],bad=m*b<s,ok=a!==null&&m*a>=s;
@@ -50,5 +53,17 @@ function draw(){const m=$("margin").value/100,p=D.pages[$("file").value+"|"+$("m
   <div class="money ${bad?"red":""}">${bad||!ok?(x2===0&&x1===0?"0":(x1?"−":"")+span(x1,x2)):"có lãi"}<small>${bad?"đang lỗ":ok?"trên hoà vốn":"chưa chắc"}</small></div></div>`}).join("");
  const o=Object.entries(p.others);$("foot").textContent=o.length?"Bán được mà không nhờ quảng cáo: "+o.map(([k,v])=>`${k} ${tr(v)}`).join(", ")+".":"";}
 for(const id of["file","month","margin"])$(id).addEventListener("input",draw);
+/* The orders do not say which ad they came from: only what the platform itself claims can be held against it. */
+function byClaim(p,m){const lost=l=>l[2]-m*l[3],bad=p.claims.filter(l=>lost(l)>0),rest=p.claims.filter(l=>l[2]&&lost(l)<=0);
+ const each=bad.reduce((s,l)=>s+lost(l),0),whole=Math.max(0,p.spend-m*p.high),most=Math.max(each,whole);
+ $("loss").textContent=most?"ít nhất "+tr(most):"chưa kết luận được";$("loss").className=most?"big red":"mid";
+ $("losstext").textContent=!most?"file đơn không cho biết quảng cáo có lãi hay lỗ":whole>=each?"quảng cáo lỗ, kể cả khi mọi đơn của shop đều nhờ quảng cáo":`mất ở ${bad.length} chiến dịch, kể cả khi tin hết số nền tảng báo`;
+ const over=p.claimed-p.high;$("extra").textContent=over>0?tr(over):p.low===null?"tối đa "+tr(p.high):span(p.low,p.high);
+ $("extratext").textContent=over>0?"nền tảng nhận dư, chắc chắn":"cả shop bán được, có quảng cáo hay không";$("k2").hidden=true;
+ const top=Math.max(1/m,...p.claims.filter(l=>l[2]).map(l=>l[3]/l[2]))*1.06,x=v=>Math.min(100,v/top*100)+"%";
+ const row=l=>{const r=l[3]/l[2],y=lost(l);return`<div class="row" title="Chi ${tr(l[2])} · nền tảng báo ${tr(l[3])}"><div><b>${esc(l[0])}</b><small>${esc(l[1])} · chi ${tr(l[2])}</small></div>
+  <div class="track"><div class="line"></div><div class="even" style="left:${x(1/m)}"></div><i class="said" style="left:${x(r)}"></i><span class="n up" style="left:${x(r)}">${r.toFixed(2)}</span></div>
+  <div class="money ${y>0?"red":""}">${y>0?"−"+tr(y):"?"}<small>${y>0?"ít nhất":"chưa kết luận được"}</small></div></div>`};
+ $("rows").innerHTML=bad.map(row).join("")+(rest.length?`<details><summary class="foot">${rest.length} chiến dịch còn lại: nền tảng báo có lãi, nhưng file đơn không cho biết có thật không</summary>${rest.map(row).join("")}</details>`:"");$("foot").textContent="";}
 const [f,mo,ma]=location.hash.slice(1).split(",");if(mo){$("file").value=f;$("month").value=mo;$("margin").value=ma}draw();
 </script></body></html>

@@ -34,6 +34,7 @@ LACKS = {  # what the file lacks -> codes the page must show, level it can speak
     "refund_day": ({"refund_day"}, "campaign"),
     "refund": ({"refund"}, "campaign"),
     "one_campaign": (set(), "campaign"),
+    "open": ({"open"}, "campaign"),
     "discount": ({"discount"}, "campaign"),
 }
 MISTAKES = {  # one at a time in loader.py: (find, replace)
@@ -46,6 +47,8 @@ MISTAKES = {  # one at a time in loader.py: (find, replace)
     "trừ giảm giá 2 lần": ("gross = [value + less for", "gross = [value for"),
     "đơn hủy vẫn tính": ('"cancelled" if word == "cancelled" else "completed"', '"completed"'),
     "đơn không rõ nguồn biến mất": ("for source, weight in merged.items()]", "for source, weight in merged.items() if source != NO_SOURCE]"),
+    "giờ UTC đọc như giờ Việt Nam": ('if not zone and hour and clock == "utc":', "if False:"),
+    "đơn chưa giao xong coi như chắc chắn bán được": ('"cancelled" if lowest and order.open else order.status', "order.status"),
     "khoản hoàn thứ hai bị mất": ("for day, amount in order.refunds if day is not None]", "for day, amount in order.refunds[:1] if day is not None]"),
 }
 
@@ -98,6 +101,15 @@ def canonical(tables: dict[str, list[tuple]], rename: dict[str, str]) -> dict[st
     }
 
 
+def per_day(lines: Counter) -> Counter:
+    """Add up the spend lines of one campaign and day."""
+    total: dict[tuple, tuple] = {}
+    for (day, cid, cost, claimed), times in lines.items():
+        before = total.get((day, cid), (0, 0))
+        total[day, cid] = (before[0] + cost * times, before[1] + claimed * times)
+    return Counter((*key, *value) for key, value in total.items())
+
+
 def as_tables(data: audit.Data) -> dict[str, list[tuple]]:
     return {"marketing.campaigns": data.campaigns, "marketing.ad_spend": data.spend, "sales.orders": data.orders, "sales.refunds": data.refunds, "sales.order_attribution": data.credit}
 
@@ -130,6 +142,8 @@ def check_styles(data: audit.Data, seed: int, result: dict) -> loader.Loaded:
         result["asked"].update(key.split(".")[-1] for key in asked)
         rename = {} if style.ids else {campaign.replace("\u00a0", " ").strip(): cid for cid, campaign, _ in data.campaigns}
         got, want = canonical(loaded.tables(), rename), canonical(as_tables(data), {})
+        if style.hourly:  # hours are added up per day, so two lines of one day become one
+            got["chi phí"], want["chi phí"] = per_day(got["chi phí"]), per_day(want["chi phí"])
         result["misread"] += [f"{name}: {table} lệch {list((got[table] - want[table]).items())[:2]} thay vì {list((want[table] - got[table]).items())[:2]}" for table in want if got[table] != want[table]]
         result["misread"] += [f"{name}: báo thiếu {loaded.missing} dù file đủ"] if loaded.missing else []
         result["leaked"] += leaked(loaded)
@@ -173,7 +187,7 @@ def check_page(built: page.Page, truth: audit.Truth, channel: dict[str, str], la
     wrong = []
 
     def inside(what: str, low: Decimal | None, high: Decimal, real: Decimal) -> None:
-        if (low is not None and low > real) or real > high or (low is not None and lack not in {"refund", "refund_day"} and low != high):
+        if (low is not None and low > real) or real > high or (low is not None and lack not in {"refund", "refund_day", "open"} and low != high):
             wrong.append(f"{what}: {low}…{high}, thật {real}")
 
     if {line.key for line in built.lines} != set(spend):
@@ -184,6 +198,8 @@ def check_page(built: page.Page, truth: audit.Truth, channel: dict[str, str], la
         if (line.spend, line.claimed) != (spend[line.key], claimed[line.key]):
             wrong.append(f"{line.key} chi / nền tảng báo: {line.spend}, {line.claimed}")
         inside(f"{line.key} thực thu", line.low, line.high, real)
+        if built.level == "total":  # whether ads pay is about the orders ads brought, not about everything the shop sold
+            real = sum((value for cid, value in truth.earned.items() if cid in truth.spend), Decimal(0))
         loss = max(Decimal(0), line.spend - MARGIN * real)
         if loss < line.loss[0] or (line.loss[1] is not None and loss > line.loss[1]):
             wrong.append(f"{line.key} lỗ: {line.loss}, thật {loss}")
@@ -202,8 +218,8 @@ def check_page(built: page.Page, truth: audit.Truth, channel: dict[str, str], la
 def check_lacks(data: audit.Data, seed: int, messy: bool, result: dict) -> None:
     channel, out = {cid: name for cid, _, name in data.campaigns}, blank_sources(data)
     for lack, (codes, level) in {"": (set(), "campaign"), **LACKS}.items():
-        if messy and lack == "refund":
-            continue  # messy orders are refunded more than was paid; a file without amounts cannot show that
+        if messy and lack in {"refund", "open"}:
+            continue  # messy orders are refunded more than was paid: a file without amounts cannot show that, and the loader stops at an open one
         rng, style = random.Random(seed), export.Style()
         loaded, _ = load_like_the_owner(export.ads_files(out, style, rng)[0], export.orders_file(out, style, rng, lack), {"campaign.kind": "id"})
         truth_data = data

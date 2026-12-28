@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
@@ -42,8 +42,9 @@ def open_db(tables: dict[str, list[tuple]]) -> duckdb.DuckDBPyConnection:
     for statement in _schema():
         con.execute(statement)
     for table, rows in tables.items():
-        if rows:
-            con.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(rows[0]))})", rows)
+        for start in range(0, len(rows), 50_000):  # whole columns at a time: one row at a time takes minutes for a real shop
+            columns = [list(column) for column in zip(*rows[start : start + 50_000], strict=True)]
+            con.execute(f"INSERT INTO {table} SELECT {', '.join('unnest(?)' for _ in columns)}", columns)
     return con
 
 
@@ -84,6 +85,23 @@ class Line:
 
 
 @dataclass
+class Claim:
+    """One campaign by the platform's own words, for files whose orders do not say which campaign they came from."""
+
+    key: str
+    name: str
+    channel: str
+    spend: Decimal
+    claimed: Decimal
+    margin: Decimal
+
+    @property
+    def losing(self) -> bool:
+        """Whether it loses money even if every đồng the platform claims is real. The other way round proves nothing."""
+        return self.margin * self.claimed < self.spend
+
+
+@dataclass
 class Page:
     month: date
     level: str
@@ -95,6 +113,7 @@ class Page:
     without_ads: dict[str, tuple[Decimal | None, Decimal]]
     missing: list[str]
     notes: list[str] = field(default_factory=list)
+    claims: list[Claim] = field(default_factory=list)
 
     @property
     def claimed_too_much(self) -> Decimal:
@@ -102,16 +121,35 @@ class Page:
         return max(Decimal(0), self.claimed - self.high)
 
 
-def open_both(loaded: Loaded) -> tuple[audit.DuckConnector, audit.DuckConnector | None]:
-    """Return the database with the highest revenue the files allow, and the lowest one when they leave refunds open."""
+def open_both(loaded: Loaded) -> tuple[audit.DuckConnector, audit.DuckConnector | None, audit.DuckConnector | None]:
+    """Return three databases: the highest revenue the files allow, the lowest one when they leave something open, and the
+    ads report by campaign when the orders do not know campaigns."""
     high = audit.DuckConnector(open_db(loaded.tables()), None)
-    two = not loaded.open_below and {"refund", "refund_day"} & set(loaded.missing)
-    return high, audit.DuckConnector(open_db(loaded.tables(lowest=True)), None) if two else None
+    two = not loaded.open_below and {"refund", "refund_day", "open"} & set(loaded.missing)
+    low = audit.DuckConnector(open_db(loaded.tables(lowest=True)), None) if two else None
+    return high, low, audit.DuckConnector(open_db(loaded.ads), None) if loaded.level != "campaign" else None
+
+
+def _calendar(loaded: Loaded, start: date, end: date) -> list[str]:
+    """Return what the files leave out of this month: days before the first line, after the last one, and holes in the ads."""
+    said, last_day = [], end - timedelta(days=1)
+    for what, seen in (("Báo cáo quảng cáo", loaded.ads_days), ("File đơn", {order.day for order in loaded.orders})):
+        inside = sorted(day for day in seen if start <= day < end)
+        if not inside:
+            said.append(f"{what} không có dòng nào trong tháng này.")
+        elif min(seen) > start or max(seen) < last_day:
+            said.append(f"{what} chỉ có từ {max(start, min(seen)):%d/%m} đến {min(last_day, max(seen)):%d/%m}.")
+    whole = (max(loaded.ads_days) - min(loaded.ads_days)).days + 1
+    if len(loaded.ads_days) >= 0.9 * whole:  # a report that skips many days is a shop that does not advertise daily
+        holes = [day for number in range(whole) if start <= (day := min(loaded.ads_days) + timedelta(days=number)) < end and day not in loaded.ads_days]
+        if holes:
+            said.append(f"Báo cáo quảng cáo trống ngày {', '.join(f'{day:%d/%m}' for day in holes)}: nếu hôm đó có chạy thì tiền chi thật cao hơn.")
+    return said
 
 
 def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Decimal) -> Page:
     """Build the page of ``[start, end)``; ``margin`` is the profit left of 1 đồng of revenue before ads, e.g. 0.3."""
-    high_db, low_db = databases
+    high_db, low_db, ads_db = databases
     spend, spend_all = ask(high_db, "ad_spend", start, end)
     claimed, claimed_all = ask(high_db, "attributed_revenue", start, end)
     high, high_all = ask(high_db, "reconciled_revenue", start, end)
@@ -126,7 +164,21 @@ def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Deci
     def lowest(cid: str) -> Decimal | None:
         return None if low_all is None else low.get(cid, Decimal(0))
 
-    lines = [Line(cid, *names[cid], cost, claimed.get(cid, Decimal(0)), lowest(cid), high.get(cid, Decimal(0)), margin) for cid, cost in spend.items()]
+    # For the whole shop, "real" holds the orders that came without ads too: it can prove a loss, never a profit.
+    lines = [Line(cid, *names[cid], cost, claimed.get(cid, Decimal(0)), None if loaded.level == "total" else lowest(cid), high.get(cid, Decimal(0)), margin) for cid, cost in spend.items()]
     lines.sort(key=lambda line: (-line.loss[0], -line.spend, line.key))
     others = {cid: (lowest(cid), value) for cid, value in high.items() if cid not in spend}
-    return Page(start, loaded.level, spend_all, claimed_all, low_all, high_all, lines, others, [MISSING[code] for code in loaded.missing], loaded.notes)
+    claims = []
+    if ads_db is not None:
+        told = {cid: (name, channel) for cid, name, channel in loaded.ads["marketing.campaigns"]}
+        by_platform = ask(ads_db, "attributed_revenue", start, end)[0]
+        claims = [Claim(cid, *told[cid], cost, by_platform.get(cid, Decimal(0)), margin) for cid, cost in ask(ads_db, "ad_spend", start, end)[0].items()]
+        claims.sort(key=lambda claim: (margin * claim.claimed - claim.spend, claim.key))
+    here = [order for order in loaded.orders if start <= order.day < end]
+    left_open = {
+        "open": any(order.open for order in here),
+        "refund": any(order.refund_unknown for order in here),
+        "refund_day": any(day is None for order in here for day, _ in order.refunds),
+    }
+    missing = [MISSING[code] for code in loaded.missing if left_open.get(code, True)] + _calendar(loaded, start, end)
+    return Page(start, loaded.level, spend_all, claimed_all, low_all, high_all, lines, others, missing, loaded.notes, claims)

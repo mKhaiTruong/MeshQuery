@@ -1,0 +1,39 @@
+{
+ "asked": [
+  "ads0.clock",
+  "ads0.channel"
+ ],
+ "seconds": [
+  6.1,
+  12.2
+ ],
+ "cells": 20,
+ "campaigns": 45,
+ "verdicts": {
+  "0.2": {
+   "called": 36,
+   "blamed_wrongly": [],
+   "really_losing": 47,
+   "caught": 36
+  },
+  "0.3": {
+   "called": 19,
+   "blamed_wrongly": [],
+   "really_losing": 36,
+   "caught": 19
+  },
+  "0.4": {
+   "called": 14,
+   "blamed_wrongly": [],
+   "really_losing": 20,
+   "caught": 14
+  },
+  "0.5": {
+   "called": 10,
+   "blamed_wrongly": [],
+   "really_losing": 16,
+   "caught": 10
+  }
+ },
+ "leaks": []
+}

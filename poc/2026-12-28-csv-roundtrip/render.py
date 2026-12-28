@@ -23,6 +23,22 @@ def number(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
 
+def facts_of(built: page.Page) -> dict:
+    """Return what the page needs of one month."""
+    return {
+        "level": built.level, "spend": number(built.spend), "claimed": number(built.claimed), "low": number(built.low), "high": number(built.high), "missing": built.missing,
+        "lines": [[line.name, line.channel, number(line.spend), number(line.claimed), number(line.low), number(line.high)] for line in built.lines],
+        "others": {cid: number(high) for cid, (_, high) in built.without_ads.items() if high},
+        "claims": [[claim.name, claim.channel, number(claim.spend), number(claim.claimed)] for claim in built.claims],
+    }
+
+
+def write(output: Path, files: dict[str, str], months: list[str], pages: dict[str, dict]) -> None:
+    facts = json.dumps({"files": files, "months": months, "pages": pages}, ensure_ascii=False).replace("</", "<\\/")
+    output.write_text(Path(__file__).with_name("leak_template.html").read_text(encoding="utf-8").replace("/*DATA*/", facts), encoding="utf-8")
+    print(output, len(pages), "trang")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("leak.html"))
@@ -33,15 +49,8 @@ def main() -> None:
         loaded = loader.load(export.ads_files(out, style, random.Random(5))[0], export.orders_file(out, style, random.Random(5), lack))
         databases = page.open_both(loaded)
         for start, end in check.MONTHS:
-            built = page.build(loaded, databases, start, end, check.MARGIN)
-            pages[f"{lack}|{start:%m/%Y}"] = {
-                "spend": number(built.spend), "claimed": number(built.claimed), "low": number(built.low), "high": number(built.high), "missing": built.missing,
-                "lines": [[line.name, line.channel, number(line.spend), number(line.claimed), number(line.low), number(line.high)] for line in built.lines],
-                "others": {cid: number(high) for cid, (_, high) in built.without_ads.items() if high},
-            }
-    facts = json.dumps({"files": FILES, "pages": pages}, ensure_ascii=False).replace("</", "<\\/")
-    args.output.write_text(Path(__file__).with_name("leak_template.html").read_text(encoding="utf-8").replace("/*DATA*/", facts), encoding="utf-8")
-    print(args.output, len(pages), "trang")
+            pages[f"{lack}|{start:%m/%Y}"] = facts_of(page.build(loaded, databases, start, end, check.MARGIN))
+    write(args.output, FILES, [f"{start:%m/%Y}" for start, _ in check.MONTHS], pages)
 
 
 if __name__ == "__main__":
