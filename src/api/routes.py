@@ -61,7 +61,7 @@ from src.services.llm import (
     stub_planner_llm,
 )
 from src.services.llm_cache import NOT_RECORDED
-from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES
+from src.services.llm_transport import BUSY, BUSY_MESSAGE, BUSY_MINUTES, UNPAID, UNPAID_MESSAGE
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_builder import DOMAIN_LABELS
 from src.services.report_regeneration import ReportRegenerationError
@@ -359,6 +359,10 @@ def _build_error_response(exc: Exception, ticket_id: str | None) -> JSONResponse
         return JSONResponse(
             status_code=503, content={"code": BUSY, "message": BUSY_MESSAGE}, headers={"Retry-After": str(BUSY_MINUTES * 60)}
         )
+    if isinstance(exc, (PlannerError, ReportRegenerationError)) and str(exc) == UNPAID:
+        # Gửi lại vô ích cho tới khi có người nạp tiền / nâng trần: cảnh báo `provider_unpaid` kêu ngay lần đầu (catalog/alerts.yaml).
+        logger.error("llm provider out of money ticket=%s", ticket_id)
+        return JSONResponse(status_code=503, content={"code": UNPAID, "message": UNPAID_MESSAGE})
     if isinstance(exc, ReportRegenerationError):
         logger.error("report regeneration failed ticket=%s reason=%s", ticket_id, exc)
         return JSONResponse(

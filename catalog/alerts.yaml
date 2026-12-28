@@ -28,6 +28,14 @@ planner_errors:
   cooldown_s: 900
   message: "Planner / tạo báo cáo lỗi kỹ thuật liên tục (502/500). Kiểm tra provider (OpenRouter status, credit) và log."
 
+provider_unpaid:
+  stage: api_error
+  outcome: "provider_unpaid"
+  threshold: 1
+  window_s: 60
+  cooldown_s: 3600
+  message: "AI ngưng hẳn: nhà cung cấp từ chối vì hết tiền hoặc chạm trần chi. Nạp credit, hoặc nâng trần của key / workspace trên trang OpenRouter. Gửi lại không giúp được gì."
+
 rate_limited:
   stage: api_error
   outcome: "rate_limited"

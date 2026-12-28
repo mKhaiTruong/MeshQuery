@@ -1,5 +1,6 @@
 /** App hỏi lại: câu hỏi phải nói rõ thiếu gì, và nút bấm phải là câu trả lời (mỗi lần bấm tốn 1 trong 3 lượt). */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { RATE_LIMITED_MESSAGE } from "../lib/api-error";
 import { answersOf, askBack, english, weekDates } from "../lib/ask-back";
@@ -89,6 +90,7 @@ test("câu đã trả lời: bấm Yes thì hiện điều đã xác nhận, câ
 });
 
 test("lỗi của app hiện bằng tiếng Anh ở UI Manager / Analyst; câu lạ thì giữ nguyên", () => {
-  for (const x of ["Planner tạm thời lỗi, vui lòng thử lại.", "Không kết nối được backend", RATE_LIMITED_MESSAGE]) assert.match(english(x)!, /^[\x20-\x7e’]+$/);
+  const UNPAID = readFileSync("../src/services/llm_transport.py", "utf8").match(/UNPAID_MESSAGE = "(.+)"/)![1];
+  for (const x of ["Planner tạm thời lỗi, vui lòng thử lại.", "Không kết nối được backend", RATE_LIMITED_MESSAGE, UNPAID]) assert.match(english(x)!, /^[\x20-\x7e’]+$/);
   assert.equal(english("Nêu rõ trường cần sửa và giá trị mới."), "Nêu rõ trường cần sửa và giá trị mới.");
 });

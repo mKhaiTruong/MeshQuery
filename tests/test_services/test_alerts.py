@@ -158,6 +158,12 @@ def test_api_errors_are_counted_for_alerting():
     assert MONITOR.snapshot()["api_error"] == {"not_found": 1}
 
 
+def test_an_ai_account_without_money_alerts_at_the_first_refusal():
+    """Three generic errors in five minutes is too slow: nothing works until somebody tops the account up."""
+    engine = AlertEngine(load_rules(), lambda _alert: None)
+    assert [alert.rule for alert in engine.observe("api_error", "provider_unpaid")] == ["provider_unpaid"]
+
+
 def test_webhook_flag_is_secret_in_snapshot(monkeypatch):
     monkeypatch.setenv("ALERT_DISCORD_WEBHOOK", WEBHOOK)
     assert flags.flag("alert_discord_webhook") == WEBHOOK

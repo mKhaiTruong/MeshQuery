@@ -52,6 +52,7 @@ const ENGLISH: Record<string, string> = {
   "SQL mẫu Sales chưa hỗ trợ lọc độc lập theo kênh.": "The sales data has no channels, so I can’t filter it by channel.",
   // Lỗi của app, không phải của câu hỏi
   "Planner tạm thời lỗi, vui lòng thử lại.": "The AI didn’t answer. Try again.",
+  "AI đang tạm ngưng vì hết hạn mức chi. Câu của bạn không sai: hãy báo người quản trị, rồi gửi lại sau.": "The AI is paused: its budget has run out. Your question is fine. Tell your admin, then send it again later.",
   "App đang chạy ở chế độ phát lại nên không gọi AI, mà câu này chưa có bản ghi.":
     "This app is in replay mode, so it can’t ask the AI, and this wording has no saved answer. Restart it with --llm-cache readwrite.",
   "Không dựng được kế hoạch truy vấn.": "The plan couldn’t be built. Try again.",
