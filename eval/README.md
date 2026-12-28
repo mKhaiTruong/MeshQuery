@@ -1,6 +1,22 @@
 # Eval
 
-Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng nhãn) trước; live chỉ để chốt số.
+## App đúng bao nhiêu
+
+AI thật, mỗi câu hỏi 2 lần, phải đúng cả 2.
+
+| Bộ câu | Đúng |
+|---|---|
+| Đề đã dùng để sửa app: [ar12](ar12/README.md) · [ho1](ho1/README.md) | 107 / 107 · 104 / 106 |
+| **Đề lạ**, chấm lần đầu: [human_ladder](../poc/2026-12-27-ladder-live/README.md) | **114 / 160 (71%)** |
+| Số trong báo cáo so với phép tính viết riêng: [numbers](numbers/README.md) | 0 sai / 11.069 báo cáo |
+
+Khoảng $0.001 mỗi câu · nửa số câu trả lời trong 4–6 giây, 95% dưới 9 giây.
+
+Đề lạ mới 71% nên app **chưa mở cho người dùng thật**: [GO_LIVE.md](../GO_LIVE.md). Đã sửa lỗi lớn nhất (144 / 160), nhưng từ lúc đó nó cũng thành đề luyện, phải chấm lại bằng đề mới.
+
+## Các bộ đo
+
+Chạy `--mode echo` ($0, LLM giả trả đúng nhãn) trước; live chỉ để chốt số.
 
 | Thư mục / file | Đo gì |
 |---|---|
@@ -15,6 +31,7 @@ Mọi bộ đo của MeshQuery. Chạy `--mode echo` ($0, LLM giả trả đúng
 | `campaigns/` | "Campaign nào / lọc campaign" không được ra 1 số tổng: 19 câu, nửa sau là câu hỏi 1 số tổng thật |
 | `numbers/` | Mọi con số trong báo cáo so với phép tính thứ hai viết riêng, trên seed + dữ liệu ngẫu nhiên; `--break-it` cài lỗi vào SQL để thử chính bộ soát. $0, ~1 phút |
 | `backend_e2e.md` (`run_backend_e2e.py`) | 30 câu đi trọn API thật: tạo ticket → 2 cổng → báo cáo Manager đọc, so với đáp án tính riêng. $0, ~5 giây; pytest chạy cả 30 |
+| `human_ladder/` | 40 ý hỏi × 4 kiểu gõ của người thật (lịch sự → gõ vội), 160 câu |
 | `junk/` | Câu nhảm cho junk gate |
 | `rag_sql_guard/` | Bộ bẫy SQL cho `rag_sql_guard` |
 | `FLAKY_MAP.md` (`flaky_map.py`) | Câu nào lật kết quả giữa các lượt live |

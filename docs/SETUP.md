@@ -126,7 +126,7 @@ Khi cả hai DB báo `healthy`, kiểm tra schema, reader và số liệu mẫu 
 .\.venv\Scripts\python.exe scripts\run_golden_sql.py
 ```
 
-PostgreSQL tự chạy schema, dữ liệu mẫu và script tạo reader trong `db/*/init` khi volume mới được khởi tạo. Volume `marketing_data_v2` và `sales_data_v2` được dùng lại qua các lần chạy. Thay file seed hoặc mật khẩu cấu hình không chạy lại script init trên volume có sẵn. Kiểm tra dữ liệu và cấu hình trước khi đổi volume. Lệnh `down -v` xóa dữ liệu trong volume. [Hướng dẫn DB](db/README.md)
+PostgreSQL tự chạy schema, dữ liệu mẫu và script tạo reader trong `db/*/init` khi volume mới được khởi tạo. Volume `marketing_data_v2` và `sales_data_v2` được dùng lại qua các lần chạy. Thay file seed hoặc mật khẩu cấu hình không chạy lại script init trên volume có sẵn. Kiểm tra dữ liệu và cấu hình trước khi đổi volume. Lệnh `down -v` xóa dữ liệu trong volume. [Hướng dẫn DB](../db/README.md)
 
 ### 5. Khởi động FastAPI
 
@@ -183,7 +183,7 @@ docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.ym
 docker compose --env-file .env.db -f docker-compose.yml -f docker-compose.web.yml ps
 ```
 
-File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PUBLIC_USE_MOCK=0` lúc build. [Cấu hình Compose cho giao diện](docker-compose.web.yml) · [Runbook MVP1](runbook-mvp1.md)
+File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PUBLIC_USE_MOCK=0` lúc build. [Cấu hình Compose cho giao diện](../docker-compose.web.yml) · [Runbook MVP1](runbook-mvp1.md)
 
 ## Biến môi trường
 
@@ -203,8 +203,8 @@ File bổ sung cấu hình proxy tới `http://backend:8000` và nhúng `NEXT_PU
 | `APP_ENV`, `CORS_ORIGINS` | `.env` | Môi trường backend và origin được phép gọi trực tiếp | Tùy chọn | `development`, `http://localhost:3000` |
 | `LLM_DAILY_CAP` | `.env` | Trần số lượt gọi LLM thật mỗi ngày, đếm chung mọi user; hết → `429 rate_limited` | Tùy chọn, mặc định `150` | `150` |
 | `TICKET_DB_URL` | `.env` | Postgres lưu ticket (JSONB) và bộ đếm `LLM_DAILY_CAP`; rỗng → lưu RAM | Tùy chọn; nên đặt trên môi trường deploy | `postgresql://tickets_app:<mật-khẩu>@127.0.0.1:5435/tickets` |
-| `PLANNER_RAG_ENABLED` | `.env` | Bật RAG tài liệu nghiệp vụ cho Planner | Tùy chọn, mặc định `0` (live đang `1`) | `0` |
-| `PLANNER_RAG_EXAMPLES` | `.env` | Bật RAG few-shot (top-4 ví dụ) cho Planner; cần `OPENAI_API_KEY` để embed | Tùy chọn, mặc định `0` (live đang `1`) | `0` |
+| `PLANNER_RAG_ENABLED` | `.env` | Bật RAG tài liệu nghiệp vụ cho Planner | Tùy chọn, mặc định `1` | `1` |
+| `PLANNER_RAG_EXAMPLES` | `.env` | Bật RAG few-shot (top-4 ví dụ) cho Planner; cần `OPENAI_API_KEY` để embed | Tùy chọn, mặc định `1` | `1` |
 | `LANGCHAIN_TRACING_V2` | `.env` | Bật tracing nếu đã cấu hình LangSmith | Tùy chọn | `false` |
 | `NEXT_PUBLIC_USE_MOCK` | `web/.env.local` | Chọn API thật hay mock ở giao diện | Đặt `0` cho demo thật | `0` |
 | `NEXT_PUBLIC_AUTO_LOGIN` | `web/.env.local` | `1` = tự đăng nhập user demo, bỏ trang giới thiệu + màn đăng nhập; bản build luôn tắt. `scripts/local_stack.py` tự bật (`--login` để hiện lại) | Tùy chọn | `0` |

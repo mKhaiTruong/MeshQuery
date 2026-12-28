@@ -1,0 +1,35 @@
+# POC
+
+Thử nhỏ trước khi làm thật. Mỗi thư mục 1 thẻ: giả thuyết, mốc so sánh và ngưỡng **viết trước khi đo**, rồi số đo và kết luận. Trượt ngưỡng thì không gộp.
+
+## ✅ Đã vào app
+
+| Ý | Trước → sau |
+|---|---|
+| [Nút bấm mỗi lần hỏi lại](2026-12-27-ask-back-buttons/README.md) | không có nút: 26% → 5% |
+| [Gõ tay câu trả lời như bấm nút](2026-12-27-typed-answers/README.md) | 3 → 13 / 14 cuộc |
+| [Đổi kỳ giữa lúc trả lời](2026-12-27-changed-period/README.md) | 0 → 8 / 8 |
+| [Đổi chỉ số, kênh giữa lúc trả lời](2026-12-28-changed-subject/README.md) | 0 → 12 / 12 |
+| [Tab để sửa câu app hiểu](2026-12-28-tab-sentence/README.md) | 8 → 26 / 28, kế hoạch sai ý 6 → 0 |
+| [Hỏi thứ app không có thì nói thẳng](2026-12-27-out-of-scope/README.md) | 0 → 53 / 60 câu, chấm lần đầu |
+| [Model chọn 1 đáp án để kiểm AI](2026-12-27-one-pass-decisions/README.md) | đúng hơn, nhanh hơn 14–16% |
+| [Danh sách ticket chỉ đọc dòng đã đổi](2026-12-28-ticket-list/README.md) | nhanh hơn 44–65 lần ở 1.000 ticket |
+| [Nhớ khung câu, chỉ thay tháng](2026-12-25-question-frames/README.md) | câu cũ, tháng khác: 0 lời gọi AI |
+| [Lọc câu nhảm](2026-12-14-junk-input-filter/README.md) | từ khoá + AI được, embedding không |
+
+Cách nói quen thuộc: [từng kênh](2026-12-27-per-channel/README.md) · [kênh nào tốn nhất](2026-12-27-rank-channels/README.md) · [một khoảng tháng](2026-12-27-recent-months-total/README.md) · [tuần trước](2026-12-27-relative-periods/README.md) · [tiêu tiền](2026-12-27-spending-words/README.md) · [tháng 10 - 2026](2026-12-28-month-year-spelling/README.md)
+
+## ❌ Bỏ
+
+| Ý | Vì |
+|---|---|
+| [Cho Planner nghĩ từng bước](2026-12-27-chain-of-thought/README.md) | vẫn 114 / 160 |
+| [Dùng thẳng model mạnh](2026-12-27-strong-planner/README.md) | làm rớt câu đang đúng |
+| [Ép AI trả đúng schema](2026-12-27-structured-outputs/README.md) | không có lỗi nào để chữa |
+| [Câu đơn giản thì code tự lập kế hoạch](2026-12-25-plan-without-llm/README.md) | không sai, nhưng phủ quá ít câu |
+| [Báo động khi loại câu hỏi lệch](2026-12-27-intent-drift/README.md) | câu bình thường cũng kêu |
+| [Cố tình làm hỏng code để thử test](2026-12-27-mutation-tests/README.md) | chậm, vướng bộ nhớ dùng chung |
+
+## ⏸️ Dở dang hoặc chỉ đo
+
+[Câu người thật gõ, AI thật](2026-12-27-ladder-live/README.md) · [Manager trả lời lộn xộn](2026-12-27-messy-answers/README.md) · [Nói rõ kỳ chính](2026-12-27-restated-period/README.md) · [Ước lượng câu quá nặng](2026-12-28-explain/README.md) · [MLflow tìm lỗi](2026-12-21-mlflow-issue-detection/README.md) · [Dạy model nhỏ thay Planner](2026-12-21-planner-distill-qwen/README.md)

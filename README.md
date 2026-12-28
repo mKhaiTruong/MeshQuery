@@ -1,53 +1,49 @@
 # MeshQuery
 
-**Hỏi số liệu bằng tiếng Việt, nhận lại con số đã đối soát giữa Marketing và Sales, kèm bằng chứng.**
+**Hỏi số liệu bằng tiếng Việt, nhận báo cáo đã đối soát giữa Marketing và Sales.**
 
-![Reported ROAS vs Reconciled ROAS](web/public/landing/roas-reconcile.webp)
+![Manager hỏi, app trả lời kèm biểu đồ](docs/images/manager.webp)
 
-## 😣 Ai đau
+Manager hỏi → AI đọc câu hỏi thành kế hoạch → **Analyst duyệt kế hoạch** → app chạy SQL → **Analyst duyệt báo cáo** → Manager nhận số.
 
-**Manager ở shop bán lẻ / thương mại điện tử** chạy quảng cáo trên Facebook, TikTok, Google.
-Nền tảng nói chiến dịch lời (ROAS 6.5), nhưng tiền thật về sau khi trừ đơn huỷ, hoàn tiền thì chỉ còn ROAS 2.6.
-Họ đang dồn tiền vào chiến dịch lỗ mà không biết.
+AI chỉ đọc câu hỏi. SQL là mẫu có sẵn, chạy bằng tài khoản chỉ đọc.
 
-## 🧱 Bottleneck
+## Chạy thử
 
-- Số quảng cáo nằm ở **Marketing**, đơn hàng và hoàn tiền nằm ở **Sales**: 2 nguồn, 2 team, không chung bảng.
-- Manager không viết được SQL → mỗi câu hỏi là 1 ticket cho Analyst → chờ vài ngày.
-- Analyst ghép tay 2 nguồn trên Excel → dễ dính bẫy: lệch kỳ, tính cả đơn huỷ, chiến dịch chỉ có ở 1 bên, chia cho chi phí 0.
-- Để AI tự viết SQL thì nhanh, nhưng không ai dám tin con số.
-
-## ✅ MeshQuery giúp gì
-
-| | |
-|---|---|
-| 💬 **Hỏi như nói chuyện** | "Tháng 10, campaign nào ROAS báo cáo cao mà thực tế thấp?" (có dấu, không dấu, viết tắt đều được) |
-| 🔒 **AI không viết SQL** | LLM chỉ đọc câu hỏi ra tham số; SQL lấy từ ngân hàng mẫu đã duyệt, chạy bằng tài khoản chỉ đọc |
-| ⚖️ **Đối soát tự động** | Ghép Marketing × Sales theo kỳ × chiến dịch, tính ROAS thật bằng code, gắn cờ chiến dịch lệch |
-| 👀 **Người duyệt 2 cửa** | Analyst duyệt kế hoạch truy vấn trước khi chạy và duyệt báo cáo trước khi gửi; con số không khớp dữ liệu → bị chặn |
-| 🤔 **Biết hỏi lại, biết từ chối** | Thiếu kỳ → hỏi lại kèm gợi ý; hỏi ngoài dữ liệu / đòi xoá dữ liệu → từ chối |
-
-## 📊 Số đo
-
-| | |
-|---|---|
-| Đúng trạng thái trên câu chưa thấy (26 câu) | **53.8% → 96.2%** sau RAG 2 tầng |
-| Eval live 213 câu (2 bộ) | 210 / 213 hành xử đúng |
-| Chi phí | ~**$0.001** mỗi câu |
-| Độ trễ | p50 ~5s · p95 < 9s |
-
-Cách đo và giới hạn: [eval/ar12](eval/ar12/README.md) · [eval/ho1](eval/ho1/BASELINE_HO1.md) · [GO_LIVE.md](GO_LIVE.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
-
-## 🚀 Chạy thử
+Cần Node.js 22 trở lên. Bản này dùng dữ liệu giả trong trình duyệt: không cần backend, không cần API key.
 
 ```bash
-cp .env.example .env && cp .env.db.example .env.db
-echo "PLANNER_LLM=stub" >> .env   # LLM giả, không cần API key, không tốn tiền
-docker compose --env-file .env.db up -d marketing_db sales_db
-pip install -r requirements.txt && uvicorn src.main:app --reload    # http://localhost:8000/docs
-cd web && npm ci && npm run dev                                      # http://localhost:3000
+git clone https://github.com/mKhaiTruong/MeshQuery.git
+cd MeshQuery/web
+npm ci
+npm run dev
 ```
 
-Cài đặt chi tiết: [docs/SETUP.md](docs/SETUP.md) · Kiến trúc: [ARCHITECTURE.md](ARCHITECTURE.md)
+Mở http://localhost:3000/app ở 2 tab, mỗi tab 1 vai:
 
-**Stack:** FastAPI · LangChain · OpenAI · PostgreSQL · Next.js · OpenTelemetry. Giấy phép [MIT](LICENSE).
+| Vai | Mã | Mật khẩu |
+|---|---|---|
+| Manager | `1111` | `demo123` |
+| Analyst | `2222` | `demo123` |
+
+1. **Manager** hỏi: *Tháng 10/2026, campaign nào có Reported ROAS cao nhưng Reconciled ROAS thấp?*
+2. **Analyst** mở thẻ câu hỏi, chấm ✓ từng thẻ kế hoạch → **Approve & run** → giữ hoặc bỏ từng nhận định của AI → **Send to the Manager**.
+3. **Manager** thấy báo cáo ngay dưới câu hỏi.
+
+Chạy với AI và PostgreSQL thật: [docs/SETUP.md](docs/SETUP.md).
+
+## Xem thêm
+
+| | |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Các phần nối với nhau ra sao |
+| [src/](src/README.md) | Backend: hiểu câu hỏi, 2 cổng duyệt, tính số |
+| [web/](web/README.md) | Giao diện Manager và Analyst |
+| [catalog/](catalog/README.md) | Luật, từ vựng, công tắc, mẫu SQL được phép chạy |
+| [prompts/](prompts/README.md) | Prompt của từng bước AI |
+| [db/](db/README.md) | Schema và dữ liệu mẫu |
+| [eval/](eval/README.md) | App đúng bao nhiêu, đo thế nào |
+| [poc/](poc/README.md) | Ý tưởng đã thử: cái nào được, cái nào bỏ |
+| [tests/](tests/README.md) · [scripts/](scripts/README.md) · [docs/](docs/README.md) | Test, công cụ, tài liệu |
+
+[MIT](LICENSE)
