@@ -64,6 +64,9 @@ test("backend đã hỏi rõ thì dùng câu của backend", () => {
   const proposal = { interpretation: "Ý bạn là: ROAS đối soát tháng 10/2026?", slots: { metric: "reconciled_roas" } };
   const e = { ...err(["Cung cấp kỳ chính, kèm năm."], proposal.interpretation), proposal } as Parameters<typeof askBack>[0];
   assert.deepEqual(askBack(e), { ask: "Did you mean: ROAS đối soát tháng 10/2026?", chips: [] });
+  // Nút tháng nói lại đúng điều Yes đã nói thì bỏ; tháng khác hoặc chỉ số khác thì giữ.
+  const both = { ...err(["Tháng 10/2026", "Tháng 1/2026", "Dùng ROAS báo cáo."], proposal.interpretation), proposal } as Parameters<typeof askBack>[0];
+  assert.deepEqual(askBack(both).chips, ["Tháng 1/2026", "Dùng ROAS báo cáo."]);
   assert.deepEqual(askBack(null), { ask: undefined, chips: [] });
 });
 
