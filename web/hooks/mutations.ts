@@ -106,7 +106,7 @@ function reportReviseToast(v: TicketView, prev: DraftReport | null): [string, "s
     : [`Đã trình bày lại — bản nháp ${n}`, "success"];
 }
 
-/** Xoá ticket (History /manager): bỏ ngay khỏi danh sách trong cache, rồi làm mới từ server. */
+/** Xoá ticket (History /manager, câu đã viết lại trong chat): bỏ ngay khỏi danh sách trong cache, rồi làm mới từ server. */
 export function useDeleteTicket() {
   const qc = useQueryClient();
   const { user } = useDemoUser();

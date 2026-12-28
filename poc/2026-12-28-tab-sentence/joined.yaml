@@ -1,0 +1,235 @@
+edit:
+- q: chi phí quảng cáo tháng 10
+  a:
+  - chi phí quảng cáo tháng 10/2026, chỉ kênh TikTok
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - tiktok
+- q: cp qc t9
+  a:
+  - chi phí quảng cáo tháng 9/2026, không tính Facebook
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    exclude:
+    - facebook
+- q: chi phí quảng cáo facebook tháng 10
+  a:
+  - chi phí quảng cáo tháng 10/2026, chỉ kênh TikTok
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - tiktok
+- q: chi phí quảng cáo google tháng 8
+  a:
+  - chi phí quảng cáo tháng 8/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-08-01'
+- q: roas đối soát tháng 10
+  a:
+  - ROAS đối soát tháng 9/2026
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-09-01'
+- q: roas ds t11 trừ email
+  a:
+  - ROAS đối soát tháng 11/2026
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-11-01'
+- q: roas báo cáo tháng 9
+  a:
+  - ROAS đối soát tháng 9/2026
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-09-01'
+- q: doanh thu quy gán tháng 10
+  a:
+  - chi phí quảng cáo tháng 10/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+- q: doanh thu đối soát t11
+  a:
+  - doanh thu quy gán tháng 10/2026, chỉ kênh Google
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    channels:
+    - google
+- q: campaign t10 cp cao
+  a:
+  - top 5 chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    rank:
+    - 5
+    - desc
+- q: top 5 chiến dịch có doanh thu đối soát cao nhất t11
+  a:
+  - top 3 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 3
+    - desc
+- q: top 5 chiến dịch có doanh thu quy gán cao nhất t10
+  a:
+  - top 5 chiến dịch có doanh thu quy gán thấp nhất tháng 10/2026
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    rank:
+    - 5
+    - asc
+- q: các chiến dịch có roas đối soát dưới 1 trong t10
+  a:
+  - các chiến dịch có ROAS đối soát dưới 2 tháng 10/2026
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-10-01'
+    threshold: 2
+- q: chi phí quảng cáo tháng 10
+  a:
+  - chi phí quảng cáo tháng 10/2026 so với tháng 9/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    base: '2026-09-01'
+same:
+- q: cp qc t9
+  a:
+  - chi phí quảng cáo tháng 9/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+- q: ads thang 11, lay fb voi kenh kia
+  a:
+  - chi phí quảng cáo tháng 11/2026, chỉ kênh Facebook
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-11-01'
+    channels:
+    - facebook
+- q: roas ds t11 trừ email
+  a:
+  - ROAS đối soát tháng 11/2026, không tính Email
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-11-01'
+    exclude:
+    - email
+- q: doanh thu quy gán của fb và gg tháng 10
+  a:
+  - doanh thu quy gán quảng cáo tháng 10/2026, chỉ kênh Facebook và Google
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    channels:
+    - facebook
+    - google
+- q: top 5 chiến dịch có doanh thu đối soát cao nhất t11
+  a:
+  - 5 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 5
+    - desc
+- q: campaign nào tốn chi phí quảng cáo nhất t10
+  a:
+  - chiến dịch nào có chi phí quảng cáo cao nhất tháng 10/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    rank:
+    - 1
+    - desc
+- q: các chiến dịch có roas đối soát dưới 1 trong t10
+  a:
+  - các chiến dịch có ROAS đối soát dưới 1 tháng 10/2026
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-10-01'
+    threshold: 1
+- q: campaign nào chi trên 5 triệu tiền quảng cáo t9
+  a:
+  - các chiến dịch có chi phí quảng cáo trên 5.000.000đ tháng 9/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    threshold: 5000000
+later:
+- q: top 5 chiến dịch có doanh thu quy gán cao nhất t10
+  a:
+  - 5 chiến dịch có doanh thu quy gán quảng cáo thấp nhất tháng 10/2026
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    rank:
+    - 5
+    - asc
+- q: top 5 chiến dịch có doanh thu đối soát cao nhất t11
+  a:
+  - 3 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 3
+    - desc
+- q: campaign nào chi trên 5 triệu tiền quảng cáo t9
+  a:
+  - các chiến dịch có chi phí quảng cáo trên 10.000.000đ tháng 9/2026
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    threshold: 10000000
+- q: chi phí quảng cáo từng chiến dịch t10
+  a:
+  - chi phí quảng cáo từng chiến dịch tháng 10/2026, chỉ kênh Google
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - google
+- q: chi phí quảng cáo t10 trừ 20 triệu
+  a:
+  - chi phí quảng cáo tháng 10/2026, trừ 30.000.000đ
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'

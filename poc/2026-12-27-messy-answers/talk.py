@@ -32,7 +32,9 @@ def judge(want: str, meant: dict | None, status: str, plan: dict | None) -> str:
     same = got["metric"] == meant["metric"] and got["start"] == str(meant["start"]) and got["base"] == (str(meant["base"]) if "base" in meant else None)
     ranking = next((op["args"] for op in plan["operations"] if "limit" in op["args"]), {})
     same = same and ("rank" not in meant or [ranking.get("limit"), ranking.get("direction")] == meant["rank"])
-    return "ok" if same and sorted(got["channels"]) == sorted(meant.get("channels", [])) and not got["exclude"] else "wrong"
+    limit = next((op["args"] for op in plan["operations"] if "operator" in op["args"]), {})
+    same = same and ("threshold" not in meant or float(limit.get("value") or 0) == meant["threshold"])
+    return "ok" if same and sorted(got["channels"]) == sorted(meant.get("channels", [])) and sorted(got["exclude"]) == sorted(meant.get("exclude", [])) else "wrong"
 
 
 def cases_of(talks: str) -> list[dict]:

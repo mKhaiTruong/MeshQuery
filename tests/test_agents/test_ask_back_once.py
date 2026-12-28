@@ -76,7 +76,7 @@ async def test_which_campaign_spent_most_asks_only_the_month():
 async def test_proposal_names_the_ranking_not_only_the_metric():
     service = _service(_slots("ready", "rank_metric", "ad_spend", ["marketing"], *OCT, **RANK))
     record = await service.create(TicketCreate(question="campaign nào chi nhiều nhất tháng 10"), MGR)
-    assert record.error.message == "Ý bạn là: chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026?"
+    assert record.error.message == "Ý bạn là: chiến dịch nào có chi phí quảng cáo cao nhất tháng 10/2026?"
 
 
 async def test_proposal_names_the_threshold():

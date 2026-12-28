@@ -126,12 +126,15 @@ _OPERATOR_TEXT = {"gt": "trên", "gte": "từ", "lt": "dưới", "lte": "tối �
 def _proposal_subject(candidate: PlannerAnalysis, label: str) -> str:
     """Nói đủ thứ sẽ tính trong câu "Ý bạn là: …", không chỉ tên chỉ số.
 
-    Xếp hạng → "chiến dịch có chi phí quảng cáo cao nhất" / "top 3 chiến dịch có …"; lọc → "các chiến dịch có
+    Xếp hạng → "chiến dịch nào có chi phí quảng cáo cao nhất" / "3 chiến dịch có …"; lọc → "các chiến dịch có
     chi phí quảng cáo trên 5.000.000đ"; query_metric theo campaign → "chi phí quảng cáo từng chiến dịch".
+
+    Manager bấm Tab là câu này thành câu hỏi mới, nên app phải đọc lại được nó (tests/test_agents/test_proposal_reads_back.py).
+    Không viết "top 3 … thấp nhất": "top" nghĩa là cao nhất, app coi 2 chữ đó là trái nhau.
     """
     if ranking := candidate.ranking:
-        count = "" if ranking.limit == 1 else f"top {ranking.limit} "
-        return f"{count}chiến dịch có {label} {'thấp' if ranking.direction == 'asc' else 'cao'} nhất"
+        which = "chiến dịch nào" if ranking.limit == 1 else f"{ranking.limit} chiến dịch"
+        return f"{which} có {label} {'thấp' if ranking.direction == 'asc' else 'cao'} nhất"
     if threshold := candidate.threshold:
         money = threshold.unit == "VND"
         value = f"{threshold.value:,.0f}đ".replace(",", ".") if money else str(threshold.value).replace(".", ",")

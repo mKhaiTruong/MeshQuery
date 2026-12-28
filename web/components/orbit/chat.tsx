@@ -4,16 +4,18 @@
  * - Lượt mới đẩy lượt cũ trôi lên, cuộn lên vẫn xem lại được (Khuê 2026-12-23: "chat cũ biến mất, looks weird"). Tải lại
  *   trang thì bắt đầu trống: xem lại lâu dài là việc của History.
  * - App hỏi lại → trả lời ngay dưới câu hỏi (answer.tsx); ô hỏi lớn ở đáy luôn là câu mới.
+ * - App hỏi lại / từ chối / gửi hỏng → ô hỏi đang trống hiện mờ câu app hiểu, Tab để đưa vào ô rồi sửa. Gửi đi là câu mới; câu đang chờ
+ *   trả lời thì bỏ (nối câu đã sửa vào câu cũ ra kế hoạch sai: poc/2026-12-28-tab-sentence).
  * - Mọi lần đổi trạng thái (đang đọc → Gate 1 → Gate 2 → báo cáo) đều chuyển êm: lời cũ tan, lời mới hiện dần (Morph).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowUp, Waypoints } from "lucide-react";
-import { useTicket } from "@/hooks/tickets";
-import { useCreateTicket } from "@/hooks/mutations";
+import { currentTicket, useTicket } from "@/hooks/tickets";
+import { useCreateTicket, useDeleteTicket } from "@/hooks/mutations";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { QUESTION_MAX, type TicketView } from "@/lib/contract";
 import { ApiRequestError } from "@/lib/api-error";
-import { askBack, CAN_ANSWER, english } from "@/lib/ask-back";
+import { askBack, CAN_ANSWER, english, sentenceBack } from "@/lib/ask-back";
 import { Answer } from "./answer";
 import { stoppedWhy } from "./panels";
 import { ReportView } from "./report";
@@ -24,12 +26,18 @@ const PUSH_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const NEAR_BOTTOM = 80; // px: đang đọc lại lượt cũ (xa đáy hơn mức này) thì không kéo xuống
 const MORPH_OUT_MS = 260; // = morphOut trong orbit.module.css
 
-type Turn = { key: number; question: string; view?: TicketView; error?: unknown };
+type Turn = { key: number; question: string; view?: TicketView; error?: unknown; rewritten?: boolean };
+const idOf = (t: Turn | undefined) => t?.view?.ticket.ticket_id ?? "";
 
 export function Chat() {
   const create = useCreateTicket({ toast: false }); // câu trả lời đã nằm trong khung chat
+  const drop = useDeleteTicket();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [editing, setEditing] = useState<number | null>(null); // lượt có câu đang được viết lại (sau Tab)
+  const last = turns.at(-1);
+  const { data: live } = useTicket(idOf(last));
+  const back = last?.error ? last.question : sentenceBack(live ?? last?.view); // gửi hỏng: đưa lại nguyên câu, khỏi gõ lại
   const input = useRef<HTMLTextAreaElement>(null);
   const { box, thread, toBottom } = usePushUp();
 
@@ -39,24 +47,50 @@ export function Chat() {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  }, [text]);
+  }, [text, back]);
+
+  const write = (next: string) => {
+    setText(next);
+    if (!next) setEditing(null); // xoá sạch = thôi không sửa câu đó nữa
+  };
+  const takeBack = () => {
+    const el = input.current;
+    if (!el || !back || !last) return;
+    setText(back);
+    setEditing(last.key);
+    el.focus();
+    requestAnimationFrame(() => el.setSelectionRange(back.length, back.length));
+  };
 
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     const question = text.trim();
     if (!question || create.isPending) return;
     const key = turns.length;
-    const settle = (got: Partial<Turn>) => setTurns((all) => all.map((t) => (t.key === key ? { ...t, ...got } : t)));
+    const patch = (k: number, got: Partial<Turn>) => setTurns((all) => all.map((t) => (t.key === k ? { ...t, ...got } : t)));
+    const settle = (got: Partial<Turn>) => patch(key, got);
+    // Chỉ bỏ câu còn chờ trả lời; câu bị từ chối đã xong, ở lại History.
+    const old = editing !== null && last?.key === editing && (live ?? last.view)?.ticket.status === "needs_clarification" ? last : undefined;
     toBottom();
-    setTurns((all) => [...all, { key, question }]);
-    setText("");
+    setTurns((all) => [...all.map((t) => (t.key === old?.key ? { ...t, rewritten: true } : t)), { key, question }]);
+    write("");
     // mutateAsync: promise luôn về (callback của mutate() có lúc không chạy).
     create
       .mutateAsync({ question })
-      .then((view) => settle({ view }))
-      .catch((error: unknown) => settle({ error }));
+      .then((view) => {
+        settle({ view });
+        if (old && view.ticket.ticket_id !== currentTicket(idOf(old))) drop.mutate(currentTicket(idOf(old)));
+      })
+      .catch((error: unknown) => {
+        settle({ error });
+        if (old) patch(old.key, { rewritten: false }); // câu mới chưa tới nơi: câu cũ trả lời tiếp được
+      });
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !text && back) {
+      e.preventDefault();
+      takeBack();
+    }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
   };
 
@@ -76,14 +110,20 @@ export function Chat() {
         <textarea
           ref={input}
           className={s.input}
+          data-back={(!text && !!back) || undefined}
           rows={1}
           value={text}
           maxLength={QUESTION_MAX}
-          placeholder="Ask about spend, revenue, ROAS…"
+          placeholder={back ?? "Ask about spend, revenue, ROAS…"}
           aria-label="Question"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => write(e.target.value)}
           onKeyDown={onKey}
         />
+        {!text && back && (
+          <button type="button" className={s.tab} tabIndex={-1} aria-label={`Edit “${back}”`} onClick={takeBack}>
+            Tab
+          </button>
+        )}
         <button type="submit" className={s.send} disabled={!text.trim() || create.isPending} aria-label="Send">
           <ArrowUp size={22} strokeWidth={2.4} />
         </button>
@@ -135,7 +175,7 @@ function usePushUp() {
 /** Lời của app cho 1 lượt: dấu logo đứng yên, phần lời đổi theo trạng thái. Tự cập nhật khi Analyst duyệt (useTicket poll
  *  tới khi ticket xong): Gate 1 / Gate 2 / báo cáo về thẳng chỗ đã hỏi (Khuê 2026-12-22). Bản đầy đủ mở từ History. */
 function Reply({ turn }: { turn: Turn }) {
-  const { data } = useTicket(turn.view?.ticket.ticket_id ?? "");
+  const { data } = useTicket(turn.rewritten ? "" : idOf(turn)); // viết lại rồi thì ticket cũ không còn để hỏi
   const { k, status, body } = lineOf(turn, data ?? turn.view);
   return (
     <div className={s.reply} data-status={status}>
@@ -148,7 +188,8 @@ function Reply({ turn }: { turn: Turn }) {
 }
 
 /** Lời đang hiện: `k` đổi = lời khác hẳn → Morph chuyển cảnh. */
-function lineOf({ error }: Turn, v: TicketView | undefined): { k: string; status: string; body: ReactNode } {
+function lineOf({ error, rewritten }: Turn, v: TicketView | undefined): { k: string; status: string; body: ReactNode } {
+  if (rewritten) return { k: "rewritten", status: "rewritten", body: <Words text="Rewritten below." /> };
   if (error) return { k: "error", status: error instanceof ApiRequestError && error.isBusy ? "busy" : "error", body: <Words text={errorText(error)} /> };
   if (!v) return { k: "reading", status: "reading", body: <span className={s.shimmer}>Reading your question…</span> };
   const { status } = v.ticket;

@@ -352,6 +352,28 @@
 .input::placeholder {
   color: #8a8a8a;
 }
+/* Câu app đưa lại, đang hiện mờ: 1 dòng, dài quá thì nhạt dần ở mép; Tab xong mới thấy đủ. */
+.input[data-back] {
+  white-space: nowrap;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+}
+.tab {
+  flex: none;
+  align-self: center;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--chat-ink) 24%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: color-mix(in srgb, var(--chat-ink) 55%, transparent);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.tab:hover {
+  border-color: var(--chat-ink);
+  color: var(--chat-ink);
+}
 
 .send {
   flex: none;

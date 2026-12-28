@@ -1,0 +1,208 @@
+edit:
+- q: chi phí quảng cáo tháng 10/2026, chỉ kênh TikTok
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - tiktok
+- q: chi phí quảng cáo tháng 9/2026, không tính Facebook
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    exclude:
+    - facebook
+- q: chi phí quảng cáo tháng 10/2026, chỉ kênh TikTok
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - tiktok
+- q: chi phí quảng cáo tháng 8/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-08-01'
+- q: ROAS đối soát tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-09-01'
+- q: ROAS đối soát tháng 11/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-11-01'
+- q: ROAS đối soát tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-09-01'
+- q: chi phí quảng cáo tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+- q: doanh thu quy gán tháng 10/2026, chỉ kênh Google
+  a: []
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    channels:
+    - google
+- q: top 5 chiến dịch có chi phí quảng cáo cao nhất tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    rank:
+    - 5
+    - desc
+- q: top 3 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 3
+    - desc
+- q: top 5 chiến dịch có doanh thu quy gán thấp nhất tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    rank:
+    - 5
+    - asc
+- q: các chiến dịch có ROAS đối soát dưới 2 tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-10-01'
+    threshold: 2
+- q: chi phí quảng cáo tháng 10/2026 so với tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    base: '2026-09-01'
+same:
+- q: chi phí quảng cáo tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+- q: chi phí quảng cáo tháng 11/2026, chỉ kênh Facebook
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-11-01'
+    channels:
+    - facebook
+- q: ROAS đối soát tháng 11/2026, không tính Email
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-11-01'
+    exclude:
+    - email
+- q: doanh thu quy gán quảng cáo tháng 10/2026, chỉ kênh Facebook và Google
+  a: []
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    channels:
+    - facebook
+    - google
+- q: 5 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 5
+    - desc
+- q: chiến dịch nào có chi phí quảng cáo cao nhất tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    rank:
+    - 1
+    - desc
+- q: các chiến dịch có ROAS đối soát dưới 1 tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_roas
+    start: '2026-10-01'
+    threshold: 1
+- q: các chiến dịch có chi phí quảng cáo trên 5.000.000đ tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    threshold: 5000000
+later:
+- q: 5 chiến dịch có doanh thu quy gán quảng cáo thấp nhất tháng 10/2026
+  a: []
+  want: ready
+  plan:
+    metric: attributed_revenue
+    start: '2026-10-01'
+    rank:
+    - 5
+    - asc
+- q: 3 chiến dịch có doanh thu đối soát cao nhất tháng 11/2026
+  a: []
+  want: ready
+  plan:
+    metric: reconciled_revenue
+    start: '2026-11-01'
+    rank:
+    - 3
+    - desc
+- q: các chiến dịch có chi phí quảng cáo trên 10.000.000đ tháng 9/2026
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-09-01'
+    threshold: 10000000
+- q: chi phí quảng cáo từng chiến dịch tháng 10/2026, chỉ kênh Google
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
+    channels:
+    - google
+- q: chi phí quảng cáo tháng 10/2026, trừ 30.000.000đ
+  a: []
+  want: ready
+  plan:
+    metric: ad_spend
+    start: '2026-10-01'
