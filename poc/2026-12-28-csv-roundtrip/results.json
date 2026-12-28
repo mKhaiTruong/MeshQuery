@@ -1,0 +1,49 @@
+{
+ "commit": "961b2d7",
+ "seed": 5,
+ "datasets": 41,
+ "messy": false,
+ "note": "đủ 41 bộ",
+ "fell": [],
+ "loads": 451,
+ "asked": {
+  "channel": 266
+ },
+ "stopped": [],
+ "misread": [],
+ "reports": 12664,
+ "wrong": [],
+ "cells": 737,
+ "cells_off": 0,
+ "crash": [],
+ "pages": {
+  "đủ cột": 164,
+  "campaign": 164,
+  "campaign_and_channel": 164,
+  "refund_day": 164,
+  "refund": 164,
+  "one_campaign": 164,
+  "discount": 164
+ },
+ "told": {},
+ "page_wrong": [],
+ "verdicts": {
+  "('đủ cột', 'đang lỗ')": 667,
+  "('đủ cột', 'có lãi')": 70,
+  "('campaign', 'đang lỗ')": 430,
+  "('campaign', 'có lãi')": 44,
+  "('campaign_and_channel', 'đang lỗ')": 152,
+  "('refund_day', 'đang lỗ')": 657,
+  "('refund_day', 'chưa chắc')": 15,
+  "('refund_day', 'có lãi')": 65,
+  "('refund', 'đang lỗ')": 657,
+  "('refund', 'chưa chắc')": 26,
+  "('refund', 'có lãi')": 54,
+  "('one_campaign', 'đang lỗ')": 669,
+  "('one_campaign', 'có lãi')": 68,
+  "('discount', 'đang lỗ')": 658,
+  "('discount', 'chưa chắc')": 79,
+  "('campaign_and_channel', 'có lãi')": 11
+ },
+ "leaked": 0
+}
