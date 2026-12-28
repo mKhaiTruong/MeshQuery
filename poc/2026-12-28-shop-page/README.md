@@ -38,6 +38,8 @@ Chỉ mới thử với file giả: 1 shop demo trên mạng + bộ sinh của m
 D:\projects\Dreams\MeshQuery\.venv\Scripts\python.exe C:\Users\S16\mesh-check\csv-wt\poc\2026-12-28-shop-page\open_app.py
 ```
 
-→ http://localhost:3017/shop. Tắt bằng Ctrl+C. Muốn bật trong app thường: `SHOP_PAGE=1`.
+→ http://localhost:3017/manager?as=shop_01. Tắt bằng Ctrl+C. Muốn bật trong app thường: `SHOP_PAGE=1`.
+
+**Cùng ngày:** trang `/shop` riêng đã bỏ, nay là mục Shop trong `/manager` (`../2026-12-28-shop-in-manager/`, có `press.mjs` mới).
 
 **Ngoài phạm vi lần này:** chat trên dữ liệu của shop, file Excel, nhiều shop cho 1 tài khoản.

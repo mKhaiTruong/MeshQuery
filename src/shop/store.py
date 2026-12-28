@@ -90,7 +90,7 @@ def _swap(old: Path, new: Path | None) -> None:
             break
         except PermissionError:  # a question is being answered from it: that takes a moment
             if not left:
-                raise ShopError("shop_busy", "Dữ liệu đang được dùng, thử lại sau vài giây.", 503) from None
+                raise ShopError("shop_in_use", "Dữ liệu đang được dùng, thử lại sau vài giây.", 503) from None
             sleep(0.2)
     if new:
         new.rename(old)
@@ -234,7 +234,7 @@ class ShopStore:
         scope = DataScope(date.fromisoformat(shop["last_day"]), coverage, frozenset(shop["chat"]["channels"]), shop["chat"]["no_sales"])
         folder = self._folder(user_id)
         ads = folder / "ads.duckdb"  # there when the orders name no campaign: "high" then holds one made-up campaign
-        return scope, ShopConnector({Domain.MARKETING: ads if ads.exists() else folder / "high.duckdb", **({} if scope.no_sales else {Domain.SALES: folder / "high.duckdb"})})
+        return scope, ShopConnector({Domain.MARKETING: ads if ads.exists() else folder / "high.duckdb", **({} if scope.no_sales else {Domain.SALES: folder / "high.duckdb"})}, scope)
 
     def delete(self, user_id: str) -> None:
         """Delete everything kept for this user."""

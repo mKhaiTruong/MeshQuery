@@ -1,6 +1,6 @@
 # Một cửa: đưa CSV của shop vào `/manager`
 
-> Ngày: 2026-12-28 · Nhánh **chỉ ở máy** `local/csv-roundtrip` · Trạng thái: 🔬 đang làm
+> Ngày: 2026-12-28 · Nhánh **chỉ ở máy** `local/csv-roundtrip` · Trạng thái: ✅ 7/7 ngưỡng đạt, chờ Khuê xem
 
 **Ý của Khuê:** có data sẵn thì Manager hỏi thẳng như UI đầu tiên; chưa có thì mới phải thêm CSV.
 
@@ -21,3 +21,28 @@
 | 7 | pytest, ruff, tsc, echo + phát lại eval | không câu nào đổi màu |
 
 **Ngoài phạm vi:** lọc riêng kênh ngoài Facebook / Google / TikTok / Email khi shop có nhiều kênh (app nói thẳng là chưa lọc được), chế độ không cần Analyst.
+
+## Kết quả (2026-12-28, $0, AI giả)
+
+| # | Kết quả | |
+|---|---|---|
+| 1 | UI: 77.500.000 đ, ROAS 2,49 / 0,74 / 3,58, 362.834.676 đ = tính lại từ CSV; soát số trên bộ file sinh ngẫu nhiên: 729 báo cáo, sai 0 | ✅ |
+| 2 | Cùng câu "chi phí quảng cáo tháng 10/2026": shop nhận 77,5 triệu, công ty nhận 1 tỉ; test chặn cả 2 chiều, kể cả lúc Analyst duyệt và lúc hỏi lại | ✅ |
+| 3 | "doanh thu đối soát" khi đơn không ghi chiến dịch → từ chối, nói lý do, 0 lời gọi AI | ✅ |
+| 4 | Shop có đơn năm 2027 thì nút chọn tháng là 2027; hỏi facebook → "The channels here are Shopee" | ✅ |
+| 5 | Tháng không trọn → hỏi lại kỳ, không ra số | ✅ |
+| 6 | `press.mjs` 25/25, có cả khổ điện thoại | ✅ |
+| 7 | pytest, ruff, tsc sạch, web 76/76; echo + phát lại AR12, HO1, tuần y như `develop` | ✅ |
+
+**3 lỗi sai số tìm ra lúc làm, đều khi thay file mới lên file cũ** (câu đã duyệt được chạy lại SQL cũ trước khi qua lớp kiểm): tháng nay không còn trọn, kênh nay không còn, và khoản hoàn tiền đến sau ngày chốt cũ bị bỏ sót. Nay `ShopConnector._held` đối chiếu mọi câu SQL với file hiện tại.
+
+Chưa thử: AI thật trên data của shop, file của shop thật.
+
+## Xem thử
+
+```
+D:\projects\Dreams\MeshQuery\.venv\Scripts\python.exe C:\Users\S16\mesh-check\csv-wt\poc\2026-12-28-shop-page\open_app.py --ai fake
+```
+
+→ http://localhost:3017/manager?as=shop_01 (chủ shop) · `/manager` (công ty) · `/analyst`. File để thả: `C:\Users\S16\mesh-check\out\shop-chat\` (`ads.csv`, `orders.csv`).
+`--ai fake` chỉ biết 3 câu trong `answers.json`; `--ai readwrite` = AI thật, câu mới tốn khoảng $0,001.

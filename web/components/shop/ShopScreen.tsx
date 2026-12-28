@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   empty_file: "This file has no data.",
   unreadable: "This file could not be read. Try exporting it again as CSV UTF-8.",
   not_saved: "The files were read but the page could not be built. Your old data is still here.",
+  shop_in_use: "Your data is being read right now. Try again in a few seconds.",
   shop_busy: "Many people are uploading right now. Try again in a few minutes.",
 };
 const said = (error: unknown) => (error instanceof ApiRequestError ? (ERRORS[error.body.code] ?? "Something went wrong. Try again.") : "Something went wrong. Try again.");

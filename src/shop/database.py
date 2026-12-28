@@ -16,7 +16,7 @@ from typing import Any
 import duckdb
 import sqlglot
 
-from src.agents.query_registry import Domain
+from src.agents.query_registry import DataScope, Domain
 from src.services.db_connectors import ConnectorError, QueryResult, _select_statement
 
 SCHEMAS = Path(__file__).resolve().parents[2] / "db"
@@ -74,22 +74,38 @@ class ShopDatabase:
 
 
 class ShopConnector:
-    """The app's connector for one request about one shop: each domain has its file, opened read-only on first use."""
+    """The app's connector for one request about one shop: each domain has its file, opened read-only on first use.
 
-    def __init__(self, files: Mapping[Domain, Path]) -> None:
-        self._files = files
+    Every number of a shop comes through here, so this is where a plan is held against the files of today. It may have been
+    made on files that have been replaced since: approved late, or approved once and asked again.
+    """
+
+    def __init__(self, files: Mapping[Domain, Path], scope: DataScope) -> None:
+        self._files, self._scope = files, scope
         self._open: dict[Path, ShopDatabase] = {}
 
     def run_query(self, domain: Domain, sql: str, params: Mapping[str, Any] | None = None) -> QueryResult:
         path = self._files.get(Domain(domain))
         if path is None:  # own_data.py refuses these questions; this is the lock behind it
             raise ConnectorError(f"this shop's files cannot answer {domain}")
+        params = self._held(Domain(domain), dict(params or {}))
         if path not in self._open:
             try:
                 self._open[path] = ShopDatabase(duckdb.connect(str(path), read_only=True, config={"threads": 1}))
             except duckdb.Error as exc:
                 raise ConnectorError(f"shop data is gone: {type(exc).__name__}") from exc
         return self._open[path].run_query(domain, sql, params)
+
+    def _held(self, domain: Domain, params: dict[str, Any]) -> dict[str, Any]:
+        """Return the values to run with, or refuse what the files do not hold: half a month or a missing channel would pass for a low number."""
+        covered = self._scope.coverage.get(domain)
+        if covered is None or not covered.covers(params["period_start"], params["period_end"]):
+            raise ConnectorError(f"this shop's files do not hold the whole period of the {domain} query")
+        if set(params.get("channels") or ()) - self._scope.channels:
+            raise ConnectorError("this shop's files do not have the channel asked for")
+        if "as_of_date" in params:
+            params["as_of_date"] = self._scope.as_of  # refunds count up to the last day of these files, not of the ones the plan was made on
+        return params
 
     def close(self) -> None:
         for database in self._open.values():

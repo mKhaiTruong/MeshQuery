@@ -203,3 +203,51 @@ def test_deleting_the_data_deletes_the_questions_about_it_and_nobody_elses(http,
     ask(http, "chi phí quảng cáo tháng 10/2026", COMPANY)
     assert http.delete("/api/v1/shop", headers=OWNER).status_code == 204
     assert [view["ticket"]["created_by"] for view in http.get("/api/v1/tickets", headers=ANALYST).json()] == ["mgr_01"]
+
+
+def sent(http, view) -> dict:
+    """Approve the plan and the report, as the Analyst does; return the ticket the Manager gets."""
+    approved(http, view)
+    url = f"/api/v1/tickets/{view['ticket']['ticket_id']}/report/decision"
+    done = http.post(url, json={"action": "approve", "revision": 1}, headers=ANALYST).json()
+    assert done["ticket"]["status"] == "published", done
+    return done
+
+
+def test_an_approved_question_asked_again_is_never_answered_from_the_old_files(http, ai):
+    bring(http)
+    ai.says("ad_spend", "2027-02-01", "2027-03-01")
+    question = "chi phí quảng cáo tháng 2/2027"
+    sent(http, ask(http, question))
+    assert ask(http, question)["ticket"]["status"] == "published"  # same files: the approved report, no Analyst needed
+    bring(http, ads=ADS.replace("1500000", "2500000"))
+    again = ask(http, question)
+    assert again["ticket"]["status"] == "awaiting_report_review"  # new number: the Analyst looks first
+
+
+@pytest.mark.parametrize(
+    ("question", "channel", "ads", "said"),
+    [
+        ("chi phí quảng cáo tháng 2/2027", None, ADS.replace("2027-02-01", "2027-02-10"), "needs_clarification"),  # February is no longer whole
+        ("chi phí quảng cáo facebook tháng 2/2027", "facebook", ADS, "unsupported"),  # the new files have no facebook
+    ],
+)
+def test_an_approved_question_the_new_files_cannot_answer_is_not_run_again(http, ai, question, channel, ads, said):
+    bring(http, ads=ADS.replace("C2,Áo ấm,shopee", "C2,Áo ấm,facebook"))
+    ai.says("ad_spend", "2027-02-01", "2027-03-01")
+    if channel:
+        ai.plan["filters"]["channels"] = [channel]
+    sent(http, ask(http, question))
+    waiting = ask(http, question.replace("chi phí", "tổng chi phí"))
+    bring(http, ads=ads)
+    assert ask(http, question)["ticket"]["status"] == said
+    late = http.post(f"/api/v1/tickets/{waiting['ticket']['ticket_id']}/plan/decision", json={"action": "approve", "revision": 1}, headers=ANALYST).json()
+    assert late["draft_report"] is None, late  # planned on the old files, approved after the new ones: no number at all
+
+
+def test_a_plan_made_before_the_new_files_counts_their_refunds(http, ai):
+    bring(http)
+    ai.says("reconciled_revenue", "2027-03-01", "2027-04-01")
+    view = ask(http, "doanh thu đối soát tháng 3/2027")
+    bring(http, orders=ORDERS.replace("D4,2027-03-31,Hoàn thành,5000000,0,,,C1", "D4,2027-03-31,Hoàn thành,5000000,0,500000,2027-04-20,C1") + "D9,2027-04-25,Hoàn thành,1000,0,,,C1\n")
+    assert total(approved(http, view)) == 4_500_000

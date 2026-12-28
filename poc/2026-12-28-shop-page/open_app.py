@@ -1,6 +1,6 @@
-"""Open the app of this branch with the shop page on: http://localhost:3017/manager?as=shop_01. Own ports, own Postgres, $0 (no LLM key needed).
+"""Open the app of this branch with the shop page on: http://localhost:3017/manager?as=shop_01. Own ports, own Postgres, $0 unless --ai readwrite.
 
-    D:/projects/Dreams/MeshQuery/.venv/Scripts/python.exe poc/2026-12-28-shop-page/open_app.py [--home C:/Users/S16/mesh-check/shop-app]
+    D:/projects/Dreams/MeshQuery/.venv/Scripts/python.exe poc/2026-12-28-shop-page/open_app.py [--ai replay|readwrite|fake]
 
 Stop: Ctrl+C, or create a file named STOP in the home folder.
 """
@@ -8,6 +8,7 @@ Stop: Ctrl+C, or create a file named STOP in the home folder.
 import _thread
 import argparse
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -18,8 +19,11 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import local_stack  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+parser.add_argument("--ai", choices=["replay", "readwrite", "fake"], default="replay", help="replay: only questions asked before, $0. readwrite: the real AI, new questions cost money. fake: a local stand-in that knows --answers, $0")
+parser.add_argument("--answers", type=Path, default=Path(__file__).resolve().parents[1] / "2026-12-28-shop-in-manager" / "answers.json")
 parser.add_argument("--home", type=Path, default=Path("C:/Users/S16/mesh-check/shop-app"), help="Postgres and the shops are kept here")
-home = parser.parse_args().home.resolve()
+args = parser.parse_args()
+home = args.home.resolve()
 stop = home / "STOP"
 home.mkdir(parents=True, exist_ok=True)
 stop.unlink(missing_ok=True)
@@ -36,5 +40,16 @@ def watch() -> None:
 
 threading.Thread(target=watch, daemon=True).start()
 print("Trang tiền rò: http://localhost:3017/manager?as=shop_01", flush=True)
-sys.argv = ["local_stack.py", "--llm-cache", "replay", "--pg-port", "5449", "--api-port", "8017", "--web-port", "3017"]
-raise SystemExit(local_stack.main())
+sys.argv = ["local_stack.py", "--llm-cache", "readwrite" if args.ai == "readwrite" else "replay", "--pg-port", "5449", "--api-port", "8017", "--web-port", "3017"]
+if args.ai != "fake":
+    raise SystemExit(local_stack.main())
+FAKE_AI = "D:/projects/Dreams/MeshQuery/.claude/memory/analyst-check/fake_ai.py"
+local_stack.llm_cache_env = lambda _mode: {
+    "LLM_CACHE": "", "LLM_BASE_URL": "http://127.0.0.1:8099/v1", "OPENROUTER_API_KEY": "fake", "OPENAI_API_KEY": "fake",  # nothing can leave this machine
+    "PLANNER_DECISION_MODEL": "", "PLANNER_RAG_EXAMPLES": "0", "PLANNER_RAG_KNOWLEDGE": "0",
+}
+fake = subprocess.Popen([sys.executable, FAKE_AI], env={**os.environ, "FAKE_AI": str(args.answers.resolve())}, stdout=(home / "fake_ai.txt").open("w"))
+try:
+    raise SystemExit(local_stack.main())
+finally:
+    fake.terminate()

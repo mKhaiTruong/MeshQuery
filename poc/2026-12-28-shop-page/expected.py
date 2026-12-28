@@ -51,7 +51,7 @@ def main() -> None:
     (small / "orders.csv").write_bytes(export.orders_file(out, style, random.Random(5), ""))
     (small / "broken.csv").write_text("Mã đơn hàng,Ngày đặt,Trạng thái,Tổng tiền hàng\nD9,hôm qua,Hoàn thành,1000\n", encoding="utf-8")
     truth = check.audit.Truth(data, *check.MONTHS[2])
-    want["small"] = {"ads": names, "roas": {cid: f"{float(truth.earned.get(cid, 0)) / float(cost):.2f}" for cid, cost in truth.spend.items()}, "names": {cid: name for cid, name, _ in data.campaigns}}
+    want["small"] = {"ads": names, "spend": int(sum(truth.spend.values())), "earned": int(sum(truth.earned.values())), "roas": {cid: f"{float(truth.earned.get(cid, 0)) / float(cost):.2f}" for cid, cost in truth.spend.items()}, "names": {cid: name for cid, name, _ in data.campaigns}}
     (args.out / "expected.json").write_text(json.dumps(want, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({key: want[key] for key in ("10/2026|30", "09/2026|30", "09/2026|50", "small")}, ensure_ascii=False))
 
