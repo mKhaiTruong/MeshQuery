@@ -8,21 +8,19 @@
 
 _Viết trước khi code, 2026-12-28._
 
-## Kết quả tới giờ (2026-12-28): ⏸️ code xong ở nhánh `exp/changed-subject`, CHƯA gộp, chờ đo bằng AI thật
+## Kết quả (2026-12-28): ✅ GO, đã gộp vào `develop`
 
-Đang đo thì OpenRouter chặn (`Workspace lifetime budget of $5.00 exceeded`), nên chưa có con số quyết định.
-
-| | Trước | Sau | Cần gì nữa |
+| | Trước | Sau | Ghi chú |
 |---|---|---|---|
-| Đổi ý → ra đúng ý mới (AI thật, 1 lượt) | **0 / 12** | chưa đo | lượt AI thật |
+| Đổi ý → ra đúng ý mới (AI thật, 1 lượt) | **0 / 12** | **24 / 24** (12 cuộc × 2 lượt) | $0.08 |
 | Câu hỏi được viết lại đúng ý ($0, code thuần) | 0 / 12 | **12 / 12** | |
-| Bẫy (AI thật, 1 lượt) | 8 / 8 | 8 / 8 (câu không đổi nên phát lại được) | |
+| Bẫy (AI thật, 1 lượt) | 8 / 8 | **16 / 16** (2 lượt), 0 kế hoạch trái ý | |
 | Cách nói sinh tự động, có dấu + không dấu ($0) | | **1.918 / 1.918** | |
-| 116 hội thoại có sẵn trong repo | | luật chỉ đụng 2, cả 2 đúng ý | 1 câu cần AI thật (`messy-answers` change04) |
-| AR12 · HO1 · tuần · kênh ×2 · tiêu tiền · campaign (phát lại) | | y hệt | |
-| pytest | 4.118 | 4.152 pass (thêm 34) | |
+| 116 hội thoại có sẵn trong repo | | luật chỉ đụng 2, cả 2 đúng ý | chạy lại cả 3 bộ, 2 lượt: 0 cuộc tệ đi |
+| AR12 · HO1 · tuần · kênh ×2 · tiêu tiền · campaign (phát lại) | | y hệt (K76, A06 lúc được lúc không, có từ trước) | |
+| pytest | 4.128 | 4.162 pass (thêm 34) | |
+| UI thật (chuột thật, `typed.mjs` PART=3) | | "roas tháng 10/2026" → "thôi cho xem chi phí quảng cáo" → 1 tỉ (400 / 300 / 200 / 100) · "… facebook …" → "đổi sang tiktok" → 200 triệu, TikTok only | khớp bảng gốc |
 
-**Rủi ro còn lại:** người kiểm chỉ số (`second_opinion`) đọc câu gốc cả 2 dòng ("roas …" + "thôi cho xem chi phí"). Nếu nó không đồng ý với chỉ số mới thì app vẫn hỏi lại (không ra số sai). Chỉ AI thật mới trả lời được.
+**Rủi ro đã kiểm:** người kiểm chỉ số (`second_opinion`) đọc câu gốc cả 2 dòng ("roas …" + "thôi cho xem chi phí"); cả 24 cuộc nó đều đồng ý với chỉ số mới.
 
-**Đo nốt** (từ gốc repo, khoảng $0.10, 5 mảnh song song `--shard 0/5` … `4/5`):
-`python poc/2026-12-27-messy-answers/talk.py --talks poc/2026-12-28-changed-subject/talks.yaml --shard 0/5 --repeats 2 --llm-cache readwrite --out <file>`, rồi `--show <các file>`. Đạt ngưỡng → gộp + bấm UI; không đạt → bỏ nhánh.
+**Chạy lại** (đã ghi, $0): `python poc/2026-12-27-messy-answers/talk.py --talks poc/2026-12-28-changed-subject/talks.yaml --shard 0/5 --repeats 2 --llm-cache replay --out <file>`, rồi `--show <các file>`.
