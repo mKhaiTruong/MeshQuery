@@ -3,8 +3,11 @@ import random, sys, time
 from datetime import date, timedelta
 from decimal import Decimal
 sys.stdout.reconfigure(encoding="utf-8")
-import export, loader
-from page import audit, open_db
+from pathlib import Path
+sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parents[2] / "eval" / "numbers")]
+import audit, export
+from src.shop import reader as loader
+from src.shop.database import ShopDatabase
 rng = random.Random(1); n = int(sys.argv[1]) if len(sys.argv) > 1 else 100_000
 ids = [f"c{i:03d}" for i in range(40)]; day = date(2026, 8, 1)
 campaigns = [(c, f"Chiến dịch {c}", rng.choice(audit.CHANNELS)) for c in ids]

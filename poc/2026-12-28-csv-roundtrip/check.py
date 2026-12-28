@@ -21,10 +21,14 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-import export
-import loader
-import page
-from page import audit
+sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parents[2] / "eval" / "numbers")]
+
+import audit  # noqa: E402
+import export  # noqa: E402
+
+from src.shop import leaks as page  # noqa: E402
+from src.shop import reader as loader  # noqa: E402
+from src.shop.database import ShopDatabase  # noqa: E402
 
 MARGIN = Decimal("0.3")
 MONTHS = list(zip(audit.MONTHS[:4], audit.MONTHS[1:], strict=True))
@@ -37,7 +41,7 @@ LACKS = {  # what the file lacks -> codes the page must show, level it can speak
     "open": ({"open"}, "campaign"),
     "discount": ({"discount"}, "campaign"),
 }
-MISTAKES = {  # one at a time in loader.py: (find, replace)
+MISTAKES = {  # one at a time in src/shop/reader.py: (find, replace)
     "dấu chấm nghìn đọc thành dấu thập phân": ('cell.replace(".", "").replace(",", ".") if viet else cell.replace(",", "")', 'cell.replace(",", "")'),
     "05/10 đọc bừa, không hỏi": ('raise Ask(f"{table.name}.date_order"', 'return fits["mdy"]\n            raise Ask(f"{table.name}.date_order"'),
     "giữ luôn dòng tổng": ("if when[spot] and (ids[spot] or names[spot]) and not", "if (when[spot] or ids[spot] or not names[spot]) and not"),
@@ -153,7 +157,7 @@ def check_styles(data: audit.Data, seed: int, result: dict) -> loader.Loaded:
 
 def check_reports(number: int, seed: int, data: audit.Data, loaded: loader.Loaded, every: int, result: dict) -> None:
     """Threshold 1: every report of the app on the loaded database, against the original rows."""
-    con = page.open_db(loaded.tables())
+    con = ShopDatabase.create(loaded.tables())._con
     keep, audit.open_dataset = audit.open_dataset, lambda *_: (con, data)
     try:
         found = audit.run_dataset(number, seed, every=every)
@@ -233,7 +237,7 @@ def check_lacks(data: audit.Data, seed: int, messy: bool, result: dict) -> None:
         result["told"][lack or "đủ cột"] += not told
         databases = page.open_both(loaded)
         for start, end in MONTHS:
-            built = page.build(loaded, databases, start, end, MARGIN)
+            built = page.build(loaded, databases, start, end, MARGIN, audit.AS_OF)
             wrong = check_page(built, audit.Truth(truth_data, start, end), channel, lack)
             result["pages"][lack or "đủ cột"] += 1
             result["verdicts"].update((lack or "đủ cột", line.verdict) for line in built.lines)
@@ -248,7 +252,7 @@ def run(number: int, seed: int, messy: bool, every: int, mistake: str | None = N
         source = Path(loader.__file__).read_text(encoding="utf-8")
         find, put = MISTAKES[mistake]
         if source.count(find) != 1:
-            raise RuntimeError(f"loader.py no longer contains {find!r} once, update MISTAKES")
+            raise RuntimeError(f"src/shop/reader.py no longer contains {find!r} once, update MISTAKES")
         exec(compile(source.replace(find, put), loader.__file__, "exec"), loader.__dict__)  # noqa: S102 — our own file
     data = original(number, seed, messy)
     try:

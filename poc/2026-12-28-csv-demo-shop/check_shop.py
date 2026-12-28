@@ -21,9 +21,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "2026-12-28-csv-roundtrip"))
 sys.stdout.reconfigure(encoding="utf-8")
-import loader  # noqa: E402
-import page  # noqa: E402
 import render  # noqa: E402
+
+from src.shop import leaks as page  # noqa: E402
+from src.shop import reader as loader  # noqa: E402
 
 MONTHS = [(date(2026, month, 1), date(2026, month + 1, 1)) for month in range(7, 12)]
 MARGINS = [Decimal(text) for text in ("0.2", "0.3", "0.4", "0.5")]

@@ -71,7 +71,18 @@ MISSING = {
 }
 
 
-class Ask(Exception):
+# What a choice is called on the screen. Choices that are column names of the file show as they are.
+LABELS = {
+    "vietnam": "Giờ Việt Nam", "utc": "Giờ quốc tế (UTC)",
+    "facebook": "Facebook", "google": "Google", "tiktok": "TikTok", "shopee": "Shopee", "lazada": "Lazada",
+    "dmy": "Ngày trước, tháng sau", "mdy": "Tháng trước, ngày sau",
+    "id": "Mã chiến dịch", "name": "Tên chiến dịch",
+    "gross": "Trước khi trừ giảm giá", "paid": "Sau khi trừ giảm giá",
+    "completed": "Có, đơn đã xong", "open": "Chưa chắc, đơn chưa giao xong", "cancelled": "Không, đơn đã hủy", "returned": "Khách đã trả hàng",
+}
+
+
+class Ask(Exception):  # noqa: N818 — a question, not an error
     """One thing only the shop owner knows. Call ``load`` again with ``answers[key]``."""
 
     def __init__(self, key: str, text: str, options: list[str] | None = None) -> None:
@@ -104,6 +115,11 @@ class Loaded:
     notes: list[str] = field(default_factory=list)
     ads: dict[str, list[tuple]] = field(default_factory=dict)  # every campaign as the platform reports it, even when the orders know none
     ads_days: set[date] = field(default_factory=set)
+
+    @property
+    def last_day(self) -> date:
+        """Return the newest day in the files: a refund is counted up to here."""
+        return max(self.ads_days | {order.day for order in self.orders} | {day for order in self.orders for day, _ in order.refunds if day})
 
     @property
     def open_below(self) -> bool:
@@ -159,6 +175,11 @@ def _cells(raw: bytes, known: frozenset[str]) -> tuple[int, list[list[str]]]:
     rows = list(islice(csv.reader(io.StringIO(text, newline=""), delimiter=best[1]), -best[2], None))
     width = len(rows[0]) if rows else 0
     return best[0], rows[:1] + [row if len(row) >= width else row + [""] * (width - len(row)) for row in rows[1:] if any(map(str.strip, row))]
+
+
+def forget() -> None:
+    """Drop the file contents kept between two questions. They hold every column, the customers' too."""
+    _cells.cache_clear()
 
 
 class Table:
@@ -402,8 +423,12 @@ def _orders(raw: bytes, answers: dict[str, str], known: dict[str, str], channels
     if "paid" in cells:
         paid = numbers(table, "paid", cells["paid"])
         gross = [value + less for value, less in zip(paid, discount, strict=True)]
-        if "gross" in cells and gross != numbers(table, "gross", cells["gross"]):
-            raise Ask("orders.amounts", "Tiền hàng trừ giảm giá không bằng số khách trả. Dùng cột nào?", [table.header[table.at[key]] for key in ("gross", "paid")])
+        if "gross" in cells and gross != (before := numbers(table, "gross", cells["gross"])):
+            both = [table.header[table.at[key]] for key in ("gross", "paid")]
+            if answers.get("orders.amounts") not in both:
+                raise Ask("orders.amounts", "Tiền hàng trừ giảm giá không bằng số khách trả. Dùng cột nào?", both)
+            if answers["orders.amounts"] == both[0]:
+                gross = before
     else:
         gross = numbers(table, "gross", cells["gross"])
     missing = [] if "discount" in table.at or "paid" in table.at else ["discount"]

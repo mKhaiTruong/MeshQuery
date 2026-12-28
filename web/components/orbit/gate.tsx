@@ -27,7 +27,7 @@ export const AnalystGate = () => (
   </RoleGate>
 );
 
-function RoleGate({ role, demoId, children }: { role: Role; demoId: string; children: ReactNode }) {
+export function RoleGate({ role, demoId, children }: { role: Role; demoId: string; children: ReactNode }) {
   const { user, ready, switchUser } = useDemoUser();
   const router = useRouter();
   useEffect(() => {

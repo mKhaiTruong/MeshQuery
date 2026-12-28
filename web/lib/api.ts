@@ -34,7 +34,7 @@ export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
 
 /* ───────── httpApi: fetch /api/v1/* qua BFF ───────── */
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   // Gửi user của TAB này (sessionStorage) cho BFF. Cookie demo_user dùng chung mọi tab nên
   // mở 2 tab Manager / Analyst song song sẽ gửi nhầm user nếu chỉ dựa vào cookie.
@@ -45,7 +45,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         ...(init?.headers as Record<string, string> | undefined),
-        "content-type": "application/json",
+        "content-type": init?.body instanceof Blob ? "application/octet-stream" : "application/json",
         ...(userId ? { "x-demo-user": userId } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },

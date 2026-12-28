@@ -1,4 +1,4 @@
-"""Work out the "where is the money leaking" page of one month from loaded files. $0, no LLM.
+"""Work out the "where is the money leaking" page of one month from a shop's files. $0, no LLM.
 
 The page does no arithmetic of its own on raw rows: it asks the app the same approved questions the chat asks (spend,
 platform revenue, real revenue per campaign) and only compares the answers. When the files leave something open, the app
@@ -7,53 +7,50 @@ is asked twice, once per version of the orders, and the page shows the two ends.
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from functools import cache
 from pathlib import Path
 
-import duckdb
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT), str(ROOT / "eval" / "numbers")]
-
-import audit  # noqa: E402  (its DuckDB connector runs the app's Postgres SQL)
-from loader import MISSING, Loaded  # noqa: E402
+from src.agents.plan_builder import build_query_plan
+from src.agents.planner_models import AnalysisFilters, PlannerAnalysis, PlannerStatus
+from src.agents.query_registry import METRIC_REGISTRY, Domain, PlannerIntent
+from src.services.executor import execute_plan
+from src.services.reconciled_report_builder import ReconciledReportBuilder
+from src.services.reconciliation import ReconciliationEngine
+from src.services.report_builder_adapter import ReportBuilderAdapter
+from src.shop.database import ShopDatabase
+from src.shop.reader import MISSING, Loaded
 
 LOSING, EARNING, UNSURE = "đang lỗ", "có lãi", "chưa chắc"
 
 
-@cache
-def _schema() -> tuple[str, ...]:
-    """Return the app's CREATE statements for DuckDB; translating them takes longer than running them."""
-    statements = []
-    for domain in ("marketing", "sales"):
-        statements += [f"CREATE SCHEMA {domain}", f"SET schema = '{domain}'"]
-        for path in sorted((ROOT / "db" / domain / "init").glob("*schema*.sql")):
-            statements += audit.sqlglot.transpile(path.read_text(encoding="utf-8"), read="postgres", write="duckdb")
-    return tuple(statements)
+class ApprovedOnly:
+    """The chat's SQL checker needs the app's Postgres. The SQL here is always the approved template itself."""
+
+    def validate_sql(self, domain, sql) -> None:
+        return None
+
+    def estimate_rows(self, domain, sql, params) -> int:
+        return 1
 
 
-def open_db(tables: dict[str, list[tuple]]) -> duckdb.DuckDBPyConnection:
-    """Create a new database with the app's schema and put the rows in."""
-    con = duckdb.connect(config={"threads": 1})
-    for statement in _schema():
-        con.execute(statement)
-    for table, rows in tables.items():
-        for start in range(0, len(rows), 50_000):  # whole columns at a time: one row at a time takes minutes for a real shop
-            columns = [list(column) for column in zip(*rows[start : start + 50_000], strict=True)]
-            con.execute(f"INSERT INTO {table} SELECT {', '.join('unnest(?)' for _ in columns)}", columns)
-    return con
+def ask(shop: ShopDatabase, metric: str, start: date, end: date, as_of: date) -> tuple[dict[str, Decimal], Decimal]:
+    """Ask the app one approved question about ``[start, end)``; return one value per campaign, and the total.
 
-
-def ask(connector, metric: str, start: date, end: date, scope: str | None = "campaign") -> tuple[dict[str, Decimal], Decimal]:
-    """Ask the app one approved question; return one value per row, and the total."""
-    asked = {"metric": metric, "grain": "month", "filters": {}, "marks": [start, end], "intent": "query_metric", "scope": scope, "span": (0, 1)}
-    built = audit.build_query_plan(audit._analysis(asked, {}), validator=audit.AnyQuery(), max_rows_scanned=10**9)
-    builder = audit.ReportBuilderAdapter(audit.ReconciliationEngine().reconcile, fallback=audit.ReconciledReportBuilder())
-    table = builder.build(built.plan, audit.execute_plan(built.plan, built.bindings, connector)).evidence.metric_table
+    ``as_of`` is the last day the shop's files know about, in place of the one written in the catalog for the sample data.
+    """
+    needs = METRIC_REGISTRY[metric].domains
+    analysis = PlannerAnalysis(
+        status=PlannerStatus.READY, intent=PlannerIntent.QUERY_METRIC, metrics=[metric], domains=[domain for domain in Domain if domain in needs],
+        filters=AnalysisFilters(grain="month", period_start=start, period_end=end), metric_scope="campaign",
+    )
+    built = build_query_plan(analysis, validator=ApprovedOnly(), max_rows_scanned=10**9)
+    bindings = {query: {name: as_of if name == "as_of_date" else value for name, value in values.items()} for query, values in built.bindings.items()}
+    results = execute_plan(built.plan, bindings, shop)
+    if failed := [result.query_id for result in results if result.status != "ok"]:
+        raise RuntimeError(f"the shop database could not answer {metric}: {failed}")  # never show a page with a hole in it
+    table = ReportBuilderAdapter(ReconciliationEngine().reconcile, fallback=ReconciledReportBuilder()).build(built.plan, results).evidence.metric_table
     rows = {row.campaign_id: Decimal(str(row.value)) for row in table.rows if row.value is not None} if table else {}
     return rows, sum(rows.values(), Decimal(0))
 
@@ -121,13 +118,16 @@ class Page:
         return max(Decimal(0), self.claimed - self.high)
 
 
-def open_both(loaded: Loaded) -> tuple[audit.DuckConnector, audit.DuckConnector | None, audit.DuckConnector | None]:
+def open_both(loaded: Loaded, folder: Path | None = None) -> tuple[ShopDatabase, ShopDatabase | None, ShopDatabase | None]:
     """Return three databases: the highest revenue the files allow, the lowest one when they leave something open, and the
-    ads report by campaign when the orders do not know campaigns."""
-    high = audit.DuckConnector(open_db(loaded.tables()), None)
+    ads report by campaign when the orders do not know campaigns. ``folder`` keeps them as files, else they are in memory."""
+    def new(name: str, tables: dict[str, list[tuple]]) -> ShopDatabase:
+        return ShopDatabase.create(tables, folder / f"{name}.duckdb" if folder else None)
+
+    high = new("high", loaded.tables())
     two = not loaded.open_below and {"refund", "refund_day", "open"} & set(loaded.missing)
-    low = audit.DuckConnector(open_db(loaded.tables(lowest=True)), None) if two else None
-    return high, low, audit.DuckConnector(open_db(loaded.ads), None) if loaded.level != "campaign" else None
+    low = new("low", loaded.tables(lowest=True)) if two else None
+    return high, low, new("ads", loaded.ads) if loaded.level != "campaign" else None
 
 
 def _calendar(loaded: Loaded, start: date, end: date) -> list[str]:
@@ -147,16 +147,17 @@ def _calendar(loaded: Loaded, start: date, end: date) -> list[str]:
     return said
 
 
-def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Decimal) -> Page:
+def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Decimal, as_of: date | None = None) -> Page:
     """Build the page of ``[start, end)``; ``margin`` is the profit left of 1 đồng of revenue before ads, e.g. 0.3."""
+    as_of = as_of or loaded.last_day
     high_db, low_db, ads_db = databases
-    spend, spend_all = ask(high_db, "ad_spend", start, end)
-    claimed, claimed_all = ask(high_db, "attributed_revenue", start, end)
-    high, high_all = ask(high_db, "reconciled_revenue", start, end)
+    spend, spend_all = ask(high_db, "ad_spend", start, end, as_of)
+    claimed, claimed_all = ask(high_db, "attributed_revenue", start, end, as_of)
+    high, high_all = ask(high_db, "reconciled_revenue", start, end, as_of)
     if loaded.open_below:
         low, low_all = {}, None
     elif low_db is not None:
-        low, low_all = ask(low_db, "reconciled_revenue", start, end)
+        low, low_all = ask(low_db, "reconciled_revenue", start, end, as_of)
     else:
         low, low_all = high, high_all
     names = {cid: (name, channel) for cid, name, channel in loaded.campaigns}
@@ -171,8 +172,8 @@ def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Deci
     claims = []
     if ads_db is not None:
         told = {cid: (name, channel) for cid, name, channel in loaded.ads["marketing.campaigns"]}
-        by_platform = ask(ads_db, "attributed_revenue", start, end)[0]
-        claims = [Claim(cid, *told[cid], cost, by_platform.get(cid, Decimal(0)), margin) for cid, cost in ask(ads_db, "ad_spend", start, end)[0].items()]
+        by_platform = ask(ads_db, "attributed_revenue", start, end, as_of)[0]
+        claims = [Claim(cid, *told[cid], cost, by_platform.get(cid, Decimal(0)), margin) for cid, cost in ask(ads_db, "ad_spend", start, end, as_of)[0].items()]
         claims.sort(key=lambda claim: (margin * claim.claimed - claim.spend, claim.key))
     here = [order for order in loaded.orders if start <= order.day < end]
     left_open = {
@@ -182,3 +183,16 @@ def build(loaded: Loaded, databases: tuple, start: date, end: date, margin: Deci
     }
     missing = [MISSING[code] for code in loaded.missing if left_open.get(code, True)] + _calendar(loaded, start, end)
     return Page(start, loaded.level, spend_all, claimed_all, low_all, high_all, lines, others, missing, loaded.notes, claims)
+
+
+def facts(page: Page) -> dict:
+    """Return the page as plain numbers. The gross margin is not in it: the reader moves it on the screen."""
+    def number(value: Decimal | None) -> float | None:
+        return None if value is None else float(value)
+
+    return {
+        "level": page.level, "spend": number(page.spend), "claimed": number(page.claimed), "low": number(page.low), "high": number(page.high), "missing": page.missing,
+        "lines": [{"name": line.name, "channel": line.channel, "spend": number(line.spend), "claimed": number(line.claimed), "low": number(line.low), "high": number(line.high)} for line in page.lines],
+        "others": [{"name": cid, "high": number(high)} for cid, (_, high) in page.without_ads.items() if high],
+        "claims": [{"name": claim.name, "channel": claim.channel, "spend": number(claim.spend), "claimed": number(claim.claimed)} for claim in page.claims],
+    }

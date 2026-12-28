@@ -7,8 +7,9 @@ import local_stack as ls
 home = Path("C:/Users/S16/mesh-own/pg"); ls.HOME, ls.CLUSTER, ls.SECRETS = home, home / "cluster", home / "secrets.json"
 if ls.port_open(5449):
     raise SystemExit("postgres: bỏ qua, app riêng đang mở")
-import check, export, loader
-from page import audit
+sys.path.insert(0, str(root / "eval" / "numbers"))
+import audit, check, export
+from src.shop import reader as loader
 import psycopg2
 pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), 5449); pg.start()
 names = {"marketing": "csv_marketing", "sales": "csv_sales"}

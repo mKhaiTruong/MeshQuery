@@ -10,7 +10,9 @@ import users from "@/lib/mock/data/users.json";
 export async function proxy(req: NextRequest, path: string) {
   const id = req.headers.get("x-demo-user") ?? req.cookies.get("demo_user")?.value;
   const user = users.find((u) => u.id === id);
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  // File của trang /shop đi nguyên byte: đọc thành chữ sẽ hỏng CSV UTF-16 / Windows-1258.
+  const isFile = req.headers.get("content-type") === "application/octet-stream";
+  const headers: Record<string, string> = { "content-type": isFile ? "application/octet-stream" : "application/json" };
   const authorization = req.headers.get("authorization");
   if (authorization) headers["authorization"] = authorization;
   const idempotencyKey = req.headers.get("idempotency-key");
@@ -24,7 +26,7 @@ export async function proxy(req: NextRequest, path: string) {
     const upstream = await fetch(`${process.env.BACKEND_URL ?? "http://localhost:8000"}${path}${req.nextUrl.search}`, {
       method: req.method,
       headers,
-      body: req.method === "GET" ? undefined : await req.text(),
+      body: req.method === "GET" ? undefined : isFile ? await req.arrayBuffer() : await req.text(),
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });

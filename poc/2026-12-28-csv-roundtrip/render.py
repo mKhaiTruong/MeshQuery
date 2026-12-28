@@ -13,8 +13,9 @@ from pathlib import Path
 
 import check
 import export
-import loader
-import page
+
+from src.shop import leaks as page
+from src.shop import reader as loader
 
 FILES = {"": "Đủ cột", "refund": "Chỉ ghi “đã hoàn”", "campaign": "Thiếu cột chiến dịch", "campaign_and_channel": "Thiếu cả cột kênh"}
 
@@ -49,7 +50,7 @@ def main() -> None:
         loaded = loader.load(export.ads_files(out, style, random.Random(5))[0], export.orders_file(out, style, random.Random(5), lack))
         databases = page.open_both(loaded)
         for start, end in check.MONTHS:
-            pages[f"{lack}|{start:%m/%Y}"] = facts_of(page.build(loaded, databases, start, end, check.MARGIN))
+            pages[f"{lack}|{start:%m/%Y}"] = facts_of(page.build(loaded, databases, start, end, check.MARGIN, check.audit.AS_OF))
     write(args.output, FILES, [f"{start:%m/%Y}" for start, _ in check.MONTHS], pages)
 
 
