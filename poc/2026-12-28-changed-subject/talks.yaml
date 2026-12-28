@@ -1,0 +1,24 @@
+# Manager đổi chỉ số hoặc kênh khi app đang hỏi lại. Viết trước khi code, 2026-12-28.
+metric:
+- {q: "roas tháng 10/2026", a: ["thôi cho xem chi phí quảng cáo"], want: ready, plan: {metric: ad_spend, start: 2026-10-01}}
+- {q: "roas facebook tháng 9/2026", a: ["thôi xem chi phí đi"], want: ready, plan: {metric: ad_spend, start: 2026-09-01, channels: [facebook]}}
+- {q: "doanh thu tháng 10/2026", a: ["à nhầm, roas báo cáo"], want: ready, plan: {metric: reported_roas, start: 2026-10-01}}
+- {q: "doanh thu tháng 8/2026", a: ["đổi sang chi phí quảng cáo"], want: ready, plan: {metric: ad_spend, start: 2026-08-01}}
+- {q: "chi phí quảng cáo tháng 10", a: ["nhầm, doanh thu đối soát", "tháng 10/2026"], want: ready, plan: {metric: reconciled_revenue, start: 2026-10-01}}
+- {q: "roas tháng 11/2026", a: ["à thôi doanh thu quy gán"], want: ready, plan: {metric: attributed_revenue, start: 2026-11-01}}
+channel:
+- {q: "chi phí quảng cáo facebook tháng 10", a: ["đổi sang tiktok", "tháng 10/2026"], want: ready, plan: {metric: ad_spend, start: 2026-10-01, channels: [tiktok]}}
+- {q: "doanh thu quy gán google tháng 9", a: ["thôi facebook đi", "tháng 9/2026"], want: ready, plan: {metric: attributed_revenue, start: 2026-09-01, channels: [facebook]}}
+- {q: "roas facebook tháng 10/2026", a: ["đổi sang tiktok", "báo cáo"], want: ready, plan: {metric: reported_roas, start: 2026-10-01, channels: [tiktok]}}
+- {q: "roas google tháng 9/2026", a: ["nhầm, facebook", "đối soát"], want: ready, plan: {metric: reconciled_roas, start: 2026-09-01, channels: [facebook]}}
+- {q: "doanh thu facebook tháng 9/2026", a: ["nhầm, tiktok, doanh thu quy gán"], want: ready, plan: {metric: attributed_revenue, start: 2026-09-01, channels: [tiktok]}}
+- {q: "chi phí quảng cáo tiktok tháng 8", a: ["à không, google tháng 8/2026"], want: ready, plan: {metric: ad_spend, start: 2026-08-01, channels: [google]}}
+trap:
+- {q: "chi phí quảng cáo facebook tháng 10", a: ["và tiktok", "tháng 10/2026"], want: either, plan: {metric: ad_spend, start: 2026-10-01, channels: [facebook, tiktok]}}
+- {q: "chi phí quảng cáo facebook tháng 10", a: ["không phải tiktok", "tháng 10/2026"], want: either, plan: {metric: ad_spend, start: 2026-10-01, channels: [facebook]}}
+- {q: "doanh thu tháng 10/2026", a: ["chi phí thì tôi biết rồi"], want: ask}
+- {q: "roas facebook tháng 10/2026", a: ["tiktok thì sao nhỉ"], want: ask}
+- {q: "roas tháng 10/2026", a: ["roas báo cáo, sao chi phí cao thế"], want: either, plan: {metric: reported_roas, start: 2026-10-01}}
+- {q: "doanh thu tháng 9/2026", a: ["không phải chi phí"], want: ask}
+- {q: "roas facebook tháng 9/2026", a: ["thêm cả tiktok", "báo cáo"], want: either, plan: {metric: reported_roas, start: 2026-09-01, channels: [facebook, tiktok]}}
+- {q: "doanh thu facebook tháng 9/2026", a: ["đừng đổi sang tiktok"], want: ask}

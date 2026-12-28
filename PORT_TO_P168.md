@@ -1,5 +1,7 @@
 # Port MeshQuery → P-168 (đọc file này trước, Claude bên FinalProject)
 
+> 2026-12-28: `D:\projects\FinalProject` đã xoá khỏi máy. Muốn port tiếp thì clone lại P-168 từ GitHub rồi thay đường dẫn bên dưới.
+
 MeshQuery (`D:\projects\Dreams\MeshQuery`, nhánh `develop`) tách ra từ P-168 tại **`ea940ac`** (merge PR #165).
 Clone P-168 trong `D:\projects\FinalProject\P-168` đang đứng đúng commit đó → 2 repo chung lịch sử git.
 
