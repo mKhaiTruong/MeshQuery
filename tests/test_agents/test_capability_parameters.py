@@ -288,6 +288,12 @@ def test_trend_windows_rejects_short_or_misaligned_ranges(start, end, grain):
         ("dưới 90 củ", "dưới 90 triệu"),
         ("dưới 450tr", "dưới 450 triệu"),
         ("trên 1 tỷ 200 triệu", "trên 1 tỷ 200 triệu"),  # có đơn vị sau → không gộp thành 1.200 tỷ
+        ("trên 5.000.000đ", "trên 5000000 đồng"),
+        ("dưới 5,000,000 VND", "dưới 5000000 đồng"),
+        ("từ 500000đ", "từ 500000 đồng"),
+        ("trên 5.000", "trên 5.000"),  # không đơn vị: 5 nghìn hay 5,0?
+        ("trên 1.5 triệu đồng", "trên 1.5 triệu đồng"),
+        ("trên 2.5đ", "trên 2.5đ"),
     ],
 )
 def test_normalize_money_rewrites_spoken_amounts(text, expected):

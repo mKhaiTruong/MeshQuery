@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { RATE_LIMITED_MESSAGE } from "../lib/api-error";
-import { answersOf, askBack, english, weekDates } from "../lib/ask-back";
+import { answersOf, askBack, english, sentenceBack, weekDates } from "../lib/ask-back";
+import type { TicketView } from "../lib/contract";
 
 const GENERIC = "Cần làm rõ yêu cầu phân tích.";
 const err = (suggestions: string[], message = GENERIC) => ({ code: "needs_clarification" as const, message, suggestions });
@@ -96,4 +97,17 @@ test("lỗi của app hiện bằng tiếng Anh ở UI Manager / Analyst; câu l
   const UNPAID = readFileSync("../src/services/llm_transport.py", "utf8").match(/UNPAID_MESSAGE = "(.+)"/)![1];
   for (const x of ["Planner tạm thời lỗi, vui lòng thử lại.", "Không kết nối được backend", RATE_LIMITED_MESSAGE, UNPAID]) assert.match(english(x)!, /^[\x20-\x7e’]+$/);
   assert.equal(english("Nêu rõ trường cần sửa và giá trị mới."), "Nêu rõ trường cần sửa và giá trị mới.");
+});
+
+test("câu đưa lại vào ô hỏi: câu app hiểu, không thì câu vừa hỏi", () => {
+  const view = (status: string, more: object = {}) => ({ ticket: { status, question: "cp qc t9" }, ...more }) as unknown as TicketView;
+  const meant = (interpretation: string) => ({ error: { ...err([], interpretation), proposal: { interpretation, slots: {} } } });
+  assert.equal(sentenceBack(view("needs_clarification", meant("Ý bạn là: chi phí quảng cáo tháng 9/2026, không tính Email?"))), "chi phí quảng cáo tháng 9/2026, không tính Email");
+  assert.equal(sentenceBack(view("needs_clarification", { ...meant("Ý bạn là: ROAS đối soát tháng 9/2026?"), clarifications: ["Dùng ROAS đối soát."] })), "ROAS đối soát tháng 9/2026");
+  assert.equal(sentenceBack(view("needs_clarification", { error: err(["Tháng 9/2026"]) })), "cp qc t9");
+  assert.equal(sentenceBack(view("unsupported")), "cp qc t9");
+  // Đã trả lời 1 lần mà chưa có đề xuất: câu gốc thiếu câu trả lời đó → không đưa.
+  assert.equal(sentenceBack(view("needs_clarification", { error: err(["Tháng 9/2026"]), clarifications: ["Dùng ROAS đối soát."] })), undefined);
+  for (const status of ["awaiting_plan_approval", "awaiting_report_review", "published", "rejected", "failed"]) assert.equal(sentenceBack(view(status)), undefined);
+  assert.equal(sentenceBack(undefined), undefined);
 });

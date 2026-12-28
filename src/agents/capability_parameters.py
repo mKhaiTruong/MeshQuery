@@ -57,6 +57,8 @@ _NEGATION_BEFORE = re.compile(r"\bkhông\s*$")
 BARE_OPERATORS = frozenset({"hơn", "vượt"})
 # Văn nói về tiền, viết lại thành dạng THRESHOLD đọc được (chạy trên chuỗi đã normalize_text).
 _SPOKEN_MONEY = (
+    # "5.000.000đ" → "5000000 đồng": có đơn vị nên dấu chấm chỉ có thể là dấu ngăn hàng nghìn; chính app cũng viết tiền kiểu này.
+    (re.compile(r"(?<![\w.,])(\d{1,3}(?:[.,]\d{3})+|\d{1,15})\s*(?:đ|đồng|vnd)(?!\w)"), lambda match: f"{re.sub(r'[.,]', '', match[1])} đồng"),
     # "1 tỷ rưỡi" → "1.5 tỷ"
     (re.compile(r"(?<![\w.,])(\d{1,15})\s*(tỷ|triệu)\s+rưỡi(?!\w)"), r"\1.5 \2"),
     # "1 tỷ 2" → "1.2 tỷ" (chữ số lẻ ngay sau đơn vị, không kèm đơn vị khác)
@@ -86,8 +88,8 @@ def normalize_text(question: str) -> str:
 def normalize_money(text: str) -> str:
     """Rewrite spoken VND amounts into the "<number> <unit>" form ``extract_threshold`` reads.
 
-    Handles "1 tỷ 2" (1.2 tỷ), "1 tỷ rưỡi" (1.5 tỷ), "90 củ" (90 triệu) and "450tr"
-    (450 triệu). Other text is returned normalized (NFC, casefolded, single spaces).
+    Handles "5.000.000đ" (5000000 đồng), "1 tỷ 2" (1.2 tỷ), "1 tỷ rưỡi" (1.5 tỷ), "90 củ" (90 triệu)
+    and "450tr" (450 triệu). Other text is returned normalized (NFC, casefolded, single spaces).
 
     Args:
         text: Raw feedback or question text.

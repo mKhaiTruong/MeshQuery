@@ -101,6 +101,15 @@ export const english = (message: string | null | undefined): string | undefined 
 export const answersOf = (view: Pick<TicketView, "clarifications">): string[] =>
   (view.clarifications ?? []).map((x) => x.replace(/^Xác nhận: (?:Ý bạn là: )?(.*?)\??$/s, "$1").trim()).filter(Boolean);
 
+/** Câu để Manager bấm Tab rồi sửa: "Ý bạn là: X?" → X, còn lại là câu vừa hỏi. Đã trả lời mà chưa có đề xuất → không đưa:
+ *  câu gốc thiếu mất câu trả lời đó. App đọc lại được X: tests/test_agents/test_proposal_reads_back.py. */
+export function sentenceBack(view: TicketView | undefined): string | undefined {
+  if (view?.ticket.status !== "needs_clarification" && view?.ticket.status !== "unsupported") return undefined;
+  const meant = view.error?.proposal?.interpretation;
+  if (meant) return meant.replace(/^Ý bạn là: |\?$/g, "");
+  return view.clarifications?.length ? undefined : view.ticket.question;
+}
+
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 /** Không ai nhớ "tuần 48" là ngày nào: nút tuần ghi thêm ngày. "Tuần 48/2026" → "23 – 29 Nov"; nút khác → undefined. */
 export function weekDates(chip: string): string | undefined {
