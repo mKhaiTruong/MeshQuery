@@ -123,7 +123,9 @@ export function weekDates(chip: string): string | undefined {
 
 export function askBack(error: ApiError | null | undefined): { ask: string | undefined; chips: string[] } {
   const all = error?.suggestions ?? [];
-  const chips = all.filter((x) => !isPrompt(x));
+  // "Did you mean: … tháng 10/2026?" [Yes] [Tháng 10/2026]: 2 nút 1 nghĩa → chỉ giữ Yes (Khuê 2026-12-28).
+  const meant = error?.proposal?.interpretation.toLowerCase();
+  const chips = all.filter((x) => !isPrompt(x) && !(meant && /^tháng \d{1,2}\/\d{4}$/i.test(x) && new RegExp(`${x.toLowerCase()}(?!\\d)`).test(meant)));
   const prompts = all.filter(isPrompt);
   const message = error?.message;
   if (message !== GENERIC) return { ask: error?.proposal ? english(message) : [message, ...prompts].map(english).filter(Boolean).join(" ") || undefined, chips };

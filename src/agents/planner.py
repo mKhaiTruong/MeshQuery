@@ -622,8 +622,8 @@ async def _analyze_normalized(
         return await _escalate(classify, strong)
     if run.analysis.status == PlannerStatus.UNSUPPORTED and flag("refusal_verifier"):
         return await _review_refusal(run, ticket.question, classify, strong, raw_question)
-    if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION:
-        return run
+    if run.analysis.status != PlannerStatus.NEEDS_CLARIFICATION or run.analysis.proposed is not None:
+        return run  # hỏi lại kèm "Ý bạn là: …": code đã đọc đủ, chỉ chờ Manager bấm Yes → model mạnh trả lời cũng ra đúng câu đó
     logger.info("planner_cascade_escalate reason=needs_clarification model=%s", strong)
     current_step().event("cascade_escalate", reason="needs_clarification", model=strong)
     try:
