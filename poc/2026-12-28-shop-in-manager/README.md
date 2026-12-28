@@ -36,7 +36,9 @@
 
 **3 lỗi sai số tìm ra lúc làm, đều khi thay file mới lên file cũ** (câu đã duyệt được chạy lại SQL cũ trước khi qua lớp kiểm): tháng nay không còn trọn, kênh nay không còn, và khoản hoàn tiền đến sau ngày chốt cũ bị bỏ sót. Nay `ShopConnector._held` đối chiếu mọi câu SQL với file hiện tại.
 
-Chưa thử: AI thật trên data của shop, file của shop thật.
+**AI thật** (`live.py`, 14 câu qua API thật): 14/14, gồm 8 câu so số với CSV, 3 câu phải hỏi lại, 2 câu phải từ chối; 2 câu ROAS / top 2 chỉ kiểm là có báo cáo.
+
+Chưa thử: file của shop thật.
 
 ## Xem thử
 
