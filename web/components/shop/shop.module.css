@@ -58,7 +58,24 @@
 .report details { margin-top: 20px; border-top: 1px solid var(--hair); padding: 18px 0; }
 .report summary { cursor: pointer; color: var(--soft); }
 
+/* Trang thử công khai /try: đứng riêng, tự mang màu, nội dung không trải hết màn hình rộng. */
+.open { --chat-ink: #101010; --chat-bg: #fff; --chat-card: #f3f3f1; min-height: 100vh; background: var(--paper); color-scheme: light; padding: 28px max(6%, calc((100% - 1120px) / 2)) 80px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 44px; }
+.top > b { font-size: 18px; letter-spacing: -0.02em; }
+.made { color: var(--soft); font-size: 14px; }
+.top > div { display: flex; gap: 4px; margin-left: auto; padding: 4px; border-radius: 999px; background: var(--card); }
+.top button { border: 0; border-radius: 999px; background: none; padding: 9px 18px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.top button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.boast { display: grid; gap: 4px; margin: 0 0 36px; font-size: clamp(26px, 4.6vw, 52px); line-height: 1.12; letter-spacing: -0.03em; font-weight: 500; }
+.boast span:first-child { color: var(--soft); }
+.boast b { font-weight: 700; white-space: nowrap; }
+
 @media (max-width: 760px) {
+  .open { padding-top: 18px; }
+  .top { margin-bottom: 24px; }
+  .top > div { margin-left: 0; width: 100%; }
+  .top button { flex: 1; padding: 9px 6px; }
+  .boast { margin-bottom: 24px; }
   .drops { grid-template-columns: 1fr; }
   .drop { min-height: 130px; }
   .row { grid-template-columns: 1fr auto; gap: 8px 16px; }

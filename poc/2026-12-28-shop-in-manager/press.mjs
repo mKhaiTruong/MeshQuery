@@ -75,7 +75,7 @@ console.log("── 1. chưa có data → chỗ thả file nằm ngay chỗ củ
 await S.need(`!!${inShop("Read files")}`); check("không có ô hỏi, không có mục Shop", !(await S.ev(`!!document.querySelector('textarea[aria-label=Question]')`)) && !(await nav(S)).includes("Shop"), await nav(S)); await S.snap("1-empty");
 await drop("Ads report", [`${CHAT}/ads.csv`]); await drop("Order list", [`${CHAT}/orders.csv`]); await S.snap("2-filled"); await S.click(inShop("Read files")); await settle();
 await sleep(1200); check("đọc xong có thêm mục Shop", (await nav(S)) === "Chat History Shop", await nav(S)); await S.snap("3-shop");
-const rows = flat(await S.ev(`document.querySelector("article").innerText`)); for (const [name, roas] of Object.entries(want.roas)) check(`trang Shop: ROAS thật ${name}`, rows.includes(name) && rows.includes(roas), roas);
+const rows = flat(await S.ev(`document.querySelector("article").innerText`)); for (const [name, roas] of Object.entries(want.roas)) check(`trang Shop: ROAS thật ${name}`, rows.includes(name) && rows.includes(roas.replace(".", ",")), roas);
 console.log("── 2. hỏi thẳng như Manager thường, trên data của shop");
 await S.click(section("Chat")); await S.need(`!!document.querySelector('textarea[aria-label=Question]')`); await sleep(1200); await S.snap("4-chat");
 await ask(S, SPEND); await hears(S, "Gate 1", "câu đã tới Analyst"); await approve(SPEND); let said = await report(S); check("chi phí = tính từ CSV, không phải 1 tỉ của công ty", said.includes(million(want.spend)) && !said.includes("1.000.000.000"), `${million(want.spend)} | ${said.slice(0, 220)}`); await S.snap("5-spend");

@@ -6,6 +6,7 @@ Chạy từ thư mục gốc. Mỗi file ghi cách dùng ở đầu.
 |---|---|
 | Bật cả app với backend thật, không cần Docker | `python scripts/local_stack.py` |
 | Xem app xử lý 1 câu hỏi qua từng bước | `python scripts/trace_question.py "<câu hỏi>" --live` |
+| Làm lại 2 shop mẫu của trang `/try` | `python scripts/sample_shops.py` |
 | Kiểm số của 2 database với đáp án | `python scripts/run_golden_sql.py` |
 | Xem database có dữ liệu tháng nào | `python scripts/report_data_coverage.py` |
 | Thêm dữ liệu mẫu tháng 8 đến 11 vào database cũ | `python scripts/seed_demo_months.py` |

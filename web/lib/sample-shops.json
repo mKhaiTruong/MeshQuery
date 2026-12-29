@@ -1,0 +1,420 @@
+{
+ "web": {
+  "ads_files": [
+   "quang_cao.csv"
+  ],
+  "orders_file": "don_hang.csv",
+  "orders": 3721,
+  "notes": [
+   "Mỗi đơn trong file chỉ thuộc một chiến dịch: khách xem nhiều quảng cáo thì cả đơn tính cho một cái.",
+   "Mọi cột đều dùng."
+  ],
+  "months": [
+   "09/2026",
+   "10/2026",
+   "11/2026"
+  ],
+  "month": "11/2026",
+  "pages": {
+   "09/2026": {
+    "level": "campaign",
+    "spend": 81870000.0,
+    "claimed": 643908300.0,
+    "low": 371983000.0,
+    "high": 371983000.0,
+    "missing": [],
+    "lines": [
+     {
+      "name": "Video gối tựa lưng",
+      "channel": "tiktok",
+      "spend": 16658000.0,
+      "claimed": 105905100.0,
+      "low": 30441000.0,
+      "high": 30441000.0
+     },
+     {
+      "name": "Bình giữ nhiệt 1 lít",
+      "channel": "facebook",
+      "spend": 14138000.0,
+      "claimed": 101920000.0,
+      "low": 36130000.0,
+      "high": 36130000.0
+     },
+     {
+      "name": "Khách cũ quay lại",
+      "channel": "facebook",
+      "spend": 6280000.0,
+      "claimed": 80724000.0,
+      "low": 15010000.0,
+      "high": 15010000.0
+     },
+     {
+      "name": "Đèn ngủ mặt trăng",
+      "channel": "facebook",
+      "spend": 18814000.0,
+      "claimed": 137419500.0,
+      "low": 83806000.0,
+      "high": 83806000.0
+     },
+     {
+      "name": "Kệ gỗ để bàn",
+      "channel": "google",
+      "spend": 11824000.0,
+      "claimed": 92101100.0,
+      "low": 62429000.0,
+      "high": 62429000.0
+     },
+     {
+      "name": "Livestream cuối tuần",
+      "channel": "tiktok",
+      "spend": 9663000.0,
+      "claimed": 70824600.0,
+      "low": 43856000.0,
+      "high": 43856000.0
+     },
+     {
+      "name": "Tìm tên shop",
+      "channel": "google",
+      "spend": 4493000.0,
+      "claimed": 55014000.0,
+      "low": 40150000.0,
+      "high": 40150000.0
+     }
+    ],
+    "others": [
+     {
+      "name": "(không rõ nguồn)",
+      "high": 60161000.0
+     }
+    ],
+    "claims": []
+   },
+   "10/2026": {
+    "level": "campaign",
+    "spend": 84478000.0,
+    "claimed": 668994900.0,
+    "low": 393542000.0,
+    "high": 393542000.0,
+    "missing": [],
+    "lines": [
+     {
+      "name": "Video gối tựa lưng",
+      "channel": "tiktok",
+      "spend": 16945000.0,
+      "claimed": 98394100.0,
+      "low": 29744000.0,
+      "high": 29744000.0
+     },
+     {
+      "name": "Bình giữ nhiệt 1 lít",
+      "channel": "facebook",
+      "spend": 14821000.0,
+      "claimed": 86632000.0,
+      "low": 27325000.0,
+      "high": 27325000.0
+     },
+     {
+      "name": "Khách cũ quay lại",
+      "channel": "facebook",
+      "spend": 6646000.0,
+      "claimed": 102858000.0,
+      "low": 21400000.0,
+      "high": 21400000.0
+     },
+     {
+      "name": "Đèn ngủ mặt trăng",
+      "channel": "facebook",
+      "spend": 19095000.0,
+      "claimed": 142188000.0,
+      "low": 81992000.0,
+      "high": 81992000.0
+     },
+     {
+      "name": "Kệ gỗ để bàn",
+      "channel": "google",
+      "spend": 12408000.0,
+      "claimed": 105258400.0,
+      "low": 71094000.0,
+      "high": 71094000.0
+     },
+     {
+      "name": "Livestream cuối tuần",
+      "channel": "tiktok",
+      "spend": 9929000.0,
+      "claimed": 65612400.0,
+      "low": 40750000.0,
+      "high": 40750000.0
+     },
+     {
+      "name": "Tìm tên shop",
+      "channel": "google",
+      "spend": 4634000.0,
+      "claimed": 68052000.0,
+      "low": 51730000.0,
+      "high": 51730000.0
+     }
+    ],
+    "others": [
+     {
+      "name": "(không rõ nguồn)",
+      "high": 69507000.0
+     }
+    ],
+    "claims": []
+   },
+   "11/2026": {
+    "level": "campaign",
+    "spend": 81183000.0,
+    "claimed": 589336800.0,
+    "low": 367294000.0,
+    "high": 367294000.0,
+    "missing": [],
+    "lines": [
+     {
+      "name": "Video gối tựa lưng",
+      "channel": "tiktok",
+      "spend": 16162000.0,
+      "claimed": 88629800.0,
+      "low": 24843000.0,
+      "high": 24843000.0
+     },
+     {
+      "name": "Bình giữ nhiệt 1 lít",
+      "channel": "facebook",
+      "spend": 14446000.0,
+      "claimed": 87906000.0,
+      "low": 30350000.0,
+      "high": 30350000.0
+     },
+     {
+      "name": "Khách cũ quay lại",
+      "channel": "facebook",
+      "spend": 6501000.0,
+      "claimed": 65100000.0,
+      "low": 13110000.0,
+      "high": 13110000.0
+     },
+     {
+      "name": "Đèn ngủ mặt trăng",
+      "channel": "facebook",
+      "spend": 18540000.0,
+      "claimed": 123981000.0,
+      "low": 72486000.0,
+      "high": 72486000.0
+     },
+     {
+      "name": "Kệ gỗ để bàn",
+      "channel": "google",
+      "spend": 11307000.0,
+      "claimed": 102536200.0,
+      "low": 69578000.0,
+      "high": 69578000.0
+     },
+     {
+      "name": "Livestream cuối tuần",
+      "channel": "tiktok",
+      "spend": 9811000.0,
+      "claimed": 59173800.0,
+      "low": 36550000.0,
+      "high": 36550000.0
+     },
+     {
+      "name": "Tìm tên shop",
+      "channel": "google",
+      "spend": 4416000.0,
+      "claimed": 62010000.0,
+      "low": 46405000.0,
+      "high": 46405000.0
+     }
+    ],
+    "others": [
+     {
+      "name": "(không rõ nguồn)",
+      "high": 73972000.0
+     }
+    ],
+    "claims": []
+   }
+  }
+ },
+ "shopee": {
+  "ads_files": [
+   "quang_cao.csv"
+  ],
+  "orders_file": "don_hang.csv",
+  "orders": 8849,
+  "notes": [
+   "Mọi cột đều dùng."
+  ],
+  "months": [
+   "09/2026",
+   "10/2026",
+   "11/2026"
+  ],
+  "month": "11/2026",
+  "pages": {
+   "09/2026": {
+    "level": "total",
+    "spend": 45021000.0,
+    "claimed": 221418000.0,
+    "low": 344752000.0,
+    "high": 355457000.0,
+    "missing": [
+     "File đơn không có cột chiến dịch lẫn kênh: chỉ xem được tổng cả shop.",
+     "Đơn ghi đã hoàn nhưng không ghi hoàn bao nhiêu: số là một khoảng, từ hoàn hết đến không hoàn."
+    ],
+    "lines": [
+     {
+      "name": "Cả shop",
+      "channel": "shop",
+      "spend": 45021000.0,
+      "claimed": 221418000.0,
+      "low": null,
+      "high": 355457000.0
+     }
+    ],
+    "others": [],
+    "claims": [
+     {
+      "name": "Tai nghe có dây",
+      "channel": "shopee",
+      "spend": 8616000.0,
+      "claimed": 20349000.0
+     },
+     {
+      "name": "Giá đỡ điện thoại",
+      "channel": "shopee",
+      "spend": 5762000.0,
+      "claimed": 18249000.0
+     },
+     {
+      "name": "Cáp sạc nhanh 60W",
+      "channel": "shopee",
+      "spend": 9437000.0,
+      "claimed": 32307000.0
+     },
+     {
+      "name": "Ốp lưng trong suốt",
+      "channel": "shopee",
+      "spend": 7915000.0,
+      "claimed": 48852000.0
+     },
+     {
+      "name": "Sạc dự phòng 10.000",
+      "channel": "shopee",
+      "spend": 13291000.0,
+      "claimed": 101661000.0
+     }
+    ]
+   },
+   "10/2026": {
+    "level": "total",
+    "spend": 46089000.0,
+    "claimed": 222506000.0,
+    "low": 358553000.0,
+    "high": 372096000.0,
+    "missing": [
+     "File đơn không có cột chiến dịch lẫn kênh: chỉ xem được tổng cả shop.",
+     "Đơn ghi đã hoàn nhưng không ghi hoàn bao nhiêu: số là một khoảng, từ hoàn hết đến không hoàn."
+    ],
+    "lines": [
+     {
+      "name": "Cả shop",
+      "channel": "shop",
+      "spend": 46089000.0,
+      "claimed": 222506000.0,
+      "low": null,
+      "high": 372096000.0
+     }
+    ],
+    "others": [],
+    "claims": [
+     {
+      "name": "Tai nghe có dây",
+      "channel": "shopee",
+      "spend": 8636000.0,
+      "claimed": 21182000.0
+     },
+     {
+      "name": "Giá đỡ điện thoại",
+      "channel": "shopee",
+      "spend": 5944000.0,
+      "claimed": 18881000.0
+     },
+     {
+      "name": "Cáp sạc nhanh 60W",
+      "channel": "shopee",
+      "spend": 9281000.0,
+      "claimed": 35689000.0
+     },
+     {
+      "name": "Ốp lưng trong suốt",
+      "channel": "shopee",
+      "spend": 8088000.0,
+      "claimed": 54634000.0
+     },
+     {
+      "name": "Sạc dự phòng 10.000",
+      "channel": "shopee",
+      "spend": 14140000.0,
+      "claimed": 92120000.0
+     }
+    ]
+   },
+   "11/2026": {
+    "level": "total",
+    "spend": 44851000.0,
+    "claimed": 219215000.0,
+    "low": 350871000.0,
+    "high": 362067000.0,
+    "missing": [
+     "File đơn không có cột chiến dịch lẫn kênh: chỉ xem được tổng cả shop.",
+     "Đơn ghi đã hoàn nhưng không ghi hoàn bao nhiêu: số là một khoảng, từ hoàn hết đến không hoàn."
+    ],
+    "lines": [
+     {
+      "name": "Cả shop",
+      "channel": "shop",
+      "spend": 44851000.0,
+      "claimed": 219215000.0,
+      "low": null,
+      "high": 362067000.0
+     }
+    ],
+    "others": [],
+    "claims": [
+     {
+      "name": "Tai nghe có dây",
+      "channel": "shopee",
+      "spend": 8197000.0,
+      "claimed": 20825000.0
+     },
+     {
+      "name": "Giá đỡ điện thoại",
+      "channel": "shopee",
+      "spend": 5664000.0,
+      "claimed": 18486000.0
+     },
+     {
+      "name": "Cáp sạc nhanh 60W",
+      "channel": "shopee",
+      "spend": 8967000.0,
+      "claimed": 30972000.0
+     },
+     {
+      "name": "Ốp lưng trong suốt",
+      "channel": "shopee",
+      "spend": 8060000.0,
+      "claimed": 52864000.0
+     },
+     {
+      "name": "Sạc dự phòng 10.000",
+      "channel": "shopee",
+      "spend": 13963000.0,
+      "claimed": 96068000.0
+     }
+    ]
+   }
+  }
+ }
+}

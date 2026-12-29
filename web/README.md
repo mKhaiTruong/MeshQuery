@@ -6,6 +6,8 @@ Next.js. Hai vai, hai màn.
 |---|---|
 | ![Manager](../docs/images/manager.webp) | ![Analyst](../docs/images/analyst.webp) |
 
+`/try`: trang thử công khai, 2 shop mẫu tính sẵn (`lib/sample-shops.json`), không đăng nhập, không cần backend.
+
 ## Chạy
 
 ```bash
@@ -26,6 +28,7 @@ BACKEND_URL=http://127.0.0.1:8000
 |---|---|
 | `components/orbit/` | Màn Manager |
 | `components/desk/` | Màn Analyst |
+| `components/shop/` | Trang tiền rò: mục Shop trong `/manager` và `/try` |
 | `components/landing/` `components/auth/` | Trang giới thiệu, đăng nhập |
 | `app/api/` | Proxy sang FastAPI |
 | `hooks/` | Đọc và gửi ticket |
@@ -33,7 +36,7 @@ BACKEND_URL=http://127.0.0.1:8000
 | `lib/mock/` | Backend giả |
 | `lib/contract.ts` | Tự sinh, đừng sửa: sửa [types.ts](../docs/frontend/contract/types.ts) |
 
-Chữ của app là tiếng Anh, báo cáo là tiếng Việt.
+Chữ của app là tiếng Anh, báo cáo là tiếng Việt; `/try` dành cho chủ shop nên toàn tiếng Việt.
 
 ## Kiểm
 

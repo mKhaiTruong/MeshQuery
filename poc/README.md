@@ -21,6 +21,7 @@ Thử nhỏ trước khi làm thật. Mỗi thư mục 1 thẻ: giả thuyết, 
 | [Hai file CSV là đủ dựng lại dữ liệu](2026-12-28-csv-roundtrip/README.md) | 12.664 báo cáo, 0 sai |
 | [Đọc file của shop lạ](2026-12-28-csv-demo-shop/README.md) | bắt 19 / 36 chiến dịch lỗ, 0 bị oan |
 | [Trang tiền rò](2026-12-28-shop-page/README.md) · [nằm trong `/manager`](2026-12-28-shop-in-manager/README.md) | thả 2 file → ra trang trong ~12 giây |
+| [Trang thử `/try`, không đăng nhập](2026-12-29-try-page/README.md) | mở link → thấy tiền rò sau 1 giây trên 4G chậm |
 | [Lọc câu nhảm](2026-12-14-junk-input-filter/README.md) | từ khoá + AI được, embedding không |
 
 Cách nói quen thuộc: [từng kênh](2026-12-27-per-channel/README.md) · [kênh nào tốn nhất](2026-12-27-rank-channels/README.md) · [một khoảng tháng](2026-12-27-recent-months-total/README.md) · [tuần trước](2026-12-27-relative-periods/README.md) · [tiêu tiền](2026-12-27-spending-words/README.md) · [tháng 10 - 2026](2026-12-28-month-year-spelling/README.md)

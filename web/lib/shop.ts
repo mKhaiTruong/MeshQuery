@@ -64,6 +64,16 @@ export function summaryOf(page: ShopPage, margin: number): Summary {
   return { least: rows.reduce((sum, row) => sum + row.least, 0), most, why: "quảng cáo đang lỗ", rows, rest: [], byClaim: false };
 }
 
+/** Tiền thật quảng cáo mang về, [thấp nhất, cao nhất], để đặt cạnh số nền tảng khoe. null = file đơn không ghi chiến dịch nên không biết. */
+export function adMoney(page: ShopPage): [number | null, number] | null {
+  if (page.level === "total") return null;
+  const low = page.lines.some((line) => line.low === null) ? null : page.lines.reduce((sum, line) => sum + (line.low ?? 0), 0);
+  return [low, page.lines.reduce((sum, line) => sum + line.high, 0)];
+}
+
+/** ROAS: 5.4812 → "5,48", cùng kiểu dấu phẩy với tiền. */
+export const times = (roas: number) => roas.toFixed(2).replace(".", ",");
+
 /** 45.712.345 → "45,7 triệu"; 1.250.000.000 → "1,25 tỉ". */
 export const money = (value: number) =>
   value >= 1e9 ? `${(value / 1e9).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} tỉ` : `${(value / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu`;

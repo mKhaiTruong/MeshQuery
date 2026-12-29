@@ -1,7 +1,7 @@
 "use client";
 /** Báo cáo tiền rò của 1 shop: 1 số thật to, rồi từng chiến dịch với ROAS nền tảng báo / ROAS thật / vạch hoà vốn. */
-import { useState } from "react";
-import { money, moneyRange, summaryOf, type Row, type Shop } from "@/lib/shop";
+import { useState, type ReactNode } from "react";
+import { money, moneyRange, summaryOf, times, type Row, type Shop, type ShopPage } from "@/lib/shop";
 import s from "./shop.module.css";
 
 /** Cột phải của 1 dòng: số tiền + nó nghĩa là gì. */
@@ -12,7 +12,8 @@ function verdict({ state, least, most }: Row, byClaim: boolean): [string, string
   return byClaim ? ["?", "chưa kết luận được"] : most === null ? ["?", "chưa chắc"] : [moneyRange(least, most), "có thể lỗ"];
 }
 
-export function LeakPage({ shop }: { shop: Shop }) {
+/** `head` = tiêu đề phía trên, theo tháng đang chọn (trang `/try`); nó đã so số khoe với tiền thật nên số "nhận dư" bên dưới thôi hiện. */
+export function LeakPage({ shop, head }: { shop: Shop; head?: (page: ShopPage) => ReactNode }) {
   const [month, setMonth] = useState(shop.month);
   const [percent, setPercent] = useState(30);
   const page = shop.pages[month];
@@ -25,13 +26,14 @@ export function LeakPage({ shop }: { shop: Shop }) {
 
   return (
     <article className={s.report}>
+      {head?.(page)}
       <div className={s.controls}>
         <label>Tháng <select value={month} onChange={(e) => setMonth(e.target.value)}>{shop.months.map((each) => <option key={each}>{each}</option>)}</select></label>
         <label>Lãi gộp trên 100đ bán ra <input type="range" min={10} max={70} value={percent} onChange={(e) => setPercent(+e.target.value)} /> <b>{percent}đ</b></label>
       </div>
       <div className={s.hero}>
         <div><strong className={s.big} data-loss={!nothing}>{nothing ? (byClaim ? "chưa kết luận được" : "0") : most === null ? <><small>ít nhất </small>{money(least)}</> : moneyRange(least, most)}</strong><p>{nothing && !byClaim ? "không chiến dịch nào lỗ" : why}</p></div>
-        <div><strong className={s.mid}>{over > 0 ? money(over) : page.low === null ? `tối đa ${money(page.high)}` : moneyRange(page.low, page.high)}</strong><p>{over > 0 ? "nền tảng nhận dư, chắc chắn" : "cả shop bán được, có quảng cáo hay không"}</p></div>
+        {(!head || page.level === "total") && <div><strong className={s.mid}>{over > 0 ? money(over) : page.low === null ? `tối đa ${money(page.high)}` : moneyRange(page.low, page.high)}</strong><p>{over > 0 ? "nền tảng nhận dư, chắc chắn" : "cả shop bán được, có quảng cáo hay không"}</p></div>}
         <div><strong className={s.mid}>{money(page.spend)}</strong><p>đã chi quảng cáo</p></div>
       </div>
       {page.missing.length > 0 && <ul className={s.missing}>{page.missing.map((each) => <li key={each}>{each}</li>)}</ul>}
@@ -62,8 +64,8 @@ function LeakRow({ row, even, top, byClaim }: { row: Row; even: number; top: num
             <i className={s.even} style={{ left: at(even) }} />
             {!byClaim && <i className={s.real} style={{ left: at(low), width: `calc(${at(high)} - ${at(low)} + 14px)` }} />}
             <i className={s.said} style={{ left: at(said) }} />
-            <span className={s.up} style={{ left: at(said) }}>{said.toFixed(2)}</span>
-            {!byClaim && <span className={s.down} style={{ left: at((low + high) / 2) }}>{low === high ? high.toFixed(2) : `${low.toFixed(2)} – ${high.toFixed(2)}`}</span>}
+            <span className={s.up} style={{ left: at(said) }}>{times(said)}</span>
+            {!byClaim && <span className={s.down} style={{ left: at((low + high) / 2) }}>{low === high ? times(high) : `${times(low)} – ${times(high)}`}</span>}
           </>
         )}
       </div>
