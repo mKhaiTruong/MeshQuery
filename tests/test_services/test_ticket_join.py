@@ -1,4 +1,4 @@
-"""Gửi lại câu còn đang ở Analyst → đúng ticket cũ, không có thẻ thứ hai (ticket_reuse.find_open, Khuê 2026-12-27)."""
+"""Gửi lại câu còn đang ở Analyst → đúng ticket cũ, không có thẻ thứ hai (ticket_reuse.look, Khuê 2026-12-27)."""
 
 import asyncio
 import json

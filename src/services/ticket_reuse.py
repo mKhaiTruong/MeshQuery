@@ -16,10 +16,11 @@ Mọi SQL và mọi con số Manager thấy vẫn đều từng được ngườ
 import asyncio
 import logging
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import lru_cache
 from typing import Any
 
 from src.agents.bare_periods import bare_period_chips
@@ -35,7 +36,7 @@ from src.services.executor import Connector, execute_plan
 from src.services.metric_evidence import same_metric_table
 from src.services.pipeline_monitor import MONITOR
 from src.services.report_generator import InvalidEvidenceError
-from src.services.ticket_records import TicketRecord, _with
+from src.services.ticket_records import TicketRecord, TicketRepository, _with
 
 logger = logging.getLogger("ai20k.tickets")
 
@@ -53,8 +54,13 @@ def _meaning(question: str, answers: Sequence[str]) -> tuple[str, ...]:
 
     Ghép rồi mới chuẩn hoá, vì "chi phí 10/2026" + "Tháng 10/2026" = "chi phí tháng 10/2026" (bare_periods.py).
     """
-    said = "\n".join([question, *answers])
-    return tuple(map(_text, _expand_short_years(normalize_question(said) if flag("normalize") else said).split("\n")))
+    return _read("\n".join([question, *answers]), flag("normalize"))
+
+
+@lru_cache(maxsize=10_000)
+def _read(said: str, normalize: bool) -> tuple[str, ...]:
+    # Nhớ lại: mỗi câu hỏi mới so với mọi câu cũ của Manager đó, mà chuẩn hoá 1 câu mất ~0,15 ms.
+    return tuple(map(_text, _expand_short_years(normalize_question(said) if normalize else said).split("\n")))
 
 
 def _key(ticket: Ticket, answers: Sequence[str]) -> tuple[object, ...]:
@@ -71,38 +77,40 @@ def _unclear(ticket: Ticket, answers: Sequence[str]) -> bool:
     return bool(bare_period_chips(said) or range_sign_buttons(read_range_sign(said, normalize_question)))
 
 
-def find_approved(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
-    """Ticket đã gửi gần nhất của cùng Manager, cùng câu hỏi và câu trả lời (khác cách gõ vẫn tính là cùng)."""
-    if _moving(ticket, answers) or _unclear(ticket, answers):
-        return None
-    key = _key(ticket, answers)
-    for record in records:  # mới nhất đứng trước
-        if (
-            record.ticket.status == "published" and record.plan is not None and record.published_report is not None
-            and record.ticket.created_by == ticket.created_by and _key(record.ticket, record.clarifications) == key
-        ):
-            return record
-    return None
+def look(store: TicketRepository, ticket: Ticket, answers: Sequence[str]) -> tuple[TicketRecord | None, TicketRecord | None]:
+    """Tìm câu y hệt của cùng Manager (khác cách gõ vẫn tính là cùng), gần nhất trước.
 
+    So bằng câu hỏi + câu trả lời của riêng Manager đó, khớp rồi mới dựng trọn ticket: dựng mọi ticket của mọi người mất
+    0,4 giây ở 1.000 ticket (`poc/2026-12-29-reuse-lookup/`).
 
-def find_open(records: Iterable[TicketRecord], ticket: Ticket, answers: Sequence[str]) -> TicketRecord | None:
-    """Ticket y hệt của cùng Manager còn ở Gate 1 / Gate 2.
-
-    Khác `find_approved`: "tháng này" vẫn là cùng 1 câu nếu hỏi trong cùng ngày (giờ Việt Nam). Khác `priority` thì không
-    nhập, vì lần gửi gấp sẽ nằm im trong ticket thường.
+    Returns:
+        (ticket đã gửi, ticket còn ở Gate 1 / Gate 2). "Tháng này" không bao giờ dùng lại báo cáo cũ, nhưng vẫn là cùng 1 câu
+        đang chờ nếu hỏi trong cùng ngày (giờ Việt Nam). Khác `priority` thì không nhập vào ticket đang chờ, vì lần gửi gấp
+        sẽ nằm im trong ticket thường.
     """
     if _unclear(ticket, answers):
-        return None
+        return None, None
     key, moving = _key(ticket, answers), _moving(ticket, answers)
-    for record in records:
-        other = record.ticket
-        if (
-            other.status in _WITH_ANALYST and other.created_by == ticket.created_by and other.ticket_id != ticket.ticket_id
-            and other.priority == ticket.priority and _key(other, record.clarifications) == key
-            and (not moving or other.created_at.astimezone(_VN).date() == ticket.created_at.astimezone(_VN).date())
-        ):
-            return record
-    return None
+    same = [other for other, said in store.asked(ticket.created_by, ("published", *_WITH_ANALYST)) if _key(other, said) == key]
+
+    def first(fits: Callable[[Ticket], bool], usable: Callable[[TicketRecord], bool]) -> TicketRecord | None:
+        records = (store.readable(other.ticket_id) for other in same if fits(other))
+        return next((record for record in records if record is not None and usable(record)), None)
+
+    def day(asked: Ticket) -> date:
+        return asked.created_at.astimezone(_VN).date()
+
+    # `usable` nhìn lại trạng thái: Analyst có thể vừa bấm xong giữa 2 lần đọc.
+    approved = None if moving else first(
+        lambda other: other.status == "published",
+        lambda record: record.ticket.status == "published" and record.plan is not None and record.published_report is not None,
+    )
+    waiting = first(
+        lambda other: other.status in _WITH_ANALYST and other.ticket_id != ticket.ticket_id
+        and other.priority == ticket.priority and (not moving or day(other) == day(ticket)),
+        lambda record: record.ticket.status in _WITH_ANALYST,
+    )
+    return approved, waiting
 
 
 def _today(bindings: dict[str, dict[str, BindValue]]) -> dict[str, dict[str, BindValue]]:
@@ -209,12 +217,7 @@ class TicketReuseMixin:
         if connector is None or not flag("reuse_approved"):
             return None
         said = [*record.clarifications, *answers]
-
-        def look() -> tuple[TicketRecord | None, TicketRecord | None]:
-            records = self.store.list_newest_first()
-            return find_approved(records, record.ticket, said), find_open(records, record.ticket, said)
-
-        source, waiting = await asyncio.to_thread(look)
+        source, waiting = await asyncio.to_thread(look, self.store, record.ticket, said)
         bindings: dict[str, dict[str, BindValue]] = {}
         results: list[DomainResult] = []
         draft: DraftReport | None = None

@@ -252,6 +252,12 @@ async def test_postgres_save_get_list_and_survive_restart(pg_engine, pg_table):
 
     restarted = PostgresTicketRepository(engine=pg_engine, table=pg_table)  # CREATE TABLE IF NOT EXISTS lần 2
     assert restarted.list_newest_first() == [second, updated]
+    me = first.ticket.created_by
+    assert restarted.asked(me, ("published", "rejected")) == [(second.ticket, second.clarifications), (updated.ticket, ["Tháng 10/2026"])]
+    assert restarted.asked(me, ("published",)) == [(updated.ticket, ["Tháng 10/2026"])]
+    assert restarted.asked("mgr_khac", ("published",)) == []
+    assert restarted.readable(first.ticket.ticket_id) == updated
+    assert restarted.readable("khong-co") is None
     with pg_engine.connect() as connection:
         status = connection.execute(
             text(f"SELECT status FROM {pg_table} WHERE ticket_id = :id"), {"id": second.ticket.ticket_id}
@@ -441,3 +447,22 @@ def test_postgres_frame_store_survives_restart_and_forgets_every_version(pg_engi
     finally:
         with pg_engine.begin() as connection:
             connection.execute(text(f"DROP TABLE IF EXISTS {table}"))
+
+
+async def test_asked_and_readable_skip_a_row_from_an_older_schema(caplog):
+    """Ticket cũ lệch schema không được làm hỏng câu hỏi mới của Manager đó: bỏ qua, chỉ log ticket_id."""
+    good = await _published_record()
+    ticket = record_to_json(good)["ticket"]
+    engine = MagicMock()
+    execute = engine.connect.return_value.__enter__.return_value.execute
+    execute.return_value.all.return_value = [("t_old", {"ticket_id": "t_old", "status": "trang_thai_cu"}, None), ("t_new", ticket, ["Tháng 10/2026"]), ("t_none", ticket, None)]
+    repo = PostgresTicketRepository(engine=engine)
+    with caplog.at_level(logging.WARNING, logger="ai20k.tickets"):
+        assert repo.asked("mgr_01", ("published",)) == [(good.ticket, ["Tháng 10/2026"]), (good.ticket, [])]
+        execute.return_value.scalar_one_or_none.return_value = {"ticket": {"ticket_id": "t_old", "status": "trang_thai_cu"}}
+        assert repo.readable("t_old") is None
+    assert "t_old" in caplog.text and "trang_thai_cu" not in caplog.text
+    execute.return_value.scalar_one_or_none.return_value = record_to_json(good)
+    assert repo.readable("t_new") == good
+    execute.return_value.scalar_one_or_none.return_value = None
+    assert repo.readable("t_gone") is None

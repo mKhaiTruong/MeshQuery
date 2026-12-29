@@ -3,7 +3,7 @@
 `TicketService` chỉ thấy `TicketRepository` (Protocol ở `ticket_service.py`); file này thêm:
 
     record_to_json / record_from_json   TicketRecord ↔ dict JSON-native (giữ đúng kiểu date / datetime / Decimal)
-    PostgresTicketRepository             get / list_newest_first / list_written / save trên 1 bảng Postgres
+    PostgresTicketRepository             get / readable / asked / list_newest_first / list_written / save trên 1 bảng Postgres
     PostgresFrameStore                   khung câu đã hiểu (bảng `question_frames`) cho `question_frames.FRAMES`
     PostgresLLMUsageStore                bộ đếm lượt LLM / ngày bền (bảng `llm_daily_usage`) cho LLMDailyBudget
     PostgresLLMSpendStore                tiền LLM / ngày bền (bảng `llm_daily_spend`) cho DailySpend
@@ -18,15 +18,16 @@ import json
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from threading import Lock
-from typing import Any
+from typing import Any, TypeVar
 
 from pydantic import TypeAdapter
 from sqlalchemy import Engine, create_engine, make_url, text
 
+from src.models.schemas import Ticket
 from src.services.llm import LLMBudgetExceededError
 from src.services.llm_cost import highest_reached
 from src.services.ticket_service import TicketRecord
@@ -40,6 +41,7 @@ _TABLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 # 2 cột hệ thống Postgres tự đổi ở mọi lần ghi dòng, kể cả ghi từ instance khác.
 _VERSION = "xmin::text || ctid::text"
 _READ_AT_ONCE = 50
+T = TypeVar("T")
 
 
 def _encode(value: Any) -> Any:
@@ -88,10 +90,10 @@ def record_from_json(data: dict[str, Any]) -> TicketRecord:
     return _RECORD.validate_python(_decode(data))
 
 
-def _readable(ticket_id: str, data: dict[str, Any]) -> TicketRecord | None:
-    """Dựng record cho danh sách; dòng không còn đọc được → log `ticket_id`, trả `None`."""
+def _readable(ticket_id: str, data: Any, build: Callable[[Any], T] = record_from_json) -> T | None:
+    """Dựng record (hoặc phần của nó) cho danh sách; dòng không còn đọc được → log `ticket_id`, trả `None`."""
     try:
-        return record_from_json(data)
+        return build(data)
     # ValidationError là ValueError; tag hỏng: date sai → ValueError, Decimal sai → ArithmeticError.
     # Chỉ log tên lỗi: message của ValidationError chứa giá trị input (nội dung ticket).
     except (ValueError, TypeError, ArithmeticError) as exc:
@@ -207,6 +209,28 @@ class PostgresTicketRepository:
                     written[ticket_id] = (version, None if record is None else write(record))
             answers = [written[ticket_id][1] for ticket_id, _ in versions]
         return [answer for answer in answers if answer is not None]
+
+    def asked(self, created_by: str, statuses: Sequence[str]) -> list[tuple[Ticket, list[str]]]:
+        """Trả (ticket, các câu trả lời) của 1 Manager, ticket tạo sau đứng trước; phần còn lại của dòng nằm yên trong DB."""
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                text(f"""
+                    SELECT ticket_id, data->'ticket', data->'clarifications' FROM {self._table}
+                    WHERE created_by = :created_by AND status = ANY(:statuses)
+                    ORDER BY seq DESC
+                """),
+                {"created_by": created_by, "statuses": list(statuses)},
+            ).all()
+        tickets = ((_readable(ticket_id, ticket, lambda data: Ticket.model_validate(_decode(data))), said) for ticket_id, ticket, said in rows)
+        return [(ticket, said or []) for ticket, said in tickets if ticket is not None]
+
+    def readable(self, ticket_id: str) -> TicketRecord | None:
+        """Như `get`, nhưng ticket lệch schema hiện tại cũng là `None` thay vì raise."""
+        with self._engine.connect() as connection:
+            data = connection.execute(
+                text(f"SELECT data FROM {self._table} WHERE ticket_id = :ticket_id"), {"ticket_id": ticket_id}
+            ).scalar_one_or_none()
+        return None if data is None else _readable(ticket_id, data)
 
     def save(self, record: TicketRecord) -> None:
         """Upsert theo `ticket_id`; ticket đã có thì giữ nguyên `seq` (thứ tự tạo)."""

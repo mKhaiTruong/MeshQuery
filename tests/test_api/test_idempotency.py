@@ -45,7 +45,7 @@ def test_without_key_the_question_still_waiting_is_joined_not_replayed(api, llm)
     first = _post(api, key=None)
     calls = _planner_calls(llm)
     second = _post(api, key=None)
-    assert second.json()["ticket"]["ticket_id"] == first.json()["ticket"]["ticket_id"]  # ticket_reuse.find_open
+    assert second.json()["ticket"]["ticket_id"] == first.json()["ticket"]["ticket_id"]  # ticket_reuse.look
     assert "Idempotent-Replayed" not in second.headers
     assert _planner_calls(llm) == calls and _ticket_count(api) == 1
 

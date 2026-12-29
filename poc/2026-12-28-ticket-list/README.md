@@ -48,7 +48,7 @@ Một lần hỏi danh sách khi không có gì đổi (trung vị 6 lần) và 
 ## 4. Còn lại
 
 - ~~Analyst có 1.000 ticket thì mỗi 3 giây trình duyệt vẫn tải 2,4 MB.~~ ✅ 2026-12-29: `ETag` + 304, [đo ở đây](../2026-12-29-unchanged-list/README.md).
-- `ticket_reuse` vẫn đọc mọi ticket ở mỗi **câu hỏi mới** (~0,4 giây ở 1.000 ticket, trong luồng phụ).
+- ~~`ticket_reuse` vẫn đọc mọi ticket ở mỗi **câu hỏi mới** (~0,4 giây ở 1.000 ticket).~~ ✅ 2026-12-29: [đo ở đây](../2026-12-29-reuse-lookup/README.md).
 
 ## 5. Chạy lại
 

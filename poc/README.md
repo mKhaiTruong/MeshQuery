@@ -16,6 +16,7 @@ Thử nhỏ trước khi làm thật. Mỗi thư mục 1 thẻ: giả thuyết, 
 | [Model chọn 1 đáp án để kiểm AI](2026-12-27-one-pass-decisions/README.md) | đúng hơn, nhanh hơn 14–16% |
 | [Danh sách ticket chỉ đọc dòng đã đổi](2026-12-28-ticket-list/README.md) | nhanh hơn 44–65 lần ở 1.000 ticket |
 | [Danh sách không đổi thì không tải lại](2026-12-29-unchanged-list/README.md) | 2.407 → 0,3 KB mỗi lần hỏi, 1.000 ticket |
+| [Tìm câu đã hỏi mà không đọc lại mọi ticket](2026-12-29-reuse-lookup/README.md) | 423 → 10 ms mỗi câu hỏi, 1.000 ticket |
 | [Nhớ khung câu, chỉ thay tháng](2026-12-25-question-frames/README.md) | câu cũ, tháng khác: 0 lời gọi AI |
 | [Lọc câu nhảm](2026-12-14-junk-input-filter/README.md) | từ khoá + AI được, embedding không |
 

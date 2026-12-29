@@ -1,6 +1,6 @@
 """Ticket records and repositories (split from ticket_service.py, which re-exports it)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -48,7 +48,7 @@ class TicketRecord:
 
 
 class TicketRepository(Protocol):
-    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua 5 method này.
+    """Nơi lưu `TicketRecord`; service chỉ đọc/ghi qua các method này.
 
     Pattern: repository. Mọi thao tác đổi state gọi `save(record)` ở cuối (trong lock của ticket)
     → đổi sang store bền (vd Postgres JSONB) chỉ cần 1 implementation mới, không sửa service.
@@ -73,6 +73,17 @@ class TicketRepository(Protocol):
             created_by: Chỉ lấy ticket của user này; `None` = mọi người.
             status: Chỉ lấy trạng thái này; `None` = mọi trạng thái.
         """
+        ...
+
+    def asked(self, created_by: str, statuses: Sequence[str]) -> list[tuple[Ticket, list[str]]]:
+        """Trả (ticket, các câu trả lời làm rõ) của 1 Manager ở các trạng thái này, ticket tạo sau đứng trước.
+
+        Chỉ để so câu hỏi: không dựng plan, số liệu hay báo cáo. Cần trọn ticket thì gọi `readable`.
+        """
+        ...
+
+    def readable(self, ticket_id: str) -> TicketRecord | None:
+        """Như `get`, nhưng ticket lệch schema hiện tại cũng là `None` thay vì raise."""
         ...
 
     def save(self, record: TicketRecord) -> None:
@@ -103,6 +114,17 @@ class InMemoryTicketRepository(dict[str, TicketRecord]):
             write(record) for record in self.list_newest_first()
             if created_by in (None, record.ticket.created_by) and status in (None, record.ticket.status)
         ]
+
+    def asked(self, created_by: str, statuses: Sequence[str]) -> list[tuple[Ticket, list[str]]]:
+        """Trả (ticket, các câu trả lời) của 1 Manager, ticket tạo sau đứng trước."""
+        return [
+            (record.ticket, record.clarifications) for record in self.list_newest_first()
+            if record.ticket.created_by == created_by and record.ticket.status in statuses
+        ]
+
+    def readable(self, ticket_id: str) -> TicketRecord | None:
+        """Record trong RAM luôn đúng schema."""
+        return self.get(ticket_id)
 
     def save(self, record: TicketRecord) -> None:
         """Ghi record theo `ticket.ticket_id`."""
