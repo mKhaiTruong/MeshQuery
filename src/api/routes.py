@@ -7,6 +7,7 @@ restart là mất); có → `PostgresTicketRepository` (`src/services/ticket_rep
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 from collections import defaultdict
@@ -439,19 +440,33 @@ async def get_flags(user: Analyst) -> dict[str, bool | str | int]:
 
 
 @router.get("/tickets", response_model=list[TicketView])
-async def list_tickets(user: AnyUser, service: Service, response: Response, status: TicketStatus | None = None) -> Response:
+async def list_tickets(
+    user: AnyUser, service: Service, response: Response, status: TicketStatus | None = None,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
     """Liệt kê ticket mới tạo trước: Manager chỉ thấy ticket mình tạo, Analyst thấy cả hàng đợi.
 
-    Mỗi tab hỏi route này 3 giây một lần và nó nặng theo số ticket → chạy ở luồng phụ để request khác không phải chờ.
+    Mỗi tab hỏi route này 3 giây một lần và nó nặng theo số ticket → chạy ở luồng phụ để request khác không phải chờ,
+    và không đổi gì so với lần trước (`ETag`) thì trả `304` rỗng, khỏi gửi lại cả danh sách.
 
     Args:
         user: User lấy từ header.
         service: Ticket service.
         response: Mang header do dependency đặt (`X-Planner-Mode`).
         status: Lọc theo `Ticket.status`; bỏ trống = mọi trạng thái.
+        if_none_match: `ETag` của danh sách mà người gọi đang giữ.
     """
-    body = await asyncio.to_thread(service.tickets_json, user, status)
-    return Response(body, media_type="application/json", headers=dict(response.headers))
+    body, tag = await asyncio.to_thread(_tagged, service, user, status)
+    headers = {**response.headers, "ETag": tag, "Cache-Control": "private, no-cache"}
+    if tag in {held.strip().removeprefix("W/") for held in (if_none_match or "").split(",")}:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
+
+
+def _tagged(service: TicketService, user: AuthUser, status: TicketStatus | None) -> tuple[bytes, str]:
+    # Dấu tính từ đúng những byte sẽ gửi: khác người xem, khác quyền hay khác 1 chữ là khác dấu.
+    body = service.tickets_json(user, status)
+    return body, f'"{hashlib.blake2b(body, digest_size=16).hexdigest()}"'
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketView)

@@ -1,0 +1,62 @@
+[
+ {
+  "tag": "before",
+  "tickets": 1000,
+  "changing": true,
+  "who": "ana_all",
+  "slow": 1,
+  "polls": 24,
+  "statuses": "200",
+  "kb_per_poll": 2406.8,
+  "busy_ms_per_poll": 91.9,
+  "script_ms_per_poll": 11.9,
+  "longest_ms": 0,
+  "long_tasks": 0,
+  "heap_mb": 24
+ },
+ {
+  "tag": "after",
+  "tickets": 1000,
+  "changing": true,
+  "who": "ana_all",
+  "slow": 1,
+  "polls": 24,
+  "statuses": "200",
+  "kb_per_poll": 2406.8,
+  "busy_ms_per_poll": 93.1,
+  "script_ms_per_poll": 12,
+  "longest_ms": 0,
+  "long_tasks": 0,
+  "heap_mb": 36
+ },
+ {
+  "tag": "before",
+  "tickets": 1000,
+  "changing": true,
+  "who": "ana_all",
+  "slow": 1,
+  "polls": 24,
+  "statuses": "200",
+  "kb_per_poll": 2406.8,
+  "busy_ms_per_poll": 88.7,
+  "script_ms_per_poll": 11.8,
+  "longest_ms": 0,
+  "long_tasks": 0,
+  "heap_mb": 9
+ },
+ {
+  "tag": "after",
+  "tickets": 1000,
+  "changing": true,
+  "who": "ana_all",
+  "slow": 1,
+  "polls": 24,
+  "statuses": "200",
+  "kb_per_poll": 2406.8,
+  "busy_ms_per_poll": 87.5,
+  "script_ms_per_poll": 11.8,
+  "longest_ms": 0,
+  "long_tasks": 0,
+  "heap_mb": 30
+ }
+]

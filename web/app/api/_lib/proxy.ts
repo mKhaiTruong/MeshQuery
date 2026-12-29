@@ -16,6 +16,8 @@ export async function proxy(req: NextRequest, path: string) {
   const idempotencyKey = req.headers.get("idempotency-key");
   // Có mặt là chuyển (kể cả rỗng): key hỏng phải nhận 422 từ backend, không âm thầm thành request không key.
   if (idempotencyKey !== null) headers["idempotency-key"] = idempotencyKey;
+  const held = req.headers.get("if-none-match"); // danh sách tab đang giữ còn đúng thì backend trả 304 rỗng
+  if (held) headers["if-none-match"] = held;
   if (user) {
     headers["x-role"] = user.role;
     headers["x-user"] = user.id;
@@ -28,9 +30,11 @@ export async function proxy(req: NextRequest, path: string) {
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });
+    const etag = upstream.headers.get("etag");
     return new Response(upstream.body, {
       status: upstream.status,
       headers: {
+        ...(etag ? { etag } : {}),
         "content-type": upstream.headers.get("content-type") ?? "application/json",
         ...(upstream.headers.get("idempotent-replayed") ? { "idempotent-replayed": "true" } : {}),
       },

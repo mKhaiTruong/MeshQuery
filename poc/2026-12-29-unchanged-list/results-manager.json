@@ -1,0 +1,62 @@
+[
+ {
+  "tag": "before",
+  "tickets": 1000,
+  "changing": false,
+  "who": "mgr_01",
+  "slow": 4,
+  "polls": 15,
+  "statuses": "200",
+  "kb_per_poll": 147.2,
+  "busy_ms_per_poll": 170.9,
+  "script_ms_per_poll": 17.3,
+  "longest_ms": 67,
+  "long_tasks": 3,
+  "heap_mb": 6
+ },
+ {
+  "tag": "after",
+  "tickets": 1000,
+  "changing": false,
+  "who": "mgr_01",
+  "slow": 4,
+  "polls": 16,
+  "statuses": "304",
+  "kb_per_poll": 0.3,
+  "busy_ms_per_poll": 159.2,
+  "script_ms_per_poll": 17.7,
+  "longest_ms": 85,
+  "long_tasks": 5,
+  "heap_mb": 5
+ },
+ {
+  "tag": "before",
+  "tickets": 1000,
+  "changing": false,
+  "who": "mgr_01",
+  "slow": 4,
+  "polls": 16,
+  "statuses": "200",
+  "kb_per_poll": 147.2,
+  "busy_ms_per_poll": 172.3,
+  "script_ms_per_poll": 16.8,
+  "longest_ms": 94,
+  "long_tasks": 5,
+  "heap_mb": 6
+ },
+ {
+  "tag": "after",
+  "tickets": 1000,
+  "changing": false,
+  "who": "mgr_01",
+  "slow": 4,
+  "polls": 17,
+  "statuses": "304",
+  "kb_per_poll": 0.3,
+  "busy_ms_per_poll": 140,
+  "script_ms_per_poll": 15.8,
+  "longest_ms": 164,
+  "long_tasks": 6,
+  "heap_mb": 6
+ }
+]

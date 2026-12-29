@@ -34,7 +34,7 @@ export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "0";
 
 /* ───────── httpApi: fetch /api/v1/* qua BFF ───────── */
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   // Gửi user của TAB này (sessionStorage) cho BFF. Cookie demo_user dùng chung mọi tab nên
   // mở 2 tab Manager / Analyst song song sẽ gửi nhầm user nếu chỉ dựa vào cookie.
@@ -61,12 +61,31 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     setDemoUserId(null);
     window.dispatchEvent(new Event(LOGOUT_EVENT));
   }
-  if (!res.ok) {
+  if (!res.ok && res.status !== 304) {
     const body: unknown = await res.json().catch(() => null);
     throw new ApiRequestError(res.status, toApiError(res.status, body));
   }
+  return res;
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+/** Danh sách tải lần trước + dấu của nó (`ETag`). */
+let held: { path: string; etag: string; views: TicketView[] } | null = null;
+
+/** Tải danh sách; server báo không đổi (304) thì trả lại đúng mảng cũ → React Query không so, màn hình không vẽ lại. */
+async function pollList(path: string): Promise<TicketView[]> {
+  const had = held?.path === path ? held : null; // giữ riêng: lượt hỏi khác có thể thay `held` trong lúc chờ
+  const res = await request(path, had ? { headers: { "if-none-match": had.etag } } : undefined);
+  if (res.status === 304 && had) return had.views;
+  const views = (await res.json()) as TicketView[];
+  const etag = res.headers.get("etag");
+  held = etag ? { path, etag, views } : null;
+  return views;
 }
 
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
@@ -74,7 +93,7 @@ const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 export const httpApi: TicketApi = {
   createTicket: (b, key) =>
     call("/api/v1/tickets", { ...post(b), ...(key ? { headers: { "idempotency-key": key } } : {}) }),
-  listTickets: (s) => call(`/api/v1/tickets${s ? `?status=${s}` : ""}`),
+  listTickets: (s) => pollList(`/api/v1/tickets${s ? `?status=${s}` : ""}`),
   getTicket: (id) => call(`/api/v1/tickets/${id}`),
   clarify: (id, b) => call(`/api/v1/tickets/${id}/clarification`, post(b)),
   getPlan: (id) => call(`/api/v1/tickets/${id}/plan`),
