@@ -11,7 +11,7 @@ sys.path.insert(0, str(root / "eval" / "numbers"))
 import audit, check, export
 from src.shop import reader as loader
 import psycopg2
-pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), 5449); pg.start()
+pg = ls.Postgres(Path("C:/tools/postgres16/pgsql/bin"), 5449); pg.start()
 names = {"marketing": "csv_marketing", "sales": "csv_sales"}
 try:
     os.environ.update(pg.backend_env())

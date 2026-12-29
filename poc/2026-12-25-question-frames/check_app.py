@@ -115,7 +115,7 @@ def main(args):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pg-bin", type=Path, default=Path("D:/tools/postgres16/pgsql/bin"))
+    parser.add_argument("--pg-bin", type=Path, default=Path("C:/tools/postgres16/pgsql/bin"))
     parser.add_argument("--pg-port", type=int, default=5449)
     parser.add_argument("--api-port", type=int, default=8017)
     parser.add_argument("--pytest", action="store_true", help="chạy thêm test Postgres của kho ticket trên DB tạm")

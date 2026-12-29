@@ -53,7 +53,7 @@ def main() -> None:
     args = parser.parse_args()
     if ls.port_open(5449):
         raise SystemExit("cổng 5449 đang bận: tắt app riêng trước")
-    pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), 5449)
+    pg = ls.Postgres(Path("C:/tools/postgres16/pgsql/bin"), 5449)
     pg.start()
     os.environ.update(pg.backend_env())
     secret = json.loads(ls.SECRETS.read_text(encoding="utf-8"))["superuser"]

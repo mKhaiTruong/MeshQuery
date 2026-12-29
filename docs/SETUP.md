@@ -167,7 +167,7 @@ Hai endpoint health trả `status=ok`; endpoint qua cổng 3000 xác nhận prox
 
 `scripts/local_stack.py` dựng Postgres portable (chỉ nghe `127.0.0.1`), seed từ chính `db/*/init`, rồi bật FastAPI và web nối backend thật. `Ctrl+C` tắt hết.
 
-1. Tải [PostgreSQL 16 bản "binaries" cho Windows](https://www.enterprisedb.com/download-postgresql-binaries), giải nén vào `D:/tools/postgres16` (hoặc truyền `--pg-bin`).
+1. Tải [PostgreSQL 16 bản "binaries" cho Windows](https://www.enterprisedb.com/download-postgresql-binaries), giải nén vào `C:/tools/postgres16` (hoặc truyền `--pg-bin`).
 2. `.env` có key LLM. Mỗi câu hỏi tốn tiền thật.
 
 ```powershell

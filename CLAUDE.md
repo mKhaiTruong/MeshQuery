@@ -27,8 +27,8 @@
 - **Auth (2026-12-16)**: JWT thật, `src/services/auth.py` + `catalog/users.yaml` (demo, mật khẩu `demo123`, cấm ở production). Shipping `AUTH_MODE=jwt` (chỉ Bearer từ `POST /api/v1/auth/login`); test pin `mock` trong `tests/conftest.py` (header X-Role / X-User); eval in-process dùng `auth.bearer_headers(user_id)`. Băm mật khẩu: `echo pw | python -m src.services.auth hash`. Web: `NEXT_PUBLIC_USE_MOCK=0` → login gọi backend, token sessionStorage theo tab. `scripts/local_stack.py` tự đăng nhập user demo (`NEXT_PUBLIC_AUTO_LOGIN=1`, chỉ `next dev`): mở `/manager` hoặc `/analyst` là vào thẳng; `--login` để hiện lại màn đăng nhập.
 - **Hook log của trường**: ĐÃ GỠ 2026-12-16 (trước khi public). `.ai-log/session.jsonl` local cũ vẫn gitignore.
 - **README (2026-12-28, Khuê chốt)**: README gốc chỉ nói app làm gì + cách chạy thử + bảng link; mọi thứ khác nằm ở README của module đó. Thêm thư mục POC → thêm 1 dòng ở `poc/README.md`; link chết hoặc thiếu dòng → `tests/test_readme_links.py` đỏ. Ảnh: `docs/images/`.
-- **Memory** của repo: `.claude/memory/` (ổ D, không ghi vào `~/.claude`). Lịch sử dài của P-168: `D:\projects\claude-backup\Final_Project\MANAGER_LOG.md`.
-- Làm xong feature → **có UI tương ứng thì bấm thử trên UI thật trước** (Khuê 2026-12-25; `python .claude/memory/analyst-check/own_stack.py <thư mục tạm>` = app riêng cổng 3017, không đụng app của Khuê) → commit + push `origin` + chạy `bash D:/projects/claude-backup/backup.sh`.
+- **Memory** của repo: `.claude/memory/` (trong repo, không ghi vào `~/.claude`). Lịch sử dài của P-168: `C:\projects\claude-backup\Final_Project\MANAGER_LOG.md`.
+- Làm xong feature → **có UI tương ứng thì bấm thử trên UI thật trước** (Khuê 2026-12-25; `python .claude/memory/analyst-check/own_stack.py <thư mục tạm>` = app riêng cổng 3017, không đụng app của Khuê) → commit + push `origin` + chạy `bash C:/projects/claude-backup/backup.sh`.
 
 @.claude/memory/meshquery-handoff.md
 @.claude/memory/auto-idea-loop.md

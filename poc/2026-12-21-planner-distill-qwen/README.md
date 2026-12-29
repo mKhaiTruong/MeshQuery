@@ -1,7 +1,7 @@
 # POC: Distill Planner → Qwen2.5-1.5B + LoRA
 
 > Ngày: 2026-12-21 · Commit: `fbe9eed` · Idea: IDEAS.md › **DPO trên dữ liệu ưu tiên** (bước SFT đi trước DPO) · Trạng thái: ⏸ tạm gác (2026-12-21: Khuê chọn học LoRA trên dataset public + Kaggle competition trước, quay lại MeshQuery sau)
-> Code train + sinh data: `D:/projects/llm-lab/02_planner_distill/` (private, không vào repo public). Repo này chỉ giữ thẻ + kết quả + (nếu GO) 1 profile trong `catalog/eval_profiles.yaml`.
+> Code train + sinh data: `C:/projects/llm-lab/02_planner_distill/` (private, không vào repo public). Repo này chỉ giữ thẻ + kết quả + (nếu GO) 1 profile trong `catalog/eval_profiles.yaml`.
 
 ## 0. Có cần POC không?
 ✅ Cần: model + provider mới (model mở tự host), chưa từng chạy trong repo, và nếu Planner đọc sai thì ra **sai số liệu khó thấy**.

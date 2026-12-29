@@ -2,14 +2,14 @@
 
 > 2026-12-28: `D:\projects\FinalProject` đã xoá khỏi máy. Muốn port tiếp thì clone lại P-168 từ GitHub rồi thay đường dẫn bên dưới.
 
-MeshQuery (`D:\projects\Dreams\MeshQuery`, nhánh `develop`) tách ra từ P-168 tại **`ea940ac`** (merge PR #165).
+MeshQuery (`C:\projects\Dreams\MeshQuery`, nhánh `develop`) tách ra từ P-168 tại **`ea940ac`** (merge PR #165).
 Clone P-168 trong `D:\projects\FinalProject\P-168` đang đứng đúng commit đó → 2 repo chung lịch sử git.
 
 ## 1. Nối repo (không copy tay)
 
 ```bash
 cd D:/projects/FinalProject/P-168
-git remote add meshquery D:/projects/Dreams/MeshQuery   # remote local, chỉ fetch
+git remote add meshquery C:/projects/Dreams/MeshQuery   # remote local, chỉ fetch
 git fetch meshquery
 git log --oneline ea940ac..meshquery/develop             # ~100 commit, đọc theo thứ tự
 git diff ea940ac..meshquery/develop -- src tests eval prompts catalog

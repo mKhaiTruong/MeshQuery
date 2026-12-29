@@ -125,7 +125,7 @@ def main() -> None:
     logging.disable(logging.CRITICAL)
     if ls.port_open(5449):
         raise SystemExit("cổng 5449 đang bận: tắt app riêng trước")
-    pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), 5449)
+    pg = ls.Postgres(Path("C:/tools/postgres16/pgsql/bin"), 5449)
     pg.start()
     import psycopg2
 

@@ -37,7 +37,7 @@ ANSWERS = ((), (), ("Dùng ROAS đối soát.",), ("Tháng 10/2026",))
 @contextmanager
 def database():
     """Yield the engine of an empty throw-away database."""
-    pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), 5449)
+    pg = ls.Postgres(Path("C:/tools/postgres16/pgsql/bin"), 5449)
     pg.start()
     import psycopg2
 

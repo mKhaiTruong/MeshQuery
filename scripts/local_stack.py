@@ -10,7 +10,7 @@ Mở /manager hoặc /analyst là vào thẳng (tự đăng nhập user demo), 2
 - 1 cụm Postgres (chỉ nghe 127.0.0.1) chứa 3 database marketing / sales / tickets, seed từ đúng các file `db/*/init` mà
   docker compose dùng. Lần đầu tự tạo ở `data/local_pg/` (gitignore), mật khẩu sinh ngẫu nhiên nằm cùng chỗ.
 - LLM lấy từ `.env` → mỗi câu hỏi TỐN TIỀN THẬT (~$0.001). Docker vẫn là cách chính: docs/SETUP.md.
-- Postgres portable: giải nén bản "binaries" của EDB vào D:/tools/postgres16 (hoặc chỉ chỗ khác bằng --pg-bin).
+- Postgres portable: giải nén bản "binaries" của EDB vào C:/tools/postgres16 (hoặc chỉ chỗ khác bằng --pg-bin).
 """
 
 from __future__ import annotations
@@ -190,7 +190,7 @@ def main() -> int:
     parser.add_argument("--llm-cache", choices=("off", "readwrite", "replay"), default="off",
                         help="readwrite = câu đã ghi thì $0, câu mới gọi LLM rồi ghi lại; replay = chỉ câu đã ghi")
     parser.add_argument("--login", action="store_true", help="hiện màn đăng nhập (mặc định: tự đăng nhập user demo của màn đang mở)")
-    parser.add_argument("--pg-bin", type=Path, default=Path("D:/tools/postgres16/pgsql/bin"))
+    parser.add_argument("--pg-bin", type=Path, default=Path("C:/tools/postgres16/pgsql/bin"))
     parser.add_argument("--pg-port", type=int, default=5436)
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument("--web-port", type=int, default=3000)

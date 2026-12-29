@@ -51,7 +51,7 @@ def build(tag: str, source: Path) -> None:
 @contextmanager
 def app(tags: list[str]):
     """Start Postgres, the API and one web server per tag; yield (fill(size), a database connection)."""
-    pg = ls.Postgres(Path("D:/tools/postgres16/pgsql/bin"), PG_PORT)
+    pg = ls.Postgres(Path("C:/tools/postgres16/pgsql/bin"), PG_PORT)
     pg.start()
     import psycopg2
 
