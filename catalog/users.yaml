@@ -7,6 +7,7 @@
 #   role               manager | analyst
 #   domains            domain dữ liệu được xem (RBAC của Analyst)
 #   knowledge_domains  domain tri thức Planner được dùng cho user này (Manager)
+#   data               company (mặc định) = DB của công ty | own = chỉ data trong file tự thả vào (src/shop, cờ shop_page)
 #   password_hash      scrypt: `echo '<mật khẩu>' | python -m src.services.auth hash`
 demo: true
 
@@ -16,6 +17,12 @@ users:
     domains: []
     knowledge_domains: [marketing, sales]
     password_hash: "scrypt$16384$8$1$/nr63TvxgTIzF0mrRTzO0Q==$8Wtrb+iLUDGGqxiddtbwp3xEZkFOQKbmpJppG8W7Z4cGbyEwACoyIJ8T4XnpgskEVdHSvaZ69N0dn6koGXvBiA=="
+  shop_01:
+    role: manager
+    data: own
+    domains: []
+    knowledge_domains: [marketing, sales]
+    password_hash: "scrypt$16384$8$1$BHoafwP4dMrT+nT52+hejA==$Hfg3w+q8Ch6CoGuEOQLrEBWMR3+5JByoGSKiInr6nSxmtCwzs+zqnCYo1XBBPp7M1ugDRWDyJ7YR9PQVbELI0w=="
   ana_all:
     role: analyst
     domains: [marketing, sales]

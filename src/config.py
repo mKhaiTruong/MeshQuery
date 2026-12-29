@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # vd postgresql://user:pass@host:5432/app. Postgres tự host, không dùng Supabase.
     ticket_db_url: str = ""
 
+    # Trang tiền rò (cờ `shop_page`): mỗi shop 1 thư mục con, chứa DB DuckDB riêng. File gốc của shop không bao giờ ghi ra đĩa.
+    shop_dir: str = "./data/shops"
+    shop_file_max_mb: int = Field(default=60, ge=1, le=500)
+
     # Vector Store
     chroma_persist_dir: str = "./data/chroma"
 

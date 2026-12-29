@@ -38,6 +38,13 @@ reuse_approved:
   what: "Câu hỏi + mọi câu trả lời trùng 1 ticket đã gửi của chính Manager đó (so bản đã chuẩn hoá: t11/26 = T11.2026) → không gọi LLM, chạy lại SQL đã duyệt: số y hệt thì trả báo cáo cũ ngay, số khác thì vào thẳng Gate 2 kèm báo cáo cũ (`src/services/ticket_reuse.py`). Ticket y hệt còn đang ở Analyst → trả đúng ticket đó, không tạo cái thứ hai."
   runbook: "Nghi trả nhầm báo cáo của câu khác, hoặc muốn Analyst duyệt lại từ đầu → REUSE_APPROVED=0. Đếm ở monitor stage reuse (same_numbers / new_numbers / recheck_failed / joined_open)."
 
+shop_page:
+  env: SHOP_PAGE
+  type: bool
+  default: off
+  what: "Trang tiền rò `/shop` (`src/shop/`): chủ shop thả báo cáo quảng cáo + file đơn, app đọc và chỉ ra chiến dịch đang lỗ. 0 lời gọi LLM. Mỗi người 1 DB riêng ở SHOP_DIR; file gốc chỉ nằm trong RAM tối đa 15 phút. Tắt = API trả 404."
+  runbook: "RAM tăng vọt hoặc ổ đĩa đầy vì file tải lên → SHOP_PAGE=0 rồi xoá thư mục SHOP_DIR. Một shop đọc sai → người đó bấm Delete data rồi thả lại file."
+
 question_frames:
   env: PLANNER_QUESTION_FRAMES
   type: bool

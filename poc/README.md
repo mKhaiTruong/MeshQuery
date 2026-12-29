@@ -18,6 +18,9 @@ Thử nhỏ trước khi làm thật. Mỗi thư mục 1 thẻ: giả thuyết, 
 | [Danh sách không đổi thì không tải lại](2026-12-29-unchanged-list/README.md) | 2.407 → 0,3 KB mỗi lần hỏi, 1.000 ticket |
 | [Tìm câu đã hỏi mà không đọc lại mọi ticket](2026-12-29-reuse-lookup/README.md) | 423 → 10 ms mỗi câu hỏi, 1.000 ticket |
 | [Nhớ khung câu, chỉ thay tháng](2026-12-25-question-frames/README.md) | câu cũ, tháng khác: 0 lời gọi AI |
+| [Hai file CSV là đủ dựng lại dữ liệu](2026-12-28-csv-roundtrip/README.md) | 12.664 báo cáo, 0 sai |
+| [Đọc file của shop lạ](2026-12-28-csv-demo-shop/README.md) | bắt 19 / 36 chiến dịch lỗ, 0 bị oan |
+| [Trang tiền rò](2026-12-28-shop-page/README.md) · [nằm trong `/manager`](2026-12-28-shop-in-manager/README.md) | thả 2 file → ra trang trong ~12 giây |
 | [Lọc câu nhảm](2026-12-14-junk-input-filter/README.md) | từ khoá + AI được, embedding không |
 
 Cách nói quen thuộc: [từng kênh](2026-12-27-per-channel/README.md) · [kênh nào tốn nhất](2026-12-27-rank-channels/README.md) · [một khoảng tháng](2026-12-27-recent-months-total/README.md) · [tuần trước](2026-12-27-relative-periods/README.md) · [tiêu tiền](2026-12-27-spending-words/README.md) · [tháng 10 - 2026](2026-12-28-month-year-spelling/README.md)
@@ -32,6 +35,8 @@ Cách nói quen thuộc: [từng kênh](2026-12-27-per-channel/README.md) · [k�
 | [Câu đơn giản thì code tự lập kế hoạch](2026-12-25-plan-without-llm/README.md) | không sai, nhưng phủ quá ít câu |
 | [Báo động khi loại câu hỏi lệch](2026-12-27-intent-drift/README.md) | câu bình thường cũng kêu |
 | [Cố tình làm hỏng code để thử test](2026-12-27-mutation-tests/README.md) | chậm, vướng bộ nhớ dùng chung |
+| [Đoán hiệu quả từ giờ quảng cáo tắt](2026-12-28-ads-off-hours/README.md) | khen nhầm 5 chiến dịch lỗ |
+| [Khớp sản phẩm với chiến dịch](2026-12-28-product-match/README.md) | không bắt thêm được cái nào |
 
 ## ⏸️ Dở dang hoặc chỉ đo
 

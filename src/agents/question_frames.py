@@ -31,7 +31,7 @@ from src.agents.planner_models import PlannerAnalysis, PlannerRun, PlannerTicket
 from src.agents.planner_patterns import MOVING_TIME, PERIOD_TOKEN, Period, _strip_accents
 from src.agents.planner_periods import period_coverage_issue, ticket_periods
 from src.agents.prompts import load_prompt
-from src.agents.query_registry import DOMAIN_REGISTRY, PlannerIntent
+from src.agents.query_registry import DATA_SCOPE, DOMAIN_REGISTRY, PlannerIntent
 from src.config import get_settings
 from src.flags import flag
 from src.models.schemas import PlannerStatus
@@ -58,6 +58,8 @@ class Frame:
 def read_frame(ticket: PlannerTicket) -> Frame | None:
     """Khung + tháng của câu đã chuẩn hoá; `None` khi câu không có đúng 1 tháng đủ năm."""
     question = ticket.question
+    if DATA_SCOPE.get() is not None:
+        return None  # a frame is shared by everyone who asks the sentence; a shop has its own channels and metrics
     tokens = list(PERIOD_TOKEN.finditer(question))
     if ticket.period_hint or len(tokens) != 1:
         return None

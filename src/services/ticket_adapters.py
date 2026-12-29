@@ -8,6 +8,7 @@ from typing import Protocol
 from langchain_core.runnables import Runnable
 
 from src.agents.agentic_rag.planner_context import RetrievalScope
+from src.agents.own_data import after_planner, before_planner, channel_issue
 from src.agents.plan_builder import (
     CLARIFICATION_MESSAGE,
     PlanBuildError,
@@ -26,6 +27,7 @@ from src.agents.planner import (
     metric_display_name,
     safe_error_detail,
 )
+from src.agents.query_registry import DATA_SCOPE
 from src.agents.template_selector import TemplateSelector
 from src.models.schemas import (
     DraftReport,
@@ -240,6 +242,11 @@ class LlmPlanner:
         Có ứng viên đề xuất (#120) thì kết quả vẫn `needs_clarification` nhưng mang `plan` /
         `bindings` của ứng viên + `error.proposal` (xem `_propose`).
         """
+        scope = DATA_SCOPE.get()
+        if scope is not None:  # the owner asks about their own files (src/agents/own_data.py)
+            ticket = before_planner(ticket, scope)
+            if isinstance(ticket, PlannerAnalysis):
+                return self._label(self._build(ticket, revision))
         try:
             run = await analyze_ticket(ticket, llm=self._llm, knowledge_scope=knowledge_scope)
         except PlannerError as exc:
@@ -256,7 +263,12 @@ class LlmPlanner:
         built = self._build(run.analysis, revision)
         if run.analysis.proposed is not None:
             built = self._propose(built, run.analysis.proposed, revision, knowledge_scope)
-        return self._label(built)
+        return self._label(self._answerable(built, revision))
+
+    def _answerable(self, built: PlanBuildResult, revision: int) -> PlanBuildResult:
+        scope = DATA_SCOPE.get()
+        checked = built if scope is None else after_planner(built, scope)
+        return self._build(checked, revision) if isinstance(checked, PlannerAnalysis) else checked
 
     def _build(self, analysis: PlannerAnalysis, revision: int) -> PlanBuildResult:
         return build_query_plan(
@@ -332,6 +344,11 @@ class LlmPlanner:
         """
         if self._stub_revise:
             return await self.plan(ticket, revision=revision)
+        if (scope := DATA_SCOPE.get()) is not None:
+            ticket = before_planner(ticket, scope)
+            refused = ticket if isinstance(ticket, PlannerAnalysis) else channel_issue(feedback, scope)
+            if refused is not None:
+                return self._label(self._build(refused, revision))
         built = await revise_query_plan(
             ticket,
             current_plan,
@@ -342,7 +359,7 @@ class LlmPlanner:
             selector=self._selector,
             llm=self._llm,
         )
-        return self._label(built)
+        return self._label(self._answerable(built, revision))
 
     def _label(self, built: PlanBuildResult) -> PlanBuildResult:
         if self._summary_label and built.plan is not None:

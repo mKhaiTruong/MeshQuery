@@ -14,7 +14,7 @@ from src.agents.planner_channels import SALES_CHANNEL_FILTER_MESSAGE
 from src.agents.planner_metrics import _sales_only, named_metrics
 from src.agents.planner_models import PlannerAnalysis
 from src.agents.planner_patterns import _CHANNEL_MENTION, _strip_accents
-from src.agents.question_aliases import CHANNEL_DISPLAY
+from src.agents.query_registry import channel_count
 from src.agents.refusals import NOT_IN_EACH_CHANNEL, NOT_PER_CHANNEL, matched_words, refuse
 
 # "moi kenh" (không dấu) là "mọi" hay "mỗi" thì không biết → không nhận, giữ nghĩa cũ (tổng mọi kênh).
@@ -86,7 +86,7 @@ def as_campaign_question(question: str) -> str:
     group = match.lastgroup
     words = "chiến dịch"
     if group == "list" and not match[group][0].isdigit():
-        words = f"{len(CHANNEL_DISPLAY)} chiến dịch" + ("" if _direction(line) else " cao nhất")
+        words = f"{channel_count()} chiến dịch" + ("" if _direction(line) else " cao nhất")
     elif group == "list":
         words = f"{match[group].split()[0]} chiến dịch"
     return "\n".join([line[:match.start(group)] + words + line[match.end(group):], *answers])
@@ -110,7 +110,7 @@ def channel_ranking(question: str) -> RankingParameters | None:
     direction = _direction(question) or ("desc" if match and match.lastgroup in {"top", "list"} else None)
     if direction is None or len(counts) > 1 or 0 in counts:
         return None
-    return RankingParameters(limit=counts.pop() if counts else len(CHANNEL_DISPLAY), direction=direction)
+    return RankingParameters(limit=counts.pop() if counts else channel_count(), direction=direction)
 
 
 def without_split_words(question: str) -> str:

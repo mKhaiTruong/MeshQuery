@@ -45,7 +45,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
       ...init,
       headers: {
         ...(init?.headers as Record<string, string> | undefined),
-        "content-type": "application/json",
+        "content-type": init?.body instanceof Blob ? "application/octet-stream" : "application/json",
         ...(userId ? { "x-demo-user": userId } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
@@ -68,7 +68,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   return res;
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await request(path, init);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;

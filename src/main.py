@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.agents.planner import warm_example_bank
 from src.agents.question_frames import FRAMES
+from src.api import shop_routes
 from src.api.routes import WrongRoleError, router, wrong_role_handler
 from src.config import get_settings
 from src.flags import flag, validate_all
@@ -20,6 +21,7 @@ from src.services.llm import llm_budget
 from src.services.llm_cost import DAILY_SPEND
 from src.services.ticket_repository import PostgresFrameStore, PostgresLLMSpendStore, PostgresLLMUsageStore
 from src.services.tracing import setup_tracing, shutdown_tracing
+from src.shop.store import ShopError
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 NOISY_LOGGERS = ("httpx", "openai")
@@ -102,7 +104,9 @@ app.add_middleware(
 app.add_middleware(metrics_export.RequestTimer)  # thêm sau cùng = lớp ngoài cùng: đo cả thời gian của CORS
 
 app.include_router(router, prefix="/api/v1")
+app.include_router(shop_routes.router, prefix="/api/v1")
 app.add_exception_handler(WrongRoleError, wrong_role_handler)
+app.add_exception_handler(ShopError, shop_routes.shop_error_handler)
 
 
 @app.get("/health")

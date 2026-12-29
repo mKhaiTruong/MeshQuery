@@ -9,7 +9,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from src.agents.query_registry import Domain
+from src.agents.query_registry import DATA_SCOPE, Domain
 from src.models.schemas import PlanParams
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -115,5 +115,6 @@ class TemplateSelector:
             bind["channels"] = params.channels
             bind["exclude_channels"] = params.exclude_channels
         else:
-            bind["as_of_date"] = date.fromisoformat(str(self.manifest.parameters["as_of_date"]["default"]))
+            scope = DATA_SCOPE.get()  # a shop's refunds count up to the last day of its own files, not up to the company's snapshot
+            bind["as_of_date"] = scope.as_of if scope else date.fromisoformat(str(self.manifest.parameters["as_of_date"]["default"]))
         return bind

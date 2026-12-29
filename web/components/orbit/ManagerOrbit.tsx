@@ -4,10 +4,13 @@
  * Manager thường lớn tuổi → nhìn là hiểu: 1 giờ to, 1 ô hỏi. Nội dung chat: chat.tsx.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ShopScreen, useShop } from "@/components/shop/ShopScreen";
 import { useDemoUser } from "@/hooks/useDemoUser";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { USE_MOCK } from "@/lib/api";
 import { AUTO_LOGIN } from "@/lib/auth-token";
+import type { Shop } from "@/lib/shop";
 import { useClockFit, useInvert } from "./shell";
 import { SilkStack } from "./silk";
 import { History, NavButton } from "./panels";
@@ -21,6 +24,9 @@ export function ManagerOrbit() {
   const reduced = useReducedMotion();
   const [inverted, toggleInvert] = useInvert();
   const { switchUser } = useDemoUser();
+  // Data có sẵn (Manager của công ty) → như cũ. Chủ shop tự mang data: chưa có file thì chỗ của Chat là chỗ thả file.
+  const { own, shop, setShop } = useShop();
+  const queries = useQueryClient();
 
   // Trang đầu: bên phải là menu-div (kênh TV, menu.tsx). Bấm kênh Chat → OPEN: khung phải phóng to thành chat-div,
   // clock-div thu thành cột hẹp: đồng hồ nhỏ lên đầu cột, dưới là các nút mở thông tin.
@@ -35,6 +41,11 @@ export function ManagerOrbit() {
   }, []);
   const openTicket = useCallback((id: string) => setView(`ticket:${id}`), []);
   const close = () => setOpen(false);
+  const changeShop = (now: Shop | null) => {
+    setShop(now);
+    setView(now ? "shop" : "chat");
+    if (!now) queries.clear(); // xoá data = xoá luôn các câu đã hỏi trên data đó
+  };
 
   // Chat đã dựng sẵn nên không dùng autoFocus: mở ra mới đưa con trỏ vào ô hỏi.
   const chatRef = useRef<HTMLElement>(null);
@@ -59,7 +70,7 @@ export function ManagerOrbit() {
           <OrbitClock compact={open} />
         </div>
         <nav className={s.navList} aria-label="Sections" inert={!open}>
-          {VIEWS.map((v) => (
+          {(own && shop ? OWN_VIEWS : VIEWS).map((v) => (
             <NavButton key={v} active={navOf(view) === v} onClick={() => setView(v)} label={LABEL[v]} />
           ))}
           {!USE_MOCK && !AUTO_LOGIN && <NavButton active={false} onClick={() => switchUser(null)} label="Log out" />}
@@ -73,7 +84,9 @@ export function ManagerOrbit() {
             (trace: lần mở đầu tiên có frame 67ms vì dựng chat). display: contents → wrapper không ảnh hưởng bố cục. */}
         <div style={{ display: "contents" }} inert={!open}>
           <SilkStack view={view} home="chat" reduced={reduced} render={(v) =>
-              v === "chat" ? (
+              v === "shop" || (v === "chat" && own && !shop) ? (
+                <ShopScreen shop={shop} onShop={changeShop} />
+              ) : v === "chat" ? (
                 <Chat />
               ) : v === "history" ? (
                 <History onOpen={openTicket} />
@@ -90,7 +103,8 @@ export function ManagerOrbit() {
 }
 
 // ticket:<id> = trang 1 ticket, mở sau màn lụa từ History; nav vẫn sáng ở History.
-type View = "chat" | "history" | `ticket:${string}`;
+type View = "chat" | "history" | "shop" | `ticket:${string}`;
 const navOf = (v: View) => (v.startsWith("ticket:") ? "history" : v);
 const VIEWS = ["chat", "history"] as const;
-const LABEL = { chat: "Chat", history: "History" } as const;
+const OWN_VIEWS = [...VIEWS, "shop"] as const;
+const LABEL = { chat: "Chat", history: "History", shop: "Shop" } as const;

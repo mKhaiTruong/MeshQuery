@@ -1,0 +1,48 @@
+{
+ "roas đối soát tháng 10/2026": {
+  "status": "ready",
+  "intent": "query_metric",
+  "domains": [
+   "marketing",
+   "sales"
+  ],
+  "metrics": [
+   "reconciled_roas"
+  ],
+  "filters": {
+   "grain": "month",
+   "period_start": "2026-10-01",
+   "period_end": "2026-11-01"
+  }
+ },
+ "doanh thu đối soát tháng 10/2026": {
+  "status": "ready",
+  "intent": "query_metric",
+  "domains": [
+   "sales"
+  ],
+  "metrics": [
+   "reconciled_revenue"
+  ],
+  "filters": {
+   "grain": "month",
+   "period_start": "2026-10-01",
+   "period_end": "2026-11-01"
+  }
+ },
+ "chi phí quảng cáo tháng 10/2026": {
+  "status": "ready",
+  "intent": "query_metric",
+  "domains": [
+   "marketing"
+  ],
+  "metrics": [
+   "ad_spend"
+  ],
+  "filters": {
+   "grain": "month",
+   "period_start": "2026-10-01",
+   "period_end": "2026-11-01"
+  }
+ }
+}
