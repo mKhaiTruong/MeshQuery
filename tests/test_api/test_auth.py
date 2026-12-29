@@ -3,6 +3,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 
 import jwt
@@ -185,7 +186,7 @@ def test_two_first_logins_at_once_sign_with_the_same_random_secret(monkeypatch):
         return slow(size)
 
     monkeypatch.setattr(auth.secrets, "token_urlsafe", slow_token)
-    auth._ephemeral_secret.cache_clear()
+    # Bản cache riêng của bài này: xoá cache chung làm chết token mà file test khác đã tạo trong cùng process.
+    monkeypatch.setattr(auth, "_ephemeral_secret", cache(auth._ephemeral_secret.__wrapped__))
     with ThreadPoolExecutor(4) as pool:
         assert len(set(pool.map(lambda _: auth._secret(), range(4)))) == 1
-    auth._ephemeral_secret.cache_clear()
